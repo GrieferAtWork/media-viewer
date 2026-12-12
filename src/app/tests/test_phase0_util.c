@@ -173,7 +173,7 @@ static void t0_12_string_duplication(void)
            "heap_dup_w(L\"plain\") gave '%s'", ascii ? ascii : "(null)");
     free(ascii);
 
-    char* uni = heap_dup_w(L"\u00e9\u4e00");   /* Ã© and ä¸€: 2 + 3 UTF-8 bytes */
+    char* uni = heap_dup_w(L"\u00e9\u4e00");   /* ÃƒÂ© and Ã¤Â¸â‚¬: 2 + 3 UTF-8 bytes */
     expect(uni != NULL && strlen(uni) == 5,
            "heap_dup_w of two non-ASCII code points gave %lu bytes, expected 5",
            uni ? (unsigned long)strlen(uni) : 0);
@@ -210,7 +210,7 @@ static void t0_13_utf8_to_wide(void)
 
     /* UTF-8 in, wide out, UTF-8 out: the bytes come back identical. Written as
        escapes so the source stays readable in any code page. */
-    static const char utf8[] = "\xC3\xA9\xE4\xB8\x80";   /* Ã© + ä¸€ */
+    static const char utf8[] = "\xC3\xA9\xE4\xB8\x80";   /* ÃƒÂ© + Ã¤Â¸â‚¬ */
     wchar_t* uni = wide_from_utf8(utf8);
     expect(uni != NULL && wcslen(uni) == 2,
            "wide_from_utf8 of a 5-byte UTF-8 name decoded %d wide char(s)",
@@ -360,7 +360,7 @@ static void t0_16_module_dir(void)
 
 static void t0_17_write_read_roundtrip(void)
 {
-    char* path = fixture_path("t17_roundtrip.bin");
+    char* path = test_private_path("t17_roundtrip.bin");
 
     static const char payload[] = "line one\r\nline two\r\n\x00\x01\x02\x03\xFF\xFE";
     const size_t payload_len = sizeof(payload) - 1;
@@ -404,7 +404,7 @@ static void t0_17_write_read_roundtrip(void)
 
 static void t0_18_file_open_read(void)
 {
-    char* path = fixture_path("t18_open.txt");
+    char* path = test_private_path("t18_open.txt");
     const char text[] = "The quick brown fox.\n";
     expect(heap_write_file(path, text, sizeof(text) - 1),
            "could not create the fixture '%s': %s", path, util_last_error());
@@ -424,7 +424,7 @@ static void t0_18_file_open_read(void)
 
     /* A non-ASCII name written as UTF-8 opens through the wide path. */
     char* wide_name = heap_dup_w(L"t18_\u00e9\u4e00.bin");
-    char* uni_path = heap_join_path(selftest_media_dir(), wide_name);
+    char* uni_path = test_private_path(wide_name);
     expect(uni_path != NULL, "could not build the unicode fixture path");
 
     static const unsigned char bytes[] = { 0x00, 0x01, 0xFF, 0xFE };

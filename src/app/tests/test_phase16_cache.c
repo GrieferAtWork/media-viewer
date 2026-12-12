@@ -87,10 +87,10 @@ static void t16_31_navigation_paints_the_cached_item(Window* win)
 static void t16_32_cached_text_side_gets_its_pane(Window* win)
 {
     counts(2, 0, 2);
-    fixture_write_png("p16_pair.png", 16, 16, 311);
-    fixture_write_txt("p16_pair.txt", "the cached description");
-    char* image = fixture_path("p16_pair.png");
-    char* text  = fixture_path("p16_pair.txt");
+    test_write_png("p16_pair.png", 16, 16, 311);
+    test_write_txt("p16_pair.txt", "the cached description");
+    char* image = test_private_path("p16_pair.png");
+    char* text  = test_private_path("p16_pair.txt");
     char* start = still("p16_start.png", 312);
     const char* order[3] = { text, image, start };
 
@@ -321,8 +321,8 @@ static void t16_38_description_side_loads_every_way(Window* win)
 {
     counts(2, 1, 2);
     char* image = still("p16_pair.png", 381);
-    fixture_write_txt("p16_pair.txt", "the first line\nthe second line\n");
-    char* text  = fixture_path("p16_pair.txt");
+    test_write_txt("p16_pair.txt", "the first line\nthe second line\n");
+    char* text  = test_private_path("p16_pair.txt");
     char* other = still("p16_other.png", 382);
     const char* order[3] = { image, text, other };
 
@@ -366,8 +366,8 @@ static void t16_39_text_behind_the_cursor_stays_in_its_pane(Window* win)
     counts(1, 0, 2);
     char* prose  = fixture_path("notes.txt");
     char* image  = still("p16_pair.png", 391);
-    fixture_write_txt("p16_pair.txt", "the description of the picture\n");
-    char* desc   = fixture_path("p16_pair.txt");
+    test_write_txt("p16_pair.txt", "the description of the picture\n");
+    char* desc   = test_private_path("p16_pair.txt");
     const char* order[3] = { prose, image, desc };
 
     expect(show_order(win, order, 3, prose), "the first unit never came up");

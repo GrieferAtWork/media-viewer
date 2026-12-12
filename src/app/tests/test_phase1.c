@@ -27,7 +27,7 @@ static void write_ini(const char* path, const char* text)
 static void start_config(const char* name)
 {
     Config* cfg = app_config(test_app());
-    char* path = fixture_path(name);
+    char* path = test_private_path(name);
     config_set_path(cfg, path);
     free(path);
 }
@@ -970,7 +970,7 @@ static void t1_19_default_ini_is_named_after_the_exe(void)
     }
 
     /* An explicit path still wins over the default. */
-    char* custom = fixture_path("t1-19.ini");
+    char* custom = test_private_path("t1-19.ini");
     config_set_path(cfg, custom);
     expect(strcmp(config_path(cfg), custom) == 0, "the explicit path was ignored");
     free(custom);

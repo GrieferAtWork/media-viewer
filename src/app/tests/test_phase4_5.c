@@ -233,15 +233,23 @@ static void t4_17_last_call_gives_frame_0_to_the_caller(void)
     LoaderCtx* hctx = NULL;
     LoaderInfo hinfo;
     const Loader* hjpeg = NULL;
-    if (open_fixture("handover.jpg", true, NULL, NULL, &hctx, &hinfo, &hjpeg) != LOAD_OK) return;
+
+    /* The truncation below rewrites the file: it happens on a private copy. */
+    char* handover = test_private_name("handover.jpg");
+    expect(test_private_copy("handover.jpg"),
+           "the private copy of handover.jpg could not be made: %s", util_last_error());
+    if (open_fixture(handover, true, NULL, NULL, &hctx, &hinfo, &hjpeg) != LOAD_OK) {
+        free(handover);
+        return;
+    }
 
     Image ok; image_init(&ok);
     expect(hjpeg->first(hctx, &ok, 1, &fi, NULL, NULL) == LOAD_OK,
            "the first handover decode failed: %s", util_last_error());
     expect(ok.w == 32 && ok.h == 32, "the handover frame is %dx%d", ok.w, ok.h);
 
-    /* Replace the fixture with its own header and the first twenty scan bytes. */
-    char* hpath = fixture_path("handover.jpg");
+    /* Replace the copy with its own header and the first twenty scan bytes. */
+    char* hpath = fixture_path(handover);
     size_t hlen = 0;
     char* hbytes = heap_read_file(hpath, &hlen);
     free(hpath);
@@ -255,8 +263,8 @@ static void t4_17_last_call_gives_frame_0_to_the_caller(void)
         }
         if (sos) {
             /* The decoder still holds the file, so the replacement shares reads. */
-            int cut = fixture_replace_open("handover.jpg", hbytes, sos + 20);
-            expect(cut, "the handover fixture could not be truncated: %s", util_last_error());
+            int cut = fixture_replace_open(handover, hbytes, sos + 20);
+            expect(cut, "the handover copy could not be truncated: %s", util_last_error());
         }
         free(hbytes);
     }
@@ -276,6 +284,7 @@ static void t4_17_last_call_gives_frame_0_to_the_caller(void)
     image_fini(&bad);
     image_fini(&ok);
     hjpeg->close(hctx);
+    free(handover);
 }
 
 /* ------------------------------------------------ T4.18 retained frame 0 */

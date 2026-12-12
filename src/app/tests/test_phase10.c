@@ -28,12 +28,14 @@
    live Explorer view, so every assertion is deterministic.
    -------------------------------------------------------------------------- */
 
+/* The order fixtures belong to the test that asks for them: they are written into
+   that test's own directory. */
 static void p10_write_order_files(void)
 {
-    fixture_write_raw("order.exe", "MZ\0\0", 4);
-    fixture_write_png("order.png", 8, 8, 11);
-    fixture_write_raw("order.mp4", "\0\0\0\0ftyp", 8);
-    fixture_write_txt("order.txt", "notes");
+    test_write_raw("order.exe", "MZ\0\0", 4);
+    test_write_png("order.png", 8, 8, 11);
+    test_write_raw("order.mp4", "\0\0\0\0ftyp", 8);
+    test_write_txt("order.txt", "notes");
 }
 
 /* --------------------------------------------------------------- T10.1 */
@@ -68,9 +70,9 @@ static void t10_2_lazy_growth(Window* win)
     config_set(cfg, "view-order-pattern", "*.png;*.txt");
     config_set(cfg, "control-bar-visibility", "always");
 
-    char* png = fixture_path("order.png");
-    char* txt = fixture_path("order.txt");
-    char* mp4 = fixture_path("order.mp4");
+    char* png = test_private_path("order.png");
+    char* txt = test_private_path("order.txt");
+    char* mp4 = test_private_path("order.mp4");
 
     vo_rebuild_start(window_view_order(win));
     expect(vo_count(window_view_order(win)) == 0, "the rebuild did not empty the order");
@@ -110,9 +112,9 @@ static void t10_3_closed_order(Window* win)
     p10_write_order_files();
     config_set(cfg, "view-order-pattern", "*.png;*.txt");
 
-    char* png = fixture_path("order.png");
-    char* txt = fixture_path("order.txt");
-    char* exe = fixture_path("order.exe");
+    char* png = test_private_path("order.png");
+    char* txt = test_private_path("order.txt");
+    char* exe = test_private_path("order.exe");
 
     const char* source[3] = { png, txt, exe };
 
@@ -121,7 +123,9 @@ static void t10_3_closed_order(Window* win)
 
     /* The launched file is remembered in absolute form, however it is spelled:
        the entries the enumeration appends are resolved paths. */
-    char* spelled = heap_join_path(selftest_media_dir(), ".\\order.png");
+    char* priv    = test_private_dir();
+    char* spelled = heap_join_path(priv, ".\\order.png");
+    free(priv);
     expect(vo_start(window_view_order(win), spelled, NULL, source, 3), "the view-order thread did not start");
     expect(test_vo_wait_complete(window_view_order(win), 1000), "the enumeration did not finish");
 
@@ -149,9 +153,9 @@ static void t10_8_filtered_initial_file(Window* win)
     p10_write_order_files();
     config_set(cfg, "view-order-pattern", "*.png");
 
-    char* png = fixture_path("order.png");
-    char* txt = fixture_path("order.txt");
-    char* mp4 = fixture_path("order.mp4");
+    char* png = test_private_path("order.png");
+    char* txt = test_private_path("order.txt");
+    char* mp4 = test_private_path("order.mp4");
 
     const char* source[3] = { txt, png, mp4 };
 
@@ -176,12 +180,12 @@ static void t10_8_filtered_initial_file(Window* win)
    on the next entry whose file is still there. */
 static void t10_4_gone_sibling(Window* win)
 {
-    char* a = fixture_path("gone-a.png");
-    char* b = fixture_path("gone-b.png");   /* removed during the test */
-    char* c = fixture_path("gone-c.png");
-    fixture_write_png("gone-a.png", 8, 8, 21);
-    fixture_write_png("gone-b.png", 8, 8, 22);
-    fixture_write_png("gone-c.png", 8, 8, 23);
+    char* a = test_private_path("gone-a.png");
+    char* b = test_private_path("gone-b.png");   /* removed during the test */
+    char* c = test_private_path("gone-c.png");
+    test_write_png("gone-a.png", 8, 8, 21);
+    test_write_png("gone-b.png", 8, 8, 22);
+    test_write_png("gone-c.png", 8, 8, 23);
 
     const char* order[3] = { a, b, c };
     vo_seed(window_view_order(win), order, 3, a);
@@ -208,12 +212,12 @@ static void t10_4_gone_sibling(Window* win)
 static void t10_5_loop_config(Window* win)
 {
     Config* cfg = app_config(test_app());
-    char* a = fixture_path("loop-a.png");
-    char* b = fixture_path("loop-b.png");
-    char* c = fixture_path("loop-c.png");
-    fixture_write_png("loop-a.png", 8, 8, 31);
-    fixture_write_png("loop-b.png", 8, 8, 32);
-    fixture_write_png("loop-c.png", 8, 8, 33);
+    char* a = test_private_path("loop-a.png");
+    char* b = test_private_path("loop-b.png");
+    char* c = test_private_path("loop-c.png");
+    test_write_png("loop-a.png", 8, 8, 31);
+    test_write_png("loop-b.png", 8, 8, 32);
+    test_write_png("loop-c.png", 8, 8, 33);
 
     const char* order[3] = { a, b, c };
 
@@ -246,10 +250,10 @@ static void t10_5_loop_config(Window* win)
    self-test, so no window is remembered. */
 static void t10_6_show_in_explorer(Window* win)
 {
-    char* a = fixture_path("explorer-a.png");
-    char* b = fixture_path("explorer-b.png");
-    fixture_write_png("explorer-a.png", 8, 8, 41);
-    fixture_write_png("explorer-b.png", 8, 8, 42);
+    char* a = test_private_path("explorer-a.png");
+    char* b = test_private_path("explorer-b.png");
+    test_write_png("explorer-a.png", 8, 8, 41);
+    test_write_png("explorer-b.png", 8, 8, 42);
 
     const char* order[2] = { a, b };
     vo_seed(window_view_order(win), order, 2, a);
@@ -276,10 +280,10 @@ static void t10_6_show_in_explorer(Window* win)
    context the launched file stands alone. */
 static void t10_7_thread_exits(Window* win)
 {
-    char* a = fixture_path("exit-a.png");
-    char* other = fixture_path("exit-other.png");
-    fixture_write_png("exit-a.png", 8, 8, 51);
-    fixture_write_png("exit-other.png", 8, 8, 52);
+    char* a = test_private_path("exit-a.png");
+    char* other = test_private_path("exit-other.png");
+    test_write_png("exit-a.png", 8, 8, 51);
+    test_write_png("exit-other.png", 8, 8, 52);
 
     /* A complete seeded order: whatever ends up in the list came from the thread,
        not from vo_start. */
@@ -307,12 +311,12 @@ static void t10_7_thread_exits(Window* win)
 static void t10_9_neighbours_while_growing(Window* win)
 {
     Config* cfg = app_config(test_app());
-    char* a = fixture_path("grow-a.png");
-    char* b = fixture_path("grow-b.png");   /* the launched file */
-    char* c = fixture_path("grow-c.png");
-    fixture_write_png("grow-a.png", 8, 8, 61);
-    fixture_write_png("grow-b.png", 8, 8, 62);
-    fixture_write_png("grow-c.png", 8, 8, 63);
+    char* a = test_private_path("grow-a.png");
+    char* b = test_private_path("grow-b.png");   /* the launched file */
+    char* c = test_private_path("grow-c.png");
+    test_write_png("grow-a.png", 8, 8, 61);
+    test_write_png("grow-b.png", 8, 8, 62);
+    test_write_png("grow-c.png", 8, 8, 63);
 
     config_set(cfg, "control-bar-visibility", "always");
 
@@ -359,8 +363,8 @@ static void t10_10_close_stops_enumeration(Window* win)
     const char* source[64];
     for (int i = 0; i < 64; ++i) source[i] = heap_format("close-%d.png", i);
 
-    char* a = fixture_path("close-0.png");
-    fixture_write_png("close-0.png", 8, 8, 71);
+    char* a = test_private_path("close-0.png");
+    test_write_png("close-0.png", 8, 8, 71);
 
     window_request_close(win);
     test_input_pump(win);
@@ -389,12 +393,12 @@ static void t10_10_close_stops_enumeration(Window* win)
    closed. */
 static void t10_11_seed_file_verbatim(Window* win)
 {
-    char* a = fixture_path("seed-a.png");
-    char* b = fixture_path("seed b.png");          /* a space in the name */
-    fixture_write_png("seed-a.png", 8, 8, 91);
-    fixture_write_png("seed b.png", 8, 8, 92);
+    char* a = test_private_path("seed-a.png");
+    char* b = test_private_path("seed b.png");          /* a space in the name */
+    test_write_png("seed-a.png", 8, 8, 91);
+    test_write_png("seed b.png", 8, 8, 92);
 
-    char* seed = fixture_path("vo-seed.txt");
+    char* seed = test_private_path("vo-seed.txt");
     char* text = heap_format("%s\n%s\nC:\\a\\..\\b.png\n\n", a, b);   /* blank line: no path */
     expect(heap_write_file(seed, text, strlen(text)), "could not write the seed file: %s",
            util_last_error());
@@ -418,7 +422,7 @@ static void t10_11_seed_file_verbatim(Window* win)
     expect(vo_seed_from_file(window_view_order(win), seed, a, false) && vo_index(window_view_order(win)) == 0, "the cursor did not land on the launched file");
 
     /* A file that is not there is not read. */
-    char* missing = fixture_path("no-such-seed.txt");
+    char* missing = test_private_path("no-such-seed.txt");
     expect(!vo_seed_from_file(window_view_order(win), missing, a, false), "a missing seed file reported success");
     expect(!vo_seed_from_file(window_view_order(win), NULL, a, false), "no seed file reported success");
 
@@ -432,10 +436,10 @@ static void t10_11_seed_file_verbatim(Window* win)
    once it has been read in full. */
 static void t10_12_seed_file_crlf_and_delete(Window* win)
 {
-    char* a = fixture_path("seed2-a.png");
-    fixture_write_png("seed2-a.png", 8, 8, 93);
+    char* a = test_private_path("seed2-a.png");
+    test_write_png("seed2-a.png", 8, 8, 93);
 
-    char* seed = fixture_path("vo-seed2.txt");
+    char* seed = test_private_path("vo-seed2.txt");
     char* text = heap_format("%s\r\nD:\\gone.png", a);      /* CRLF, no final newline */
     expect(heap_write_file(seed, text, strlen(text)), "could not write the seed file");
     free(text);
@@ -463,14 +467,14 @@ static void t10_12_seed_file_crlf_and_delete(Window* win)
    being populated is not waited for and keeps growing after the write. */
 static void t10_13_seed_file_written_now(Window* win)
 {
-    char* a = fixture_path("wseed-a.png");
-    char* b = fixture_path("wseed-b.png");
-    char* c = fixture_path("wseed-c.png");
-    fixture_write_png("wseed-a.png", 8, 8, 94);
-    fixture_write_png("wseed-b.png", 8, 8, 95);
-    fixture_write_png("wseed-c.png", 8, 8, 96);
+    char* a = test_private_path("wseed-a.png");
+    char* b = test_private_path("wseed-b.png");
+    char* c = test_private_path("wseed-c.png");
+    test_write_png("wseed-a.png", 8, 8, 94);
+    test_write_png("wseed-b.png", 8, 8, 95);
+    test_write_png("wseed-c.png", 8, 8, 96);
 
-    char* seed = fixture_path("vo-seed3.txt");
+    char* seed = test_private_path("vo-seed3.txt");
 
     vo_rebuild_start(window_view_order(win));
     vo_append(window_view_order(win), a);
@@ -598,10 +602,10 @@ static void t10_15_cli_arguments(void)
 static void t10_16_query_end_session(Window* win)
 {
     Config* cfg = app_config(test_app());
-    char* a = fixture_path("end-a.png");
-    char* b = fixture_path("end-b.png");
-    fixture_write_png("end-a.png", 8, 8, 101);
-    fixture_write_png("end-b.png", 8, 8, 102);
+    char* a = test_private_path("end-a.png");
+    char* b = test_private_path("end-b.png");
+    test_write_png("end-a.png", 8, 8, 101);
+    test_write_png("end-b.png", 8, 8, 102);
 
     const char* order[2] = { a, b };
     vo_seed(window_view_order(win), order, 2, b);
@@ -655,8 +659,8 @@ static void t10_16_query_end_session(Window* win)
    the file on screen and no seed file is written. */
 static void t10_17_empty_order_seeds_nothing(Window* win)
 {
-    char* a = fixture_path("end-empty.png");
-    fixture_write_png("end-empty.png", 8, 8, 103);
+    char* a = test_private_path("end-empty.png");
+    test_write_png("end-empty.png", 8, 8, 103);
 
     test_vo_clear(window_view_order(win));
     test_media_clear(render_media(window_render(win)));
@@ -749,10 +753,10 @@ static void t10_20_two_orders_are_independent(Window* win)
     expect(vieworder_init(&first, win), "the first order could not be prepared");
     expect(vieworder_init(&second, win), "the second order could not be prepared");
 
-    fixture_write_png("two-a.png", 8, 8, 12);
-    fixture_write_png("two-b.png", 8, 8, 13);
-    char* a = fixture_path("two-a.png");
-    char* b = fixture_path("two-b.png");
+    test_write_png("two-a.png", 8, 8, 12);
+    test_write_png("two-b.png", 8, 8, 13);
+    char* a = test_private_path("two-a.png");
+    char* b = test_private_path("two-b.png");
 
     const char* one[2]   = { a, b };
     const char* walked[2] = { b, a };

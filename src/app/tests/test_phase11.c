@@ -252,11 +252,13 @@ static void t11_8_txt_that_is_not_text(Window* win)
 /* An empty file and a shrinking window: nothing crashes. */
 static void t11_9_empty_text_and_resize(Window* win)
 {
-    fixture_write_raw("empty_text.txt", NULL, 0);
+    char* name = test_private_name("empty_text.txt");
+    fixture_write_raw(name, NULL, 0);
 
-    char* path = fixture_path("empty_text.txt");
+    char* path = fixture_path(name);
     expect(test_render_load(window_render(win), path), "an empty text file did not display");
     free(path);
+    free(name);
 
     expect(test_textview_line_count(render_textview(window_render(win))) == 1, "an empty document counts %d lines",
            test_textview_line_count(render_textview(window_render(win))));

@@ -4,6 +4,26 @@
 assertion. Nothing is read from disk to know what a fixture contains: expected pixels
 come from the same seed function the writer used.
 
+## Files a test writes
+
+Everything a test creates, rewrites or deletes sits in its own directory:
+`build\selftest\media\private-<test id>-<thread id>`, created on demand
+(`src/app/tests/test_core.c`). Prepared fixtures stay read-only; a test that has to
+modify one copies it there first.
+
+```c
+test_private_dir()                    /* the directory; heap string, caller frees */
+test_private_name("pic.png")          /* "<private dir>/pic.png" - a fixture writer name */
+test_private_path("pic.png")          /* full path of a file in it */
+test_private_copy("handover.jpg")     /* copy a prepared fixture into it */
+test_write_png(name, w, h, seed)      /* writers aimed at the running test's own file */
+test_write_bmp/ppm/pgm/tga/raw/txt(...)
+```
+
+Watches are per directory, so watch tests put their files in the private directory
+(or a sub-directory of it for a second one) and assert the watch of
+`test_private_dir()`; no test watches `build\selftest\media` itself.
+
 ## Seeded pixels
 
 ```c

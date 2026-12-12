@@ -716,7 +716,7 @@ static void t4_29_non_ascii_name_decodes(void)
 {
     Config* cfg = app_config(test_app());
     char*  name  = heap_dup_w(L"\u30AA\u30F3\u25CB.png");   /* unicode name */
-    char*  path  = fixture_path(name);
+    char*  path  = test_private_path(name);
     char*  seed  = fixture_path("seed8.png");
     size_t len   = 0;
     char*  bytes = heap_read_file(seed, &len);

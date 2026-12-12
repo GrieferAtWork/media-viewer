@@ -38,6 +38,15 @@ and then harvests the published stages on the UI thread (`render_apply_stages` o
 the pipeline. `settle_unit(win, ms)` (`src/app/tests/test_phase16_helpers.h`) does
 both for a navigation.
 
+## Files a test writes
+
+A test never writes into a prepared fixture: files it creates, rewrites or deletes
+live in `build\selftest\media\private-<test id>-<thread id>` (`test_private_*` and
+`test_write_*`, `src/app/tests/test_core.h`). Watch tests keep the watched files
+there as well, since a watch covers one directory. `doc/media-fixtures.md` lists the
+helpers. Failure images (`build\selftest\fail-T<id>.png`) are review artifacts and
+stay in `build\selftest`.
+
 ## Known flaky tests
 
 Document any sporadic failure here immediately. Flakiness always comes from
@@ -100,6 +109,25 @@ the count is read. Passing alone, both watches are live.
 
 The seed order is read on the view-order thread; under load the apply lands after
 the test's wait. Passing alone, it applies immediately.
+
+### T5.4
+
+```
+  FAIL  T5.4     the incoming media is pending before the screen is composited
+```
+
+The loader publishes its stage before the composited frame arrives, so the pending
+state is already gone when the capture is read. Passing alone.
+
+### T12.27
+
+```
+  FAIL  T12.27   f5 left the media at 0x0
+  FAIL  T12.27   the unbound Reload entry could not be invoked
+```
+
+The reload re-decodes on a loader thread; under load the media object is not yet
+back on the pipeline when the size is read. Passing alone, `f5` reloads normally.
 
 ## Budget issues
 

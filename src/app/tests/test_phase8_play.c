@@ -114,10 +114,11 @@ static void t8_1_frame_count(Window* win)
         { 0, 0, 6, 6, 33, 255, 20, 0, 0, 0 },
         { 0, 0, 6, 6, 41, 255, 20, 0, 0, 0 }
     };
-    expect(fixture_write_apng("play6.png", 6, 6, 0, six, 6, false),
+    char* play6 = test_private_name("play6.png");   /* written by this test alone */
+    expect(fixture_write_apng(play6, 6, 6, 0, six, 6, false),
            "the six-frame APNG could not be written");
 
-    Frame* f = test_scene(win, "play6.png", 400, 300);
+    Frame* f = test_scene(win, play6, 400, 300);
     expect(media_is_animated(render_media(window_render(win))), "a six-frame APNG is not animated");
     expect(anim_active(media_anim(render_media(window_render(win)))), "playback did not take over the animation");
     expect(test_anim_frame_count(media_anim(render_media(window_render(win)))) == 6, "playback counts %d frames; the file has 6",
@@ -132,6 +133,7 @@ static void t8_1_frame_count(Window* win)
     expect(test_anim_frame_count(media_anim(render_media(window_render(win)))) == 4, "the streamed GIF counts %d frames", test_anim_frame_count(media_anim(render_media(window_render(win)))));
     expect(test_anim_streaming(media_anim(render_media(window_render(win)))), "a seekable GIF is not streamed");
     test_close_scene(win, f);
+    free(play6);
 }
 
 /* -------------------------------------- T8.2 the frame boundary drives frames */
@@ -321,13 +323,14 @@ static void t8_6_first_frame_early(Window* win)
         { 0, 0, 8, 8, 17, 10, 0, -1, 0, 0, 0, 0 },
         { 0, 0, 8, 8, 33, 10, 0, -1, 0, 0, 0, 8 }
     };
-    expect(fixture_write_gif_frames("late_break.gif", 8, 8, 0, frames, 2, false),
+    char* late = test_private_name("late_break.gif");   /* written by this test alone */
+    expect(fixture_write_gif_frames(late, 8, 8, 0, frames, 2, false),
            "late_break.gif could not be written");
 
     test_config_set_bool(cfg, "stream-animations", false);   /* frames are cached one by one */
 
     Frame* f = test_open_scene(win, 400, 300);
-    char* path = fixture_path("late_break.gif");
+    char* path = fixture_path(late);
     render_show(window_render(win), path);
     free(path);
     LoaderThread* loader = media_loader(render_media(window_render(win)));
@@ -359,6 +362,7 @@ static void t8_6_first_frame_early(Window* win)
     test_frame_free(g);
 
     test_close_scene(win, f);
+    free(late);
 }
 
 /* ------------------------------------------- T8.7 the seek bar picks a frame */

@@ -40,7 +40,7 @@ static bool file_present(const char* path)
 /* A name a test renames to is free before the test starts. */
 static void clear_fixture(const char* name)
 {
-    char* path = fixture_path(name);
+    char* path = test_private_path(name);
     wchar_t* w = wide_from_utf8(path);
     if (w) {
         if (DeleteFileW(w) == FALSE) SetLastError(0);
@@ -77,10 +77,10 @@ static void click(RenameDialog* r, const char* which)
    cursor; pressing F2 again does not open a second one. */
 static void t14_1_dialog_prefills(Window* win)
 {
-    char* a = fixture_path("pop_a.png");
-    char* b = fixture_path("pop_b.png");
-    fixture_write_png("pop_a.png", 8, 8, 21);
-    fixture_write_png("pop_b.png", 8, 8, 22);
+    char* a = test_private_path("pop_a.png");
+    char* b = test_private_path("pop_b.png");
+    test_write_png("pop_a.png", 8, 8, 21);
+    test_write_png("pop_b.png", 8, 8, 22);
 
     const char* order[2] = { a, b };
     rename_scene(win, order, 2, a);
@@ -114,11 +114,11 @@ static void t14_1_dialog_prefills(Window* win)
    on the pipeline and re-arms the watch on it. */
 static void t14_2_confirm_renames(Window* win)
 {
-    char* a = fixture_path("mv_src.png");
-    char* b = fixture_path("mv_next.png");
-    char* n = fixture_path("mv_dst.png");
-    fixture_write_png("mv_src.png", 8, 8, 23);
-    fixture_write_png("mv_next.png", 8, 8, 24);
+    char* a = test_private_path("mv_src.png");
+    char* b = test_private_path("mv_next.png");
+    char* n = test_private_path("mv_dst.png");
+    test_write_png("mv_src.png", 8, 8, 23);
+    test_write_png("mv_next.png", 8, 8, 24);
     clear_fixture("mv_dst.png");
 
     const char* order[2] = { a, b };
@@ -150,7 +150,7 @@ static void t14_2_confirm_renames(Window* win)
     expect(test_render_wait_idle(window_render(win), 2000), "the renamed unit never settled");
 
     /* The watch follows the new name: writing the renamed file is seen. */
-    fixture_write_png("mv_dst.png", 8, 8, 25);
+    test_write_png("mv_dst.png", 8, 8, 25);
     expect(watch_manager_wait_reload(window_change_manager(win), n, 2000),
            "the watch is not armed on the renamed file");
 
@@ -163,10 +163,10 @@ static void t14_2_confirm_renames(Window* win)
 /* Cancel closes the popup and touches nothing. */
 static void t14_3_cancel_no_effect(Window* win)
 {
-    char* a = fixture_path("keep_a.png");
-    char* b = fixture_path("keep_b.png");
-    fixture_write_png("keep_a.png", 8, 8, 26);
-    fixture_write_png("keep_b.png", 8, 8, 27);
+    char* a = test_private_path("keep_a.png");
+    char* b = test_private_path("keep_b.png");
+    test_write_png("keep_a.png", 8, 8, 26);
+    test_write_png("keep_b.png", 8, 8, 27);
     clear_fixture("this_name_is_never_used.png");
 
     const char* order[2] = { a, b };
@@ -179,7 +179,7 @@ static void t14_3_cancel_no_effect(Window* win)
     test_rename_type(r, "this_name_is_never_used.png");
     click(r, "cancel");
 
-    char* ghost = fixture_path("this_name_is_never_used.png");
+    char* ghost = test_private_path("this_name_is_never_used.png");
     expect(rename_dialog_current() == NULL, "Cancel left the popup open");
     expect(file_present(a), "Cancel removed or moved \"%s\"", a);
     expect(!file_present(ghost), "Cancel renamed the file anyway");
@@ -196,10 +196,10 @@ static void t14_3_cancel_no_effect(Window* win)
    on disk changes. */
 static void t14_4_collision(Window* win)
 {
-    char* a = fixture_path("clash_a.png");
-    char* b = fixture_path("clash_b.png");
-    fixture_write_png("clash_a.png", 8, 8, 28);
-    fixture_write_png("clash_b.png", 8, 8, 29);
+    char* a = test_private_path("clash_a.png");
+    char* b = test_private_path("clash_b.png");
+    test_write_png("clash_a.png", 8, 8, 28);
+    test_write_png("clash_b.png", 8, 8, 29);
 
     const char* order[2] = { a, b };
     rename_scene(win, order, 2, a);
@@ -237,10 +237,10 @@ static void t14_4_collision(Window* win)
 static void t14_5_extension_change(Window* win)
 {
     const char body[] = "renamed text body, rendered as text";
-    fixture_write_raw("flip.png", body, strlen(body));
+    test_write_raw("flip.png", body, strlen(body));
     clear_fixture("flip.txt");
 
-    char* a = fixture_path("flip.png");
+    char* a = test_private_path("flip.png");
     const char* order[1] = { a };
     rename_scene(win, order, 1, a);
 
@@ -263,7 +263,7 @@ static void t14_5_extension_change(Window* win)
     expect(media_kind(item) == KIND_TEXT, "the renamed file is read as %d, not as text",
            (int)media_kind(item));
 
-    char* want = fixture_path("flip.txt");
+    char* want = test_private_path("flip.txt");
     const char* path = split_side_a_path(render_split(window_render(win)));
     expect(path && strcmp(path, want) == 0, "the media pane still reads \"%s\"", path ? path : "");
     free(want);
@@ -278,10 +278,10 @@ static void t14_5_extension_change(Window* win)
    nothing is opened and no origin window is remembered. */
 static void t14_6_show_in_explorer_stub(Window* win)
 {
-    char* a = fixture_path("explorer_u.png");
-    char* b = fixture_path("explorer_v.png");
-    fixture_write_png("explorer_u.png", 8, 8, 30);
-    fixture_write_png("explorer_v.png", 8, 8, 31);
+    char* a = test_private_path("explorer_u.png");
+    char* b = test_private_path("explorer_v.png");
+    test_write_png("explorer_u.png", 8, 8, 30);
+    test_write_png("explorer_v.png", 8, 8, 31);
 
     const char* order[2] = { a, b };
     rename_scene(win, order, 2, a);
@@ -310,12 +310,12 @@ static void t14_6_show_in_explorer_stub(Window* win)
    keeping its own extension, and both order entries follow. */
 static void t14_7_pair_renamed_together(Window* win)
 {
-    char* a = fixture_path("unit_a.png");
-    char* t = fixture_path("unit_a.txt");
-    char* n = fixture_path("unit_other.png");
-    fixture_write_png("unit_a.png", 8, 8, 32);
-    fixture_write_txt("unit_a.txt", "the description of unit_a");
-    fixture_write_png("unit_other.png", 8, 8, 33);
+    char* a = test_private_path("unit_a.png");
+    char* t = test_private_path("unit_a.txt");
+    char* n = test_private_path("unit_other.png");
+    test_write_png("unit_a.png", 8, 8, 32);
+    test_write_txt("unit_a.txt", "the description of unit_a");
+    test_write_png("unit_other.png", 8, 8, 33);
     clear_fixture("unit_z.png");
     clear_fixture("unit_z.txt");
 
@@ -337,8 +337,8 @@ static void t14_7_pair_renamed_together(Window* win)
     expect(rename_dialog_current() == NULL, "the pair rename left the popup open");
     expect(!file_present(a), "\"unit_a.png\" is still there after the pair rename");
     expect(!file_present(t), "\"unit_a.txt\" is still there after the pair rename");
-    char* za = fixture_path("unit_z.png");
-    char* zt = fixture_path("unit_z.txt");
+    char* za = test_private_path("unit_z.png");
+    char* zt = test_private_path("unit_z.txt");
     expect(file_present(za), "the media file was not renamed");
     expect(file_present(zt), "the description file was not renamed");
 
@@ -367,10 +367,10 @@ static void t14_7_pair_renamed_together(Window* win)
    differs from the media file's disables Confirm. */
 static void t14_8_pair_extension_locked(Window* win)
 {
-    char* a = fixture_path("lock_a.png");
-    char* t = fixture_path("lock_a.txt");
-    fixture_write_png("lock_a.png", 8, 8, 34);
-    fixture_write_txt("lock_a.txt", "a description to keep");
+    char* a = test_private_path("lock_a.png");
+    char* t = test_private_path("lock_a.txt");
+    test_write_png("lock_a.png", 8, 8, 34);
+    test_write_txt("lock_a.txt", "a description to keep");
     clear_fixture("lock_a.jpg");
 
     const char* order[2] = { a, t };
@@ -389,7 +389,7 @@ static void t14_8_pair_extension_locked(Window* win)
     test_rename_type(r, "no extension at all");
     expect(!test_rename_confirm_enabled(r), "Confirm accepts a name without an extension");
 
-    char* jpg = fixture_path("lock_a.jpg");
+    char* jpg = test_private_path("lock_a.jpg");
     click(r, "cancel");
     expect(file_present(a) && file_present(t), "the pair vanished during the locked test");
     expect(!file_present(jpg), "\"lock_a.jpg\" was created anyway");
@@ -403,10 +403,10 @@ static void t14_8_pair_extension_locked(Window* win)
 /* A refused Confirm is reported in the popup instead of closing it. */
 static void t14_9_refused_rename_stays(Window* win)
 {
-    char* a = fixture_path("stay_a.png");
-    char* t = fixture_path("stay_a.txt");
-    fixture_write_png("stay_a.png", 8, 8, 35);
-    fixture_write_txt("stay_a.txt", "still here");
+    char* a = test_private_path("stay_a.png");
+    char* t = test_private_path("stay_a.txt");
+    test_write_png("stay_a.png", 8, 8, 35);
+    test_write_txt("stay_a.txt", "still here");
 
     const char* order[2] = { a, t };
     rename_scene(win, order, 2, a);
@@ -456,8 +456,8 @@ static void t14_10_no_media_no_popup(Window* win)
 static void t14_11_popup_painted(Window* win)
 {
     const Config* cfg = app_config(test_app());
-    char* a = fixture_path("paint_a.png");
-    fixture_write_png("paint_a.png", 8, 8, 36);
+    char* a = test_private_path("paint_a.png");
+    test_write_png("paint_a.png", 8, 8, 36);
 
     const char* order[1] = { a };
     rename_scene(win, order, 1, a);
@@ -533,8 +533,8 @@ static int face_ink_columns(const Frame* f, int x, int y, int w, int h,
 static void t14_12_each_button_names_itself(Window* win)
 {
     const Config* cfg = app_config(test_app());
-    char* a = fixture_path("label_a.png");
-    fixture_write_png("label_a.png", 8, 8, 36);
+    char* a = test_private_path("label_a.png");
+    test_write_png("label_a.png", 8, 8, 36);
 
     const char* order[1] = { a };
     rename_scene(win, order, 1, a);
@@ -585,10 +585,10 @@ static void t14_12_each_button_names_itself(Window* win)
    the caret sits at the end of the selection and the extension is not covered. */
 static void t14_13_field_focus_and_stem_selection(Window* win)
 {
-    char* a = fixture_path("dot.name.png");
-    char* b = fixture_path("sibling.png");
-    fixture_write_png("dot.name.png", 8, 8, 33);
-    fixture_write_png("sibling.png", 8, 8, 34);
+    char* a = test_private_path("dot.name.png");
+    char* b = test_private_path("sibling.png");
+    test_write_png("dot.name.png", 8, 8, 33);
+    test_write_png("sibling.png", 8, 8, 34);
 
     const char* order[2] = { a, b };
     rename_scene(win, order, 2, a);

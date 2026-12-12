@@ -1009,7 +1009,7 @@ static void t3_12_non_ascii_file_name(void)
     expect(name != NULL, "could not build the unicode fixture name");
 
     /* A copy of an existing fixture, written under the unicode name. */
-    char* path      = fixture_path(name);
+    char* path      = test_private_path(name);
     char* seed_path = fixture_path("seed8.png");
     size_t len = 0;
     char*  seed = heap_read_file(seed_path, &len);

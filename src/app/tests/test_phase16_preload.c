@@ -198,8 +198,7 @@ static void t16_6_window_slides_under_counts_2_2(Window* win)
     for (int i = 0; i < 10; ++i) {
         char name[32];
         sprintf(name, "p16_slide%d.png", i);
-        fixture_write_png(name, 16, 16, (unsigned int)(40 + i));
-        files[i] = fixture_path(name);
+        files[i] = still(name, (unsigned int)(40 + i));
         order[i] = files[i];
     }
 
@@ -755,10 +754,8 @@ static void t16_24_cached_file_change_rebuilds_the_slot(Window* win)
     Config* cfg = app_config(test_app());
     counts(0, 1, 2);
     config_set(cfg, "watch-changes", "true");
-    const char* name = "p16_watch.png";
-    fixture_write_png(name, 16, 16, 201);
-    char* shown = still("p16_img.png", 202);
-    char* cached = fixture_path(name);
+    char* shown  = still("p16_img.png", 202);
+    char* cached = still("p16_watch.png", 201);
     const char* order[2] = { shown, cached };
 
     expect(show_order(win, order, 2, shown), "the first unit never came up");
@@ -770,7 +767,7 @@ static void t16_24_cached_file_change_rebuilds_the_slot(Window* win)
     expect(old_w == 16 && old_h == 16, "the cached picture is %dx%d", old_w, old_h);
     expect(test_watch_count(window_change_manager(win)) >= 1, "showing the unit armed no watch");
 
-    fixture_write_png(name, 32, 32, 203);
+    rewrite_still("p16_watch.png", 32, 32, 203);
     expect(watch_manager_wait_reload(window_change_manager(win), cached, 2000),
            "the watch never saw the rewrite");
     test_input_pump(win);
@@ -831,8 +828,7 @@ static void t16_26_settings_counts_take_effect_at_once(Window* win)
     for (int i = 0; i < 4; ++i) {
         char name[32];
         sprintf(name, "p16_set%d.png", i);
-        fixture_write_png(name, 16, 16, (unsigned int)(220 + i));
-        files[i] = fixture_path(name);
+        files[i] = still(name, (unsigned int)(220 + i));
         order[i] = files[i];
     }
 
@@ -867,8 +863,7 @@ static void t16_27_growing_order_widens_the_window(Window* win)
     for (int i = 0; i < 4; ++i) {
         char name[32];
         sprintf(name, "p16_grow%d.png", i);
-        fixture_write_png(name, 16, 16, (unsigned int)(230 + i));
-        files[i] = fixture_path(name);
+        files[i] = still(name, (unsigned int)(230 + i));
     }
 
     window_set_size(win, 600, 400);
@@ -913,8 +908,7 @@ static void t16_28_wrapping_forward_window(Window* win)
     for (int i = 0; i < 4; ++i) {
         char name[32];
         sprintf(name, "p16_loop%d.png", i);
-        fixture_write_png(name, 16, 16, (unsigned int)(240 + i));
-        files[i] = fixture_path(name);
+        files[i] = still(name, (unsigned int)(240 + i));
         order[i] = files[i];
     }
 
@@ -981,8 +975,8 @@ static void t16_30_cache_array_is_the_config_size(Window* win)
     for (int i = 0; i < 12; ++i) {
         char name[32];
         sprintf(name, "p16_deep%d.png", i);
-        fixture_write_png(name, 8, 8, (unsigned int)(260 + i));
-        files[i] = fixture_path(name);
+        rewrite_still(name, 8, 8, (unsigned int)(260 + i));
+        files[i] = test_private_path(name);
         order[i] = files[i];
     }
 

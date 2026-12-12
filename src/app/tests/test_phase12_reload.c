@@ -178,7 +178,7 @@ static void t12_24_reload_of_media_that_decoded(Window* win)
    it again and the media appears. */
 static void t12_25_reload_picks_up_a_replaced_file(Window* win)
 {
-    const char* name = "reload8.png";
+    char* name = test_private_name("reload8.png");
     char* path = fixture_path(name);
     expect(fixture_write_raw(name, "not a png at all", 16), "the broken fixture could not be written");
 
@@ -209,6 +209,7 @@ static void t12_25_reload_picks_up_a_replaced_file(Window* win)
            "the fixed file keeps its Retry control");
 
     free(path);
+    free(name);
     test_close_scene(win, f);
 }
 

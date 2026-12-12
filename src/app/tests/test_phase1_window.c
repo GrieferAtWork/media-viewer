@@ -23,7 +23,7 @@
 static void start_config(const char* name)
 {
     Config* cfg = app_config(test_app());
-    char* path = fixture_path(name);
+    char* path = test_private_path(name);
     config_set_path(cfg, path);
     free(path);
 }

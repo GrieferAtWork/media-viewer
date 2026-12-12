@@ -643,7 +643,9 @@ static void t2_24_shell_drop_files(Window* win)
     test_frame_free(scene);
 
     char* temp     = heap_temp_path();
-    char* dir_path = heap_join_path(temp, "media-viewer-dropdir");
+    char* dir_name = heap_format("media-viewer-dropdir-%lu", (unsigned long)GetCurrentThreadId());
+    char* dir_path = heap_join_path(temp, dir_name);
+    free(dir_name);
     char* seed     = fixture_path("seed8.png");
     char* copy     = heap_join_path(dir_path, "shell-drop.png");
 

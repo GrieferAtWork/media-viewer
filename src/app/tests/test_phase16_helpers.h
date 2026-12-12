@@ -32,8 +32,18 @@ static void counts(int prev, int next, int threads)
 /* A small still written for this test; the caller frees the path. */
 static char* still(const char* name, unsigned int seed)
 {
-    fixture_write_png(name, 16, 16, seed);
-    return fixture_path(name);
+    char* priv = test_private_name(name);
+    fixture_write_png(priv, 16, 16, seed);
+    free(priv);
+    return test_private_path(name);
+}
+
+/* Rewrite one of the test's own stills at a different size. */
+static void rewrite_still(const char* name, int w, int h, unsigned int seed)
+{
+    char* priv = test_private_name(name);
+    fixture_write_png(priv, w, h, seed);
+    free(priv);
 }
 
 /* Seed the order and put `start` on screen; everything the pipeline holds has

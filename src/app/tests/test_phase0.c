@@ -295,20 +295,20 @@ static void t0_4_fixture_roundtrip(void)
 
     /* Fixtures must land in build\selftest\media, never in the current
        directory: a bare relative path would pollute the repo. */
-    char* first = fixture_path("t03_seed.png");
+    char* first = test_private_path("t03_seed.png");
     expect(strstr(first, "selftest") != NULL,
            "fixture path '%s' is not inside the self-test directory", first);
     expect(selftest_media_dir() != NULL && selftest_dir() != NULL,
            "the self-test directories were not initialised");
     free(first);
 
-    expect(fixture_write_png ("t03_seed.png", W, H, SEED), "could not write t03_seed.png");
-    expect(fixture_write_bmp ("t03_seed.bmp", W, H, SEED), "could not write t03_seed.bmp");
-    expect(fixture_write_ppm ("t03_seed.ppm", W, H, SEED), "could not write t03_seed.ppm");
-    expect(fixture_write_pgm ("t03_seed.pgm", W, H, SEED), "could not write t03_seed.pgm");
-    expect(fixture_write_tga ("t03_seed.tga", W, H, SEED), "could not write t03_seed.tga");
+    expect(test_write_png("t03_seed.png", W, H, SEED), "could not write t03_seed.png");
+    expect(test_write_bmp("t03_seed.bmp", W, H, SEED), "could not write t03_seed.bmp");
+    expect(test_write_ppm("t03_seed.ppm", W, H, SEED), "could not write t03_seed.ppm");
+    expect(test_write_pgm("t03_seed.pgm", W, H, SEED), "could not write t03_seed.pgm");
+    expect(test_write_tga("t03_seed.tga", W, H, SEED), "could not write t03_seed.tga");
 
-    char* png = fixture_path("t03_seed.png");
+    char* png = test_private_path("t03_seed.png");
     size_t len = 0;
     char* raw = heap_read_file(png, &len);
     expect(raw != NULL, "could not read back %s", png);
@@ -362,7 +362,7 @@ static void t0_4_fixture_roundtrip(void)
 
     const char* others[] = { "t03_seed.bmp", "t03_seed.ppm", "t03_seed.pgm", "t03_seed.tga" };
     for (size_t i = 0; i < countof(others); ++i) {
-        char* p = fixture_path(others[i]);
+        char* p = test_private_path(others[i]);
         int dw = 0, dh = 0;
         unsigned char* dec = fixture_decode_rgba(p, &dw, &dh);
         expect(dec != NULL, "could not decode fixture %s: %s", p, util_last_error());
@@ -582,7 +582,7 @@ static void t0_8_stubbed_effects(void)
 static void t0_9_buffers_and_file_reads(void)
 {
     /* An empty file is data, not an error. */
-    char* empty = fixture_path("t09_empty.bin");
+    char* empty = test_private_path("t09_empty.bin");
     expect(heap_write_file(empty, "", 0), "could not create the empty fixture");
     size_t len = 1;
     char* content = heap_read_file(empty, &len);

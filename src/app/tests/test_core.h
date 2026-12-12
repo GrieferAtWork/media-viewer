@@ -128,4 +128,31 @@ int       test_ink_extent(const Frame* f, int y0, int y1, int* left, int* right)
 void      test_posstore_on(void);
 char*     test_posstore_path(const char* tag);
 
+/* ---------------------------------------------------------------- private files
+   A file a test writes, rewrites or deletes lives in its own directory:
+   `build\selftest\media\private-<test id>-<thread id>`. Prepared fixtures are
+   read-only and stay where they are; anything a test touches is a private copy,
+   so no test can disturb a file another one is watching.
+
+   test_private_dir():   that directory, created on demand. Heap string.
+   test_private_name():  "<private dir>/<name>" - a name a fixture writer takes.
+   test_private_path():  the full path of a file in that directory.
+   test_private_copy():  copy a prepared fixture into that directory.
+   test_write_png/bmp/ppm/pgm/tga/raw/txt: fixture writers aimed at the
+                          running test's own file.
+    The first three return heap strings; the caller frees them.
+*/
+char*     test_private_dir(void);
+char*     test_private_name(const char* name);
+char*     test_private_path(const char* name);
+bool      test_private_copy(const char* fixture_name);
+
+bool      test_write_png (const char* name, int w, int h, unsigned int seed);
+bool      test_write_bmp (const char* name, int w, int h, unsigned int seed);
+bool      test_write_ppm (const char* name, int w, int h, unsigned int seed);
+bool      test_write_pgm (const char* name, int w, int h, unsigned int seed);
+bool      test_write_tga (const char* name, int w, int h, unsigned int seed);
+bool      test_write_raw (const char* name, const void* data, size_t len);
+bool      test_write_txt (const char* name, const char* utf8_text);
+
 #endif

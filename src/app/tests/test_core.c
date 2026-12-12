@@ -259,6 +259,110 @@ int test_failure_count(void) { return test_context()->failure_count; }
 const char* selftest_dir(void)       { return test_context()->selftest_dir; }
 const char* selftest_media_dir(void) { return test_context()->media_dir; }
 
+/* ---------------------------------------------------------------- private files
+   Every file a test creates, rewrites or deletes sits in a directory named
+   after the test and the thread that runs it, so no test ever touches a fixture
+   another test is reading or watching.
+   -------------------------------------------------------------- */
+
+static char* private_dir_rel(void)
+{
+    const char* id = test_current_id();
+    if (!id || !*id) id = "shared";
+    return heap_format("private-%s-%lu", id, (unsigned long)GetCurrentThreadId());
+}
+
+char* test_private_dir(void)
+{
+    char* rel  = private_dir_rel();
+    char* dir  = heap_join_path(selftest_media_dir(), rel);
+    free(rel);
+
+    wchar_t* wide = wide_from_utf8(dir);
+    if (wide) {
+        if (CreateDirectoryW(wide, NULL) == FALSE && GetLastError() != ERROR_ALREADY_EXISTS) {
+            char* why = win_error_text(GetLastError());
+            util_set_error("the private test directory '%s' could not be created (error %s)",
+                           dir, why);
+            free(why);
+        }
+        free(wide);
+    }
+    return dir;
+}
+
+char* test_private_name(const char* name)
+{
+    char* rel  = private_dir_rel();
+    char* out  = heap_join_path(rel, name);
+    free(rel);
+    free(test_private_dir());   /* the writers need the directory to exist */
+    return out;
+}
+
+char* test_private_path(const char* name)
+{
+    char* dir  = test_private_dir();
+    char* path = heap_join_path(dir, name);
+    free(dir);
+    return path;
+}
+
+bool test_private_copy(const char* fixture_name)
+{
+    char* src  = fixture_path(fixture_name);
+    char* dst  = test_private_path(fixture_name);
+    wchar_t* src_w = wide_from_utf8(src);
+    wchar_t* dst_w = wide_from_utf8(dst);
+
+    bool ok = src_w && dst_w && CopyFileW(src_w, dst_w, FALSE) != FALSE;
+    free(src_w);
+    free(dst_w);
+    free(src);
+    free(dst);
+
+    if (!ok) {
+        char* why = win_error_text(GetLastError());
+        util_set_error("the private copy of '%s' could not be made (error %s)",
+                       fixture_name, why);
+        free(why);
+    }
+    return ok;
+}
+
+/* Fixture writers aimed at the running test's own file. */
+static bool write_private(const char* name,
+                          bool (*writer)(const char*, int, int, unsigned int),
+                          int w, int h, unsigned int seed)
+{
+    char* priv = test_private_name(name);
+    bool ok = writer(priv, w, h, seed);
+    free(priv);
+    return ok;
+}
+
+bool test_write_png (const char* name, int w, int h, unsigned int seed) { return write_private(name, fixture_write_png,  w, h, seed); }
+bool test_write_bmp (const char* name, int w, int h, unsigned int seed) { return write_private(name, fixture_write_bmp,  w, h, seed); }
+bool test_write_ppm (const char* name, int w, int h, unsigned int seed) { return write_private(name, fixture_write_ppm,  w, h, seed); }
+bool test_write_pgm (const char* name, int w, int h, unsigned int seed) { return write_private(name, fixture_write_pgm,  w, h, seed); }
+bool test_write_tga (const char* name, int w, int h, unsigned int seed) { return write_private(name, fixture_write_tga,  w, h, seed); }
+
+bool test_write_raw(const char* name, const void* data, size_t len)
+{
+    char* priv = test_private_name(name);
+    bool ok = fixture_write_raw(priv, data, len);
+    free(priv);
+    return ok;
+}
+
+bool test_write_txt(const char* name, const char* utf8_text)
+{
+    char* priv = test_private_name(name);
+    bool ok = fixture_write_txt(priv, utf8_text);
+    free(priv);
+    return ok;
+}
+
 /* ---------------------------------------------------------------- scene helpers
    Every UI test builds and tears down a scene the same way, both times running
    ui_invalidate() so the composite is current before a frame is captured.

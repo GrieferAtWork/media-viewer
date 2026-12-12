@@ -63,7 +63,9 @@ static void ignored_notice(void* cookie, WatchAction action, const char* path)
    the unit reloads and the pixels on screen are the new ones. */
 static void t12_1_written_file_reloads(Window* win)
 {
-    const char* name  = "watch16.png";
+    /* The watched file is a private copy: its directory belongs to this test
+       alone, so no other test can produce a change event on it. */
+    char* name  = test_private_name("watch16.png");
     const unsigned int seed_before = 21, seed_after = 97;
 
     expect(fixture_write_png(name, 16, 16, seed_before), "the fixture could not be written");
@@ -105,6 +107,7 @@ static void t12_1_written_file_reloads(Window* win)
                      er, eg, eb, 255, "the file after the reload");
 
     free(path);
+    free(name);
     test_close_scene(win, f);
 }
 
@@ -113,7 +116,9 @@ static void t12_1_written_file_reloads(Window* win)
 /* One directory watch is live and it holds the file on screen. */
 static void t12_2_one_watch_per_window(Window* win)
 {
-    char* path = fixture_path("seed64.png");
+    expect(test_private_copy("seed64.png"), "the private copy could not be made: %s",
+           util_last_error());
+    char* path = test_private_path("seed64.png");
     show_one(win, path);
 
     ChangeWatchManager* mgr = window_change_manager(win);
@@ -140,10 +145,11 @@ static void t12_2_one_watch_per_window(Window* win)
    a live watch. Rewriting either side reloads the unit. */
 static void t12_3_split_unit_watches_both_directories(Window* win)
 {
-    const char* media_name = "watch_nav_a.png";
-    const char* text_name  = "watchsub\\watch_nav_a.txt";
+    char* media_name = test_private_name("watch_nav_a.png");
+    char* text_name  = test_private_name("watchsub\\watch_nav_a.txt");
+    char* priv_dir   = test_private_dir();
 
-    char* sub = heap_join_path(selftest_media_dir(), "watchsub");
+    char* sub = test_private_path("watchsub");
     wchar_t* sub_w = wide_from_utf8(sub);
     expect(CreateDirectoryW(sub_w, NULL) || GetLastError() == ERROR_ALREADY_EXISTS,
            "the fixture subdirectory could not be created");
@@ -167,8 +173,8 @@ static void t12_3_split_unit_watches_both_directories(Window* win)
     ChangeWatchManager* mgr = window_change_manager(win);
     expect(test_watch_count(mgr) == 2, "%d watches are live for a two-directory unit, expected 2",
            test_watch_count(mgr));
-    expect(test_watch_of_directory(mgr, selftest_media_dir()) != NULL,
-           "no watch reads the media directory");
+    expect(test_watch_of_directory(mgr, priv_dir) != NULL,
+           "no watch reads the test's own directory");
     expect(test_watch_of_directory(mgr, sub) != NULL, "no watch reads \"%s\"", sub);
 
     int reloads = test_input_command_exec_count(win, CMD_RELOAD);
@@ -200,6 +206,9 @@ static void t12_3_split_unit_watches_both_directories(Window* win)
     free(media);
     free(text);
     free(sub);
+    free(media_name);
+    free(text_name);
+    free(priv_dir);
     test_close_scene(win, test_open_scene(win, 400, 300));
 }
 
@@ -210,7 +219,7 @@ static void t12_3_split_unit_watches_both_directories(Window* win)
 static void t12_4_monitoring_off(Window* win)
 {
     Config* cfg = app_config(test_app());
-    const char* name = "watch_off.png";
+    char* name = test_private_name("watch_off.png");
     const unsigned int seed_before = 3, seed_after = 41;
 
     config_set(cfg, "watch-changes", "false");
@@ -242,6 +251,7 @@ static void t12_4_monitoring_off(Window* win)
     expect(test_watch_count(mgr) == 1, "switching monitoring on registered no file");
 
     free(path);
+    free(name);
     test_close_scene(win, f);
 }
 
@@ -251,8 +261,8 @@ static void t12_4_monitoring_off(Window* win)
    to the next live one, and nothing crashes. */
 static void t12_5_delete_moves_to_next(Window* win)
 {
-    const char* gone_name  = "watch_gone.png";
-    const char* other_name = "watch_live.png";
+    char* gone_name  = test_private_name("watch_gone.png");
+    char* other_name = test_private_name("watch_live.png");
 
     expect(fixture_write_png(gone_name, 8, 8, 12), "the first fixture could not be written");
     expect(fixture_write_png(other_name, 8, 8, 13), "the second fixture could not be written");
@@ -294,6 +304,8 @@ static void t12_5_delete_moves_to_next(Window* win)
 
     free(gone);
     free(other);
+    free(gone_name);
+    free(other_name);
     test_close_scene(win, f);
 }
 
@@ -303,7 +315,7 @@ static void t12_5_delete_moves_to_next(Window* win)
    zoom and the pan the user set. */
 static void t12_6_reload_keeps_zoom_and_pan(Window* win)
 {
-    const char* name = "watch_zoom.png";
+    char* name = test_private_name("watch_zoom.png");
 
     expect(fixture_write_png(name, 64, 64, 7), "the fixture could not be written");
     char* path = fixture_path(name);
@@ -352,6 +364,7 @@ static void t12_6_reload_keeps_zoom_and_pan(Window* win)
            rect0.x0, rect0.y0, rect0.x1, rect0.y1, rect1.x0, rect1.y0, rect1.x1, rect1.y1);
 
     free(path);
+    free(name);
     test_close_scene(win, test_open_scene(win, 400, 300));
 }
 
@@ -389,11 +402,12 @@ static void t12_7_named_pipe_arms_nothing(void)
    file names grows. A different directory gets its own watch. */
 static void t12_8_same_directory_reuses_the_watch(Window* win)
 {
-    const char* first_name  = "watch_same_a.png";
-    const char* other_name  = "watch_same_c.png";
-    const char* sub_name    = "watchsub/watch_same_b.png";
+    char* first_name  = test_private_name("watch_same_a.png");
+    char* other_name  = test_private_name("watch_same_c.png");
+    char* sub_name    = test_private_name("watchsub/watch_same_b.png");
+    char* priv_dir    = test_private_dir();
 
-    char* sub_dir = heap_join_path(selftest_media_dir(), "watchsub");
+    char* sub_dir = test_private_path("watchsub");
     wchar_t* sub_dir_w = wide_from_utf8(sub_dir);
     expect(CreateDirectoryW(sub_dir_w, NULL) || GetLastError() == ERROR_ALREADY_EXISTS,
            "the fixture subdirectory could not be created");
@@ -411,16 +425,16 @@ static void t12_8_same_directory_reuses_the_watch(Window* win)
     show_two(win, order);
 
     ChangeWatchManager* mgr = window_change_manager(win);
-    ChangeWatch* before = test_watch_of_directory(mgr, selftest_media_dir());
-    expect(before != NULL, "no watch reads the fixture directory");
+    ChangeWatch* before = test_watch_of_directory(mgr, priv_dir);
+    expect(before != NULL, "no watch reads \"%s\"", priv_dir);
     HANDLE thread_before = before ? before->_thread : NULL;
 
     test_press(win, CMD_NEXT, 1);
     test_render_wait_idle(window_render(win), 2000);
 
-    ChangeWatch* same_dir = test_watch_of_directory(mgr, selftest_media_dir());
+    ChangeWatch* same_dir = test_watch_of_directory(mgr, priv_dir);
     expect(same_dir == before, "the watch of \"%s\" was rebuilt for a file in it",
-           selftest_media_dir());
+           priv_dir);
     expect(same_dir && same_dir->_thread == thread_before, "the watch thread was restarted");
     expect(test_watch_count(mgr) == 1, "%d watches are live for one directory, expected 1",
            test_watch_count(mgr));
@@ -444,6 +458,10 @@ static void t12_8_same_directory_reuses_the_watch(Window* win)
     free(sub_file);
     free(sub_dir);
     free(sub_of_file);
+    free(first_name);
+    free(other_name);
+    free(sub_name);
+    free(priv_dir);
     test_close_scene(win, test_open_scene(win, 400, 300));
 }
 
@@ -453,15 +471,16 @@ static void t12_8_same_directory_reuses_the_watch(Window* win)
    registration: emptying the pipeline ends it, showing a file arms it again. */
 static void t12_9_watch_ends_with_its_last_registration(Window* win)
 {
-    const char* name = "watch_last.png";
+    char* name     = test_private_name("watch_last.png");
+    char* priv_dir = test_private_dir();
     expect(fixture_write_png(name, 8, 8, 51), "the fixture could not be written");
 
     char* path = fixture_path(name);
     show_one(win, path);
 
     ChangeWatchManager* mgr = window_change_manager(win);
-    ChangeWatch* watch = test_watch_of_directory(mgr, selftest_media_dir());
-    expect(watch != NULL, "no watch reads the fixture directory");
+    ChangeWatch* watch = test_watch_of_directory(mgr, priv_dir);
+    expect(watch != NULL, "no watch reads \"%s\"", priv_dir);
 
     WatchHandle* extra = watch_manager_add(mgr, path, ignored_notice, NULL);
     expect(extra != NULL, "the same file could not be registered twice");
@@ -476,12 +495,12 @@ static void t12_9_watch_ends_with_its_last_registration(Window* win)
     ui_invalidate(window_render(win));
     expect(test_watch_count(mgr) == 0, "%d watches are live with nothing on screen, expected 0",
            test_watch_count(mgr));
-    expect(test_watch_of_directory(mgr, selftest_media_dir()) == NULL,
-           "the watch of \"%s\" outlived its last file", selftest_media_dir());
+    expect(test_watch_of_directory(mgr, priv_dir) == NULL,
+           "the watch of \"%s\" outlived its last file", priv_dir);
 
     /* Arming again builds a fresh watch, which sees a change. */
     show_one(win, path);
-    ChangeWatch* rebuilt = test_watch_of_directory(mgr, selftest_media_dir());
+    ChangeWatch* rebuilt = test_watch_of_directory(mgr, priv_dir);
     expect(rebuilt != NULL, "showing the file again armed no watch");
     expect(watch_registration_count(rebuilt) == 1, "%d registrations after re-arming, expected 1",
            watch_registration_count(rebuilt));
@@ -489,6 +508,8 @@ static void t12_9_watch_ends_with_its_last_registration(Window* win)
     expect(watch_manager_wait_reload(mgr, path, 2000), "the rebuilt watch saw nothing");
 
     free(path);
+    free(name);
+    free(priv_dir);
     test_close_scene(win, test_open_scene(win, 400, 300));
 }
 
