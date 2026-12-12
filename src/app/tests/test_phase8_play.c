@@ -343,7 +343,10 @@ static void t8_6_first_frame_early(Window* win)
     expect(test_loader_wait_terminal(loader, 1000), "the decode never reached a terminal state");
     expect(loader_status(loader) == LOADER_LOADED,
            "a file whose second frame is broken ended as %d", (int)loader_status(loader));
-    expect(render_poll(window_render(win)), "the decode published no stage");
+    /* The stage is harvested by the nudge the loader posts, so the wait for the
+       pipeline to come to rest is what proves the stage was handed over. */
+    expect(test_render_wait_idle(window_render(win), 2000), "the pipeline never came to rest");
+    render_apply_stages(window_render(win));
 
     expect(media_has_pixels(render_media(window_render(win))), "frame 0 of the broken file is not on screen");
     expect(anim_active(media_anim(render_media(window_render(win)))) && anim_playing(media_anim(render_media(window_render(win)))), "playback did not start on frame 0");

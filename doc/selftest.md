@@ -73,23 +73,46 @@ Actually figuring out the issue will require a process as stated above, so an ov
 verbose analysis wouldn't even be that useful once the process of actually fixing
 the issue starts.
 
-### T8.6
+### T8.4
 
 ```
-  FAIL  T8.6     the decode published no stage
+  FAIL  T8.4     the playback pump did not settle
 ```
 
-The reader on the loader thread is ahead of the test's wait under load, so the stage
-is past the "in flight" point when it is read. Passing alone.
+The pump thread gets no worker time while the rest of the suite runs, so the wait on
+its quiet event expires. Seen in a full `--release` run; passing alone.
+
+### T8.5
+
+```
+  FAIL  T8.5     the playback pump did not settle
+  FAIL  T8.5     a full load accounts for 1 resident frames
+  FAIL  T8.5     a full load of four frames holds 2 pixel buffers
+  FAIL  T8.5     100 advances of a full load hold 2 pixel buffers
+```
+
+The frame cache is read straight after the tick loop: the pump on the loader thread
+has not consumed every boundary the test posted. Seen in a full `--release` run.
 
 ### T12.8
 
 ```
   FAIL  T12.8    1 watches are live for two directories, expected 2
+  FAIL  T12.8    1 files are registered in one directory, expected 2
 ```
 
 The watch thread for the sub-directory registers after the test counts the manager's
 watches. Passing alone.
+
+### T13.36
+
+```
+  FAIL  T13.36   the reopened pane starts at line 0, not 120
+  FAIL  T13.36   the caret came back on line 200, not 120
+```
+
+The reopened text pane is read before its decode and the stored position have been
+applied. Seen in a full `--release` run; passing alone.
 
 ## Budget issues
 
