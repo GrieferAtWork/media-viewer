@@ -707,13 +707,22 @@ void test_run_all_impl(const int* phases, int phase_count,
    `FAIL` line always accompanies an assertion failure, a `WARN` line marks a test
    that needed a re-run, and a `PASS` line per test only when `verbose` is set. */
 int test_run_all(const int* phases, int phase_count,
-                 const char** only_ids, int only_count)
+                 const char** only_ids, int only_count, int times)
 {
+    app_assert(times >= 1);
+
     printf("self-test suite: %d test(s)\n", test_total());
     fflush(stdout);
 
-    test_run_all_impl(phases, phase_count, only_ids, only_count);
-    fflush(stdout);
+    for (int run = 1; run <= times; ++run) {
+        if (times > 1) { printf("run %d of %d\n", run, times); fflush(stdout); }
+
+        test_run_all_impl(phases, phase_count, only_ids, only_count);
+        fflush(stdout);
+
+        /* A failing run, or one where the filter matched nothing, ends the loop. */
+        if (test_track_get_failures() > 0 || test_track_get_run() == 0) break;
+    }
 
     printf("\n");
     if (test_track_get_run() == 0) {

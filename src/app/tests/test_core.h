@@ -50,9 +50,12 @@ typedef struct Test {
    to the listed phase numbers, `only_ids` (NULL = all of them) to the listed
    test ids; both filters are OR-ed. `verbose` prints a `PASS ...` line for each
    test that runs; without it only failures are printed. The header line and the
-   closing summary are printed either way. */
+   closing summary are printed either way.
+   `times` runs the whole filtered set that many times (>= 1); the first run with
+   a failure stops the loop, so the counters in the summary cover the runs that
+   actually took place. */
 int test_run_all(const int* phases, int phase_count,
-                 const char** only_ids, int only_count);
+                 const char** only_ids, int only_count, int times);
 void test_list(void);
 
 /* Assertion. The message arguments are evaluated only when the predicate fails,

@@ -938,6 +938,56 @@ static void t0_29_repeated_filters_accumulate(void)
     cli_fini(&o);
 }
 
+/* -------------------------------------------------------------- T0.30 */
+
+/* --times takes one positive number, in either form; anything else is refused. */
+static void t0_30_times_flag(void)
+{
+    CliOptions o;
+
+    char* x1[] = { "media-viewer.exe", "--selftest", "--times", "3" };
+    expect(cli_init((int)countof(x1), x1, &o, true), "--times 3 was rejected");
+    expect(o.times == 3, "--times 3 gave %d", o.times);
+    cli_fini(&o);
+
+    char* x2[] = { "media-viewer.exe", "--selftest", "--times=1" };
+    expect(cli_init((int)countof(x2), x2, &o, true), "--times=1 was rejected");
+    expect(o.times == 1, "--times=1 gave %d", o.times);
+    cli_fini(&o);
+
+    /* Without the flag the suite runs once. */
+    char* x3[] = { "media-viewer.exe", "--selftest" };
+    expect(cli_init((int)countof(x3), x3, &o, true), "a plain self-test run was rejected");
+    expect(o.times == 1, "the default run count is %d", o.times);
+    cli_fini(&o);
+
+    /* A repeated flag keeps the last value. */
+    char* x4[] = { "media-viewer.exe", "--selftest", "--times", "2", "--times=5" };
+    expect(cli_init((int)countof(x4), x4, &o, true), "a repeated --times was rejected");
+    expect(o.times == 5, "the last --times did not win (%d)", o.times);
+    cli_fini(&o);
+
+    char* x5[] = { "media-viewer.exe", "--selftest", "--times" };
+    expect(!cli_init((int)countof(x5), x5, &o, true), "--times without a number was accepted");
+    cli_fini(&o);
+
+    char* x6[] = { "media-viewer.exe", "--selftest", "--times=" };
+    expect(!cli_init((int)countof(x6), x6, &o, true), "--times= was accepted");
+    cli_fini(&o);
+
+    char* x7[] = { "media-viewer.exe", "--selftest", "--times", "0" };
+    expect(!cli_init((int)countof(x7), x7, &o, true), "--times 0 was accepted");
+    cli_fini(&o);
+
+    char* x8[] = { "media-viewer.exe", "--selftest", "--times", "-2" };
+    expect(!cli_init((int)countof(x8), x8, &o, true), "--times -2 was accepted");
+    cli_fini(&o);
+
+    char* x9[] = { "media-viewer.exe", "--selftest", "--times", "two" };
+    expect(!cli_init((int)countof(x9), x9, &o, true), "--times two was accepted");
+    cli_fini(&o);
+}
+
 const Test phase0_util_tests[] = {
     UNIT_TEST("T0.10", "growable buffer",              t0_10_growable_buffer),
     UNIT_TEST("T0.11", "raw heap blocks, 0-size cases", t0_11_heap_blocks),
@@ -959,5 +1009,6 @@ const Test phase0_util_tests[] = {
     UNIT_TEST("T0.27", "win_error_text spells out a Win32 code", t0_27_win_error_text),
     UNIT_TEST("T0.28", "--phase and --only take several values",  t0_28_multi_value_filters),
     UNIT_TEST("T0.29", "repeated --phase and --only accumulate",  t0_29_repeated_filters_accumulate),
+    UNIT_TEST("T0.30", "--times takes one positive number",       t0_30_times_flag),
     TEST_TABLE_END,
 };

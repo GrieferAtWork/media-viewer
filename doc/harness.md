@@ -10,7 +10,7 @@ build.bat                 debug   -> out\media-viewer-d.exe  (/MTd, _DEBUG) - th
 build.bat --release       release -> out\media-viewer-r.exe
 test.bat                  build + run whole suite (debug binary)
 test.bat --release        same, against the release binary
-media-viewer.exe --selftest [--list | --only <ID>[,<ID>...] | --phase <N>[,<N>...]] [--verbose]
+media-viewer.exe --selftest [--list | --only <ID>[,<ID>...] | --phase <N>[,<N>...]] [--verbose] [--times <N>]
 media-viewer.exe --settings-shot=<tab>   save build\selftest\settings-<tab>.png and exit (`all` captures every tab)
 media-viewer.exe [file] [--perf-log] [--vo-seed=<file> | --vo-seed-and-delete=<file>]
 media-viewer.exe --preload-ffmpeg-dlls      loads the FFmpeg dlls and exits
@@ -54,6 +54,10 @@ is attached to. A repeated flag adds to the values already collected (`--phase 1
 --phase 2` = phases 1 and 2). Otherwise only `FAIL` and `WARN` lines appear. A `WARN` line marks a
 test that ran past its budget and only passed on a later attempt; the closing summary
 also counts those tests. A filter matching nothing prints `no test matched the filter`.
+
+`--times <N>` (`--times=N`) repeats the filtered set N times, 1 by default: the header
+prints once and every run is preceded by a `run <n> of <N>` line, the closing summary
+totals the runs that took place, and the first run with a failure ends the loop.
 
 In self-test mode the window is never `ShowWindow`'d; `ui_invalidate()` still
 composites and blits, so captures and clicks behave as in normal mode.

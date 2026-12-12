@@ -9,7 +9,7 @@ tests the optimized build).
 | Phase | IDs | Covers |
 |---|---|---|
 | 0 | T0.1 – T0.9 | harness |
-| 0 | T0.10 – T0.29 | util, command-line parsing |
+| 0 | T0.10 – T0.30 | util, command-line parsing |
 | 1 | T1.1 – T1.21 | config, window geometry |
 | 2 | T2.1 – T2.26 | window shell, dropped files |
 | 3 | T3.1 – T3.12 | format detection |
@@ -93,6 +93,15 @@ already gone when the ink is read. Passing alone.
 
 The reader on the loader thread is ahead of the test's wait under load, so the stage
 is past the "in flight" point when it is read. Passing alone.
+
+### T12.8
+
+```
+  FAIL  T12.8    1 watches are live for two directories, expected 2
+```
+
+The watch thread for the sub-directory registers after the test counts the manager's
+watches. Passing alone.
 
 ## Budget issues
 
