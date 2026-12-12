@@ -715,6 +715,10 @@ static void t2_25_ole_hdrop_keeps_original_path(Window* win)
 
     expect(test_render_wait_idle(window_render(win), 1000), "the dropped media never finished loading");
 
+    /* The walk the drop starts clears the seeded list before the Explorer entries
+       arrive: the order is read once that walk has closed. */
+    expect(test_vo_wait_complete(window_view_order(win), 2000), "the dropped order never closed");
+
     const char* current = vo_current_path(window_view_order(win));
     expect(current != NULL && strcmp(current, file) == 0,
            "the dropped file was opened as '%s' instead of '%s'",
