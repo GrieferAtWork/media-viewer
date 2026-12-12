@@ -37,11 +37,18 @@ typedef struct Test {
     const char* name;
     void (*fn)(void); // Actual typing depends on kind
     TestKind kind;
+    bool solo;        // runs only while no other test is running (see *_SOLO_* macros)
 } Test;
 
-#define UNIT_TEST(id, name, fn)        { id, name, &fn, TEST_KIND_UNIT }
-#define INTEGRATION_TEST(id, name, fn) { id, name, (void (*)(void))&fn, TEST_KIND_INTEGRATION }
-#define TEST_TABLE_END                 { NULL, NULL, NULL, TEST_KIND_UNIT }
+#define UNIT_TEST(id, name, fn)        { id, name, &fn, TEST_KIND_UNIT, false }
+#define INTEGRATION_TEST(id, name, fn) { id, name, (void (*)(void))&fn, TEST_KIND_INTEGRATION, false }
+
+/* SOLO_*: the test counts a process-wide resource, so it is handed out only when
+   no other test is running, and nothing else starts while it runs. */
+#define SOLO_UNIT_TEST(id, name, fn)        { id, name, &fn, TEST_KIND_UNIT, true }
+#define SOLO_INTEGRATION_TEST(id, name, fn) { id, name, (void (*)(void))&fn, TEST_KIND_INTEGRATION, true }
+
+#define TEST_TABLE_END                 { NULL, NULL, NULL, TEST_KIND_UNIT, false }
 
 
 #define TEST_BUDGET_MS 1000

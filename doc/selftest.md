@@ -84,16 +84,14 @@ the issue starts.
 A cached decode on a loader thread reaches its overlay arm while the test reads the
 overlay state of the shown item.
 
-## Tests that need `--threads 1`
+## Solo tests
 
 A test that counts a process-wide resource sees the resources held by the tests
-running beside it, so those assertions only hold with a single worker (`doc/harness.md`).
-Observed with `--threads 4`:
+running beside it. Such a test is registered with `SOLO_UNIT_TEST`/`SOLO_INTEGRATION_TEST`:
+it is handed out only when no other test is running, and no other test starts while
+it runs (`doc/harness.md`).
 
-- T1.5, T1.11 — the config file/serialisation is compared byte-for-byte
-- T5.8, T5.13, T8.9, T8.56, T8.57, T9.3, T9.6 — live pixel-buffer counts
-- T7.36 — GDI object counts
-- T11.13, T11.31, T11.32 — Scintilla pane counts and class registration
+- T8.5 — live pixel-buffer counts
 
 ## Budget issues
 

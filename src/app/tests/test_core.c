@@ -708,9 +708,11 @@ typedef struct TestPool {
     int next;                    /* index of the next test to hand out                 */
     char* running;               /* [owned] [1..1] [0..count] non-zero while it runs   */
     int running_count;           /* tests in progress right now                        */
+    int solo_running;            /* > 0 while a solo test is in progress               */
     int worker_count;            /* threads feeding the pool                           */
     CRITICAL_SECTION lock;       /* [lock] next, running, running_count, last_take     */
     LARGE_INTEGER last_take;     /* QPC reading of the most recent hand-out            */
+    HANDLE drain;                /* [owned] [1..1] set while no test is running        */
 } TestPool;
 
 static void test_pool_init(TestPool* pool, const Test** tests, int count, int workers)
@@ -721,6 +723,8 @@ static void test_pool_init(TestPool* pool, const Test** tests, int count, int wo
     pool->count        = count;
     pool->worker_count = workers;
     pool->running      = heap_alloc_zero((size_t)count * sizeof(char));
+    pool->drain        = CreateEvent(NULL, TRUE, TRUE, NULL);
+    app_assert(pool->drain != NULL);
     InitializeCriticalSection(&pool->lock);
     gle_warnif(!QueryPerformanceCounter(&pool->last_take));
 }
@@ -728,23 +732,38 @@ static void test_pool_init(TestPool* pool, const Test** tests, int count, int wo
 static void test_pool_fini(TestPool* pool)
 {
     DeleteCriticalSection(&pool->lock);
+    if (pool->drain) CloseHandle(pool->drain);
     free(pool->running);
     free(pool->tests);
 }
 
 /* The next pending test, or -1 when the list is exhausted. Handing one out is
-   what resets the stall timer. */
+   what resets the stall timer. A solo test - one that counts a process-wide
+   resource - is handed out only when the pool is empty, and nothing is handed
+   out while it runs, so the workers waiting for it are blocked on `drain`. */
 static int test_pool_take(TestPool* pool)
 {
-    EnterCriticalSection(&pool->lock);
-    int idx = pool->next < pool->count ? pool->next++ : -1;
-    if (idx >= 0) {
+    for (;;) {
+        EnterCriticalSection(&pool->lock);
+        if (pool->next >= pool->count) {
+            LeaveCriticalSection(&pool->lock);
+            return -1;
+        }
+        bool solo_next = pool->tests[pool->next]->solo;
+        if (pool->solo_running || (solo_next && pool->running_count > 0)) {
+            LeaveCriticalSection(&pool->lock);
+            WaitForSingleObject(pool->drain, INFINITE);
+            continue;
+        }
+        int idx = pool->next++;
         pool->running[idx]    = 1;
         pool->running_count++;
+        if (pool->tests[idx]->solo) pool->solo_running = 1;
+        ResetEvent(pool->drain);
         gle_warnif(!QueryPerformanceCounter(&pool->last_take));
+        LeaveCriticalSection(&pool->lock);
+        return idx;
     }
-    LeaveCriticalSection(&pool->lock);
-    return idx;
 }
 
 static void test_pool_finish(TestPool* pool, int idx)
@@ -752,6 +771,8 @@ static void test_pool_finish(TestPool* pool, int idx)
     EnterCriticalSection(&pool->lock);
     pool->running[idx]    = 0;
     pool->running_count--;
+    if (pool->tests[idx]->solo) pool->solo_running = 0;
+    if (pool->running_count == 0) SetEvent(pool->drain);
     LeaveCriticalSection(&pool->lock);
 }
 

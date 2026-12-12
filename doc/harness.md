@@ -137,6 +137,10 @@ unwinds to `main.c`'s `__try/__except`, which prints the code and stops the run.
   another test and the database beside the exe is never used. A test that must control
   the window itself (custom title, close/rebuild) takes no parameter and is registered
   as a `UNIT_TEST`.
+- `SOLO_UNIT_TEST(...)` / `SOLO_INTEGRATION_TEST(...)` — the same, but the pool hands
+  the test out only when no other test is running and hands out nothing while it runs;
+  workers blocked on it wait on the pool's `drain` event, which is set when the last
+  running test finishes.
 
 Before every test attempt `test_attempt()` clears the worker pool (`loader_pool_clear()`)
 and rebuilds the app (`test_context_reset()`), which starts from a fresh config holding
