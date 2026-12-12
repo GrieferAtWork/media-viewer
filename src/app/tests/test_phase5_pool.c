@@ -26,6 +26,7 @@
    ends. */
 static void t5_17_idle_worker_leaves_the_pool(Window* win)
 {
+    loader_pool_clear(); /* no worker thread is parked */
     Config* cfg = app_config(test_app());
     char* path = fixture_path("seed64.png");
     const char* order[1] = { path };
@@ -63,6 +64,7 @@ static void t5_17_idle_worker_leaves_the_pool(Window* win)
    in the pool and the next load claims that same thread. */
 static void t5_18_parked_worker_is_reused(Window* win)
 {
+    loader_pool_clear(); /* no worker thread is parked */
     char* a = fixture_path("seed64.png");
     char* b = fixture_path("seed8.png");
     const char* order[2] = { a, b };
