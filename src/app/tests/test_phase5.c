@@ -308,6 +308,10 @@ static void t5_2_loading_overlay(Window* win)
     Frame* scene = empty_scene(win, 800, 600);
     int area = media_area_bottom(win);
 
+    /* Held at its first unit of work: the decode stays in flight while the
+       overlay is read off the screen. */
+    test_loader_hold_upcoming(true);
+
     render_show(window_render(win), path);
     LoaderThread* loader = media_loader(render_media(window_render(win)));
     expect(loader != NULL, "no pipeline for media1200x600.ppm: %s", util_last_error());
@@ -344,6 +348,7 @@ static void t5_2_loading_overlay(Window* win)
            bright, cfg->text_fg[0], cfg->text_fg[1], cfg->text_fg[2]);
     test_frame_free(f);
 
+    test_loader_release(loader);
     expect(test_loader_wait_terminal(loader, 4000), "the 1200x600 decode never finished");
     expect(loader_status(loader) == LOADER_LOADED, "the 1200x600 decode ended %s",
            loader_state(loader));
@@ -360,6 +365,7 @@ static void t5_2_loading_overlay(Window* win)
     expect_screen_matches(win, f, 9, 0, 0, 1);
     test_frame_free(f);
 
+    test_loader_hold_upcoming(false);
     test_close_scene(win, scene);
     free(path);
 }

@@ -73,18 +73,6 @@ Actually figuring out the issue will require a process as stated above, so an ov
 verbose analysis wouldn't even be that useful once the process of actually fixing
 the issue starts.
 
-### T5.2
-
-```
-  FAIL  T5.2     the decode never armed the overlay with a 0 ms delay
-  FAIL  T5.2     the decode is loaded, so there is nothing in flight to overlay
-  FAIL  T5.2     the overlay ink spans columns 0..799; the text box is 340..459
-  FAIL  T5.2     the overlay ink spans rows 0..539; the text box is 258..281
-```
-
-The decode finishes inside the attempt's budget on a loaded machine, so the overlay is
-already gone when the ink is read. Passing alone.
-
 ### T8.6
 
 ```
