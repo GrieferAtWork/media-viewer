@@ -42,7 +42,8 @@ both for a navigation.
 
 A test never writes into a prepared fixture: files it creates, rewrites or deletes
 live in `build\selftest\media\private-<test id>-<thread id>` (`test_private_*` and
-`test_write_*`, `src/app/tests/test_core.h`). Watch tests keep the watched files
+`test_write_*`, `src/app/tests/test_core.h`). `test_private_clean()` deletes every
+`private-*` directory left by an earlier run before the first test starts. Watch tests keep the watched files
 there as well, since a watch covers one directory. `doc/media-fixtures.md` lists the
 helpers. Failure images (`build\selftest\fail-T<id>.png`) are review artifacts and
 stay in `build\selftest`.

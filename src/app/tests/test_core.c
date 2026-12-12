@@ -265,6 +265,68 @@ const char* selftest_media_dir(void) { return test_context()->media_dir; }
    another test is reading or watching.
    -------------------------------------------------------------- */
 
+/* Delete a directory and everything inside it. */
+static void remove_tree(const char* dir)
+{
+    char*    pattern    = heap_join_path(dir, "*");
+    wchar_t* pattern_w  = wide_from_utf8(pattern);
+    free(pattern);
+
+    WIN32_FIND_DATAW fd;
+    HANDLE it = pattern_w ? FindFirstFileW(pattern_w, &fd) : INVALID_HANDLE_VALUE;
+    free(pattern_w);
+    if (it == INVALID_HANDLE_VALUE) return;
+
+    do {
+        if (fd.cFileName[0] == L'.' &&
+            (fd.cFileName[1] == L'\0' || fd.cFileName[1] == L'.')) continue;
+
+        char* name  = heap_dup_w(fd.cFileName);
+        char* child = heap_join_path(dir, name);
+        free(name);
+
+        wchar_t* child_w = wide_from_utf8(child);
+        if (child_w) {
+            if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+                remove_tree(child);
+                gle_warnif(!RemoveDirectoryW(child_w));
+            } else {
+                gle_warnif(!DeleteFileW(child_w));
+            }
+            free(child_w);
+        }
+        free(child);
+    } while (FindNextFileW(it, &fd));
+    FindClose(it);
+}
+
+void test_private_clean(void)
+{
+    char*    pattern    = heap_join_path(selftest_media_dir(), "private-*");
+    wchar_t* pattern_w  = wide_from_utf8(pattern);
+    free(pattern);
+
+    WIN32_FIND_DATAW fd;
+    HANDLE it = pattern_w ? FindFirstFileW(pattern_w, &fd) : INVALID_HANDLE_VALUE;
+    free(pattern_w);
+    if (it == INVALID_HANDLE_VALUE) return;   /* none left over */
+
+    do {
+        if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) continue;
+        char* name  = heap_dup_w(fd.cFileName);
+        char* dir   = heap_join_path(selftest_media_dir(), name);
+        free(name);
+        remove_tree(dir);
+        wchar_t* dir_w = wide_from_utf8(dir);
+        if (dir_w) {
+            gle_warnif(!RemoveDirectoryW(dir_w));
+            free(dir_w);
+        }
+        free(dir);
+    } while (FindNextFileW(it, &fd));
+    FindClose(it);
+}
+
 static char* private_dir_rel(void)
 {
     const char* id = test_current_id();

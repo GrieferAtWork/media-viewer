@@ -151,6 +151,7 @@ static int run_selftest(CliOptions* opt)
     test_debug_runtime_setup();
     setvbuf(stdout, NULL, _IONBF, 0);
     setvbuf(stderr, NULL, _IONBF, 0);
+    test_private_clean();
     fixtures_prepare();
 
     if (opt->list) {

@@ -146,6 +146,7 @@ char*     test_private_dir(void);
 char*     test_private_name(const char* name);
 char*     test_private_path(const char* name);
 bool      test_private_copy(const char* fixture_name);
+void      test_private_clean(void);   /* drop private-* dirs left by an earlier run */
 
 bool      test_write_png (const char* name, int w, int h, unsigned int seed);
 bool      test_write_bmp (const char* name, int w, int h, unsigned int seed);
