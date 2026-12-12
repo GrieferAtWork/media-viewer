@@ -27,12 +27,13 @@
     list of migrations. doc/posstore.md.
     -------------------------------------------------------------------------- */
 
-/* A store of its own, in the self-test directory. Caller destroys it. */
-static PosStore* probe_store(const char* tag)
+/* A store of its own, in the self-test directory: one database per test and
+   thread. Caller destroys it. */
+static PosStore* probe_store(void)
 {
     test_posstore_on();
     Config* cfg = app_config(test_app());
-    char* path = test_posstore_path(tag);
+    char* path = test_posstore_path(test_current_id());
     PosStore* store = posstore_create(path, cfg);
     free(path);
     return store;
@@ -57,7 +58,7 @@ static void plant_foreign_migration(const char* path)
 
 static void t13_30_position_round_trip(void)
 {
-    PosStore* store = probe_store("roundtrip");
+    PosStore* store = probe_store();
     expect(store != NULL, "the position store could not be created: %s", util_last_error());
     if (!store) return;
 
@@ -116,7 +117,7 @@ static void t13_30_position_round_trip(void)
 static void t13_31_migrations_recorded(void)
 {
     Config* cfg = app_config(test_app());
-    char* path = test_posstore_path("migrations");
+    char* path = test_posstore_path(test_current_id());
     PosStore* store = posstore_create(path, cfg);
     expect(store != NULL, "the position store could not be created: %s", util_last_error());
     if (!store) { free(path); return; }
@@ -146,7 +147,7 @@ static void t13_32_foreign_database_rebuilt(void)
 {
     Config* cfg = app_config(test_app());
     test_posstore_on();
-    char* path = test_posstore_path("foreign");
+    char* path = test_posstore_path(test_current_id());
 
     /* A file that is not a database at all. */
     expect(heap_write_file(path, "this is not a sqlite file", 22),
@@ -194,7 +195,7 @@ static void t13_32_foreign_database_rebuilt(void)
 static void t13_33_toggles_gate_the_store(void)
 {
     Config* cfg = app_config(test_app());
-    PosStore* store = probe_store("toggles");
+    PosStore* store = probe_store();
     expect(store != NULL, "the position store could not be created: %s", util_last_error());
     if (!store) return;
 
@@ -225,8 +226,9 @@ static void t13_33_toggles_gate_the_store(void)
 
 static void t13_34_video_resumes(Window* win)
 {
-    PosStore* store = test_posstore_own(win, "video-resume");
-    expect(store != NULL, "the window has no position store of its own");
+    test_posstore_on();
+    PosStore* store = window_posstore(win);
+    expect(store != NULL, "the window owns no position store");
     if (!store) return;
     expect(test_posstore_clear(store), "the position tables could not be emptied");
 
@@ -267,8 +269,9 @@ static void t13_34_video_resumes(Window* win)
 
 static void t13_35_animation_resumes(Window* win)
 {
-    PosStore* store = test_posstore_own(win, "anim-resume");
-    expect(store != NULL, "the window has no position store of its own");
+    test_posstore_on();
+    PosStore* store = window_posstore(win);
+    expect(store != NULL, "the window owns no position store");
     if (!store) return;
     expect(test_posstore_clear(store), "the position tables could not be emptied");
 
@@ -310,8 +313,9 @@ static void t13_35_animation_resumes(Window* win)
 
 static void t13_36_text_resumes(Window* win)
 {
-    PosStore* store = test_posstore_own(win, "text-resume");
-    expect(store != NULL, "the window has no position store of its own");
+    test_posstore_on();
+    PosStore* store = window_posstore(win);
+    expect(store != NULL, "the window owns no position store");
     if (!store) return;
     expect(test_posstore_clear(store), "the position tables could not be emptied");
 
@@ -362,7 +366,7 @@ static void t13_37_off_switch_means_no_file(void)
     config_set(cfg, "remember-video-position", "false");
     config_set(cfg, "remember-text-position", "false");
 
-    char* path = test_posstore_path("never");
+    char* path = test_posstore_path(test_current_id());
     PosStore* store = posstore_create(path, cfg);
     expect(store != NULL, "the position store could not be created: %s", util_last_error());
     if (store) {

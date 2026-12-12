@@ -376,19 +376,21 @@ char* test_posstore_path(const char* tag)
     return path;
 }
 
-PosStore* test_posstore_own(Window* win, const char* tag)
+/* Every integration window gets its own database file, so a remembered position
+   can never come from another test - the file is only opened once something is
+   actually written to it. */
+static void test_posstore_pin(Window* win, const char* tag)
 {
     app_assert(win != NULL);
     app_assert(tag != NULL);
-    test_posstore_on();
 
     PosStore* store = window_posstore(win);
-    if (!store) return NULL;
+    if (!store) return;
 
     char* path = test_posstore_path(tag);
-    bool ok = path && test_posstore_set_path(store, path);
+    if (!path || !test_posstore_set_path(store, path))
+        expect(false, "the position store could not be moved to its own file");
     free(path);
-    return ok ? store : NULL;
 }
 
 static void run_test(const Test *test)
@@ -404,6 +406,7 @@ static void run_test(const Test *test)
                 expect(false, "the test window could not be created");
                 return;
             }
+            test_posstore_pin(win, test->id);
             ((void(*)(Window*))test->fn)(win);
             window_destroy(win);
             break;

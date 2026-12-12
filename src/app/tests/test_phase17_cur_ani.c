@@ -905,9 +905,10 @@ static void t17_14_loop_off_and_on(Window* win)
     Anim* anim;
 
     /* The second pass resumes at the frame the finished first pass left, so the
-       store is switched on and given a database of its own. */
-    PosStore* store = test_posstore_own(win, "loop-ani");
-    expect(store != NULL, "the window has no position store of its own");
+       store is switched on; the window already has a database of its own. */
+    test_posstore_on();
+    PosStore* store = window_posstore(win);
+    expect(store != NULL, "the window owns no position store");
     if (store) expect(test_posstore_clear(store), "the position tables could not be emptied");
 
     test_config_set_bool(cfg, "loop-animations", false);

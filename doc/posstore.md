@@ -74,5 +74,6 @@ clamped by the text pane.
 `remember-video-position` and `remember-text-position` (both `true` by default)
 gate writes and reads of the respective kind. With a switch off, the store is
 never opened and nothing is written. The self-test suite pins both to `false`
-before every test; a test that uses the store switches them on and moves its
-store onto its own database file with `test_posstore_set_path()`.
+before every test and points every test window's store at its own file in
+`build\selftest\` (`positions-<test id>-<thread id>.db`) through
+`test_posstore_set_path()`, so the sidecar beside the exe is never used by a run.
