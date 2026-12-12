@@ -118,7 +118,7 @@ are released immediately after. The child PIDL comes from one of two routes:
 - **fallback:** the view's own IDList array, walked as above. Needed for views
   whose items are not children of a plain folder, such as search results.
 
-`show_in_explorer(file, origin_window)` (in `stubs.c`) uses that when the window
+`show_in_explorer(app, file, origin_window)` (in `stubs.c`) uses that when the window
 is still open. Otherwise it opens a temporary apartment with
 `CoInitializeEx(NULL, COINIT_APARTMENTTHREADED)` - `S_OK` when the thread was not
 apartment-threaded yet (`CoUninitialize` closes it at the end), `S_FALSE` when it

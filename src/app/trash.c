@@ -38,12 +38,12 @@ bool window_trash_current_unit(Window* win)
 
     const char* question = (count == 2) ? "Move 2 files to the Recycle Bin?"
                                         : "Move 1 file to the Recycle Bin?";
-    if (!confirm_yes_no(window_handle(win), "Move to trash", question)) return false;
+    if (!confirm_yes_no(window_app(win), window_handle(win), "Move to trash", question)) return false;
 
     ViewOrder* order = window_view_order(win);
     int moved = 0;
     for (int i = 0; i < count; ++i) {
-        if (!move_to_trash(files[i])) continue;
+        if (!move_to_trash(window_app(win), files[i])) continue;
         vo_mark_deleted(order, files[i]);
         ++moved;
     }

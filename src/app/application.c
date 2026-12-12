@@ -2,6 +2,8 @@
 
 #include "application.h"
 
+#include <stdlib.h>
+
 #include "config.h"
 #include "util.h"
 #include "stubs.h"
@@ -27,6 +29,18 @@ void app_fini(Application* app)
 {
     app_assert(app != NULL);
     config_fini(&app->_config);
+
+#ifndef WITHOUT_TESTS
+    free(app->last_open);
+    free(app->last_explorer);
+    free(app->last_clipboard);
+    free(app->last_restart);
+    for (size_t i = 0; i < app->trash_count; ++i)
+        free(app->trash_paths[i]);
+    free(app->trash_paths);
+    free(app->last_confirm);
+    buf_free(&app->audio_pcm);
+#endif // !WITHOUT_TESTS
 }
 
 Config* app_config(Application* app)

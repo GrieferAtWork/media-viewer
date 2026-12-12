@@ -183,7 +183,7 @@ void input_execute_command(Window* win, Command cmd)
         case CMD_NEXT:              render_go_next(window_render(win)); break;
         case CMD_SHOW_IN_EXPLORER: {
             const char* path = split_side_a_path(render_split(window_render(win)));
-            if (path) show_in_explorer(path, vo_origin_window(window_view_order(win)));
+            if (path) show_in_explorer(window_app(win), path, vo_origin_window(window_view_order(win)));
             break;
         }
         case CMD_ZOOM_CYCLE:
@@ -235,7 +235,7 @@ void input_execute_command(Window* win, Command cmd)
             break;
         case CMD_OPEN_EXTERNALLY: {
             const char* path = item ? media_current_path(item) : NULL;
-            if (path && path[0]) open_externally(path);
+            if (path && path[0]) open_externally(window_app(win), path);
             break;
         }
         case CMD_RELOAD: {
@@ -250,13 +250,13 @@ void input_execute_command(Window* win, Command cmd)
             const char* path = item ? media_current_path(item) : NULL;
             if (path && path[0]) {
                 char* abs = heap_absolute_path(path);
-                if (abs) { copy_to_clipboard(abs); free(abs); }
+                if (abs) { copy_to_clipboard(window_app(win), abs); free(abs); }
             }
             break;
         }
         case CMD_COPY_REFERENCE: {
             char* ref = screen_reference(window_render(win));
-            if (ref) { copy_to_clipboard(ref); free(ref); }
+            if (ref) { copy_to_clipboard(window_app(win), ref); free(ref); }
             break;
         }
         case CMD_MOVE_TO_TRASH:

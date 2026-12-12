@@ -156,20 +156,10 @@ void test_context_reset(TestContext* ctx)
 {
     app_fini(&ctx->_app);
     app_init(&ctx->_app);
-    ctx->decode_hold = false;
 }
 
 void test_context_fini(TestContext* ctx)
 {
-    free(ctx->last_open);
-    free(ctx->last_explorer);
-    free(ctx->last_clipboard);
-    free(ctx->last_restart);
-    for (size_t i = 0; i < ctx->trash_count; ++i)
-        free(ctx->trash_paths[i]);
-    free(ctx->trash_paths);
-    free(ctx->last_confirm);
-    buf_free(&ctx->audio_pcm);
     buf_free(&ctx->_out);
 
     app_fini(&ctx->_app);

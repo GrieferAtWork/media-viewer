@@ -925,7 +925,7 @@ bool loader_thread_init(LoaderThread* loader, struct Media* media,
     loader->_thread_is_up = true;
     loader->_displayed    = displayed;
 #ifndef WITHOUT_TESTS
-    if (test_context()->decode_hold) {
+    if (window_app(owner_window)->decode_hold) {
         loader->_held         = true;
         loader->_hold_gate    = CreateEvent(NULL, FALSE, FALSE, NULL);
         loader->_hold_sitting = CreateEvent(NULL, FALSE, FALSE, NULL);
@@ -1135,7 +1135,7 @@ bool loader_wait_idle(LoaderThread* loader, int timeout_ms)                    /
 /* Decodes created from now on start held at their first unit of work. */
 void test_loader_hold_upcoming(bool hold)          // [lock]
 {
-    test_context()->decode_hold = hold;
+    test_app()->decode_hold = hold;
 }
 
 /* One unit of work of a held decode: it runs to the next boundary and sits there

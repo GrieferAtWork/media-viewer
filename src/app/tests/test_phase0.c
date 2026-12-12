@@ -552,18 +552,18 @@ static void t0_8_stubbed_effects(void)
 {
     expect(stubs_active(), "the binary is not in self-test mode");
 
-    open_externally("C:\\selftest\\sample.jpg");
+    open_externally(test_app(), "C:\\selftest\\sample.jpg");
     expect(test_last_open() != NULL &&
            strcmp(test_last_open(), "C:\\selftest\\sample.jpg") == 0,
            "open_externally recorded '%s'", test_last_open() ? test_last_open() : "(null)");
 
-    show_in_explorer("C:\\selftest\\sample.jpg", NULL);
+    show_in_explorer(test_app(), "C:\\selftest\\sample.jpg", NULL);
     expect(test_last_explorer() != NULL &&
            strcmp(test_last_explorer(), "C:\\selftest\\sample.jpg") == 0,
            "show_in_explorer recorded '%s'",
            test_last_explorer() ? test_last_explorer() : "(null)");
 
-    copy_to_clipboard("C:\\selftest\\sample.jpg");
+    copy_to_clipboard(test_app(), "C:\\selftest\\sample.jpg");
     expect(test_last_clipboard() != NULL &&
            strcmp(test_last_clipboard(), "C:\\selftest\\sample.jpg") == 0,
            "copy_to_clipboard recorded '%s'",

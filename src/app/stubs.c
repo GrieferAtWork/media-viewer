@@ -20,16 +20,18 @@ static void shell_open(const char* path)
     free(w);
 }
 
-void open_externally(const char* path)
+void open_externally(Application* app, const char* path)
 {
+    app_assert(app != NULL);
     if (!path) return;
 #ifndef WITHOUT_TESTS
     if (stubs_active()) {
-        TestContext* c = test_context();
-        free(c->last_open);
-        c->last_open = heap_strdup(path);
+        free(app->last_open);
+        app->last_open = heap_strdup(path);
         return;
     }
+#else // WITHOUT_TESTS
+    (void)app;
 #endif // !WITHOUT_TESTS
     shell_open(path);
 }
@@ -38,15 +40,17 @@ void open_externally(const char* path)
    file in it and bring it to the front; otherwise open the containing folder
    with the file selected. */
 
-void show_in_explorer(const char* file, HWND origin_window)
+void show_in_explorer(Application* app, const char* file, HWND origin_window)
 {
+    app_assert(app != NULL);
 #ifndef WITHOUT_TESTS
     if (stubs_active()) {
-        TestContext* c = test_context();
-        free(c->last_explorer);
-        c->last_explorer = heap_strdup(file ? file : "");
+        free(app->last_explorer);
+        app->last_explorer = heap_strdup(file ? file : "");
         return;
     }
+#else // WITHOUT_TESTS
+    (void)app;
 #endif // !WITHOUT_TESTS
     if (origin_window && vo_explorer_select(origin_window, file)) return;
     if (!file)
@@ -76,17 +80,19 @@ void show_in_explorer(const char* file, HWND origin_window)
 
 /* The clipboard holds UTF-16: the text is widened, emptied into a movable
    global block and handed to CF_UNICODETEXT. */
-void copy_to_clipboard(const char* text)
+void copy_to_clipboard(Application* app, const char* text)
 {
+    app_assert(app != NULL);
     if (!text) return;
 
 #ifndef WITHOUT_TESTS
     if (stubs_active()) {
-        TestContext* c = test_context();
-        free(c->last_clipboard);
-        c->last_clipboard = heap_strdup(text);
+        free(app->last_clipboard);
+        app->last_clipboard = heap_strdup(text);
         return;
     }
+#else // WITHOUT_TESTS
+    (void)app;
 #endif // !WITHOUT_TESTS
 
     wchar_t* wide = wide_from_utf8(text);
@@ -132,16 +138,18 @@ void copy_to_clipboard(const char* text)
 }
 
 /* The modal yes/no popup. The answer is what the popup returns: IDYES is yes. */
-bool confirm_yes_no(HWND owner, const char* title, const char* text)
+bool confirm_yes_no(Application* app, HWND owner, const char* title, const char* text)
 {
+    app_assert(app != NULL);
 #ifndef WITHOUT_TESTS
     if (stubs_active()) {
-        TestContext* c = test_context();
-        free(c->last_confirm);
-        c->last_confirm = heap_format("%s: %s", title ? title : "", text ? text : "");
-        ++c->confirm_count;
-        return c->confirm_answer;
+        free(app->last_confirm);
+        app->last_confirm = heap_format("%s: %s", title ? title : "", text ? text : "");
+        ++app->confirm_count;
+        return app->confirm_answer;
     }
+#else // WITHOUT_TESTS
+    (void)app;
 #endif // !WITHOUT_TESTS
 
     wchar_t* wtitle = wide_from_utf8(title ? title : "");
@@ -155,23 +163,25 @@ bool confirm_yes_no(HWND owner, const char* title, const char* text)
 
 /* The shell's Recycle Bin: FO_DELETE with FOF_ALLOWUNDO hands the file to it,
    so it can be restored from there. pFrom wants a double-null terminated path. */
-bool move_to_trash(const char* path)
+bool move_to_trash(Application* app, const char* path)
 {
+    app_assert(app != NULL);
     if (!path || !path[0]) return false;
 
 #ifndef WITHOUT_TESTS
     if (stubs_active()) {
-        TestContext* c = test_context();
-        if (c->trash_count == c->trash_space) {
-            size_t space = c->trash_space ? c->trash_space * 2 : 8;
-            char** paths = (char**)realloc(c->trash_paths, space * sizeof(char*));
+        if (app->trash_count == app->trash_space) {
+            size_t space = app->trash_space ? app->trash_space * 2 : 8;
+            char** paths = (char**)realloc(app->trash_paths, space * sizeof(char*));
             if (!paths) return false;
-            c->trash_paths = paths;
-            c->trash_space = space;
+            app->trash_paths = paths;
+            app->trash_space = space;
         }
-        c->trash_paths[c->trash_count++] = heap_strdup(path);
+        app->trash_paths[app->trash_count++] = heap_strdup(path);
         return true;
     }
+#else // WITHOUT_TESTS
+    (void)app;
 #endif // !WITHOUT_TESTS
 
     wchar_t* wide = wide_from_utf8(path);
@@ -204,18 +214,20 @@ bool move_to_trash(const char* path)
 /* Re-register the process so the OS starts it again when the session ends; the
    command line names the seed file the view-order is restored from. A crash or
    hang does not trigger the restart. */
-bool register_restart(const char* command_line)
+bool register_restart(Application* app, const char* command_line)
 {
+    app_assert(app != NULL);
     if (!command_line) return false;
 
 #ifndef WITHOUT_TESTS
     if (stubs_active()) {
-        TestContext* c = test_context();
-        free(c->last_restart);
-        c->last_restart = heap_strdup(command_line);
-        ++c->restart_count;
+        free(app->last_restart);
+        app->last_restart = heap_strdup(command_line);
+        ++app->restart_count;
         return true;
     }
+#else // WITHOUT_TESTS
+    (void)app;
 #endif // !WITHOUT_TESTS
 
     wchar_t* wide = wide_from_utf8(command_line);
@@ -230,42 +242,42 @@ bool register_restart(const char* command_line)
 void test_audio_sink_write(const short* pcm, int sample_count)
 {
     if (!pcm || sample_count <= 0) return;
-    TestContext* c = test_context();
+    Application* app = test_app();
     for (int i = 0; i < sample_count; ++i) {
         int a = pcm[i] < 0 ? -pcm[i] : pcm[i];
-        if (a > c->audio_peak) c->audio_peak = a;
+        if (a > app->audio_peak) app->audio_peak = a;
     }
-    buf_append(&c->audio_pcm, pcm, (size_t)sample_count * sizeof(short));
-    c->audio_samples += sample_count;
+    buf_append(&app->audio_pcm, pcm, (size_t)sample_count * sizeof(short));
+    app->audio_samples += sample_count;
 }
 
-const char* test_last_open(void)     { return test_context()->last_open; }
-const char* test_last_explorer(void) { return test_context()->last_explorer; }
-const char* test_last_clipboard(void){ return test_context()->last_clipboard; }
-const char* test_last_restart_command(void) { return test_context()->last_restart; }
-int         test_restart_count(void)        { return test_context()->restart_count; }
+const char* test_last_open(void)     { return test_app()->last_open; }
+const char* test_last_explorer(void) { return test_app()->last_explorer; }
+const char* test_last_clipboard(void){ return test_app()->last_clipboard; }
+const char* test_last_restart_command(void) { return test_app()->last_restart; }
+int         test_restart_count(void)        { return test_app()->restart_count; }
 
 /* The yes/no popup and the Recycle Bin: how often they were asked, what they
    were asked about, and in which order paths were moved. */
-void test_stubs_set_confirm_answer(bool answer) { test_context()->confirm_answer = answer; }
-int  test_confirm_count(void)                   { return test_context()->confirm_count; }
-const char* test_last_confirm_text(void)        { return test_context()->last_confirm; }
-size_t test_trash_count(void)                   { return test_context()->trash_count; }
+void test_stubs_set_confirm_answer(bool answer) { test_app()->confirm_answer = answer; }
+int  test_confirm_count(void)                   { return test_app()->confirm_count; }
+const char* test_last_confirm_text(void)        { return test_app()->last_confirm; }
+size_t test_trash_count(void)                   { return test_app()->trash_count; }
 const char* test_trash_path(size_t index)
 {
-    const TestContext* c = test_context();
-    return index < c->trash_count ? c->trash_paths[index] : NULL;
+    const Application* app = test_app();
+    return index < app->trash_count ? app->trash_paths[index] : NULL;
 }
 
-long        test_audio_sample_count(void) { return test_context()->audio_samples; }
-int         test_audio_peak(void)    { return test_context()->audio_peak; }
+long        test_audio_sample_count(void) { return test_app()->audio_samples; }
+int         test_audio_peak(void)    { return test_app()->audio_peak; }
 
 /* The sample the null sink recorded at position `index` (0 for the first one
    ever submitted); 0 outside the recording. */
 short       test_audio_sample_at(long index)
 {
-    const TestContext* c = test_context();
-    if (index < 0 || (size_t)index * sizeof(short) >= c->audio_pcm.len) return 0;
-    return ((const short*)c->audio_pcm.data)[index];
+    const Application* app = test_app();
+    if (index < 0 || (size_t)index * sizeof(short) >= app->audio_pcm.len) return 0;
+    return ((const short*)app->audio_pcm.data)[index];
 }
 #endif // !WITHOUT_TESTS

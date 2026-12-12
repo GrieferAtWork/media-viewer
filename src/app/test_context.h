@@ -13,33 +13,16 @@
 
 /* --------------------------------------------------------------------------
    test_context.c - the singleton holding every runtime state the self-test
-   suite carries: the Application the tests run on, the side effects the stubs
-   record and the harness's own counters. `test_context()` is the only way in;
-   stubs.c and test_core.c write the fields directly.
+   suite carries: the Application the tests run on and the harness's own
+   counters. `test_context()` is the only way in; stubs.c and test_core.c write
+   the fields directly. The side effects the stubs record live on the
+   Application (application.h).
    -------------------------------------------------------------------------- */
 
 #ifndef WITHOUT_TESTS
 typedef struct TestContext {
     Application _app;         /* [1..1] the app every test runs on */
     Buf         _out;         /* [owned] pending stdout output, written by flush */
-
-    /* Recorded side effects (stubs.c): the real action is replaced by a note. */
-    char*   last_open;        /* [0..1] [owned] last external-open request        */
-    char*   last_explorer;    /* [0..1] [owned] last "show in Explorer" call      */
-    char*   last_clipboard;   /* [0..1] [owned] last reference copied             */
-    char*   last_restart;     /* [0..1] [owned] last restart request              */
-    int     restart_count;
-    long    audio_samples;    /* samples the null audio sink was handed           */
-    int     audio_peak;       /* largest absolute value among them                */
-    Buf     audio_pcm;        /* [owned] every sample the null sink was handed    */
-    char**  trash_paths;      /* [1..1] [owned] [0..trash_count] [owned]
-                               paths move_to_trash was asked for, in order        */
-    size_t  trash_count;
-    size_t  trash_space;      /* slots allocated for trash_paths                  */
-    char*   last_confirm;     /* [0..1] [owned] "title: text" of the last popup   */
-    int     confirm_count;
-    bool    confirm_answer;   /* what the test answers the popup with             */
-    bool    decode_hold;      /* decodes created while set start held at their first unit of work */
 
     /* Harness state (test_core.c). */
     int         failure_count;

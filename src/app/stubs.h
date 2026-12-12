@@ -6,23 +6,30 @@
 #include <stdbool.h>
 #include <windows.h>
 
+#include "application.h"
+
 /* --------------------------------------------------------------------------
    stubs.c - external side effects through one indirection, so the self-test
    records them instead of performing them (shell, Explorer, clipboard, sound).
+   `app` is the application that asked: in self-test mode the side effect is
+   recorded on it instead of happening. A normal run ignores the argument.
    -------------------------------------------------------------------------- */
 
-void open_externally(const char* path);       /* default program for `path` */
-void show_in_explorer(const char* file, HWND origin_window);
+void open_externally(Application* app, const char* path);
+                                              /* default program for `path` */
+void show_in_explorer(Application* app, const char* file, HWND origin_window);
                                               /* focus the view that launched us
                                                  if it is still open, otherwise
                                                  open the folder and select `file` */
-void copy_to_clipboard(const char* text);     /* CF_UNICODETEXT onto the clipboard */
-bool confirm_yes_no(HWND owner, const char* title, const char* text);
-                                               /* the modal yes/no popup the user answers */
-bool move_to_trash(const char* path);         /* `path` into the shell's Recycle Bin */
-bool register_restart(const char* command_line);
-                                               /* RegisterApplicationRestart for
-                                                  the next session start */
+void copy_to_clipboard(Application* app, const char* text);
+                                              /* CF_UNICODETEXT onto the clipboard */
+bool confirm_yes_no(Application* app, HWND owner, const char* title, const char* text);
+                                              /* the modal yes/no popup the user answers */
+bool move_to_trash(Application* app, const char* path);
+                                              /* `path` into the shell's Recycle Bin */
+bool register_restart(Application* app, const char* command_line);
+                                              /* RegisterApplicationRestart for
+                                                 the next session start */
 
 #ifdef WITHOUT_TESTS
 #define stubs_active() false

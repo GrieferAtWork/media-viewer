@@ -6,6 +6,7 @@
 #include <stdbool.h>
 #include <windows.h>
 #include "config.h"
+#include "util.h"   /* Buf */
 
 #ifndef APP_SETTINGS_WINDOW_FWD
 #define APP_SETTINGS_WINDOW_FWD
@@ -33,6 +34,27 @@ typedef struct Application {
     Config _config;      /* [1..1] the settings of this run, set up by app_init */
     HWND   _settings;    /* [0..1] this app's settings dialog: NULL while it is closed */
     HWND   _about;       /* [0..1] this app's About window: NULL while it is closed */
+
+#ifndef WITHOUT_TESTS
+    /* Recorded side effects (stubs.c): in self-test mode the real action is
+       replaced by a note here. */
+    char*   last_open;        /* [0..1] [owned] last external-open request        */
+    char*   last_explorer;    /* [0..1] [owned] last "show in Explorer" call      */
+    char*   last_clipboard;   /* [0..1] [owned] last reference copied             */
+    char*   last_restart;     /* [0..1] [owned] last restart request              */
+    int     restart_count;
+    long    audio_samples;    /* samples the null audio sink was handed           */
+    int     audio_peak;       /* largest absolute value among them                */
+    Buf     audio_pcm;        /* [owned] every sample the null sink was handed    */
+    char**  trash_paths;      /* [1..1] [owned] [0..trash_count] [owned]
+                               paths move_to_trash was asked for, in order        */
+    size_t  trash_count;
+    size_t  trash_space;      /* slots allocated for trash_paths                  */
+    char*   last_confirm;     /* [0..1] [owned] "title: text" of the last popup   */
+    int     confirm_count;
+    bool    confirm_answer;   /* what the test answers the popup with             */
+    bool    decode_hold;      /* decodes created while set start held at their first unit of work */
+#endif // !WITHOUT_TESTS
 } Application;
 
 /* Set up the app-level objects in the storage the caller provides. */

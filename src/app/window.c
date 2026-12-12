@@ -725,7 +725,7 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 if (!restore_cli) restore_cli = shown ? heap_format("\"%s\"", shown)
                                                       : heap_strdup("");
 
-                if (restore_cli) register_restart(restore_cli);
+                if (restore_cli) register_restart(window_app(w), restore_cli);
                 free(restore_cli);
             }
             return TRUE;
