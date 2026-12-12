@@ -73,63 +73,6 @@ Actually figuring out the issue will require a process as stated above, so an ov
 verbose analysis wouldn't even be that useful once the process of actually fixing
 the issue starts.
 
-### T5.19
-
-```
-  FAIL  T5.19    479955 pixels are inked; the preview covers 800x600
-```
-
-The preview's displayed rect comes out a hair short of the media area on a loaded
-machine, so a few background pixels stay uninked. Re-running the phase passes.
-
-### T15.67
-
-```
-  FAIL  T15.67   the settings window is still open after Save
-```
-
-Over the same budget overrun: the test clicks Save and immediately looks for the
-closed window, so a slow repaint/close pass leaves the window alive when the check
-runs. Passing alone, it closes normally.
-
-### T12.8
-
-```
-  FAIL  T12.8    1 watches are live for two directories, expected 2
-  FAIL  T12.8    1 files are registered in one directory, expected 2
-```
-
-The watch threads start late under load, so one directory is not yet registered when
-the count is read. Passing alone, both watches are live.
-
-### T10.17
-
-```
-  FAIL  T10.17   the loaded media was not applied
-```
-
-The seed order is read on the view-order thread; under load the apply lands after
-the test's wait. Passing alone, it applies immediately.
-
-### T5.4
-
-```
-  FAIL  T5.4     the incoming media is pending before the screen is composited
-```
-
-The loader publishes its stage before the composited frame arrives, so the pending
-state is already gone when the capture is read. Passing alone.
-
-### T12.27
-
-```
-  FAIL  T12.27   f5 left the media at 0x0
-  FAIL  T12.27   the unbound Reload entry could not be invoked
-```
-
-The reload re-decodes on a loader thread; under load the media object is not yet
-back on the pipeline when the size is read. Passing alone, `f5` reloads normally.
-
 ### T5.2
 
 ```
