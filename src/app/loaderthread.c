@@ -820,7 +820,31 @@ static void release_worker_if_cached(LoaderThread* loader)
     }
 }
 
+static void loader_body_impl(LoaderThread* loader, LoaderWorker* worker);
+
+/* How many worker bodies of this loader are in flight: one per claim. */
+static int loader_body_count(LoaderThread* loader)                                // [lock]
+{
+    app_assert(loader != NULL);
+    AcquireSRWLockExclusive(&loader->_lock);
+    int n = loader->_bodies;
+    ReleaseSRWLockExclusive(&loader->_lock);
+    return n;
+}
+
+/* Every claim of a worker runs a body on it; the count of bodies in flight is
+   what `loader_thread_fini` waits for. */
 static void loader_thread_body(LoaderThread* loader, LoaderWorker* worker)
+{
+    loader_body_impl(loader, worker);
+
+    AcquireSRWLockExclusive(&loader->_lock);
+    if (loader->_bodies > 0) loader->_bodies--;
+    ReleaseSRWLockExclusive(&loader->_lock);
+    gle_warnif(!SetEvent(loader->_finished_event));
+}
+
+static void loader_body_impl(LoaderThread* loader, LoaderWorker* worker)
 {
     DecodeCookie cookie;
     cookie.loader  = loader;
@@ -846,7 +870,6 @@ static void loader_thread_body(LoaderThread* loader, LoaderWorker* worker)
         if (mediatype_probe_file(loader->_path, &probe)) {
             if (probe.kind == KIND_VIDEO) {
                 video_loader_body(loader, &probe, worker, &cookie);
-                gle_warnif(!SetEvent(loader->_finished_event));
                 return;
             }
         }
@@ -927,9 +950,17 @@ bool loader_thread_init(LoaderThread* loader, struct Media* media,
         return false;          /* the owner's loader_thread_fini closes what exists */
     }
 
+    AcquireSRWLockExclusive(&loader->_lock);
+    loader->_bodies = 1;              /* the worker claimed below runs one body */
+    ReleaseSRWLockExclusive(&loader->_lock);
+
     loader->_worker = worker_take(loader);
-    if (!loader->_worker) return false;
-    loader->_worker_taken = true;   /* a worker ran this loader's body to its end */
+    if (!loader->_worker) {
+        AcquireSRWLockExclusive(&loader->_lock);
+        loader->_bodies = 0;
+        ReleaseSRWLockExclusive(&loader->_lock);
+        return false;
+    }
 
     AcquireSRWLockExclusive(&loader->_lock);
     loader->_thread_is_up = true;
@@ -951,7 +982,6 @@ void loader_thread_fini(LoaderThread* loader)
 
     AcquireSRWLockExclusive(&loader->_lock);
     loader->_stop_requested = true;
-    LoaderWorker* w = loader->_worker;
 #ifndef WITHOUT_TESTS
     /* A held decode only leaves its boundary through the gate: opening it here
        lets the worker see the stop. */
@@ -959,13 +989,18 @@ void loader_thread_fini(LoaderThread* loader)
 #endif // !WITHOUT_TESTS
     ReleaseSRWLockExclusive(&loader->_lock);
 
-    /* The worker may have handed itself back to the pool while its body was still
-       running: the loader is only free to go once that body has ended. */
-    if (loader->_worker_taken) {
-        if (w) gle_warnif(!SetEvent(loader->_queue_event));             /* wake the pump so it sees the stop */
-        gle_warnif(WaitForSingleObject(loader->_finished_event, INFINITE) == WAIT_FAILED);   /* the loader's work is done */
+    /* A body outlives the worker that handed itself back to the pool: it is still
+       pumping. Every body claimed by this loader is counted; the wake is repeated
+       until each of them has seen the stop and ended. */
+    while (loader_body_count(loader) > 0) {
+        gle_warnif(!SetEvent(loader->_queue_event));                        /* the pump sees the stop */
+        gle_warnif(WaitForSingleObject(loader->_finished_event, 100) == WAIT_FAILED);
     }
 
+    AcquireSRWLockExclusive(&loader->_lock);
+    LoaderWorker* w = loader->_worker;          /* a body may have parked it meanwhile */
+    loader->_worker = NULL;
+    ReleaseSRWLockExclusive(&loader->_lock);
     if (w) worker_park_or_exit(w);
 
     AcquireSRWLockExclusive(&loader->_lock);
@@ -1021,7 +1056,7 @@ void loader_set_displayed(LoaderThread* loader, bool displayed)                /
         if (w) {
             loader->_worker       = w;
             loader->_thread_is_up = true;
-            gle_warnif(!ResetEvent(loader->_finished_event));
+            loader->_bodies++;
         }
     }
     bool wake = loader->_thread_is_up;

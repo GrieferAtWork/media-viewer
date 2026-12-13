@@ -92,8 +92,8 @@ typedef struct LoaderThread {
                                                       wake-up for the pump or the stop       */
     HANDLE           _state_event;                     /* [0..1] [owned] [valid_if(_thread_is_up)] set
                                                       at every state change                  */
-    HANDLE           _finished_event;                  /* [0..1] [owned] manual reset: the loader's
-                                                      work is done, the worker parked        */
+    HANDLE           _finished_event;                  /* [0..1] [owned] manual reset: a worker body of this
+                                                      ended; the worker may still be parked   */
     HANDLE           _first_frame_event;               /* [0..1] [owned] manual reset: frame 0 of the
                                                       media is decodable                     */
     LoaderStatus     _status;                          /* [lock(_lock)] the state of the decode */
@@ -104,10 +104,10 @@ typedef struct LoaderThread {
                                                       `loading-overlay-ms`                   */
     bool             _first_frame_ready;               /* [lock(_lock)] frame 0 is in a stage */
     bool             _thread_is_up;                    /* [lock(_lock)] the worker is running  */
-    bool             _worker_taken;                    /* [const] a worker ran this loader's
-                                                      body: `_finished_event` is set when that
-                                                      body ends, whether the worker is still
-                                                      claimed or parked                          */
+    int              _bodies;                          /* [lock(_lock)] worker bodies of this
+                                                      loader in flight: one per claim. Each
+                                                      claim runs a body that ends by setting
+                                                      `_finished_event` when it ends                          */
     bool             _displayed;                       /* [lock(_lock)] this item is on screen:
                                                       every pipeline side starts true, a cached
                                                       preload item is taken out of it           */
