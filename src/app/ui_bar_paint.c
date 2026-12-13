@@ -3,8 +3,8 @@
 #include "ui_bar.h"
 
 #include <string.h>
-#include <uxtheme.h>
 #include <vsstyle.h>
+#include "dynlib/uxtheme.h"
 #include "window.h"
 #include "config.h"
 #include "util.h"
@@ -34,11 +34,12 @@
 #define ZOOM_TEXT_FONT_DIV 2
 #define ZOOM_TEXT_FONT_MIN 8
 
-/* The theme class of the window's buttons, opened once per bar. */
-static HANDLE bar_theme(UIBar* bar)
+/* The theme class of the window's buttons, opened once per bar. NULL when
+   uxtheme.dll cannot be bound or has no "Button" class. */
+static HANDLE bar_theme(LibUxtheme* ux, UIBar* bar)
 {
     if (!bar->_theme)
-        bar->_theme = OpenThemeData(window_handle(bar->_owner_window), L"Button");
+        bar->_theme = ux->OpenThemeData(window_handle(bar->_owner_window), L"Button");
     return bar->_theme;
 }
 
@@ -52,9 +53,15 @@ static int button_theme_state(const UIBarControl* c, const DRAWITEMSTRUCT* dis)
 
 static void paint_button_face(UIBar* bar, HDC dc, const RECT* r, int state)
 {
-    HANDLE theme = bar_theme(bar);
-    if (theme && DrawThemeBackground(theme, dc, BP_PUSHBUTTON, state, r, NULL) == S_OK)
-        return;
+    LibUxtheme* ux = uxtheme_require();
+    if (ux) {
+        HANDLE theme = bar_theme(ux, bar);
+        if (theme) {
+            app_assert(ux != NULL);
+            if (ux->DrawThemeBackground(theme, dc, BP_PUSHBUTTON, state, r, NULL) == S_OK)
+                return;
+        }
+    }
 
     COLORREF face = GetSysColor(COLOR_3DFACE);
     if (state == PBS_PRESSED)       face = GetSysColor(COLOR_3DSHADOW);

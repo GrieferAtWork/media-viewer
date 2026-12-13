@@ -15,7 +15,7 @@
 
 static LibShlwapi  g_shlwapi;          /* the singleton: handle and pointers */
 static bool        g_shlwapi_bound = false;
-static SRWLOCK     g_shlwapi_lock;     /* zero-initialised SRWLOCK is initialised */
+static SRWLOCK     g_shlwapi_lock = SRWLOCK_INIT;
 
 LibShlwapi* shlwapi_require(void)
 {

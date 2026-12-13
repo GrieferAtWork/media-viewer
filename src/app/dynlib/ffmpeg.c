@@ -16,7 +16,7 @@
 
 static LibFFmpeg g_ffmpeg;              /* the singleton: handles and pointers */
 static bool      g_ffmpeg_bound = false;
-static SRWLOCK   g_ffmpeg_lock;         /* zero-initialised SRWLOCK is initialised */
+static SRWLOCK   g_ffmpeg_lock = SRWLOCK_INIT;
 
 /* A bare name: LoadLibraryW looks in the executable's own directory first,
    which is where the FFmpeg DLLs sit. */

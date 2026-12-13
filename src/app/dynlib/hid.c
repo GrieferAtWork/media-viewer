@@ -14,7 +14,7 @@
 
 static LibHid  g_hid;            /* the singleton: handle and pointers */
 static bool    g_hid_bound = false;
-static SRWLOCK g_hid_lock;       /* zero-initialised SRWLOCK is initialised */
+static SRWLOCK g_hid_lock = SRWLOCK_INIT;
 
 static void hid_unbind(void)
 {

@@ -191,6 +191,13 @@ animation frame does not repaint the band. A button face is painted into its own
 `CreateDIBSection` memory DC and copied with one `BitBlt`; `WM_ERASEBKGND` is answered
 with 1 so the control is never cleared before its face lands.
 
+The face itself is the system theme's `Button` class: `OpenThemeData` on the window,
+`DrawThemeBackground` per state, `CloseThemeData` at `ui_bar_fini()`. Those three are
+not linked — `uxtheme_require()` (`src/app/dynlib/uxtheme.c`) `LoadLibrary`s
+`uxtheme.dll` on the first face painted. Without the binding the theme handle stays
+NULL and the face is a flat `COLOR_3DFACE` fill framed in `COLOR_3DSHADOW`
+(`COLOR_3DSHADOW` pressed, `COLOR_3DLIGHT` disabled).
+
 | slot | control | command |
 |---|---|---|
 | `SLOT_PREV` / `SLOT_NEXT` | buttons | `CMD_PREV` / `CMD_NEXT` |

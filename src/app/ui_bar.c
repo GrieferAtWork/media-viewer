@@ -4,7 +4,7 @@
 
 #include <string.h>
 #include <commctrl.h>
-#include <uxtheme.h>
+#include "dynlib/uxtheme.h"
 #include "window.h"
 #include "input.h"
 #include "config.h"
@@ -864,7 +864,12 @@ void ui_bar_fini(UIBar* bar)
         if (c->_face_dc)  gle_warnif(!DeleteDC(c->_face_dc));
     }
 
-    if (bar->_theme) CloseThemeData(bar->_theme);
+    if (bar->_theme) {
+        LibUxtheme* ux = uxtheme_require();   /* bound: the theme was opened through it */
+        app_assert(ux != NULL);
+        ux->CloseThemeData(bar->_theme);
+        bar->_theme = NULL;
+    }
     if (bar->_text_font) gle_warnif(!DeleteObject(bar->_text_font));
     if (bar->_zoom_font) gle_warnif(!DeleteObject(bar->_zoom_font));
     free(bar->_zoom_font_name);

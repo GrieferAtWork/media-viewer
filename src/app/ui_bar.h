@@ -65,20 +65,20 @@ typedef struct UIBarControl {
 
 /* A control bar instance. Its controls live as long as the window they belong to. */
 typedef struct UIBar {
-    UIBarControl _controls[SLOT_COUNT];  /* one entry per band slot */
-    HANDLE    _theme;                    /* [0..1] [owned] the "Button" theme class of the window */
-    Window*   _owner_window;             /* [1..1] [const] the window the band sits in */
-    WNDPROC   _stock_button_proc;        /* [0..1] the window proc the bar's buttons subclass */
-    WNDPROC   _stock_slider_proc;        /* [0..1] the window proc the bar's track bars subclass */
-    bool      _volume_muted;           /* mute override over the volume level */
-    bool      _seek_dragging;          /* a seek thumb drag is in progress */
-    bool      _seek_drag_playing;      /* [valid_if(_seek_dragging)] the play state the drag paused */
-    HFONT     _text_font;              /* [0..1] [owned] the font the time label is lettered in */
-    int       _text_font_size;         /* [valid_if(_text_font != NULL)] its device-pixel size */
-    char*     _text_font_name;         /* [0..1] [owned] the config ui-font that font was built from */
-    HFONT     _zoom_font;              /* [0..1] [owned] the font the zoom level number is lettered in */
-    int       _zoom_font_size;         /* [valid_if(_zoom_font != NULL)] its device-pixel size */
-    char*     _zoom_font_name;         /* [0..1] [owned] the config ui-font that font was built from */
+    UIBarControl _controls[SLOT_COUNT]; /* one entry per band slot */
+    HANDLE    _theme;                   /* [0..1] [owned] the "Button" theme class of the window */
+    Window*   _owner_window;            /* [1..1] [const] the window the band sits in */
+    WNDPROC   _stock_button_proc;       /* [0..1] the window proc the bar's buttons subclass */
+    WNDPROC   _stock_slider_proc;       /* [0..1] the window proc the bar's track bars subclass */
+    bool      _volume_muted;            /* mute override over the volume level */
+    bool      _seek_dragging;           /* a seek thumb drag is in progress */
+    bool      _seek_drag_playing;       /* [valid_if(_seek_dragging)] the play state the drag paused */
+    HFONT     _text_font;               /* [0..1] [owned] the font the time label is lettered in */
+    int       _text_font_size;          /* [valid_if(_text_font != NULL)] its device-pixel size */
+    char*     _text_font_name;          /* [0..1] [owned] the config ui-font that font was built from */
+    HFONT     _zoom_font;               /* [0..1] [owned] the font the zoom level number is lettered in */
+    int       _zoom_font_size;          /* [valid_if(_zoom_font != NULL)] its device-pixel size */
+    char*     _zoom_font_name;          /* [0..1] [owned] the config ui-font that font was built from */
 } UIBar;
 
 /* --------------------------------------------------------------------------
