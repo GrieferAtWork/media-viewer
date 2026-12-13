@@ -34,9 +34,10 @@ A general-purpose image/video/text viewer application for Windows.
 		- Double-click=Toggle fullscreen
 		- Single-click=Play/Pause animation (no-op for still images)
 		- Right-click menu with more actions
-- Follows file order from Windows Explorer by capturing "sibling" files during startup (aka. "Media view-order")
+- Can follow file order from Windows Explorer by capturing "sibling" files during startup (aka. "Media view-order")
 	- Loaded asynchronously + populated lazily while initial media item is already shown
 	- Once loaded, never changes until app restart
+	- Other mechanisms to populate order from directory of initial file
 	- Originating folder identifier is saved for "Show in Explorer"
 	- Files filtered by extension; initial file is included+displayed
 	- Deleted files are skipped when encountered during preload/navigation
