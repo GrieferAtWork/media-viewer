@@ -1030,6 +1030,43 @@ static void t16_41_every_cached_worker_returns_to_the_pool(Window* win)
     for (int i = 0; i < 5; ++i) free(files[i]);
 }
 
+/* -------------------------------------------------------------- T16.45 */
+
+/* Fifty navigations with no wait in between: workers come back to the pool and
+   are claimed again in the same breath. When the burst settles the cursor is
+   where it started, the cache is filled, every decode in it came to rest and
+   none of them holds a worker. */
+static void t16_45_a_navigation_burst_leaves_no_worker_in_between(Window* win)
+{
+    counts(2, 6, 3);
+
+    const int n = 30;
+    char* files[30];
+    const char* order[30];
+    for (int i = 0; i < n; ++i) {
+        char name[32];
+        sprintf(name, "p16_burst%d.png", i + 1);
+        files[i] = still(name, (unsigned int)(281 + i));
+        order[i] = files[i];
+    }
+
+    expect(show_order(win, order, n, order[0]), "the first unit never came up");
+
+    for (int i = 0; i < 25; ++i) render_go_next(rd(win));
+    for (int i = 0; i < 25; ++i) render_go_prev(rd(win));
+
+    expect(test_render_wait_idle(rd(win), 2000), "the shown unit never came to rest");
+    render_apply_stages(rd(win));
+    expect(test_split_wait_cached(un(win), 2000), "the cache never came to rest");
+    expect(vo_index(window_view_order(win)) == 0, "the cursor ended at step %d",
+           vo_index(window_view_order(win)));
+    expect(test_split_cached_count(un(win), NULL, NULL) > 0, "the burst left the cache empty");
+    expect(test_split_cached_running(un(win)) == 0, "%d ended decodes still hold a worker",
+           test_split_cached_running(un(win)));
+
+    for (int i = 0; i < n; ++i) free(files[i]);
+}
+
 /* ---------------------------------------------------------------- the table */
 
 const Test phase16_preload_tests[] = {
@@ -1064,5 +1101,6 @@ const Test phase16_preload_tests[] = {
     INTEGRATION_TEST("T16.29", "preloading does not block the UI",                    t16_29_preload_does_not_block_the_ui),
     INTEGRATION_TEST("T16.30", "the cache array is the config size",                  t16_30_cache_array_is_the_config_size),
     INTEGRATION_TEST("T16.41", "an ended cached decode holds no worker",              t16_41_every_cached_worker_returns_to_the_pool),
+    INTEGRATION_TEST("T16.45", "a navigation burst claims no worker without a loader", t16_45_a_navigation_burst_leaves_no_worker_in_between),
     TEST_TABLE_END
 };

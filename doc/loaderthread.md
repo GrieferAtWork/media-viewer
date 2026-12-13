@@ -32,7 +32,8 @@ timeout it waits with, an exit flag, and the `_sta` flag marking the
 COM (STA) context it opened for the shell thumbnail cache — `doc/thumbcache.md`).
 `worker_loop` waits on `_claim`, runs `loader_thread_body` for the claimed loader,
 then parks again. Claiming, parking and retiring all happen under `g_pool_lock`,
-so "in the pool" is the whole story of who is idle. Joining a worker that must
+so "in the pool" is the whole story of who is idle: a worker gives up its loader
+before it is put in the pool, never after. Joining a worker that must
 exit happens outside that lock. Before a worker thread ends — retired by itself
 or joined by the pool owner — `thumbcache_thread_release()` ends its COM context.
 
@@ -186,3 +187,6 @@ still answers `test_loader_first_frame` before its terminal state.
 
 T5.1–T5.20 — previews, the overlay (drawn on a preview of the media still decoding),
 abandoned decodes, navigations, pipeline residency, two independent loader threads. See `doc/selftest.md`.
+
+T16.45 — fifty navigations back to back: workers park and are claimed in the same
+breath, and a claim taken out of the pool always carries a loader.

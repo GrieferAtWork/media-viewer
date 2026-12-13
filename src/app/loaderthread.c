@@ -205,6 +205,10 @@ static void worker_park_or_exit(LoaderWorker* w)
     LoaderThread* loader = w->_loader;
     bool parked;
 
+    /* Detached before the pool is touched: a pool member is claimable the
+       moment it is in it. */
+    worker_detach(w, loader);
+
     AcquireSRWLockExclusive(&g_pool_lock);
     if (g_pool_count < LOADER_WORKER_POOL) {
         g_pool[g_pool_count++] = w;
@@ -214,7 +218,7 @@ static void worker_park_or_exit(LoaderWorker* w)
     }
     ReleaseSRWLockExclusive(&g_pool_lock);
 
-    if (parked) { worker_detach(w, loader); return; }   /* the thread waits on _claim for the next loader */
+    if (parked) return;   /* the thread waits on _claim for the next loader */
 
     worker_join_and_free(w);
 }
@@ -243,12 +247,15 @@ static void worker_self_park(LoaderWorker* w)
     LoaderThread* loader  = w->_loader;
     LoaderWorker* dropped = NULL;
 
+    /* Detached before the pool is touched: a pool member is claimable the
+       moment it is in it. */
+    worker_detach(w, loader);
+
     AcquireSRWLockExclusive(&g_pool_lock);
     if (g_pool_count >= LOADER_WORKER_POOL) dropped = g_pool[--g_pool_count];
     g_pool[g_pool_count++] = w;
     ReleaseSRWLockExclusive(&g_pool_lock);
 
-    worker_detach(w, loader);
     if (dropped) worker_join_and_free(dropped);
 }
 
