@@ -128,6 +128,20 @@ int main(void)
 
     ui_invalidate(window_render(win));
 
+    /* MSDN: Your initial registration for restart must occur before the application
+             encounters an unhandled exception or becomes unresponsive. */
+    if (app_config(&app)->reopen_after_restart) {
+        if (opt.initial_file) {
+            char* cli = heap_format("\"%s\"", opt.initial_file);
+            wchar_t* wide = wide_from_utf8(cli);
+            free(cli);
+            if (wide) RegisterApplicationRestart(wide, RESTART_NO_CRASH | RESTART_NO_HANG);
+            free(wide);
+        } else {
+            RegisterApplicationRestart(L"", RESTART_NO_CRASH | RESTART_NO_HANG);
+        }
+    }
+
     /* The UI thread's loop: message pump plus the frame timing of whatever is
        playing. */
     window_loop(win);
