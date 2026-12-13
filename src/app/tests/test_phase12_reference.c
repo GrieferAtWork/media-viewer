@@ -18,7 +18,7 @@
 #include "../ui_menu.h"
 #include "../reference.h"
 #include "../video.h"
-#include "../ffmpeg.h"
+#include "../dynlib/ffmpeg.h"
 #include "../util.h"
 #include "../stubs.h"
 

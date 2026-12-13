@@ -7,7 +7,7 @@
 #ifndef APP_FFMPEG_H
 #define APP_FFMPEG_H
 
-#include "definc.h"
+#include "../definc.h"
 
 #include <windows.h>
 #include <stdbool.h>
@@ -15,32 +15,32 @@
 /* The real FFmpeg headers first: the ones under include-dyn declare their
  * function-pointer typedefs and #error out without them. They are spelled out
  * as paths, so the pair of same-named headers cannot collide. */
-#include "../external/FFmpeg/include/libavcodec/avcodec.h"
-#include "../external/FFmpeg/include/libavcodec/codec.h"
-#include "../external/FFmpeg/include/libavcodec/codec_id.h"
-#include "../external/FFmpeg/include/libavcodec/packet.h"
-#include "../external/FFmpeg/include/libavformat/avformat.h"
-#include "../external/FFmpeg/include/libavutil/channel_layout.h"
-#include "../external/FFmpeg/include/libavutil/frame.h"
-#include "../external/FFmpeg/include/libavutil/hwcontext.h"
-#include "../external/FFmpeg/include/libavutil/pixdesc.h"
-#include "../external/FFmpeg/include/libavutil/rational.h"
-#include "../external/FFmpeg/include/libavutil/samplefmt.h"
-#include "../external/FFmpeg/include/libavutil/time.h"
-#include "../external/FFmpeg/include/libswresample/swresample.h"
-#include "../external/FFmpeg/include/libswscale/swscale.h"
+#include "../../external/FFmpeg/include/libavcodec/avcodec.h"
+#include "../../external/FFmpeg/include/libavcodec/codec.h"
+#include "../../external/FFmpeg/include/libavcodec/codec_id.h"
+#include "../../external/FFmpeg/include/libavcodec/packet.h"
+#include "../../external/FFmpeg/include/libavformat/avformat.h"
+#include "../../external/FFmpeg/include/libavutil/channel_layout.h"
+#include "../../external/FFmpeg/include/libavutil/frame.h"
+#include "../../external/FFmpeg/include/libavutil/hwcontext.h"
+#include "../../external/FFmpeg/include/libavutil/pixdesc.h"
+#include "../../external/FFmpeg/include/libavutil/rational.h"
+#include "../../external/FFmpeg/include/libavutil/samplefmt.h"
+#include "../../external/FFmpeg/include/libavutil/time.h"
+#include "../../external/FFmpeg/include/libswresample/swresample.h"
+#include "../../external/FFmpeg/include/libswscale/swscale.h"
 
-#include "../external/FFmpeg/include-dyn/libavcodec/codec.h"
-#include "../external/FFmpeg/include-dyn/libavcodec/packet.h"
-#include "../external/FFmpeg/include-dyn/libavcodec/avcodec.h"
-#include "../external/FFmpeg/include-dyn/libavformat/avformat.h"
-#include "../external/FFmpeg/include-dyn/libavutil/error.h"
-#include "../external/FFmpeg/include-dyn/libavutil/frame.h"
-#include "../external/FFmpeg/include-dyn/libavutil/hwcontext.h"
-#include "../external/FFmpeg/include-dyn/libavutil/log.h"
-#include "../external/FFmpeg/include-dyn/libavutil/pixdesc.h"
-#include "../external/FFmpeg/include-dyn/libswresample/swresample.h"
-#include "../external/FFmpeg/include-dyn/libswscale/swscale.h"
+#include "../../external/FFmpeg/include-dyn/libavcodec/codec.h"
+#include "../../external/FFmpeg/include-dyn/libavcodec/packet.h"
+#include "../../external/FFmpeg/include-dyn/libavcodec/avcodec.h"
+#include "../../external/FFmpeg/include-dyn/libavformat/avformat.h"
+#include "../../external/FFmpeg/include-dyn/libavutil/error.h"
+#include "../../external/FFmpeg/include-dyn/libavutil/frame.h"
+#include "../../external/FFmpeg/include-dyn/libavutil/hwcontext.h"
+#include "../../external/FFmpeg/include-dyn/libavutil/log.h"
+#include "../../external/FFmpeg/include-dyn/libavutil/pixdesc.h"
+#include "../../external/FFmpeg/include-dyn/libswresample/swresample.h"
+#include "../../external/FFmpeg/include-dyn/libswscale/swscale.h"
 
 /* Every FFmpeg function the app calls. The handles and the pointers are set
  * together by ffmpeg_require() and released together by ffmpeg_shutdown(). */

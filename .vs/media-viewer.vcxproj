@@ -130,6 +130,7 @@
 
   <ItemGroup>
     <ClCompile Include="$(ProjectRoot)src\app\*.c" />
+    <ClCompile Include="$(ProjectRoot)src\app\dynlib\*.c" />
     <ClCompile Include="$(ProjectRoot)src\app\tests\*.c" Condition="'$(Configuration)'!='Dist'" />
     <!-- rc runs with the .vs folder as its working directory, so the project
        root is passed as an include path: res.rc names its icons relative to it. -->

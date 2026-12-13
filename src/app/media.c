@@ -11,7 +11,7 @@
 #include "config.h"
 #include "util.h"
 #include "image.h"
-#include "ffmpeg.h"
+#include "dynlib/ffmpeg.h"
 #include "loader.h"
 #include "loaderthread.h"
 #include "mediatype.h"

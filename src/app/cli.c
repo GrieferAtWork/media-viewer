@@ -2,7 +2,7 @@
 
 #include "cli.h"
 #include "util.h"
-#include "ffmpeg.h"
+#include "dynlib/ffmpeg.h"
 
 #include <stdio.h>
 #include <stdlib.h>

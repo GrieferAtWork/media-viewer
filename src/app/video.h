@@ -6,7 +6,7 @@
 #include <stdbool.h>
 #include <windows.h>
 
-#include "ffmpeg.h"
+#include "dynlib/ffmpeg.h"
 #include "image.h"
 #include "mediatype.h"
 #include "loaderthread.h"

@@ -16,7 +16,7 @@
 #include "../config.h"
 #include "../util.h"
 #include "../window.h"
-#include "../ffmpeg.h"
+#include "../dynlib/ffmpeg.h"
 
 /* Phase 4.5 asserts the decode interface itself: the status codes, the cancel
    predicate, who owns frame 0, and the geometry a handler reports from the

@@ -1,4 +1,4 @@
-#include "definc.h"
+#include "../definc.h"
 
 #include "ffmpeg.h"
 
@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "util.h"
+#include "../util.h"
 
 /* --------------------------------------------------------------------------
    The FFmpeg binding singleton. Nothing is linked against FFmpeg:

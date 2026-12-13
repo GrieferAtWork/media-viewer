@@ -12,7 +12,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-#include "ffmpeg.h"
+#include "dynlib/ffmpeg.h"
 #include "video.h"        /* the public video_* API and the Video typedef */
 #include "video_audio.h"  /* AudioSink */
 #include "util.h"         /* Buf */

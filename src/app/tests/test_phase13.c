@@ -17,7 +17,7 @@
 #include "../mediatype.h"
 #include "../video.h"
 #include "../video_audio.h"
-#include "../ffmpeg.h"
+#include "../dynlib/ffmpeg.h"
 #include "../image.h"
 #include "../loaderthread.h"
 #include "../split.h"

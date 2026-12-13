@@ -1,4 +1,4 @@
-# FFmpeg binding (`src/app/ffmpeg.c`)
+# FFmpeg binding (`src/app/dynlib/ffmpeg.c`)
 
 Nothing links against FFmpeg. `ffmpeg_require()` `LoadLibrary`s the five modules
 and resolves every entry point with `GetProcAddress`; the result is one global

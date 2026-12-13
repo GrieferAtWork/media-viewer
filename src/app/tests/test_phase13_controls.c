@@ -16,7 +16,7 @@
 #include "../media.h"
 #include "../mediatype.h"
 #include "../video.h"
-#include "../ffmpeg.h"
+#include "../dynlib/ffmpeg.h"
 #include "../image.h"
 #include "../input.h"
 #include "../loaderthread.h"

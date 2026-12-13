@@ -143,7 +143,7 @@ if not exist "%EXE%" (
 rem ---------------------------------------------------------------------------
 rem runtime DLLs: the app LoadLibrary()s them lazily, from the executable's own
 rem directory. A dist build ships only the five modules ffmpeg_require() loads
-rem (src\app\ffmpeg.c); the others - avfilter, avdevice - are needed by
+rem (src\app\dynlib\ffmpeg.c); the others - avfilter, avdevice - are needed by
 rem ffmpeg.exe, which only the self-test suite runs, so it is not part of a
 rem dist build.
 rem ---------------------------------------------------------------------------
