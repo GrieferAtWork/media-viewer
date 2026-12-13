@@ -1,11 +1,11 @@
-#include "definc.h"
+#include "../definc.h"
 
 #include "dec_txt.h"
 
 #include <string.h>
 
-#include "util.h"
-#include "stream.h"
+#include "../util.h"
+#include "../stream.h"
 
 /* --------------------------------------------------------------------------
    A text media becomes UTF-8 with LF line endings. The encoding comes from a

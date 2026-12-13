@@ -1,4 +1,4 @@
-# Decoders (`src/app/image.c`, `dec_stb.c`, `dec_png.c`, `dec_webp.c`, `dec_jpeg.c`, `dec_gif.c`, `dec_ico.c`, `dec_ani.c`, `dec_svg.c`, `dec_txt.c`)
+# Decoders (`src/app/image.c`, plus `src/app/decoder/`: `dec_stb.c`, `dec_png.c`, `dec_webp.c`, `dec_jpeg.c`, `dec_gif.c`, `dec_ico.c`, `dec_ani.c`, `dec_svg.c`, `dec_txt.c`)
 
 Every decoder ends in the same shape, so nothing downstream cares which format the
 pixels came from.

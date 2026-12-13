@@ -1,4 +1,4 @@
-#include "definc.h"
+#include "../definc.h"
 
 #include "dec_png.h"
 
@@ -6,12 +6,12 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "../external/libpng/include/png.h"
+#include "../../external/libpng/include/png.h"
 
-#include "util.h"
-#include "image.h"
-#include "mediatype.h"
-#include "stream.h"
+#include "../util.h"
+#include "../image.h"
+#include "../mediatype.h"
+#include "../stream.h"
 
 /* --------------------------------------------------------------------------
    libpng, always delivering 8-bit BGRA: palette and grayscale expand to RGB,

@@ -1,11 +1,11 @@
-#ifndef APP_DEC_SVG_H
-#define APP_DEC_SVG_H
+#ifndef APP_DECODER_DEC_SVG_H
+#define APP_DECODER_DEC_SVG_H
 
-#include "definc.h"
+#include "../definc.h"
 
-#include "loader.h"
-#include "image.h"
-#include "mediatype.h"
+#include "../loader.h"
+#include "../image.h"
+#include "../mediatype.h"
 
 /* dec_svg.c - the SVG handler: nanosvg parses the whole file in open, every
    paint rasterizes the region it is about to show. There is no frame path. */

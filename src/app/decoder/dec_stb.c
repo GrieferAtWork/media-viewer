@@ -1,13 +1,13 @@
-#include "definc.h"
+#include "../definc.h"
 
 #include "dec_stb.h"
 
 #include <stdio.h>
 #include <string.h>
 
-#include "util.h"
-#include "mediatype.h"
-#include "image.h"
+#include "../util.h"
+#include "../mediatype.h"
+#include "../image.h"
 
 /* --------------------------------------------------------------------------
    bmp, tga, psd, ppm, pgm through stb, which identifies the format from the
@@ -21,7 +21,7 @@
 
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_THREAD_LOCAL __declspec(thread)
-#include "../external/stb/stb_image.h"
+#include "../../external/stb/stb_image.h"
 
 /* Bytes fetched per unit of work. */
 #define STB_READ_BLOCK 4096

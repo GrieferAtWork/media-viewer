@@ -1,4 +1,4 @@
-#include "definc.h"
+#include "../definc.h"
 
 #include "dec_ani.h"
 
@@ -6,10 +6,10 @@
 #include <string.h>
 
 #include "dec_ico.h"
-#include "image.h"
-#include "loader.h"
-#include "stream.h"
-#include "util.h"
+#include "../image.h"
+#include "../loader.h"
+#include "../stream.h"
+#include "../util.h"
 
 /* --------------------------------------------------------------------------
    .ani: a RIFF/ACON container. Chunks are a fourcc plus a 4-byte length:

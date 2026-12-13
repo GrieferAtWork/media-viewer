@@ -1,4 +1,4 @@
-#include "definc.h"
+#include "../definc.h"
 
 #include "dec_ico.h"
 
@@ -6,12 +6,12 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "../external/libpng/include/png.h"
+#include "../../external/libpng/include/png.h"
 
-#include "util.h"
-#include "image.h"
-#include "loader.h"
-#include "stream.h"
+#include "../util.h"
+#include "../image.h"
+#include "../loader.h"
+#include "../stream.h"
 
 /* --------------------------------------------------------------------------
    .ico and .cur: 6-byte header, one 16-byte directory entry per image, then the

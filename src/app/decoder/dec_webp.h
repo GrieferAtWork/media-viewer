@@ -1,9 +1,9 @@
-#ifndef APP_DEC_WEBP_H
-#define APP_DEC_WEBP_H
+#ifndef APP_DECODER_DEC_WEBP_H
+#define APP_DECODER_DEC_WEBP_H
 
-#include "definc.h"
+#include "../definc.h"
 
-#include "loader.h"
+#include "../loader.h"
 
 /* --------------------------------------------------------------------------
    dec_webp.c - WebP through libwebp, always 8-bit BGRA. open reads the whole

@@ -13,7 +13,7 @@
 
 #include "../anim.h"
 #include "../config.h"
-#include "../dec_ani.h"
+#include "../decoder/dec_ani.h"
 #include "../image.h"
 #include "../input.h"
 #include "../loader.h"

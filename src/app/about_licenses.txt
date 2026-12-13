@@ -11,7 +11,7 @@ zlib - general-purpose compression library (1.4)
 
 
 libpng - the PNG reference library (1.6.59)
-  Used for: PNG and APNG decoding (src\app\dec_png.c): interlaced images, tRNS, 16-bit samples and the acTL/fcTL frame chunks.
+  Used for: PNG and APNG decoding (src\app\decoder\dec_png.c): interlaced images, tRNS, 16-bit samples and the acTL/fcTL frame chunks.
   Copyright (c) 1995-2026 The PNG Reference Library Authors.
   Copyright (c) 2018-2026 Cosmin Truta.
   Copyright (c) 2000-2002, 2004, 2006-2018 Glenn Randers-Pehrson.
@@ -21,13 +21,13 @@ libpng - the PNG reference library (1.6.59)
 
 
 libwebp (v1.6.0)
-  Used for: WebP decoding, still and animated (src\app\dec_webp.c): the header features, the VP8X/ANIM/ANMF demux and the per-frame canvas compositing. src\external\libwebp\build.bat compiles the decoder, the demuxer, the utils and the x86-64 dsp units to libwebp.lib, which is linked into the executable; the encoding and muxing units are not built.
+  Used for: WebP decoding, still and animated (src\app\decoder\dec_webp.c): the header features, the VP8X/ANIM/ANMF demux and the per-frame canvas compositing. src\external\libwebp\build.bat compiles the decoder, the demuxer, the utils and the x86-64 dsp units to libwebp.lib, which is linked into the executable; the encoding and muxing units are not built.
   Copyright (c) 2010, Google Inc. All rights reserved.
   BSD 3-clause licence: redistribution and use in source and binary forms, with or without modification, are permitted provided the copyright notice, the list of conditions and the disclaimer are retained in source distributions and reproduced in the documentation or other materials provided with a binary distribution, and neither the name of Google nor the names of its contributors are used to endorse products derived from this software. The software is provided "as is", without warranty of any kind. The full text is in src\external\libwebp\src\COPYING; the source headers also point to an additional intellectual-property rights grant in the PATENTS file of that tree.
 
 
 libjpeg-turbo (3.2.1)
-  Used for: JPEG decoding (src\app\dec_jpeg.c); the static libjpeg API library is linked into the executable.
+  Used for: JPEG decoding (src\app\decoder\dec_jpeg.c); the static libjpeg API library is linked into the executable.
   "This software is based in part on the work of the Independent JPEG Group."
   Copyright (c) 1991-2023 Thomas G. Loewitt and other contributors - IJG licence (the libjpeg API library and the code inherited from libjpeg).
   Copyright (c) 2009-2026 D. R. Commander; Copyright (c) 2018-2023 Randy - Modified (3-clause) BSD licence (the TurboJPEG API library and the build system).
@@ -36,13 +36,13 @@ libjpeg-turbo (3.2.1)
 
 
 stb_image (v2.32)
-  Used for: BMP, TGA, PSD, PPM and PGM decoding (src\app\dec_stb.c), EXIF and PSD thumbnail previews, and - in the self-test suite - writing the fixture files back out and reading them for comparison.
+  Used for: BMP, TGA, PSD, PPM and PGM decoding (src\app\decoder\dec_stb.c), EXIF and PSD thumbnail previews, and - in the self-test suite - writing the fixture files back out and reading them for comparison.
   Copyright (c) 2017 Sean Barrett
   Dual-licensed: MIT licence or public domain (Unlicense), at the user's choice.
 
 
 nanosvg
-  Used for: parsing SVG files and rasterising them at the current zoom (src\app\dec_svg.c).
+  Used for: parsing SVG files and rasterising them at the current zoom (src\app\decoder\dec_svg.c).
   Copyright (c) 2013-14 Mikko Mononen memon@inside.org
   zlib-style licence: provided "as-is" without warranty; use, modification and redistribution for any purpose are granted, provided the origin is not misrepresented, altered versions are plainly marked, and this notice is not removed or altered.
 
@@ -73,6 +73,6 @@ gifcap - jo_gif.c and kdtree.c
 
 Reference implementation: GIF reader
   src\external\reference-implementations\gif.c.txt
-  Used for: consulted while writing the GIF decoder (src\app\dec_gif.c) - frame indexing, LZW decoding, disposal and transparency. Not compiled into the viewer.
+  Used for: consulted while writing the GIF decoder (src\app\decoder\dec_gif.c) - frame indexing, LZW decoding, disposal and transparency. Not compiled into the viewer.
   Copyright (c) 2019-2025 Griefer@Work
   zlib-style licence that requires an acknowledgement in the product documentation: "Portions Copyright (c) 2019-2025 Griefer@Work" - this window is that acknowledgement.

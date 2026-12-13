@@ -1,9 +1,9 @@
-#ifndef APP_DEC_STB_H
-#define APP_DEC_STB_H
+#ifndef APP_DECODER_DEC_STB_H
+#define APP_DECODER_DEC_STB_H
 
-#include "definc.h"
+#include "../definc.h"
 
-#include "loader.h"
+#include "../loader.h"
 
 /* --------------------------------------------------------------------------
    dec_stb.c - the single stb_image translation unit: STB_IMAGE_IMPLEMENTATION is

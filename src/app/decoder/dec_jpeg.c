@@ -1,4 +1,4 @@
-#include "definc.h"
+#include "../definc.h"
 
 #include "dec_jpeg.h"
 
@@ -7,11 +7,11 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "../external/libjpeg-turbo/include/jpeglib.h"
+#include "../../external/libjpeg-turbo/include/jpeglib.h"
 
-#include "util.h"
-#include "image.h"
-#include "mediatype.h"
+#include "../util.h"
+#include "../image.h"
+#include "../mediatype.h"
 
 /* --------------------------------------------------------------------------
    libjpeg, always delivering 8-bit BGRA: widen_row expands the library's own

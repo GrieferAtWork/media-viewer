@@ -16,7 +16,7 @@
 #include "loaderthread.h"
 #include "mediatype.h"
 #include "posstore.h"
-#include "dec_svg.h"
+#include "decoder/dec_svg.h"
 #include "transform.h"
 #include "scale.h"
 #include "media_paint.h"

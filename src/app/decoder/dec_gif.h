@@ -1,11 +1,11 @@
-#ifndef APP_DEC_GIF_H
-#define APP_DEC_GIF_H
+#ifndef APP_DECODER_DEC_GIF_H
+#define APP_DECODER_DEC_GIF_H
 
-#include "definc.h"
+#include "../definc.h"
 
-#include "loader.h"
-#include "image.h"
-#include "mediatype.h"
+#include "../loader.h"
+#include "../image.h"
+#include "../mediatype.h"
 
 /* dec_gif.c - the GIF handler: header + block index in open, one composited
    frame per call, LZW decompression, disposal and interlacing. A handle that

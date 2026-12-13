@@ -1,9 +1,9 @@
-#ifndef APP_DEC_PNG_H
-#define APP_DEC_PNG_H
+#ifndef APP_DECODER_DEC_PNG_H
+#define APP_DECODER_DEC_PNG_H
 
-#include "definc.h"
+#include "../definc.h"
 
-#include "loader.h"
+#include "../loader.h"
 
 /* --------------------------------------------------------------------------
    dec_png.c - PNG/APNG through libpng, always 8-bit BGRA. open reads the header

@@ -1,16 +1,16 @@
-#include "definc.h"
+#include "../definc.h"
 
 #include "dec_webp.h"
 
 #include <string.h>
 
-#include "../external/libwebp/include/decode.h"
-#include "../external/libwebp/include/demux.h"
+#include "../../external/libwebp/include/decode.h"
+#include "../../external/libwebp/include/demux.h"
 
-#include "util.h"
-#include "image.h"
-#include "mediatype.h"
-#include "stream.h"
+#include "../util.h"
+#include "../image.h"
+#include "../mediatype.h"
+#include "../stream.h"
 
 /* --------------------------------------------------------------------------
    libwebp, delivering the canvas as 8-bit BGRA: the file is read whole into

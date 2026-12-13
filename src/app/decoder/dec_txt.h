@@ -1,9 +1,9 @@
-#ifndef APP_DEC_TXT_H
-#define APP_DEC_TXT_H
+#ifndef APP_DECODER_DEC_TXT_H
+#define APP_DECODER_DEC_TXT_H
 
-#include "definc.h"
+#include "../definc.h"
 
-#include "loader.h"
+#include "../loader.h"
 
 /* --------------------------------------------------------------------------
    dec_txt.c - reads the whole stream as one UTF-8 document with LF endings.

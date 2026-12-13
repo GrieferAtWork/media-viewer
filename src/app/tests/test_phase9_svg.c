@@ -10,7 +10,7 @@
 #include <string.h>
 
 #include "../loader.h"
-#include "../dec_svg.h"
+#include "../decoder/dec_svg.h"
 #include "../mediatype.h"
 #include "../stream.h"
 #include "../image.h"

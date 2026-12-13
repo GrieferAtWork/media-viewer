@@ -1,10 +1,10 @@
-#ifndef APP_DEC_ICO_H
-#define APP_DEC_ICO_H
+#ifndef APP_DECODER_DEC_ICO_H
+#define APP_DECODER_DEC_ICO_H
 
-#include "definc.h"
+#include "../definc.h"
 
-#include "loader.h"
-#include "stream.h"
+#include "../loader.h"
+#include "../stream.h"
 
 /* --------------------------------------------------------------------------
    dec_ico.c - .ico and .cur: header, one 16-byte directory entry per image,

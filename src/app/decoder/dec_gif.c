@@ -1,14 +1,14 @@
-#include "definc.h"
+#include "../definc.h"
 
 #include "dec_gif.h"
 
 #include <stdio.h>
 #include <string.h>
 
-#include "util.h"
-#include "image.h"
-#include "mediatype.h"
-#include "stream.h"
+#include "../util.h"
+#include "../image.h"
+#include "../mediatype.h"
+#include "../stream.h"
 
 /* --------------------------------------------------------------------------
    GIF: header, frame index, per-frame LZW (GIF87a/89a).

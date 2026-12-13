@@ -1,4 +1,4 @@
-#include "definc.h"
+#include "../definc.h"
 
 #include "dec_svg.h"
 
@@ -8,14 +8,14 @@
 #pragma warning(disable: 4244)
 #define NANOSVG_IMPLEMENTATION
 #define NANOSVGRAST_IMPLEMENTATION
-#include "../external/nanosvg/src/nanosvg.h"
-#include "../external/nanosvg/src/nanosvgrast.h"
+#include "../../external/nanosvg/src/nanosvg.h"
+#include "../../external/nanosvg/src/nanosvgrast.h"
 #pragma warning(default: 4244)
 
-#include "util.h"
-#include "image.h"
-#include "mediatype.h"
-#include "stream.h"
+#include "../util.h"
+#include "../image.h"
+#include "../mediatype.h"
+#include "../stream.h"
 
 /*
    SVG: open reads the file and hands it to nanosvg; the parsed geometry is all

@@ -1,10 +1,10 @@
-#ifndef APP_DEC_ANI_H
-#define APP_DEC_ANI_H
+#ifndef APP_DECODER_DEC_ANI_H
+#define APP_DECODER_DEC_ANI_H
 
-#include "definc.h"
+#include "../definc.h"
 
-#include "loader.h"
-#include "stream.h"
+#include "../loader.h"
+#include "../stream.h"
 
 /* --------------------------------------------------------------------------
    dec_ani.c - .ani: a RIFF/ACON container whose 'fram' LIST holds one CUR-format
