@@ -55,13 +55,13 @@ static void t2_12_fullscreen_toggles(Window* win)
            "leaving fullscreen restored a %dx%d client area, not the 640x480 it had before",
            cw, ch);
 
-    /* The button keeps working inside fullscreen when the bar may stay. */
-    config_set(cfg, "fullscreen-hides-bar", "false");
+    /* The button keeps working inside fullscreen when its rule keeps the bar. */
+    config_set(cfg, "fullscreen-bar-visibility", "always");
     ui_invalidate(window_render(win));
     test_input_pump(win);
     expect(test_ui_click_button(win, ui_bar_control(window_bar(win), SLOT_FULLSCREEN)), "the fullscreen button could not be clicked");
     expect(window_is_fullscreen(win), "the button did not enter fullscreen");
-    expect(ui_bar_is_visible(window_bar(win)), "fullscreen-hides-bar=false still hid the bar");
+    expect(ui_bar_is_visible(window_bar(win)), "fullscreen-bar-visibility=always still hid the bar");
     expect(test_ui_bar_control_shown(window_bar(win), SLOT_FULLSCREEN), "the button disappeared inside fullscreen");
     expect(test_ui_click_button(win, ui_bar_control(window_bar(win), SLOT_FULLSCREEN)), "the button could not be clicked in fullscreen");
     expect(!window_is_fullscreen(win), "the button did not leave fullscreen");

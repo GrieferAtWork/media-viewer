@@ -52,7 +52,6 @@ struct Window {
     int             _restore_w;            /* [valid_if(_fullscreen)] likewise */
     int             _restore_h;            /* [valid_if(_fullscreen)] likewise */
     LONG            _restore_style;        /* [valid_if(_fullscreen)] the style fullscreen replaced */
-    bool            _restore_bar_visible;  /* [valid_if(_fullscreen)] the bar master switch before fullscreen */
 };
 
 /* Mouse coordinates arrive packed as two signed 16-bit values. */
@@ -374,8 +373,6 @@ void window_set_fullscreen(Window* w, bool on)
         w->_restore_w = outer.right - outer.left;
         w->_restore_h = outer.bottom - outer.top;
         w->_restore_style = (LONG)GetWindowLongPtrW(w->_hwnd, GWL_STYLE);
-        /* The bar's master visibility switch, not its effective state. */
-        w->_restore_bar_visible = ui_bar_master_visible(window_bar(w));
 
         int mw = 0, mh = 0;
         window_monitor_size(w, &mw, &mh);
@@ -391,7 +388,6 @@ void window_set_fullscreen(Window* w, bool on)
            client area really is the whole monitor. */
         LONG popup = (w->_restore_style & ~WS_OVERLAPPEDWINDOW) | WS_POPUP;
         gle_warnif(!SetWindowLongPtrW(w->_hwnd, GWL_STYLE, popup));
-        if (app_config(w->_app)->fullscreen_hides_bar) ui_bar_set_visible(window_bar(w), false);
         gle_warnif(!SetWindowPos(w->_hwnd, NULL, 0, 0, mw, mh,
                                  SWP_NOZORDER | SWP_FRAMECHANGED));
 
@@ -401,7 +397,6 @@ void window_set_fullscreen(Window* w, bool on)
            WM_SIZE does not overwrite the remembered geometry. */
         w->_sizing = true;
         gle_warnif(!SetWindowLongPtrW(w->_hwnd, GWL_STYLE, w->_restore_style));
-        ui_bar_set_visible(window_bar(w), w->_restore_bar_visible);
         gle_warnif(!SetWindowPos(w->_hwnd, NULL, w->_restore_x, w->_restore_y,
                                  w->_restore_w, w->_restore_h,
                                  SWP_NOZORDER | SWP_FRAMECHANGED));

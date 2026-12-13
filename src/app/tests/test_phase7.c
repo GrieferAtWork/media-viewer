@@ -180,24 +180,24 @@ static void t7_2_fullscreen_button(Window* win)
     View via_button = view_now(win);
     expect_fullscreen(win, via_button, "the bar button");
 
-    /* fullscreen-hides-bar is on by default: nothing of the bar survives. */
+    /* "never" is the fullscreen default: nothing of the bar survives. */
     expect(!via_button.bar_visible && via_button.controls_shown == 0,
            "fullscreen left the bar up (%d controls still shown)",
            via_button.controls_shown);
     expect(!test_ui_click_button(win, ui_bar_control(window_bar(win), SLOT_FULLSCREEN)),
            "the hidden fullscreen button was still clickable inside fullscreen");
 
-    /* With the config allowing the bar, the button itself is the way back out. */
-    config_set(cfg, "fullscreen-hides-bar", "false");
+    /* With the fullscreen rule keeping the bar, the button itself is the way out. */
+    config_set(cfg, "fullscreen-bar-visibility", "always");
     window_set_fullscreen(win, false);
     test_input_pump(win);
     ui_invalidate(window_render(win));
 
     expect(test_ui_click_button(win, ui_bar_control(window_bar(win), SLOT_FULLSCREEN)), "the button could not be clicked");
     View stays = view_now(win);
-    expect_fullscreen(win, stays, "the button with fullscreen-hides-bar=false");
+    expect_fullscreen(win, stays, "the button with fullscreen-bar-visibility=always");
     expect(stays.bar_visible && stays.controls_shown > 0,
-           "fullscreen-hides-bar=false still hid the bar");
+           "fullscreen-bar-visibility=always still hid the bar");
     expect(test_ui_click_button(win, ui_bar_control(window_bar(win), SLOT_FULLSCREEN)), "the button is gone inside fullscreen");
 
     View back = view_now(win);
@@ -215,7 +215,7 @@ static void t7_3_F11_equals_button(Window* win)
     Config* cfg = app_config(test_app());
     window_set_size(win, 640, 480);
     p7_bar_always();
-    config_set(cfg, "fullscreen-hides-bar", "false");
+    config_set(cfg, "fullscreen-bar-visibility", "always");
     ui_invalidate(window_render(win));
 
     View via_key = view_now(win);
@@ -462,14 +462,18 @@ static void t7_8_bar_visibility_modes(Window* win)
     test_frame_free(still);
     expect(!ui_bar_is_visible(window_bar(win)), "a still media gets a bar under 'video+animation'");
 
-    /* Fullscreen turns the master switch off, whatever the config says. */
+    /* Fullscreen applies its own rule, whatever the regular one says. */
     config_set(cfg, "control-bar-visibility", "always");
     ui_invalidate(window_render(win));
     test_ui_send_key(win, VK_F11);
     expect(window_is_fullscreen(win), "F11 did not enter fullscreen");
-    expect(!ui_bar_is_visible(window_bar(win)), "fullscreen with fullscreen-hides-bar=true shows the bar");
+    expect(!ui_bar_is_visible(window_bar(win)), "fullscreen-bar-visibility=never shows the bar");
+    config_set(cfg, "fullscreen-bar-visibility", "always");
+    ui_invalidate(window_render(win));
+    expect(ui_bar_is_visible(window_bar(win)), "fullscreen-bar-visibility=always hides the bar");
     test_ui_send_key(win, VK_ESCAPE);
-    expect(ui_bar_is_visible(window_bar(win)), "the bar is still gone after leaving fullscreen");
+    expect(!window_is_fullscreen(win), "ESC did not leave fullscreen");
+    expect(ui_bar_is_visible(window_bar(win)), "the bar is gone after leaving fullscreen");
 
     test_close_scene(win, f);
 }

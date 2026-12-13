@@ -30,9 +30,9 @@ of windows can exist.
   `NO_MEDIA_MESSAGE` ("no media loaded"), the same text an empty media area shows.
 - Fullscreen is a toggle (`window_toggle_fullscreen(win)`, F11, the bar button, or a
   double-click; ESC always leaves). The style becomes `WS_POPUP` and the window covers
-  the monitor. On exit, the previous position, size, style and the bar's **master
-  switch** (`ui_bar_master_visible(bar)`, not the effective visibility) are restored, so
-  a bar hidden by the media rule is still available afterwards. The transition's
+  the monitor. On exit, the previous position, size and style are restored. The bar's
+  visibility comes from the config rule in effect for the current mode, so entering or
+  leaving fullscreen changes it without latching anything. The transition's
   intermediate `WM_SIZE`/`WM_MOVE` messages are shielded from rendering: one toggle =
   one render pass. Fullscreen geometry is not recorded in the config.
 - The placement the window is left in is remembered: `WM_MOVE`/`WM_SIZE` note
@@ -208,13 +208,16 @@ below 8 logical px), inked against the face like a glyph. `ui_bar_zoom_mode_boxe
 returns the glyph and text boxes; when both cannot fit, the glyph shrinks to 10 logical
 px before the number is dropped.
 
-Visibility = master switch **and** config rule **and** media kind:
+Visibility = config rule **and** media kind. Fullscreen uses `fullscreen-bar-visibility`,
+outside it `control-bar-visibility`; both take the same three modes:
 
-| `control-bar-visibility` | bar shown when |
+| mode | bar shown when |
 |---|---|
 | `never` | never |
-| `video+animation` (default) | no media loaded yet, or the loaded media is animated |
-| `always` | always (unless fullscreen turns the master switch off) |
+| `video+animation` (default for `control-bar-visibility`) | no media loaded yet, or the loaded media is animated |
+| `always` | always |
+
+`fullscreen-bar-visibility` defaults to `never`.
 
 Which controls the band contains is decided per composite: Prev/Next/Fullscreen always;
 Play/Pause only for media that can actually play (`ui_bar_playable()` = animated media

@@ -91,8 +91,8 @@ An enum whose first value is `none` also accepts `false/0/no/off` for `none` and
 | `text-tab-width` | 4 | 1..1024 | clamp |
 | `text-number-pad` | 10 | 0..10000 | clamp |
 | `text-whitespace-size` | 1 | 0..10 | clamp |
-| `fullscreen-hides-bar` | true | bool | reject |
 | `control-bar-visibility` | `video+animation` | never, video+animation, always | reject |
+| `fullscreen-bar-visibility` | `never` | never, video+animation, always | reject |
 | `time-label-mode` | `current` | current, remaining | reject |
 | `default-zoom-image` | `auto-fit` | fit, fill, 100, auto-fit | reject |
 | `default-zoom-animation` | `auto-fit` | fit, fill, 100, auto-fit | reject |
@@ -139,9 +139,10 @@ them as pane pixels (`doc/textview.md`).
 Touchpad scales are the exception: they are DPI-adjusted screen pixels that a full
 side-to-side pad sweep pans (`touchpad_motion.c` multiplies by `dpi / 96`).
 
-Behaviour details live in the consuming module: `control-bar-visibility` in
-`ui_bar.c` (`video+animation` shows the bar only for animated media, but always
-before any media is loaded — `doc/rendering.md`); `time-label-mode` decides what the
+Behaviour details live in the consuming module: `control-bar-visibility` and
+`fullscreen-bar-visibility` in `ui_bar.c` — the first applies outside fullscreen, the
+second inside it; `video+animation` shows the bar only for animated media, but always
+before any media is loaded — `doc/rendering.md`; `time-label-mode` decides what the
 label beside the seek bar shows before the slash — the time played (`current`) or,
 marked with a leading `-`, the time left (`remaining`) — and clicking that label flips it;
 `volume-slider-max-width` caps how wide the volume track bar gets in the band (it is

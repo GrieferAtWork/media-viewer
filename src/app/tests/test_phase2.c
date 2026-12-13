@@ -233,13 +233,13 @@ static void t2_4_fullscreen_hides_bar(Window* win)
         test_frame_free(back);
     }
 
-    /* Config override: fullscreen keeps the bar when asked to. */
-    test_config_set_bool(cfg, "fullscreen-hides-bar", false);
+    /* Config override: fullscreen keeps the bar when its own rule says so. */
+    config_set(cfg, "fullscreen-bar-visibility", "always");
     ui_invalidate(window_render(win));
     window_set_fullscreen(win, true);
     test_input_pump(win);
     expect(ui_bar_is_visible(window_bar(win)),
-           "the bar was hidden in fullscreen although fullscreen-hides-bar is false");
+           "the bar was hidden in fullscreen although fullscreen-bar-visibility is always");
     window_set_fullscreen(win, false);
     test_input_pump(win);
     expect(!window_is_fullscreen(win), "the window did not return from fullscreen");
@@ -657,38 +657,50 @@ static void t2_9_status_text_in_media_area(Window* win)
 
 /* --------------------------------------------------------------- T2.10 */
 
-/* Fullscreen turns the bar's master switch off for the duration; leaving it
-   must restore what was there before, not latch the bar off permanently. */
-static void t2_10_fullscreen_restores_master(Window* win)
+/* Fullscreen has its own visibility rule; leaving it returns to the regular
+   one, so the bar is never latched off. */
+static void t2_10_fullscreen_visibility_rule(Window* win)
 {
     Config* cfg = app_config(test_app());
     config_set(cfg, "control-bar-visibility", "video+animation");
+    config_set(cfg, "fullscreen-bar-visibility", "always");
 
-    /* A still image: the media rule hides the bar, the master switch is on. */
+    /* A still image: the media rule hides the bar outside fullscreen. */
     Frame* still = test_scene(win, "seed8.png", 600, 400);
     test_frame_free(still);
     window_set_size(win, 600, 400);
     ui_invalidate(window_render(win));
     test_input_pump(win);
     expect(!ui_bar_is_visible(window_bar(win)), "a still image shows the control bar");
-    expect(ui_bar_master_visible(window_bar(win)), "the bar master switch is already off");
 
     window_set_fullscreen(win, true);
     test_input_pump(win);
-    expect(!ui_bar_master_visible(window_bar(win)), "fullscreen did not switch the bar off");
+    expect(ui_bar_is_visible(window_bar(win)),
+           "fullscreen-bar-visibility=always still hid the bar in fullscreen");
 
     window_set_fullscreen(win, false);
     test_input_pump(win);
+    expect(!ui_bar_is_visible(window_bar(win)),
+           "leaving fullscreen kept the fullscreen rule on the bar");
 
-    expect(ui_bar_master_visible(window_bar(win)),
-           "leaving fullscreen left the bar master switch off: the bar can never return");
-
-    /* The bar is available again as soon as the media rule allows it. */
+    /* The media rule applies again. */
     Frame* anim = test_scene(win, "anim4.gif", 600, 400);
     test_frame_free(anim);
     expect(ui_bar_is_visible(window_bar(win)), "the bar cannot come back after fullscreen");
     HWND btn = ui_bar_control(window_bar(win), SLOT_FULLSCREEN);
     expect(test_control_shown(btn), "the bar is visible but its control is hidden");
+
+    /* "video+animation" in fullscreen follows the media, like the regular rule. */
+    config_set(cfg, "fullscreen-bar-visibility", "video+animation");
+    ui_invalidate(window_render(win));
+    window_set_fullscreen(win, true);
+    test_input_pump(win);
+    expect(ui_bar_is_visible(window_bar(win)), "fullscreen hid the bar for an animation");
+    test_close_scene(win, test_scene(win, "seed8.png", 600, 400));
+    ui_invalidate(window_render(win));
+    expect(!ui_bar_is_visible(window_bar(win)), "fullscreen showed the bar for a still image");
+    window_set_fullscreen(win, false);
+    test_input_pump(win);
 
     test_close_scene(win, NULL);
 }
@@ -910,7 +922,7 @@ const Test phase2_tests[] = {
     INTEGRATION_TEST("T2.7", "1x1 and 3000x3000 windows behave", t2_7_degenerate_sizes),
     INTEGRATION_TEST("T2.8", "control-bar visibility modes", t2_8_bar_visibility_modes),
     INTEGRATION_TEST("T2.9", "status text is painted in the media area", t2_9_status_text_in_media_area),
-    INTEGRATION_TEST("T2.10", "fullscreen does not kill the bar switch", t2_10_fullscreen_restores_master),
+    INTEGRATION_TEST("T2.10", "fullscreen has its own visibility rule", t2_10_fullscreen_visibility_rule),
     UNIT_TEST("T2.11", "closed-window controls are not clickable", t2_11_closed_window_controls),
     INTEGRATION_TEST("T2.16", "a DPI change re-fits the window and buffers", t2_16_dpi_change_refits),
     UNIT_TEST("T2.17", "the title bar names the item on screen", t2_17_title_names_the_item),

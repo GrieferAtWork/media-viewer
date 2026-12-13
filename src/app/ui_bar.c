@@ -67,10 +67,16 @@ static void slider_set(UIBarControl* c, int min, int max, int pos)
     c->_configured = true;
 }
 
-/* Does the config rule allow the bar with the media the user is looking at? */
+/* Does the config rule allow the bar with the media the user is looking at?
+   Fullscreen uses its own rule; both rules share the same three modes. */
 static bool config_allows_bar(const UIBar* bar)
 {
-    switch (window_config(bar->_owner_window)->bar_visibility) {
+    const Config* cfg = window_config(bar->_owner_window);
+    BarVisibility mode = window_is_fullscreen(bar->_owner_window)
+                       ? cfg->fullscreen_bar_visibility
+                       : cfg->bar_visibility;
+
+    switch (mode) {
         case BAR_NEVER:            return false;
         case BAR_ALWAYS:           return true;
         default:                   /* BAR_VIDEO_ANIMATION */
@@ -90,9 +96,10 @@ static Video* bar_video(UIBar* bar)
     return item ? media_video(item) : NULL;
 }
 
+/* Effective visibility: the config rule (fullscreen has its own) AND media kind. */
 bool ui_bar_is_visible(UIBar* bar)
 {
-    return bar->_master_visible && config_allows_bar(bar);
+    return config_allows_bar(bar);
 }
 
 /* The media on screen has a volume to set when it is a video with a sound
@@ -131,18 +138,6 @@ int ui_bar_band_top(UIBar* bar, int client_h)
     int band = ui_bar_band_height(bar, client_h);
     if (band <= 0) return -1;
     return client_h - band;
-}
-
-void ui_bar_set_visible(UIBar* bar, bool visible)
-{
-    bar->_master_visible = visible;
-}
-
-/* The master switch alone, without the config rule or media kind: fullscreen
-   saves and restores this, so a temporary hide cannot overwrite the rule. */
-bool ui_bar_master_visible(UIBar* bar)
-{
-    return bar->_master_visible;
 }
 
 /* The play state is the media's own: playback owns it, everything else has
@@ -415,7 +410,6 @@ void ui_bar_init(UIBar* bar, Window* owner_window)
 
     /* The caller's storage: everything is decided here, nothing is inherited. */
     memset(bar, 0, sizeof(*bar));
-    bar->_master_visible = true;
     bar->_owner_window   = owner_window;
 
     HWND parent = window_handle(owner_window);

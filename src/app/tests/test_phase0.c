@@ -271,18 +271,18 @@ static void t0_3_config_seam(Window* win)
            "rejecting window-width=0 still changed the size to %dx%d",
            cfg->logical_w, cfg->logical_h);
 
-    /* Fullscreen respects the hide-bar setting. */
+    /* Fullscreen follows its own visibility rule. */
     config_reset(cfg);
     expect(cfg->display_bg[0] == 0x00 &&
            cfg->bar_bg[0] == 0x33 &&
            cfg->bar_height == 40 &&
-           cfg->fullscreen_hides_bar,
+           cfg->fullscreen_bar_visibility == BAR_NEVER,
            "config_reset() did not restore the defaults");
 
-    test_config_set_bool(cfg, "fullscreen-hides-bar", false);
+    config_set(cfg, "fullscreen-bar-visibility", "always");
     window_set_fullscreen(win, true);
     expect(ui_bar_is_visible(window_bar(win)),
-           "the bar stayed hidden in fullscreen although hiding is disabled");
+           "the bar stayed hidden in fullscreen although its rule says always");
     window_set_fullscreen(win, false);
 }
 

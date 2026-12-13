@@ -119,7 +119,7 @@ static void t15_20_clicking_a_checkbox_stages_its_value(void)
 
     test_settings_tab(s, "general");
 
-    static const char* keys[] = { "autoplay", "watch-changes", "fullscreen-hides-bar",
+    static const char* keys[] = { "autoplay", "watch-changes", "remember-video-position",
                                   "reopen-after-restart" };
     for (int i = 0; i < (int)countof(keys); ++i) {
         HWND box = test_settings_control(s, keys[i]);
@@ -826,7 +826,7 @@ static void t15_41_checkbox_state_shows_without_a_click(void)
     test_settings_tab(s, "general");
     HWND hwnd = s->_hwnd;
 
-    static const char* keys[] = { "autoplay", "watch-changes", "fullscreen-hides-bar",
+    static const char* keys[] = { "autoplay", "watch-changes", "remember-video-position",
                                   "reopen-after-restart" };
     for (int i = 0; i < (int)countof(keys); ++i) {
         HWND box = test_settings_control(s, keys[i]);

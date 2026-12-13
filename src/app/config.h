@@ -124,8 +124,8 @@ typedef struct Config {
     int number_pad;                   /* gap between the number column and the text */
     int whitespace_size;              /* dot size for visible whitespace */
 
-    bool fullscreen_hides_bar;
     BarVisibility bar_visibility;     /* never / video+animation / always */
+    BarVisibility fullscreen_bar_visibility;  /* the same modes, while fullscreen */
     TimeLabelMode time_label_mode;    /* the seek bar's label: elapsed or remaining */
     ZoomMode default_zoom_image;      /* the rule a still image's view starts with */
     ZoomMode default_zoom_animation;  /* likewise for a media with several frames */

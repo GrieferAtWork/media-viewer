@@ -78,8 +78,9 @@ static const ConfigKey g_keys[] = {
     {"text-number-pad",       "Number-column gap",         CFG_INT,     "10",      OFF(number_pad),            0,      10000, true,  true,  {NULL}, 0, 0, "text", "Text pane", "Margins"},
     {"text-whitespace-size",  "Visible-whitespace dot size", CFG_INT,   "1",       OFF(whitespace_size),       0,      10,    true,  true,  {NULL}, 0, 0, "text", "Text pane", "Margins"},
 
-    {"fullscreen-hides-bar",  "Hide the control bar in fullscreen", CFG_BOOL, "true", OFF(fullscreen_hides_bar), 0, 0, false, false, {NULL}, 0, 0, "general", "Control bar", NULL},
     {"control-bar-visibility","Control bar visibility",    CFG_ENUM,    "video+animation", OFF(bar_visibility), 0, 2, true, false,
+        {"never", "video+animation", "always"}, 3, 0, "general", "Control bar", NULL},
+    {"fullscreen-bar-visibility","Control bar visibility in fullscreen", CFG_ENUM, "never", OFF(fullscreen_bar_visibility), 0, 2, true, false,
         {"never", "video+animation", "always"}, 3, 0, "general", "Control bar", NULL},
     {"time-label-mode",       "Seek-bar label shows",      CFG_ENUM,    "current", OFF(time_label_mode),       0,      1,     true,  false,
         {"current", "remaining"}, 2, 0, "general", "Control bar", NULL},

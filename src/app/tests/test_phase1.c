@@ -92,8 +92,8 @@ static const struct { const char* key; const char* def; } g_documented[] = {
     {"text-number-pad",       "10"},
     {"text-whitespace-size",  "1"},
 
-    {"fullscreen-hides-bar",  "true"},
     {"control-bar-visibility","video+animation"},
+    {"fullscreen-bar-visibility","never"},
     {"time-label-mode",       "current"},
     {"default-zoom-image",     "auto-fit"},
     {"default-zoom-animation", "auto-fit"},
@@ -746,6 +746,17 @@ static void t1_15_values_that_do_not_fit(void)
            "the rejected visibility mode changed bar_visibility to %d",
            cfg->bar_visibility);
 
+    /* The fullscreen rule is the same enum. */
+    expect(config_set(cfg, "fullscreen-bar-visibility", "video+animation"),
+           "fullscreen-bar-visibility=video+animation was rejected");
+    expect(cfg->fullscreen_bar_visibility == BAR_VIDEO_ANIMATION,
+           "fullscreen_bar_visibility is %d", (int)cfg->fullscreen_bar_visibility);
+    expect(!config_set(cfg, "fullscreen-bar-visibility", "sometimes"),
+           "an invalid fullscreen visibility mode was accepted");
+    expect(cfg->fullscreen_bar_visibility == BAR_VIDEO_ANIMATION,
+           "the rejected fullscreen mode changed fullscreen_bar_visibility to %d",
+           (int)cfg->fullscreen_bar_visibility);
+
     /* The zoom enums take auto-fit; anything else is rejected. */
     expect(config_set(cfg, "default-zoom-video", "auto-fit"), "default-zoom-video=auto-fit was rejected");
     expect(cfg->default_zoom_video == ZOOM_AUTO_FIT, "default-zoom-video is %d",
@@ -755,7 +766,7 @@ static void t1_15_values_that_do_not_fit(void)
            "the rejected zoom mode changed default-zoom-video to %d",
            (int)cfg->default_zoom_video);
 
-    expect(test_config_warning_count(cfg) == 6, "6 rejected values produced %d warnings",
+    expect(test_config_warning_count(cfg) == 7, "7 rejected values produced %d warnings",
            test_config_warning_count(cfg));
     expect(test_config_dirty(cfg), "the accepted change did not mark the config dirty");
 }

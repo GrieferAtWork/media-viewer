@@ -70,7 +70,6 @@ typedef struct UIBar {
     Window*   _owner_window;             /* [1..1] [const] the window the band sits in */
     WNDPROC   _stock_button_proc;        /* [0..1] the window proc the bar's buttons subclass */
     WNDPROC   _stock_slider_proc;        /* [0..1] the window proc the bar's track bars subclass */
-    bool      _master_visible;         /* the switch fullscreen flips; the config rule is separate */
     bool      _volume_muted;           /* mute override over the volume level */
     bool      _seek_dragging;          /* a seek thumb drag is in progress */
     bool      _seek_drag_playing;      /* [valid_if(_seek_dragging)] the play state the drag paused */
@@ -117,11 +116,8 @@ void ui_bar_init(UIBar* bar, Window* owner_window);
    the window. */
 void ui_bar_fini(UIBar* bar);
 
-/* Master switch, which fullscreen flips. */
-void  ui_bar_set_visible(UIBar* bar, bool visible);
-bool  ui_bar_master_visible(UIBar* bar);  /* the switch alone, without the config rule */
-
-/* Effective visibility: master switch AND config rule AND media kind. */
+/* Effective visibility: the config rule (fullscreen has its own) and the media
+   kind. */
 bool  ui_bar_is_visible(UIBar* bar);
 
 int ui_bar_height(UIBar* bar);                       /* device px of the band; 0 when hidden */
