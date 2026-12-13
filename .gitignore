@@ -27,6 +27,7 @@
 /src/external/libpng/include/*.h
 /src/external/scintilla/include/*.h
 /src/external/libwebp/include/*.h
+/src/external/libraw/include/*.h
 
 # Generated tool output
 /tools/apng-unpacker/frames/
