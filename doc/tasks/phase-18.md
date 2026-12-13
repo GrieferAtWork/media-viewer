@@ -72,9 +72,11 @@ time; every other value needs the whole listing first.
     `doc/selftest.md`.
 
 **Tests** — `src/app/tests/test_phase18_fallback_order.c`, table
-`phase18_fallback_tests[]` registered in `tests/test_core.c`.
+`phase18_fallback_tests[]` registered in `tests/test_core.c`. Fixture folders stay at
+the smallest size that proves the claim; the largest is the 1025-entry folder of
+`T18.18`.
 
-- `T18.1` — `fallback-view-order = none` on a folder with 5 matching files: the order
+- `T18.1` — `fallback-view-order = none` on a folder with 3 matching files: the order
   holds only the launched file, the order is closed, and `vo_has_prev`/`vo_has_next`
   are both false.
 - `T18.2` — `alpha_asc` on a fixture folder (`zebra.png`, `apple.png`, `Mango.png`)
@@ -99,29 +101,30 @@ time; every other value needs the whole listing first.
 - `T18.10` — the `view-order-pattern` filter still applies to the fallback walk: a
   `.dat` in the folder is not in the order; the launched `.dat` is, whatever its name.
 - `T18.11` — the launched file sits at its sorted position, not at the end: opening
-  `img2.png` from a folder of `img1..img10` puts the cursor at index 1 after the walk
+  `img2.png` from a folder of `img1..img5` puts the cursor at index 1 after the walk
   (`modified_desc` fixture with known times), and Prev/Next land on the neighbours the
   sort produced.
 - `T18.12` — default: a freshly built config reports `fallback-view-order` =
   `modified_desc` and `view-order-from-explorer` = `true`; a folder with three files of
   known modification times yields the newest first.
 - `T18.13` — `view-order-from-explorer = false`: a `vo_start` given a `source_paths`
-  stand-in of four paths takes its order from the folder walk instead, in
+  stand-in of two paths takes its order from the folder walk instead, in
   `fallback-view-order` order.
 - `T18.14` — `view-order-from-explorer = false` keeps "Show in Explorer": the origin
   window is recorded when the walk finds a view, and the recorded stub call is checked.
-- `T18.15` — streaming: with `alpha_asc` and a fixture folder of 4000 entries, an entry
-  before the launched file is resolved (`test_vo_wait_resolved`) while the walk is still
-  running; `test_vo_wait_complete` then closes the order. With `modified_desc` the same
-  folder stays empty until the sort is done, then holds all 4000 entries at once.
+- `T18.15` — streaming: the capture seam records the sink calls in call order. With
+  `alpha_asc` and a 4-entry fixture the sink sees the four entries one at a time, in
+  walk order. With `modified_desc` and the same fixture it sees nothing until the
+  collection loop has ended, then all four in sorted order.
 - `T18.16` — the initial image is on screen before the fallback walk finishes:
   `vo_start` returns, the render pipeline still holds the launched unit, and the
   control bar's Prev/Next stay clickable as the list grows.
-- `T18.17` — cancellation: closing the window during a `modified_desc` walk of 4000
-  entries stops the walk (`test_vo_thread_exited`), the entries appended before the
-  close are those in the captured prefix of `test_vo_fallback_capture`.
-- `T18.18` — no fixed limits: a 10000-entry fixture folder sorts without truncation
-  (`test_vo_fallback_capture` count = 10000); an entry name longer than 255 characters
+- `T18.17` — cancellation: the seam's cancel check reports cancelled once 2 entries of
+  a 6-entry fixture reach the sink; the walk stops, the order holds exactly those 2,
+  matching the first 2 of the captured list, and a third append is refused
+  (`test_vo_thread_exited`).
+- `T18.18` — no fixed limits: a 1025-entry fixture folder sorts without truncation
+  (`test_vo_fallback_capture` count = 1025); an entry name longer than 255 characters
   is kept whole.
 - `T18.19` — a launched path whose directory cannot be opened (a bare file name in the
   root of a non-existent path, or the folder removed first) leaves the file alone with
