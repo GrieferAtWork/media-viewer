@@ -102,6 +102,8 @@ An enum whose first value is `none` also accepts `false/0/no/off` for `none` and
 | `seek-step-seconds` | 10 | 0..3600 | clamp |
 | `autoplay` | true | bool | reject |
 | `view-order-pattern` | `*.bmp;*.jpg;*.jpeg;*.png;*.apng;*.gif;*.svg;*.psd;*.tga;*.ppm;*.pgm;*.ico;*.cur;*.ani;*.txt;*.md;*.mp4;*.mov;*.m4v;*.3gp;*.3g2;*.mkv;*.mk3d;*.webm;*.avi;*.flv;*.asf;*.wmv;*.mpg;*.mpeg;*.m2v;*.vob;*.ts;*.mts;*.m2ts;*.ogv;*.webp` | wildcard list | reject |
+| `view-order-explorer` | true | bool | reject |
+| `view-order-fallback` | `modified-desc` | none, alpha-asc, alpha-desc, version-asc, version-desc, created-asc, created-desc, modified-asc, modified-desc, size-asc, size-desc | reject |
 | `menu-items` | the built-in layout (see "Right-click menu") | menu layout | reject |
 | `split-layout` | `left-right` | left-right, right-left, top-bottom, bottom-top, none | reject |
 | `split-text-pattern` | `*.txt;*.md` | wildcard list | reject |
@@ -172,7 +174,10 @@ it; the lookup is skipped in self-test mode — `doc/thumbcache.md`);
 is marked with the all-set last-access sentinel immediately after the open, so
 reads through it (the header sniff and the decode that follows) leave the file's
 last-access time untouched. FFmpeg opens video files on its own, so a video's
-last-access time is not held.
+last-access time is not held; `view-order-explorer` decides in `vieworder.c`
+whether a view order is read from an Explorer view at all, and
+`view-order-fallback` picks the sort `vieworder_fallback.c` applies to the folder
+of the launched file when there is no Explorer order (`doc/vieworder.md`).
 
 ## Wildcard lists
 

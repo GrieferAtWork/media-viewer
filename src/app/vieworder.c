@@ -2,6 +2,7 @@
 
 #include "vieworder.h"
 #include "vieworder_explorer.h"
+#include "vieworder_fallback.h"
 
 #include <string.h>
 #include <ctype.h>
@@ -600,11 +601,22 @@ static bool vo_walk_stopped(void* ctx)
     return window_handle(order->_owner_window) == NULL;
 }
 
+/* Whether an Explorer view may be read at all (view-order-explorer). */
+static bool explorer_order_enabled(Config* cfg)
+{
+    bool on;
+    config_rlock(cfg);
+    on = cfg->view_order_explorer;
+    config_runlock(cfg);
+    return on;
+}
+
 static DWORD WINAPI view_order_thread(void* arg)
 {
     TRACE_THREAD_CRASHES_BEGIN();
     VoWalkJob* job = (VoWalkJob*)arg;
     ViewOrder* order = job->order;
+    Config* cfg = window_config(order->_owner_window);
     const char* launched = job->launched_path;
 
     /* The list is emptied so the entries arrive one by one: navigation sees a
@@ -612,29 +624,30 @@ static DWORD WINAPI view_order_thread(void* arg)
     vo_rebuild_start(order);
 
     bool has_order = false;
-    if (job->source_count > 0) {
-        /* A list stands in for the shell's view: the same filter applies. */
-        for (int i = 0; i < job->source_count; ++i) {
-            if (!window_handle(order->_owner_window)) break;   /* the app is closing */
-            const char* path = job->source_paths[i];
-            if (!path) continue;
-            if (_stricmp(path, launched) == 0 || vo_name_matches(window_config(order->_owner_window), path_basename(path)))
-                vo_append(order, path);
+    if (explorer_order_enabled(cfg)) {
+        if (job->source_count > 0) {
+            /* A list stands in for the shell's view: the same filter applies. */
+            for (int i = 0; i < job->source_count; ++i) {
+                if (!window_handle(order->_owner_window)) break;   /* the app is closing */
+                const char* path = job->source_paths[i];
+                if (!path) continue;
+                if (_stricmp(path, launched) == 0 || vo_name_matches(cfg, path_basename(path)))
+                    vo_append(order, path);
+            }
+            has_order = true;
+        } else if (!stubs_active() && window_handle(order->_owner_window) &&
+                   CoInitializeEx(NULL, COINIT_APARTMENTTHREADED) == S_OK) {
+            has_order = vo_explorer_order(cfg,
+                                         launched, job->foreground_window,
+                                         vo_sink_append, order, vo_walk_stopped, order,
+                                         vo_sink_origin, order);
+            CoUninitialize();
         }
-        has_order = true;
-    } else if (!stubs_active() && window_handle(order->_owner_window) &&
-               true && // TODO: Is the "view order from explorer" config enabled?
-               CoInitializeEx(NULL, COINIT_APARTMENTTHREADED) == S_OK) {
-        has_order = vo_explorer_order(window_config(order->_owner_window),
-                                      launched, job->foreground_window,
-                                      vo_sink_append, order, vo_walk_stopped, order,
-                                      vo_sink_origin, order);
-        CoUninitialize();
     }
 
-    if (!has_order) {
-        // TODO: phase 18 fallback order loading
-    }
+    if (!has_order)
+        has_order = vo_fallback_order(cfg, launched,
+                                      vo_sink_append, order, vo_walk_stopped, order);
 
     /* The file the viewer was opened with belongs to the order whatever its
        name: it is the one the view is showing. */

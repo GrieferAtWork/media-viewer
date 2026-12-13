@@ -88,6 +88,22 @@ typedef enum TitleMode {
 /* The name a `window-title = fixed` title bar shows. */
 #define APP_TITLE_TEXT "Media Viewer"
 
+/* How the view order is built when no Explorer view order is available: the
+    folder holding the launched file, sorted by the chosen key. */
+typedef enum ViewOrderFallback {
+    VO_FALLBACK_NONE = 0,        /* the launched file stands alone */
+    VO_FALLBACK_ALPHA_ASC = 1,   /* the order the directory reports the files in */
+    VO_FALLBACK_ALPHA_DESC = 2,  /* that order reversed */
+    VO_FALLBACK_VERSION_ASC = 3, /* name, digits read as numbers */
+    VO_FALLBACK_VERSION_DESC = 4,
+    VO_FALLBACK_CREATED_ASC = 5,
+    VO_FALLBACK_CREATED_DESC = 6,
+    VO_FALLBACK_MODIFIED_ASC = 7,
+    VO_FALLBACK_MODIFIED_DESC = 8,
+    VO_FALLBACK_SIZE_ASC = 9,
+    VO_FALLBACK_SIZE_DESC = 10
+} ViewOrderFallback;
+
 /* Rejected values, one readable message each, each tagged with the key it is
    about (NULL when it is not about one key). A config keeps one of these; the
    settings dialog keeps its own. */
@@ -147,6 +163,8 @@ typedef struct Config {
     double seek_step_seconds;         /* seconds a seek command jumps: 0..3600 */
     bool autoplay;
     char* view_order_pattern;         /* [0..1] [owned] ';' separated wildcards */
+    bool view_order_explorer;         /* the order is read from an Explorer view */
+    ViewOrderFallback view_order_fallback; /* the order built when there is no Explorer order */
     char* menu_items;                 /* [0..1] [owned] the right-click menu layout:
                                          `,`-separated items, see doc/config.md */
     SplitLayout split_layout;
@@ -235,8 +253,8 @@ typedef struct ConfigKey {
     double       min, max;     /* [valid_if(has_range)] the valid range */
     bool         has_range;
     bool         clamp;        /* out of range -> clamp; otherwise keep old */
-    const char*  enums[8];     /* [1..1] [0..enum_count] accepted enum names */
-    int          enum_count;   /* entries in use: never more than 8 */
+    const char*  enums[12];    /* [1..1] [0..enum_count] accepted enum names */
+    int          enum_count;   /* entries in use: never more than 12 */
     int          slot;         /* the command a CFG_BINDING key belongs to */
     const char*  tab;          /* [0..1] [const] the settings tab it belongs to, NULL for none */
     const char*  section;      /* [1..1] [const] heading on that tab */

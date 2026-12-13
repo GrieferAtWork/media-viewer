@@ -28,6 +28,7 @@ tests the optimized build).
 | 15 | T15.1 – T15.67 | settings window, widgets, scrolling |
 | 16 | T16.1 – T16.45 | preload cache: the slots around the cursor, the thread cap, cached decodes staying silent |
 | 17 | T17.1 – T17.25 | cursors, animated cursors |
+| 18 | T18.1 – T18.13 | fallback view order: the folder walk, its sorting modes, the Explorer switch |
 | 19 | T19.1 – T19.13 | WebP decoding, canvas compositing, seeking, playback |
 
 ## Waiting for asynchronous work
@@ -116,7 +117,13 @@ budget: the host is down-clocked, not the code.
 - T7.47
 - T7.58
 - T7.67
+- T7.68
+- T7.69
+- T7.72
+- T7.73
 - T7.74
+- T7.75
+- T7.77
 - T7.78
 - T11.28
 - T11.34

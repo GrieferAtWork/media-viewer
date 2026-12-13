@@ -115,6 +115,9 @@ static const ConfigKey g_keys[] = {
         {"none", "auto", "cuvid", "qsv", "amf", "cuda", "d3d11va", "dxva2"}, 8, 0, "playback", "Decoding", "Video"},
 
     {"view-order-pattern",    "Media view-order filter",   CFG_LONG_STRING, VIEW_ORDER_DEFAULT, OFF(view_order_pattern), 0, 0, false, false, {NULL}, 0, 0, "list", "View order", "Filter"},
+    {"view-order-explorer",   "Read the view order from Explorer", CFG_BOOL, "true", OFF(view_order_explorer), 0, 0, false, false, {NULL}, 0, 0, "list", "View order", "Source"},
+    {"view-order-fallback",   "View order when Explorer has none", CFG_ENUM, "modified-desc", OFF(view_order_fallback), 0, 10, true, false,
+        {"none", "alpha-asc", "alpha-desc", "version-asc", "version-desc", "created-asc", "created-desc", "modified-asc", "modified-desc", "size-asc", "size-desc"}, 11, 0, "list", "View order", "Fallback"},
     {"preload-prev-count",    "Cached items behind the cursor", CFG_INT, "0",       OFF(preload_prev_count),    0,      64,    true,  true,  {NULL}, 0, 0, "list", "View order", "Preloading"},
     {"preload-next-count",    "Cached items ahead of the cursor", CFG_INT, "1",     OFF(preload_next_count),    0,      64,    true,  true,  {NULL}, 0, 0, "list", "View order", "Preloading"},
     {"preload-threads",       "Parallel preload decodes",     CFG_INT,     "2",       OFF(preload_thread_limit),  0,      16,    true,  true,  {NULL}, 0, 0, "list", "View order", "Preloading"},

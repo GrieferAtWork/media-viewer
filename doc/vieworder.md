@@ -1,5 +1,5 @@
 # Media view-order (`src/app/vieworder.c`, `src/app/vieworder.h`,
-`src/app/vieworder_explorer.c`)
+`src/app/vieworder_explorer.c`, `src/app/vieworder_fallback.c`)
 
 The ordered list of files the viewer walks through, plus one current position.
 The list is filled entry by entry and closed once the enumeration is done.
@@ -88,8 +88,9 @@ The order is the view's own item list, read with `SVGIO_FLAG_VIEWORDER` through
   at the end.
 
 Each entry passes `vo_name_matches(path_basename(path))`; the launched file is
-handed to the sink whatever its name. With no Explorer context the file stands
-alone.
+handed to the sink whatever its name. `view-order-explorer = false` skips this
+enumeration altogether, and so does the self-test, which has no Explorer view:
+either way the fallback walk below supplies the order.
 Every loop over Explorer windows and over an IDList array stops when the
 cancellation check returns true: closing the app ends the enumeration.
 
@@ -126,6 +127,39 @@ already is - and calls `SHOpenFolderAndSelectItems` with the file's PIDL from
 `ILCreateFromPathW`, which selects the item in its containing folder. In the
 self-test both are recorded instead of performed.
 
+## The fallback order (`vieworder_fallback.c`)
+
+When no Explorer view order is available — `view-order-explorer = false`, no
+shell view found, or the self-test — `vo_fallback_order(cfg, initial_path, sink,
+sink_ctx, cancelled, cancelled_ctx)` walks the folder of the launched file with
+`FindFirstFileW`/`FindNextFileW` on the same vo-loader thread and hands every
+entry to the sink one at a time, in the order chosen by `view-order-fallback`:
+
+| mode | order |
+|---|---|
+| `none` (self-test default) | nothing is walked; the launched file stands alone |
+| `alpha-asc` | the order the directory reports the entries in, streamed as it comes |
+| `alpha-desc` | that order reversed |
+| `version-asc` / `version-desc` | `StrCmpLogicalW` on the basename (digits read as numbers), Explorer's own comparison |
+| `created-asc` / `created-desc` | creation time |
+| `modified-asc` / `modified-desc` | last write |
+| `size-asc` / `size-desc` | byte count |
+
+Default: `modified-desc`.
+
+Directories and `.`/`..` are not entries. Only names passing `vo_name_matches`
+join, plus the launched file whatever its name. Every mode but the two alpha
+modes collects the entries (with `GetFileAttributesExW` for the time/size keys),
+sorts them with `qsort`, and then feeds them to the sink one by one; equal keys
+fall back to a version-ascending name, so the order is fixed. `cancelled` is
+checked before every entry, so closing the window ends the walk. The order is not
+closed by the walk: `vieworder.c` freezes it after the last entry.
+
+Ties aside, `alpha-asc` never sorts: it is the raw directory order, which is why
+it needs no collection step.
+
+
+
 ## Seed files
 
 The order can be handed to another process as plain text: one path per line.
@@ -161,4 +195,6 @@ growth, closed order, always-included launched file, deleted siblings, loop
 boundaries, "Show in Explorer", thread exit, neighbours while growing, a closed
 window ending the enumeration), T10.20 (two orders are independent objects),
 T10.11–T10.16 (seed files), T17.3 (`*.cur` and `*.ani` are pattern material),
-T17.22 (a `.cur` and an `.ani` navigate with prev/next). See `doc/selftest.md`.
+T17.22 (a `.cur` and an `.ani` navigate with prev/next), T18.1–T18.13 (the
+fallback modes, the Explorer switch, the folder walk end to end). See
+`doc/selftest.md`.
