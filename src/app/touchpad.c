@@ -140,6 +140,9 @@ static TouchpadDevice* device_for(Touchpad* t, HANDLE device)
     TouchpadCtx* ctx = t->_ctx;
     if (!ctx) return NULL;
 
+    const LibHid* hid = t->_hid;
+    app_assert(hid != NULL);
+
     for (int i = 0; i < ctx->device_count; ++i)
         if (ctx->devices[i].device == device) return &ctx->devices[i];
 
@@ -156,7 +159,7 @@ static TouchpadDevice* device_for(Touchpad* t, HANDLE device)
 
     PHIDP_PREPARSED_DATA ppd = (PHIDP_PREPARSED_DATA)ppd_buf;
     HIDP_CAPS caps;
-    if (HidP_GetCaps(ppd, &caps) != HIDP_STATUS_SUCCESS) {
+    if (hid->HidP_GetCaps(ppd, &caps) != HIDP_STATUS_SUCCESS) {
         free(ppd_buf);
         return NULL;
     }
@@ -171,7 +174,7 @@ static TouchpadDevice* device_for(Touchpad* t, HANDLE device)
     HIDP_VALUE_CAPS* value_caps = value_count
         ? (HIDP_VALUE_CAPS*)heap_alloc(sizeof(HIDP_VALUE_CAPS) * value_count)
         : NULL;
-    if (value_count && HidP_GetValueCaps(HidP_Input, value_caps, &value_count, ppd)
+    if (value_count && hid->HidP_GetValueCaps(HidP_Input, value_caps, &value_count, ppd)
                         != HIDP_STATUS_SUCCESS) {
         free(value_caps);
         free(ppd_buf);
@@ -207,7 +210,7 @@ static TouchpadDevice* device_for(Touchpad* t, HANDLE device)
     HIDP_BUTTON_CAPS* button_caps = button_count
         ? (HIDP_BUTTON_CAPS*)heap_alloc(sizeof(HIDP_BUTTON_CAPS) * button_count)
         : NULL;
-    if (button_caps && HidP_GetButtonCaps(HidP_Input, button_caps, &button_count, ppd)
+    if (button_caps && hid->HidP_GetButtonCaps(HidP_Input, button_caps, &button_count, ppd)
                        == HIDP_STATUS_SUCCESS) {
         for (USHORT i = 0; i < button_count; ++i) {
             if (button_caps_cover(&button_caps[i], HID_USAGE_PAGE_DIGITIZER,
@@ -252,6 +255,9 @@ static TouchpadDevice* device_for(Touchpad* t, HANDLE device)
    report's contact count is reached. */
 static void handle_packet(Touchpad* t, RAWINPUT* ri)
 {
+    const LibHid* hid = t->_hid;
+    if (!hid) return;
+
     TouchpadDevice* d = device_for(t, ri->header.hDevice);
     if (!d) return;   /* no touch-pad contacts to read */
 
@@ -260,7 +266,7 @@ static void handle_packet(Touchpad* t, RAWINPUT* ri)
 
     if (d->has_contact_count) {
         ULONG count = (ULONG)d->contact_count.LogicalMax;
-        HidP_GetUsageValue(HidP_Input, HID_USAGE_PAGE_DIGITIZER,
+        hid->HidP_GetUsageValue(HidP_Input, HID_USAGE_PAGE_DIGITIZER,
                            d->contact_count.LinkCollection,
                            HID_USAGE_DIGITIZER_CONTACT_COUNT,
                            &count, d->ppd, report, report_len);
@@ -278,18 +284,18 @@ static void handle_packet(Touchpad* t, RAWINPUT* ri)
         ULONG x, y;
         ULONG id = SLOT_CONTACT_ID_BASE + (ULONG)slot_index;
 
-        if (HidP_GetUsageValue(HidP_Input, HID_USAGE_PAGE_GENERIC,
+        if (hid->HidP_GetUsageValue(HidP_Input, HID_USAGE_PAGE_GENERIC,
                                slot->x.LinkCollection, HID_USAGE_GENERIC_X,
                                &x, d->ppd, report, report_len) != HIDP_STATUS_SUCCESS)
             continue; /* Packet probably doesn't contain this contact. */
-        if (HidP_GetUsageValue(HidP_Input, HID_USAGE_PAGE_GENERIC,
+        if (hid->HidP_GetUsageValue(HidP_Input, HID_USAGE_PAGE_GENERIC,
                                slot->y.LinkCollection, HID_USAGE_GENERIC_Y,
                                &y, d->ppd, report, report_len) != HIDP_STATUS_SUCCESS)
             continue;
 
         if (slot->has_id) {
             ULONG used_id;
-            if (HidP_GetUsageValue(HidP_Input, HID_USAGE_PAGE_DIGITIZER,
+            if (hid->HidP_GetUsageValue(HidP_Input, HID_USAGE_PAGE_DIGITIZER,
                                    slot->id.LinkCollection,
                                    HID_USAGE_DIGITIZER_CONTACT_IDENTIFIER,
                                    &used_id, d->ppd, report, report_len) == HIDP_STATUS_SUCCESS)
@@ -302,7 +308,7 @@ static void handle_packet(Touchpad* t, RAWINPUT* ri)
         ULONG usage_len = (ULONG)d->usage_button_cap;
         PUSAGE usages = d->usage_button_buffer;
 
-        NTSTATUS status = HidP_GetUsages(HidP_Input, HID_USAGE_PAGE_DIGITIZER,
+        NTSTATUS status = hid->HidP_GetUsages(HidP_Input, HID_USAGE_PAGE_DIGITIZER,
                                          slot->link, usages, &usage_len,
                                          d->ppd, report, report_len);
         if (status == HIDP_STATUS_BUFFER_TOO_SMALL) {
@@ -312,7 +318,7 @@ static void handle_packet(Touchpad* t, RAWINPUT* ri)
             d->usage_button_buffer = grown;
             d->usage_button_cap = (int)usage_len;
             usages = grown;
-            status = HidP_GetUsages(HidP_Input, HID_USAGE_PAGE_DIGITIZER,
+            status = hid->HidP_GetUsages(HidP_Input, HID_USAGE_PAGE_DIGITIZER,
                                     slot->link, usages, &usage_len,
                                     d->ppd, report, report_len);
         }
@@ -357,6 +363,11 @@ bool touchpad_open(Touchpad* t, HWND hwnd, const Config* cfg)
 
     if (stubs_active() || !cfg->touchpad_enabled) return true;
 
+    /* Without the HidP entry points the packets cannot be parsed, so the pad
+     * stays closed - as though the feature were off. */
+    t->_hid = hid_require();
+    if (!t->_hid) return true;
+
     RAWINPUTDEVICE rid;
     rid.usUsagePage = HID_USAGE_PAGE_DIGITIZER;
     rid.usUsage     = HID_USAGE_DIGITIZER_TOUCH_PAD;
@@ -375,7 +386,7 @@ void touchpad_close(Touchpad* t)
     if (!ctx || !ctx->hook_open) return;
     ctx->hook_open = false;
 
-    if (!stubs_active() && t->_config->touchpad_enabled) {
+    if (!stubs_active() && t->_hid && t->_config->touchpad_enabled) {
         RAWINPUTDEVICE rid;
         rid.usUsagePage = HID_USAGE_PAGE_DIGITIZER;
         rid.usUsage     = HID_USAGE_DIGITIZER_TOUCH_PAD;

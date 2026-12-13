@@ -16,6 +16,12 @@ The hook follows the mouse pointer: a `WM_MOUSEMOVE` on the window opens it, a
 window. `TrackMouseEvent` with `TME_LEAVE` is armed on every move, so a pointer
 that walks out and stops still reports its exit.
 
+The HidP parsing functions are not linked: `hid_require()` (`src/app/dynlib/hid.h`)
+`LoadLibrary`s `hid.dll` on the first pad open and resolves `HidP_GetCaps`,
+`HidP_GetValueCaps`, `HidP_GetButtonCaps`, `HidP_GetUsageValue` and
+`HidP_GetUsages` into a `LibHid` singleton. When the module cannot be bound,
+`touchpad_open()` registers nothing and behaves as `touchpad-enabled = false`.
+
 `touchpad_motion_open(session)` registers `HID_USAGE_PAGE_DIGITIZER` /
 `HID_USAGE_DIGITIZER_TOUCH_PAD` with `dwFlags = RIDEV_INPUTSINK` and
 `hwndTarget = hwnd`, so reports arrive whatever window has the focus;

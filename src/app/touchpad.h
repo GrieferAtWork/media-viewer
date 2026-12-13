@@ -7,6 +7,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include "config.h"   /* Config: the switch that opens the pad */
+#include "dynlib/hid.h" /* LibHid: the HidP entry points the packet parser needs */
 
 /* --------------------------------------------------------------------------
    touchpad.h - a precision touchpad: init/open register it with raw input,
@@ -37,6 +38,7 @@ typedef struct Touchpad {
     TouchpadFrameSink _sink;       /* [1..1] where a completed frame goes */
     void*             _sink_ctx;   /* [0..1] handed to that sink */
     const Config*     _config;     /* [1..1] [const] the app's settings */
+    const LibHid*     _hid;        /* [0..1] the bound hid.dll; NULL while it is unavailable */
 } Touchpad;
 
 /* Prepare a pad whose completed frames go to `sink`, with `sink_ctx`. */
