@@ -39,24 +39,24 @@ static const wchar_t RENAME_CLASS[] = L"MediaViewerRenameDialog";
 enum { RENAME_ID_FIELD = 1, RENAME_ID_CONFIRM = 2, RENAME_ID_CANCEL = 3 };
 
 struct RenameDialog {
-    HWND    _hwnd;             /* [1..1] the popup                                      */
-    Window* _owner;            /* [1..1] [const] the window whose unit is renamed      */
-    HWND    _field;            /* [1..1] [owned] the name edit                        */
-    HWND    _confirm;          /* [1..1] [owned]                                      */
-    HWND    _cancel;           /* [1..1] [owned]                                      */
-    WNDPROC _field_proc;       /* [1..1] _field's original message procedure          */
-    char*   _a;                /* [1..1] [owned] the unit's media file                */
+    HWND    _hwnd;             /* [1..1] the popup */
+    Window* _owner;            /* [1..1] [const] the window whose unit is renamed */
+    HWND    _field;            /* [1..1] [owned] the name edit */
+    HWND    _confirm;          /* [1..1] [owned] */
+    HWND    _cancel;           /* [1..1] [owned] */
+    WNDPROC _field_proc;       /* [1..1] _field's original message procedure */
+    char*   _a;                /* [1..1] [owned] the unit's media file */
     char*   _b;                /* [0..1] [owned] its description file, NULL without one */
-    char*   _error;            /* [0..1] [owned] why the last Confirm was refused     */
+    char*   _error;            /* [0..1] [owned] why the last Confirm was refused */
 
-    HFONT   _head_font;        /* [0..1] [owned]                                      */
-    HFONT   _text_font;        /* [0..1] [owned]                                      */
-    HBRUSH  _bg_brush;         /* [0..1] [owned]                                      */
+    HFONT   _head_font;        /* [0..1] [owned] */
+    HFONT   _text_font;        /* [0..1] [owned] */
+    HBRUSH  _bg_brush;         /* [0..1] [owned] */
     HBRUSH  _control_brush;    /* [0..1] [owned] the face of the edit and the buttons */
 
     int     _pad, _head_h, _edit_h, _btn_w, _btn_h, _err_h, _gap;   /* device px */
-    int     _head_w;           /* heading width, device px                            */
-    int     _btn_y;            /* top edge of the button row, device px               */
+    int     _head_w;           /* heading width, device px */
+    int     _btn_y;            /* top edge of the button row, device px */
 };
 
 /* ------------------------------------------------------------ small helpers */

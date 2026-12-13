@@ -589,8 +589,8 @@ static void t8_12_play_pause_only_for_animation(Window* win)
    -------------------------------------------------------------------------- */
 
 typedef struct PipeFeed {
-    HANDLE          server;     /* [0..1] [owned] closed by the feeder thread   */
-    unsigned char*  data;       /* [0..len] the fixture bytes to feed           */
+    HANDLE          server;     /* [0..1] [owned] closed by the feeder thread */
+    unsigned char*  data;       /* [0..len] the fixture bytes to feed */
     size_t          len;
     size_t          written;
 } PipeFeed;
@@ -1013,7 +1013,7 @@ static void t8_16_paused_step_lands(Window* win)
     test_close_scene(win, f);
 }
 
-/* ------------------ T8.17 a frame step pauses a playing animation           */
+/* ------------------ T8.17 a frame step pauses a playing animation */
 
 /* The step is a manual move: playback stops with it, so the frame it asked for
    is the one that stays. */

@@ -28,13 +28,13 @@ typedef struct TestContext {
     int         failure_count;
     int         probe_depth;
     int         probe_failures;
-    const char* current_id;   /* [0..1] id of the running test, NULL outside one    */
-    LARGE_INTEGER qpc_freq;   /* QPC ticks per second          */
-    LARGE_INTEGER test_start; /* clock at the current attempt  */
+    const char* current_id;   /* [0..1] id of the running test, NULL outside one */
+    LARGE_INTEGER qpc_freq;   /* QPC ticks per second */
+    LARGE_INTEGER test_start; /* clock at the current attempt */
     const char* failure_pred; /* [0..1] the expect() whose message is being built */
     const char* failure_file; /* [0..1] */
     int         failure_line;
-    DWORD       failure_thread; /* thread that raised that failure                */
+    DWORD       failure_thread; /* thread that raised that failure */
 } TestContext;
 
 extern bool _g_test_verbose_logging;

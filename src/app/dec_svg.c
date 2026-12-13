@@ -27,8 +27,8 @@
 */
 
 typedef struct SvgCtx {
-    NSVGimage* image;          /* [1..1] [owned] the parsed drawing           */
-    int w, h;                  /* natural size at zoom 1, in device pixels    */
+    NSVGimage* image;          /* [1..1] [owned] the parsed drawing */
+    int w, h;                  /* natural size at zoom 1, in device pixels */
     double extent;             /* longest side of the drawing, in vector units */
 } SvgCtx;
 

@@ -5,8 +5,8 @@
 
 #include <stdbool.h>
 
-#include "media.h"    /* Media   */
-#include "render.h"   /* Render  */
+#include "media.h"    /* Media */
+#include "render.h"   /* Render */
 
 /* --------------------------------------------------------------------------
    reference.c - the text a "copy reference" puts on the clipboard: the quoted

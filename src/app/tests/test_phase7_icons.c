@@ -33,9 +33,9 @@
 #define INK_LUM_DISTANCE 40
 
 typedef struct Surface {
-    HDC             dc;         /* [0..1] [owned] the surface to draw on        */
-    HBITMAP         dib;        /* [0..1] [owned] the bitmap it selects         */
-    unsigned char*  bits;       /* [0..w * h * 4] top-down B,G,R,A              */
+    HDC             dc;         /* [0..1] [owned] the surface to draw on */
+    HBITMAP         dib;        /* [0..1] [owned] the bitmap it selects */
+    unsigned char*  bits;       /* [0..w * h * 4] top-down B,G,R,A */
     int w, h;
 } Surface;
 
@@ -388,9 +388,9 @@ static void t7_31_contrast_ink(void)
        face, so it pins the ink down wherever coverage is at its maximum. */
     struct { int fr, fg, fb, ir, ig, ib; } cases[] = {
         { 230, 230, 230,   10,  10,  10 },   /* light face  -> display background */
-        {  20,  20,  20,  250, 250, 250 },   /* dark face   -> text colour         */
-        { 230, 230, 230,  200, 200, 200 },   /* too close   -> black              */
-        { 100, 100, 100,   60,  60,  60 },   /* too close   -> white              */
+        {  20,  20,  20,  250, 250, 250 },   /* dark face   -> text colour */
+        { 230, 230, 230,  200, 200, 200 },   /* too close   -> black */
+        { 100, 100, 100,   60,  60,  60 },   /* too close   -> white */
     };
     static const int expected_ink[4][3] = {
         {  10,  10,  10 }, { 250, 250, 250 }, { 0, 0, 0 }, { 255, 255, 255 }

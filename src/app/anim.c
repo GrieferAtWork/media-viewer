@@ -20,36 +20,36 @@
 
 struct Anim {
     struct Media* _media;              /* [1..1] [const] the item this playback belongs to */
-    Window*       _owner_window;       /* [1..1] [const] the window the item is shown in  */
+    Window*       _owner_window;       /* [1..1] [const] the window the item is shown in */
     SRWLOCK       _lock;               /* guards every field below except the two const ones */
     int           _refs;               /* [1..1] [lock(_lock)] holders: media.c, a pump pass */
-    bool          _retired;            /* [lock(_lock)] the item left the screen           */
+    bool          _retired;            /* [lock(_lock)] the item left the screen */
 
-    const Loader* _loader;             /* [1..1] [const] handler of the item's file        */
+    const Loader* _loader;             /* [1..1] [const] handler of the item's file */
     LoaderCtx*    _decode_context;     /* [0..1] [lock(_lock)] [owned] open decode of the file */
-    bool          _decoding;           /* [lock(_lock)] a pump pass is reading a frame     */
+    bool          _decoding;           /* [lock(_lock)] a pump pass is reading a frame */
 
-    int           _frame_count;        /* [lock(_lock)] frames of the item                 */
-    int           _declared_loops;     /* [const] loops the file declares                  */
-    int           _passes_left;        /* [lock(_lock)] 0: forever                         */
-    int           _current_frame;      /* [lock(_lock)] 0.._frame_count-1                  */
-    int           _current_delay_ms;   /* [lock(_lock)] ms _current_frame is held for      */
+    int           _frame_count;        /* [lock(_lock)] frames of the item */
+    int           _declared_loops;     /* [const] loops the file declares */
+    int           _passes_left;        /* [lock(_lock)] 0: forever */
+    int           _current_frame;      /* [lock(_lock)] 0.._frame_count-1 */
+    int           _current_delay_ms;   /* [lock(_lock)] ms _current_frame is held for */
     int           _dwell_ms;           /* [lock(_lock)] milliseconds the pump has accumulated */
-    int           _requested_frame;    /* [lock(_lock)] -1: nothing asked for              */
+    int           _requested_frame;    /* [lock(_lock)] -1: nothing asked for */
     int           _delivered_frame;    /* [lock(_lock)] -1: nothing waiting for the harvest */
-    int           _delivered_delay_ms; /* [lock(_lock)] delay of that delivered frame      */
-    bool          _playing;            /* [lock(_lock)] frames advance with time             */
+    int           _delivered_delay_ms; /* [lock(_lock)] delay of that delivered frame */
+    bool          _playing;            /* [lock(_lock)] frames advance with time */
     bool          _run_finished;       /* [lock(_lock)] a finite run reached its last frame */
 
     Image*        _display;            /* [0..1] [valid_if(!_retired)] [lock(_lock)] the screen */
     Image         _screen_buffer;      /* [owned] [valid_if(_retired)] the display's pixels once retired */
-    Image         _decode_slot;        /* [owned] the pump's own decode target             */
+    Image         _decode_slot;        /* [owned] the pump's own decode target */
 
     Image*        _cached_frames;      /* [owned] [0.._cache_capacity] [owned] frames,
-                                      NULL while streaming                       */
+                                      NULL while streaming */
     int*          _cached_delays;      /* [0.._cache_capacity] [owned] delay of each cached frame */
-    int           _cache_capacity;     /* [lock(_lock)] slots allocated in the cache       */
-    int           _cache_filled;       /* [lock(_lock)] frames resident in the cache       */
+    int           _cache_capacity;     /* [lock(_lock)] slots allocated in the cache */
+    int           _cache_filled;       /* [lock(_lock)] frames resident in the cache */
 
     HANDLE        _quiet_event;        /* [0..1] [owned] manual-reset: set when the pump is idle */
 };

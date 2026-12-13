@@ -969,9 +969,9 @@ void window_loop(Window* w)
 
     Media*        paced       = NULL;   /* the item the frame timing belongs to */
     LARGE_INTEGER next_frame  = {0};    /* QPC reading of the next frame boundary */
-    LARGE_INTEGER last_frame  = {0};    /* QPC reading of the previous one        */
+    LARGE_INTEGER last_frame  = {0};    /* QPC reading of the previous one */
     LARGE_INTEGER pace_anchor = {0};    /* QPC reading the boundary series is counted from */
-    long long     pace_ms     = 0;      /* exact ms of frame holds since pace_anchor     */
+    long long     pace_ms     = 0;      /* exact ms of frame holds since pace_anchor */
     long long     pace_carry  = 0;      /* sub-millisecond remainder of the elapsed time */
 
     for (;;) {

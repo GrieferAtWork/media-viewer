@@ -160,7 +160,7 @@ bool ui_bar_playing(UIBar* bar)
             Video* video = media_video(item);
             return video && video_playing(video);
         }
-        default:        return false;   /* text, stills, nothing loaded      */
+        default:        return false;   /* text, stills, nothing loaded */
     }
 }
 

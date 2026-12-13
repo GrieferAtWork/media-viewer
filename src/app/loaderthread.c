@@ -22,14 +22,14 @@
    worker with no claim within loader-thread-worker-timeout-ms leaves the pool and
    ends. */
 struct LoaderWorker {
-    HANDLE            _thread;   /* [1..1] [owned] the OS thread                             */
-    HANDLE            _claim;    /* [1..1] [owned] auto-reset: a loader is attached          */
+    HANDLE            _thread;   /* [1..1] [owned] the OS thread */
+    HANDLE            _claim;    /* [1..1] [owned] auto-reset: a loader is attached */
     LoaderThread*     _loader;   /* [0..1] the loader this thread runs; NULL while the
-                                  worker sits in the pool, holding no loader                */
-    DWORD             _idle_ms;  /* how long a parked worker waits for the next claim       */
-    bool              _quit;     /* the joining thread wants this one to end, not to park   */
+                                  worker sits in the pool, holding no loader */
+    DWORD             _idle_ms;  /* how long a parked worker waits for the next claim */
+    bool              _quit;     /* the joining thread wants this one to end, not to park */
     bool              _sta;      /* this thread has a COM (STA) context for the shell
-                                    thumbnail cache; ended when the thread ends              */
+                                    thumbnail cache; ended when the thread ends */
 };
 
 static LoaderWorker* g_pool[LOADER_WORKER_POOL];  /* [0..LOADER_WORKER_POOL] [lock(g_pool_lock)] parked workers */
@@ -497,12 +497,12 @@ static void publish_cached_preview(LoaderThread* loader, LoaderWorker* worker,
 /* A handler that hands its embedded preview to the loader as soon as it has
    one. The preview becomes a stage; the full media follows it. */
 typedef struct SinkCookie {
-    LoaderThread*     loader;    /* [0..1] the loader a stage is handed to      */
-    const char*       path;      /* [1..1] [const] the file being decoded       */
+    LoaderThread*     loader;    /* [0..1] the loader a stage is handed to */
+    const char*       path;      /* [1..1] [const] the file being decoded */
     MediaFormat       format;
     MediaKind         kind;
-    const Loader*     handler;   /* [1..1] [const] the handler that opened it   */
-    const LoaderInfo* info;      /* [1..1] [const] what that handler reported   */
+    const Loader*     handler;   /* [1..1] [const] the handler that opened it */
+    const LoaderInfo* info;      /* [1..1] [const] what that handler reported */
     bool              publish;   /* false: a synchronous caller keeps no stages */
 } SinkCookie;
 
@@ -937,9 +937,9 @@ bool loader_thread_init(LoaderThread* loader, struct Media* media,
     for (int i = 0; i < LOADER_STAGE_QUEUE; ++i) image_init(&loader->_stage_queue[i].pixels, window_app(loader->_owner_window));
 
     loader->_queue_event        = CreateEvent(NULL, FALSE, FALSE, NULL);   /* a wake-up for the pump */
-    loader->_state_event        = CreateEvent(NULL, FALSE, FALSE, NULL);   /* a state changed        */
-    loader->_finished_event     = CreateEvent(NULL, TRUE,  FALSE, NULL);   /* the loader is done    */
-    loader->_first_frame_event  = CreateEvent(NULL, TRUE,  FALSE, NULL);   /* frame 0 is decodable  */
+    loader->_state_event        = CreateEvent(NULL, FALSE, FALSE, NULL);   /* a state changed */
+    loader->_finished_event     = CreateEvent(NULL, TRUE,  FALSE, NULL);   /* the loader is done */
+    loader->_first_frame_event  = CreateEvent(NULL, TRUE,  FALSE, NULL);   /* frame 0 is decodable */
 
     if (!loader->_queue_event || !loader->_state_event ||
         !loader->_finished_event || !loader->_first_frame_event) {
@@ -1225,7 +1225,7 @@ bool test_loader_decode_now(Config* cfg, const char* path, MediaStage* out)
     MediaProbe probe;
     memset(&probe, 0, sizeof(probe));
     mediatype_probe_file(path, &probe);      /* decode_media frees the probe, whatever
-                                                the sniff found                          */
+                                                the sniff found */
     return decode_media(cfg, test_app(), path, &probe, out, NULL, NULL, false) == 1;
 }
 

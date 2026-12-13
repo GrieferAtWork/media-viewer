@@ -61,10 +61,10 @@ static const char* const k_migrations[] = {
 #define MIGRATION_TOTAL (int)(countof(k_migrations) - 1)
 
 struct PosStore {
-    char*    _path;   /* [1..1] [owned] the file this store writes            */
-    Config*  _config; /* [1..1] [const] the app's settings                     */
-    sqlite3* _db;     /* [0..1] [owned] [lock(_lock)] open handle, on demand  */
-    SRWLOCK  _lock;   /* guards _db                                          */
+    char*    _path;   /* [1..1] [owned] the file this store writes */
+    Config*  _config; /* [1..1] [const] the app's settings */
+    sqlite3* _db;     /* [0..1] [owned] [lock(_lock)] open handle, on demand */
+    SRWLOCK  _lock;   /* guards _db */
 };
 
 static bool exec_sql(sqlite3* db, const char* sql)

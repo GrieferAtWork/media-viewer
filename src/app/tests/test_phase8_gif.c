@@ -128,7 +128,7 @@ static void t8_20_geometry_frames_and_loops(void)
 {
     static const struct { const char* name; int w, h, frames, loops; } cases[] = {
         { "anim4.gif",       8,  8, 4, 0 },   /* Netscape extension: loop forever */
-        { "anim_once.gif",   8,  8, 2, 1 },   /* no extension at all             */
+        { "anim_once.gif",   8,  8, 2, 1 },   /* no extension at all */
         { "anim_loop3.gif",  6,  6, 3, 3 },
         { "interlaced.gif",  8,  8, 1, 1 },
         { "delta.gif",      16, 16, 2, 0 },

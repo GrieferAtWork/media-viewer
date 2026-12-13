@@ -12,10 +12,10 @@
    -------------------------------------------------------------------------- */
 
 typedef struct MediaRect {
-    int x0, y0, x1, y1;       /* exclusive x1/y1: the rect on screen   */
-    int dw, dh;               /* displayed size of the media          */
-    long long zn, zd;         /* the effective zoom, reduced          */
-    bool clipped;             /* true when part of the media is off-screen   */
+    int x0, y0, x1, y1;       /* exclusive x1/y1: the rect on screen */
+    int dw, dh;               /* displayed size of the media */
+    long long zn, zd;         /* the effective zoom, reduced */
+    bool clipped;             /* true when part of the media is off-screen */
 } MediaRect;
 
 /* The largest displayed side a handler working from resident pixels can sample. */
@@ -25,13 +25,13 @@ typedef struct MediaRect {
    heap) and initializes it with transform_init(). Every member is private to
    transform.c, hence the leading underscore. */
 typedef struct Transform {
-    ZoomMode  _mode;            /* the zoom rule currently in effect          */
-    long long _zn, _zd;         /* the custom zoom, reduced                   */
-    long long _pan_x, _pan_y;   /* device pixels off the area centre          */
-    int _media_w, _media_h;     /* the media, in its own pixels               */
-    int _area_w, _area_h;       /* the area the media is fitted to            */
+    ZoomMode  _mode;            /* the zoom rule currently in effect */
+    long long _zn, _zd;         /* the custom zoom, reduced */
+    long long _pan_x, _pan_y;   /* device pixels off the area centre */
+    int _media_w, _media_h;     /* the media, in its own pixels */
+    int _area_w, _area_h;       /* the area the media is fitted to */
     int _paint_limit;           /* largest displayed side the handler can draw */
-    const Config* _config;      /* [1..1] [const] the app's settings             */
+    const Config* _config;      /* [1..1] [const] the app's settings */
 } Transform;
 
 /* A fresh view: the configured default zoom of a media that is not known yet

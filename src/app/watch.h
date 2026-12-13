@@ -14,7 +14,7 @@
 
 typedef enum WatchAction {
     WATCH_CHANGED = 0,   /* written, added or renamed into place */
-    WATCH_GONE    = 1,   /* deleted or renamed away              */
+    WATCH_GONE    = 1,   /* deleted or renamed away */
 } WatchAction;
 
 /* How a caller hears about a notification: `cookie` is the one passed with the
@@ -30,23 +30,23 @@ typedef struct ChangeWatch {
     char*            _dirname;      /* [1..1] [const] [owned] the directory this watch reads */
     WatchHandle*     _handles;      /* [0..1] [owned] the registrations, linked through _next */
     HANDLE           _dir;          /* [1..1] [owned] the directory handle: opened overlapped,
-                                   closed after the watch thread has joined               */
-    HANDLE           _io_event;     /* [1..1] [owned] manual-reset: a read has completed    */
-    HANDLE           _stop;         /* [1..1] [owned] manual-reset: end the watch thread    */
-    HANDLE           _thread;       /* [1..1] [owned] the thread reading this directory     */
+                                   closed after the watch thread has joined */
+    HANDLE           _io_event;     /* [1..1] [owned] manual-reset: a read has completed */
+    HANDLE           _stop;         /* [1..1] [owned] manual-reset: end the watch thread */
+    HANDLE           _thread;       /* [1..1] [owned] the thread reading this directory */
     HANDLE           _change_event; /* [1..1] [owned] auto-reset: a registered file changed */
     SRWLOCK          _lock;         /* guards _handles: added and removed while the thread
-                                   is walking it                                           */
-    struct ChangeWatch* _next;      /* [0..1] the next watch in the manager's bucket        */
+                                   is walking it */
+    struct ChangeWatch* _next;      /* [0..1] the next watch in the manager's bucket */
 } ChangeWatch;
 
 /* The watches of one window, hashed by directory name. The table is touched by
    the thread that arms and disarms - the UI thread - never by a watch thread. */
 typedef struct ChangeWatchManager {
     ChangeWatch**    _buckets;      /* [0..1] [owned] [0.._bucket_count] [owned]
-                                    the hash table, chains through _next     */
-    int              _bucket_count; /* number of buckets                                     */
-    int              _watch_count;  /* watches in it                                         */
+                                    the hash table, chains through _next */
+    int              _bucket_count; /* number of buckets */
+    int              _watch_count;  /* watches in it */
 } ChangeWatchManager;
 
 /* Register `file_name` (a name inside the watched directory) with `callback`

@@ -25,9 +25,9 @@ typedef enum MediaKind {
 
 typedef enum MediaFormat {
     FMT_UNKNOWN = 0,
-    FMT_BMP,  /* bitmap                     */
-    FMT_JPG,  /* jpeg                       */
-    FMT_PNG,  /* png, incl. apng            */
+    FMT_BMP,  /* bitmap */
+    FMT_JPG,  /* jpeg */
+    FMT_PNG,  /* png, incl. apng */
     FMT_GIF,
     FMT_SVG,
     FMT_PSD,
@@ -38,15 +38,15 @@ typedef enum MediaFormat {
     FMT_CUR,  /* cursor: an icon directory with a hotspot */
     FMT_ANI,  /* animated cursor: RIFF/ACON of CUR frames */
     FMT_TXT,
-    FMT_MP4,   /* mp4 / mov / m4v / 3gp     */
+    FMT_MP4,   /* mp4 / mov / m4v / 3gp */
     FMT_MKV,   /* mkv / webm: same EBML container */
     FMT_AVI,
     FMT_FLV,
-    FMT_ASF,   /* asf / wmv                  */
-    FMT_MPEG,  /* MPEG-1/2 program stream    */
-    FMT_MPEGTS,/* MPEG-2 transport stream    */
-    FMT_OGG,   /* Ogg carrying video         */
-    FMT_WEBP,  /* webp, still or animated    */
+    FMT_ASF,   /* asf / wmv */
+    FMT_MPEG,  /* MPEG-1/2 program stream */
+    FMT_MPEGTS,/* MPEG-2 transport stream */
+    FMT_OGG,   /* Ogg carrying video */
+    FMT_WEBP,  /* webp, still or animated */
     FMT_COUNT  /* number of entries + 1; used by the registry consistency check */
 } MediaFormat;
 
@@ -61,7 +61,7 @@ typedef struct HeaderProbe {
 
 /* The full answer: header + extension. */
 typedef struct MediaProbe {
-    char*       path;        /* [0..1] [owned] heap copy of the file name                */
+    char*       path;        /* [0..1] [owned] heap copy of the file name */
     HeaderProbe header;
     MediaFormat format;
     MediaKind   kind;

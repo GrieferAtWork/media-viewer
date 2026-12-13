@@ -49,25 +49,25 @@ static int jif_to_ms(int jif)
 
 typedef struct AniFrame {
     long long at;      /* [const] where the frame's CUR blob starts in the stream */
-    long long len;     /* [const] how many bytes that blob holds                  */
-    int       w, h;    /* [const] the largest directory entry of the frame        */
-    int       uses;    /* [const] how many steps show this frame                  */
+    long long len;     /* [const] how many bytes that blob holds */
+    int       w, h;    /* [const] the largest directory entry of the frame */
+    int       uses;    /* [const] how many steps show this frame */
     Image     image;   /* [0..1] [owned] the decoded pixels, kept while the frame
-                        repeats across steps                                      */
+                        repeats across steps */
     bool      decoded;
 } AniFrame;
 
 typedef struct AniCtx {
-    ByteSource  src;          /* [owned] the handle the probe opened              */
-    Application* app;         /* [1..1] [const] the app its Images are booked on  */
-    bool        streaming;    /* LoaderOptions.stream_frames                      */
-    int         frames;       /* [const] cFrames: unique frames                   */
-    int         steps;        /* [const] cSteps: playback positions               */
+    ByteSource  src;          /* [owned] the handle the probe opened */
+    Application* app;         /* [1..1] [const] the app its Images are booked on */
+    bool        streaming;    /* LoaderOptions.stream_frames */
+    int         frames;       /* [const] cFrames: unique frames */
+    int         steps;        /* [const] cSteps: playback positions */
     int*        seq;          /* [0..steps] [owned] frame of each step; NULL: step i shows frame i */
     int*        delay_ms;     /* [1..1] [owned] [0..steps] how long each step is held */
-    AniFrame*   frame;        /* [1..1] [owned] [0..frames]                       */
-    int         found;        /* frames the frame list actually held              */
-    long long   read_to;      /* how far a sequential handle has been read        */
+    AniFrame*   frame;        /* [1..1] [owned] [0..frames] */
+    int         found;        /* frames the frame list actually held */
+    long long   read_to;      /* how far a sequential handle has been read */
     int         cursor;       /* the step the delivered frame came from; -1 before the first */
     int         blob_reads;   /* how many frame blobs were pulled from the stream */
 } AniCtx;

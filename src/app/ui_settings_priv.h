@@ -34,7 +34,7 @@
 /* One entry of the tab strip: static table data, never written. */
 typedef struct SettingsTab {
     const char* id;     /* [1..1] [const] page id, matched against a key's `tab` */
-    const char* label;  /* [1..1] [const] text written on the tab                */
+    const char* label;  /* [1..1] [const] text written on the tab */
 } SettingsTab;
 
 extern const SettingsTab g_tabs[SETTINGS_TAB_COUNT];
@@ -48,17 +48,17 @@ extern const SettingsTab g_tabs[SETTINGS_TAB_COUNT];
 #define SET_TALL_H     56     /* multiline rows: the menu layout, the view-order list */
 #define SET_HEAD_H     20
 #define SET_SUB_H      16
-#define SET_INDENT     14     /* options sit under their section heading            */
+#define SET_INDENT     14     /* options sit under their section heading */
 #define SET_FOOT_H     36
-#define SET_WARN_H     14     /* one warning line in the status band                */
-#define SET_WARN_GAP   6      /* between the warning lines and the status text      */
+#define SET_WARN_H     14     /* one warning line in the status band */
+#define SET_WARN_GAP   6      /* between the warning lines and the status text */
 #define SET_MAX_WARN   3
-#define SET_ICON_W     22     /* the revert / reset-to-default buttons              */
+#define SET_ICON_W     22     /* the revert / reset-to-default buttons */
 #define SET_SWATCH_W   22
-#define SET_SPIN_W     22     /* the up-down arrows beside an int edit          */
+#define SET_SPIN_W     22     /* the up-down arrows beside an int edit */
 #define SET_EDIT_H     20
-#define SET_EDIT_MIN_W 20     /* the narrowest a control may become                 */
-#define SET_CHIP_GAP   6      /* between two trigger chips                          */
+#define SET_EDIT_MIN_W 20     /* the narrowest a control may become */
+#define SET_CHIP_GAP   6      /* between two trigger chips */
 #define SET_BTN_W      90
 #define SET_BTN_H      24
 
@@ -82,14 +82,14 @@ enum { ROW_SECTION = 0, ROW_SUB = 1, ROW_FILTER = 2, ROW_CONTROL = 3 };
    sits at `y - scroll position`, in page client pixels. */
 typedef struct SettingsRow {
     int key;              /* [valid_if(type == ROW_CONTROL)] index in the key table;
-                            -1 for a heading or the filter row                        */
-    int type;             /* ROW_*                                                   */
+                            -1 for a heading or the filter row */
+    int type;             /* ROW_* */
     const char* head;     /* [0..1] row text: the key label of a ROW_CONTROL row, the
                             heading of a ROW_SECTION / ROW_SUB row, NULL for the
-                            filter row; points into the key table, never owned       */
-    int y;                /* offset inside the page content, device px               */
-    int h;                /* row height, device px; always positive                  */
-    int x;                /* control column start, page client px                    */
+                            filter row; points into the key table, never owned */
+    int y;                /* offset inside the page content, device px */
+    int h;                /* row height, device px; always positive */
+    int x;                /* control column start, page client px */
     int w;                /* width the control gets, page client px; always positive */
 } SettingsRow;
 
@@ -97,54 +97,54 @@ typedef struct SettingsRow {
    destroyed with it, since every one of them is a child of the page window. A
    page shows the ones of the keys it lists and hides the rest. */
 typedef struct SettingsControl {
-    HWND value;   /* [0..1] [owned] checkbox, dropdown, font button or edit     */
-    HWND spin;    /* [0..1] [owned] up-down arrows: only an int key has them     */
+    HWND value;   /* [0..1] [owned] checkbox, dropdown, font button or edit */
+    HWND spin;    /* [0..1] [owned] up-down arrows: only an int key has them */
     HWND swatch;  /* [0..1] [owned] colour preview: only a CFG_COLOUR key has one */
-    HWND revert;  /* [0..1] [owned] restore the applied value                   */
-    HWND reset;   /* [0..1] [owned] restore the default                         */
+    HWND revert;  /* [0..1] [owned] restore the applied value */
+    HWND reset;   /* [0..1] [owned] restore the default */
     HWND chip[MAX_BINDINGS_PER_COMMAND];   /* [0..1] [owned] trigger chips: only a
                                             CFG_BINDING key has any, and the first
-                                            chip_count of them are shown          */
+                                            chip_count of them are shown */
     int chip_count;   /* chips shown: never more than MAX_BINDINGS_PER_COMMAND */
     int chip_w[MAX_BINDINGS_PER_COMMAND];   /* width of each shown chip, device px */
-    bool on_page;     /* the key is listed on the page being built            */
-    bool changed;     /* the staged value differs from the applied one       */
-    bool off_default; /* the staged value differs from the default           */
+    bool on_page;     /* the key is listed on the page being built */
+    bool changed;     /* the staged value differs from the applied one */
+    bool off_default; /* the staged value differs from the default */
 } SettingsControl;
 
 struct SettingsWindow {
-    HWND    _hwnd;                 /* [1..1] the dialog itself                       */
+    HWND    _hwnd;                 /* [1..1] the dialog itself */
 
-    Application* _app;             /* [1..1] [const] the app this dialog belongs to  */
+    Application* _app;             /* [1..1] [const] the app this dialog belongs to */
     Config  _stage;                /* [owned] staged model: its heap strings are
-                                    released when the dialog closes                  */
-    bool    _stage_ready;          /* [const] set once while the stage was taken    */
+                                    released when the dialog closes */
+    bool    _stage_ready;          /* [const] set once while the stage was taken */
 
     int     _tab;                  /* index of the page in view: always a g_tabs entry */
-    int     _scroll_pos;           /* page content px scrolled off the top           */
+    int     _scroll_pos;           /* page content px scrolled off the top */
     int     _pending;              /* keys whose staged value differs from the applied one */
-    bool    _dirty;                /* the layout has work to do                      */
+    bool    _dirty;                /* the layout has work to do */
     HWND    _self_text;            /* edit whose text the dialog wrote last: its
-                                    EN_CHANGE is that write, not a typed attempt     */
+                                    EN_CHANGE is that write, not a typed attempt */
 
     SettingsControl* _ctl;         /* [1..1] [owned] [0..config_key_count] one per key */
     SettingsRow*     _rows;        /* [1..1] [owned] [0.._row_count] rows of the page in view */
-    int              _row_count;   /* rows the last layout pass built                */
-    int              _row_cap;     /* slots _rows was allocated for              */
+    int              _row_count;   /* rows the last layout pass built */
+    int              _row_cap;     /* slots _rows was allocated for */
 
-    HWND    _tabs;                 /* [1..1] [owned] the WC_TABCONTROL               */
-    WNDPROC _tabs_proc;            /* [1..1] its original message procedure          */
+    HWND    _tabs;                 /* [1..1] [owned] the WC_TABCONTROL */
+    WNDPROC _tabs_proc;            /* [1..1] its original message procedure */
     HWND    _panel;                /* [1..1] [owned] the page window: parent of every row control */
     HWND    _filter;               /* [1..1] [owned] the "All settings" filter box: hidden on
-                                    every other page                                 */
-    HWND    _foot;                 /* [1..1] [owned] the status band window          */
-    HWND    _apply, _save, _cancel;/* [1..1] [owned] children of _foot               */
+                                    every other page */
+    HWND    _foot;                 /* [1..1] [owned] the status band window */
+    HWND    _apply, _save, _cancel;/* [1..1] [owned] children of _foot */
 
-    int     _pad, _tab_h, _foot_h, _indent;  /* device px                           */
-    int     _panel_w, _panel_h, _panel_top;  /* device px: the content column       */
-    int     _content_h;                      /* height of the page content           */
-    int     _label_w;                        /* widest label on the page             */
-    int     _strip_w, _strip_dpi;            /* size the tab strip was measured at   */
+    int     _pad, _tab_h, _foot_h, _indent;  /* device px */
+    int     _panel_w, _panel_h, _panel_top;  /* device px: the content column */
+    int     _content_h;                      /* height of the page content */
+    int     _label_w;                        /* widest label on the page */
+    int     _strip_w, _strip_dpi;            /* size the tab strip was measured at */
     int     _bar_w;                          /* width of the page's scroll bar, 0 = none */
 
     /* The page whose controls were last placed. Control geometry follows the
@@ -152,7 +152,7 @@ struct SettingsWindow {
        height and the scroll position do not touch it. */
     int     _placed_tab, _placed_dpi, _placed_w;
     unsigned _placed_chips;                  /* signature of the chips that placement
-                                              showed: their count and their widths    */
+                                              showed: their count and their widths */
     char*   _placed_filter;                  /* [0..1] [owned] filter it was built with */
 
     HFONT  _head_font, _label_font, _small_font, _mono_font, _italic_font; /* [0..1] [owned] */

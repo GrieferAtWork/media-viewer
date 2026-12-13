@@ -126,13 +126,13 @@ bool  ui_bar_is_visible(UIBar* bar);
 
 int ui_bar_height(UIBar* bar);                       /* device px of the band; 0 when hidden */
 int ui_bar_band_height(UIBar* bar, int client_h);    /* same, clamped to fit the client area */
-int ui_bar_band_top(UIBar* bar, int client_h);       /* y where the band starts; -1 if none  */
+int ui_bar_band_top(UIBar* bar, int client_h);       /* y where the band starts; -1 if none */
 
 /* Called from the composite: decides which controls are shown, positions them
    inside the band, and returns the band's top coordinate (-1 when hidden). */
 int ui_bar_composite_band(UIBar* bar, int client_w, int client_h);
 
-void ui_bar_repaint(UIBar* bar);               /* force controls to redraw           */
+void ui_bar_repaint(UIBar* bar);               /* force controls to redraw */
 
 bool  ui_bar_has_audio(UIBar* bar);          /* true when the media on screen plays sound */
 
@@ -158,7 +158,7 @@ void ui_bar_toggle_time_mode(UIBar* bar);
 bool ui_bar_seek_scroll(UIBar* bar, int request);
 bool ui_bar_volume_scroll(UIBar* bar, int request, int position);
 void ui_bar_set_volume(UIBar* bar, int percent);     /* 0..100: the level, mute aside */
-int  ui_bar_volume(UIBar* bar);                      /* the level the slider shows     */
+int  ui_bar_volume(UIBar* bar);                      /* the level the slider shows */
 
 /* Percent one Volume up/down action moves the thumb. */
 #define UI_BAR_VOLUME_STEP 10
@@ -169,7 +169,7 @@ int  ui_bar_toggle_mute(UIBar* bar);                     /* the effective volume
 int  ui_bar_effective_volume(UIBar* bar);          /* 0 while muted, the level otherwise */
 
 HWND  ui_bar_control(UIBar* bar, BarSlot slot);            /* the control of a band slot, or NULL */
-Command ui_bar_command_for_id(UIBar* bar, int control_id); /* command of a bar control id    */
+Command ui_bar_command_for_id(UIBar* bar, int control_id); /* command of a bar control id */
 
 /* WM_DRAWITEM for one of the bar's buttons. */
 void  ui_bar_draw_item(UIBar* bar, const DRAWITEMSTRUCT* dis);
@@ -181,7 +181,7 @@ int  test_ui_bar_seek_position(UIBar* bar);
 /* Mute is an override over the level, not a level of its own. */
 bool test_ui_bar_volume_muted(UIBar* bar);
 
-bool  test_ui_bar_control_shown(UIBar* bar, BarSlot slot); /* WS_VISIBLE bit of that control      */
+bool  test_ui_bar_control_shown(UIBar* bar, BarSlot slot); /* WS_VISIBLE bit of that control */
 
 bool  test_ui_bar_control_enabled(UIBar* bar, BarSlot slot);    /* true when clicking it does something */
 

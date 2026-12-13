@@ -41,13 +41,13 @@ static bool is_png_head(const unsigned char* p, size_t len)
 }
 
 typedef struct IcoCtx {
-    ByteSource  src;           /* [owned] the handle the probe opened         */
+    ByteSource  src;           /* [owned] the handle the probe opened */
     Application* app;          /* [1..1] [const] the app its Images are booked on */
-    bool        streaming;     /* LoaderOptions.stream_frames              */
+    bool        streaming;     /* LoaderOptions.stream_frames */
     int         frames;
-    IcoEntry*   entries;       /* [0..frames] [owned] the directory entries   */
-    long long   read_to;       /* how far a sequential handle has been read   */
-    Image       frame0;        /* [owned] frame 0, kept until handed over     */
+    IcoEntry*   entries;       /* [0..frames] [owned] the directory entries */
+    long long   read_to;       /* how far a sequential handle has been read */
+    Image       frame0;        /* [owned] frame 0, kept until handed over */
     int         cursor;        /* the frame frame0 holds; -1 before the first */
 } IcoCtx;
 

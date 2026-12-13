@@ -21,17 +21,17 @@ typedef struct Image {
     int            w;
     int            h;
     unsigned char* bgra;                  /* [0..w * h * 4] [owned] the pixels; NULL when
-                                          the image is empty                        */
+                                          the image is empty */
     bool           has_alpha;             /* some pixel has alpha below 255 */
 #ifndef WITHOUT_TESTS
     Application*   _app;                  /* [1..1] [const] the app whose pixel counters
-                                          these pixels are booked on                */
+                                          these pixels are booked on */
 #endif // !WITHOUT_TESTS
 } Image;
 
 void   image_init(Image* im, Application* app);
 void   image_clear(Image* im);            /* release the pixels, stay reusable */
-void   image_fini(Image* im);             /* last call on this instance        */
+void   image_fini(Image* im);             /* last call on this instance */
 bool   image_is_valid(const Image* im);
 size_t image_byte_count(const Image* im);
 

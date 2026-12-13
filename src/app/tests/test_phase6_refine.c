@@ -363,7 +363,7 @@ static void t6_25_cache_follows_visible_rect(Window* win)
 
     int x0, y0, x1, y1;
     test_media_display_rect(render_media(window_render(win)), &x0, &y0, &x1, &y1);
-    int da0 = x0 - view.x0, da1 = x1 - view.x0;          /* cached dest columns  */
+    int da0 = x0 - view.x0, da1 = x1 - view.x0;          /* cached dest columns */
     int rows = y1 - y0;
     int visible = (x1 - x0) * rows;
     MediaRefine* refine = media_refine(render_media(window_render(win)));

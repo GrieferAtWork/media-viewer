@@ -96,7 +96,7 @@ void pixels_to_bgra(unsigned char* px, size_t count)
     if (!px || count == 0) return;
 
     const __m128i swap = _mm_set1_epi32(0x00FF00FF);   /* the two bytes to trade */
-    const __m128i rest = _mm_set1_epi32(0xFF00FF00);   /* green and alpha         */
+    const __m128i rest = _mm_set1_epi32(0xFF00FF00);   /* green and alpha */
 
     size_t i = 0;
     for (; i + 4 <= count; i += 4) {

@@ -35,10 +35,10 @@ enum {
 };
 
 typedef struct GifFrame {
-    long long offset;          /* file position of the image descriptor      */
+    long long offset;          /* file position of the image descriptor */
     int       x, y, w, h;
-    int       delay_ms;        /* from the preceding graphic control block    */
-    int       transparent;     /* palette index, or -1                       */
+    int       delay_ms;        /* from the preceding graphic control block */
+    int       transparent;     /* palette index, or -1 */
     int       dispose;
     int       palette_entries;
     bool      local_palette;
@@ -46,32 +46,32 @@ typedef struct GifFrame {
 } GifFrame;
 
 typedef struct GifCtx {
-    ByteSource      src;             /* [owned] the handle the probe opened    */
+    ByteSource      src;             /* [owned] the handle the probe opened */
     Application*    app;             /* [1..1] [const] the app its Images are booked on */
-    bool            sequential;      /* the handle cannot be re-wound        */
-    bool            pending_descriptor; /* the next frame's marker is read   */
-    int             w, h;            /* the logical screen                   */
-    int             frames;          /* 0 while a sequential stream is read  */
-    int             loops;           /* 0 = forever, 1 = once                */
+    bool            sequential;      /* the handle cannot be re-wound */
+    bool            pending_descriptor; /* the next frame's marker is read */
+    int             w, h;            /* the logical screen */
+    int             frames;          /* 0 while a sequential stream is read */
+    int             loops;           /* 0 = forever, 1 = once */
     bool            streaming;
     int             cursor;          /* canvas holds this frame, -1 when rewound */
-    int             pending_delay;        /* control values before a frame    */
+    int             pending_delay;        /* control values before a frame */
     int             pending_dispose;
     int             pending_transparent;
     int             global_entries;
     unsigned char   palette[GIF_PALETTE * 3];
 
-    Buf             index;           /* [owned] the frames, in file order          */
-    Image           canvas;          /* [owned] what is painted onto the screen    */
+    Buf             index;           /* [owned] the frames, in file order */
+    Image           canvas;          /* [owned] what is painted onto the screen */
     Image           frame0;          /* [owned] kept while the animation is replayed */
     unsigned char*  scratch;         /* [0..scratch_cap] [owned] canvas snapshot for
-                                     disposal 3                                   */
+                                     disposal 3 */
     size_t          scratch_cap;
     int             scratch_x0, scratch_y0, scratch_x1, scratch_y1;
     bool            scratch_valid;
 
     CancelCheckFn   cancel;            /* [0..1] the predicate of the call in progress */
-    void*           cancel_cookie;     /* [0..1] handed to it                          */
+    void*           cancel_cookie;     /* [0..1] handed to it */
     bool            cancelled;
 } GifCtx;
 

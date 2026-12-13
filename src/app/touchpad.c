@@ -43,17 +43,17 @@ typedef struct TouchPointerSlot {
 typedef struct TouchpadDevice {
     HANDLE device;                          /* [1..1] the raw-input device handle, not owned */
     BYTE* ppd_buf;                          /* [0..1] [owned] the preparse data `ppd` points into */
-    PHIDP_PREPARSED_DATA ppd;               /* [0..1] inside ppd_buf                          */
-    TouchPointerSlot* slots;                /* [0..slot_count] [owned]                        */
+    PHIDP_PREPARSED_DATA ppd;               /* [0..1] inside ppd_buf */
+    TouchPointerSlot* slots;                /* [0..slot_count] [owned] */
     int slot_count, slot_cap;
     HIDP_VALUE_CAPS contact_count;
     bool has_contact_count;
     TouchPointerValue* inputs;              /* [0..input_count] [owned] the frame being
-                                            assembled                                        */
+                                            assembled */
     int input_count, input_cap;
     ULONG inputs_expected;
     ULONG max_x, max_y;
-    USAGE* usage_button_buffer;             /* [0..1] [owned]                               */
+    USAGE* usage_button_buffer;             /* [0..1] [owned] */
     int usage_button_cap;
 } TouchpadDevice;
 
@@ -61,7 +61,7 @@ typedef struct TouchpadDevice {
    filter is registered. */
 struct TouchpadCtx {
     TouchpadDevice* devices;                /* [owned] [0..device_count] [owned] the pads
-                                            this hook parsed                     */
+                                            this hook parsed */
     int device_count, device_cap;
     bool hook_open;
 };

@@ -453,7 +453,7 @@ static void t4_20_cancellation_stops_at_each_unit_of_work(void)
                fixtures[i], cc.calls);
 
         expect_cancelled_decode(fixtures[i], 0);            /* before the first read */
-        expect_cancelled_decode(fixtures[i], cc.calls / 2); /* in the middle of it    */
+        expect_cancelled_decode(fixtures[i], cc.calls / 2); /* in the middle of it */
     }
 }
 

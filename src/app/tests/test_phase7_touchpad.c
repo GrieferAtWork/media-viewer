@@ -392,7 +392,7 @@ static void t7_66_pad_sessions_are_independent(Window* win)
     TouchPointerValue left[2]  = { { 1, 100, 100, true }, { 2, 400, 300, true } };
     TouchPointerValue right[2] = { { 1, 600, 500, true }, { 2, 900, 700, true } };
 
-    touchpad_motion_apply(&a, 2, left,  pad_w, pad_h);   /* a remembers `left`  */
+    touchpad_motion_apply(&a, 2, left,  pad_w, pad_h);   /* a remembers `left` */
     touchpad_motion_apply(&b, 2, right, pad_w, pad_h);   /* b remembers `right` */
 
     MediaRect before = test_display_rect(win);

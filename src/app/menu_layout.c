@@ -24,47 +24,47 @@
 /* The name every command carries in the layout: the enum identifier without
    its CMD_ prefix. An enum has no gaps, so the table is indexed by Command. */
 static const char* g_cmd_names[CMD_COUNT] = {
-    NULL,                  /* CMD_NONE            */
-    "prev",                /* CMD_PREV            */
-    "next",                /* CMD_NEXT            */
+    NULL,                  /* CMD_NONE */
+    "prev",                /* CMD_PREV */
+    "next",                /* CMD_NEXT */
     "toggle_fullscreen",   /* CMD_TOGGLE_FULLSCREEN */
-    "enter_fullscreen",    /* CMD_ENTER_FULLSCREEN  */
-    "exit_fullscreen",     /* CMD_EXIT_FULLSCREEN   */
-    "rename",              /* CMD_RENAME            */
-    "show_in_explorer",    /* CMD_SHOW_IN_EXPLORER  */
-    "zoom_cycle",          /* CMD_ZOOM_CYCLE        */
-    "zoom_auto",           /* CMD_ZOOM_AUTO         */
-    "zoom_fit",            /* CMD_ZOOM_FIT          */
-    "zoom_fill",           /* CMD_ZOOM_FILL         */
-    "zoom_hundred",        /* CMD_ZOOM_HUNDRED      */
-    "zoom_in",             /* CMD_ZOOM_IN           */
-    "zoom_out",            /* CMD_ZOOM_OUT          */
-    "pan_left",            /* CMD_PAN_LEFT          */
-    "pan_right",           /* CMD_PAN_RIGHT         */
-    "pan_up",              /* CMD_PAN_UP            */
-    "pan_down",            /* CMD_PAN_DOWN          */
-    "auto_separator",      /* CMD_AUTO_SEPARATOR    */
-    "play_pause",          /* CMD_PLAY_PAUSE        */
-    "prev_frame",          /* CMD_PREV_FRAME        */
-    "next_frame",          /* CMD_NEXT_FRAME        */
-    "seek_back",           /* CMD_SEEK_BACK         */
-    "seek_forward",        /* CMD_SEEK_FORWARD      */
-    "time_label_mode",     /* CMD_TIME_LABEL_MODE   */
-    "volume_up",           /* CMD_VOLUME_UP         */
-    "volume_down",         /* CMD_VOLUME_DOWN       */
-    "volume_mute",         /* CMD_VOLUME_MUTE       */
-    "rename_confirm",      /* CMD_RENAME_CONFIRM    */
-    "rename_cancel",       /* CMD_RENAME_CANCEL     */
-    "settings",            /* CMD_SETTINGS          */
-    "settings_close",      /* CMD_SETTINGS_CLOSE    */
-    "open_externally",     /* CMD_OPEN_EXTERNALLY   */
-    "reload",              /* CMD_RELOAD            */
-    "copy_filename",       /* CMD_COPY_FILENAME     */
-    "copy_reference",      /* CMD_COPY_REFERENCE    */
-    "move_to_trash",       /* CMD_MOVE_TO_TRASH     */
-    "close",               /* CMD_CLOSE_APP         */
-    "about",               /* CMD_ABOUT             */
-    "open_menu",           /* CMD_OPEN_MENU         */
+    "enter_fullscreen",    /* CMD_ENTER_FULLSCREEN */
+    "exit_fullscreen",     /* CMD_EXIT_FULLSCREEN */
+    "rename",              /* CMD_RENAME */
+    "show_in_explorer",    /* CMD_SHOW_IN_EXPLORER */
+    "zoom_cycle",          /* CMD_ZOOM_CYCLE */
+    "zoom_auto",           /* CMD_ZOOM_AUTO */
+    "zoom_fit",            /* CMD_ZOOM_FIT */
+    "zoom_fill",           /* CMD_ZOOM_FILL */
+    "zoom_hundred",        /* CMD_ZOOM_HUNDRED */
+    "zoom_in",             /* CMD_ZOOM_IN */
+    "zoom_out",            /* CMD_ZOOM_OUT */
+    "pan_left",            /* CMD_PAN_LEFT */
+    "pan_right",           /* CMD_PAN_RIGHT */
+    "pan_up",              /* CMD_PAN_UP */
+    "pan_down",            /* CMD_PAN_DOWN */
+    "auto_separator",      /* CMD_AUTO_SEPARATOR */
+    "play_pause",          /* CMD_PLAY_PAUSE */
+    "prev_frame",          /* CMD_PREV_FRAME */
+    "next_frame",          /* CMD_NEXT_FRAME */
+    "seek_back",           /* CMD_SEEK_BACK */
+    "seek_forward",        /* CMD_SEEK_FORWARD */
+    "time_label_mode",     /* CMD_TIME_LABEL_MODE */
+    "volume_up",           /* CMD_VOLUME_UP */
+    "volume_down",         /* CMD_VOLUME_DOWN */
+    "volume_mute",         /* CMD_VOLUME_MUTE */
+    "rename_confirm",      /* CMD_RENAME_CONFIRM */
+    "rename_cancel",       /* CMD_RENAME_CANCEL */
+    "settings",            /* CMD_SETTINGS */
+    "settings_close",      /* CMD_SETTINGS_CLOSE */
+    "open_externally",     /* CMD_OPEN_EXTERNALLY */
+    "reload",              /* CMD_RELOAD */
+    "copy_filename",       /* CMD_COPY_FILENAME */
+    "copy_reference",      /* CMD_COPY_REFERENCE */
+    "move_to_trash",       /* CMD_MOVE_TO_TRASH */
+    "close",               /* CMD_CLOSE_APP */
+    "about",               /* CMD_ABOUT */
+    "open_menu",           /* CMD_OPEN_MENU */
 };
 
 /* Spellings that differ from the enum identifier. */

@@ -24,15 +24,15 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
 struct VoEntry;
 
 typedef struct ViewOrder {
-    SRWLOCK          _lock;               /* guards every field below          */
+    SRWLOCK          _lock;               /* guards every field below */
     struct VoEntry*  _path_entries;       /* [owned] [0.._path_count] [owned] the list */
     int              _path_count;         /* entries the order holds: never more than _path_capacity */
-    int              _path_capacity;      /* slots allocated for the list      */
+    int              _path_capacity;      /* slots allocated for the list */
     int              _current_index;      /* the item on screen: -1 for none, else
-                                             0.._path_count-1                  */
+                                             0.._path_count-1 */
     bool             _closed;             /* the walk is over: nothing is appended later */
     HANDLE           _change_event;       /* [1..1] [owned] auto-reset: set at every
-                                             change to the order               */
+                                             change to the order */
     HANDLE           _walk_thread;        /* [0..1] [owned] the enumeration thread */
     Window*          _owner_window;       /* [1..1] [const] the window this order is walked by */
     HWND             _origin_view_window; /* [0..1] the Explorer view the viewer came from */

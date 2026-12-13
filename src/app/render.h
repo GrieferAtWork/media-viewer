@@ -68,7 +68,7 @@ void render_fini(Render* render);                   /* release buffer, font, sta
    loader and its observables are reached through it. */
 Media*      render_media(Render* render);
 Media*      render_paced_media(Render* render);     /* the item the frame boundary advances */
-MediaSplit* render_split(Render* render);           /* the pipeline this instance composes      */
+MediaSplit* render_split(Render* render);           /* the pipeline this instance composes */
 TextView*   render_textview(Render* render);        /* the description pane on screen, NULL without one */
 
 /* Put the view-order entry `path` on screen: a pipeline for it, decoded on its
@@ -109,10 +109,10 @@ void render_set_status_text(Render* render, const char* utf8);   /* config() own
    composite buffer. */
 HFONT render_text_font(Render* render);
 
-void render_stage(Render* render);                 /* compose the scene into the DIB      */
+void render_stage(Render* render);                 /* compose the scene into the DIB */
 void render_commit(Render* render);                /* one BitBlt of that DIB to the window */
-void render_paint(Render* render, HDC dc);         /* blit the composite into `dc`         */
-void ui_invalidate(Render* render);                /* stage + commit + refine + repaint   */
+void render_paint(Render* render, HDC dc);         /* blit the composite into `dc` */
+void ui_invalidate(Render* render);                /* stage + commit + refine + repaint */
 
 /* A linear downsample is composited with the nearest sample first and refined
    afterwards, one complete screen row at a time, in the stage buffer; the
@@ -120,7 +120,7 @@ void ui_invalidate(Render* render);                /* stage + commit + refine + 
    reports whether UI messages are waiting; a pending message stops the pass,
    and it picks up again at the row it stopped at once the queue is empty. */
 bool render_input_pending(void);
-void render_refine(Render* render);              /* continue/finish the refinement pass   */
+void render_refine(Render* render);              /* continue/finish the refinement pass */
 
 
 #ifndef WITHOUT_TESTS
@@ -134,13 +134,13 @@ bool test_render_wait_idle(Render* render, int timeout_ms);
 
 /* Pipeline observability for the self-test suite. */
 int  test_render_composite_count(Render* render);       /* how many scenes have been composed */
-int  test_render_commit_count(Render* render);          /* how many have been published       */
-int  test_render_blit_count(Render* render);            /* whole-window BitBlts               */
-int  test_render_refine_rows(Render* render);           /* rows the refinement sampled        */
+int  test_render_commit_count(Render* render);          /* how many have been published */
+int  test_render_blit_count(Render* render);            /* whole-window BitBlts */
+int  test_render_refine_rows(Render* render);           /* rows the refinement sampled */
 int  test_render_refine_cells(Render* render);          /* destination cells the refinement sampled */
-int  test_render_refine_aborts(Render* render);         /* refinements stopped by input       */
+int  test_render_refine_aborts(Render* render);         /* refinements stopped by input */
 bool test_render_pending(Render* render);               /* true while a staged scene awaits commit */
-void test_render_buffer_size(Render* render, int* w, int* h); /* size of the composite buffer       */
+void test_render_buffer_size(Render* render, int* w, int* h); /* size of the composite buffer */
 const char* test_render_status_text(Render* render);          /* the text the empty media area carries */
 #endif // !WITHOUT_TESTS
 #endif

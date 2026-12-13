@@ -38,21 +38,21 @@ typedef struct Application {
 #ifndef WITHOUT_TESTS
     /* Recorded side effects (stubs.c): in self-test mode the real action is
        replaced by a note here. */
-    char*   last_open;        /* [0..1] [owned] last external-open request        */
-    char*   last_explorer;    /* [0..1] [owned] last "show in Explorer" call      */
-    char*   last_clipboard;   /* [0..1] [owned] last reference copied             */
-    char*   last_restart;     /* [0..1] [owned] last restart request              */
+    char*   last_open;        /* [0..1] [owned] last external-open request */
+    char*   last_explorer;    /* [0..1] [owned] last "show in Explorer" call */
+    char*   last_clipboard;   /* [0..1] [owned] last reference copied */
+    char*   last_restart;     /* [0..1] [owned] last restart request */
     int     restart_count;
-    long    audio_samples;    /* samples the null audio sink was handed           */
-    int     audio_peak;       /* largest absolute value among them                */
-    Buf     audio_pcm;        /* [owned] every sample the null sink was handed    */
+    long    audio_samples;    /* samples the null audio sink was handed */
+    int     audio_peak;       /* largest absolute value among them */
+    Buf     audio_pcm;        /* [owned] every sample the null sink was handed */
     char**  trash_paths;      /* [1..1] [owned] [0..trash_count] [owned]
-                               paths move_to_trash was asked for, in order        */
+                               paths move_to_trash was asked for, in order */
     size_t  trash_count;
-    size_t  trash_space;      /* slots allocated for trash_paths                  */
-    char*   last_confirm;     /* [0..1] [owned] "title: text" of the last popup   */
+    size_t  trash_space;      /* slots allocated for trash_paths */
+    char*   last_confirm;     /* [0..1] [owned] "title: text" of the last popup */
     int     confirm_count;
-    bool    confirm_answer;   /* what the test answers the popup with             */
+    bool    confirm_answer;   /* what the test answers the popup with */
     bool    decode_hold;      /* decodes created while set start held at their first unit of work */
 
     /* Pixel buffers this app's Images hold. Both counters move atomically, so a

@@ -165,13 +165,13 @@ static bool cancel_after(void* cookie)
 static void t8_40_geometry_frames_and_plays(void)
 {
     static const struct { const char* name; int w, h, frames, loops; } cases[] = {
-        { "apng4.png",         8,  8, 4, 0 },   /* num_plays 0: loop forever    */
+        { "apng4.png",         8,  8, 4, 0 },   /* num_plays 0: loop forever */
         { "apng_once.png",     6,  6, 2, 1 },
         { "apng_loop3.png",    6,  6, 3, 3 },
-        { "apng_one.png",      6,  6, 1, 0 },   /* acTL with one frame          */
+        { "apng_one.png",      6,  6, 1, 0 },   /* acTL with one frame */
         { "apng_hidden.png",   8,  8, 2, 0 },   /* the hidden background frame is not counted */
         { "apng_partial.png", 16, 12, 3, 0 },
-        { "png_interlaced.png", 8, 8, 1, 1 },   /* no acTL at all               */
+        { "png_interlaced.png", 8, 8, 1, 1 },   /* no acTL at all */
     };
 
     const Loader* l = png_handler();

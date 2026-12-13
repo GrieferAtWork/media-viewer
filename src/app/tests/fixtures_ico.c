@@ -277,9 +277,9 @@ bool fixture_write_ico_header(const char* name, int type, int count)
 void fixtures_prepare_ico(void)
 {
     static const IcoFrameSpec three[] = {
-        { 16, 16, 32, 1, true,  0, 0, -1 },   /* alpha in the channel and a mask  */
-        {  8,  8, 24, 2, true,  0, 0, -1 },   /* alpha from the mask              */
-        { 32, 32, 16, 3, false, 0, 0, -1 }    /* no mask at all                   */
+        { 16, 16, 32, 1, true,  0, 0, -1 },   /* alpha in the channel and a mask */
+        {  8,  8, 24, 2, true,  0, 0, -1 },   /* alpha from the mask */
+        { 32, 32, 16, 3, false, 0, 0, -1 }    /* no mask at all */
     };
     static const IcoFrameSpec one[]      = { { 24, 24, 32, 4, false, 0, 0, -1 } };
     static const IcoFrameSpec pngs[]     = { { 10, 10, 0, 5, false, 0, 0, -1 },

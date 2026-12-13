@@ -20,13 +20,13 @@
 #define SAMPLING_AREA_LIMIT (1LL << 54)
 
 typedef struct Axis {
-    int       first;    /* first source index that contributes           */
-    int       last;     /* one past the last                             */
-    bool      linear;   /* true: the axis grew and interpolates          */
-    int       len;      /* destination length this axis is built for     */
-    long long sum;      /* total weight of one destination cell          */
-    long long frac;     /* weight of first+1                            */
-    long long lo, hi;   /* the span, in units of 1/len                  */
+    int       first;    /* first source index that contributes */
+    int       last;     /* one past the last */
+    bool      linear;   /* true: the axis grew and interpolates */
+    int       len;      /* destination length this axis is built for */
+    long long sum;      /* total weight of one destination cell */
+    long long frac;     /* weight of first+1 */
+    long long lo, hi;   /* the span, in units of 1/len */
 } Axis;
 
 static void axis_of(int d, int S, int D, ScaleKernel kernel, Axis* a)

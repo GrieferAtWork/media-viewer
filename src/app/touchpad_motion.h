@@ -29,14 +29,14 @@ typedef struct PadPoint {
 
 /* One gesture session. Its members belong to touchpad_motion.c. */
 typedef struct TouchpadMotion {
-    Touchpad  _pad;             /* [owned] the pad whose frames land here     */
+    Touchpad  _pad;             /* [owned] the pad whose frames land here */
     PadPoint  _history[2];      /* the pressed contacts of the previous frame */
     int       _history_count;
-    int       _pressed;         /* pressed contacts of the newest frame       */
-    long long _pan_accum_x;     /* pan not yet applied, in half-thousandths   */
+    int       _pressed;         /* pressed contacts of the newest frame */
+    long long _pan_accum_x;     /* pan not yet applied, in half-thousandths */
     long long _pan_accum_y;
-    Window*   _owner_window;    /* [1..1] [const] the window the pad frames arrive on  */
-    bool      _repaint_pending; /* a view change waiting for the last packet  */
+    Window*   _owner_window;    /* [1..1] [const] the window the pad frames arrive on */
+    bool      _repaint_pending; /* a view change waiting for the last packet */
 } TouchpadMotion;
 
 /* Prepare a session and the pad it owns: the pad's completed frames are folded

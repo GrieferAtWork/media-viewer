@@ -696,7 +696,7 @@ static void t1_14_comments_and_bom(void)
     start_config("t1-14.ini");
 
     const char* text =
-        "\xEF\xBB\xBF"                                   /* UTF-8 BOM           */
+        "\xEF\xBB\xBF"                                   /* UTF-8 BOM */
         "# window-x = 12 was commented out by hand\n"    /* '=' inside a comment*/
         "  ; checker-tile = 99, keep it off\n"
         "zoom-step = 0.2    ; inline comment\n"
@@ -779,7 +779,7 @@ static volatile LONG g_lock_inconsist = 0;
 /* Helper threads get the config they must read as an argument: the test context
    is per-thread, so a spawned thread cannot reach `test_app()`. */
 typedef struct ConfigReader {
-    Config* cfg;       /* [1..1] the config the thread locks           */
+    Config* cfg;       /* [1..1] the config the thread locks */
     int     rounds;
 } ConfigReader;
 
@@ -812,8 +812,8 @@ static DWORD WINAPI config_reader_thread(void* arg)
 static volatile LONG g_shared_held = 0;
 
 typedef struct SharedReader {
-    Config*  cfg;      /* [1..1] the config both readers lock         */
-    HANDLE*  events;   /* [first_in, second_in]                       */
+    Config*  cfg;      /* [1..1] the config both readers lock */
+    HANDLE*  events;   /* [first_in, second_in] */
 } SharedReader;
 
 static DWORD WINAPI shared_reader_second(void* arg)

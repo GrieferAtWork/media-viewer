@@ -16,9 +16,9 @@
    -------------------------------------------------------------------------- */
 
 typedef struct Buf {
-    char*   data;        /* [0..len] [owned] the bytes appended so far     */
-    size_t  len;         /* how many there are                             */
-    size_t  cap;         /* how many `data` can hold                       */
+    char*   data;        /* [0..len] [owned] the bytes appended so far */
+    size_t  len;         /* how many there are */
+    size_t  cap;         /* how many `data` can hold */
 } Buf;
 
 void  buf_init(Buf* b);

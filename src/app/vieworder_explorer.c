@@ -4,8 +4,8 @@
 
 #include <windows.h>
 #include <shobjidl.h>   /* IShellBrowser, IShellView, IServiceProvider, IDataObject */
-#include <exdisp.h>     /* IShellWindows, IWebBrowser2, CLSID_ShellWindows           */
-#include <shlguid.h>    /* SID_STopLevelBrowser                                      */
+#include <exdisp.h>     /* IShellWindows, IWebBrowser2, CLSID_ShellWindows */
+#include <shlguid.h>    /* SID_STopLevelBrowser */
 #include <shlobj.h>     /* CIDA, CFSTR_SHELLIDLIST, ILCombine, SHGetPathFromIDListEx */
 #include <string.h>
 
@@ -87,12 +87,12 @@ static bool walk_stopped(const Walk* w) { return w->cancelled(w->cancel_ctx); }
    Always created and released in the same scope, so only one context is
    ever live. */
 typedef struct WinCtx {
-    HWND           hwnd;      /* [0..1] the Explorer window                        */
-    IShellBrowser* browser;   /* [0..1] [owned] released with the context          */
-    IShellView*    view;      /* [0..1] [owned] likewise                           */
+    HWND           hwnd;      /* [0..1] the Explorer window */
+    IShellBrowser* browser;   /* [0..1] [owned] released with the context */
+    IShellView*    view;      /* [0..1] [owned] likewise */
 } WinCtx;
 
-/* ------------------------------------------------------- the window context    */
+/* ------------------------------------------------------- the window context */
 
 static bool make_context(IShellWindows* windows, long index, WinCtx* ctx)
 {
@@ -156,7 +156,7 @@ static void release_context(WinCtx* ctx)
     memset(ctx, 0, sizeof(*ctx));
 }
 
-/* ---------------------------------------------------------- PIDL / CIDA help   */
+/* ---------------------------------------------------------- PIDL / CIDA help */
 
 /* Element `i` of a Shell IDList Array: aoffset[0] is the folder itself, the
    items are relative to it. */

@@ -26,13 +26,13 @@
 
 /* One registration of a directory watch. */
 struct WatchHandle {
-    char*          _file_name;    /* [1..1] [owned] the file inside the directory               */
-    wchar_t*       _file_name_w;  /* [1..1] [owned] that name, wide: what the thread matches    */
-    char*          _path;         /* [1..1] [owned] the full path, handed to the callback       */
-    ChangeWatch*   _watch;        /* [1..1] [const] the watch this registration belongs to      */
-    WatchCallback  _callback;     /* [1..1] [const] who to tell                                 */
-    void*          _cookie;       /* [1..1] [const] handed to the callback                      */
-    WatchHandle*   _next;         /* [0..1] the next registration of the same watch             */
+    char*          _file_name;    /* [1..1] [owned] the file inside the directory */
+    wchar_t*       _file_name_w;  /* [1..1] [owned] that name, wide: what the thread matches */
+    char*          _path;         /* [1..1] [owned] the full path, handed to the callback */
+    ChangeWatch*   _watch;        /* [1..1] [const] the watch this registration belongs to */
+    WatchCallback  _callback;     /* [1..1] [const] who to tell */
+    void*          _cookie;       /* [1..1] [const] handed to the callback */
+    WatchHandle*   _next;         /* [0..1] the next registration of the same watch */
 };
 
 /* ------------------------------------------------------------- the hash table */

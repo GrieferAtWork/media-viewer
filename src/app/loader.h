@@ -22,8 +22,8 @@
 typedef struct LoaderCtx LoaderCtx;   /* opaque: each decoder defines its own state */
 
 typedef enum LoadStatus {
-    LOAD_OK        = 0,   /* the call produced what was asked for         */
-    LOAD_ERROR     = 1,   /* the file or the decoder failed               */
+    LOAD_OK        = 0,   /* the call produced what was asked for */
+    LOAD_ERROR     = 1,   /* the file or the decoder failed */
     LOAD_CANCELLED = 2,   /* the predicate said stop; no error text is set*/
     LOAD_END       = 3    /* only from next: the frame stream is exhausted*/
 } LoadStatus;
@@ -44,17 +44,17 @@ typedef struct LoaderOptions {
 
 /* Everything the UI needs before a single pixel is decoded. */
 typedef struct LoaderInfo {
-    int  width;             /* natural size of the media, 0 while unknown     */
+    int  width;             /* natural size of the media, 0 while unknown */
     int  height;
-    int  frames;            /* 1 for a still, 0 while unknown                 */
-    int  loops;             /* 0 = forever, 1 = once, N = N passes then pause  */
+    int  frames;            /* 1 for a still, 0 while unknown */
+    int  loops;             /* 0 = forever, 1 = once, N = N passes then pause */
     bool can_seek;          /* the byte source can be re-wound, so frames
-                             can be streamed from it                           */
+                             can be streamed from it */
 } LoaderInfo;
 
 typedef struct FrameInfo {
-    int index;              /* 0-based position of the delivered frame        */
-    int delay_ms;           /* how long this frame stays on screen            */
+    int index;              /* 0-based position of the delivered frame */
+    int delay_ms;           /* how long this frame stays on screen */
 } FrameInfo;
 
 /* A frame that never advances: media whose frames all carry this delay has no
@@ -65,16 +65,16 @@ typedef struct FrameInfo {
    dst_w x dst_h raster whose pixel (x, y) shows the vector point
    (sub_x + x/zoom, sub_y + y/zoom). */
 typedef struct RasterRequest {
-    double zoom;            /* 1.0 = natural vector size                      */
-    int    dst_w, dst_h;    /* raster size to produce                         */
-    double sub_x, sub_y;    /* vector coords of the raster's first pixel      */
+    double zoom;            /* 1.0 = natural vector size */
+    int    dst_w, dst_h;    /* raster size to produce */
+    double sub_x, sub_y;    /* vector coords of the raster's first pixel */
 } RasterRequest;
 
 /* A text media: its UTF-8 bytes and how many there are. Text can hold NUL
    bytes, so the count bounds it, never a terminator. */
 typedef struct TextDoc {
-    char*  data;          /* [0..len] [owned] the UTF-8 bytes             */
-    size_t len;           /* how many bytes data holds                  */
+    char*  data;          /* [0..len] [owned] the UTF-8 bytes */
+    size_t len;           /* how many bytes data holds */
 } TextDoc;
 
 typedef LoadStatus (*LoaderOpenFn)(ByteSource* src, const LoaderOptions* opts,
@@ -119,21 +119,21 @@ typedef struct Loader {
     MediaFormat  formats[LOADER_FORMATS_PER_HANDLER];  /* FMT_UNKNOWN terminated */
 
     LoaderOpenFn   open;
-    LoaderLoadFn   load;    /* NULL when the format has no embedded preview     */
+    LoaderLoadFn   load;    /* NULL when the format has no embedded preview */
     LoaderFirstFn  first;
-    LoaderNextFn   next;    /* NULL => not animated                             */
-    LoaderSeekFn   seek;    /* NULL => frames cannot be addressed by index      */
-    LoaderRasterFn raster;  /* NULL => a bitmap format                          */
-    LoaderTextFn   text;    /* NULL => not a text format                        */
+    LoaderNextFn   next;    /* NULL => not animated */
+    LoaderSeekFn   seek;    /* NULL => frames cannot be addressed by index */
+    LoaderRasterFn raster;  /* NULL => a bitmap format */
+    LoaderTextFn   text;    /* NULL => not a text format */
     LoaderCloseFn  close;
 } Loader;
 
 const Loader* loader_find_format(MediaFormat fmt);   /* the handler this item routes to */
 
-bool          loader_is_animated(const Loader* l);   /* next exists             */
-bool          loader_is_text(const Loader* l);       /* text exists             */
+bool          loader_is_animated(const Loader* l);   /* next exists */
+bool          loader_is_text(const Loader* l);       /* text exists */
 bool          loader_decoder_ready(const Loader* l); /* text, or open && close &&
-                                                        (first || raster)        */
+                                                        (first || raster) */
 
 /* Frame-0 ownership, shared by every bitmap handler: with last_call, or when the
    caller caches frames itself, the context gives up its frame-0 buffer to `out`

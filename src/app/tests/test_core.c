@@ -703,16 +703,16 @@ void test_run_one(const Test* test)
 #define TEST_STALL_EXIT_CODE  7
 
 typedef struct TestPool {
-    const Test** tests;          /* [owned] [1..1] [0..count] the filtered tests        */
-    int count;                   /* tests in `tests`                                   */
-    int next;                    /* index of the next test to hand out                 */
-    char* running;               /* [owned] [1..1] [0..count] non-zero while it runs   */
-    int running_count;           /* tests in progress right now                        */
-    int solo_running;            /* > 0 while a solo test is in progress               */
-    int worker_count;            /* threads feeding the pool                           */
-    CRITICAL_SECTION lock;       /* [lock] next, running, running_count, last_take     */
-    LARGE_INTEGER last_take;     /* QPC reading of the most recent hand-out            */
-    HANDLE drain;                /* [owned] [1..1] set while no test is running        */
+    const Test** tests;          /* [owned] [1..1] [0..count] the filtered tests */
+    int count;                   /* tests in `tests` */
+    int next;                    /* index of the next test to hand out */
+    char* running;               /* [owned] [1..1] [0..count] non-zero while it runs */
+    int running_count;           /* tests in progress right now */
+    int solo_running;            /* > 0 while a solo test is in progress */
+    int worker_count;            /* threads feeding the pool */
+    CRITICAL_SECTION lock;       /* [lock] next, running, running_count, last_take */
+    LARGE_INTEGER last_take;     /* QPC reading of the most recent hand-out */
+    HANDLE drain;                /* [owned] [1..1] set while no test is running */
 } TestPool;
 
 static void test_pool_init(TestPool* pool, const Test** tests, int count, int workers)

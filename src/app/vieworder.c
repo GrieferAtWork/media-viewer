@@ -21,7 +21,7 @@
 typedef struct VoEntry {
     char* path;      /* [0..1] [owned] heap string, released with the order */
     bool  resolved;  /* the source vouched for it and its file is
-                        still there                                */
+                        still there */
 } VoEntry;
 
 /* ------------------------------------------------------------ init / fini */
@@ -560,17 +560,17 @@ bool vo_rename(ViewOrder* order, const char* old_path, const char* new_path)   /
     return index >= 0;
 }
 
-/* ----------------------------------------------------------- the enumeration     */
+/* ----------------------------------------------------------- the enumeration */
 
 /* The work the enumeration thread does for one order. */
 typedef struct VoWalkJob {
-    ViewOrder* order;              /* [1..1] the order this walk fills             */
+    ViewOrder* order;              /* [1..1] the order this walk fills */
     char*      launched_path;      /* [0..1] [owned] absolute, as the entries are spelled */
-    HWND       foreground_window;  /* [0..1] GetForegroundWindow() at startup      */
+    HWND       foreground_window;  /* [0..1] GetForegroundWindow() at startup */
     char**     source_paths;       /* [1..1] [owned] [0..source_count] [owned]
                                     a shell listing's stand-in, NULL for a
-                                    real view                                 */
-    int        source_count;       /* entries in source_paths                     */
+                                    real view */
+    int        source_count;       /* entries in source_paths */
 } VoWalkJob;
 
 static void free_job(VoWalkJob* job)

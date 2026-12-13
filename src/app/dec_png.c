@@ -27,38 +27,38 @@
 #define PNG_ROW_BLOCK 32
 
 typedef struct PngCtx {
-    ByteSource    src;           /* [owned] the handle the probe opened          */
+    ByteSource    src;           /* [owned] the handle the probe opened */
     Application*  app;           /* [1..1] [const] the app its Images are booked on */
-    bool          sequential;    /* the handle cannot be re-wound            */
-    png_structp   png;           /* [0..1] [owned] the live read structure     */
-    png_infop     info;          /* [0..1] owned by png                        */
+    bool          sequential;    /* the handle cannot be re-wound */
+    png_structp   png;           /* [0..1] [owned] the live read structure */
+    png_infop     info;          /* [0..1] owned by png */
 
     int           w, h;
     int           frames;          /* 1 for a still, the acTL count for an APNG */
-    int           loops;           /* acTL num_plays: 0 = forever, 1 = once     */
-    int           first_visible;   /* 1 when frame 0 is a hidden background     */
-    int           cursor;          /* last frame painted, -1 before the first   */
-    int           delay_ms;        /* the fcTL delay of the frame at cursor     */
-    int           fx, fy, fw, fh;  /* the rectangle of the frame at cursor      */
-    int           dispose, blend;  /* its fcTL dispose and blend ops            */
-    bool          interlaced;      /* the file is Adam7 interlaced             */
+    int           loops;           /* acTL num_plays: 0 = forever, 1 = once */
+    int           first_visible;   /* 1 when frame 0 is a hidden background */
+    int           cursor;          /* last frame painted, -1 before the first */
+    int           delay_ms;        /* the fcTL delay of the frame at cursor */
+    int           fx, fy, fw, fh;  /* the rectangle of the frame at cursor */
+    int           dispose, blend;  /* its fcTL dispose and blend ops */
+    bool          interlaced;      /* the file is Adam7 interlaced */
     bool          streaming;
     bool          stream_open;     /* the read structure sits in the frame data */
 
     CancelCheckFn cancel;          /* [0..1] the predicate of the call in progress */
-    void*         cancel_cookie;   /* [0..1] handed to it                          */
+    void*         cancel_cookie;   /* [0..1] handed to it */
     bool          cancelled;
 
     bool          header_pending;  /* true: the stream sits on IHDR, header not read */
 
-    char*         message;         /* [0..1] [owned] libpng's own text           */
+    char*         message;         /* [0..1] [owned] libpng's own text */
     Image         frame0;          /* [owned] the first frame, kept for the loop */
-    Image         canvas;          /* [owned] everything painted up to cursor    */
-    Image         scratch;         /* [owned] a frame smaller than the canvas    */
+    Image         canvas;          /* [owned] everything painted up to cursor */
+    Image         scratch;         /* [owned] a frame smaller than the canvas */
     png_bytep*    rows;            /* [0..h] [owned] row table of the frame read */
     unsigned char* restore;        /* [0..restore_cap] [owned] the canvas copy a
-                                    dispose-previous frame restores from             */
-    size_t        restore_cap;     /* bytes in restore                           */
+                                    dispose-previous frame restores from */
+    size_t        restore_cap;     /* bytes in restore */
     bool          restore_valid;
 } PngCtx;
 

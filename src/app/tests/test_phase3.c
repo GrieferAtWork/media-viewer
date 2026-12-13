@@ -238,9 +238,9 @@ static void t3_1_magic_table(void)
 
         unsigned char rle[18] = { 0 };
         rle[2]  = 11;            /* greyscale, RLE */
-        rle[12] = 8;             /* width  */
+        rle[12] = 8;             /* width */
         rle[14] = 8;             /* height */
-        rle[16] = 8;             /* bpp    */
+        rle[16] = 8;             /* bpp */
         head_copy(head, rle, sizeof(rle), &len);
         mediatype_detect("grey.rle", head, len, &p);
         expect(p.format == FMT_TGA && p.kind == KIND_IMAGE,

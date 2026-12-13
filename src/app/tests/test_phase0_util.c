@@ -271,14 +271,14 @@ static void t0_14_heap_format(void)
 static void t0_15_path_helpers(void)
 {
     struct { const char* a; const char* b; const char* want; } joins[] = {
-        { "C:\\dir",        "file.txt", "C:\\dir\\file.txt" },  /* separator added    */
-        { "C:\\dir\\",      "file.txt", "C:\\dir\\file.txt" },  /* already present    */
-        { "C:/dir/",        "file.txt", "C:/dir/file.txt" },    /* slash kept as-is   */
+        { "C:\\dir",        "file.txt", "C:\\dir\\file.txt" },  /* separator added */
+        { "C:\\dir\\",      "file.txt", "C:\\dir\\file.txt" },  /* already present */
+        { "C:/dir/",        "file.txt", "C:/dir/file.txt" },    /* slash kept as-is */
         { "C:/dir",         "file.txt", "C:/dir\\file.txt" },   /* only the last char decides */
-        { "C:\\a\\b",       "c\\d",     "C:\\a\\b\\c\\d" },     /* nested parts       */
-        { NULL,             "file.txt", "file.txt" },           /* no base            */
-        { "C:\\dir",        NULL,       "C:\\dir" },            /* no part            */
-        { "",               "file.txt", "file.txt" },           /* empty base         */
+        { "C:\\a\\b",       "c\\d",     "C:\\a\\b\\c\\d" },     /* nested parts */
+        { NULL,             "file.txt", "file.txt" },           /* no base */
+        { "C:\\dir",        NULL,       "C:\\dir" },            /* no part */
+        { "",               "file.txt", "file.txt" },           /* empty base */
         { NULL,             NULL,       "" },
     };
     for (size_t i = 0; i < countof(joins); ++i) {
@@ -612,8 +612,8 @@ static void t0_23_path_basename(void)
         { "C:\\dir\\file.txt",  "file.txt" },
         { "C:/dir/file.txt",    "file.txt" },
         { "C:\\a\\b\\c\\d.png", "d.png" },
-        { "C:\\deep\\sub\\",    "" },          /* a trailing separator   */
-        { "file.txt",           "file.txt" },  /* no separator at all    */
+        { "C:\\deep\\sub\\",    "" },          /* a trailing separator */
+        { "file.txt",           "file.txt" },  /* no separator at all */
         { "C:\\dir",            "dir" },
         { "C:\\a/b\\c.png",     "c.png" },     /* the last separator wins */
         { "",                   "" },

@@ -25,7 +25,7 @@
    -------------------------------------------------------------------------- */
 
 #define AUDIO_MAX_QUEUED       8      /* XAudio2 buffers in flight before the sink stalls */
-#define AUDIO_CHUNK_SAMPLES    2048   /* one submitted block: 1024 stereo frames         */
+#define AUDIO_CHUNK_SAMPLES    2048   /* one submitted block: 1024 stereo frames */
 
 static int clamp_to_duration(const Video* v, int ms)   /* caller holds _lock */
 {

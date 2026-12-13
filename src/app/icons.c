@@ -18,47 +18,47 @@
 /* The icon resource id of every command, in enum order - 0 where the command
    has no glyph (the rename popup, closing the settings dialog). */
 static const int g_icon_ids[CMD_COUNT] = {
-    0,                        /* CMD_NONE              */
-    CMD_ICON_PREV,           /* CMD_PREV              */
-    CMD_ICON_NEXT,           /* CMD_NEXT              */
+    0,                        /* CMD_NONE */
+    CMD_ICON_PREV,           /* CMD_PREV */
+    CMD_ICON_NEXT,           /* CMD_NEXT */
     CMD_ICON_FULLSCREEN,     /* CMD_TOGGLE_FULLSCREEN */
-    CMD_ICON_ENTER_FULLSCREEN,/* CMD_ENTER_FULLSCREEN  */
-    CMD_ICON_EXIT_FULLSCREEN,/* CMD_EXIT_FULLSCREEN   */
-    CMD_ICON_RENAME,         /* CMD_RENAME            */
+    CMD_ICON_ENTER_FULLSCREEN,/* CMD_ENTER_FULLSCREEN */
+    CMD_ICON_EXIT_FULLSCREEN,/* CMD_EXIT_FULLSCREEN */
+    CMD_ICON_RENAME,         /* CMD_RENAME */
     CMD_ICON_SHOW_IN_EXPLORER,/* CMD_SHOW_IN_EXPLORER */
-    CMD_ICON_ZOOM_CYCLE,     /* CMD_ZOOM_CYCLE        */
-    CMD_ICON_ZOOM_AUTO,      /* CMD_ZOOM_AUTO         */
-    CMD_ICON_ZOOM_FIT,       /* CMD_ZOOM_FIT          */
-    CMD_ICON_ZOOM_FILL,      /* CMD_ZOOM_FILL         */
-    CMD_ICON_ZOOM_HUNDRED,   /* CMD_ZOOM_HUNDRED      */
-    CMD_ICON_ZOOM_IN,        /* CMD_ZOOM_IN           */
-    CMD_ICON_ZOOM_OUT,       /* CMD_ZOOM_OUT          */
-    CMD_ICON_PAN_LEFT,       /* CMD_PAN_LEFT          */
-    CMD_ICON_PAN_RIGHT,      /* CMD_PAN_RIGHT         */
-    CMD_ICON_PAN_UP,         /* CMD_PAN_UP            */
-    CMD_ICON_PAN_DOWN,       /* CMD_PAN_DOWN          */
-    0,                       /* CMD_AUTO_SEPARATOR    */
-    CMD_ICON_PLAY_PAUSE,     /* CMD_PLAY_PAUSE        */
-    CMD_ICON_PREV_FRAME,     /* CMD_PREV_FRAME        */
-    CMD_ICON_NEXT_FRAME,     /* CMD_NEXT_FRAME        */
-    CMD_ICON_SEEK_BACK,      /* CMD_SEEK_BACK         */
-    CMD_ICON_SEEK_FORWARD,   /* CMD_SEEK_FORWARD      */
-    0,                       /* CMD_TIME_LABEL_MODE   */
-    CMD_ICON_VOLUME_UP,      /* CMD_VOLUME_UP         */
-    CMD_ICON_VOLUME_DOWN,    /* CMD_VOLUME_DOWN       */
-    CMD_ICON_VOLUME_MUTE,    /* CMD_VOLUME_MUTE       */
-    0,                       /* CMD_RENAME_CONFIRM    */
-    0,                       /* CMD_RENAME_CANCEL     */
-    CMD_ICON_SETTINGS,       /* CMD_SETTINGS          */
-    0,                       /* CMD_SETTINGS_CLOSE    */
-    CMD_ICON_OPEN_EXTERNALLY,/* CMD_OPEN_EXTERNALLY   */
-    CMD_ICON_RELOAD,         /* CMD_RELOAD            */
-    CMD_ICON_COPY_FILENAME,  /* CMD_COPY_FILENAME     */
-    CMD_ICON_COPY_REFERENCE, /* CMD_COPY_REFERENCE    */
-    CMD_ICON_MOVE_TO_TRASH,  /* CMD_MOVE_TO_TRASH     */
-    CMD_ICON_CLOSE,          /* CMD_CLOSE_APP         */
-    0,                       /* CMD_ABOUT             */
-    0,                       /* CMD_OPEN_MENU         */
+    CMD_ICON_ZOOM_CYCLE,     /* CMD_ZOOM_CYCLE */
+    CMD_ICON_ZOOM_AUTO,      /* CMD_ZOOM_AUTO */
+    CMD_ICON_ZOOM_FIT,       /* CMD_ZOOM_FIT */
+    CMD_ICON_ZOOM_FILL,      /* CMD_ZOOM_FILL */
+    CMD_ICON_ZOOM_HUNDRED,   /* CMD_ZOOM_HUNDRED */
+    CMD_ICON_ZOOM_IN,        /* CMD_ZOOM_IN */
+    CMD_ICON_ZOOM_OUT,       /* CMD_ZOOM_OUT */
+    CMD_ICON_PAN_LEFT,       /* CMD_PAN_LEFT */
+    CMD_ICON_PAN_RIGHT,      /* CMD_PAN_RIGHT */
+    CMD_ICON_PAN_UP,         /* CMD_PAN_UP */
+    CMD_ICON_PAN_DOWN,       /* CMD_PAN_DOWN */
+    0,                       /* CMD_AUTO_SEPARATOR */
+    CMD_ICON_PLAY_PAUSE,     /* CMD_PLAY_PAUSE */
+    CMD_ICON_PREV_FRAME,     /* CMD_PREV_FRAME */
+    CMD_ICON_NEXT_FRAME,     /* CMD_NEXT_FRAME */
+    CMD_ICON_SEEK_BACK,      /* CMD_SEEK_BACK */
+    CMD_ICON_SEEK_FORWARD,   /* CMD_SEEK_FORWARD */
+    0,                       /* CMD_TIME_LABEL_MODE */
+    CMD_ICON_VOLUME_UP,      /* CMD_VOLUME_UP */
+    CMD_ICON_VOLUME_DOWN,    /* CMD_VOLUME_DOWN */
+    CMD_ICON_VOLUME_MUTE,    /* CMD_VOLUME_MUTE */
+    0,                       /* CMD_RENAME_CONFIRM */
+    0,                       /* CMD_RENAME_CANCEL */
+    CMD_ICON_SETTINGS,       /* CMD_SETTINGS */
+    0,                       /* CMD_SETTINGS_CLOSE */
+    CMD_ICON_OPEN_EXTERNALLY,/* CMD_OPEN_EXTERNALLY */
+    CMD_ICON_RELOAD,         /* CMD_RELOAD */
+    CMD_ICON_COPY_FILENAME,  /* CMD_COPY_FILENAME */
+    CMD_ICON_COPY_REFERENCE, /* CMD_COPY_REFERENCE */
+    CMD_ICON_MOVE_TO_TRASH,  /* CMD_MOVE_TO_TRASH */
+    CMD_ICON_CLOSE,          /* CMD_CLOSE_APP */
+    0,                       /* CMD_ABOUT */
+    0,                       /* CMD_OPEN_MENU */
 };
 
 /* LoadResource returns a pointer into the mapped file, valid for the whole

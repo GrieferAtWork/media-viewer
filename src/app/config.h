@@ -91,45 +91,45 @@ typedef struct ConfigWarnings {
    by the setters. Sizes are logical (96 dpi) pixels. */
 typedef struct Config {
     unsigned char display_bg[3];      /* everything that is not media or UI */
-    unsigned char bar_bg[3];          /* control-bar band                   */
-    unsigned char text_fg[3];         /* status / error text                */
-    unsigned char media_bg[3];        /* solid "media background" colour    */
-    MediaBgMode media_bg_mode;        /* checkerboard (default) or solid    */
-    bool media_bg_alias;              /* true: media_bg tracks display_bg   */
-    int checker_tile;                 /* logical px per tile: 1..10000        */
+    unsigned char bar_bg[3];          /* control-bar band */
+    unsigned char text_fg[3];         /* status / error text */
+    unsigned char media_bg[3];        /* solid "media background" colour */
+    MediaBgMode media_bg_mode;        /* checkerboard (default) or solid */
+    bool media_bg_alias;              /* true: media_bg tracks display_bg */
+    int checker_tile;                 /* logical px per tile: 1..10000 */
 
-    int logical_w;                    /* default client width               */
-    int logical_h;                    /* default client height              */
+    int logical_w;                    /* default client width */
+    int logical_h;                    /* default client height */
     int bar_height;                   /* never smaller than button_h + 2*pad */
     int bar_pad;
     int button_w;
     int button_h;
     int volume_slider_max_w;          /* the volume track bar never grows past this (logical px) */
-    int font_size;                    /* status / text-view font            */
-    int ui_font_size;                 /* context-menu text font             */
-    char* font_name;                  /* [0..1] [owned] heap string         */
-    char* ui_font_name;               /* [0..1] [owned] heap string         */
+    int font_size;                    /* status / text-view font */
+    int ui_font_size;                 /* context-menu text font */
+    char* font_name;                  /* [0..1] [owned] heap string */
+    char* ui_font_name;               /* [0..1] [owned] heap string */
 
     /* Text pane (Scintilla): margins and sizes are pane pixels, taken as
        given - Scintilla does its own DPI handling. */
-    unsigned char text_selection[3];  /* selection highlight               */
-    unsigned char text_line_bg[3];    /* caret-line highlight              */
-    unsigned char text_number_fg[3];  /* line-number text                  */
-    unsigned char text_number_bg[3];  /* line-number margin                */
-    unsigned char text_ws_fg[3];      /* visible-whitespace glyph          */
-    int caret_alpha;                  /* caret opacity 0..255              */
-    int caret_blink_ms;               /* caret blink period: 0 = steady    */
-    int caret_width;                  /* caret thickness in px             */
-    int tab_width;                    /* columns per tab                   */
+    unsigned char text_selection[3];  /* selection highlight */
+    unsigned char text_line_bg[3];    /* caret-line highlight */
+    unsigned char text_number_fg[3];  /* line-number text */
+    unsigned char text_number_bg[3];  /* line-number margin */
+    unsigned char text_ws_fg[3];      /* visible-whitespace glyph */
+    int caret_alpha;                  /* caret opacity 0..255 */
+    int caret_blink_ms;               /* caret blink period: 0 = steady */
+    int caret_width;                  /* caret thickness in px */
+    int tab_width;                    /* columns per tab */
     int number_pad;                   /* gap between the number column and the text */
-    int whitespace_size;              /* dot size for visible whitespace    */
+    int whitespace_size;              /* dot size for visible whitespace */
 
     bool fullscreen_hides_bar;
-    BarVisibility bar_visibility;     /* never / video+animation / always   */
+    BarVisibility bar_visibility;     /* never / video+animation / always */
     TimeLabelMode time_label_mode;    /* the seek bar's label: elapsed or remaining */
-    ZoomMode default_zoom_image;      /* the rule a still image's view starts with    */
-    ZoomMode default_zoom_animation;  /* likewise for a media with several frames     */
-    ZoomMode default_zoom_video;      /* likewise for a video                         */
+    ZoomMode default_zoom_image;      /* the rule a still image's view starts with */
+    ZoomMode default_zoom_animation;  /* likewise for a media with several frames */
+    ZoomMode default_zoom_video;      /* likewise for a video */
     double zoom_step;                 /* fraction of the zoom per +/-: 0.01..10 */
     double middle_zoom_step;          /* fraction of the zoom per screen pixel the
                                          pointer moves while the middle button is held */
@@ -141,20 +141,20 @@ typedef struct Config {
     SplitLayout split_layout;
     char* split_text_pattern;         /* [0..1] [owned] wildcards a neighbour must
                                          match to be the description side of a unit */
-    double split_separator;           /* 0.0 = left/top, 1.0 = right/bottom   */
+    double split_separator;           /* 0.0 = left/top, 1.0 = right/bottom */
     double split_separator_limit;     /* the separator never leaves [limit, 1-limit] */
-    double split_separator_auto_limit;/* the extra clamp auto-positioning adds      */
+    double split_separator_auto_limit;/* the extra clamp auto-positioning adds */
     bool watch_changes;
-    bool remember_position;           /* remembers placement *and* size       */
+    bool remember_position;           /* remembers placement *and* size */
     bool remember_video_position;     /* the frame a video or animation stopped at */
-    bool remember_text_position;      /* the caret line and top line of a text file  */
+    bool remember_text_position;      /* the caret line and top line of a text file */
     bool window_placement_known;      /* false: window-x/window-y/window-maximized are placeholders */
     int window_x;                     /* [valid_if(window_placement_known)] outer origin of the restored window */
     int window_y;                     /* [valid_if(window_placement_known)] likewise */
     bool window_maximized;            /* [valid_if(window_placement_known)] the show state the window was left in */
     int  loading_overlay_ms;          /* decode time past which a decode still
                                          in flight arms the "Loading..." overlay:
-                                         0..60000 ms                            */
+                                         0..60000 ms */
     ScaleMethod upscale_image;
     ScaleMethod downscale_image;
     ScaleMethod upscale_animation;
@@ -165,25 +165,25 @@ typedef struct Config {
     bool loop_videos;
     bool loop_animations;
     int  video_decode_ahead_ms;           /* milliseconds of video the decoder
-                                             keeps ready: 10..60000             */
+                                             keeps ready: 10..60000 */
     VideoHardware video_hw_decode;        /* none = software decoding; auto =
-                                             the first hardware way that works   */
-    bool pan_beyond_edges;            /* the media may be dragged out of the area   */
-    bool pan_invert;                  /* pan commands move the media the other way  */
+                                             the first hardware way that works */
+    bool pan_beyond_edges;            /* the media may be dragged out of the area */
+    bool pan_invert;                  /* pan commands move the media the other way */
     int preload_prev_count;           /* view-order entries decoded behind the cursor */
-    int preload_next_count;           /* view-order entries decoded ahead of it       */
-    int preload_thread_limit;         /* cached decodes running at the same time      */
+    int preload_next_count;           /* view-order entries decoded ahead of it */
+    int preload_thread_limit;         /* cached decodes running at the same time */
     bool stream_animations;
     bool shell_thumbnail_cache;       /* a loader thread asks the shell's thumbnail
                                          cache for a stored picture of the file it
-                                         is about to decode                             */
+                                         is about to decode */
     bool reopen_after_restart;        /* re-launch after the OS ends the session */
     int  loader_worker_timeout_ms;    /* how long a parked loader worker waits
                                          for the next claim before it ends:
-                                         1..3600000 ms                         */
-    bool touchpad_enabled;            /* two-finger pad gestures are handled    */
+                                         1..3600000 ms */
+    bool touchpad_enabled;            /* two-finger pad gestures are handled */
     double touchpad_scale_x;          /* screen px a full left-to-right pad sweep pans */
-    double touchpad_scale_y;          /* screen px a full top-to-bottom pad sweep pans  */
+    double touchpad_scale_y;          /* screen px a full top-to-bottom pad sweep pans */
 
     /* Every command carries the triggers that run it: only the first
        binding_count[cmd] entries of bindings[cmd] are in use. */
@@ -192,11 +192,11 @@ typedef struct Config {
 
     /* The model's own state: the file it reads and writes, whether it moved
        since that file was read, and the values it refused. */
-    char*            _path;         /* [0..1] [owned] the .ini this model uses             */
-    bool             _dirty;        /* a value changed since that file was written         */
-    ConfigWarnings   _warnings;     /* [owned] rejected values, one message each           */
+    char*            _path;         /* [0..1] [owned] the .ini this model uses */
+    bool             _dirty;        /* a value changed since that file was written */
+    ConfigWarnings   _warnings;     /* [owned] rejected values, one message each */
     SRWLOCK _lock;                  /* [1..1] guards every field above: built by
-                                     config_init() or config_snapshot()                    */
+                                     config_init() or config_snapshot() */
 } Config;
 
 /* --------------------------------------------------------------------------

@@ -14,8 +14,8 @@
 
 typedef struct MediaBg {
     MediaBgMode   mode;          /* MEDIA_BG_CHECKERBOARD or MEDIA_BG_SOLID */
-    unsigned char rgb[3];        /* one tile of the checkerboard            */
-    int           tile;          /* device px per checkerboard tile         */
+    unsigned char rgb[3];        /* one tile of the checkerboard */
+    int           tile;          /* device px per checkerboard tile */
 } MediaBg;
 
 /* The colour of the media background at one screen pixel. Tiles are anchored
@@ -77,7 +77,7 @@ void scale_composite_row(const Image* src, int dw, int dh, ScaleKernel kernel,
    -------------------------------------------------------------------------- */
 
 typedef struct CellGrid {
-    unsigned char* cells;   /* [0..grid_w * grid_h * 4] BGRA destination cells           */
+    unsigned char* cells;   /* [0..grid_w * grid_h * 4] BGRA destination cells */
     unsigned char* exact;   /* [0..grid_w * grid_h] 1 = exact average, 0 = nearest or empty */
     int x0, y0;             /* destination coords of cell (0,0) */
     int grid_w, grid_h;

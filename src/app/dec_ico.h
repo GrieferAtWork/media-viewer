@@ -16,8 +16,8 @@
    sit inside the blob the directory was parsed from. */
 typedef struct IcoEntry {
     int       w, h;    /* the image's size; 0 in the directory means 256 */
-    long long at;      /* where the image starts in the blob             */
-    long long len;     /* how many bytes the image holds                 */
+    long long at;      /* where the image starts in the blob */
+    long long len;     /* how many bytes the image holds */
 } IcoEntry;
 
 /* Parse a whole CUR/ICO directory held in memory: 6-byte header, then 16 bytes

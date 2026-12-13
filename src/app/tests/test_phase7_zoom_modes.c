@@ -32,8 +32,8 @@
 
 typedef struct Surface {
     HDC             dc;      /* [0..1] [owned] the surface the face is painted on */
-    HBITMAP         dib;     /* [0..1] [owned] the bitmap it selects              */
-    unsigned char*  bits;    /* [1..1] [0..w*h*4] top-down B,G,R,A                */
+    HBITMAP         dib;     /* [0..1] [owned] the bitmap it selects */
+    unsigned char*  bits;    /* [1..1] [0..w*h*4] top-down B,G,R,A */
     int w, h;
 } Surface;
 

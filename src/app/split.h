@@ -34,20 +34,20 @@ typedef struct PreloadCache {
 
 /* One pipeline. Its members belong to split.c. */
 typedef struct MediaSplit {
-    Window*    _owner_window;   /* [1..1] [const] the window the panes are painted into  */
+    Window*    _owner_window;   /* [1..1] [const] the window the panes are painted into */
     ViewOrder* _order;          /* [1..1] [const] that window's order the unit is read from */
-    Media*     _a;              /* [0..1] [owned] the media object of side A             */
-    Media*     _b;              /* [0..1] [owned] the media object of side B             */
+    Media*     _a;              /* [0..1] [owned] the media object of side A */
+    Media*     _b;              /* [0..1] [owned] the media object of side B */
     Media*     _prev_a;       /* [0..1] [owned] side A of the unit this one replaced,
                               still painting the media pane until _a has something
-                              to show; unused while the prev cache has slots           */
-    Media*     _prev_b;       /* [0..1] [owned] likewise for the pane of side B        */
+                              to show; unused while the prev cache has slots */
+    Media*     _prev_b;       /* [0..1] [owned] likewise for the pane of side B */
     char*      _item;         /* [0..1] [owned] the view-order entry the pipeline shows,
-                              NULL until split_show puts one on it                   */
-    char*      _a_path;       /* [0..1] [owned] the file _a decodes                    */
-    char*      _b_path;       /* [0..1] [owned] the file _b decodes                    */
-    PreloadCache _cache_prev; /* the entries behind the cursor, decoded in advance    */
-    PreloadCache _cache_next; /* the entries ahead of it                              */
+                              NULL until split_show puts one on it */
+    char*      _a_path;       /* [0..1] [owned] the file _a decodes */
+    char*      _b_path;       /* [0..1] [owned] the file _b decodes */
+    PreloadCache _cache_prev; /* the entries behind the cursor, decoded in advance */
+    PreloadCache _cache_next; /* the entries ahead of it */
 } MediaSplit;
 
 /* Prepare the pipeline the caller supplies: empty, painting into `owner_window`
@@ -96,7 +96,7 @@ bool split_harvest_frames(MediaSplit* split);
 bool split_active(const MediaSplit* split);
 
 const char* split_side_a_path(const MediaSplit* split);   /* the media-pane file */
-const char* split_side_b_path(const MediaSplit* split);   /* the other file      */
+const char* split_side_b_path(const MediaSplit* split);   /* the other file */
 const char* split_item_path(const MediaSplit* split);     /* the entry the cursor is on */
 
 /* true when `path` is one of the two files of the unit on screen. */

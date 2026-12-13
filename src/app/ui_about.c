@@ -25,30 +25,30 @@
 static const wchar_t ABOUT_CLASS[] = L"MediaViewerAboutWindowClass";
 
 /* Header geometry in logical (96 dpi) pixels. */
-#define ABOUT_CLIENT_W_LOGICAL 480   /* client size the window opens at      */
+#define ABOUT_CLIENT_W_LOGICAL 480   /* client size the window opens at */
 #define ABOUT_CLIENT_H_LOGICAL 360
-#define ABOUT_ICON_LOGICAL     64    /* the icon's box                       */
-#define ABOUT_PAD_LOGICAL      12    /* clearance at every window edge       */
+#define ABOUT_ICON_LOGICAL     64    /* the icon's box */
+#define ABOUT_PAD_LOGICAL      12    /* clearance at every window edge */
 #define ABOUT_GAP_LOGICAL      10    /* between the icon and the header text */
-#define ABOUT_LINE_LOGICAL     4     /* between the name and the stamp       */
-#define ABOUT_NAME_EXTRA       4     /* the name is the ui font plus this    */
+#define ABOUT_LINE_LOGICAL     4     /* between the name and the stamp */
+#define ABOUT_NAME_EXTRA       4     /* the name is the ui font plus this */
 
 struct AboutWindow {
-    HWND           _hwnd;         /* [1..1] the About window                            */
-    HWND           _notices;      /* [0..1] [owned] the scrollable notice area          */
-    WNDPROC        _notices_proc; /* [1..1] original window proc for _notices           */
-    Application*   _app;          /* [1..1] [const] the app this window belongs to      */
-    HFONT          _name_font;    /* [1..1] [owned] remade when the DPI changes       */
-    HFONT          _stamp_font;   /* [1..1] [owned]                                   */
-    HFONT          _notice_font;  /* [1..1] [owned]                                   */
-    HBRUSH         _bg_brush;     /* [1..1] [owned] the display background            */
-    COLORREF       _bg;           /* [1..1] the colour _bg_brush paints               */
-    HDC            _band_dc;      /* [1..1] [owned] the DC that selects _band_dib     */
-    HBITMAP        _band_dib;     /* [0..1] [owned] the composited header band        */
+    HWND           _hwnd;         /* [1..1] the About window */
+    HWND           _notices;      /* [0..1] [owned] the scrollable notice area */
+    WNDPROC        _notices_proc; /* [1..1] original window proc for _notices */
+    Application*   _app;          /* [1..1] [const] the app this window belongs to */
+    HFONT          _name_font;    /* [1..1] [owned] remade when the DPI changes */
+    HFONT          _stamp_font;   /* [1..1] [owned] */
+    HFONT          _notice_font;  /* [1..1] [owned] */
+    HBRUSH         _bg_brush;     /* [1..1] [owned] the display background */
+    COLORREF       _bg;           /* [1..1] the colour _bg_brush paints */
+    HDC            _band_dc;      /* [1..1] [owned] the DC that selects _band_dib */
+    HBITMAP        _band_dib;     /* [0..1] [owned] the composited header band */
     unsigned char* _band_bits;    /* [valid_if(_band_dib)] _band_w * _band_h * 4 bytes, DIB-owned */
-    int            _band_w;       /* [valid_if(_band_dib)] the band's size            */
+    int            _band_w;       /* [valid_if(_band_dib)] the band's size */
     int            _band_h;
-    int            _icon_size;    /* [1..1] device px the icon occupies               */
+    int            _icon_size;    /* [1..1] device px the icon occupies */
     int            _pad;          /* [1..1] device px between window edge and content */
 };
 
@@ -340,12 +340,12 @@ static LRESULT CALLBACK about_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         case WM_DPICHANGED: {
             if (!a) return 0;
             const RECT* suggested = (const RECT*)lp;
-            make_fonts(a);                       /* the new DPI needs new fonts    */
+            make_fonts(a);                       /* the new DPI needs new fonts */
             gle_warnif(!SetWindowPos(hwnd, NULL, suggested->left, suggested->top,
                                      suggested->right - suggested->left,
                                      suggested->bottom - suggested->top,
                                      SWP_NOZORDER | SWP_NOACTIVATE));   /* -> WM_SIZE -> layout */
-            about_layout(a);                     /* also when the size stayed put  */
+            about_layout(a);                     /* also when the size stayed put */
             return 0;
         }
 

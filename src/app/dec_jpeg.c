@@ -45,32 +45,32 @@ typedef struct JpegSource {
 } JpegSource;
 
 typedef struct JpegCtx {
-    ByteSource      src;           /* [owned] the handle the probe opened       */
+    ByteSource      src;           /* [owned] the handle the probe opened */
     Application*    app;           /* [1..1] [const] the app its Images are booked on */
-    bool            sequential;    /* the handle cannot be re-wound            */
+    bool            sequential;    /* the handle cannot be re-wound */
     struct jpeg_decompress_struct jpeg;
     JpegErr       err;
     JpegSource    io;
 
-    int           w, h;            /* geometry from the SOF marker              */
+    int           w, h;            /* geometry from the SOF marker */
     bool          streaming;
-    bool          jpeg_open;       /* true: a decompressor structure is live    */
-    bool          stream_started;  /* the handle has been read past byte 0      */
+    bool          jpeg_open;       /* true: a decompressor structure is live */
+    bool          stream_started;  /* the handle has been read past byte 0 */
 
     CancelCheckFn cancel;          /* [0..1] the predicate of the call in progress */
-    void*         cancel_cookie;   /* [0..1] handed to it                          */
+    void*         cancel_cookie;   /* [0..1] handed to it */
     bool          cancelled;
 
-    bool          frame0_released; /* true: frame 0's buffer moved to a caller  */
+    bool          frame0_released; /* true: frame 0's buffer moved to a caller */
 
     unsigned char* exif;           /* [0..exif_len] [owned] the APP1 TIFF block,
-                                    NULL when the file has none              */
+                                    NULL when the file has none */
     size_t        exif_len;
 
     unsigned char* scratch;        /* [owned] one block of scanline rows, per decode */
 
-    char*         message;         /* [0..1] [owned] libjpeg's own text           */
-    Image         frame0;          /* [owned] frame 0 until it is handed over     */
+    char*         message;         /* [0..1] [owned] libjpeg's own text */
+    Image         frame0;          /* [owned] frame 0 until it is handed over */
 } JpegCtx;
 
 static void jpeg_fail(j_common_ptr cinfo)
@@ -308,7 +308,7 @@ static bool ifd_embedded_jpeg(const Tiff* t, size_t ifd_at, size_t* out_off, siz
         unsigned int value;
         if (type == 1) {                        /* one SHORT in the first two bytes */
             if (!tiff_u16(t, entry + 8, &value)) return false;
-        } else if (type == 4) {                 /* one LONG in the first four bytes  */
+        } else if (type == 4) {                 /* one LONG in the first four bytes */
             size_t wide;
             if (!tiff_u32(t, entry + 8, &wide) || wide > 0xffffffffu) return false;
             value = (unsigned int)wide;
@@ -631,7 +631,7 @@ LoadStatus dec_jpeg_open(ByteSource* src, const LoaderOptions* opts,
     if (info) {
         info->width             = c->w;
         info->height            = c->h;
-        info->frames            = 1;      /* a JPEG carries one image        */
+        info->frames            = 1;      /* a JPEG carries one image */
         info->loops             = 1;
         info->can_seek          = !c->sequential;
     }

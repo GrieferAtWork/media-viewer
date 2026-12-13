@@ -42,6 +42,11 @@ def normalize(path):
     body = data[3:] if data.startswith(BOM) else data
     body = body.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
     body = body.rstrip(b"\n") + b"\n" if body else b""
+    while True:
+        new_body = body.replace(b"  */", b" */")
+        if body == new_body:
+            break
+        body = new_body
 
     if body == data:
         return False

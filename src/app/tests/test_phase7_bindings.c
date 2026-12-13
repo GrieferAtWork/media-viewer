@@ -112,7 +112,7 @@ static void t7_55_mouse_back_and_forward(Window* win)
     int next_before = test_input_command_exec_count(win, CMD_NEXT);
 
     test_ui_mouse_back_click(win, 8, band_top + 2);        /* inside the band */
-    test_ui_mouse_forward_click(win, cw / 2, band_top / 2); /* on the media    */
+    test_ui_mouse_forward_click(win, cw / 2, band_top / 2); /* on the media */
 
     expect(test_input_command_exec_count(win, CMD_PREV) == prev_before + 1,
            "the mouse back button did not run prev");

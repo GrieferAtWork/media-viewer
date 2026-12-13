@@ -30,7 +30,7 @@ typedef enum Command {
 
     /* Window */
     CMD_TOGGLE_FULLSCREEN,     /* F11, the bar button, double-click */
-    CMD_ENTER_FULLSCREEN,      /* the menu entry: fullscreen only when not in it  */
+    CMD_ENTER_FULLSCREEN,      /* the menu entry: fullscreen only when not in it */
     CMD_EXIT_FULLSCREEN,       /* ESC */
     CMD_RENAME,
     CMD_SHOW_IN_EXPLORER,
@@ -38,9 +38,9 @@ typedef enum Command {
     /* View: zoom and pan */
     CMD_ZOOM_CYCLE,
     CMD_ZOOM_AUTO,         /* auto-fit: fit, never below the media's own pixels */
-    CMD_ZOOM_FIT,          /* the whole media inside the media area            */
-    CMD_ZOOM_FILL,         /* the media covers the media area                  */
-    CMD_ZOOM_HUNDRED,      /* the media at its own pixel size                  */
+    CMD_ZOOM_FIT,          /* the whole media inside the media area */
+    CMD_ZOOM_FILL,         /* the media covers the media area */
+    CMD_ZOOM_HUNDRED,      /* the media at its own pixel size */
     CMD_ZOOM_IN,
     CMD_ZOOM_OUT,
     CMD_PAN_LEFT,
@@ -54,7 +54,7 @@ typedef enum Command {
 
     /* Playback */
     CMD_PLAY_PAUSE,
-    CMD_PREV_FRAME,          /* step one frame back  */
+    CMD_PREV_FRAME,          /* step one frame back */
     CMD_NEXT_FRAME,          /* step one frame forward */
     CMD_SEEK_BACK,           /* jump back seek-step-seconds */
     CMD_SEEK_FORWARD,        /* jump forward seek-step-seconds */
@@ -78,9 +78,9 @@ typedef enum Command {
                                   "Reload": the file on screen, read again */
     CMD_COPY_FILENAME,         /* the current file's path onto the clipboard */
     CMD_COPY_REFERENCE,        /* that path quoted, plus the position inside
-                                  the file: frame, line or selection          */
+                                  the file: frame, line or selection */
     CMD_MOVE_TO_TRASH,         /* the unit on screen into the Recycle Bin,
-                                  after a confirmation                        */
+                                  after a confirmation */
     CMD_CLOSE_APP,             /* quit the viewer */
     CMD_ABOUT,                 /* the About window: open it, or close it
                                   when it is already open */
@@ -127,10 +127,10 @@ typedef enum TriggerArea {
 #define KEY_MOD_ALT   4
 
 typedef struct Binding {
-    int kind;     /* TriggerKind                                              */
-    int code;     /* a VK code (TRIG_KEY) or a MouseGesture (TRIG_MOUSE)     */
-    int mods;     /* [valid_if(kind == TRIG_KEY)] MOD_* mask                 */
-    int area;     /* [valid_if(kind == TRIG_MOUSE)] TriggerArea              */
+    int kind;     /* TriggerKind */
+    int code;     /* a VK code (TRIG_KEY) or a MouseGesture (TRIG_MOUSE) */
+    int mods;     /* [valid_if(kind == TRIG_KEY)] MOD_* mask */
+    int area;     /* [valid_if(kind == TRIG_MOUSE)] TriggerArea */
 } Binding;
 
 /* ---------------------------------------------------------------- the input state */
@@ -140,27 +140,27 @@ typedef struct Binding {
    with it, and is zero-initialised by the window's own construction. The
    counted state exists only for the self-test suite. */
 typedef struct Input {
-    bool _button_down;                  /* a left-button press is in progress          */
+    bool _button_down;                  /* a left-button press is in progress */
     bool _drag_active;                  /* the pointer moved while that press was held */
-    int _drag_x0, _drag_y0;            /* where the press started                       */
-    int _drag_x1, _drag_y1;            /* where the pointer last was during the drag    */
+    int _drag_x0, _drag_y0;            /* where the press started */
+    int _drag_x1, _drag_y1;            /* where the pointer last was during the drag */
 
-    bool _separator_down;               /* a press is dragging the split separator     */
+    bool _separator_down;               /* a press is dragging the split separator */
 
-    bool _middle_zoom;                  /* the middle button is held on the media      */
-    int _middle_anchor_x;               /* the point that hold started at              */
-    int _middle_anchor_y;               /* the zoom is held about it                   */
-    int _middle_last_y;                 /* the pointer height the last move used       */
+    bool _middle_zoom;                  /* the middle button is held on the media */
+    int _middle_anchor_x;               /* the point that hold started at */
+    int _middle_anchor_y;               /* the zoom is held about it */
+    int _middle_last_y;                 /* the pointer height the last move used */
 
 #ifndef WITHOUT_TESTS
-    unsigned _mod_state;                /* MOD_* mask of the modifier keys held down   */
-    int _command_counts[CMD_COUNT];     /* per command: how often it ran here          */
+    unsigned _mod_state;                /* MOD_* mask of the modifier keys held down */
+    int _command_counts[CMD_COUNT];     /* per command: how often it ran here */
 
-    int _cursor_x, _cursor_y;           /* last pointer position, client coordinates   */
-    int _wheel_accum;                   /* total wheel delta the window has seen       */
+    int _cursor_x, _cursor_y;           /* last pointer position, client coordinates */
+    int _wheel_accum;                   /* total wheel delta the window has seen */
 
     int _click_count, _drag_count;      /* finished presses, split by whether the pointer moved */
-    int _last_click_x, _last_click_y;   /* where the last click landed                 */
+    int _last_click_x, _last_click_y;   /* where the last click landed */
 #endif // !WITHOUT_TESTS
 } Input;
 
@@ -169,8 +169,8 @@ Input* window_input(Window* win);
 
 /* --- handlers wired to the window procedure --- */
 /* Every handler works on the window whose message loop delivered the event. */
-void input_handle_key(Window* win, int vk);            /* WM_KEYDOWN: runs every binding    */
-void input_handle_key_release(Window* win, int vk);    /* WM_KEYUP: releases a modifier     */
+void input_handle_key(Window* win, int vk);            /* WM_KEYDOWN: runs every binding */
+void input_handle_key_release(Window* win, int vk);    /* WM_KEYUP: releases a modifier */
 bool input_handle_command(Window* win, int control_id, int notification);
 bool input_handle_scroll(Window* win, int request, int position, HWND control);
 void input_handle_mouse_move(Window* win, int x, int y);
@@ -184,11 +184,11 @@ void input_handle_mouse_up(Window* win, int x, int y);
    arrow everywhere else. */
 HCURSOR input_cursor_at(Window* win, int x, int y);
 void input_handle_double_click(Window* win, int x, int y);
-void input_handle_right_click(Window* win, int x, int y);          /* the menu, unless it is bound  */
+void input_handle_right_click(Window* win, int x, int y);          /* the menu, unless it is bound */
 void input_handle_middle_click(Window* win, int x, int y);         /* the gesture, and the zoom mode */
-void input_handle_middle_release(Window* win, int x, int y);       /* ends the zoom mode            */
-void input_handle_x_button(Window* win, int x, int y, int button); /* XBUTTON1 / XBUTTON2   */
-void input_handle_capture_lost(Window* win);                       /* WM_CAPTURECHANGED: end the drag      */
+void input_handle_middle_release(Window* win, int x, int y);       /* ends the zoom mode */
+void input_handle_x_button(Window* win, int x, int y, int button); /* XBUTTON1 / XBUTTON2 */
+void input_handle_capture_lost(Window* win);                       /* WM_CAPTURECHANGED: end the drag */
 
 /* true while a middle-button press on this window's media is in progress: the
    pointer's vertical movement is being read as zoom. */
@@ -207,7 +207,7 @@ bool test_ui_control_is_shown(HWND hwnd);                    /* WS_VISIBLE bit o
 void test_ui_mouse_move(Window* win, int x, int y);
 void test_ui_mouse_wheel(Window* win, int x, int y, int delta);
 void test_ui_mouse_click(Window* win, int x, int y);          /* press+release, no movement */
-void test_ui_mouse_down(Window* win, int x, int y);           /* held until test_ui_mouse_up()   */
+void test_ui_mouse_down(Window* win, int x, int y);           /* held until test_ui_mouse_up() */
 void test_ui_mouse_up(Window* win, int x, int y);
 void test_ui_mouse_drag(Window* win, int x0, int y0, int x1, int y1);
 void test_ui_mouse_double_click(Window* win, int x, int y);
@@ -215,8 +215,8 @@ void test_ui_mouse_right_click(Window* win, int x, int y);      /* the context m
 void test_ui_mouse_middle_click(Window* win, int x, int y);
 void test_ui_mouse_middle_down(Window* win, int x, int y);   /* held until test_ui_mouse_middle_up() */
 void test_ui_mouse_middle_up(Window* win, int x, int y);
-void test_ui_mouse_back_click(Window* win, int x, int y);       /* the mouse "back" button        */
-void test_ui_mouse_forward_click(Window* win, int x, int y);    /* the mouse "forward" button     */
+void test_ui_mouse_back_click(Window* win, int x, int y);       /* the mouse "back" button */
+void test_ui_mouse_forward_click(Window* win, int x, int y);    /* the mouse "forward" button */
 
 /* --- observable state of a window's input --- */
 int test_input_command_exec_count(Window* win, Command cmd);
@@ -228,7 +228,7 @@ int test_input_drag_count(Window* win);         /* press/release with movement *
 int test_input_last_click_x(Window* win);
 int test_input_last_click_y(Window* win);
 bool test_input_drag_active(Window* win);
-bool test_input_separator_drag(Window* win);  /* a press landed on the split separator  */
+bool test_input_separator_drag(Window* win);  /* a press landed on the split separator */
 bool test_input_middle_zoom(Window* win);     /* the middle button is held on the media */
 int test_input_drag_start_x(Window* win);
 int test_input_drag_start_y(Window* win);
