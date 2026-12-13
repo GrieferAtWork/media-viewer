@@ -1,10 +1,10 @@
 #include "ui_settings_priv.h"
 
-#include "window.h"
-#include "icons.h"
-#include "dialogs.h"
-#include "stubs.h"
-#include "util.h"
+#include "../window.h"
+#include "../icons.h"
+#include "../dialogs.h"
+#include "../stubs.h"
+#include "../util.h"
 
 /* --------------------------------------------------------------------------
    ui_settings.c - the settings window object: its creation, its messages and

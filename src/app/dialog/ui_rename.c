@@ -1,18 +1,18 @@
-#include "definc.h"
+#include "../definc.h"
 
 #include "ui_rename.h"
 
 #include <string.h>
 
-#include "window.h"
-#include "render.h"
-#include "split.h"
-#include "vieworder.h"
-#include "config.h"
-#include "icons.h"
-#include "input.h"
-#include "stubs.h"
-#include "util.h"
+#include "../window.h"
+#include "../render.h"
+#include "../split.h"
+#include "../vieworder.h"
+#include "../config.h"
+#include "../icons.h"
+#include "../input.h"
+#include "../stubs.h"
+#include "../util.h"
 
 /* --------------------------------------------------------------------------
    ui_rename.c - the rename popup: one edit box holding the name of the unit

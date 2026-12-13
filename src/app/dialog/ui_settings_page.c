@@ -1,8 +1,8 @@
 #include "ui_settings_priv.h"
 
-#include "render.h"
-#include "util.h"
-#include "window.h"
+#include "../render.h"
+#include "../util.h"
+#include "../window.h"
 
 /* --------------------------------------------------------------------------
    ui_settings_page.c - the page: the rows of the tab in view, the visibility of

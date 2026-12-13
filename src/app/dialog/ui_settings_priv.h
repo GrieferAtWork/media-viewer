@@ -5,9 +5,9 @@
 
 #include <windows.h>
 #include <commctrl.h>
-#include "config.h"
-#include "config_bindings.h"
-#include "input.h"
+#include "../config.h"
+#include "../config_bindings.h"
+#include "../input.h"
 
 /* --------------------------------------------------------------------------
    Shared internals of the settings module.

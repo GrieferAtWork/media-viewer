@@ -1,15 +1,15 @@
-#include "definc.h"
+#include "../definc.h"
 
 #include "ui_about.h"
 
 #include <string.h>
 #include <stdlib.h>
 
-#include "window.h"
-#include "icons.h"
-#include "config.h"
-#include "util.h"
-#include "stubs.h"
+#include "../window.h"
+#include "../icons.h"
+#include "../config.h"
+#include "../util.h"
+#include "../stubs.h"
 
 /* --------------------------------------------------------------------------
    The About window: the application icon, the application name, the build stamp

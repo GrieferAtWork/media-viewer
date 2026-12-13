@@ -7,8 +7,8 @@
 #include "config.h"
 #include "util.h"
 #include "stubs.h"
-#include "ui_settings.h"
-#include "ui_about.h"
+#include "dialog/ui_settings.h"
+#include "dialog/ui_about.h"
 
 /* --------------------------------------------------------------------------
    application.c - the app-level object. Its storage belongs to the caller;

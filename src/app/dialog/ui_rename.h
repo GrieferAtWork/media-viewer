@@ -1,7 +1,7 @@
 #ifndef APP_UI_RENAME_H
 #define APP_UI_RENAME_H
 
-#include "definc.h"
+#include "../definc.h"
 
 #include <windows.h>
 #include <stdbool.h>

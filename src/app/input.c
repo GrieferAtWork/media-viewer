@@ -18,7 +18,7 @@
 #include "anim.h"
 #include "reference.h"
 #include "trash.h"
-#include "ui_rename.h"
+#include "dialog/ui_rename.h"
 
 /* ---------------------------------------------------------------- bindings */
 

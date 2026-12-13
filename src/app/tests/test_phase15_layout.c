@@ -5,8 +5,8 @@
 
 #include "../config.h"
 #include "../render.h"
-#include "../ui_settings.h"
-#include "../ui_settings_priv.h"
+#include "../dialog/ui_settings.h"
+#include "../dialog/ui_settings_priv.h"
 #include "../util.h"
 #include "test_frame.h"
 

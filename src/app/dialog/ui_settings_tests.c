@@ -1,11 +1,11 @@
 #include "ui_settings_priv.h"
 
-#include "render.h"
-#include "icons.h"
-#include "stubs.h"
-#include "util.h"
-#include "window.h"
-#include "tests/test_frame.h"
+#include "../render.h"
+#include "../icons.h"
+#include "../stubs.h"
+#include "../util.h"
+#include "../window.h"
+#include "../tests/test_frame.h"
 
 /* --------------------------------------------------------------------------
    ui_settings_tests.c - the hooks the self-test suite uses to reach the

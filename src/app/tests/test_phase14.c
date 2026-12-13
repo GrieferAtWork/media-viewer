@@ -19,7 +19,7 @@
 #include "../watch.h"
 #include "../config.h"
 #include "../stubs.h"
-#include "../ui_rename.h"
+#include "../dialog/ui_rename.h"
 #include "../util.h"
 
 /* --------------------------------------------------------------------------

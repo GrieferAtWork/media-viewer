@@ -5,7 +5,7 @@
 #include "test_phase7.h"
 
 #include "../window.h"
-#include "../ui_about.h"
+#include "../dialog/ui_about.h"
 #include "../ui_menu.h"
 #include "../input.h"
 #include "../config.h"

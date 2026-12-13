@@ -1,9 +1,9 @@
 #include "ui_settings_priv.h"
 
-#include "config.h"
-#include "render.h"
-#include "util.h"
-#include "window.h"
+#include "../config.h"
+#include "../render.h"
+#include "../util.h"
+#include "../window.h"
 
 /* --------------------------------------------------------------------------
    ui_settings_panel.c - the page: a child window of the settings window that

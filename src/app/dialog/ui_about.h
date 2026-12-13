@@ -1,11 +1,11 @@
 #ifndef APP_UI_ABOUT_H
 #define APP_UI_ABOUT_H
 
-#include "definc.h"
+#include "../definc.h"
 
 #include <windows.h>
 #include <stdbool.h>
-#include "application.h"  /* Application: the app the window belongs to */
+#include "../application.h"  /* Application: the app the window belongs to */
 
 #ifndef APP_WINDOW_FWD
 #define APP_WINDOW_FWD

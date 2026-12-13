@@ -1,9 +1,9 @@
 #include "ui_settings_priv.h"
 
-#include "config.h"
-#include "render.h"
-#include "util.h"
-#include "application.h"   /* app_config */
+#include "../config.h"
+#include "../render.h"
+#include "../util.h"
+#include "../application.h"   /* app_config */
 
 /* --------------------------------------------------------------------------
    ui_settings_paint.c - the status band: its window class, its painting and the

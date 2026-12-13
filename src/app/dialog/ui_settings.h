@@ -1,12 +1,12 @@
 #ifndef APP_UI_SETTINGS_H
 #define APP_UI_SETTINGS_H
 
-#include "definc.h"
+#include "../definc.h"
 
 #include <windows.h>
 #include <stdbool.h>
-#include "config.h"      /* Config: the model the dialog stages from */
-#include "application.h" /* Application: the app the dialog belongs to */
+#include "../config.h"      /* Config: the model the dialog stages from */
+#include "../application.h" /* Application: the app the dialog belongs to */
 
 /* --------------------------------------------------------------------------
    ui_settings.c - the settings window: a tab strip, one control per config key

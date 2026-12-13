@@ -4,7 +4,7 @@
 #include <string.h>
 
 #include "../config.h"
-#include "../ui_settings.h"
+#include "../dialog/ui_settings.h"
 #include "../util.h"
 
 /* --------------------------------------------------------------------------

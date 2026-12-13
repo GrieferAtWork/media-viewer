@@ -18,7 +18,7 @@
 #include "stubs.h"
 #include "util.h"
 #include "cli.h"
-#include "ui_settings.h"
+#include "dialog/ui_settings.h"
 
 #ifndef WITHOUT_TESTS
 static int run_selftest(CliOptions* opt);

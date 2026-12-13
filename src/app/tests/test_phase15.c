@@ -7,8 +7,8 @@
 #include "../config.h"
 #include "../input.h"
 #include "../render.h"
-#include "../ui_settings.h"
-#include "../ui_settings_priv.h"   /* SET_PAD / SET_INDENT: the layout the tests measure */
+#include "../dialog/ui_settings.h"
+#include "../dialog/ui_settings_priv.h"   /* SET_PAD / SET_INDENT: the layout the tests measure */
 #include "../util.h"
 
 /* --------------------------------------------------------------------------

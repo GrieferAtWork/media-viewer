@@ -7,8 +7,8 @@
 #include "../dialogs.h"
 #include "../input.h"
 #include "../render.h"
-#include "../ui_settings.h"
-#include "../ui_settings_priv.h"   /* SET_ID_CONTROL: the tests address controls by id */
+#include "../dialog/ui_settings.h"
+#include "../dialog/ui_settings_priv.h"   /* SET_ID_CONTROL: the tests address controls by id */
 #include "../util.h"
 #include "test_frame.h"
 
