@@ -264,16 +264,20 @@ static DWORD WINAPI worker_loop(LPVOID arg)
             if (w->_quit) break;              /* the pool owner joins and frees it */
             loader_thread_body(w->_loader, w);
         } else if (worker_retire(w)) {
-            thumbcache_thread_release(&w->_sta);
-            gle_warnif(!CloseHandle(w->_claim));
-            gle_warnif(!CloseHandle(w->_thread));
-            free(w);
-            break;
+            break;                            /* it left the pool: nobody joins it */
         }
     }
 
     thumbcache_thread_release(&w->_sta);   /* the COM context this thread opened */
     util_thread_shutdown();   /* this thread's last-error slot */
+
+    /* A retired worker closes its own handles and frees itself; a quit one is
+       joined and freed by the pool owner. */
+    if (!w->_quit) {
+        gle_warnif(!CloseHandle(w->_claim));
+        gle_warnif(!CloseHandle(w->_thread));
+        free(w);
+    }
     TRACE_THREAD_CRASHES_END("media loader thread");
     return 0;
 }
