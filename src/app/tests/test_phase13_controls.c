@@ -202,8 +202,7 @@ static void t13_17_containers_route_to_ffmpeg(Window* win)
         { "container.mpg",  FMT_MPEG },
         { "container.m2ts", FMT_MPEGTS },
         { "container.ts",   FMT_MPEGTS },
-        { "container.ogv",  FMT_OGG },
-        { "container.webp", FMT_WEBP }
+        { "container.ogv",  FMT_OGG }
     };
 
     for (size_t i = 0; i < countof(containers); ++i) {

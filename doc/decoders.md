@@ -1,4 +1,4 @@
-# Decoders (`src/app/image.c`, `dec_stb.c`, `dec_png.c`, `dec_jpeg.c`, `dec_gif.c`, `dec_ico.c`, `dec_ani.c`, `dec_svg.c`, `dec_txt.c`)
+# Decoders (`src/app/image.c`, `dec_stb.c`, `dec_png.c`, `dec_webp.c`, `dec_jpeg.c`, `dec_gif.c`, `dec_ico.c`, `dec_ani.c`, `dec_svg.c`, `dec_txt.c`)
 
 Every decoder ends in the same shape, so nothing downstream cares which format the
 pixels came from.
@@ -149,6 +149,39 @@ The read function is the unit of work: each chunk and each 32-row block consults
 cancel predicate. A cancelled read raises `the PNG load was cancelled`, which is
 swallowed — the context records the cancellation and no error text reaches the
 caller. A short read is reported as libpng's `Read Error`.
+
+## `dec_webp.c` — WebP (libwebp)
+
+libwebp is linked into the exe and is the only route to `webp`. `build.bat` links
+`src\external\libwebp\lib\libwebp.lib`, building it with
+`src\external\libwebp\build.bat` when it is missing; that static library holds the
+decoder, the demuxer and the x86-64 dsp units. `open` adopts the
+`ByteSource` and reads the file whole into one buffer in `WEBP_READ_BLOCK` (4096)
+byte chunks; `WebPGetFeatures` and `WebPAnimDecoderNew` (`MODE_BGRA`,
+`use_threads = 0`) give the canvas size, the frame count and the loop count.
+`can_seek` is true: the frames are addressed from the held bitstream, not from the
+file.
+
+- Every delivered frame is the whole canvas. libwebp's animation decoder composites
+  the ANMF frames onto it itself: blend "over" composites, blend "no-blend" writes the
+  frame pixels straight, disposal 0 leaves the frame on the canvas and 1 clears its
+  rectangle. A frame that does not fit the canvas is a bitstream error.
+- `delay_ms` is the difference between two consecutive decoder timestamps, which is
+  the frame's own ANMF duration.
+- Frame 0 is kept whole for a streaming loop and handed over with
+  `loader_hand_over_frame`; `next` past the last frame is `LOAD_END`. The walk only
+  moves forward, so `seek` to an index at or behind the cursor resets the decoder
+  (`WebPAnimDecoderReset`) and runs up to the index. An index outside `0..frames-1`
+  fails with `frame N is outside the M frames`.
+- A still whose bitstream carries no alpha is recorded `ALPHA_NO`; anything else is
+  `ALPHA_UNKNOWN`, settled by the first read.
+- Cancellation is checked before the file is read, before each read block, before
+  `first`, before `next` and before every frame of a `seek` walk: `LOAD_CANCELLED`
+  with no error text.
+- Failures: `libwebp could not read the WebP header: the bitstream is truncated /
+  malformed / ...`, `libwebp could not decode the WebP bitstream`, `libwebp read the
+  WebP image as WxH with N frames`, `the WebP file is empty`, `the WebP file is too
+  large to hold in memory`.
 
 ## `dec_jpeg.c` — JPEG (libjpeg)
 
@@ -372,6 +405,6 @@ abandoned load leaves the previous item's text untouched.
 
 Per-decoder tests: T4.x (still formats, alpha, 16-bit rounding, errors, lifecycle,
 cancellation, frame-0 ownership), T5.1/T5.9/T5.10 (previews), T8.20–T8.38 (GIF),
-T8.40–T8.58 (APNG), T8.60–T8.78 (icons), T9.1–T9.5 (SVG), T17.1–T17.25 (cursors and
-animated cursors). Fixture shapes:
+T8.40–T8.58 (APNG), T19.1–T19.13 (WebP), T8.60–T8.78 (icons), T9.1–T9.5 (SVG),
+T17.1–T17.25 (cursors and animated cursors). Fixture shapes:
 `doc/media-fixtures.md`; full catalogue: `doc/selftest.md`.

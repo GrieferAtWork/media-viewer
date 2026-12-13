@@ -220,6 +220,26 @@ long enough for the cancel predicate to stop it mid-file.
 `fixture_decode_rgba(path, &w, &h)` decodes any fixture back to RGBA through stb
 (caller frees) for tests that need the bytes rather than the media engine.
 
+## WebP fixtures (`src/app/tests/fixtures_webp.c`)
+
+A still picture is encoded by FFmpeg as lossless WebP from a seeded RGBA raw file, so
+its pixels are `fixture_expected_pixel(seed,x,y)` and its alpha is
+`fixture_webp_alpha_at(seed,x,y)` (128..255). An animation is assembled by hand: a
+`VP8X` canvas, one `ANIM` chunk (background colour, play count) and one `ANMF` per
+frame - the picture FFmpeg encoded for that frame, placed at its rectangle with its
+duration, dispose and blend flags. Fully transparent fixture pixels decode to
+`0,0,0,0`; only their alpha is asserted.
+
+| name | shape | used by |
+|---|---|---|
+| `webp_still.webp` | 40x30, seed 11, no alpha channel | T19.2, T19.13 |
+| `webp_alpha.webp` | 36x24, seed 7, varied alpha | T19.2, T19.3 |
+| `webp_clear.webp` | 20x16, seed 5, alpha 0 everywhere | T19.2, T19.4 |
+| `webp_spin.webp` | 32x24, four full-canvas frames, 100/200/50/300 ms, plays 0, seeds 101..104 | T19.5, T19.7, T19.10, T19.11, T19.12, T19.13 |
+| `webp_canvas.webp` | 48x32, plays 2: full frame (seed 201), 24x16 at (12,8) blend "no-blend" dispose 1 (seed 202, 150 ms), 16x16 at (4,4) blend "over" dispose 0 (seed 203, 180 ms) | T19.6 |
+| `webp_outside.webp` | 20x20 canvas, a 10x10 frame at (15,15) - off the canvas | T19.9 |
+| `webp_cut.webp` | the first 20 bytes of `webp_still.webp` | T19.8 |
+
 ## Video fixtures (`src/app/tests/fixtures_video.c`)
 
 `build.bat` copies `ffmpeg.exe` (and every FFmpeg dll it needs) next to the exe;
@@ -249,7 +269,7 @@ subsampled chroma neutral, so a band decodes to exactly that value.
 | `video_100s.mkv` | 32x24, 1000 frames at 10 fps, no audio: a seek bar range past 65535 | T13.14 |
 | `video_bands.mkv` | 32x24, ten frames at 10 fps, three eight-row bands of flat grey, `yuv420p` | T13.12 |
 | `broken.mkv` | the first 256 bytes of a real MKV - FFmpeg's three truncation messages are asserted by the tests that open it | T12.30, T13.7 |
-| `container.webm/m4v/wmv/mpg/m2ts/ts/ogv/webp` | 32x24, ten frames at 10 fps, muxed into every container the format table routes to FFmpeg, each with the codec that container defaults to (`mpeg2video` for `.mpg`, `libwebp` for `.webp`) - lossy, so only geometry and the arrival of a frame are checked | T3.8, T13.17 |
+| `container.webm/m4v/wmv/mpg/m2ts/ts/ogv` | 32x24, ten frames at 10 fps, muxed into every container the format table routes to FFmpeg, each with the codec that container defaults to (`mpeg2video` for `.mpg`) - lossy, so only geometry and the arrival of a frame are checked | T3.8, T13.17 |
 
 `fixture_write_video_container(name, w, h, frames, fps, codec)` writes one of those:
 FFmpeg picks the codec from the extension unless `codec` names one.

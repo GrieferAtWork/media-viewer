@@ -8,6 +8,7 @@
 #include "fixtures_ico.h"
 #include "fixtures_ani.h"
 #include "fixtures_video.h"
+#include "fixtures_webp.h"
 #include "test_core.h"
 
 #include <stdio.h>
@@ -1028,4 +1029,7 @@ void fixtures_prepare(void)
 
     /* Video fixtures written by ffmpeg.exe (fixtures_video.c). */
     fixtures_prepare_video();
+
+    /* WebP fixtures for the libwebp decoder (fixtures_webp.c). */
+    fixtures_prepare_webp();
 }

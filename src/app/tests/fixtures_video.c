@@ -61,7 +61,7 @@ static bool fixture_file_present(const char* name)
 
 /* ffmpeg.exe with `args`; its output goes to build\selftest\ffmpeg.log instead
    of the console. false when the process could not run or reported an error. */
-static bool run_ffmpeg(const char* args)
+bool fixture_run_ffmpeg(const char* args)
 {
     app_assert(args != NULL);
     char *final_args = heap_format("ffmpeg.exe -y %s", args); /* -y: always overwrite files */
@@ -170,7 +170,7 @@ bool fixture_write_video(const char* name, int w, int h, int frames, int fps, in
         args = heap_format("%s -frames:v %d -c:v ffv1 \"%s\"", source, frames, out);
     }
 
-    bool ok = run_ffmpeg(args);
+    bool ok = fixture_run_ffmpeg(args);
     free(args);
     free(source);
     free(out);
@@ -206,7 +206,7 @@ bool fixture_write_video_container(const char* name, int w, int h, int frames, i
     else
         args = heap_format("%s -frames:v %d \"%s\"", source, frames, out);
 
-    bool ok = run_ffmpeg(args);
+    bool ok = fixture_run_ffmpeg(args);
     free(args);
     free(source);
     free(out);
@@ -229,7 +229,7 @@ bool fixture_write_video_bands(const char* name, int w, int h, int frames, int f
     char* args = heap_format("%s -frames:v %d -c:v ffv1 -pix_fmt yuv420p \"%s\"",
                              src, frames, out);
 
-    bool ok = run_ffmpeg(args);
+    bool ok = fixture_run_ffmpeg(args);
     free(args);
     free(src);
     free(out);
@@ -288,8 +288,7 @@ void fixtures_prepare_video(void)
         { "container.m2ts", NULL },
         { "container.ts",   NULL },
         { "container.ts",   NULL },
-        { "container.ogv",  NULL },
-        { "container.webp", "libwebp" }
+        { "container.ogv",  NULL }
     };
     for (size_t i = 0; i < countof(containers); ++i) {
         if (!fixture_write_video_container(containers[i].name, 32, 24, 10, 10,

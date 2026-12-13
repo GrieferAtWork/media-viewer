@@ -20,6 +20,12 @@ libpng - the PNG reference library (1.6.59)
   PNG Reference Library License version 2: the software is supplied "as is", without warranty of any kind. Use, copying, modification and distribution are permitted without fee, provided the origin is not misrepresented, altered versions are plainly marked as such, and this notice is not removed or altered from any source or altered source distribution.
 
 
+libwebp (v1.6.0)
+  Used for: WebP decoding, still and animated (src\app\dec_webp.c): the header features, the VP8X/ANIM/ANMF demux and the per-frame canvas compositing. src\external\libwebp\build.bat compiles the decoder, the demuxer, the utils and the x86-64 dsp units to libwebp.lib, which is linked into the executable; the encoding and muxing units are not built.
+  Copyright (c) 2010, Google Inc. All rights reserved.
+  BSD 3-clause licence: redistribution and use in source and binary forms, with or without modification, are permitted provided the copyright notice, the list of conditions and the disclaimer are retained in source distributions and reproduced in the documentation or other materials provided with a binary distribution, and neither the name of Google nor the names of its contributors are used to endorse products derived from this software. The software is provided "as is", without warranty of any kind. The full text is in src\external\libwebp\src\COPYING; the source headers also point to an additional intellectual-property rights grant in the PATENTS file of that tree.
+
+
 libjpeg-turbo (3.2.1)
   Used for: JPEG decoding (src\app\dec_jpeg.c); the static libjpeg API library is linked into the executable.
   "This software is based in part on the work of the Independent JPEG Group."

@@ -7,9 +7,9 @@ bytes (`MEDIATYPE_HEAD_BYTES`) and the path. No I/O inside the sniff itself.
 
 | Kind | Formats |
 |---|---|
-| `KIND_IMAGE` | bmp, jpg/jpeg, png/apng, gif, svg, psd, tga, ppm, pgm, ico, cur, ani |
+| `KIND_IMAGE` | bmp, jpg/jpeg, png/apng, webp, gif, svg, psd, tga, ppm, pgm, ico, cur, ani |
 | `KIND_TEXT`  | txt, md |
-| `KIND_VIDEO` | mp4/mov/m4v/3gp/3g2, mkv/webm/mk3d, avi, flv, asf/wmv, mpeg, mpegts, ogv, webp |
+| `KIND_VIDEO` | mp4/mov/m4v/3gp/3g2, mkv/webm/mk3d, avi, flv, asf/wmv, mpeg, mpegts, ogv |
 | `KIND_UNKNOWN` | anything else |
 
 `MediaFormat` is the enum behind the table (`FMT_UNKNOWN` .. `FMT_COUNT-1`).
@@ -53,7 +53,7 @@ exempt — an SVG file is text.
 | `30 26 B2 75` | asf | ASF header GUID; also `.wmv` |
 | `00 00 01 BA` / `00 00 01 B3` | mpeg | MPEG-1/2 program stream sequence or GOP header |
 | `OggS` | ogv | Ogg page header |
-| `RIFF` + `WEBP` at offset 8 | webp | |
+| `RIFF` + `WEBP` at offset 8 | webp | 12 bytes minimum |
 | — | mpegts | no signature fits in 64 bytes: the packets are 188 bytes wide, so only the extension identifies `.ts`, `.mts`, `.m2ts` |
 | `00 00 01 00` | ico | 4 bytes minimum |
 | `00 00 02 00` + non-zero entry count | cur | 6 bytes minimum; the count keeps a raw TGA header out, which starts with the same bytes |

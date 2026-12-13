@@ -340,12 +340,12 @@ static const MediaKind g_format_kinds[] = {
     KIND_UNKNOWN, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE,
     KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE,
     KIND_IMAGE, KIND_TEXT, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO,
-    KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO
+    KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_IMAGE
 };
 
 /* Supported extensions. The header beats the extension. Every container here is
    one FFmpeg demuxes: mp4/mov (ISOMBFF), matroska/webm, avi, flv, asf, MPEG
-   program streams, MPEG-TS, Ogg and WebP. */
+   program streams, MPEG-TS and Ogg. */
 static const struct { const char* ext; MediaFormat fmt; } g_ext_table[] = {
     {"bmp",  FMT_BMP}, {"jpg",  FMT_JPG}, {"jpeg", FMT_JPG}, {"png",  FMT_PNG},
     {"apng", FMT_PNG}, {"gif",  FMT_GIF}, {"svg",  FMT_SVG}, {"psd",  FMT_PSD},

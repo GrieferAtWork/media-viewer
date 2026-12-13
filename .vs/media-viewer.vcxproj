@@ -48,6 +48,7 @@
     <FFmpegInclude>$(ProjectRoot)src\external\FFmpeg\include</FFmpegInclude>
     <PngLibs>$(ProjectRoot)src\external\libpng\lib\libpng.lib;$(ProjectRoot)src\external\libpng\lib\zlib.lib</PngLibs>
     <JpegLib>$(ProjectRoot)src\external\libjpeg-turbo\lib\jpeg-static.lib</JpegLib>
+    <WebpLib>$(ProjectRoot)src\external\libwebp\lib\libwebp.lib</WebpLib>
     <ScintillaLib>$(ProjectRoot)src\external\scintilla\lib\scintilla.lib</ScintillaLib>
     <SqliteLib>$(ProjectRoot)src\external\sqlite\lib\sqlite.lib</SqliteLib>
     <SystemLibs>user32.lib;gdi32.lib;kernel32.lib;shell32.lib;ole32.lib;comdlg32.lib;comctl32.lib;uxtheme.lib;hid.lib;imm32.lib;oleaut32.lib;advapi32.lib;uuid.lib</SystemLibs>
@@ -99,7 +100,7 @@
       <SubSystem>Windows</SubSystem>
       <EntryPointSymbol>mainCRTStartup</EntryPointSymbol>
       <GenerateDebugInformation>true</GenerateDebugInformation>
-      <AdditionalDependencies>$(SystemLibs);$(PngLibs);$(JpegLib);$(ScintillaLib);$(SqliteLib)</AdditionalDependencies>
+      <AdditionalDependencies>$(SystemLibs);$(PngLibs);$(JpegLib);$(WebpLib);$(ScintillaLib);$(SqliteLib)</AdditionalDependencies>
       <AdditionalOptions>$(LinkFlags) %(AdditionalOptions)</AdditionalOptions>
     </Link>
   </ItemDefinitionGroup>

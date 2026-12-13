@@ -46,12 +46,16 @@ if "%MODE%"=="debug" (
 set FF=%ROOT%\src\external\FFmpeg
 set SCILIB=%ROOT%\src\external\scintilla\lib\scintilla.lib
 set SQLLIB=%ROOT%\src\external\sqlite\lib\sqlite.lib
+set WEBPLIB=%ROOT%\src\external\libwebp\lib\libwebp.lib
 
 rem The text pane needs Scintilla: build the static library if it is not there.
 if not exist "%SCILIB%" call "%ROOT%\src\external\scintilla\build.bat"
 
 rem Remembered playback and reading positions live in a sqlite database.
 if not exist "%SQLLIB%" call "%ROOT%\src\external\sqlite\build.bat"
+
+rem WebP pictures are read by libwebp: build the static library if it is not there.
+if not exist "%WEBPLIB%" call "%ROOT%\src\external\libwebp\build.bat"
 
 if not exist "%OBJROOT%" mkdir "%OBJROOT%"
 if not exist "%OUTDIR%" mkdir "%OUTDIR%"

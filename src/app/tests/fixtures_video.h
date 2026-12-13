@@ -13,6 +13,11 @@
 
 void fixtures_prepare_video(void);
 
+/* ffmpeg.exe with `args`, run from the executable's directory; its output goes
+   to build\selftest\ffmpeg.log. false when it could not run or reported an
+   error. */
+bool fixture_run_ffmpeg(const char* args);
+
 /* Frame `frame` of every generated fixture is flat with this colour. */
 void fixture_frame_colour(int frame, int* r, int* g, int* b);
 

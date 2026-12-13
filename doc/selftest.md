@@ -28,6 +28,7 @@ tests the optimized build).
 | 15 | T15.1 – T15.67 | settings window, widgets, scrolling |
 | 16 | T16.1 – T16.45 | preload cache: the slots around the cursor, the thread cap, cached decodes staying silent |
 | 17 | T17.1 – T17.25 | cursors, animated cursors |
+| 19 | T19.1 – T19.13 | WebP decoding, canvas compositing, seeking, playback |
 
 ## Waiting for asynchronous work
 
@@ -93,7 +94,14 @@ running beside it. Such a test is registered with `SOLO_UNIT_TEST`/`SOLO_INTEGRA
 it is handed out only when no other test is running, and no other test starts while
 it runs (`doc/harness.md`).
 
-- T8.5 — live pixel-buffer counts
+`test_app()` is a per-thread context (`test_context.c`: `static __declspec(thread)
+TestContext g_test_context`, one `Application` per test), so `test_image_live_buffers()`,
+`test_failure_count()` and the per-thread last error are each a test's own - counting
+them needs no solo registration. Process-wide means the loader worker pool, the
+`.ini` beside the exe, the posstore database, the window/GDI state and the debug heap
+tracker.
+
+- T8.5 — animation residency across the shared loader pool
 
 ## Budget issues
 

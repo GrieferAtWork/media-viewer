@@ -131,7 +131,7 @@ static void t3_1_magic_table(void)
         { "movie.wmv",   asf_head,  sizeof(asf_head),  FMT_ASF, KIND_VIDEO },
         { "movie.mpg",   mpg_head,  sizeof(mpg_head),  FMT_MPEG, KIND_VIDEO },
         { "movie.ogv",   ogg_head,  sizeof(ogg_head),  FMT_OGG, KIND_VIDEO },
-        { "shot.webp",   webp_head, sizeof(webp_head), FMT_WEBP, KIND_VIDEO },
+        { "shot.webp",   webp_head, sizeof(webp_head), FMT_WEBP, KIND_IMAGE },
         /* MPEG-TS has no signature inside 64 bytes: 188-byte packets put the
            sync byte too far apart, so only the extension identifies it. */
         { "stream.m2ts", ts_head,   sizeof(ts_head),   FMT_MPEGTS, KIND_VIDEO },
@@ -329,7 +329,7 @@ static void t3_1_magic_table(void)
         { "clip.wmv",     FMT_ASF },  { "clip.asf",    FMT_ASF },
         { "clip.mpg",     FMT_MPEG }, { "disc.vob",    FMT_MPEG },
         { "broadcast.m2ts", FMT_MPEGTS }, { "broadcast.ts", FMT_MPEGTS },
-        { "clip.ogv",     FMT_OGG },  { "shot.webp",   FMT_WEBP }
+        { "clip.ogv",     FMT_OGG }
     };
     for (size_t i = 0; i < countof(ext_cases); ++i) {
         expect(mediatype_format_from_extension(ext_cases[i].name) == ext_cases[i].want,
@@ -779,7 +779,7 @@ static void t3_8_real_files_from_disk(void)
         { "container.mpg",  FMT_MPEG, KIND_VIDEO },
         { "container.m2ts", FMT_MPEGTS, KIND_VIDEO },
         { "container.ogv",  FMT_OGG, KIND_VIDEO },
-        { "container.webp", FMT_WEBP, KIND_VIDEO },
+        { "webp_still.webp",  FMT_WEBP, KIND_IMAGE },
         { "extension_only.mov", FMT_MP4, KIND_VIDEO }  /* extension decides */
     };
 

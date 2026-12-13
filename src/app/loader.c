@@ -8,6 +8,7 @@
 #include "mediatype.h"
 #include "dec_stb.h"
 #include "dec_png.h"
+#include "dec_webp.h"
 #include "dec_jpeg.h"
 #include "dec_gif.h"
 #include "dec_ico.h"
@@ -45,6 +46,9 @@ static const Loader g_loaders[] = {
     { "libpng",    KIND_IMAGE, { FMT_PNG,  FMT_UNKNOWN },
       dec_png_open, dec_png_load, dec_png_first, dec_png_next, dec_png_seek, NULL, NULL, dec_png_close },
 
+    { "libwebp",   KIND_IMAGE, { FMT_WEBP, FMT_UNKNOWN },
+      dec_webp_open, NULL, dec_webp_first, dec_webp_next, dec_webp_seek, NULL, NULL, dec_webp_close },
+
     { "gif",       KIND_IMAGE, { FMT_GIF,  FMT_UNKNOWN },
       dec_gif_open, NULL, dec_gif_first, dec_gif_next, dec_gif_seek, NULL, NULL, dec_gif_close },
 
@@ -61,7 +65,7 @@ static const Loader g_loaders[] = {
       NULL, NULL, NULL, NULL, NULL, NULL, dec_txt_read, NULL },
 
     { "ffmpeg",    KIND_VIDEO, { FMT_MP4, FMT_MKV, FMT_AVI, FMT_FLV, FMT_ASF,
-                                 FMT_MPEG, FMT_MPEGTS, FMT_OGG, FMT_WEBP, FMT_UNKNOWN },
+                                 FMT_MPEG, FMT_MPEGTS, FMT_OGG, FMT_UNKNOWN },
       NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL }
 };
 
