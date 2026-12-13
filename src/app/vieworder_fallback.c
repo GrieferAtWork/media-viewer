@@ -3,11 +3,11 @@
 #include "vieworder_fallback.h"
 
 #include <windows.h>
-#include <shlwapi.h>   /* StrCmpLogicalW: the shell's version-aware comparison */
 #include <stdlib.h>
 #include <string.h>
 
 #include "config.h"
+#include "dynlib/shlwapi.h"   /* StrCmpLogicalW, and its written-out fallback */
 #include "vieworder.h"  /* vo_name_matches */
 #include "util.h"
 
@@ -35,10 +35,18 @@ static unsigned long long file_time_units(const FILETIME* t)
     return u.QuadPart;
 }
 
-/* Names compared the way Explorer's version sort compares them. */
+/* Names compared the way Explorer's version sort compares them: the shell's
+   comparison when shlwapi.dll is bound, the ASCII version written out when it is
+   not. */
 static int compare_name(const VoFallbackEntry* a, const VoFallbackEntry* b)
 {
-    return StrCmpLogicalW(a->name, b->name);
+    static shlwapi_StrCmpLogicalW used_StrCmpLogicalW = NULL;
+    if (used_StrCmpLogicalW == NULL) {
+        LibShlwapi* shell = shlwapi_require();
+        used_StrCmpLogicalW = shell ? shell->StrCmpLogicalW
+                                    : ascii_version_cmp;
+    }
+    return used_StrCmpLogicalW(a->name, b->name);
 }
 
 static int compare_created(const VoFallbackEntry* a, const VoFallbackEntry* b)

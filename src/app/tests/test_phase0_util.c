@@ -7,6 +7,7 @@
 
 #include "../util.h"
 #include "../cli.h"
+#include "../dynlib/shlwapi.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -1038,6 +1039,53 @@ static void t0_31_threads_flag(void)
     cli_fini(&o);
 }
 
+/* -------------------------------------------------------------- T0.32 */
+
+static void t0_32_ascii_version_cmp(void)
+{
+    struct Case { const wchar_t* a; const wchar_t* b; int want; };
+    static const struct Case cases[] = {
+        { L"file2.jpg",     L"file10.jpg",   -1 },  /* digits read as numbers */
+        { L"file10.jpg",    L"file2.jpg",     1 },
+        { L"item00010",     L"item10",       -1 },  /* same value: more leading zeros first */
+        { L"item1",         L"item01",        1 },
+        { L"IMG.JPG",       L"img.jpg",       0 },  /* ASCII case-insensitive */
+        { L"a10",           L"a1a",           1 },  /* the number outranks the letter */
+        { L"a",             L"a1",           -1 },  /* the shorter name comes first */
+        { L"a1",            L"a",            1 },
+        { L"",              L"",              0 },
+        { L"z",             L"A",             1 },
+        { L"1",             L"2",            -1 },
+        { L"10",            L"9",            1 },
+    };
+
+    for (size_t i = 0; i < countof(cases); ++i) {
+        int got = ascii_version_cmp(cases[i].a, cases[i].b);
+        int sign = got < 0 ? -1 : got > 0 ? 1 : 0;
+        expect(sign == cases[i].want,
+               "ascii_version_cmp(\"%ls\", \"%ls\") = %d, expected %d",
+               cases[i].a, cases[i].b, sign, cases[i].want);
+        /* The comparison is antisymmetric. */
+        int rev = ascii_version_cmp(cases[i].b, cases[i].a);
+        expect((rev < 0 ? -1 : rev > 0 ? 1 : 0) == -sign,
+               "ascii_version_cmp(\"%ls\", \"%ls\") = %d, expected %d",
+               cases[i].b, cases[i].a, rev, -sign);
+    }
+
+    /* The bound StrCmpLogicalW agrees with the fallback on these names. */
+    LibShlwapi* shell = shlwapi_require();
+    expect(shell != NULL, "shlwapi_require() failed: %s", util_last_error());
+    if (shell) {
+        for (size_t i = 0; i < countof(cases); ++i) {
+            int bound = shell->StrCmpLogicalW(cases[i].a, cases[i].b);
+            int sign  = bound < 0 ? -1 : bound > 0 ? 1 : 0;
+            expect(sign == cases[i].want,
+                   "StrCmpLogicalW(\"%ls\", \"%ls\") = %d, expected %d",
+                   cases[i].a, cases[i].b, sign, cases[i].want);
+        }
+    }
+}
+
 const Test phase0_util_tests[] = {
     UNIT_TEST("T0.10", "growable buffer",              t0_10_growable_buffer),
     UNIT_TEST("T0.11", "raw heap blocks, 0-size cases", t0_11_heap_blocks),
@@ -1061,5 +1109,6 @@ const Test phase0_util_tests[] = {
     UNIT_TEST("T0.29", "repeated --phase and --only accumulate",  t0_29_repeated_filters_accumulate),
     UNIT_TEST("T0.30", "--times takes one positive number",       t0_30_times_flag),
     UNIT_TEST("T0.31", "--threads takes one positive number",     t0_31_threads_flag),
+    UNIT_TEST("T0.32", "ascii_version_cmp reads digits as numbers", t0_32_ascii_version_cmp),
     TEST_TABLE_END,
 };

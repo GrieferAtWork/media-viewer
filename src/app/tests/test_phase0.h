@@ -11,6 +11,6 @@
    -------------------------------------------------------------------------- */
 
 extern const Test phase0_tests[];        /* T0.1 - T0.9 */
-extern const Test phase0_util_tests[];   /* T0.10 - T0.26 */
+extern const Test phase0_util_tests[];   /* T0.10 - T0.32 */
 
 #endif

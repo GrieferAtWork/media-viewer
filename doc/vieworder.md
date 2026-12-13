@@ -140,7 +140,7 @@ entry to the sink one at a time, in the order chosen by `view-order-fallback`:
 | `none` (self-test default) | nothing is walked; the launched file stands alone |
 | `alpha-asc` | the order the directory reports the entries in, streamed as it comes |
 | `alpha-desc` | that order reversed |
-| `version-asc` / `version-desc` | `StrCmpLogicalW` on the basename (digits read as numbers), Explorer's own comparison |
+| `version-asc` / `version-desc` | `StrCmpLogicalW` on the basename (digits read as numbers), Explorer's own comparison; `ascii_version_cmp` when `shlwapi.dll` cannot be bound |
 | `created-asc` / `created-desc` | creation time |
 | `modified-asc` / `modified-desc` | last write |
 | `size-asc` / `size-desc` | byte count |
