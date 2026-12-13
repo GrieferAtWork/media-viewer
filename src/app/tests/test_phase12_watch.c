@@ -413,6 +413,11 @@ static void t12_7_named_pipe_arms_nothing(void)
    file names grows. A different directory gets its own watch. */
 static void t12_8_same_directory_reuses_the_watch(Window* win)
 {
+    /* The file the cursor leaves stays live in the prev cache: without it the
+       backdrop is released as soon as the new side has pixels, and the watch of
+       the directory would end with it. */
+    test_config_set_int(window_config(win), "preload-prev-count", 1);
+
     char* first_name  = test_private_name("watch_same_a.png");
     char* other_name  = test_private_name("watch_same_c.png");
     char* sub_name    = test_private_name("watchsub/watch_same_b.png");
