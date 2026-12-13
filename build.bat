@@ -11,8 +11,9 @@ rem                          hand only - test.bat rejects --dist.
 rem
 rem The compilation itself is done by msbuild on .vs\media-viewer.sln
 rem (.vs\media-viewer.vcxproj): Debug / Release / Dist configurations.
-rem This script prepares the inputs (Scintilla and SQLite static libs, the
-rem generated icons) and copies the runtime dlls afterwards.
+rem This script prepares the inputs (the Scintilla, SQLite, libwebp and
+rem libpng/zlib static libs, the generated icons) and copies the runtime dlls
+rem afterwards.
 rem ===========================================================================
 
 set ROOT=%~dp0
@@ -47,6 +48,7 @@ set FF=%ROOT%\src\external\FFmpeg
 set SCILIB=%ROOT%\src\external\scintilla\lib\scintilla.lib
 set SQLLIB=%ROOT%\src\external\sqlite\lib\sqlite.lib
 set WEBPLIB=%ROOT%\src\external\libwebp\lib\libwebp.lib
+set PNGLIB=%ROOT%\src\external\libpng\lib\libpng.lib
 
 rem The text pane needs Scintilla: build the static library if it is not there.
 if not exist "%SCILIB%" call "%ROOT%\src\external\scintilla\build.bat"
@@ -56,6 +58,10 @@ if not exist "%SQLLIB%" call "%ROOT%\src\external\sqlite\build.bat"
 
 rem WebP pictures are read by libwebp: build the static library if it is not there.
 if not exist "%WEBPLIB%" call "%ROOT%\src\external\libwebp\build.bat"
+
+rem PNG pictures are read by libpng (plus its zlib): build both static
+rem libraries if they are not there.
+if not exist "%PNGLIB%" call "%ROOT%\src\external\libpng\build.bat"
 
 if not exist "%OBJROOT%" mkdir "%OBJROOT%"
 if not exist "%OUTDIR%" mkdir "%OUTDIR%"
