@@ -19,8 +19,11 @@ rem
 rem PhaseOne units (preprocessing_ph.cpp, postprocessing_ph.cpp, write_ph.cpp)
 rem are not part of the upstream build and are not compiled.
 rem OpenMP is not enabled: no /openmp, so LIBRAW_USE_OPENMP stays undefined.
+rem LIBRAW_NO_WINSOCK2: winsock2.h is not included; the htonl/ntohl/htons/ntohs
+rem byte-order helpers come from internal/defines.h as inline functions, so no
+rem ws2_32.lib is referenced.
 rem
-rem Linking libraw.lib needs: kernel32.lib, ws2_32.lib (plus the C++ CRT).
+rem Linking libraw.lib needs: kernel32.lib (plus the C++ CRT).
 rem ---------------------------------------------------------------------------
 
 setlocal enabledelayedexpansion
@@ -176,9 +179,11 @@ set STALECOUNT=0
 for /f "usebackq delims=" %%A in ("%STALELIST%") do set /a STALECOUNT+=1
 
 rem LIBRAW_NODLL: plain static build (no dllexport/dllimport).
+rem LIBRAW_NO_WINSOCK2: no winsock2.h; the byte-order helpers are inline
+rem functions in internal/defines.h, so ws2_32.lib is never referenced.
 rem LIBRAW_WIN32_CALLS is set by libraw.h for MSVC; /I%SRC% makes the
 rem library-private "internal/..." include resolve.
-set CFLAGS=/nologo /W3 /TP /MP /O2 /Zi /c /EHsc /D_CRT_SECURE_NO_WARNINGS /DWIN32 /DLIBRAW_NODLL /I"%SRC%"
+set CFLAGS=/nologo /W3 /TP /MP /O2 /Zi /c /EHsc /D_CRT_SECURE_NO_WARNINGS /DWIN32 /DLIBRAW_NODLL /DLIBRAW_NO_WINSOCK2 /I"%SRC%"
 
 if %STALECOUNT% equ 0 (
     echo [skip] all %SRCCOUNT% libraw translation units up to date

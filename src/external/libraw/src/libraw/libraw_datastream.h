@@ -28,20 +28,22 @@ it under the terms of the one of two licenses as you choose:
 
 #else /* __cplusplus */
 #if defined _WIN32
-#ifndef LIBRAW_NO_WINSOCK2
 #ifdef NOMINMAX
 #define LIBRAW_NO_UNDEF_NOMINMAX
 #else
 #define NOMINMAX
 #endif
 
+#ifdef LIBRAW_NO_WINSOCK2
+#include <windows.h>
+#else
 #include <winsock2.h>
+#endif
 
 #ifndef LIBRAW_NO_UNDEF_NOMINMAX
 #undef NOMINMAX /* restore previous mode*/
 #endif
 #undef LIBRAW_NO_UNDEF_NOMINMAX
-#endif
 #endif
 /* No unique_ptr on Apple ?? */
 #if __cplusplus >= 201103L || (defined(_CPPLIB_VER) && _CPPLIB_VER >= 520) ||  \

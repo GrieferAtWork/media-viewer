@@ -50,6 +50,19 @@ it under the terms of the one of two licenses as you choose:
 #ifndef LIBRAW_NO_WINSOCK2
 #include <winsock2.h>
 #pragma comment(lib, "ws2_32.lib")
+#else
+/* Byte-order helpers, so winsock2.h (and ws2_32.lib) is not needed.
+   The host is x86/x64 (little-endian): every one of them swaps bytes. */
+static inline unsigned long htonl(unsigned long v)
+{
+  return (v << 24) | ((v >> 8) & 0xff00UL) | ((v << 8) & 0xff0000UL) | (v >> 24);
+}
+static inline unsigned long ntohl(unsigned long v) { return htonl(v); }
+static inline unsigned short htons(unsigned short v)
+{
+  return (unsigned short)((v << 8) | (v >> 8));
+}
+static inline unsigned short ntohs(unsigned short v) { return htons(v); }
 #endif
 #define snprintf _snprintf
 #define strcasecmp stricmp
