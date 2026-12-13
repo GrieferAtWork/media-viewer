@@ -438,7 +438,7 @@ static int jpeg_preview_from_exif(JpegCtx* c, Image* out,
 
     size_t row_bytes = (size_t)comps * (size_t)w;
     pd->scratch = (unsigned char*)heap_alloc(row_bytes * JPEG_ROW_BLOCK);
-    if (!pd->scratch || !image_alloc(&pd->px, w, h)) {
+    if (!pd->scratch || !image_alloc(&pd->px, w, h, ALPHA_NO)) {
         jpeg_destroy_decompress(&jpeg);
         free(pd->scratch);
         image_fini(&pd->px);
@@ -464,8 +464,6 @@ static int jpeg_preview_from_exif(JpegCtx* c, Image* out,
             widen_row(pd->px.bgra + (size_t)(y + r) * (size_t)w * 4, rows[r], w, comps);
         y += got;
     }
-
-    pd->px.has_alpha = false;         /* libjpeg rows carry no alpha */
 
     jpeg_destroy_decompress(&jpeg);
     free(pd->scratch);
@@ -524,7 +522,7 @@ static int jpeg_frame0(JpegCtx* c, CancelCheckFn cancel, void* cancel_cookie)
         return 0;
     }
 
-    if (!image_reuse(&c->frame0, out_w, out_h)) {
+    if (!image_reuse(&c->frame0, out_w, out_h, ALPHA_NO)) {
         error_set(&c->message, "out of memory for a %dx%d JPEG", out_w, out_h);
         jpeg_end_stream(c);
         return 0;
@@ -557,8 +555,6 @@ static int jpeg_frame0(JpegCtx* c, CancelCheckFn cancel, void* cancel_cookie)
                       rows[r], out_w, comps);
         y += got;
     }
-
-    c->frame0.has_alpha = false;      /* libjpeg rows carry no alpha */
 
     free(c->scratch);
     c->scratch = NULL;

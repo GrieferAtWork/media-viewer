@@ -262,7 +262,7 @@ static void t6_35_composite_blend_matches_the_formula(void)
 
     Image im;
     image_init(&im, test_app());
-    expect(image_set(&im, w, 1, src), "the test row could not become an image");
+    expect(image_set(&im, w, 1, src, ALPHA_YES), "the test row could not become an image");
 
     MediaBg bg;
     bg.mode = MEDIA_BG_CHECKERBOARD;
@@ -302,7 +302,7 @@ static void t6_35_composite_blend_matches_the_formula(void)
             opaque[x * 4 + 2] = src[x * 4 + 2];
             opaque[x * 4 + 3] = 255;
         }
-        expect(image_set(&solid, w, 1, opaque), "the opaque row could not become an image");
+        expect(image_set(&solid, w, 1, opaque, ALPHA_NO), "the opaque row could not become an image");
     }
 
     memset(dst, 0, (size_t)w * 4);
@@ -392,7 +392,7 @@ static void t6_35_composite_blend_matches_the_formula(void)
 
     Image up_im;
     image_init(&up_im, test_app());
-    expect(image_set(&up_im, up, 1, upsrc), "the upscaled row could not become an image");
+    expect(image_set(&up_im, up, 1, upsrc, ALPHA_UNKNOWN), "the upscaled row could not become an image");
 
     unsigned char* wide = heap_alloc_zero((size_t)up * 4);
     expect(wide != NULL, "could not allocate the wide composite row");
@@ -594,7 +594,7 @@ static void t6_39_row_composite_matches_the_kernel(void)
 
     Image im;
     image_init(&im, test_app());
-    expect(image_set(&im, sw, sh, px), "the comparison image could not be built");
+    expect(image_set(&im, sw, sh, px, ALPHA_UNKNOWN), "the comparison image could not be built");
 
     MediaBg bg = { MEDIA_BG_SOLID, { 0, 0, 0 }, 0 };
     const int sizes[][2] = { { 137, 91 }, { 47, 120 }, { 100, 100 }, { 99, 51 } };

@@ -405,7 +405,7 @@ static void composite_row_average(const Image* src, int dw, ScaleKernel kernel,
 {
     int sw = src->w, sh = src->h;
     const unsigned char* px = src->bgra;
-    bool opaque = !src->has_alpha;
+    bool opaque = !image_has_alpha(src);
     /* Only a growing axis under KERNEL_LINEAR interpolates between two
        columns; every other axis averages the columns it overlaps. */
     bool interp = kernel == KERNEL_LINEAR && dw > sw;
@@ -547,7 +547,7 @@ void scale_composite_row(const Image* src, int dw, int dh, ScaleKernel kernel,
         /* One-to-one: the row is the source row. */
         if (dw == sw) {
             memcpy(out, srow + (size_t)(x0 - origin_x) * 4, (size_t)count * 4);
-            if (!src->has_alpha) return;
+            if (!image_has_alpha(src)) return;
             blend_span(out, out, count, x0, y, bg);
             return;
         }
@@ -563,7 +563,7 @@ void scale_composite_row(const Image* src, int dw, int dh, ScaleKernel kernel,
         int sx  = (int)(first / den);
         long long rem = first % den;
         int i = 0;
-        bool opaque = !src->has_alpha;
+        bool opaque = !image_has_alpha(src);
         const __m128i all_ff = _mm_set1_epi8((char)0xFF);
 
         while (i < count) {
@@ -608,7 +608,7 @@ void scale_composite_row(const Image* src, int dw, int dh, ScaleKernel kernel,
     }
 
     composite_row_average(src, dw, kernel, out, x0, x1, origin_x, &ay);
-    if (!src->has_alpha) return;
+    if (!image_has_alpha(src)) return;
     blend_span(out, out, x1 - x0, x0, y, bg);
 }
 

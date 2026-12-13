@@ -21,22 +21,29 @@ Decoders report faults without the file name; the caller prefixes the basename:
 ## The decoded image
 
 ```c
+typedef enum alpha_state { ALPHA_UNKNOWN, ALPHA_NO, ALPHA_YES } alpha_state;
+
 typedef struct Image {
     int            w, h;
     unsigned char* bgra;              /* [0..w * h * 4] [owned] the pixels; NULL when empty */
-    bool           has_alpha;         /* some pixel has alpha < 255 */
+    alpha_state    _alpha;            /* private: read with image_has_alpha() */
 } Image;
 ```
 
 `image_set()` adopts a decoder's heap buffer (exactly `w*h*4 bytes`; formats with
 fewer channels are expanded first). Ownership moves to the `Image`; on failure the
 buffer is freed and the image stays empty. Pixels are BGRA (the GDI DIB order) and
-`has_alpha` lets an opaque run skip the media-background blend. `pixels_to_bgra()`
-swaps R and B in place. `image_alloc()` gives an empty image a zeroed buffer;
-`image_reuse()` refills an owned image, keeping the buffer when the dimensions are
-unchanged; `image_copy()` duplicates pixels into the caller's buffer, releasing
-what it held. `test_image_px()` reads one pixel, `image_is_valid()` means a
-non-empty buffer, `image_byte_count()` is `w*h*4`.
+`image_has_alpha()` — some pixel with alpha < 255 — lets an opaque run skip the
+media-background blend; a state of `ALPHA_UNKNOWN` is scanned once, on the first
+read, and cached in the image. `set`/`alloc`/`reuse` take the state as an argument,
+so a decoder that knows the answer passes it on; `image_set_alpha()` records it for
+pixels written elsewhere. `pixels_to_bgra()` swaps R and B in place.
+`image_alloc()` gives an empty image a zeroed buffer; `image_reuse()` refills an
+owned image, keeping the buffer when the dimensions are unchanged; `image_copy()`
+duplicates pixels into the caller's buffer, releasing what it held; `image_take()`
+moves pixels from one image to another and leaves the source empty.
+`test_image_px()` reads one pixel, `image_is_valid()` means a non-empty buffer,
+`image_byte_count()` is `w*h*4`.
 
 No maximum size — everything is sized from the decoded dimensions. The struct holds
 pixels only: no channel count, no error string; the reason a decode failed belongs
@@ -126,7 +133,9 @@ with no temporary copy.
   fails while that frame is read: `open` succeeds, `next`/`seek` fail with libpng's
   message. Interlaced files are read in seven passes per frame.
 - Frame 0 is kept whole for a streaming loop and handed over with
-  `loader_hand_over_frame`; `has_alpha` is scanned from the delivered pixels.
+  `loader_hand_over_frame`. A frame that covers the whole canvas with source
+  blending and comes from a color type without alpha is recorded `ALPHA_NO`;
+  otherwise the state is `ALPHA_UNKNOWN`, settled by the first read.
 
 libpng errors come through `longjmp`: `png_set_error_fn` captures the message into
 a heap string and every guarded block enters with `setjmp(png_jmpbuf(png))`. The
@@ -210,8 +219,10 @@ delivered.
   last entry. Interlaced frames walk rows in pass order 0,4,2,6,1,3,5,7. A
   transparent index writes nothing. Once a frame's pixels are complete its remaining
   sub-blocks are consumed, so a sequential cursor lands on the next block marker.
-- `gif_deliver` copies the canvas to the caller and sets `has_alpha` from the
-  delivered pixels; frame 0 is handed over with `loader_hand_over_frame`.
+- `gif_deliver` copies the canvas to the caller; frame 0 is handed over with
+  `loader_hand_over_frame`. The canvas is recorded `ALPHA_YES` when it is cleared
+  or rewound, `ALPHA_NO` when a whole frame of opaque pixels covers it, and
+  `ALPHA_UNKNOWN` after a partial blend or a snapshot restore.
 - Cancellation is checked at every byte and sub-block read: `open`, `first`, `next`
   and `seek` return `LOAD_CANCELLED` with no error text.
 - Failures name the part that broke: `the screen descriptor is truncated`, `the GIF

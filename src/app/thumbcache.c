@@ -71,7 +71,8 @@ static bool bitmap_to_image(HBITMAP hbm, WTS_ALPHATYPE alpha, Image* out)
     if (alpha != WTSAT_ARGB)
         for (size_t i = 3; i < count; i += 4) px[i] = 255;
 
-    return image_set(out, w, h, px);      /* takes ownership of px */
+    /* takes ownership of px */
+    return image_set(out, w, h, px, alpha == WTSAT_ARGB ? ALPHA_UNKNOWN : ALPHA_NO);
 }
 
 bool thumbcache_lookup(Application* app, const char* path, bool* sta, Image* out)

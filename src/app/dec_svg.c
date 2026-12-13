@@ -134,7 +134,7 @@ LoadStatus dec_svg_raster(const LoaderCtx* ctx_, Image* out, const RasterRequest
     double limit = (double)SVG_RASTERIZER_RANGE / c->extent;
     if (scale > limit) scale = limit;
 
-    if (!image_reuse(out, req->dst_w, req->dst_h)) return LOAD_ERROR;
+    if (!image_reuse(out, req->dst_w, req->dst_h, ALPHA_UNKNOWN)) return LOAD_ERROR;
 
     /* Raster pixel (x, y) shows vector point
        (sub_x + x / scale, sub_y + y / scale): the region starts at the

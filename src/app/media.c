@@ -119,6 +119,7 @@ struct Media {
                                            pixel buffer the scene was painted from */
     long long           _scene_gen;       /* [valid_if(_scene_valid)] content generation of those pixels */
     int                 _scene_dw, _scene_dh;      /* [valid_if(_scene_valid)] displayed media size */
+    ScaleKernel         _scene_kernel;    /* [valid_if(_scene_valid)] kernel the scene was scaled with */
     int                 _scene_w, _scene_h, _scene_bottom;   /* [valid_if(_scene_valid)] window geometry */
     int                 _scene_mx, _scene_my, _scene_mw, _scene_mh;  /* [valid_if(_scene_valid)] media rect */
     int                 _scene_bg_mode, _scene_tile;         /* [valid_if(_scene_valid)] media background */
@@ -651,7 +652,8 @@ bool media_overlay_wanted(Media* m)
    exception: the tiles are anchored to the client origin, so a slid viewport
    would move them with the media. */
 static bool scene_matches(const Media* m, const MediaRect* view, const Image* im,
-                          const MediaBg* bg, const Config* c, bool refine, bool loading,
+                          const MediaBg* bg, const Config* c, ScaleKernel kernel,
+                          bool refine, bool loading,
                           int client_w, int client_h, int media_bottom,
                           const PaneRect* pane)
 {
@@ -659,6 +661,7 @@ static bool scene_matches(const Media* m, const MediaRect* view, const Image* im
     if (!m->_scene_valid || refine || loading) return false;
     if (m->_scene_px != im->bgra || m->_scene_gen != m->_content_gen) return false;
     if (m->_scene_dw != view->dw || m->_scene_dh != view->dh) return false;
+    if (m->_scene_kernel != kernel) return false;
     if (m->_scene_w != client_w || m->_scene_h != client_h || m->_scene_bottom != media_bottom)
         return false;
     if (m->_scene_mx != pane->x || m->_scene_my != pane->y ||
@@ -666,7 +669,7 @@ static bool scene_matches(const Media* m, const MediaRect* view, const Image* im
     if (m->_scene_bg_mode != bg->mode || m->_scene_tile != bg->tile) return false;
     if (memcmp(m->_scene_bg, bg->rgb, 3) != 0 || memcmp(m->_scene_bar, c->bar_bg, 3) != 0)
         return false;
-    if (im->has_alpha && bg->mode != MEDIA_BG_SOLID) return false;
+    if (image_has_alpha(im) && bg->mode != MEDIA_BG_SOLID) return false;
     return true;
 }
 
@@ -1055,7 +1058,7 @@ bool media_composite(Media* m, HDC dc, unsigned char* dst, int world_w, int worl
            part of the scene already drawn. */
         int shx = 0, shy = 0;
         bool slid = false;
-        if (scene_matches(m, &view, im, &bg, c, refine, loading, client_w, client_h,
+        if (scene_matches(m, &view, im, &bg, c, kernel, refine, loading, client_w, client_h,
                          media_bottom, pane)) {
             long long nx = m->_scene_anchor_x - (long long)view.x0;
             long long ny = m->_scene_anchor_y - (long long)view.y0;
@@ -1080,6 +1083,7 @@ bool media_composite(Media* m, HDC dc, unsigned char* dst, int world_w, int worl
         m->_scene_gen       = m->_content_gen;
         m->_scene_dw        = view.dw;
         m->_scene_dh        = view.dh;
+        m->_scene_kernel    = refine ? KERNEL_NEAREST : kernel;
         m->_scene_w         = client_w;
         m->_scene_h         = client_h;
         m->_scene_bottom    = media_bottom;

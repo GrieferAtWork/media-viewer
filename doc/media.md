@@ -24,35 +24,35 @@ struct Media {                      /* members are private to media.c (_) */
     Window*             _owner_window;  /* [1..1] [const] the window the item is shown in */
     LoaderThread        _loader;    /* [owned] the thread that decodes and plays this item */
     Image               _pixels;    /* the pixels currently displayed: this item's own
-                                       buffer, empty while a video shows a frame     */
+                                       buffer, empty while a video shows a frame */
     const AVFrame*      _video_frame; /* [0..1] the frame a video item displays, a view
-                                       of the picture its playback object queued      */
+                                       of the picture its playback object queued */
     SwsContext*         _sws;       /* [0..1] [owned] the scale that put the last video
-                                       frame into the world buffer                    */
-    char*               _error;     /* [0..1] [owned] why the item has no pixels  */
+                                       frame into the world buffer */
+    char*               _error;     /* [0..1] [owned] why the item has no pixels */
     char*               _path;      /* [0..1] [owned] the file the pixels came from */
     WatchHandle*        _watch;     /* [0..1] [owned] the item's file in the window's change watch */
     MediaFormat         _format;    MediaKind _kind;
-    const Loader*       _handler;   /* [0..1] the handler that served it        */
-    bool                _preview;   /* _pixels came from a preview stage       */
+    const Loader*       _handler;   /* [0..1] the handler that served it */
+    bool                _preview;   /* _pixels came from a preview stage */
     int                 _preview_w, _preview_h;  /* the media's own resolution as the
                                                    latest stage reported it; the view
                                                    is zoomed against it while a preview
-                                                   is on screen                    */
-    int                 _frames;    /* 1 for a still, 0 when unknown            */
-    int                 _loops;     /* 0 = forever, 1 = once, N = N passes      */
+                                                   is on screen */
+    int                 _frames;    /* 1 for a still, 0 when unknown */
+    int                 _loops;     /* 0 = forever, 1 = once, N = N passes */
     int                 _rect_x0, _rect_y0, _rect_x1, _rect_y1;  /* on-screen rect */
     long long           _content_gen;  /* bumped whenever _pixels' pixels change */
 
     TextView            _textview;  /* [valid_if(_kind == KIND_TEXT)] [owned] the pane
-                                      of a text item                       */
-    Transform           _view;      /* the zoom/pan of the pane                 */
+                                      of a text item */
+    Transform           _view;      /* the zoom/pan of the pane */
     TextDoc             _text;      /* [0..1] [owned] the document a text item holds while
                                        it sits in the preload cache; empty once its pane
-                                       takes it                             */
+                                       takes it */
     bool                _inherited; /* _view came from the item this one replaces */
     bool                _text_pending; /* the saved reading place goes back into the pane
-                                        once the pane has its on-screen size    */
+                                        once the pane has its on-screen size */
     MediaOverlay        _overlay;   /* [owned] loading text, error view, its buttons */
     Anim*               _anim;      /* [0..1] [owned] the playback: the UI thread reads
                                       it plainly, other threads only through
@@ -213,7 +213,8 @@ half the row and column offset. The
   refinement runs, so every paint of a video frame scales the visible rect.
 - **Sliding the viewport:** the media rect keeps its world position, so a pure pan moves
   only the viewport. When the last composite is still valid — same pixels, same
-  `dw x dh`, same client size and band, same media background and bar colour, nothing
+  `dw x dh`, same scaling kernel, same client size and band, same media background and
+  bar colour, nothing
   queued for refinement — and the new viewport still fits in the world, only the region
   the old viewport doesn't already hold is painted: the rows/columns it never covered plus
   the rows the bottom-anchored band moved across. An item with alpha over a checkerboard

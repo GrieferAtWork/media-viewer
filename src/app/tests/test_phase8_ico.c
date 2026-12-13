@@ -254,7 +254,7 @@ static void t8_63_32_bit_alpha_from_the_channel(void)
 
     expect(l->first(ctx, &out, true, &fi, NULL, NULL) == LOAD_OK,
            "the 32-bit entry failed: %s", util_last_error());
-    expect(out.has_alpha, "a 32-bit entry with a partial alpha reports no alpha");
+    expect(image_has_alpha(&out), "a 32-bit entry with a partial alpha reports no alpha");
     expect_ico_flat(&out, kSeed32, 32, true, "icon3.ico entry 0");
 
     image_fini(&out);
@@ -277,13 +277,13 @@ static void t8_64_masks_and_maskless_entries(void)
     /* The 24-bit entry: transparent wherever the mask bit is set. */
     expect(l->seek(ctx, 1, &out, &fi, NULL, NULL) == LOAD_OK,
            "the 24-bit entry failed: %s", util_last_error());
-    expect(out.has_alpha, "an entry with an AND mask reports no alpha");
+    expect(image_has_alpha(&out), "an entry with an AND mask reports no alpha");
     expect_ico_flat(&out, kSeed24, 24, true, "icon3.ico entry 1");
 
     /* The 16-bit entry: no mask, so nothing is transparent. */
     expect(l->seek(ctx, 2, &out, &fi, NULL, NULL) == LOAD_OK,
            "the 16-bit entry failed: %s", util_last_error());
-    expect(!out.has_alpha, "an entry with no mask reports alpha");
+    expect(!image_has_alpha(&out), "an entry with no mask reports alpha");
     expect_ico_flat(&out, kSeed16, 16, false, "icon3.ico entry 2");
 
     image_fini(&out);

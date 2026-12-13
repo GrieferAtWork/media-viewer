@@ -434,7 +434,7 @@ static void t8_47_blend_over_composites_alpha(void)
 
     expect(l->seek(ctx, 1, &out, &fi, NULL, NULL) == LOAD_OK,
            "seeking frame 1 failed: %s", util_last_error());
-    expect(out.has_alpha, "a frame blended with alpha 128 reports no alpha");
+    expect(image_has_alpha(&out), "a frame blended with alpha 128 reports no alpha");
 
     /* The 4x4 patch at (2,2) is index 63 with alpha 128 over index 1 at alpha 200. */
     for (int y = 2; y < 6; ++y)
@@ -465,7 +465,7 @@ static void t8_48_blend_source_paints_transparency(void)
 
     expect(l->seek(ctx, 1, &out, &fi, NULL, NULL) == LOAD_OK,
            "seeking frame 1 failed: %s", util_last_error());
-    expect(out.has_alpha, "a frame with a zero alpha reports no alpha");
+    expect(image_has_alpha(&out), "a frame with a zero alpha reports no alpha");
 
     /* Blend "source" replaces the canvas: the patch is fully transparent. */
     expect_blank_at(&out, 2, 2, "apng_hole.png inside the alpha-zero patch");

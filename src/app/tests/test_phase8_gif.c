@@ -421,7 +421,7 @@ static void t8_28_transparency_leaves_the_canvas(void)
 
     LoadStatus st = l->first(ctx, &out, true, &fi, NULL, NULL);
     expect(st == LOAD_OK, "the first frame of transparent.gif failed: %s", util_last_error());
-    expect(out.has_alpha, "a frame with a transparent index reports no alpha");
+    expect(image_has_alpha(&out), "a frame with a transparent index reports no alpha");
 
     /* Rows cycle through palette indices 0,1,2,3; index 0 is transparent. */
     for (int y = 0; y < out.h; ++y) {

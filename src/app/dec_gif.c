@@ -350,7 +350,8 @@ static bool gif_read_header(GifCtx* c, LoaderInfo* info)
         if (!gif_index_frames(c)) return false;
     }
 
-    if (!image_alloc(&c->canvas, c->w, c->h)) {
+    /* A zeroed canvas has alpha 0 in every pixel. */
+    if (!image_alloc(&c->canvas, c->w, c->h, ALPHA_YES)) {
         util_set_error("out of memory for the %dx%d canvas", c->w, c->h);
         return false;
     }
@@ -601,6 +602,7 @@ static void gif_apply_disposal(GifCtx* c, const GifFrame* f)
             unsigned char* p = c->canvas.bgra + ((size_t)y * (size_t)c->w + (size_t)x0) * 4;
             memset(p, 0, (size_t)(x1 - x0) * 4);
         }
+        image_set_alpha(&c->canvas, ALPHA_YES);   /* the cleared rect has alpha 0 */
     } else if (f->dispose == GIF_DISPOSE_RESTORE &&
                c->scratch_valid && c->scratch_x0 == x0 && c->scratch_y0 == y0 &&
                c->scratch_x1 == x1 && c->scratch_y1 == y1) {
@@ -609,9 +611,12 @@ static void gif_apply_disposal(GifCtx* c, const GifFrame* f)
                    c->scratch + ((size_t)(y - y0) * (size_t)(x1 - x0)) * 4,
                    (size_t)(x1 - x0) * 4);
         }
+        image_set_alpha(&c->canvas, ALPHA_UNKNOWN);
     }
     c->scratch_valid = false;
 }
+
+static bool gif_frame_is_whole_opaque(const GifCtx* c, const GifFrame* f);
 
 /* Draw the frame at the current position onto the canvas. */
 static LoadStatus gif_paint_here(GifCtx* c, const GifFrame* f,
@@ -645,6 +650,10 @@ static LoadStatus gif_paint_here(GifCtx* c, const GifFrame* f,
 
     if (!gif_decode_pixels(c, index, f, pal, f->palette_entries, min_bits))
         return c->cancelled ? LOAD_CANCELLED : LOAD_ERROR;
+
+    /* A frame that fills the whole canvas with opaque pixels settles it; a
+       transparent index or a partial frame leaves pixels of the earlier canvas. */
+    image_set_alpha(&c->canvas, gif_frame_is_whole_opaque(c, f) ? ALPHA_NO : ALPHA_UNKNOWN);
     return LOAD_OK;
 }
 
@@ -752,25 +761,16 @@ static void gif_rewind(GifCtx* c)
 {
     c->cursor = -1;
     c->scratch_valid = false;
-    if (image_is_valid(&c->canvas))
+    if (image_is_valid(&c->canvas)) {
         memset(c->canvas.bgra, 0, image_byte_count(&c->canvas));
-}
-
-static bool buffer_has_alpha(const unsigned char* bgra, size_t pixels)
-{
-    for (size_t i = 3; i < pixels * 4; i += 4)
-        if (bgra[i] < 255) return true;
-    return false;
+        image_set_alpha(&c->canvas, ALPHA_YES);   /* a cleared canvas is fully transparent */
+    }
 }
 
 /* The canvas becomes `out`, exactly. */
 static bool gif_deliver(GifCtx* c, Image* out)
 {
-    c->canvas.has_alpha = buffer_has_alpha(c->canvas.bgra, (size_t)c->w * (size_t)c->h);
-    if (!image_reuse(out, c->w, c->h)) return false;
-    memcpy(out->bgra, c->canvas.bgra, image_byte_count(&c->canvas));
-    out->has_alpha = c->canvas.has_alpha;
-    return true;
+    return image_copy(out, &c->canvas);
 }
 
 LoadStatus dec_gif_first(LoaderCtx* ctx_, Image* out, bool last_call, FrameInfo* info,

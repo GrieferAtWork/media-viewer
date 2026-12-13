@@ -141,7 +141,7 @@ static int stb_frame0(StbCtx* c, CancelCheckFn cancel, void* cancel_cookie)
 
     /* image_set() takes ownership of the buffer and records it as live. */
     pixels_to_bgra(px, (size_t)w * (size_t)h);
-    return image_set(&c->frame0, w, h, px);
+    return image_set(&c->frame0, w, h, px, ALPHA_UNKNOWN);
 }
 
 /* ---------------------------------------------------------------- PSD preview
@@ -278,7 +278,7 @@ static int psd_preview_image(StbCtx* c, Image* out,
     }
 
     free(planes);
-    image_set(out, w, h, bgra);
+    image_set(out, w, h, bgra, c->preview_planes >= 4 ? ALPHA_UNKNOWN : ALPHA_NO);
     return 1;
 }
 

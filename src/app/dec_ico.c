@@ -215,7 +215,8 @@ static LoadStatus ico_decode_png(const unsigned char* data, size_t len, Image* o
         return LOAD_ERROR;
     }
 
-    return image_set(out, (int)image.width, (int)image.height, px) ? LOAD_OK : LOAD_ERROR;
+    return image_set(out, (int)image.width, (int)image.height, px, ALPHA_UNKNOWN)
+           ? LOAD_OK : LOAD_ERROR;
 }
 
 /* A BMP entry: the BITMAPINFOHEADER has no 'BM' signature, so the image begins
@@ -277,6 +278,7 @@ static LoadStatus ico_decode_bmp(const IcoEntry* e, const unsigned char* data,
 
     const unsigned char* pal   = data + 40;
     const unsigned char* mask  = data + pixels_at + stride * (size_t)h;
+    bool any_alpha = false;
 
     for (int y = 0; y < h; ++y) {
         /* A bottom-up BMP stores its first row at the image's bottom. */
@@ -324,10 +326,11 @@ static LoadStatus ico_decode_bmp(const IcoEntry* e, const unsigned char* data,
             dst[x * 4 + 1] = (unsigned char)g;
             dst[x * 4 + 2] = (unsigned char)r;
             dst[x * 4 + 3] = (unsigned char)a;
+            if (a < 255) any_alpha = true;
         }
     }
 
-    return image_set(out, w, h, px) ? LOAD_OK : LOAD_ERROR;
+    return image_set(out, w, h, px, any_alpha ? ALPHA_YES : ALPHA_NO) ? LOAD_OK : LOAD_ERROR;
 }
 
 /* Decode record `e` from the bytes of that record: `blob` holds the record's

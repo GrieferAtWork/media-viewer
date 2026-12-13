@@ -48,7 +48,7 @@ void image_init(Image* im, Application* app)
     app_assert(app != NULL);
     im->w = im->h = 0;
     im->bgra = NULL;
-    im->has_alpha = false;
+    im->_alpha = ALPHA_UNKNOWN;
     (void)app;
 #ifndef WITHOUT_TESTS
     im->_app = app;
@@ -66,7 +66,7 @@ void image_clear(Image* im)
     }
     im->bgra = NULL;
     im->w = im->h = 0;
-    im->has_alpha = false;
+    im->_alpha = ALPHA_UNKNOWN;
 }
 
 /* Last call on this instance: the struct ends up filled with garbage. */
@@ -120,7 +120,7 @@ static bool any_alpha(const unsigned char* px, size_t count)
     return false;
 }
 
-bool image_set(Image* im, int w, int h, unsigned char* bgra)
+bool image_set(Image* im, int w, int h, unsigned char* bgra, alpha_state alpha)
 {
     app_assert(im != NULL);
 
@@ -135,12 +135,12 @@ bool image_set(Image* im, int w, int h, unsigned char* bgra)
     im->w = w;
     im->h = h;
     im->bgra = bgra;
-    im->has_alpha = any_alpha(bgra, (size_t)w * (size_t)h);
+    im->_alpha = alpha;
     image_account_hold(im, w, h);
     return true;
 }
 
-bool image_alloc(Image* im, int w, int h)
+bool image_alloc(Image* im, int w, int h, alpha_state alpha)
 {
     app_assert(im != NULL);
     if (w <= 0 || h <= 0) return false;
@@ -150,14 +150,17 @@ bool image_alloc(Image* im, int w, int h)
         util_set_error("out of memory for a %dx%d image", w, h);
         return false;
     }
-    return image_set(im, w, h, px);
+    return image_set(im, w, h, px, alpha);
 }
 
-bool image_reuse(Image* im, int w, int h)
+bool image_reuse(Image* im, int w, int h, alpha_state alpha)
 {
     app_assert(im != NULL);
-    if (image_is_valid(im) && im->w == w && im->h == h) return true;   /* same size: keep the buffer */
-    return image_alloc(im, w, h);
+    if (image_is_valid(im) && im->w == w && im->h == h) {   /* same size: keep the buffer */
+        im->_alpha = alpha;
+        return true;
+    }
+    return image_alloc(im, w, h, alpha);
 }
 
 bool image_copy(Image* dst, const Image* src)
@@ -167,10 +170,48 @@ bool image_copy(Image* dst, const Image* src)
         image_clear(dst);
         return false;
     }
-    if (!image_reuse(dst, src->w, src->h)) return false;
+    if (!image_reuse(dst, src->w, src->h, src->_alpha)) return false;
     memcpy(dst->bgra, src->bgra, image_byte_count(src));
-    dst->has_alpha = src->has_alpha;
     return true;
+}
+
+void image_take(Image* dst, Image* src)
+{
+    app_assert(dst != NULL);
+    app_assert(src != NULL);
+    app_assert(dst != src);
+
+    alpha_state alpha = src->_alpha;
+    image_clear(dst);
+    dst->w    = src->w;
+    dst->h    = src->h;
+    dst->bgra = src->bgra;
+    dst->_alpha = alpha;
+    src->bgra = NULL;
+    src->w   = src->h = 0;
+    src->_alpha = ALPHA_UNKNOWN;
+}
+
+void image_set_alpha(Image* im, alpha_state alpha)
+{
+    app_assert(im != NULL);
+    im->_alpha = alpha;
+}
+
+bool image_has_alpha(const Image* im)
+{
+    app_assert(im != NULL);
+    if (!image_is_valid(im)) return false;
+
+    if (im->_alpha == ALPHA_UNKNOWN) {
+        /* The scan caches its answer in the image: the caller only holds a
+           const view of an object that is itself not const. */
+        Image* mut  = (Image*)im;
+        alpha_state found = any_alpha(mut->bgra, (size_t)mut->w * (size_t)mut->h)
+                            ? ALPHA_YES : ALPHA_NO;
+        InterlockedCompareExchange((LONG*)&mut->_alpha, (LONG)found, (LONG)ALPHA_UNKNOWN);
+    }
+    return im->_alpha == ALPHA_YES;
 }
 
 #ifndef WITHOUT_TESTS

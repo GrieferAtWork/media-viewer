@@ -42,6 +42,8 @@ typedef struct PngCtx {
     int           fx, fy, fw, fh;  /* the rectangle of the frame at cursor */
     int           dispose, blend;  /* its fcTL dispose and blend ops */
     bool          interlaced;      /* the file is Adam7 interlaced */
+    bool          opaque_rows;     /* libpng pads the alpha byte: no alpha channel,
+                                    no tRNS */
     bool          streaming;
     bool          stream_open;     /* the read structure sits in the frame data */
 
@@ -176,6 +178,8 @@ static bool png_read_header(PngCtx* c, LoaderInfo* info)
     if (!has_alpha)
         png_set_add_alpha(c->png, 0xFF, PNG_FILLER_AFTER);
 
+    c->opaque_rows = !has_alpha;
+
     png_set_bgr(c->png);                 /* rows arrive in the buffer's BGRA order */
     c->interlaced = png_get_interlace_type(c->png, c->info) != PNG_INTERLACE_NONE;
     png_set_interlace_handling(c->png);
@@ -199,19 +203,14 @@ static Image* png_picture(PngCtx* c)
     return (c->frames == 1) ? &c->frame0 : &c->canvas;
 }
 
-static bool buffer_has_alpha(const unsigned char* bgra, size_t pixels)
-{
-    for (size_t i = 3; i < pixels * 4; i += 4)
-        if (bgra[i] < 255) return true;
-    return false;
-}
-
 static void png_clear_rect(PngCtx* c, int x, int y, int w, int h)
 {
-    unsigned char* picture = png_picture(c)->bgra;
+    Image* picture = png_picture(c);
+    unsigned char* px = picture->bgra;
     for (int row = y; row < y + h; ++row)
-        memset(picture + ((size_t)row * (size_t)c->w + (size_t)x) * 4,
+        memset(px + ((size_t)row * (size_t)c->w + (size_t)x) * 4,
                0, (size_t)w * 4);
+    if (w > 0 && h > 0) image_set_alpha(picture, ALPHA_YES);   /* cleared pixels have alpha 0 */
 }
 
 /* Save the canvas under the frame about to be painted: dispose "previous"
@@ -252,6 +251,7 @@ static void png_apply_disposal(PngCtx* c)
                    c->restore + (size_t)row * (size_t)c->fw * 4,
                    (size_t)c->fw * 4);
         c->restore_valid = false;
+        image_set_alpha(png_picture(c), ALPHA_UNKNOWN);   /* the saved canvas is whatever it was */
     }
 }
 
@@ -337,7 +337,14 @@ static int png_paint(PngCtx* c, int index)
 #endif
 
     Image* picture = png_picture(c);
-    if (!image_reuse(picture, c->w, c->h)) {
+
+    /* A frame covering the whole canvas with source blending replaces it: its
+       rows are the picture. A smaller one lands on top of what is there. */
+    bool whole = (fx == 0 && fy == 0 && fw == (png_uint_32)c->w &&
+                  fh == (png_uint_32)c->h && blend == PNG_BLEND_OP_SOURCE);
+
+    if (!image_reuse(picture, c->w, c->h,
+                     whole && c->opaque_rows ? ALPHA_NO : ALPHA_UNKNOWN)) {
         util_set_error("out of memory for the canvas");
         return 0;
     }
@@ -352,13 +359,12 @@ static int png_paint(PngCtx* c, int index)
     if (dispose == PNG_DISPOSE_OP_PREVIOUS &&
         !png_snapshot_rect(c, (int)fx, (int)fy, (int)fw, (int)fh)) return 0;
 
-    /* A frame covering the whole canvas lands straight in the picture. */
-    bool whole = (fx == 0 && fy == 0 && fw == (png_uint_32)c->w &&
-                  fh == (png_uint_32)c->h && blend == PNG_BLEND_OP_SOURCE);
+    /* A frame smaller than the canvas is read into the scratch image first. */
     Image* frame = picture;
 
     if (!whole) {
-        if (!image_reuse(&c->scratch, (int)fw, (int)fh)) {
+        if (!image_reuse(&c->scratch, (int)fw, (int)fh,
+                         c->opaque_rows ? ALPHA_NO : ALPHA_UNKNOWN)) {
             util_set_error("out of memory for frame %d", index - c->first_visible);
             return 0;
         }
@@ -406,20 +412,16 @@ static void png_rewind(PngCtx* c)
     c->stream_open   = false;
     c->restore_valid = false;
     Image* picture = png_picture(c);
-    if (image_is_valid(picture))
+    if (image_is_valid(picture)) {
         memset(picture->bgra, 0, image_byte_count(picture));
+        image_set_alpha(picture, ALPHA_YES);   /* a cleared canvas is fully transparent */
+    }
 }
 
 /* The picture at cursor becomes `out`, exactly. */
 static bool png_deliver(PngCtx* c, Image* out)
 {
-    Image* picture = png_picture(c);
-    picture->has_alpha = buffer_has_alpha(picture->bgra, (size_t)c->w * (size_t)c->h);
-
-    if (!image_reuse(out, c->w, c->h)) return false;
-    if (out != picture) memcpy(out->bgra, picture->bgra, image_byte_count(picture));
-    out->has_alpha = picture->has_alpha;
-    return true;
+    return image_copy(out, png_picture(c));
 }
 
 /* --------------------------------------------------------------- entry points */

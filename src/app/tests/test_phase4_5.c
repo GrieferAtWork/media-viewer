@@ -324,7 +324,7 @@ static void t4_18_first_keeps_frame_0_while_the_caller_streams(void)
 static void t4_19_handover_moves_or_copies_as_asked(void)
 {
     Image f0; image_init(&f0, test_app());
-    image_alloc(&f0, 3, 2);
+    image_alloc(&f0, 3, 2, ALPHA_UNKNOWN);
     for (int i = 0; i < 6; ++i) {
         f0.bgra[i * 4 + 0] = (unsigned char)(i + 1);
         f0.bgra[i * 4 + 1] = 200;
@@ -339,9 +339,10 @@ static void t4_19_handover_moves_or_copies_as_asked(void)
     expect(out.bgra == original, "the last call copied instead of moving the buffer");
     expect(f0.bgra == NULL, "the context kept the buffer it handed away");
     expect(out.w == 3 && out.h == 2, "the transferred image is %dx%d", out.w, out.h);
+    expect(!image_has_alpha(&out), "the handed-over opaque image reports alpha");
     image_clear(&out);
 
-    image_alloc(&f0, 3, 2);
+    image_alloc(&f0, 3, 2, ALPHA_UNKNOWN);
     for (int i = 0; i < 6; ++i) f0.bgra[i * 4] = (unsigned char)(i + 100);
     original = f0.bgra;
 
@@ -349,6 +350,7 @@ static void t4_19_handover_moves_or_copies_as_asked(void)
     expect(out.bgra != original, "a streaming caller was given the loader's buffer");
     expect(f0.bgra == original, "the context lost frame 0 it should keep for looping");
     expect(memcmp(out.bgra, original, 24) == 0, "the copied frame 0 differs from the stored one");
+    expect(image_has_alpha(&out), "the copied transparent image reports no alpha");
     /* A caller that caches every frame needs nothing from the context. */
     expect(loader_hand_over_frame(&out, &f0, false, false), "the non-streaming hand-over failed");
     expect(out.bgra == original, "a frame-caching caller got a copy instead of the buffer");
@@ -359,13 +361,15 @@ static void t4_19_handover_moves_or_copies_as_asked(void)
 
     /* image_reuse keeps the buffer when the size is unchanged. */
     Image frame; image_init(&frame, test_app());
-    expect(image_reuse(&frame, 4, 4), "image_reuse could not allocate 4x4");
+    expect(image_reuse(&frame, 4, 4, ALPHA_NO), "image_reuse could not allocate 4x4");
     unsigned char* p = frame.bgra;
-    expect(image_reuse(&frame, 4, 4) && frame.bgra == p,
+    expect(image_reuse(&frame, 4, 4, ALPHA_NO) && frame.bgra == p,
            "image_reuse reallocated a buffer of the same size");
-    expect(image_reuse(&frame, 5, 4) && frame.bgra != p,
+    expect(image_reuse(&frame, 5, 4, ALPHA_YES) && frame.bgra != p,
            "image_reuse kept a buffer of the wrong size");
     expect(frame.w == 5 && frame.h == 4, "image_reuse left the size at %dx%d", frame.w, frame.h);
+    /* The freshly allocated buffer is zeroed, so every alpha byte is 0. */
+    expect(image_has_alpha(&frame), "the alpha state passed to image_reuse was ignored");
 
     Image dup; image_init(&dup, test_app());
     expect(image_copy(&dup, &frame), "image_copy failed");
@@ -470,7 +474,7 @@ typedef struct SeqCtx {
 
 static bool seq_frame(SeqCtx* c, int index, Image* out)
 {
-    if (!image_reuse(out, c->w, c->h)) return false;
+    if (!image_reuse(out, c->w, c->h, ALPHA_NO)) return false;
     for (int y = 0; y < c->h; ++y) {
         for (int x = 0; x < c->w; ++x) {
             unsigned char* p = out->bgra + ((size_t)y * (size_t)c->w + (size_t)x) * 4;
@@ -521,7 +525,7 @@ static LoadStatus seq_load(LoaderCtx* ctx_, ThumbnailSinkFn sink, void* sink_coo
 
     if (sink) {
         Image thumb; image_init(&thumb, test_app());
-        if (image_alloc(&thumb, 2, 2)) {
+        if (image_alloc(&thumb, 2, 2, ALPHA_NO)) {
             for (int y = 0; y < 2; ++y) {
                 for (int x = 0; x < 2; ++x) {
                     unsigned char* p = thumb.bgra + ((size_t)y * 2 + (size_t)x) * 4;
@@ -595,7 +599,7 @@ static LoadStatus seq_raster(const LoaderCtx* ctx_, Image* out, const RasterRequ
     app_assert(req != NULL);
     if (req->dst_w <= 0 || req->dst_h <= 0) return LOAD_ERROR;
 
-    if (!image_reuse(out, req->dst_w, req->dst_h)) return LOAD_ERROR;
+    if (!image_reuse(out, req->dst_w, req->dst_h, ALPHA_NO)) return LOAD_ERROR;
 
     unsigned char zoom_value = (unsigned char)(req->zoom * 50.0);
     for (int y = 0; y < req->dst_h; ++y) {

@@ -322,7 +322,7 @@ static void t17_5_hotspot_is_not_read_as_depth(void)
     if (image_is_valid(&out)) {
         expect(out.w == 16 && out.h == 16, "the entry decodes to %dx%d; it is 16x16",
                out.w, out.h);
-        expect(out.has_alpha, "the AND mask of the entry left no transparency");
+        expect(image_has_alpha(&out), "the AND mask of the entry left no transparency");
         for (int y = 0; y < out.h && test_failure_count() <= 8; ++y)
             for (int x = 0; x < out.w; ++x) {
                 int r, g, b, a, er, eg, eb, ea;
@@ -814,7 +814,7 @@ static void t17_25_monochrome_cursor_entry(void)
     expect(st == LOAD_OK, "the 1-bit entry failed: %s", util_last_error());
     if (st == LOAD_OK) {
         expect(out.w == 32 && out.h == 32, "the 1-bit entry decodes to %dx%d", out.w, out.h);
-        expect(out.has_alpha, "the AND mask of the 1-bit entry left no transparency");
+        expect(image_has_alpha(&out), "the AND mask of the 1-bit entry left no transparency");
         for (int y = 0; y < out.h && test_failure_count() <= 8; ++y) {
             for (int x = 0; x < out.w; ++x) {
                 int r, g, b, a, er, eg, eb, ea;
