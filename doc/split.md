@@ -32,17 +32,19 @@ typedef struct PreloadCache {
 
 typedef struct MediaSplit {            /* members are private to split.c (_) */
     Window*    _owner_window; /* [1..1] [const] the window the panes are painted into */
-    ViewOrder* _order;        /* [1..1] [const] the order the unit is read from        */
-    Media*     _a;         /* [0..1] [owned] the media object of side A             */
-    Media*     _b;         /* [0..1] [owned] the media object of side B             */
-    Media*     _prev_a;    /* [0..1] [owned] side A of the unit this one replaced   */
-    Media*     _prev_b;    /* [0..1] [owned] likewise for side B                    */
+    ViewOrder* _order;        /* [1..1] [const] the order the unit is read from */
+    Media*     _a;         /* [0..1] [owned] the media object of side A */
+    Media*     _b;         /* [0..1] [owned] the media object of side B */
+    Media*     _prev_a;    /* [0..1] [owned] side A of the unit this one replaced */
+    Media*     _prev_b;    /* [0..1] [owned] likewise for side B */
     char*      _item;      /* [0..1] [owned] the entry on the pipeline, NULL before
-                            the first split_show                                    */
-    char*      _a_path;    /* [0..1] [owned] the file _a decodes                    */
-    char*      _b_path;    /* [0..1] [owned] the file _b decodes                    */
-    PreloadCache _cache_prev; /* the entries behind the cursor, decoded in advance  */
-    PreloadCache _cache_next; /* the entries ahead of it                            */
+                            the first split_show */
+    char*      _a_path;    /* [0..1] [owned] the file _a decodes */
+    char*      _b_path;    /* [0..1] [owned] the file _b decodes */
+    char*      _left_path; /* [0..1] [owned] the file the side A object the cursor
+                            left decodes; NULL before the first navigation */
+    PreloadCache _cache_prev; /* the entries behind the cursor, decoded in advance */
+    PreloadCache _cache_next; /* the entries ahead of it */
 } MediaSplit;
 ```
 
@@ -127,23 +129,30 @@ the display background and the status text there (`doc/rendering.md`).
 
 ## Preloading
 
-The entries around the cursor are decoded ahead of time, so a step left or right
+The entries around the cursor are decoded ahead of time (`split_cache.c`), so a step left or right
 lands on a media object that already exists. `_cache_next` slot `i` holds the entry
 `i + 1` steps ahead of the cursor, `_cache_prev` slot `i` the entry `i + 1` steps
-behind it. Slot 0 of the prev cache holds the media the cursor left as long as that
-file is still in the order; that object is what paints the media pane while side A
-decodes (`backdrop_a()`), so a prev cache of any size keeps the backdrop alive. A
-text item in that slot is never the media pane's backdrop: it has no media to show.
+behind it. The media object the cursor left takes the slot its own entry sits in:
+the nearest prev slot after a step right, the nearest next slot after a step left;
+that object is what paints the media pane while side A decodes (`backdrop_a()`),
+and it keeps decoding in its slot. A text item is never the media pane's backdrop:
+it has no media to show.
+
+`cache_sync()` realigns both caches with the cursor before anything else: every
+held object moves to the slot its entry now sits in, so sliding the cursor keeps
+the objects inside the window instead of destroying them.
 
 | | |
 |---|---|
 | which entry a slot wants | `vo_entry_at(order, dir, i)` (`doc/vieworder.md`): unresolved entries are stepped over, wrapping past an end happens only once the order is closed and `loop-vieworder` is on |
 | a file already owned by the unit | never put in a slot: `held_by_pipeline()` covers both sides and both backdrops |
+| an entry both windows reach (a wrapped order) | decoded once, in the cache that already holds it; the other slot stays empty |
 | an entry that left the window | its slot is emptied |
 | starting a decode | only when `preload-threads` is above 0 and fewer than that many cached loaders hold a worker, nearest slot first; a slot stays empty until a worker frees |
 | a worker claim | a still image hands its worker back when the decode ends; a cached video keeps one for as long as it is cached (its loader is its decoder and its pump); a cached animation keeps one while its frames are still being read |
 | what a cached item does | nothing on screen: it is created with `displayed` false, so it composites never, arms no overlay, posts no `WM_APP` and its harvested stages are not a change (`cache_poll()` in `split_poll()`). A text item keeps its document in `Media._text` until its pane is first placed (`doc/media.md`) |
-| navigation onto a cached entry | `cache_take()` removes the object from its slot, `media_set_displayed(m, true)` re-claims a worker for it, re-opens the text document it held and resets its view to the configured default zoom rule; both sides of the new unit are taken out of the slots before the leaving side goes into prev slot 0 |
+| navigation onto a cached entry | `cache_take()` removes the object from its slot, `media_set_displayed(m, true)` re-claims a worker for it, re-opens the text document it held and resets its view to the configured default zoom rule; both sides of the new unit are taken out of the slots before the leaving side takes its slot |
+| the leaving side fits no slot | it becomes `_prev_a` and its decode is abandoned |
 | the counts changing | `cache_reserve()` sizes both caches to `preload-prev-count` / `preload-next-count`; slots past the count are destroyed, a count of 0 allocates nothing |
 
 `split_preload_sync(split)` (the UI thread only) is called when navigation changes,

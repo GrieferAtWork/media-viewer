@@ -193,12 +193,12 @@ static void t16_34_rotation_back_repaints_the_whole_pane(Window* win)
 
 /* -------------------------------------------------------------- T16.35 */
 
-/* A picture that leaves the screen through the prev slot is not cancelled: its
-   decode runs to the end while it sits in the slot, and stepping back onto it
-   shows the whole media, never the thumbnail it had reached. */
+/* A picture that leaves the screen for the slot its entry sits in is not
+   cancelled: its decode runs to the end while it sits there, and stepping back
+   onto it shows the whole media, never the thumbnail it had reached. */
 static void t16_35_cached_picture_keeps_decoding(Window* win)
 {
-    counts(1, 0, 2);
+    counts(1, 1, 2);
     char* away = still("p16_away.png", 351);
     char* big  = fixture_path("exif_preview.jpg");   /* 1200x900, 32x32 preview */
     const char* order[2] = { away, big };
@@ -208,7 +208,7 @@ static void t16_35_cached_picture_keeps_decoding(Window* win)
 
     render_go_prev(rd(win));
     expect(test_render_wait_idle(rd(win), 4000), "the neighbour never came up");
-    expect(test_split_cached_side(un(win), -1) == held, "the leaving picture is not in the prev slot");
+    expect(test_split_cached_side(un(win), 1) == held, "the leaving picture is not in its slot");
 
     expect(test_media_wait_loaded(held, 8000), "the decode of the cached picture never ended");
     expect(loader_status(media_loader(held)) == LOADER_LOADED,
@@ -227,11 +227,11 @@ static void t16_35_cached_picture_keeps_decoding(Window* win)
 
 /* -------------------------------------------------------------- T16.36 */
 
-/* A video that goes into the prev slot keeps its decoder: after the round trip
-   it still produces frames and audio. */
+/* A video that goes into a slot keeps its decoder: after the round trip it still
+   produces frames and audio. */
 static void t16_36_cached_video_survives_a_round_trip(Window* win)
 {
-    counts(1, 0, 2);
+    counts(1, 1, 2);
     char* away  = still("p16_away.png", 361);
     char* video = fixture_path("video_av.mkv");
     const char* order[2] = { away, video };
@@ -248,8 +248,8 @@ static void t16_36_cached_video_survives_a_round_trip(Window* win)
 
     render_go_prev(rd(win));
     expect(test_render_wait_idle(rd(win), 4000), "the neighbour never came up");
-    Media* held = test_split_cached_side(un(win), -1);
-    expect(held != NULL, "the leaving video is not in the prev slot");
+    Media* held = test_split_cached_side(un(win), 1);
+    expect(held != NULL, "the leaving video is not in its slot");
     expect(loader_status(media_loader(held)) != LOADER_FAILED,
            "the step away stopped the video: %s", media_error_text(held));
 
@@ -451,6 +451,94 @@ static void t16_40_cached_item_starts_clean(Window* win)
     free(a); free(b);
 }
 
+/* -------------------------------------------------------------- T16.42 */
+
+/* Sliding the cursor forward keeps the objects inside the prev window: the entry
+   the cache held two slots behind the new cursor is the object it already had,
+   not a decode started again. */
+static void t16_42_forward_shift_keeps_the_deeper_slot(Window* win)
+{
+    counts(2, 0, 4);
+    char* a = still("p16_42_a.png", 642);
+    char* b = still("p16_42_b.png", 643);
+    char* c = still("p16_42_c.png", 644);
+    const char* order[3] = { a, b, c };
+
+    expect(show_order(win, order, 3, a), "the first unit never came up");
+    Media* first = split_side_a(un(win));
+
+    expect(render_step(rd(win), +1) != NULL, "the first step went nowhere");
+    expect(settle_unit(win, 2000), "the first neighbour never came up");
+    expect(render_step(rd(win), +1) != NULL, "the second step went nowhere");
+    expect(settle_unit(win, 2000), "the second neighbour never came up");
+
+    expect(test_split_cached_side(un(win), -2) == first,
+           "the entry two slots behind the cursor was decoded again");
+
+    expect(render_step(rd(win), -1) != NULL, "the cursor did not come back to the middle entry");
+    expect(settle_unit(win, 2000), "the middle entry did not come back up");
+    expect(render_step(rd(win), -1) != NULL, "the cursor did not come back to the first entry");
+    expect(settle_unit(win, 2000), "the first entry did not come back up");
+    expect(split_side_a(un(win)) == first, "stepping back to it built a new object");
+
+    free(a); free(b); free(c);
+}
+
+/* -------------------------------------------------------------- T16.43 */
+
+/* Sliding the cursor back keeps the entries behind it cached: the second step
+    left lands on the object the cache already held, with no decode started for
+    it on the way. */
+static void t16_43_backward_shift_keeps_the_behind_window(Window* win)
+{
+    counts(2, 2, 4);
+    char* a = still("p16_43_a.png", 651);
+    char* b = still("p16_43_b.png", 652);
+    char* c = still("p16_43_c.png", 653);
+    char* d = still("p16_43_d.png", 654);
+    char* e = still("p16_43_e.png", 655);
+    const char* order[5] = { a, b, c, d, e };
+
+    expect(show_order(win, order, 5, c), "the first unit never came up");
+    Media* behind = test_split_cached_side(un(win), -2);
+    expect(behind != NULL, "the entry two slots behind the cursor is not cached");
+
+    expect(render_step(rd(win), -1) != NULL, "the first step went nowhere");
+    expect(settle_unit(win, 2000), "the first neighbour never came up");
+    expect(render_step(rd(win), -1) != NULL, "the second step went nowhere");
+    expect(settle_unit(win, 2000), "the second neighbour never came up");
+    expect(split_side_a(un(win)) == behind, "stepping onto it decoded it again");
+
+    free(a); free(b); free(c); free(d); free(e);
+}
+
+/* -------------------------------------------------------------- T16.44 */
+
+/* The same shift the other way: with two entries ahead of the cursor cached, two
+   steps forward land on objects the cache already held. */
+static void t16_44_forward_shift_keeps_the_ahead_window(Window* win)
+{
+    counts(0, 2, 4);
+    char* a = still("p16_44_a.png", 661);
+    char* b = still("p16_44_b.png", 662);
+    char* c = still("p16_44_c.png", 663);
+    char* d = still("p16_44_d.png", 664);
+    char* e = still("p16_44_e.png", 665);
+    const char* order[5] = { a, b, c, d, e };
+
+    expect(show_order(win, order, 5, b), "the first unit never came up");
+    Media* ahead = test_split_cached_side(un(win), 2);
+    expect(ahead != NULL, "the entry two slots ahead of the cursor is not cached");
+
+    expect(render_step(rd(win), +1) != NULL, "the first step went nowhere");
+    expect(settle_unit(win, 2000), "the first neighbour never came up");
+    expect(render_step(rd(win), +1) != NULL, "the second step went nowhere");
+    expect(settle_unit(win, 2000), "the second neighbour never came up");
+    expect(split_side_a(un(win)) == ahead, "stepping onto it decoded it again");
+
+    free(a); free(b); free(c); free(d); free(e);
+}
+
 /* ---------------------------------------------------------------- the table */
 
 const Test phase16_cache_tests[] = {
@@ -464,5 +552,8 @@ const Test phase16_cache_tests[] = {
     INTEGRATION_TEST("T16.38", "the description side loads every way",                 t16_38_description_side_loads_every_way),
     INTEGRATION_TEST("T16.39", "a cached description does not fill the media pane",    t16_39_text_behind_the_cursor_stays_in_its_pane),
     INTEGRATION_TEST("T16.40", "a cached item comes back at its default zoom",         t16_40_cached_item_starts_clean),
+    INTEGRATION_TEST("T16.42", "a forward shift keeps the deeper prev slot",           t16_42_forward_shift_keeps_the_deeper_slot),
+    INTEGRATION_TEST("T16.43", "a backward shift keeps the entries behind the cursor", t16_43_backward_shift_keeps_the_behind_window),
+    INTEGRATION_TEST("T16.44", "a forward shift keeps the entries ahead of it",        t16_44_forward_shift_keeps_the_ahead_window),
     TEST_TABLE_END
 };

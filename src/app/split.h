@@ -40,12 +40,15 @@ typedef struct MediaSplit {
     Media*     _b;              /* [0..1] [owned] the media object of side B */
     Media*     _prev_a;       /* [0..1] [owned] side A of the unit this one replaced,
                               still painting the media pane until _a has something
-                              to show; unused while the prev cache has slots */
+                              to show; used only when no cache slot holds it */
     Media*     _prev_b;       /* [0..1] [owned] likewise for the pane of side B */
     char*      _item;         /* [0..1] [owned] the view-order entry the pipeline shows,
                               NULL until split_show puts one on it */
     char*      _a_path;       /* [0..1] [owned] the file _a decodes */
     char*      _b_path;       /* [0..1] [owned] the file _b decodes */
+    char*      _left_path;    /* [0..1] [owned] the file the side A object the
+                              cursor left decodes; NULL until a navigation leaves
+                              one behind */
     PreloadCache _cache_prev; /* the entries behind the cursor, decoded in advance */
     PreloadCache _cache_next; /* the entries ahead of it */
 } MediaSplit;
