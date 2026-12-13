@@ -1038,7 +1038,7 @@ __declspec(noreturn) void _app_assert(const char* expr, const char* file, int li
 {
     TestContext* ctx = test_try_getcontext();
     const char* last_test = ctx ? ctx->current_id : NULL;
-    if (!last_test && stubs_active()) last_test = "before first test / after last test";
+    if (!last_test && stubs_active()) last_test = "before first test / after last test / in other thread";
     _test_subsystem_output_lock(); /* Prevent other test reports. */
     if (ctx)
         test_context_flush(ctx); /* Print any partial output of failing test */
@@ -1080,13 +1080,13 @@ static void gle_output_int(int v)
 
 void _gle_emit_warning(const char* expr, const char* file, int line, const char* func)
 {
-    const TestContext* ctx = test_try_getcontext();
     DWORD err = GetLastError();
     if (err == 0)
         return; /* Deal with functions that return error-values but don't set errors. */
     if (!stubs_active() && !IsDebuggerPresent())
         return;
     gle_output_string("[warn:");
+    const TestContext* ctx = test_try_getcontext();
     if (ctx) {
         gle_output_string(ctx->current_id);
         gle_output_string(":");
