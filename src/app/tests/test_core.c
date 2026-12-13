@@ -902,7 +902,8 @@ int test_run_all(const int* phases, int phase_count,
     app_assert(times >= 1);
     app_assert(threads >= 1);
 
-    printf("self-test suite: %d test(s)\n", test_total());
+    printf("self-test suite: %d test(s). Running %d times on %d thread(s)\n",
+           test_total(), times, threads);
     fflush(stdout);
 
     for (int run = 1; run <= times; ++run) {
