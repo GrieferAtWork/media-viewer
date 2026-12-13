@@ -384,6 +384,10 @@ static void t7_61_close_app(void)
 static void t7_62_binding_round_trip(void)
 {
     Config* cfg = app_config(test_app());
+    char* path = test_private_path("t7-62.ini");
+    config_set_path(cfg, path);
+    free(path);
+
     config_set(cfg, "bind-next", "right, mouse_forward_on_media, shift+n, media_next");
     expect(test_config_binding_count(cfg, CMD_NEXT) == 4,
            "bind-next carries %d triggers", test_config_binding_count(cfg, CMD_NEXT));
