@@ -126,6 +126,8 @@ A general-purpose image/video/text viewer application for Windows.
 - `/build.bat`: Build `/out/media-viewer-d.exe` (`--release` for `media-viewer-r.exe`)
 - `/test.bat`: Run the entire "self-test suite" on `/out/media-viewer-d.exe` (`--release` for `media-viewer-r.exe`)
 
+All files are formatted UTF-8/no-BOM/LF (auto-fixed by a pre-commit hook).
+
 ## Agent Directives
 
 - You are an expert at writing native Windows C applications, but you always validate your knowledge against MSDN before applying it.
@@ -140,7 +142,7 @@ A general-purpose image/video/text viewer application for Windows.
 	- Never mention changes or past behavior in documentation or source code.
 - Run tests with `test.bat` first, `test.bat --release` second.
 - Don't directly run `media-viewer-X.exe -selftest` from the CLI. It is a `/SUBSYSTEM:WINDOWS` program, so powershell/cmd will not wait for it to exit before returning control. Instead, use `test.bat` or run it as `start /wait ...`. In pwsh, use `Start-Process ... -Wait`.
-	- NEVER filter output. Unless you pass `--verbose`, `--phase` or `--only`, only message from failing tests are included, alongside a summary. If you need to filter, ALWAYS output to a file so non-reproducible errors cann be reviewed.
+	- NEVER filter output. Unless you pass `--verbose`, `--phase` or `--only`, only message from failing tests are included, alongside a summary. If you need to filter, ALWAYS output to a file so non-reproducible errors can be reviewed.
 	- ONLY run tests (`--only TX.Y`) / phases (`--phase N`) you're actually interested in. The entire test-suite should only be run during verification before commit.
 - If something doesn't work, add debug logs (remove once no longer needed), check which API(s) return errors, read their documentation, and go from there.
 	- Always translate `GetLastError()` with `win_error_text()`
@@ -153,6 +155,7 @@ A general-purpose image/video/text viewer application for Windows.
 	- No time-of-check-to-time-of-use bugs (don't `if (exists(file)) open(file)`; just `open(file)` and handle an error)
 	- Use OS APIs whenever possible. Only write your own functions as a last resort, or when doing so is objectively the best option.
 	- Do not increase complexity for the sake of tests; include functionality **iff** the app needs (or will need) it. (Only exception: a feature is required for tests not being flaky).
+	- Do not add excessive complexity to work around bugs when the issue is the original design. If redesigning could maintain or even lower complexity, then do so.
 - If you encounter a flaky test, document in `/doc/selftest.md` and move on
 - Above ALL ELSE: source code and underlying data design MUST be readable, maintainable, and easy to understand.
 - Describe components as objects. Only use globals for things that are singletons if the app opened 2 windows instead of 1.
