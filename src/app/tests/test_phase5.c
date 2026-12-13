@@ -787,9 +787,15 @@ static void t5_10_no_stage_from_abandoned_pipeline(Window* win)
    exactly 200x200 - the preview shown one pixel per media pixel. */
 static void t5_19_preview_at_media_size(Window* win)
 {
+    Config* cfg = app_config(test_app());
     char* path = fixture_path("exif_preview_4x.jpg");
     Frame* scene = empty_scene(win, 800, 600);
     int w = 0, h = 0, rx0, ry0, rx1, ry1;
+
+    /* The held decode sits long enough for the overlay mark to pass; this test
+       is about the preview, not the loading text. */
+    expect(test_config_set_int(cfg, "loading-overlay-ms", 100000),
+           "the overlay delay cannot be raised");
 
     test_loader_hold_upcoming(true);
     render_show(window_render(win), path);
