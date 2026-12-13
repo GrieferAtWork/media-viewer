@@ -611,6 +611,7 @@ static DWORD WINAPI view_order_thread(void* arg)
        growing order instead of a finished one. */
     vo_rebuild_start(order);
 
+    bool has_order = false;
     if (job->source_count > 0) {
         /* A list stands in for the shell's view: the same filter applies. */
         for (int i = 0; i < job->source_count; ++i) {
@@ -620,12 +621,19 @@ static DWORD WINAPI view_order_thread(void* arg)
             if (_stricmp(path, launched) == 0 || vo_name_matches(window_config(order->_owner_window), path_basename(path)))
                 vo_append(order, path);
         }
+        has_order = true;
     } else if (!stubs_active() && window_handle(order->_owner_window) &&
+               true && // TODO: Is the "view order from explorer" config enabled?
                CoInitializeEx(NULL, COINIT_APARTMENTTHREADED) == S_OK) {
-        vo_explorer_order(window_config(order->_owner_window), launched, job->foreground_window,
-                          vo_sink_append, order, vo_walk_stopped, order,
-                          vo_sink_origin, order);
+        has_order = vo_explorer_order(window_config(order->_owner_window),
+                                      launched, job->foreground_window,
+                                      vo_sink_append, order, vo_walk_stopped, order,
+                                      vo_sink_origin, order);
         CoUninitialize();
+    }
+
+    if (!has_order) {
+        // TODO: phase 18 fallback order loading
     }
 
     /* The file the viewer was opened with belongs to the order whatever its
