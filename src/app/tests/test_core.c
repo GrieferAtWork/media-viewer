@@ -607,6 +607,7 @@ static bool test_attempt(const Test *test, long long *elapsed_out)
     /* No test touches the position database unless it asks for it. */
     config_set(cfg, "remember-video-position", "false");
     config_set(cfg, "remember-text-position",  "false");
+    config_set(cfg, "preserve-access-time", "false");
 
     int failures_before = ctx->failure_count;
     gle_warnif(!QueryPerformanceCounter(&ctx->test_start));

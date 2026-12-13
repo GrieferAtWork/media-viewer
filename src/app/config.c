@@ -375,6 +375,14 @@ bool config_window_placement_known(Config* cfg)   // [lock]
     return known;
 }
 
+bool config_preserve_access_time(Config* cfg)   // [lock]
+{
+    config_rlock(cfg);
+    bool on = cfg->preserve_access_time;
+    config_runlock(cfg);
+    return on;
+}
+
 /* ------------------------------------------------------------ staging */
 
 bool config_snapshot(Config* cfg, Config* out)   // [lock]

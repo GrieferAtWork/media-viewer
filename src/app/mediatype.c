@@ -5,7 +5,11 @@
 #include <string.h>
 
 #include "mediatype.h"
+#include "config.h"
 #include "util.h"
+#ifndef WITHOUT_TESTS
+#include "test_context.h"   /* test_app(): the app the suite runs on */
+#endif // !WITHOUT_TESTS
 
 /* --------------------------------------------------------------------------
    Rules run from the most specific magic to the most general. The sniff is pure:
@@ -511,13 +515,13 @@ bool mediatype_detect(const char* path, const unsigned char* head, size_t head_l
 
 /* Read the head from the file and detect. The open handle stays in the probe
    for the decoder that reads the same file. false on a read error (util_last_error()). */
-bool mediatype_probe_file(const char* path, MediaProbe* out)
+bool mediatype_probe_file(Config* cfg, const char* path, MediaProbe* out)
 {
     app_assert(path != NULL);
     app_assert(out != NULL);
     memset(out, 0, sizeof(*out));
 
-    FILE* f = file_open_read(path);
+    FILE* f = file_open_read(cfg, path);
     if (!f) {
         /* The read failure goes into the probe's own detail. */
         out->path        = heap_strdup(path);
@@ -559,6 +563,11 @@ const char* mediatype_error_text(const MediaProbe* p)
 }
 
 #ifndef WITHOUT_TESTS
+bool test_mediatype_probe_file(const char* path, MediaProbe* out)
+{
+    return mediatype_probe_file(app_config(test_app()), path, out);
+}
+
 int test_mediatype_supported_extension_count(void)
 {
     return (int)countof(g_ext_table);

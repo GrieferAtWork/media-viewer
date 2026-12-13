@@ -88,7 +88,7 @@ static LoadStatus handler_open_path(const char* path, const Loader* l, bool stre
     memset(info, 0, sizeof(*info));
     *ctx = NULL;
 
-    if (!l || !mediatype_probe_file(path, &probe)) {
+    if (!l || !test_mediatype_probe_file(path, &probe)) {
         const char* why = mediatype_error_text(&probe);
         if (!reference_absent())
             expect(false, "the probe of %s failed: %s", path, why);
@@ -165,7 +165,7 @@ static void t17_1_cur_probe(void)
     char* path = fixture_path("cursor_arrow.cur");
     MediaProbe p;
 
-    expect(mediatype_probe_file(path, &p), "the probe of cursor_arrow.cur failed: %s",
+    expect(test_mediatype_probe_file(path, &p), "the probe of cursor_arrow.cur failed: %s",
            mediatype_error_text(&p));
     expect(p.format == FMT_CUR, "cursor_arrow.cur probed as %s", mediatype_format_name(p.format));
     expect(p.kind == KIND_IMAGE, "a cursor is kind %s", mediatype_kind_name(p.kind));
@@ -177,7 +177,7 @@ static void t17_1_cur_probe(void)
 
     /* The header decides even when the name says .ico. */
     char* as_ico = fixture_path("cursor.ico");
-    mediatype_probe_file(as_ico, &p);
+    test_mediatype_probe_file(as_ico, &p);
     expect(p.format == FMT_CUR && p.kind == KIND_IMAGE && p.from_header,
            "a cursor header named 'cursor.ico' probed as %s", mediatype_format_name(p.format));
     mediatype_probe_free(&p);
@@ -200,7 +200,7 @@ static void t17_2_ani_probe(void)
     char* path = fixture_path("ani_spin.ani");
     MediaProbe p;
 
-    expect(mediatype_probe_file(path, &p), "the probe of ani_spin.ani failed: %s",
+    expect(test_mediatype_probe_file(path, &p), "the probe of ani_spin.ani failed: %s",
            mediatype_error_text(&p));
     expect(p.format == FMT_ANI, "ani_spin.ani probed as %s", mediatype_format_name(p.format));
     expect(p.kind == KIND_IMAGE, "an animated cursor is kind %s", mediatype_kind_name(p.kind));
@@ -745,7 +745,7 @@ static void t17_23_step_tables_are_heap_allocated(void)
     /* A head cut before the ACON signature: the extension decides, the probe says so. */
     char* path = fixture_path("ani_cut_head.ani");
     MediaProbe p;
-    expect(mediatype_probe_file(path, &p), "the probe of ani_cut_head.ani failed: %s",
+    expect(test_mediatype_probe_file(path, &p), "the probe of ani_cut_head.ani failed: %s",
            mediatype_error_text(&p));
     expect(!p.header.conclusive, "an 8-byte head was called conclusive: %s", p.header.rule);
     expect(p.format == FMT_ANI, "a cut .ani head probes as %s", mediatype_format_name(p.format));

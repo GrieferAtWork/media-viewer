@@ -36,7 +36,7 @@ static LoadStatus open_fixture(const char* fixture, bool streaming,
     app_assert(ctx != NULL);
     app_assert(info != NULL);
 
-    if (!mediatype_probe_file(path, &probe)) {
+    if (!test_mediatype_probe_file(path, &probe)) {
         expect(false, "the probe of %s failed: %s", fixture, mediatype_error_text(&probe));
         free(path);
         return LOAD_ERROR;

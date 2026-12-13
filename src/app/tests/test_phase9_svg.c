@@ -48,7 +48,7 @@ static LoadStatus svg_open(const char* fixture, LoaderCtx** ctx, LoaderInfo* inf
     memset(info, 0, sizeof(*info));
     *ctx = NULL;
 
-    if (!mediatype_probe_file(path, &probe)) {
+    if (!test_mediatype_probe_file(path, &probe)) {
         expect(false, "the probe of %s failed: %s", fixture, mediatype_error_text(&probe));
         free(path);
         return LOAD_ERROR;

@@ -109,6 +109,7 @@ An enum whose first value is `none` also accepts `false/0/no/off` for `none` and
 | `split-separator-limit` | 0.1 | 0.0..0.5 | clamp |
 | `split-separator-auto-limit` | 0.2 | 0.0..0.5 | clamp |
 | `watch-changes` | true | bool | reject |
+| `preserve-access-time` | true | bool | reject |
 | `remember-position` | true | bool | reject |
 | `window-title` | `basename` | basename, full-path, fixed | reject |
 | `remember-video-position` | true | bool | reject |
@@ -166,7 +167,12 @@ jump past either end of the run stops at that end);
 to a seed file and registers the process with `RegisterApplicationRestart` —
 `doc/vieworder.md`); `shell-thumbnail-cache` in `thumbcache.c` (a loader thread
 asks the shell's thumbnail cache for a stored picture of the file before decoding
-it; the lookup is skipped in self-test mode — `doc/thumbcache.md`).
+it; the lookup is skipped in self-test mode — `doc/thumbcache.md`);
+`preserve-access-time` in `util.c`: the handle `file_open_read` gives a media file
+is marked with the all-set last-access sentinel immediately after the open, so
+reads through it (the header sniff and the decode that follows) leave the file's
+last-access time untouched. FFmpeg opens video files on its own, so a video's
+last-access time is not held.
 
 ## Wildcard lists
 

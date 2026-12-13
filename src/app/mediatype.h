@@ -85,8 +85,11 @@ const char* mediatype_kind_name(MediaKind kind);
 bool  mediatype_detect(const char* path, const unsigned char* head, size_t head_len,
                        MediaProbe* out);
 
-/* Read the head from disk and detect. false on a read error (util_last_error()). */
-bool  mediatype_probe_file(const char* path, MediaProbe* out);
+/* Read the head from disk and detect. false on a read error (util_last_error()).
+   `cfg` (config.h) decides whether the opened handle keeps the file's
+   last-access time from being refreshed. */
+struct Config;
+bool  mediatype_probe_file(struct Config* cfg, const char* path, MediaProbe* out);
 void  mediatype_probe_free(MediaProbe* p);
 
 /* Text for the error view; never NULL for a probe built by mediatype_detect. */
@@ -94,6 +97,9 @@ const char* mediatype_error_text(const MediaProbe* p);
 
 
 #ifndef WITHOUT_TESTS
+/* The probe with the running self-test's config. */
+bool  test_mediatype_probe_file(const char* path, MediaProbe* out);
+
 /* The supported extensions, in table order: index 0..count-1, NULL beyond. */
 int         test_mediatype_supported_extension_count(void);
 const char* test_mediatype_supported_extension(int index);

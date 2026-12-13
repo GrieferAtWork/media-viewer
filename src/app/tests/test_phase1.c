@@ -138,6 +138,7 @@ static const struct { const char* key; const char* def; } g_documented[] = {
     {"shell-thumbnail-cache", "true"},
     {"loader-thread-worker-timeout-ms", "30000"},
     {"reopen-after-restart",  "true"},
+    {"preserve-access-time",  "true"},
     {"touchpad-enabled",      "true"},
     {"touchpad-scale-x",      "1500"},
     {"touchpad-scale-y",      "1500"},

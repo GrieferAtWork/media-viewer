@@ -1,6 +1,7 @@
 #include "definc.h"
 
 #include "util.h"
+#include "config.h"
 #include "stubs.h"
 
 #include <stdio.h>
@@ -9,6 +10,8 @@
 #include <string.h>
 #include <ctype.h>
 #include <errno.h>
+#include <fcntl.h>
+#include <io.h>
 
 #include <windows.h>
 
@@ -455,8 +458,12 @@ char* heap_read_file_dbg(const char* path, size_t* out_len LEAK_DBG__PARAMS)
 }
 
 /* Opens a file for reading from a UTF-8 path. NULL on failure; the message is in
-   the calling thread's last-error slot. */
-FILE* file_open_read(const char* path)
+   the calling thread's last-error slot. The open shares read, write and delete:
+   a media file may be replaced or moved while a decoder holds it. With
+   `preserve-access-time` on, the handle is given the all-set sentinel right after
+   the open, so reads through it leave the file's last-access time alone; that
+   needs the write-attributes access right, so the open asks for it. */
+FILE* file_open_read(Config* cfg, const char* path)
 {
     if (!path) {
         util_set_error("no file path given");
@@ -464,10 +471,38 @@ FILE* file_open_read(const char* path)
     }
 
     wchar_t* wide = wide_from_utf8(path);
-    FILE* file = wide ? _wfopen(wide, L"rb") : NULL;
+    HANDLE h = wide ? CreateFileW(wide, GENERIC_READ | FILE_WRITE_ATTRIBUTES,
+                                  FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                  NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL)
+                    : INVALID_HANDLE_VALUE;
     free(wide);
 
-    if (!file) util_set_error("could not read \"%s\": %s", path_basename(path), strerror(errno));
+    if (h == INVALID_HANDLE_VALUE) {
+        char* why = win_error_text(GetLastError());
+        util_set_error("could not read \"%s\": %s", path_basename(path), why);
+        free(why);
+        return NULL;
+    }
+
+    if (cfg && config_preserve_access_time(cfg)) {
+        FILETIME keep = {0xFFFFFFFF, 0xFFFFFFFF};
+        gle_warnif(!SetFileTime(h, NULL, &keep, NULL));
+    }
+
+    int fd = _open_osfhandle((intptr_t)h, _O_RDONLY);
+    if (fd < 0) {
+        gle_warnif(!CloseHandle(h));
+        util_set_error("could not read \"%s\": the handle could not be reached",
+                       path_basename(path));
+        return NULL;
+    }
+
+    FILE* file = _fdopen(fd, "rb");
+    if (!file) {
+        gle_warnif(_close(fd) != 0);   /* the handle is released by the fd */
+        util_set_error("could not read \"%s\": %s", path_basename(path), strerror(errno));
+        return NULL;
+    }
     return file;
 }
 char* heap_read_file_head_dbg(const char* path, size_t max_bytes,

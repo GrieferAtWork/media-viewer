@@ -3,6 +3,9 @@
 
 #include "definc.h"
 
+#include "config.h"    /* Config*: file_open_read's last-access guard is a config
+                          decision */
+
 #include <windows.h>
 #include <stddef.h>
 #include <stdbool.h>
@@ -95,8 +98,9 @@ char** command_line_split(const wchar_t* cmdline, int* out_argc);
 void   command_line_split_free(char** args, int argc);
 
 /* Opens a file for reading from a UTF-8 path. NULL on failure; the message is in
-   the calling thread's last-error slot. */
-FILE* file_open_read(const char* path);
+   the calling thread's last-error slot. `cfg` decides whether the handle keeps
+   the file's last-access time from being refreshed. */
+FILE* file_open_read(Config* cfg, const char* path);
 
 /* --------------------------------------------------------------------------
    Errors. Each error is a heap string in a slot the caller owns.

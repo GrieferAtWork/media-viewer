@@ -39,7 +39,7 @@ static LoadStatus gif_open(const char* fixture, bool streaming,
     memset(info, 0, sizeof(*info));
     *ctx = NULL;
 
-    if (!l || !mediatype_probe_file(path, &probe)) {
+    if (!l || !test_mediatype_probe_file(path, &probe)) {
         expect(false, "the probe of %s failed: %s", fixture, mediatype_error_text(&probe));
         free(path);
         return LOAD_ERROR;

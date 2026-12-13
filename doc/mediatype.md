@@ -88,11 +88,15 @@ format so the error view can show it; the decode error comes from the loader.
 
 ```c
 MediaProbe p;                                 /* zero-initialised */
-mediatype_probe_file("holiday.png", &p);      /* one open, up to 64 bytes read */
+mediatype_probe_file(cfg, "holiday.png", &p); /* one open, up to 64 bytes read */
 p.format;  p.kind;  p.from_header;  p.detail;  p.extension;
 p.stream;  p.head;  p.head_len;               /* the handle the decoder adopts */
 mediatype_probe_free(&p);
 ```
+
+`cfg` decides whether the open carries the last-access guard (`doc/config.md`,
+`preserve-access-time`). Self-tests use `test_mediatype_probe_file(path, &p)`,
+which passes the running test's config.
 
 `path`, `detail` and `extension` are heap-allocated; there are no fixed buffers.
 The handle stays in `stream` and is adopted by `source_open` (`doc/decoders.md`),

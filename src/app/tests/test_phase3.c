@@ -786,7 +786,7 @@ static void t3_8_real_files_from_disk(void)
     for (size_t i = 0; i < countof(cases); ++i) {
         char* path = fixture_path(cases[i].name);
         MediaProbe p;
-        bool ok = mediatype_probe_file(path, &p);
+        bool ok = test_mediatype_probe_file(path, &p);
         expect(ok, "could not probe %s: %s", cases[i].name, util_last_error());
         if (ok) {
             expect(p.format == cases[i].want && p.kind == cases[i].kind,
@@ -901,7 +901,7 @@ static void t3_10_unreadable_file(void)
 
     MediaProbe p = {0};
     char* missing = heap_join_path(selftest_media_dir(), "does_not_exist.png");
-    bool ok = mediatype_probe_file(missing, &p);
+    bool ok = test_mediatype_probe_file(missing, &p);
     expect(!ok, "probing a non-existent file reported success");
     expect(util_last_error()[0] != '\0', "the read failure carries no message");
     /* The reason is copied into the probe itself, so the item that failed can
@@ -922,7 +922,7 @@ static void t3_10_unreadable_file(void)
 
     /* An empty file is detected by extension and reported as empty. */
     char* empty = fixture_path("empty.png");
-    ok = mediatype_probe_file(empty, &p);
+    ok = test_mediatype_probe_file(empty, &p);
     expect(ok, "an existing empty file could not be probed: %s", util_last_error());
     expect(p.format == FMT_PNG && p.kind == KIND_IMAGE,
            "'empty.png' probed as %s", mediatype_format_name(p.format));
@@ -1021,7 +1021,7 @@ static void t3_12_non_ascii_file_name(void)
     free(seed_path);
 
     MediaProbe p = {0};
-    expect(mediatype_probe_file(path, &p),
+    expect(test_mediatype_probe_file(path, &p),
            "the unicode-named PNG could not be probed: %s", util_last_error());
     expect(p.format == FMT_PNG && p.kind == KIND_IMAGE,
            "the unicode-named PNG probed as %s", mediatype_format_name(p.format));
@@ -1031,7 +1031,7 @@ static void t3_12_non_ascii_file_name(void)
        in its UTF-8 spelling. */
     char* absent_name = heap_dup_w(L"\u30AA\u30F3\u25CB-missing.png");
     char* absent      = heap_join_path(selftest_media_dir(), absent_name);
-    expect(!mediatype_probe_file(absent, &p),
+    expect(!test_mediatype_probe_file(absent, &p),
           "probing a missing unicode-named file reported success");
     expect(detail_count(&p, absent_name) == 1,
            "the failure names the file %d times: %s",

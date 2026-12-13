@@ -53,6 +53,7 @@ static const ConfigKey g_keys[] = {
     {"watch-changes",         "Watch the current file for changes", CFG_BOOL, "true", OFF(watch_changes),        0,      0,     false, false, {NULL}, 0, 0, "general", "Behaviour", NULL},
     {"autoplay",              "Autoplay on open",              CFG_BOOL,  "true",    OFF(autoplay),            0,      0,     false, false, {NULL}, 0, 0, "general", "Behaviour", NULL},
     {"reopen-after-restart",  "Restart after reboot",          CFG_BOOL,  "true",    OFF(reopen_after_restart), 0,      0,     false, false, {NULL}, 0, 0, "general", "Behaviour", NULL},
+    {"preserve-access-time",  "Do not update a media file's access time", CFG_BOOL, "true", OFF(preserve_access_time), 0, 0, false, false, {NULL}, 0, 0, "general", "Behaviour", NULL},
     {"remember-video-position","Remember where a video stopped", CFG_BOOL, "true",   OFF(remember_video_position), 0,   0,     false, false, {NULL}, 0, 0, "general", "Behaviour", NULL},
     {"remember-text-position","Remember the caret line of a text file", CFG_BOOL, "true", OFF(remember_text_position), 0, 0, false, false, {NULL}, 0, 0, "general", "Behaviour", NULL},
     {"loading-overlay-ms",    "Loading overlay delay",     CFG_INT,     "10",      OFF(loading_overlay_ms),      0,      60000, true,  true,  {NULL}, 0, 0, "general", "Behaviour", NULL},

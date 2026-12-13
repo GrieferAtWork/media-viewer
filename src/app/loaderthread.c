@@ -880,7 +880,7 @@ static void loader_body_impl(LoaderThread* loader, LoaderWorker* worker)
            else by a format handler. */
         MediaProbe probe;
         memset(&probe, 0, sizeof(probe));
-        if (mediatype_probe_file(loader->_path, &probe)) {
+        if (mediatype_probe_file(window_config(loader->_owner_window), loader->_path, &probe)) {
             if (probe.kind == KIND_VIDEO) {
                 video_loader_body(loader, &probe, worker, &cookie);
                 return;
@@ -1237,7 +1237,7 @@ bool test_loader_decode_now(Config* cfg, const char* path, MediaStage* out)
 
     MediaProbe probe;
     memset(&probe, 0, sizeof(probe));
-    mediatype_probe_file(path, &probe);      /* decode_media frees the probe, whatever
+    mediatype_probe_file(cfg, path, &probe);      /* decode_media frees the probe, whatever
                                                 the sniff found */
     return decode_media(cfg, test_app(), path, &probe, out, NULL, NULL, false) == 1;
 }

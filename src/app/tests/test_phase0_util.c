@@ -409,7 +409,7 @@ static void t0_18_file_open_read(void)
     expect(heap_write_file(path, text, sizeof(text) - 1),
            "could not create the fixture '%s': %s", path, util_last_error());
 
-    FILE* f = file_open_read(path);
+    FILE* f = file_open_read(app_config(test_app()), path);
     expect(f != NULL, "file_open_read('%s') returned NULL: %s",
            path, util_last_error());
     if (f) {
@@ -431,7 +431,7 @@ static void t0_18_file_open_read(void)
     expect(uni_path && heap_write_file(uni_path, bytes, sizeof(bytes)),
            "could not write the unicode-named fixture: %s", util_last_error());
 
-    FILE* g = uni_path ? file_open_read(uni_path) : NULL;
+    FILE* g = uni_path ? file_open_read(app_config(test_app()), uni_path) : NULL;
     expect(g != NULL, "file_open_read('%s') returned NULL: %s",
            uni_path ? uni_path : "(null)", util_last_error());
     if (g) {
@@ -445,7 +445,7 @@ static void t0_18_file_open_read(void)
     free(uni_path);
 
     util_set_error("");
-    expect(file_open_read("C:\\definitely-not-here\\nope.bin") == NULL,
+    expect(file_open_read(app_config(test_app()), "C:\\definitely-not-here\\nope.bin") == NULL,
            "opening a missing file did not fail");
     expect(util_last_error()[0] != '\0', "the missing-file failure left no message");
     expect(strstr(util_last_error(), "nope.bin") != 0,
@@ -454,7 +454,7 @@ static void t0_18_file_open_read(void)
            "the missing-file message names more than the file name: %s", util_last_error());
 
     util_set_error("");
-    expect(file_open_read(NULL) == NULL, "file_open_read(NULL) returned a handle");
+    expect(file_open_read(app_config(test_app()), NULL) == NULL, "file_open_read(NULL) returned a handle");
     expect(util_last_error()[0] != '\0', "the NULL-path failure left no message");
 }
 

@@ -156,6 +156,8 @@ typedef struct Config {
     double split_separator_limit;     /* the separator never leaves [limit, 1-limit] */
     double split_separator_auto_limit;/* the extra clamp auto-positioning adds */
     bool watch_changes;
+    bool preserve_access_time;        /* reads of a media file leave its
+                                          last-access time untouched */
     bool remember_position;           /* remembers placement *and* size */
     TitleMode title_mode;             /* what the title bar shows for the item on screen */
     bool remember_video_position;     /* the frame a video or animation stopped at */
@@ -358,6 +360,7 @@ void config_note_window_size(Config* cfg, int logical_w, int logical_h);      //
 /* true when a placement has actually been recorded; window-x, window-y and
    window-maximized are written to the .ini only then. */
 bool config_window_placement_known(Config* cfg); // [lock]
+bool config_preserve_access_time(Config* cfg);   // [lock]
 
 
 #ifndef WITHOUT_TESTS
