@@ -349,7 +349,7 @@ const Test phase1_window_tests[] = {
     UNIT_TEST("T1.10", "window position is remembered", t1_10_window_position),
     UNIT_TEST("T1.12", "window size is remembered", t1_12_window_size),
     UNIT_TEST("T1.13", "a negative position round-trips", t1_13_negative_position),
-    UNIT_TEST("T1.16", "recreating the window leaks no GDI objects", t1_16_window_recreation_leak),
+    SOLO_UNIT_TEST("T1.16", "recreating the window leaks no GDI objects", t1_16_window_recreation_leak),
     UNIT_TEST("T1.20", "the maximized state is recorded as the restored placement", t1_20_show_state_recorded),
     UNIT_TEST("T1.21", "the remembered placement is applied to a recreated window", t1_21_maximized_restore),
     TEST_TABLE_END,
