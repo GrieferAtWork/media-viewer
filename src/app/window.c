@@ -449,6 +449,16 @@ static void react_to_change(Window* w, WatchAction action, const char* path)
     ui_invalidate(render);
 }
 
+/* The file a session end seeds the view order into: the file this app was given,
+   otherwise the process temp file. */
+static char* end_session_seed_file(Application* app)
+{
+#ifndef WITHOUT_TESTS
+    if (stubs_active() && app_seed_file(app)) return heap_strdup(app_seed_file(app));
+#endif // !WITHOUT_TESTS
+    return heap_vo_seed_filename();
+}
+
 static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
     Window* w = window_of(hwnd);
@@ -719,7 +729,7 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
                 char* restore_cli = NULL;
                 if (vo_count(window_view_order(w)) > 0) {
-                    char* seed_filename = heap_vo_seed_filename();
+                    char* seed_filename = end_session_seed_file(w->_app);
                     if (seed_filename) {
                         if (vo_write_seed_file(window_view_order(w), seed_filename)) {
                             restore_cli = shown

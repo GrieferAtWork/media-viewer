@@ -134,11 +134,13 @@ The order can be handed to another process as plain text: one path per line.
 |---|---|
 | `heap_temp_path()` (`util.c`) | `GetTempPathW` as a heap UTF-8 string, ending in `\` |
 | `heap_vo_seed_filename()` | `<temp>\media-viewer-seed-<pid>.txt` |
+| `app_set_seed_file(app, path)` / `app_seed_file(app)` (self-test builds) | a seed file of the app's own; unset by default |
 | `vo_write_seed_file(path)` | writes one line per entry the list holds at that moment, in order. A still-running enumeration is neither waited for nor closed by the write |
 | `vo_seed_from_file(path, initial, delete_after)` | replaces the order with the file's lines, verbatim: no filtering, no path resolution, no existence check. The line terminator (`\n`, with an optional preceding `\r`) is the only thing removed; an empty line is skipped. The order is closed and the cursor lands on `initial` (index 0 when it is absent). `delete_after` removes the file once it has been read in full. false when the file cannot be read or holds no path |
 
 `WM_QUERYENDSESSION` in `window.c` uses them when `reopen-after-restart` is on:
-the order is written to `heap_vo_seed_filename()` and the process registers
+the order is written to the app's seed file - `app_seed_file()` when the app has
+one, `heap_vo_seed_filename()` otherwise - and the process registers
 `"--vo-seed-and-delete=<seed>" "<file on screen>"` with
 `RegisterApplicationRestart(..., RESTART_NO_CRASH | RESTART_NO_HANG)`
 (`register_restart` in `stubs.c`). An order with no entries writes no seed file:

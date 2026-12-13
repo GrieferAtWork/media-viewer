@@ -40,6 +40,7 @@ void app_fini(Application* app)
     free(app->trash_paths);
     free(app->last_confirm);
     buf_free(&app->audio_pcm);
+    free(app->seed_file);
 #endif // !WITHOUT_TESTS
 }
 
@@ -48,6 +49,21 @@ Config* app_config(Application* app)
     app_assert(app != NULL);
     return &app->_config;
 }
+
+#ifndef WITHOUT_TESTS
+void app_set_seed_file(Application* app, const char* path)
+{
+    app_assert(app != NULL);
+    free(app->seed_file);
+    app->seed_file = path ? heap_strdup(path) : NULL;
+}
+
+const char* app_seed_file(Application* app)
+{
+    app_assert(app != NULL);
+    return app->seed_file;
+}
+#endif // !WITHOUT_TESTS
 
 /* A handle this app kept: valid as long as its window is. A dialog closed by
    its title bar or by the system leaves nothing behind that could clear it, so

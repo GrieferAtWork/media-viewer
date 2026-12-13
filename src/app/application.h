@@ -54,6 +54,8 @@ typedef struct Application {
     int     confirm_count;
     bool    confirm_answer;   /* what the test answers the popup with */
     bool    decode_hold;      /* decodes created while set start held at their first unit of work */
+    char*   seed_file;        /* [0..1] [owned] where a session end writes the view-order seed:
+                                  this app's own file instead of the process temp one */
 
     /* Pixel buffers this app's Images hold. Both counters move atomically, so a
        decoder thread and the UI thread each read a consistent number. */
@@ -69,6 +71,14 @@ void app_fini(Application* app);
 
 /* The settings of this app. */
 Config* app_config(Application* app);
+
+#ifndef WITHOUT_TESTS
+/* Where a session end of this app seeds the view order: the path set here, or
+   the process temp file when nothing was set. Setting it replaces the previous
+   one; NULL clears it. */
+void        app_set_seed_file(Application* app, const char* path);
+const char* app_seed_file(Application* app);
+#endif // !WITHOUT_TESTS
 
 /* The handle of the settings dialog / About window this app has open: NULL while
    it is closed. A handle whose window is gone is forgotten on the spot. */

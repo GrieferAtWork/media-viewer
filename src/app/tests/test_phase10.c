@@ -602,6 +602,9 @@ static void t10_15_cli_arguments(void)
 static void t10_16_query_end_session(Window* win)
 {
     Config* cfg = app_config(test_app());
+    char* seed = test_private_path("end-seed.txt");   /* this app's own seed file */
+    app_set_seed_file(window_app(win), seed);
+
     char* a = test_private_path("end-a.png");
     char* b = test_private_path("end-b.png");
     test_write_png("end-a.png", 8, 8, 101);
@@ -617,13 +620,13 @@ static void t10_16_query_end_session(Window* win)
     SendMessageW(hwnd, WM_QUERYENDSESSION, 0, 0);
     expect(test_restart_count() == before + 1, "the session-end query registered no restart");
 
-    char* seed = heap_vo_seed_filename();
     char* want = heap_format("\"--vo-seed-and-delete=%s\" \"%s\"", seed, b);
     expect(test_last_restart_command() && strcmp(test_last_restart_command(), want) == 0,
            "the restart command is '%s', expected '%s'",
            test_last_restart_command() ? test_last_restart_command() : "(null)", want);
+    free(want);
 
-    /* The seed file holds the order, one path per line, in order. */
+    /* The session end wrote the order there: one path per line, in order. */
     char* text = heap_read_file(seed, NULL);
     char* want_text = heap_format("%s\n%s\n", a, b);
     expect(text && strcmp(text, want_text) == 0,
@@ -650,7 +653,7 @@ static void t10_16_query_end_session(Window* win)
     expect(test_restart_count() == before, "a restart was registered with the config off");
 
     vo_shutdown(window_view_order(win));
-    free(a); free(b); free(seed); free(want);
+    free(a); free(b); free(seed);
 }
 
 /* --------------------------------------------------------------- T10.17 */
@@ -660,6 +663,8 @@ static void t10_16_query_end_session(Window* win)
 static void t10_17_empty_order_seeds_nothing(Window* win)
 {
     char* a = test_private_path("end-empty.png");
+    char* seed = test_private_path("end-empty-seed.txt");   /* this app's own seed file */
+    app_set_seed_file(window_app(win), seed);
     test_write_png("end-empty.png", 8, 8, 103);
 
     test_vo_clear(window_view_order(win));
@@ -668,10 +673,6 @@ static void t10_17_empty_order_seeds_nothing(Window* win)
     expect(test_media_wait_loaded(render_media(window_render(win)), 2000), "the media never finished loading");
     render_apply_stages(window_render(win));
     expect(media_item_present(render_media(window_render(win))), "the loaded media was not applied");
-
-    char* seed = heap_vo_seed_filename();
-    wchar_t* w = wide_from_utf8(seed);
-    if (w) { (void)DeleteFileW(w); free(w); }
 
     int before = test_restart_count();
     SendMessageW(window_handle(win), WM_QUERYENDSESSION, 0, 0);
@@ -682,7 +683,7 @@ static void t10_17_empty_order_seeds_nothing(Window* win)
            "the restart command is '%s', expected '%s'",
            test_last_restart_command() ? test_last_restart_command() : "(null)", want);
 
-    w = wide_from_utf8(seed);
+    wchar_t* w = wide_from_utf8(seed);
     expect(w && GetFileAttributesW(w) == INVALID_FILE_ATTRIBUTES,
            "an empty order wrote a seed file");
     free(w);
