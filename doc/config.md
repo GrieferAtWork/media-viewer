@@ -110,6 +110,7 @@ An enum whose first value is `none` also accepts `false/0/no/off` for `none` and
 | `split-separator-auto-limit` | 0.2 | 0.0..0.5 | clamp |
 | `watch-changes` | true | bool | reject |
 | `remember-position` | true | bool | reject |
+| `window-title` | `basename` | basename, full-path, fixed | reject |
 | `remember-video-position` | true | bool | reject |
 | `remember-text-position` | true | bool | reject |
 | `window-x` / `window-y` | -1 (none) | int | — |
@@ -142,9 +143,12 @@ side-to-side pad sweep pans (`touchpad_motion.c` multiplies by `dpi / 96`).
 Behaviour details live in the consuming module: `control-bar-visibility` and
 `fullscreen-bar-visibility` in `ui_bar.c` — the first applies outside fullscreen, the
 second inside it; `video+animation` shows the bar only for animated media, but always
-before any media is loaded — `doc/rendering.md`; `time-label-mode` decides what the
+before any media is loaded — `doc/rendering.md`; `window-title` picks the title-bar
+text in `render.c`: the basename of the item on the pipeline (`basename`, the default),
+its whole path (`full-path`), or the app name `Media Viewer` whatever is on screen
+(`fixed`); with no item the first two show the message the empty media area carries —
+`config_window_title(cfg, path)`; `time-label-mode` decides what the
 label beside the seek bar shows before the slash — the time played (`current`) or,
-marked with a leading `-`, the time left (`remaining`) — and clicking that label flips it;
 `volume-slider-max-width` caps how wide the volume track bar gets in the band (it is
 absent entirely when the media on screen has no audio); `default-zoom-image` /
 `default-zoom-animation` / `default-zoom-video` pick the zoom rule a media item's

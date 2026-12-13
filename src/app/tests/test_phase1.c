@@ -111,6 +111,7 @@ static const struct { const char* key; const char* def; } g_documented[] = {
     {"split-text-pattern",    "*.txt;*.md"},
     {"watch-changes",         "true"},
     {"remember-position",        "true"},
+    {"window-title",             "basename"},
     {"remember-video-position",  "true"},
     {"remember-text-position",   "true"},
     {"loading-overlay-ms",       "10"},

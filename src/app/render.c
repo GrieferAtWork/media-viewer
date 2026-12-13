@@ -30,15 +30,17 @@ static unsigned char* view_bits(const Render* r)
                          + (size_t)r->_viewport_x * 4;
 }
 
-/* The title bar names the media the pipeline is on by its basename: the file of
-   the media pane - the item itself, or the media it is paired with. Media objects
-   never write it, so a backdrop retired by a navigation cannot blank it. An empty
-   pipeline carries the message the empty media area shows. */
+/* The title bar names the media the pipeline is on the way `window-title` says:
+   its basename, its whole path, or the app name. The file of the media pane - the
+   item itself, or the media it is paired with. Media objects never write it, so a
+   backdrop retired by a navigation cannot blank it. An empty pipeline carries the
+   message the empty media area shows, unless the mode is fixed. */
 static void note_window_title(Render* r)
 {
     const char* media = split_side_a_path(&r->_pipeline);
-    window_set_title(r->_owner_window,
-                       media && media[0] ? path_basename(media) : NO_MEDIA_MESSAGE);
+    char* title = config_window_title(window_config(r->_owner_window), media);
+    window_set_title(r->_owner_window, title);
+    free(title);
 }
 
 /* The media area nothing paints yet carries the name of the file the pipeline is

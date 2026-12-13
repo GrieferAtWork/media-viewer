@@ -912,6 +912,58 @@ static void t2_18_title_follows_a_view_order_step(Window* win)
     test_close_scene(win, f);
 }
 
+/* -------------------------------- T2.27 the title mode picks what the title bar shows */
+
+/* `window-title` chooses the title-bar text: the basename (default), the whole
+   path, or the app name. With no item on the pipeline the basename and full-path
+   modes fall back to the message the empty media area carries; the fixed mode keeps
+   its own name. */
+static void t2_27_title_mode_selects_the_text(void)
+{
+    Window* win = window_create(test_app(), "holiday.jpg");
+    if (!win) {
+        expect(false, "the test window could not be created: %s", util_last_error());
+        return;
+    }
+
+    Config* cfg = app_config(test_app());
+    char* before = test_config_value_text(cfg, "window-title");
+    char* path   = fixture_path("seed64.png");
+    Frame* f = test_open_scene(win, 600, 400);
+
+    static const struct { const char* mode; const char* none; const char* item; } modes[] = {
+        { "basename",  NO_MEDIA_MESSAGE, "seed64.png" },
+        { "full-path", NO_MEDIA_MESSAGE, NULL },        /* NULL: the path itself */
+        { "fixed",     APP_TITLE_TEXT,   APP_TITLE_TEXT },
+    };
+
+    for (int i = 0; i < (int)countof(modes); ++i) {
+        expect(config_set(cfg, "window-title", modes[i].mode),
+               "'%s' was refused as a title mode", modes[i].mode);
+
+        render_clear_display(window_render(win));
+        char* title = test_window_title(win);
+        expect(strcmp(title, modes[i].none) == 0,
+               "the '%s' mode titles an empty pipeline \"%s\"", modes[i].mode, title);
+        free(title);
+
+        expect(test_render_load(window_render(win), path),
+               "seed64.png could not be loaded: %s", util_last_error());
+        const char* want = modes[i].item ? modes[i].item : path;
+        title = test_window_title(win);
+        expect(strcmp(title, want) == 0,
+               "the '%s' mode titles the window \"%s\" for the item %s",
+               modes[i].mode, title, want);
+        free(title);
+    }
+
+    config_set(cfg, "window-title", before);
+    free(before);
+    free(path);
+    test_close_scene(win, f);
+    window_destroy(win);
+}
+
 const Test phase2_tests[] = {
     INTEGRATION_TEST("T2.1", "client area is exactly the requested size", t2_1_client_size),
     INTEGRATION_TEST("T2.2", "display background fills the media area", t2_2_background_colour),
@@ -927,5 +979,6 @@ const Test phase2_tests[] = {
     INTEGRATION_TEST("T2.16", "a DPI change re-fits the window and buffers", t2_16_dpi_change_refits),
     UNIT_TEST("T2.17", "the title bar names the item on screen", t2_17_title_names_the_item),
     INTEGRATION_TEST("T2.18", "a view-order step keeps the title on the item", t2_18_title_follows_a_view_order_step),
+    UNIT_TEST("T2.27", "the title mode picks the title-bar text", t2_27_title_mode_selects_the_text),
     TEST_TABLE_END,
 };

@@ -98,10 +98,11 @@ int main(void)
     app_init(&app);
     config_load(app_config(&app));
 
-    /* The title bar names the file the viewer opened with; with no file it
-       shows the message the empty media area carries. */
-    Window* win = window_create(&app, opt.initial_file ? path_basename(opt.initial_file)
-                                                       : NO_MEDIA_MESSAGE);
+    /* The title bar names the file the viewer opened with as `window-title` says;
+       with no file it shows the message the empty media area carries. */
+    char* title = config_window_title(app_config(&app), opt.initial_file);
+    Window* win = window_create(&app, title);
+    free(title);
     if (!win) {
         show_messagebox("Media viewer could not open its window.\n\n%s",
                         util_last_error());

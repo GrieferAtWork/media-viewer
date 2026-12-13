@@ -77,6 +77,17 @@ typedef enum TimeLabelMode {
     TIME_LABEL_REMAINING = 1
 } TimeLabelMode;
 
+/* What the title bar shows for the item on screen. `fixed` shows the app name
+   whatever the pipeline holds. */
+typedef enum TitleMode {
+    TITLE_BASENAME  = 0,   /* the file name, without its folder */
+    TITLE_FULL_PATH = 1,   /* the path as opened */
+    TITLE_FIXED     = 2    /* APP_TITLE_TEXT */
+} TitleMode;
+
+/* The name a `window-title = fixed` title bar shows. */
+#define APP_TITLE_TEXT "Media Viewer"
+
 /* Rejected values, one readable message each, each tagged with the key it is
    about (NULL when it is not about one key). A config keeps one of these; the
    settings dialog keeps its own. */
@@ -146,6 +157,7 @@ typedef struct Config {
     double split_separator_auto_limit;/* the extra clamp auto-positioning adds */
     bool watch_changes;
     bool remember_position;           /* remembers placement *and* size */
+    TitleMode title_mode;             /* what the title bar shows for the item on screen */
     bool remember_video_position;     /* the frame a video or animation stopped at */
     bool remember_text_position;      /* the caret line and top line of a text file */
     bool window_placement_known;      /* false: window-x/window-y/window-maximized are placeholders */
@@ -253,6 +265,12 @@ bool config_value_set(Config* cfg, const ConfigKey* key, const char* text,
 /* Derived rules over a whole model: what a single key cannot decide on its own.
    Returns true when one of them moved a value. */
 bool config_normalize(Config* cfg);
+
+/* The title-bar text `window-title` produces for `path`: the basename, the whole
+   path, or the app name. A NULL/empty path is no item on screen: the basename
+   and full-path modes then show the message the empty media area carries. Heap
+   string; the caller frees. */
+char* config_window_title(const Config* cfg, const char* path);
 
 /* How many keys the table holds. */
 int config_key_count(void);

@@ -23,11 +23,13 @@ of windows can exist.
   app never assumes the request was honoured — it re-measures.
 - The window is created with `WS_CLIPCHILDREN`, so the composite blit can't paint over
   the control-bar buttons.
-- The title bar names the media the pipeline is on by basename, whether or not its
+- The title bar names the media the pipeline is on as `window-title` says — basename
+  (default), whole path, or the app name `Media Viewer` — whether or not its
   decode finished. The pipeline writes it (`render_show()` when a unit is put on it,
   `render_clear_display()` when the pipeline is gone); media objects never touch it, so
   a backdrop retired during a step cannot blank it. With no item it shows
-  `NO_MEDIA_MESSAGE` ("no media loaded"), the same text an empty media area shows.
+  `NO_MEDIA_MESSAGE` ("no media loaded"), the same text an empty media area shows,
+  except under `fixed`, which keeps the app name.
 - Fullscreen is a toggle (`window_toggle_fullscreen(win)`, F11, the bar button, or a
   double-click; ESC always leaves). The style becomes `WS_POPUP` and the window covers
   the monitor. On exit, the previous position, size and style are restored. The bar's
@@ -106,8 +108,9 @@ blend in the same write.
 
 Each instance owns one `MediaSplit`, prepared by `render_init()` for its window and that
 window's `ViewOrder`. `render_show(path)` puts a unit on it and writes the title bar and
-the status text: the basename of the file the pipeline is on, or `no media loaded` when
-it holds none; `render_clear_display()` empties it with `split_clear()` and restores the
+the status text: the basename of the file the pipeline is on — the title bar follows
+`window-title` (`doc/config.md`) — or `no media loaded` when it holds none;
+`render_clear_display()` empties it with `split_clear()` and restores the
 placeholder.
 Each pane is painted by the unit's own side as soon as that side has something to show
 (pixels, vector geometry or a pane), and by the media object of the unit it replaced

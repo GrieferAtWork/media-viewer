@@ -249,8 +249,8 @@ void window_open_file(Window* w, const char* path)
     ui_invalidate(window_render(w));
 }
 
-/* The title-bar text: the media item on screen by its basename, or the message
-   the media area shows when there is no item. */
+/* The title-bar text: the media item on screen as `window-title` says, or the
+   message the media area shows when there is no item. */
 void window_set_title(Window* w, const char* utf8)
 {
     app_assert(w != NULL);

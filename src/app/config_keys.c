@@ -48,6 +48,8 @@ static const ConfigKey g_keys[] = {
     {"window-y",              "Saved window top",          CFG_INT,     "-1",      OFF(window_y),              0,      0,     false, false, {NULL}, 0, 0, NULL, "Window", NULL},
     {"window-maximized",      "Saved window maximized",    CFG_BOOL,    "false",   OFF(window_maximized),      0,      0,     false, false, {NULL}, 0, 0, NULL, "Window", NULL},
     {"remember-position",     "Remember window position and size", CFG_BOOL, "true", OFF(remember_position),   0,      0,     false, false, {NULL}, 0, 0, "general", "Window", NULL},
+    {"window-title",          "Title bar shows",                   CFG_ENUM,  "basename", OFF(title_mode),      0,      2,     true,  false,
+        {"basename", "full-path", "fixed"}, 3, 0, "general", "Window", NULL},
     {"watch-changes",         "Watch the current file for changes", CFG_BOOL, "true", OFF(watch_changes),        0,      0,     false, false, {NULL}, 0, 0, "general", "Behaviour", NULL},
     {"autoplay",              "Autoplay on open",              CFG_BOOL,  "true",    OFF(autoplay),            0,      0,     false, false, {NULL}, 0, 0, "general", "Behaviour", NULL},
     {"reopen-after-restart",  "Restart after reboot",          CFG_BOOL,  "true",    OFF(reopen_after_restart), 0,      0,     false, false, {NULL}, 0, 0, "general", "Behaviour", NULL},

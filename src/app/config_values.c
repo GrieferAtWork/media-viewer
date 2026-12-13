@@ -3,6 +3,7 @@
 #include "config.h"
 #include "config_bindings.h"
 #include "menu_layout.h"
+#include "render.h"    /* NO_MEDIA_MESSAGE: the title text with no item on screen */
 #include "util.h"
 
 #include <stdio.h>
@@ -449,6 +450,16 @@ bool config_value_set(Config* cfg, const ConfigKey* key, const char* text,
 
     if (changed) *changed = moved;
     return true;
+}
+
+/* The title-bar text `window-title` produces for `path`. */
+char* config_window_title(const Config* cfg, const char* path)
+{
+    app_assert(cfg != NULL);
+
+    if (cfg->title_mode == TITLE_FIXED) return heap_strdup(APP_TITLE_TEXT);
+    if (!path || !path[0])             return heap_strdup(NO_MEDIA_MESSAGE);
+    return heap_strdup(cfg->title_mode == TITLE_FULL_PATH ? path : path_basename(path));
 }
 
 /* A staged copy is written exactly like the live one; the live config's own
