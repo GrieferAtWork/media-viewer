@@ -666,7 +666,8 @@ static void t10_17_empty_order_seeds_nothing(Window* win)
     test_media_clear(render_media(window_render(win)));
     render_show(window_render(win), a);
     expect(test_media_wait_loaded(render_media(window_render(win)), 2000), "the media never finished loading");
-    expect(render_poll(window_render(win)), "the loaded media was not applied");
+    render_apply_stages(window_render(win));
+    expect(media_item_present(render_media(window_render(win))), "the loaded media was not applied");
 
     char* seed = heap_vo_seed_filename();
     wchar_t* w = wide_from_utf8(seed);
