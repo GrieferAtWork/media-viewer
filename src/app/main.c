@@ -48,6 +48,10 @@ int main(void)
     HWND startup_foreground = GetForegroundWindow();
     gle_warnif(!startup_foreground);
 
+    /* Before any window or icon exists: the system picks icon sizes and window
+       metrics from the process's DPI awareness. */
+    gle_warnif(!SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2));
+
     /* The perf clock is anchored before anything else runs, so a trace reports
        the time since this process really started. */
 #ifndef WITHOUT_TESTS

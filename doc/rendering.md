@@ -10,8 +10,8 @@ pad session inside it. Sub-components take the `Window*` and read the `HWND` thr
 `window_handle(win)`. `window_destroy(win)` releases them and the `HWND`. Any number
 of windows can exist.
 
-- `SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)` runs
-  before the window is created, so every measurement is in device pixels.
+- `SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)` runs in
+  `main` before anything is created, so every measurement is in device pixels.
   `window_dpi(win)` = `GetDpiForWindow(hwnd)`, read at use time, never cached. Config
   sizes are **logical** (96 dpi) and converted with
   `dpi_scale(logical, dpi) = logical * dpi / 96`.

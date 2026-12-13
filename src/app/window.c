@@ -760,12 +760,6 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
 Window* window_create(Application* app, const char* title)
 {
-    static bool g_did_set_dpi = false;
-    if (!g_did_set_dpi) {
-        g_did_set_dpi = true;
-        gle_warnif(!SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2));
-    }
-
     WNDCLASSEXW wc;
     memset(&wc, 0, sizeof(wc));
     wc.cbSize        = sizeof(wc);
@@ -780,7 +774,7 @@ Window* window_create(Application* app, const char* title)
     /* The exe's own icon, taken from the icon group res.rc embeds under id 1.
        Loaded at the size the shell draws it at, so nothing is rescaled.
        Shared handles: they belong to the system, not to this process. */
-    wc.hIcon   = LoadIconW(wc.hInstance, MAKEINTRESOURCEW(IDI_APP));
+    wc.hIcon   = app_icon_handle(GetSystemMetrics(SM_CXICON));
     wc.hIconSm = app_icon_handle(GetSystemMetrics(SM_CXSMICON));
 
     if (!RegisterClassExW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
