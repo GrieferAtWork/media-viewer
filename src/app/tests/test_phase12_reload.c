@@ -13,6 +13,7 @@
 #include "../vieworder.h"
 #include "../ui_menu.h"
 #include "../icons.h"
+#include "../loaderthread.h"
 #include "../input.h"
 #include "../config.h"
 #include "../util.h"
@@ -287,7 +288,10 @@ static void t12_27_reload_key(Window* win)
     expect(test_input_command_exec_count(win, CMD_RELOAD) == ran + 2,
            "plain r ran %d reload commands", test_input_command_exec_count(win, CMD_RELOAD) - ran - 2);
 
-    test_render_wait_idle(window_render(win), 2000);
+    /* The reload is only on screen once its stages have been applied: waiting for
+       the decodes to come to rest is not enough. */
+    test_split_wait_loaded(render_split(window_render(win)));
+    ui_invalidate(window_render(win));
     int w = 0, h = 0;
     test_media_image_size(render_media(window_render(win)), &w, &h);
     expect(w == 64 && h == 64, "f5 left the media at %dx%d", w, h);
@@ -343,6 +347,65 @@ static void t12_28_reload_keeps_a_split_unit(Window* win)
     test_close_scene(win, f);
 }
 
+/* -------------------------------------------------------------- T12.31 */
+
+/* Reload while a side is still decoding: the pane keeps the picture the unit
+   before it left, the menu entry stays live, and the reloaded side takes the pane
+   once it has its pixels. */
+static void t12_31_reload_during_a_load_keeps_the_picture(Window* win)
+{
+    Frame* f = test_scene(win, "seed64.png", 600, 400);
+
+    test_loader_hold_upcoming(true);
+
+    int ran = test_input_command_exec_count(win, CMD_RELOAD);
+    test_press(win, CMD_RELOAD, 1);
+    test_press(win, CMD_RELOAD, 1);
+    expect(test_input_command_exec_count(win, CMD_RELOAD) == ran + 2,
+           "Reload during a load ran %d commands",
+           test_input_command_exec_count(win, CMD_RELOAD) - ran);
+
+    Media* own = split_side_a(render_split(window_render(win)));
+    expect(own != NULL, "the reload left no side of its own");
+    expect(test_loader_held(media_loader(own)), "the reloading side is not decoding");
+
+    /* Nothing decoded yet: the pane is painted by the backdrop. */
+    Media* shown = render_media(window_render(win));
+    expect(shown != NULL, "the reload left the media pane with nothing");
+    expect(shown != own, "a side with no pixels paints its pane");
+
+    int w = 0, h = 0;
+    test_media_image_size(shown, &w, &h);
+    expect(w == 64 && h == 64, "the reload during a load left the pane at %dx%d", w, h);
+
+    int at = reload_menu_index(win);
+    expect(at >= 0, "the Reload entry is not on the menu during a load");
+    expect(test_ui_menu_item_enabled(window_menu(win), at),
+           "the Reload entry is greyed while the unit is decoding");
+
+    ran = test_input_command_exec_count(win, CMD_RELOAD);
+    expect(test_ui_menu_invoke(window_menu(win), at),
+           "the Reload entry could not be invoked during a load");
+    expect(test_input_command_exec_count(win, CMD_RELOAD) == ran + 1,
+           "the Reload entry ran %d commands", test_input_command_exec_count(win, CMD_RELOAD) - ran);
+
+    own = split_side_a(render_split(window_render(win)));
+    LoaderThread* held = media_loader(own);
+    test_loader_release(held);
+    expect(test_loader_wait_terminal(held, 4000), "the held decode never came to rest");
+    test_split_wait_loaded(render_split(window_render(win)));
+    ui_invalidate(window_render(win));
+
+    own = split_side_a(render_split(window_render(win)));
+    expect(own != NULL, "the reload left no side of its own");
+    test_media_image_size(own, &w, &h);
+    expect(w == 64 && h == 64, "the reloaded media decodes to %dx%d", w, h);
+    expect(render_media(window_render(win)) == own, "the reloaded media does not paint its pane");
+
+    test_loader_hold_upcoming(false);
+    test_close_scene(win, f);
+}
+
 const Test phase12_reload_tests[] = {
     INTEGRATION_TEST("T12.22", "Retry sits beside Open Externally on an error view", t12_22_retry_beside_open_externally),
     INTEGRATION_TEST("T12.23", "clicking Retry reads the failed file again",          t12_23_retry_click_reloads_the_failed_file),
@@ -351,5 +414,6 @@ const Test phase12_reload_tests[] = {
     INTEGRATION_TEST("T12.26", "the menu entry, its glyph and its greying",          t12_26_reload_menu_entry_and_glyph),
     INTEGRATION_TEST("T12.27", "f5 and ctrl+r reload, an unbound Reload stays on the menu", t12_27_reload_key),
     INTEGRATION_TEST("T12.28", "a split unit reloads as a whole",                    t12_28_reload_keeps_a_split_unit),
+    INTEGRATION_TEST("T12.31", "Reload during a load keeps the picture on screen",   t12_31_reload_during_a_load_keeps_the_picture),
     TEST_TABLE_END
 };

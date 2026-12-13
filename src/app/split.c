@@ -100,9 +100,10 @@ static void release(Media* m) { if (m) media_destroy(m); }
 
 /* A side whose file is the one it already had keeps its media object - unless the
    unit is read from the start again. A changed side gets a new object; the old one
-   keeps painting its pane while it has something to show, otherwise it and the
-   backdrop behind that pane are gone. A side rebuilt from the same file keeps the
-   zoom and pan of the object it replaces. */
+   keeps painting its pane while it has something to show, otherwise it is gone
+   and the backdrop behind that pane stays until the new side has something of its
+   own. A side rebuilt from the same file keeps the zoom and pan of the object it
+   replaces. */
 static void set_pair(MediaSplit* s, const char* a, const char* b, bool restart)
 {
     const char* paths[2]     = { a, b };
@@ -155,11 +156,15 @@ static void set_pair(MediaSplit* s, const char* a, const char* b, bool restart)
                     loader_abandon(media_loader(old));
                 }
             } else {
-                /* A pane the new unit does not have, and everything behind it, go
-                   with the unit they came from. */
+                /* A pane the new unit does not have goes with the unit it came
+                   from. The backdrop behind a pane the new side cannot paint yet
+                   stays: it is what that pane shows until the new side has
+                   something of its own. */
                 media_destroy(old);
-                release(i ? s->_prev_b : s->_prev_a);
-                if (i) s->_prev_b = NULL; else s->_prev_a = NULL;
+                if (made && media_item_present(made)) {
+                    release(i ? s->_prev_b : s->_prev_a);
+                    if (i) s->_prev_b = NULL; else s->_prev_a = NULL;
+                }
             }
         }
 

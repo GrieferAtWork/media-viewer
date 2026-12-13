@@ -97,7 +97,8 @@ unit under the cursor is (a, b), per pane X in {A, B}:
     new side and CURR.X has something to display
         PREV.X = CURR.X                    its decode is abandoned
     otherwise
-        CURR.X and PREV.X are destroyed    the pane has nothing behind it
+        CURR.X is destroyed                   PREV.X keeps painting the pane until
+                                            the new side has something to display
 
 at every composite, per pane X in {A, B}:
     CURR.X has something to display        paint CURR.X, release PREV.X; while the item
