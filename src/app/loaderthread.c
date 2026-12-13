@@ -850,9 +850,11 @@ static void loader_thread_body(LoaderThread* loader, LoaderWorker* worker)
 
 static void loader_body_impl(LoaderThread* loader, LoaderWorker* worker)
 {
+    app_assert(loader != NULL);
+    app_assert(worker != NULL);
     DecodeCookie cookie;
-    cookie.loader  = loader;
-    cookie.worker  = worker;
+    cookie.loader = loader;
+    cookie.worker = worker;
 
     /* A claimed worker decodes the file once. A loader whose decode ended and
        whose item came back on screen is claimed again, for the pump alone. */
