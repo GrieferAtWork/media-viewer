@@ -45,7 +45,9 @@ live in `build\selftest\media\private-<test id>-<thread id>` (`test_private_*` a
 `test_write_*`, `src/app/tests/test_core.h`). `test_private_clean()` deletes every
 `private-*` directory left by an earlier run before the first test starts. Watch tests keep the watched files
 there as well, since a watch covers one directory. `doc/media-fixtures.md` lists the
-helpers. Failure images (`build\selftest\fail-T<id>.png`) are review artifacts and
+helpers. A test that saves the config (`config_save()`, or a session end) aims it at
+its own directory with `test_config_here("<name>.ini")`, so the `.ini` beside the exe is
+untouched. Failure images (`build\selftest\fail-T<id>.png`) are review artifacts and
 stay in `build\selftest`.
 
 ## Known flaky tests

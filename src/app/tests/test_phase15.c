@@ -303,9 +303,7 @@ static void t15_9_apply_save_persists(void)
     SettingsWindow* s = test_settings_open();
     if (!s) return;
 
-    char* path = test_private_path("settings-phase15.ini");
-    config_set_path(cfg, path);
-    free(path);
+    test_config_here("settings-phase15.ini");
 
     test_settings_tab(s, "zoom");
     expect(test_settings_set_text(s, "zoom-step", "0.25"), "zoom-step rejected");
@@ -818,9 +816,7 @@ static void t15_66_apply_marks_the_config_dirty(void)
     config_reset(cfg);
     expect(!test_config_dirty(cfg), "config_reset() left the config dirty");
 
-    char* path = test_private_path("settings-phase15-dirty.ini");
-    config_set_path(cfg, path);
-    free(path);
+    test_config_here("settings-phase15-dirty.ini");
 
     SettingsWindow* s = test_settings_open();
     if (!s) return;
@@ -855,11 +851,9 @@ static void t15_67_save_closes_the_dialog(void)
 {
     Config* cfg = app_config(test_app());
 
-    char* path = test_private_path("settings-phase15-save.ini");
-    wchar_t* wide = wide_from_utf8(path);
+    test_config_here("settings-phase15-save.ini");
+    wchar_t* wide = wide_from_utf8(config_path(cfg));
     if (wide) { (void)DeleteFileW(wide); free(wide); }
-    config_set_path(cfg, path);
-    free(path);
 
     SettingsWindow* s = test_settings_open();
     if (!s) return;

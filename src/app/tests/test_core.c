@@ -367,6 +367,14 @@ char* test_private_path(const char* name)
     return path;
 }
 
+void test_config_here(const char* name)
+{
+    Config* cfg = app_config(test_app());
+    char* path = test_private_path(name);
+    config_set_path(cfg, path);
+    free(path);
+}
+
 bool test_private_copy(const char* fixture_name)
 {
     char* src  = fixture_path(fixture_name);

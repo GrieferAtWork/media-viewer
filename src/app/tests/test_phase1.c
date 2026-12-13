@@ -23,15 +23,6 @@ static void write_ini(const char* path, const char* text)
         expect(false, "could not write the fixture %s (%s)", path, util_last_error());
 }
 
-/* Each test works on its own file; the core has already reset the config. */
-static void start_config(const char* name)
-{
-    Config* cfg = app_config(test_app());
-    char* path = test_private_path(name);
-    config_set_path(cfg, path);
-    free(path);
-}
-
 /* Canonical text of a key, checked against the expected value. */
 static void expect_value_text(const char* key, const char* want)
 {
@@ -220,7 +211,7 @@ static void t1_1_defaults(void)
 static void t1_2_load_real_ini(Window* win)
 {
     Config* cfg = app_config(test_app());
-    start_config("t1-2.ini");
+    test_config_here("t1-2.ini");
 
     const char* text =
         "# a real-world .ini: comments, blank lines, mixed case, spaces\n"
@@ -307,7 +298,7 @@ static void t1_2_load_real_ini(Window* win)
 static void t1_3_garbage_values(void)
 {
     Config* cfg = app_config(test_app());
-    start_config("t1-3.ini");
+    test_config_here("t1-3.ini");
 
     const char* text =
         "display-background=not a colour\n"
@@ -355,7 +346,7 @@ static void t1_3_garbage_values(void)
 static void t1_4_unknown_keys(void)
 {
     Config* cfg = app_config(test_app());
-    start_config("t1-4.ini");
+    test_config_here("t1-4.ini");
 
     const char* text =
         "turbo-mode=on\n"
@@ -390,7 +381,7 @@ static void t1_5_dirty_only_writes(void)
 {
     Config* cfg = app_config(test_app());
     config_reset(cfg);   /* the harness pins make the config dirty; this test needs a clean one */
-    start_config("t1-5.ini");
+    test_config_here("t1-5.ini");
 
     expect(!test_config_dirty(cfg), "a fresh config is dirty before anything changes");
     expect(!config_save(cfg), "config_save() wrote a file although nothing changed");
@@ -430,7 +421,7 @@ static void t1_5_dirty_only_writes(void)
 static void t1_6_round_trip(void)
 {
     Config* cfg = app_config(test_app());
-    start_config("t1-6.ini");
+    test_config_here("t1-6.ini");
 
     /* A config that exercises every value kind, including the alias. */
     test_config_set_colour(cfg, "display-background", 0x20, 0x21, 0x22);
@@ -491,7 +482,7 @@ static void t1_6_round_trip(void)
 static void t1_7_clamps(void)
 {
     Config* cfg = app_config(test_app());
-    start_config("t1-7.ini");
+    test_config_here("t1-7.ini");
 
     test_config_set_double(cfg, "split-separator", -3.0);
     expect(cfg->split_separator == 0.0,
@@ -537,7 +528,7 @@ static void t1_7_clamps(void)
 static void t1_8_colour_aliases(void)
 {
     Config* cfg = app_config(test_app());
-    start_config("t1-8.ini");
+    test_config_here("t1-8.ini");
 
     /* By default the media background is an alias of the display background. */
     expect(cfg->media_bg_alias, "media-background is not an alias by default");
@@ -584,7 +575,7 @@ static void t1_8_colour_aliases(void)
 static void t1_9_bindings_remap(Window* win)
 {
     Config* cfg = app_config(test_app());
-    start_config("t1-9.ini");
+    test_config_here("t1-9.ini");
 
     int prev_before = test_input_command_exec_count(win, CMD_PREV);
 
@@ -651,7 +642,7 @@ static void t1_11_invalid_input_changes_nothing(void)
 {
     Config* cfg = app_config(test_app());
     config_reset(cfg);   /* the harness pins leave the config dirty; this test needs a clean one */
-    start_config("t1-9.ini");
+    test_config_here("t1-9.ini");
 
     char* before = config_serialize(cfg);
 
@@ -693,7 +684,7 @@ static void t1_11_invalid_input_changes_nothing(void)
 static void t1_14_comments_and_bom(void)
 {
     Config* cfg = app_config(test_app());
-    start_config("t1-14.ini");
+    test_config_here("t1-14.ini");
 
     const char* text =
         "\xEF\xBB\xBF"                                   /* UTF-8 BOM */
@@ -727,7 +718,7 @@ static void t1_14_comments_and_bom(void)
 static void t1_15_values_that_do_not_fit(void)
 {
     Config* cfg = app_config(test_app());
-    start_config("t1-15.ini");
+    test_config_here("t1-15.ini");
 
     /* A number outside the int range must be rejected, not silently wrapped. */
     expect(!config_set_int(cfg, "window-x", 9999999999LL),
@@ -848,7 +839,7 @@ static DWORD WINAPI shared_reader_first(void* arg)
 static void t1_17_lock_serializes_reads_and_writes(void)
 {
     Config* cfg = app_config(test_app());
-    start_config("t1-17.ini");
+    test_config_here("t1-17.ini");
 
     /* Two readers overlap: the second acquires the shared lock while the first
        still holds it. A blocking acquisition would leave the second reader
@@ -912,7 +903,7 @@ static void t1_17_lock_serializes_reads_and_writes(void)
 static void t1_18_derived_rules_after_the_whole_file(void)
 {
     Config* cfg = app_config(test_app());
-    start_config("t1-18.ini");
+    test_config_here("t1-18.ini");
 
     /* bar-height is the first line: at that point bar-pad and button-height
        are still the defaults, and the band rule must not fire yet. */

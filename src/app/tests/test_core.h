@@ -163,4 +163,10 @@ bool      test_write_tga (const char* name, int w, int h, unsigned int seed);
 bool      test_write_raw (const char* name, const void* data, size_t len);
 bool      test_write_txt (const char* name, const char* utf8_text);
 
+/* test_config_here(): aim the running test's config file at `<name>` in its own
+   private directory, so saves and reloads never touch the .ini beside the exe.
+   A test that ends the session (WM_QUERYENDSESSION) or calls config_save() needs
+   it. */
+void      test_config_here(const char* name);
+
 #endif

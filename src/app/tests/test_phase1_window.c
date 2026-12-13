@@ -19,14 +19,6 @@
    Window geometry in the config: the position and size a window opens with,
    and what a re-read of the file does to them.
    -------------------------------------------------------------------------- */
-/* Each test works on its own file; the core has already reset the config. */
-static void start_config(const char* name)
-{
-    Config* cfg = app_config(test_app());
-    char* path = test_private_path(name);
-    config_set_path(cfg, path);
-    free(path);
-}
 /* --------------------------------------------------------------- T1.10 */
 
 static void t1_10_window_position(void)
@@ -34,7 +26,7 @@ static void t1_10_window_position(void)
     Config* cfg = app_config(test_app());
     /* A window writes the geometry it is built with, so the checks for a
        config with nothing remembered run before one exists. */
-    start_config("t1-10.ini");
+    test_config_here("t1-10.ini");
 
     expect(!config_window_placement_known(cfg),
            "a fresh config claims a remembered position");
@@ -124,7 +116,7 @@ static void t1_12_window_size(void)
         expect(false, "the test window could not be created");
         return;
     }
-    start_config("t1-12.ini");
+    test_config_here("t1-12.ini");
 
     HWND hwnd = window_handle(win);
     expect(hwnd != NULL, "there is no window to resize");
@@ -195,7 +187,7 @@ static void t1_12_window_size(void)
 static void t1_13_negative_position(void)
 {
     Config* cfg = app_config(test_app());
-    start_config("t1-13.ini");
+    test_config_here("t1-13.ini");
 
     expect(!config_window_placement_known(cfg), "a fresh config should not know a position");
 
@@ -255,7 +247,7 @@ static void t1_16_window_recreation_leak(void)
 static void t1_20_show_state_recorded(void)
 {
     Config* cfg = app_config(test_app());
-    start_config("t1-20.ini");
+    test_config_here("t1-20.ini");
 
     Window* win = window_create(test_app(), NULL);
     expect(win != NULL, "the window could not be created: %s", util_last_error());
@@ -312,7 +304,7 @@ static void t1_20_show_state_recorded(void)
 static void t1_21_maximized_restore(void)
 {
     Config* cfg = app_config(test_app());
-    start_config("t1-21.ini");
+    test_config_here("t1-21.ini");
 
     config_note_window_placement(cfg, 320, 200, true);
     expect(config_save(cfg), "the placement was not written");

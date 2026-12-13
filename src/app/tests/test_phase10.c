@@ -602,6 +602,7 @@ static void t10_15_cli_arguments(void)
 static void t10_16_query_end_session(Window* win)
 {
     Config* cfg = app_config(test_app());
+    test_config_here("t10-16.ini");
     char* seed = test_private_path("end-seed.txt");   /* this app's own seed file */
     app_set_seed_file(window_app(win), seed);
 
@@ -662,6 +663,8 @@ static void t10_16_query_end_session(Window* win)
    the file on screen and no seed file is written. */
 static void t10_17_empty_order_seeds_nothing(Window* win)
 {
+    test_config_here("t10-17.ini");
+
     char* a = test_private_path("end-empty.png");
     char* seed = test_private_path("end-empty-seed.txt");   /* this app's own seed file */
     app_set_seed_file(window_app(win), seed);
@@ -698,6 +701,8 @@ static void t10_17_empty_order_seeds_nothing(Window* win)
 static void t10_18_config_saved_at_session_end(Window* win)
 {
     Config* cfg = app_config(test_app());
+    test_config_here("t10-18.ini");
+
     config_set(cfg, "autoplay", "false");
     expect(test_config_dirty(cfg), "config_set did not mark the config dirty");
 
