@@ -557,7 +557,7 @@ bool mediatype_probe_file(Config* cfg, const char* path, MediaProbe* out)
 void mediatype_probe_free(MediaProbe* p)
 {
     app_assert(p != NULL);
-    if (p->stream) { fclose(p->stream); p->stream = NULL; }
+    if (p->stream) fclose(p->stream);
     free(p->path);
     free(p->detail);
     free(p->extension);
