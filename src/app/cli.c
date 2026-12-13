@@ -65,7 +65,7 @@ void cli_print_usage(void)
     printf("                             implies --selftest and --verbose\n");
     printf("  --verbose                  print a PASS line for every test that runs; without it only failures are printed\n");
     printf("  --times <N>               run the filtered suite N times, stopping at the first failing run (`--times 3`, `--times=3`)\n");
-    printf("  --threads <N>             run tests on N worker threads (`--threads 4`, `--threads=4`); 1 by default\n");
+    printf("  --threads <N>             run tests on N worker threads (`--threads 4`, `--threads=4`); 2 by default\n");
     printf("  --perf-log                 write perf_trace() lines to media-viewer-perf.log next to the exe\n");
     printf("  --settings-shot=<tab>      open the settings window, select <tab> (or `all-tabs` for every tab),\n");
     printf("                             save build\\selftest\\settings-<tab>.png and exit\n");
@@ -83,7 +83,7 @@ bool cli_init(int argc, char** argv, CliOptions* out, bool quiet)
     memset(out, 0, sizeof(*out));
 #ifndef WITHOUT_TESTS
     out->times   = 1;
-    out->threads = 1;
+    out->threads = 2;
 #endif // !WITHOUT_TESTS
 
     for (int i = 1; i < argc; ++i) {

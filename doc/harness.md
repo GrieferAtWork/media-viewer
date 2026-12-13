@@ -59,7 +59,7 @@ also counts those tests. A filter matching nothing prints `no test matched the f
 prints once and every run is preceded by a `run <n> of <N>` line, the closing summary
 totals the runs that took place, and the first run with a failure ends the loop.
 
-`--threads <N>` (`--threads=N`, 1 by default) hands the filtered tests to a pool of N
+`--threads <N>` (`--threads=N`, 2 by default) hands the filtered tests to a pool of N
 worker threads: each worker takes the next pending test, runs it and then takes the
 next one, so `PASS`/`FAIL` lines appear in completion order rather than table order.
 A worker count larger than the number of pending tests is cut down to it. The join
@@ -272,9 +272,9 @@ milliseconds.
 
 The UI thread never waits for a decode; each media item has its own loader thread
 (`doc/loaderthread.md`) and the view-order enumeration runs on its own STA thread, which
-exits when the order is complete (`doc/vieworder.md`). Tests run on one thread by
-default and on the pool workers `--threads` names (`doc/harness.md`, report section
-above); every thread that runs a test carries its own `TestContext`. Nothing polls: every wait is a
+exits when the order is complete (`doc/vieworder.md`). Tests run on two workers by
+default (`--threads`, see the report section above); every thread that runs a test
+carries its own `TestContext`. Nothing polls: every wait is a
 blocked `WaitForSingleObject` on an event the producer sets, so an idle app uses no CPU.
 Tests state an async expectation as a wait (`test_media_wait_loaded`, `loader_wait_idle`,
 `test_loader_wait_terminal`, `test_loader_wait_thumbnail`, `test_loader_wait_overlay`) —

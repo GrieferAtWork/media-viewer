@@ -1005,10 +1005,10 @@ static void t0_31_threads_flag(void)
     expect(o.threads == 1, "--threads=1 gave %d", o.threads);
     cli_fini(&o);
 
-    /* Without the flag the tests run one after the other. */
+    /* Without the flag two workers take the tests. */
     char* x3[] = { "media-viewer.exe", "--selftest" };
     expect(cli_init((int)countof(x3), x3, &o, true), "a plain self-test run was rejected");
-    expect(o.threads == 1, "the default thread count is %d", o.threads);
+    expect(o.threads == 2, "the default thread count is %d", o.threads);
     cli_fini(&o);
 
     /* A repeated flag keeps the last value. */
