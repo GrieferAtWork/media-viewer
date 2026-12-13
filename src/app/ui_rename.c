@@ -38,8 +38,6 @@ static const wchar_t RENAME_CLASS[] = L"MediaViewerRenameDialog";
 
 enum { RENAME_ID_FIELD = 1, RENAME_ID_CONFIRM = 2, RENAME_ID_CANCEL = 3 };
 
-static RenameDialog* g_current = NULL;   /* [0..1] the one open popup of this process */
-
 struct RenameDialog {
     HWND    _hwnd;             /* [1..1] the popup                                      */
     Window* _owner;            /* [1..1] [const] the window whose unit is renamed      */
@@ -491,7 +489,6 @@ static RenameDialog* rename_build(HWND hwnd, Window* owner)
     if (GetFocus() != r->_field) gle_warnif(!SetFocus(r->_field));
 
     rename_refresh_state(r);
-    g_current = r;
     return r;
 }
 
@@ -561,7 +558,7 @@ static LRESULT CALLBACK rename_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             return 0;
 
         case WM_DESTROY:
-            if (g_current == r) g_current = NULL;
+            if (window_rename_popup(r->_owner) == hwnd) window_set_rename_popup(r->_owner, NULL);
             gle_warnif(!SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0));
             rename_dialog_free(r);
             return 0;
@@ -588,13 +585,18 @@ static bool rename_register(void)
     return true;
 }
 
-RenameDialog* rename_dialog_current(void) { return g_current; }
+RenameDialog* rename_dialog_of(Window* owner)
+{
+    app_assert(owner != NULL);
+    return rename_object(window_rename_popup(owner));
+}
 
 RenameDialog* rename_dialog_open(Window* owner)
 {
     app_assert(owner != NULL);
 
-    if (g_current) return g_current;
+    RenameDialog* open = rename_dialog_of(owner);
+    if (open) return open;
 
     MediaSplit* unit = render_split(window_render(owner));
     if (!split_item_path(unit) || !split_side_a_path(unit)) {
@@ -624,6 +626,7 @@ RenameDialog* rename_dialog_open(Window* owner)
         return NULL;
     }
 
+    window_set_rename_popup(owner, hwnd);
     if (!stubs_active()) ShowWindow(hwnd, SW_SHOW);
     return r;
 }

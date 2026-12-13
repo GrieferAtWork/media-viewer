@@ -40,6 +40,7 @@ struct Window {
     ChangeWatchManager _watch_manager;     /* [owned] one watch per directory holding a file on display */
     DropTarget        _drop_target;        /* [owned] the shell and OLE drop target of this window */
     Application*      _app;              /* [1..1] [const] the app this window belongs to */
+    HWND              _rename_popup;     /* [0..1] this window's open rename popup */
     PosStore*         _posstore;         /* [0..1] [owned] remembered positions of this window's media */
 
     bool            _fullscreen;           /* the client area covers the whole monitor */
@@ -197,6 +198,15 @@ void window_toggle_about(Window* w)
     app_assert(w != NULL);
     if (about_window_current(w->_app)) app_about_close(w->_app);
     else app_about_open(w->_app, w);
+}
+
+/* The rename popup of this window: its handle while one is open, NULL otherwise.
+   ui_rename.c owns the popup object; this only says which window it belongs to. */
+HWND window_rename_popup(Window* w) { app_assert(w != NULL); return w->_rename_popup; }
+void window_set_rename_popup(Window* w, HWND hwnd)
+{
+    app_assert(w != NULL);
+    w->_rename_popup = hwnd;
 }
 
 /* The settings window belongs to the app, not to this window: opening it makes

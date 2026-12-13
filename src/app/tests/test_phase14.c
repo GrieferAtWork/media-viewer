@@ -62,7 +62,7 @@ static void rename_scene(Window* win, const char** paths, int count, const char*
 static RenameDialog* open_popup(Window* win)
 {
     test_press(win, CMD_RENAME, 1);
-    return rename_dialog_current();
+    return rename_dialog_of(win);
 }
 
 static void click(RenameDialog* r, const char* which)
@@ -85,7 +85,7 @@ static void t14_1_dialog_prefills(Window* win)
     const char* order[2] = { a, b };
     rename_scene(win, order, 2, a);
 
-    expect(rename_dialog_current() == NULL, "the popup is open before it is asked for");
+    expect(rename_dialog_of(win) == NULL, "the popup is open before it is asked for");
 
     RenameDialog* r = open_popup(win);
     expect(r != NULL, "F2 opened no rename popup: %s", util_last_error());
@@ -102,7 +102,7 @@ static void t14_1_dialog_prefills(Window* win)
     expect(rename_dialog_open(win) == r, "F2 twice opened two popups");
 
     click(r, "cancel");
-    expect(rename_dialog_current() == NULL, "Cancel left the popup open");
+    expect(rename_dialog_of(win) == NULL, "Cancel left the popup open");
 
     vo_shutdown(window_view_order(win));
     free(a); free(b);
@@ -135,7 +135,7 @@ static void t14_2_confirm_renames(Window* win)
     test_rename_type(r, "mv_dst.png");
     click(r, "confirm");
 
-    expect(rename_dialog_current() == NULL, "Confirm left the popup open");
+    expect(rename_dialog_of(win) == NULL, "Confirm left the popup open");
     expect(!file_present(a), "\"mv_src.png\" still exists after the rename");
     expect(file_present(n), "\"mv_dst.png\" is not on disk after the rename");
 
@@ -180,7 +180,7 @@ static void t14_3_cancel_no_effect(Window* win)
     click(r, "cancel");
 
     char* ghost = test_private_path("this_name_is_never_used.png");
-    expect(rename_dialog_current() == NULL, "Cancel left the popup open");
+    expect(rename_dialog_of(win) == NULL, "Cancel left the popup open");
     expect(file_present(a), "Cancel removed or moved \"%s\"", a);
     expect(!file_present(ghost), "Cancel renamed the file anyway");
     expect(strcmp(split_side_a_path(render_split(window_render(win))), a) == 0,
@@ -212,7 +212,7 @@ static void t14_4_collision(Window* win)
     expect(test_rename_confirm_enabled(r), "Confirm is disabled for a free name");
     click(r, "confirm");
 
-    RenameDialog* still = rename_dialog_current();
+    RenameDialog* still = rename_dialog_of(win);
     expect(still != NULL, "a refused rename closed the popup");
 
     char* why = still ? test_rename_error_text(still) : NULL;
@@ -252,7 +252,7 @@ static void t14_5_extension_change(Window* win)
     expect(test_rename_confirm_enabled(r), "Confirm is disabled for an unpaired extension change");
     click(r, "confirm");
 
-    expect(rename_dialog_current() == NULL, "the extension change left the popup open");
+    expect(rename_dialog_of(win) == NULL, "the extension change left the popup open");
     expect(test_render_wait_idle(window_render(win), 2000), "the renamed unit never settled");
     render_poll(window_render(win));
 
@@ -334,7 +334,7 @@ static void t14_7_pair_renamed_together(Window* win)
     expect(test_rename_confirm_enabled(r), "Confirm is disabled for a matching extension");
     click(r, "confirm");
 
-    expect(rename_dialog_current() == NULL, "the pair rename left the popup open");
+    expect(rename_dialog_of(win) == NULL, "the pair rename left the popup open");
     expect(!file_present(a), "\"unit_a.png\" is still there after the pair rename");
     expect(!file_present(t), "\"unit_a.txt\" is still there after the pair rename");
     char* za = test_private_path("unit_z.png");
@@ -418,7 +418,7 @@ static void t14_9_refused_rename_stays(Window* win)
     test_rename_type(r, "stay_a.gif");
     expect(rename_dialog_confirm(r) == false, "Confirm accepted an extension change for a pair");
 
-    RenameDialog* still = rename_dialog_current();
+    RenameDialog* still = rename_dialog_of(win);
     expect(still == r, "a refused rename closed the popup");
 
     char* why = test_rename_error_text(still);
@@ -446,7 +446,7 @@ static void t14_10_no_media_no_popup(Window* win)
     ui_invalidate(window_render(win));
 
     test_press(win, CMD_RENAME, 1);
-    expect(rename_dialog_current() == NULL, "F2 opened a popup with nothing on screen");
+    expect(rename_dialog_of(win) == NULL, "F2 opened a popup with nothing on screen");
 }
 
 /* -------------------------------------------------------------- T14.11 */
@@ -611,7 +611,7 @@ static void t14_13_field_focus_and_stem_selection(Window* win)
     free(typed);
 
     click(r, "cancel");
-    expect(rename_dialog_current() == NULL, "Cancel left the popup open");
+    expect(rename_dialog_of(win) == NULL, "Cancel left the popup open");
 
     vo_shutdown(window_view_order(win));
     free(a); free(b);

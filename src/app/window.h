@@ -109,6 +109,11 @@ AboutWindow* window_about(Window* window);
 void         window_toggle_about(Window* window);  /* open it, close it if open */
 void         window_close_about(Window* window);   /* destroy it when there is one */
 
+/* The rename popup of this window: its handle while one is open, NULL otherwise.
+   ui_rename.c owns the popup object; this names the window it belongs to. */
+HWND         window_rename_popup(Window* window);
+void         window_set_rename_popup(Window* window, HWND hwnd);
+
 /* The settings window belongs to the app: it is opened as an owned window of
    this one and closed through the app. */
 void            window_toggle_settings(Window* window);

@@ -19,8 +19,8 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
    colours: doc/rendering.md.
    -------------------------------------------------------------------------- */
 
-/* There is one rename popup per process; the `RenameDialog` object is its window's
-   user data and lives as long as the window does. */
+/* Each window has its own rename popup; the `RenameDialog` object is that popup's
+   window user data and lives as long as the popup window does. */
 typedef struct RenameDialog RenameDialog;
 
 /* The popup of the unit under the cursor of `owner`: created the first time it is
@@ -28,8 +28,8 @@ typedef struct RenameDialog RenameDialog;
     popup could not be created; the reason is then in util_last_error(). */
 RenameDialog* rename_dialog_open(Window* owner);
 
-/* The popup this process has open, NULL while none is. */
-RenameDialog* rename_dialog_current(void);
+/* The popup of `owner`, NULL while it has none open. */
+RenameDialog* rename_dialog_of(Window* owner);
 
 /* Confirm: rename the unit's files, update the view order and show the unit again.
    false when the name was refused (the popup stays open and carries the reason).

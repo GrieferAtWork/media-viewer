@@ -559,11 +559,11 @@ the owner's paint DC is clipped by `WS_CLIPCHILDREN`.
 ## The rename popup
 
 `rename_dialog_open(win)` (`ui_rename.c`) is the only way in: `CMD_RENAME` (F2) and the menu
-entry "Rename file" run it. There is one popup per process: `rename_dialog_current()` returns
-its `RenameDialog` object, NULL while it is closed, and `rename_dialog_close(popup)` destroys
-its window. `RenameDialog` is built after the window exists — `WM_CREATE` is left to
+entry "Rename file" run it. Each window has its own popup: `rename_dialog_of(win)` returns
+that window's `RenameDialog` object, NULL while it is closed, and `rename_dialog_close(popup)`
+destroys its window. `RenameDialog` is built after the window exists — `WM_CREATE` is left to
 `DefWindowProc`, the object is created and put in `GWLP_USERDATA` right after
-`CreateWindowExW`, and `WM_DESTROY` frees it and clears `g_current`.
+`CreateWindowExW`, and `WM_DESTROY` frees it and clears the owner's `window_rename_popup`.
 
 It is an owned window of class `MediaViewerRenameDialog`, `WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN`,
 created `dpi_scale(420)` by `dpi_scale(170)` wide/tall — the size passed to `CreateWindowExW`

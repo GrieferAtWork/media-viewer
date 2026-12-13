@@ -266,10 +266,10 @@ void input_execute_command(Window* win, Command cmd)
             if (item) rename_dialog_open(win);
             break;
         case CMD_RENAME_CONFIRM:
-            rename_dialog_confirm(rename_dialog_current());
+            rename_dialog_confirm(rename_dialog_of(win));
             break;
         case CMD_RENAME_CANCEL:
-            rename_dialog_close(rename_dialog_current());
+            rename_dialog_close(rename_dialog_of(win));
             break;
         case CMD_CLOSE_APP:
             window_request_close(win);
