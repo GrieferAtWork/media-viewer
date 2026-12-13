@@ -1185,7 +1185,7 @@ const Test phase7_icon_tests[] = {
     INTEGRATION_TEST("T7.33", "a disabled button keeps its glyph on its own face", t7_33_disabled_button_keeps_its_glyph),
     INTEGRATION_TEST("T7.34", "menu entries are measured and drawn around the glyph", t7_34_menu_entries),
     INTEGRATION_TEST("T7.35", "a menu entry's width follows ui-font-size", t7_35_menu_font_size),
-    INTEGRATION_TEST("T7.36", "drawing glyphs leaves no GDI objects behind", t7_36_glyph_drawing_leaks_nothing),
+    SOLO_INTEGRATION_TEST("T7.36", "drawing glyphs leaves no GDI objects behind", t7_36_glyph_drawing_leaks_nothing),
     INTEGRATION_TEST("T7.82", "the time label is lettered inside its text width", t7_82_time_label_is_lettered),
     INTEGRATION_TEST("T7.46", "a greyed menu entry is painted dimmed", t7_46_greyed_menu_entries_are_dimmed),
     INTEGRATION_TEST("T7.93", "the zoom-rule entry in effect is painted with a tinted square behind its glyph", t7_93_the_active_zoom_rule_is_marked),
