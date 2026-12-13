@@ -108,9 +108,6 @@ AVCodecContext* ffmpeg_open_decoder(const LibFFmpeg* ff, const AVFormatContext* 
                                     int stream, const AVCodec* codec);
 
 #ifndef WITHOUT_TESTS
-/* true once ffmpeg_require() has bound the DLLs. */
-bool      test_ffmpeg_loaded(void);
-
 /* FFmpeg's own messages: with capture on they are collected instead of printed.
    test_ffmpeg_log_text() returns everything collected since the capture started
    (heap string, collector emptied). Tests that expect an FFmpeg error capture;

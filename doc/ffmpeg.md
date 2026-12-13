@@ -6,8 +6,8 @@ and resolves every entry point with `GetProcAddress`; the result is one global
 
 ## Lazy, once
 
-`ffmpeg_require()` loads on first call and returns the same object afterwards
-(`test_ffmpeg_loaded()` reports the state). Loading is serialised by a static
+`ffmpeg_require()` loads on first call and returns the same object afterwards.
+Loading is serialised by a static
 `SRWLOCK`, so two videos opened at once bind only once. On failure it returns
 `NULL` and leaves the reason in the calling thread's last-error slot; nothing
 stays loaded. `ffmpeg_shutdown()` `FreeLibrary`s all five modules and clears the

@@ -171,14 +171,6 @@ AVCodecContext* ffmpeg_open_decoder(const LibFFmpeg* ff, const AVFormatContext* 
 }
 
 #ifndef WITHOUT_TESTS
-bool test_ffmpeg_loaded(void)   // [lock]
-{
-    AcquireSRWLockExclusive(&g_ffmpeg_lock);
-    bool loaded = g_ffmpeg_bound;
-    ReleaseSRWLockExclusive(&g_ffmpeg_lock);
-    return loaded;
-}
-
 /* FFmpeg's messages collected into a buffer while a test expects an error. */
 static Buf  g_log_capture;   // [owned] the messages collected since the capture started
 
