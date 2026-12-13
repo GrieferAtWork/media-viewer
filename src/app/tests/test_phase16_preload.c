@@ -164,6 +164,8 @@ static void t16_5_navigation_adopts_the_cached_object(Window* win)
 
     long long baseline = test_image_live_buffers();
     expect(show_order(win, order, 4, a), "the first unit never came up");
+    expect(settle_unit(win, 2000), "the first unit never settled");
+    expect(media_item_present(render_media(rd(win))), "the first unit is not on screen whole");
 
     Media* ahead  = test_split_cached_side(un(win), 1);
     Media* shown  = render_media(rd(win));
@@ -483,7 +485,6 @@ static void t16_15_text_neighbour_cached_without_pane(Window* win)
 
     expect(show_order(win, order, 2, image), "the first unit never came up");
     render_poll(rd(win));
-    int panes      = test_textview_instance_count();
     int composites = test_render_composite_count(rd(win));
 
     Media* cached = test_split_cached_side(un(win), 1);
@@ -491,7 +492,7 @@ static void t16_15_text_neighbour_cached_without_pane(Window* win)
     size_t doc_len = test_media_text_length(cached);
     expect(doc_len >= file_len - 1, "the cached document holds %zu of the file's %zu bytes",
            doc_len, file_len);
-    expect(test_textview_instance_count() == panes, "a cached text item opened a pane");
+    expect(textview_handle(media_textview(cached)) == NULL, "a cached text item opened a pane");
     expect(test_render_composite_count(rd(win)) == composites, "a cached text item composed a pane");
 
     free(image); free(text);
@@ -706,11 +707,18 @@ static void t16_22_cached_item_arms_no_overlay(Window* win)
 
     Media* cached = test_split_cached_side(un(win), 1);
     expect(cached != NULL, "the next file is not cached");
-    expect(loader_running(media_loader(cached)), "the cached decode is not in flight");
+    expect(test_loader_wait_running(media_loader(cached), 2000), "the cached decode is not in flight");
     expect(!media_overlay_wanted(cached), "a cached item wants the loading overlay");
 
+    /* The shown decode runs to its end while the cached one stays held: the item
+       on screen ends up whole and carries no overlay, and the cached decode still
+       has none. */
     test_loader_release(media_loader(render_media(rd(win))));
+    expect(test_loader_wait_terminal(media_loader(render_media(rd(win))), 2000),
+           "the shown decode never finished");
     expect(!media_overlay_wanted(render_media(rd(win))), "the shown item's overlay state changed");
+    expect(loader_running(media_loader(cached)), "the cached decode finished without being released");
+    expect(!media_overlay_wanted(cached), "a held cached decode armed the loading overlay");
     test_loader_release(media_loader(cached));
 
     free(shown); free(cached_media);

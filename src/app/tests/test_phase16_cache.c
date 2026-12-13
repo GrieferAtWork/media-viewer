@@ -104,7 +104,7 @@ static void t16_32_cached_text_side_gets_its_pane(Window* win)
        cached item, with no pane around it. */
     render_poll(rd(win));
     expect(test_media_text_length(cached_text) > 0, "the cached description holds no document");
-    expect(test_textview_instance_count() == 0, "the cached text opened a pane");
+    expect(textview_handle(media_textview(cached_text)) == NULL, "the cached text opened a pane");
 
     render_go_prev(rd(win));
 
