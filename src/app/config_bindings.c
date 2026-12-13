@@ -79,22 +79,24 @@ static bool vk_from_name(const char* s, int* out)
     return false;
 }
 
-static char g_letter_buf[2];
-
-static const char* vk_to_name(int vk)
+/* A letter or digit key has no table entry: its name is built in `letter`, a
+   buffer the caller owns. */
+static const char* vk_to_name(int vk, char* letter)
 {
+    app_assert(letter != NULL);
+
     for (size_t i = 0; i != countof(g_vk_names); ++i)
         if (g_vk_names[i].vk == vk) return g_vk_names[i].name;
 
     if (vk >= 'A' && vk <= 'Z') {
-        g_letter_buf[0] = (char)(vk - 'A' + 'a');
-        g_letter_buf[1] = '\0';
-        return g_letter_buf;
+        letter[0] = (char)(vk - 'A' + 'a');
+        letter[1] = '\0';
+        return letter;
     }
     if (vk >= '0' && vk <= '9') {
-        g_letter_buf[0] = (char)vk;
-        g_letter_buf[1] = '\0';
-        return g_letter_buf;
+        letter[0] = (char)vk;
+        letter[1] = '\0';
+        return letter;
     }
     return "none";
 }
@@ -251,7 +253,8 @@ char* binding_trigger_text(const Binding* b)
     if (b->mods & KEY_MOD_CTRL)  buf_append_str(&mods, "ctrl+");
     if (b->mods & KEY_MOD_SHIFT) buf_append_str(&mods, "shift+");
     if (b->mods & KEY_MOD_ALT)   buf_append_str(&mods, "alt+");
-    buf_append_str(&mods, vk_to_name(b->code));
+    char letter[2];
+    buf_append_str(&mods, vk_to_name(b->code, letter));
     return buf_take(&mods);
 }
 
