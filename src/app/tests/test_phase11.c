@@ -507,7 +507,7 @@ const Test phase11_tests[] = {
     INTEGRATION_TEST("T11.11", "keys the pane does not consume",       t11_11_keys_the_pane_does_not_consume),
     INTEGRATION_TEST("T11.12", "mouse buttons over the pane",          t11_12_x_buttons_on_the_pane),
     UNIT_TEST("T11.23", "invalid UTF-8 is read as CP1252",      t11_23_invalid_utf8_falls_back_to_cp1252),
-    INTEGRATION_TEST("T11.31", "two panes live side by side",          t11_31_two_panes_coexist),
-    INTEGRATION_TEST("T11.32", "the class follows the live panes",     t11_32_the_class_follows_the_panes),
+    SOLO_INTEGRATION_TEST("T11.31", "two panes live side by side",          t11_31_two_panes_coexist),
+    SOLO_INTEGRATION_TEST("T11.32", "the class follows the live panes",     t11_32_the_class_follows_the_panes),
     TEST_TABLE_END
 };
