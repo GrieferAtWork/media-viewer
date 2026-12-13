@@ -82,6 +82,7 @@ A general-purpose image/video/text viewer application for Windows.
 	- No long-running tests or artificial sleep-delays
 		- No test takes longer than 1s on decent hardware
 		- No flaky tests: async operations are always waited for directly (with a timeout), but no sleep-based polls/delays
+		- Timings never matter: nothing async is assumed to have happened because time has passed, no matter how fast it should be. Async operations finishing must always be proven.
 	- Some types of failures (heap corruption/leaks) are only detectable in debug builds
 - Build by running `build.bat` (only modified source files are re-built)
 - Extensible media loader (adding support for more formats is easy)
