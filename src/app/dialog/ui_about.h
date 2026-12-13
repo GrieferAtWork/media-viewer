@@ -1,5 +1,5 @@
-#ifndef APP_UI_ABOUT_H
-#define APP_UI_ABOUT_H
+#ifndef APP_DIALOG_UI_ABOUT_H
+#define APP_DIALOG_UI_ABOUT_H
 
 #include "../definc.h"
 

@@ -1,5 +1,5 @@
-#ifndef APP_UI_SETTINGS_PRIV_H
-#define APP_UI_SETTINGS_PRIV_H
+#ifndef APP_DIALOG_UI_SETTINGS_PRIV_H
+#define APP_DIALOG_UI_SETTINGS_PRIV_H
 
 #include "ui_settings.h"
 

@@ -4,8 +4,8 @@
  * singleton, which comes up the first time a video is opened and is unloaded by
  * ffmpeg_shutdown(). doc/ffmpeg.md.
  */
-#ifndef APP_FFMPEG_H
-#define APP_FFMPEG_H
+#ifndef APP_DYNLIB_FFMPEG_H
+#define APP_DYNLIB_FFMPEG_H
 
 #include "../definc.h"
 
@@ -116,4 +116,4 @@ void      test_ffmpeg_capture_logs(bool on);
 char*     test_ffmpeg_log_text(void);
 #endif // !WITHOUT_TESTS
 
-#endif /* APP_FFMPEG_H */
+#endif /* APP_DYNLIB_FFMPEG_H */

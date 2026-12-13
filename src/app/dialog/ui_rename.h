@@ -1,5 +1,5 @@
-#ifndef APP_UI_RENAME_H
-#define APP_UI_RENAME_H
+#ifndef APP_DIALOG_UI_RENAME_H
+#define APP_DIALOG_UI_RENAME_H
 
 #include "../definc.h"
 
