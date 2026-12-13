@@ -108,6 +108,12 @@ static void t3_1_magic_table(void)
                                                0x40,0,0,0, 0x16,0,0,0 };
     static const unsigned char cursor_head[] = { 0,0, 2,0, 1,0, 0x10,0x10 };
     static const char         txt_head[]   = "The quick brown fox jumps\n";
+    /* Fuji RAF: the magic alone is enough for LibRaw's identify(). */
+    static const unsigned char raf_head[]  = { 'F','U','J','I','F','I','L','M',
+                                               0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0,
+                                               0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0,
+                                               0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0,
+                                               0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0 };
 
     static const MagicCase cases[] = {
         { "photo.bmp",   bmp_head,  sizeof(bmp_head),  FMT_BMP, KIND_IMAGE },
@@ -135,7 +141,8 @@ static void t3_1_magic_table(void)
         /* MPEG-TS has no signature inside 64 bytes: 188-byte packets put the
            sync byte too far apart, so only the extension identifies it. */
         { "stream.m2ts", ts_head,   sizeof(ts_head),   FMT_MPEGTS, KIND_VIDEO },
-        { "shell.ico",   ico_head,  sizeof(ico_head),  FMT_ICO, KIND_IMAGE }
+        { "shell.ico",   ico_head,  sizeof(ico_head),  FMT_ICO, KIND_IMAGE },
+        { "shot.nef",    raf_head,  sizeof(raf_head),  FMT_RAW, KIND_IMAGE }
     };
 
     for (size_t i = 0; i < countof(cases); ++i) {
@@ -200,6 +207,35 @@ static void t3_1_magic_table(void)
         mediatype_detect("bitmap.ppm", head, len, &p);
         expect(p.kind == KIND_UNKNOWN && p.from_header,
                "a '.ppm' extension rescued a binary PBM bitmap");
+        mediatype_probe_free(&p);
+    }
+
+    /* Camera raw: LibRaw's identify() decides. A magic it recognises is
+       conclusive; plain binary filler is not a raw format. */
+    {
+        unsigned char head[MEDIATYPE_HEAD_BYTES];
+        size_t len = 0;
+        MediaProbe p;
+
+        head_copy(head, raf_head, sizeof(raf_head), &len);
+        mediatype_detect("shot.RAF", head, len, &p);
+        expect(p.format == FMT_RAW && p.kind == KIND_IMAGE && p.from_header,
+               "a LibRaw-recognised raw header detected as %s",
+               mediatype_format_name(p.format));
+        expect(detail_contains(&p, "LibRaw"),
+               "the raw description does not name the library: %s",
+               mediatype_error_text(&p));
+        mediatype_probe_free(&p);
+
+        memset(head, 0, sizeof(head));
+        mediatype_detect("filler.bin", head, MEDIATYPE_HEAD_BYTES, &p);
+        expect(p.format != FMT_RAW, "zero filler detected as raw");
+        mediatype_probe_free(&p);
+
+        head_copy(head, bmp_head, sizeof(bmp_head), &len);
+        mediatype_detect("photo.bmp", head, len, &p);
+        expect(p.format == FMT_BMP, "a BMP header was taken for raw: %s",
+               mediatype_format_name(p.format));
         mediatype_probe_free(&p);
     }
 
@@ -729,9 +765,10 @@ static void t3_7_handler_capabilities(void)
            "the nanosvg handler declares a frame path");
     expect(svg && svg->raster != NULL, "the nanosvg handler has no raster entry");
 
-    /* Registered but not yet decoded: video. */
+    /* Registered but not yet decoded: video, and raw (LibRaw is linked for the
+       header sniff only; no decoder is wired in yet). */
     static const MediaFormat unwired[] = {
-        FMT_MP4, FMT_MKV, FMT_AVI, FMT_FLV
+        FMT_MP4, FMT_MKV, FMT_AVI, FMT_FLV, FMT_RAW
     };
     for (int i = 0; i < (int)countof(unwired); ++i) {
         const Loader* l = loader_find_format(unwired[i]);

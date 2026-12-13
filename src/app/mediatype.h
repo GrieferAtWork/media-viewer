@@ -47,6 +47,7 @@ typedef enum MediaFormat {
     FMT_MPEGTS,/* MPEG-2 transport stream */
     FMT_OGG,   /* Ogg carrying video */
     FMT_WEBP,  /* webp, still or animated */
+    FMT_RAW,   /* camera raw: any format LibRaw identifies */
     FMT_COUNT  /* number of entries + 1; used by the registry consistency check */
 } MediaFormat;
 

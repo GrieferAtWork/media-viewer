@@ -49,6 +49,7 @@ set SCILIB=%ROOT%\src\external\scintilla\lib\scintilla.lib
 set SQLLIB=%ROOT%\src\external\sqlite\lib\sqlite.lib
 set WEBPLIB=%ROOT%\src\external\libwebp\lib\libwebp.lib
 set PNGLIB=%ROOT%\src\external\libpng\lib\libpng.lib
+set RAWLIB=%ROOT%\src\external\libraw\lib\libraw.lib
 
 rem The text pane needs Scintilla: build the static library if it is not there.
 if not exist "%SCILIB%" call "%ROOT%\src\external\scintilla\build.bat"
@@ -62,6 +63,10 @@ if not exist "%WEBPLIB%" call "%ROOT%\src\external\libwebp\build.bat"
 rem PNG pictures are read by libpng (plus its zlib): build both static
 rem libraries if they are not there.
 if not exist "%PNGLIB%" call "%ROOT%\src\external\libpng\build.bat"
+
+rem Camera raw headers are sniffed by LibRaw: build the static library if it is
+rem not there.
+if not exist "%RAWLIB%" call "%ROOT%\src\external\libraw\build.bat"
 
 if not exist "%OBJROOT%" mkdir "%OBJROOT%"
 if not exist "%OUTDIR%" mkdir "%OUTDIR%"

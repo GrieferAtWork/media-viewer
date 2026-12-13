@@ -7,6 +7,7 @@
 #include "mediatype.h"
 #include "config.h"
 #include "util.h"
+#include "../external/libraw/raw_probe.h"   /* is_raw_image_header(): LibRaw's identify() */
 #ifndef WITHOUT_TESTS
 #include "test_context.h"   /* test_app(): the app the suite runs on */
 #endif // !WITHOUT_TESTS
@@ -70,6 +71,7 @@ static int min_header_bytes(MediaFormat fmt)
         case FMT_CUR: return 6;
         case FMT_ANI: return 12;
         case FMT_SVG: return 4;
+        case FMT_RAW: return 64;
         case FMT_TXT: return 1;
         default:      return 0;
     }
@@ -306,6 +308,12 @@ static HeaderProbe mediatype_probe_header(const unsigned char* head, size_t head
 
         if (looks_like_tga(head, head_len))
             return probe_result(FMT_TGA, "structurally valid TGA header");
+
+        /* LibRaw's own identify(): it picks a decoder for the header it was
+           handed, so a picked decoder means the head is a raw format LibRaw
+           understands. */
+        if (is_raw_image_header(head, head_len))
+            return probe_result(FMT_RAW, "header identified by LibRaw as camera raw");
     }
 
     {
@@ -337,14 +345,14 @@ static HeaderProbe mediatype_probe_header(const unsigned char* head, size_t head
 static const char* g_format_names[] = {
     "unknown", "bmp", "jpg", "png", "gif", "svg", "psd", "tga", "ppm", "pgm",
     "ico", "cur", "ani", "txt", "mp4", "mkv", "avi", "flv", "asf", "mpeg",
-    "mpegts", "ogg", "webp"
+    "mpegts", "ogg", "webp", "raw"
 };
 
 static const MediaKind g_format_kinds[] = {
     KIND_UNKNOWN, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE,
     KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE,
     KIND_IMAGE, KIND_TEXT, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO,
-    KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_IMAGE
+    KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_IMAGE, KIND_IMAGE
 };
 
 /* Supported extensions. The header beats the extension. Every container here is

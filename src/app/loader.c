@@ -66,6 +66,9 @@ static const Loader g_loaders[] = {
 
     { "ffmpeg",    KIND_VIDEO, { FMT_MP4, FMT_MKV, FMT_AVI, FMT_FLV, FMT_ASF,
                                  FMT_MPEG, FMT_MPEGTS, FMT_OGG, FMT_UNKNOWN },
+      NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL },
+
+    { "libraw",    KIND_IMAGE, { FMT_RAW, FMT_UNKNOWN },
       NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL }
 };
 

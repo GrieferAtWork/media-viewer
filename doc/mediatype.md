@@ -7,7 +7,7 @@ bytes (`MEDIATYPE_HEAD_BYTES`) and the path. No I/O inside the sniff itself.
 
 | Kind | Formats |
 |---|---|
-| `KIND_IMAGE` | bmp, jpg/jpeg, png/apng, webp, gif, svg, psd, tga, ppm, pgm, ico, cur, ani |
+| `KIND_IMAGE` | bmp, jpg/jpeg, png/apng, webp, gif, svg, psd, tga, ppm, pgm, ico, cur, ani, raw |
 | `KIND_TEXT`  | txt, md |
 | `KIND_VIDEO` | mp4/mov/m4v/3gp/3g2, mkv/webm/mk3d, avi, flv, asf/wmv, mpeg, mpegts, ogv |
 | `KIND_UNKNOWN` | anything else |
@@ -62,6 +62,7 @@ exempt — an SVG file is text.
 | `P3`/`P6` | ppm | |
 | `P1`/`P4` | — | PBM: unsupported, decisive header |
 | structural 18-byte TGA header | tga | as `stbi__tga_info` accepts: colour-map flag 0/1; paletted ⇒ type 1/9, palette bits 8/15/16/24/32, non-empty palette, bpp 8/16; unpaletted ⇒ type 2/3/10/11, bpp 8/15/16/24/32; non-zero w/h |
+| LibRaw's `identify()` picks a decoder for the head | raw | camera raw: the head is handed to `is_raw_image_header()` (`src/external/libraw/src/src/utils/raw_header_probe.cpp`), which runs it through a buffer datastream; a set decoder means the head is a raw format LibRaw knows. No extension list: only the header decides |
 | `<svg` after optional BOM/whitespace | svg | |
 | `<?xml` + `svg` element | svg | XML without `svg` ⇒ unknown |
 | printable bytes, or NULs shaped like UTF-16/UTF-32 | txt | weak rule |
