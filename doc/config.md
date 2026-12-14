@@ -59,6 +59,8 @@ key = value          # or ; comment; blank lines ignored
 | enum | one of the listed names, case-insensitive | the name |
 | bindings | comma-separated trigger list | canonical trigger list |
 | string | non-empty text after `=` | as given |
+| long string | non-empty text after `=` (multiline in the settings dialog) | as given |
+| font | non-empty font face name | as given |
 
 An int that doesn't fit in `int` and an empty string are rejected with a warning.
 An enum whose first value is `none` also accepts `false/0/no/off` for `none` and
