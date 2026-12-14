@@ -65,7 +65,7 @@ exempt — an SVG file is text.
 | `P3`/`P6` | ppm | |
 | `P1`/`P4` | — | PBM: unsupported, decisive header |
 | structural 18-byte TGA header | tga | as `stbi__tga_info` accepts: colour-map flag 0/1; paletted ⇒ type 1/9, palette bits 8/15/16/24/32, non-empty palette, bpp 8/16; unpaletted ⇒ type 2/3/10/11, bpp 8/15/16/24/32; non-zero w/h |
-| LibRaw's `identify()` picks a decoder for the head | raw | camera raw: before the check the head is pre-read to 2048 bytes through the probe's handle. The head is handed to `is_raw_image_header()` (`src/external/libraw/src/src/utils/raw_header_probe.cpp`), which runs it through a buffer datastream; a set decoder means the head is a raw format LibRaw knows. No extension list: only the header decides |
+| LibRaw's `identify()` picks a decoder for the head | raw | camera raw: before the check the head is pre-read to 2048 bytes through the probe's handle. The head is handed to `is_raw_image_header()` (`src/external/libraw/src/src/utils/raw_header_probe.cpp`), which runs it through a buffer datastream; a set decoder means the head is a raw format LibRaw knows. The extension table maps every extension a known raw format uses (`.3fr`, `.arw`, `.dng`, `.nef`, `.raw`, ...) to `raw`; without a matching header the extension alone identifies it (`from_header` false) |
 | `<svg` after optional BOM/whitespace | svg | |
 | `<?xml` + `svg` element | svg | XML without `svg` ⇒ unknown |
 | printable bytes, or NULs shaped like UTF-16/UTF-32 | txt | weak rule |

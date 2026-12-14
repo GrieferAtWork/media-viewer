@@ -27,10 +27,19 @@
     "-, reload, rename, move_to_trash, " \
     "-, settings, close"
 
+/* Camera raw extensions: the same list as the raw rows of the extension table
+   (mediatype.c). Kept separate so the raw formats stay a block of their own. */
+#define RAW_IMAGE_FORMAT_EXTENSIONS \
+    "*.3fr;*.ari;*.arw;*.bay;*.braw;*.crw;*.cr2;*.cr3;*.cap;*.data;*.dcs;*.dcr;" \
+    "*.dng;*.drf;*.eip;*.erf;*.fff;*.gpr;*.iiq;*.k25;*.kdc;*.mdc;*.mef;*.mos;" \
+    "*.mrw;*.nef;*.nrw;*.obm;*.orf;*.pef;*.ptx;*.pxn;*.r3d;*.raf;*.raw;*.rwl;" \
+    "*.rw2;*.rwz;*.sr2;*.srf;*.srw;*.x3f"
+
 #define VIEW_ORDER_DEFAULT \
     "*.bmp;*.jpg;*.jpeg;*.png;*.apng;*.gif;*.svg;*.psd;*.tga;*.ppm;*.pgm;*.ico;" \
     "*.cur;*.ani;*.txt;*.md;*.mp4;*.mov;*.m4v;*.3gp;*.3g2;*.mkv;*.mk3d;*.webm;*.avi;*.flv;" \
-    "*.asf;*.wmv;*.mpg;*.mpeg;*.m2v;*.vob;*.ts;*.mts;*.m2ts;*.ogv;*.webp"
+    "*.asf;*.wmv;*.mpg;*.mpeg;*.m2v;*.vob;*.ts;*.mts;*.m2ts;*.ogv;*.webp;" \
+    RAW_IMAGE_FORMAT_EXTENSIONS
 
 /* name, label, kind, default, field, min, max, has_range, clamp, enums,
    enum count, binding slot, tab, section, sub */

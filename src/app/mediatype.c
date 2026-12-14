@@ -393,7 +393,21 @@ static const struct { const char* ext; MediaFormat fmt; } g_ext_table[] = {
     {"mpg",  FMT_MPEG}, {"mpeg", FMT_MPEG}, {"m2v",  FMT_MPEG}, {"vob",  FMT_MPEG},
     {"ts",   FMT_MPEGTS}, {"mts", FMT_MPEGTS}, {"m2ts", FMT_MPEGTS},
     {"ogv",  FMT_OGG},
-    {"webp", FMT_WEBP}
+    {"webp", FMT_WEBP},
+    /* Camera raw: the extensions every raw format is known under. The header
+       still decides when it is conclusive. Kept in step with
+       RAW_IMAGE_FORMAT_EXTENSIONS (config_keys.c). */
+    {"3fr",  FMT_RAW}, {"ari",  FMT_RAW}, {"arw",  FMT_RAW}, {"bay",  FMT_RAW},
+    {"braw", FMT_RAW}, {"crw",  FMT_RAW}, {"cr2",  FMT_RAW}, {"cr3",  FMT_RAW},
+    {"cap",  FMT_RAW}, {"data", FMT_RAW}, {"dcs",  FMT_RAW}, {"dcr",  FMT_RAW},
+    {"dng",  FMT_RAW}, {"drf",  FMT_RAW}, {"eip",  FMT_RAW}, {"erf",  FMT_RAW},
+    {"fff",  FMT_RAW}, {"gpr",  FMT_RAW}, {"iiq",  FMT_RAW}, {"k25",  FMT_RAW},
+    {"kdc",  FMT_RAW}, {"mdc",  FMT_RAW}, {"mef",  FMT_RAW}, {"mos",  FMT_RAW},
+    {"mrw",  FMT_RAW}, {"nef",  FMT_RAW}, {"nrw",  FMT_RAW}, {"obm",  FMT_RAW},
+    {"orf",  FMT_RAW}, {"pef",  FMT_RAW}, {"ptx",  FMT_RAW}, {"pxn",  FMT_RAW},
+    {"r3d",  FMT_RAW}, {"raf",  FMT_RAW}, {"raw",  FMT_RAW}, {"rwl",  FMT_RAW},
+    {"rw2",  FMT_RAW}, {"rwz",  FMT_RAW}, {"sr2",  FMT_RAW}, {"srf",  FMT_RAW},
+    {"srw",  FMT_RAW}, {"x3f",  FMT_RAW}
 };
 
 MediaFormat mediatype_format_from_extension(const char* path)
