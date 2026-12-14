@@ -57,7 +57,6 @@ A general-purpose image/video/text viewer application for Windows.
 - Configurable via `.ini` file
 	- Stored alongside exe
 	- Only written on exit if changed since read
-	- Remembers windows position
 	- Configs:
 		- Colors / layout / background(-modes) / Fonts / Sizes
 		- Keyboard bindings
@@ -70,6 +69,7 @@ A general-purpose image/video/text viewer application for Windows.
 		- Upscaling/Down-sampling methods
 		- Panning behavior
 		- Animation streaming
+		- Remember windows position
 		- ...
 - Settings dialog
 	- UI Settings for everything from `.ini`
@@ -96,7 +96,7 @@ A general-purpose image/video/text viewer application for Windows.
 - Threading:
 	- UI/Main Thread (never blocks)
 	- Image loader thread(s)
-	- "Media view-order" loader thread (STA thread: `CoInitializeEx(NULL, COINIT_APARTMENTTHREADED)`)
+	- "Media view-order" loader thread
 		- Exits once order is fully loaded
 	- Misc. helper threads
 - 0% CPU usage while idle (static image or paused animation/video)
@@ -112,7 +112,6 @@ A general-purpose image/video/text viewer application for Windows.
 - `/doc`: Implementation documentation
 - `/doc/index.md`: Overview of documentation
 - `/doc/tasks/...`: Implementation plans and tasks (by implementer, for implementer)
-- `/media`: Doc media files
 - `/src/app`: Source code for "media-viewer"
 - `/src/external`: External dependencies
 - `/src/tools/<name>`: Source code for auxiliary tools / POCs
