@@ -522,8 +522,15 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         case WM_DRAWITEM:
             {
                 const DRAWITEMSTRUCT* dis = (const DRAWITEMSTRUCT*)lp;
-                if (dis->CtlType == ODT_MENU) ui_menu_draw_item(window_menu(w), dis);
-                else                          ui_bar_draw_item(window_bar(w), dis);
+                if (dis->CtlType == ODT_MENU) {
+                    ui_menu_draw_item(window_menu(w), dis);
+                } else if (dis->CtlID >= MENU_COMMAND_BASE) {
+                    /* The error view's controls: their id is the command they run. */
+                    Media* shown = render_media(window_render(w));
+                    if (shown) media_overlay_draw_button(media_overlay(shown), w, dis);
+                } else {
+                    ui_bar_draw_item(window_bar(w), dis);
+                }
             }
             return 0;
 

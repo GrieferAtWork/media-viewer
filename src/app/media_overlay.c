@@ -3,6 +3,7 @@
 #include "media_overlay.h"
 
 #include <string.h>
+#include <vsstyle.h>
 
 #include "window.h"
 #include "render.h"
@@ -10,14 +11,18 @@
 #include "util.h"
 #include "ui_menu.h"
 #include "input.h"
+#include "icons.h"
+#include "dynlib/uxtheme.h"
 
 /* --------------------------------------------------------------------------
    What a media area shows while its media is not on screen: the "Loading..."
    overlay of a decode in flight - drawn over a preview standing in for that
    media, or over an area with no pixels at all - or the error text of a failed
-   load with the "Open Externally" and "Retry" buttons next to each other. Both
-   are drawn into the composite buffer at the origin and size of the area they
-   cover.
+   load with the two controls that stand under it: one for opening the file
+   externally, one for reading it again. Both are owner-drawn push buttons
+   lettered with the glyph of the command they run, like the band's buttons.
+   Both are drawn into the composite buffer at the origin and size of the area
+   they cover.
    -------------------------------------------------------------------------- */
 
 /* Logical pixels between the two controls of the error view. */
@@ -36,6 +41,11 @@ void media_overlay_fini(MediaOverlay* overlay)
         gle_warnif(!DestroyWindow(overlay->_open_externally_button));
     if (overlay->_retry_button && IsWindow(overlay->_retry_button))
         gle_warnif(!DestroyWindow(overlay->_retry_button));
+    if (overlay->_button_theme) {
+        LibUxtheme* ux = uxtheme_require();
+        if (ux) gle_warnif(ux->CloseThemeData(overlay->_button_theme) != S_OK);
+        overlay->_button_theme = NULL;
+    }
     DBG_memset(overlay, sizeof(MediaOverlay));
 }
 
@@ -48,10 +58,12 @@ void media_overlay_hide_error_buttons(MediaOverlay* overlay)
         ShowWindow(overlay->_retry_button, SW_HIDE);
 }
 
+static LRESULT CALLBACK overlay_button_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
+
 /* The controls are real windows, so a handle is only usable while the window it
    belongs to still exists. */
 static HWND ensure_button(MediaOverlay* overlay, HWND* slot, Window* window,
-                          const wchar_t* text, Command cmd, const char* what)
+                          Command cmd, const char* what)
 {
     if (*slot && IsWindow(*slot)) return *slot;
     *slot = NULL;   /* the parent window is gone */
@@ -60,18 +72,143 @@ static HWND ensure_button(MediaOverlay* overlay, HWND* slot, Window* window,
     if (!parent) return NULL;
 
     /* The id is the command itself, tagged as a menu id: a click on this button
-       dispatches that command through the same path as a menu entry. */
-    *slot = CreateWindowExW(0, L"BUTTON", text,
-                            WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+       dispatches that command through the same path as a menu entry. The control
+       is owner-drawn, so its face and glyph are painted by this module. */
+    *slot = CreateWindowExW(0, L"BUTTON", L"",
+                            WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
                             0, 0, 1, 1, parent,
                             (HMENU)(UINT_PTR)(MENU_COMMAND_BASE + cmd),
-                            NULL, NULL);
+                            NULL, overlay);
     if (!*slot) {
         char* why = win_error_text(GetLastError());
         util_set_error("could not create the %s control (error %s)", what, why);
         free(why);
+        return NULL;
     }
+
+    /* An owner-drawn button has no built-in pointer tracking: the hot state is
+       recorded by a subclass of the stock BUTTON window proc. */
+    if (!overlay->_stock_button_proc)
+        overlay->_stock_button_proc = (WNDPROC)GetWindowLongPtrW(*slot, GWLP_WNDPROC);
+    if (overlay->_stock_button_proc) {
+        gle_warnif(!SetWindowLongPtrW(*slot, GWLP_USERDATA, (LONG_PTR)overlay));
+        gle_warnif(!SetWindowLongPtrW(*slot, GWLP_WNDPROC,
+                                     (LONG_PTR)overlay_button_proc));
+    }
+
     return *slot;
+}
+
+/* The overlay a control's window belongs to: recorded on the control when it is
+   created. */
+static MediaOverlay* overlay_of_button_window(HWND hwnd)
+{
+    return (MediaOverlay*)GetWindowLongPtrW(hwnd, GWLP_USERDATA);
+}
+
+static LRESULT CALLBACK overlay_button_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
+{
+    MediaOverlay* overlay = overlay_of_button_window(hwnd);
+    if (!overlay || !overlay->_stock_button_proc)
+        return DefWindowProcW(hwnd, msg, wp, lp);
+
+    /* The face is painted in one piece over the whole control. */
+    if (msg == WM_ERASEBKGND) return 1;
+
+    bool* hot = (hwnd == overlay->_open_externally_button) ? &overlay->_open_hot
+                                                           : &overlay->_retry_hot;
+
+    if (msg == WM_MOUSEMOVE) {
+        if (!*hot) {
+            *hot = true;
+            TRACKMOUSEEVENT tme;
+            tme.cbSize      = sizeof(TRACKMOUSEEVENT);
+            tme.dwFlags     = TME_LEAVE;
+            tme.hwndTrack   = hwnd;
+            tme.dwHoverTime = HOVER_DEFAULT;
+            gle_warnif(!TrackMouseEvent(&tme));
+        }
+    } else if (msg == WM_MOUSELEAVE) {
+        if (*hot) {
+            *hot = false;
+            gle_warnif(!RedrawWindow(hwnd, NULL, NULL, RDW_INVALIDATE | RDW_UPDATENOW));
+        }
+    }
+
+    return CallWindowProcW(overlay->_stock_button_proc, hwnd, msg, wp, lp);
+}
+
+/* --------------------------------------------------------------------------
+   Painting an error-view control: the system owns the control, the face and the
+   glyph are drawn here. The face is the "Button" theme in the control's state,
+   the glyph the icon of the command the control runs, in ink that reads against
+   that face and dimmed when the control is disabled - the same recipe the
+   control-bar buttons use.
+   -------------------------------------------------------------------------- */
+
+static int overlay_theme_state(const MediaOverlay* overlay, const DRAWITEMSTRUCT* dis)
+{
+    if (dis->itemState & (ODS_DISABLED | ODS_GRAYED)) return PBS_DISABLED;
+    if (dis->itemState & ODS_SELECTED)               return PBS_PRESSED;
+    if (dis->hwndItem == overlay->_open_externally_button ? overlay->_open_hot
+                                                          : overlay->_retry_hot) return PBS_HOT;
+    return PBS_NORMAL;
+}
+
+static void paint_button_face(MediaOverlay* overlay, Window* window, HDC dc,
+                              const RECT* r, int state)
+{
+    LibUxtheme* ux = uxtheme_require();
+    if (ux) {
+        if (!overlay->_button_theme)
+            overlay->_button_theme = ux->OpenThemeData(window_handle(window), L"Button");
+        if (overlay->_button_theme &&
+            ux->DrawThemeBackground(overlay->_button_theme, dc, BP_PUSHBUTTON, state, r, NULL) == S_OK)
+            return;
+    }
+
+    COLORREF face = GetSysColor(COLOR_3DFACE);
+    if (state == PBS_PRESSED)       face = GetSysColor(COLOR_3DSHADOW);
+    else if (state == PBS_DISABLED) face = GetSysColor(COLOR_3DLIGHT);
+
+    HBRUSH fill = CreateSolidBrush(face);
+    app_assert(fill != NULL);
+    gle_warnif(!FillRect(dc, r, fill));
+    gle_warnif(!DeleteObject(fill));
+
+    HBRUSH frame = CreateSolidBrush(GetSysColor(COLOR_3DSHADOW));
+    app_assert(frame != NULL);
+    gle_warnif(!FrameRect(dc, r, frame));
+    gle_warnif(!DeleteObject(frame));
+}
+
+void media_overlay_draw_button(MediaOverlay* overlay, Window* window,
+                               const DRAWITEMSTRUCT* dis)
+{
+    app_assert(overlay != NULL);
+    app_assert(dis != NULL);
+    app_assert(window != NULL);
+    if (!dis->hDC) return;
+
+    int w = dis->rcItem.right - dis->rcItem.left;
+    int h = dis->rcItem.bottom - dis->rcItem.top;
+    if (w <= 0 || h <= 0) return;
+
+    RECT face = { 0, 0, w, h };
+    int state = overlay_theme_state(overlay, dis);
+
+    paint_button_face(overlay, window, dis->hDC, &face, state);
+    if (dis->itemState & ODS_FOCUS) DrawFocusRect(dis->hDC, &face);
+
+    Command cmd = (Command)(dis->CtlID - MENU_COMMAND_BASE);
+    if (cmd <= 0 || cmd >= CMD_COUNT) return;
+
+    int gs = icon_square_size(w, h, ERROR_ICON_MARGIN_LOGICAL, (UINT)window_dpi(window));
+    if (gs <= 0) return;
+
+    icon_draw_contrast(window_config(window), dis->hDC, cmd,
+                       (w - gs) / 2, (h - gs) / 2, gs,
+                       state == PBS_DISABLED ? DISABLED_INK_DIM : 0);
 }
 
 typedef struct TextLine { int start; int end; } TextLine;
@@ -214,24 +351,21 @@ void media_overlay_draw_error(MediaOverlay* overlay, Window* window, HDC dc,
     if (button_top + bh > area_h) button_top = area_h - bh;
     if (button_top < 0) button_top = 0;
 
-    /* The pair is centred as a whole: "Open Externally" then "Retry". */
+    /* The pair is centred as a whole: the glyph that opens the file externally,
+       then the glyph that reads it again. */
     int row_left = (area_w - (2 * bw + bgap)) / 2;
     if (row_left < 0) row_left = 0;
 
-    HFONT font = render_text_font(window_render(window));
-
-    HWND open = ensure_button(overlay, &overlay->_open_externally_button, window,
-                              L"Open Externally", CMD_OPEN_EXTERNALLY, "open-externally");
+    HWND open  = ensure_button(overlay, &overlay->_open_externally_button, window,
+                               CMD_OPEN_EXTERNALLY, "open-externally");
     HWND retry = ensure_button(overlay, &overlay->_retry_button, window,
-                               L"Retry", CMD_RELOAD, "retry");
+                               CMD_RELOAD, "retry");
 
     if (open && IsWindow(open)) {
-        SendMessageW(open, WM_SETFONT, (WPARAM)font, TRUE);
         ShowWindow(open, SW_SHOW);
         gle_warnif(!SetWindowPos(open, NULL, row_left, button_top, bw, bh, SWP_NOZORDER));
     }
     if (retry && IsWindow(retry)) {
-        SendMessageW(retry, WM_SETFONT, (WPARAM)font, TRUE);
         ShowWindow(retry, SW_SHOW);
         gle_warnif(!SetWindowPos(retry, NULL, row_left + bw + bgap, button_top, bw, bh, SWP_NOZORDER));
     }

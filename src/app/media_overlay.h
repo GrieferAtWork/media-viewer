@@ -4,6 +4,7 @@
 #include "definc.h"
 
 #include <windows.h>
+#include <uxtheme.h>   /* HTHEME: the "Button" theme of the error view's controls */
 #include "config.h"   /* Config: the colours and padding an overlay draws with */
 
 #ifndef APP_WINDOW_FWD
@@ -17,12 +18,22 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
    and "Retry" buttons. media.c owns the overlay of the item on screen. doc/media.md.
    -------------------------------------------------------------------------- */
 
+/* Logical pixels of clearance between an error view control's glyph and its
+   frame. */
+#define ERROR_ICON_MARGIN_LOGICAL 2
+
 /* One overlay. Its members belong to media_overlay.c. */
 typedef struct MediaOverlay {
     HWND _open_externally_button;   /* [0..1] [owned] the "Open Externally" control,
                                      created when an error view is drawn */
     HWND _retry_button;             /* [0..1] [owned] the "Retry" control beside it,
                                      created when an error view is drawn */
+    bool _open_hot;                 /* the pointer is over the "Open Externally" control */
+    bool _retry_hot;                /* the pointer is over the "Retry" control */
+    WNDPROC _stock_button_proc;     /* [0..1] the stock BUTTON window proc the hot
+                                     state of the controls is layered on */
+    HTHEME _button_theme;           /* [0..1] the "Button" theme of the window the
+                                     controls belong to, opened on the first paint */
 } MediaOverlay;
 
 /* An overlay with no buttons yet. */
@@ -39,6 +50,12 @@ void media_overlay_draw_error(MediaOverlay* overlay, Window* window, HDC dc,
 
 /* Hide both buttons: they are shown only while an item failed to decode. */
 void media_overlay_hide_error_buttons(MediaOverlay* overlay);
+
+/* WM_DRAWITEM for one of the error view's controls: the themed face of a push
+   button and the glyph of the command it runs, drawn like a control-bar button.
+   The control's id is `MENU_COMMAND_BASE + Command`. */
+void media_overlay_draw_button(MediaOverlay* overlay, Window* window,
+                               const DRAWITEMSTRUCT* dis);
 
 /* The "Loading..." text with its shadow, centred in the area. */
 void media_overlay_draw_loading(Window* window, HDC dc, int area_w, int area_h,

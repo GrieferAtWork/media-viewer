@@ -252,6 +252,14 @@ their window is gone. `media_overlay_hide_error_buttons()` turns them off; every
 that paints an item without an error view calls it, as does an item taken off the screen
 (`media_set_displayed(m, false)`) and a `media_clear`.
 
+**The controls' face:** they are `BS_OWNERDRAW` — the owner window answers their
+`WM_DRAWITEM` with `media_overlay_draw_button()`, exactly like a band button: the
+"Button" theme in the control's state (normal/hot/pressed/disabled), a focus rectangle,
+and the glyph of the command the control carries, centred in the box left by
+`ERROR_ICON_MARGIN_LOGICAL` = 2 logical px of clearance, in ink that reads against the
+face and dimmed by `DISABLED_INK_DIM` when disabled. The hot state comes from a subclass
+of the stock `BUTTON` window proc, the same trick the band uses.
+
 ## The "Loading..." overlay
 
 `media_overlay_wanted(m)` is true when the item's loader has its overlay armed -

@@ -406,6 +406,159 @@ static void t12_31_reload_during_a_load_keeps_the_picture(Window* win)
     test_close_scene(win, f);
 }
 
+/* -------------------------------------------------------------- T12.32 */
+
+/* A surface the size of a control, painted the way WM_DRAWITEM paints it. */
+typedef struct ControlFace {
+    HDC          dc;
+    HBITMAP      dib;
+    unsigned char* bits;   /* [1..1] [owned] [0..w*h] RGBA of `dib` */
+    int w;
+    int h;
+} ControlFace;
+
+static bool control_face_open(int w, int h, ControlFace* face)
+{
+    BITMAPINFO bmi;
+    memset(&bmi, 0, sizeof(bmi));
+    bmi.bmiHeader.biSize        = sizeof(BITMAPINFOHEADER);
+    bmi.bmiHeader.biWidth       = w;
+    bmi.bmiHeader.biHeight      = -h;
+    bmi.bmiHeader.biPlanes      = 1;
+    bmi.bmiHeader.biBitCount    = 32;
+    bmi.bmiHeader.biCompression = BI_RGB;
+
+    void* bits = NULL;
+    face->dib = CreateDIBSection(NULL, &bmi, DIB_RGB_COLORS, &bits, NULL, 0);
+    if (!face->dib || !bits) {
+        if (face->dib) gle_warnif(!DeleteObject(face->dib));
+        face->dib = NULL; face->bits = NULL; face->dc = NULL;
+        return false;
+    }
+    face->dc   = CreateCompatibleDC(NULL);
+    gle_warnif(SelectObject(face->dc, face->dib) == HGDI_ERROR);
+    face->bits = (unsigned char*)bits;
+    face->w    = w;
+    face->h    = h;
+    return true;
+}
+
+static void control_face_close(ControlFace* face)
+{
+    if (face->dc)  { gle_warnif(SelectObject(face->dc, NULL) == HGDI_ERROR); gle_warnif(!DeleteDC(face->dc)); }
+    if (face->dib) gle_warnif(!DeleteObject(face->dib));
+    face->dc = NULL; face->dib = NULL; face->bits = NULL;
+}
+
+static void face_pixel(const ControlFace* f, int x, int y, int* r, int* g, int* b)
+{
+    const unsigned char* p = f->bits + (size_t)y * (size_t)f->w * 4 + (size_t)x * 4;
+    *r = p[0]; *g = p[1]; *b = p[2];
+}
+
+/* Paint one error-view control into `face` the way the owner answers WM_DRAWITEM. */
+static void draw_error_control(Window* win, MediaOverlay* ov, HWND ctl, Command cmd,
+                               ControlFace* face)
+{
+    DRAWITEMSTRUCT dis;
+    memset(&dis, 0, sizeof(dis));
+    dis.CtlType      = ODT_BUTTON;
+    dis.CtlID        = (UINT)(MENU_COMMAND_BASE + cmd);
+    dis.itemAction   = ODA_DRAWENTIRE;
+    dis.hwndItem     = ctl;
+    dis.hDC          = face->dc;
+    dis.rcItem.right = face->w;
+    dis.rcItem.bottom = face->h;
+
+    media_overlay_draw_button(ov, win, &dis);
+}
+
+/* Ink the control carries: the face painted with no command against the face
+   painted with `cmd`, so every differing pixel is the glyph. `mask` is filled
+   with that command's coverage at `gs` px and compared cell by cell against
+   the ink. */
+typedef struct GlyphInk {
+    int gs;         /* side of the glyph box, device px */
+    int ink;        /* pixels the glyph covers */
+    int outside;    /* ink beyond the glyph box */
+    int mismatch;   /* cells inked where the glyph has no coverage */
+} GlyphInk;
+
+static bool control_glyph_ink(Window* win, MediaOverlay* ov, HWND ctl, Command cmd,
+                              unsigned char* mask, int mask_cells, ControlFace* bare,
+                              ControlFace* painted, GlyphInk* out)
+{
+    RECT r;
+    if (!GetClientRect(ctl, &r)) return false;
+
+    int w = r.right - r.left, h = r.bottom - r.top;
+    out->gs = icon_square_size(w, h, ERROR_ICON_MARGIN_LOGICAL, (UINT)window_dpi(win));
+    if (out->gs <= 0 || out->gs * out->gs > mask_cells) return false;
+    if (!test_icon_mask(cmd, out->gs, mask)) return false;
+
+    if (!control_face_open(w, h, bare) || !control_face_open(w, h, painted)) return false;
+
+    draw_error_control(win, ov, ctl, CMD_NONE, bare);
+    draw_error_control(win, ov, ctl, cmd, painted);
+
+    int x0 = (w - out->gs) / 2, y0 = (h - out->gs) / 2;
+    out->ink = 0; out->outside = 0; out->mismatch = 0;
+
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            int ar, ag, ab, br, bg, bb;
+            face_pixel(bare, x, y, &ar, &ag, &ab);
+            face_pixel(painted, x, y, &br, &bg, &bb);
+            if (ar == br && ag == bg && ab == bb) continue;
+
+            if (x >= x0 && x < x0 + out->gs && y >= y0 && y < y0 + out->gs) {
+                ++out->ink;
+                if (mask[(y - y0) * out->gs + (x - x0)] == 0) ++out->mismatch;
+            } else {
+                ++out->outside;
+            }
+        }
+    }
+    return true;
+}
+
+static void t12_32_error_view_controls_show_their_glyphs(Window* win)
+{
+    static unsigned char mask[128 * 128];
+
+    Frame* f = test_scene(win, "truncated.png", 600, 400);
+
+    MediaOverlay* ov = media_overlay(render_media(window_render(win)));
+    HWND open  = test_media_open_button(ov);
+    HWND retry = test_media_retry_button(ov);
+    expect(open != NULL && retry != NULL, "the error view has no controls");
+
+    ControlFace bare, painted;
+    GlyphInk ink;
+
+    expect(control_glyph_ink(win, ov, open, CMD_OPEN_EXTERNALLY, mask, (int)countof(mask),
+                            &bare, &painted, &ink),
+           "the Open Externally control could not be painted with a glyph");
+    expect(ink.ink > 0, "the Open Externally control is painted with no glyph");
+    expect(ink.outside == 0, "the Open Externally control has ink outside its glyph box: lettering");
+    expect(ink.mismatch == 0, "the Open Externally control carries ink where its glyph has none: %d cells",
+           ink.mismatch);
+    control_face_close(&bare);
+    control_face_close(&painted);
+
+    expect(control_glyph_ink(win, ov, retry, CMD_RELOAD, mask, (int)countof(mask),
+                            &bare, &painted, &ink),
+           "the Retry control could not be painted with a glyph");
+    expect(ink.ink > 0, "the Retry control is painted with no glyph");
+    expect(ink.outside == 0, "the Retry control has ink outside its glyph box: lettering");
+    expect(ink.mismatch == 0, "the Retry control carries ink where its glyph has none: %d cells",
+           ink.mismatch);
+    control_face_close(&bare);
+    control_face_close(&painted);
+
+    test_close_scene(win, f);
+}
+
 const Test phase12_reload_tests[] = {
     INTEGRATION_TEST("T12.22", "Retry sits beside Open Externally on an error view", t12_22_retry_beside_open_externally),
     INTEGRATION_TEST("T12.23", "clicking Retry reads the failed file again",          t12_23_retry_click_reloads_the_failed_file),
@@ -415,5 +568,6 @@ const Test phase12_reload_tests[] = {
     INTEGRATION_TEST("T12.27", "f5 and ctrl+r reload, an unbound Reload stays on the menu", t12_27_reload_key),
     INTEGRATION_TEST("T12.28", "a split unit reloads as a whole",                    t12_28_reload_keeps_a_split_unit),
     INTEGRATION_TEST("T12.31", "Reload during a load keeps the picture on screen",   t12_31_reload_during_a_load_keeps_the_picture),
+    INTEGRATION_TEST("T12.32", "the error view's controls carry their command glyphs", t12_32_error_view_controls_show_their_glyphs),
     TEST_TABLE_END
 };
