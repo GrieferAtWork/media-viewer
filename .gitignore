@@ -22,16 +22,40 @@
 *.pdb
 *.ilk
 
-# Copied by "src/external/libpng/build.bat"
+# Generated tool output
+/tools/apng-unpacker/frames/
+/tools/icon-generator/icons/
+/tools/ffmpeg-poc/*.mp4
+
+# Fixtures the loader-API mock writes when it runs
+*.mock*
+
+# Bytecode emitted by the Python scripts under tools/git-normalize
+__pycache__/
+*.pyc
+
+# VS stuff
+/tools/ffmpeg-poc/.vs/
+/.vs/.vs/
+*.vcxproj.user
+*.sln.DotSettings.user
+
+
+# 3rd party stuff...
 /src/external/libpng/include/*.h
 /src/external/libpng/lib/*.lib
+
 /src/external/scintilla/include/*.h
 /src/external/scintilla/lib/*.lib
+
 /src/external/libwebp/include/*.h
 /src/external/libwebp/lib/*.lib
+
 /src/external/libraw/include/*.h
 /src/external/libraw/lib/*.lib
+
 /src/external/sqlite/lib/*.lib
+
 /src/external/libtiff/src/aclocal.m4
 /src/external/libtiff/src/autogen.sh
 /src/external/libtiff/src/build
@@ -59,24 +83,48 @@
 /src/external/libtiff/src/test
 /src/external/libtiff/include/*.h
 /src/external/libtiff/lib/*.lib
+
 /src/external/libjbig/include/*.h
 /src/external/libjbig/lib/*.lib
 
-
-# Generated tool output
-/tools/apng-unpacker/frames/
-/tools/icon-generator/icons/
-/tools/ffmpeg-poc/*.mp4
-
-# Fixtures the loader-API mock writes when it runs
-*.mock*
-
-# Bytecode emitted by the Python scripts under tools/git-normalize
-__pycache__/
-*.pyc
-
-# VS stuff
-/tools/ffmpeg-poc/.vs/
-/.vs/.vs/
-*.vcxproj.user
-*.sln.DotSettings.user
+/src/external/liblzma/include/*.h
+/src/external/liblzma/lib/*.lib
+/src/external/liblzma/src/aclocal.m4
+/src/external/liblzma/src/autogen.sh
+/src/external/liblzma/src/build-aux
+/src/external/liblzma/src/ChangeLog
+/src/external/liblzma/src/cmake
+/src/external/liblzma/src/CMakeLists.txt
+/src/external/liblzma/src/config.h.in
+/src/external/liblzma/src/configure
+/src/external/liblzma/src/configure.ac
+/src/external/liblzma/src/debug
+/src/external/liblzma/src/doc
+/src/external/liblzma/src/dos
+/src/external/liblzma/src/doxygen
+/src/external/liblzma/src/extra
+/src/external/liblzma/src/INSTALL
+/src/external/liblzma/src/INSTALL.generic
+/src/external/liblzma/src/m4
+/src/external/liblzma/src/Makefile.am
+/src/external/liblzma/src/Makefile.in
+/src/external/liblzma/src/po
+/src/external/liblzma/src/po4a
+/src/external/liblzma/src/src/liblzma/api/Makefile.am
+/src/external/liblzma/src/src/liblzma/api/Makefile.in
+/src/external/liblzma/src/src/liblzma/check/Makefile.inc
+/src/external/liblzma/src/src/liblzma/liblzma.pc.in
+/src/external/liblzma/src/src/liblzma/*.map
+/src/external/liblzma/src/src/liblzma/lz/Makefile.inc
+/src/external/liblzma/src/src/liblzma/lzma/Makefile.inc
+/src/external/liblzma/src/src/liblzma/Makefile.am
+/src/external/liblzma/src/src/liblzma/Makefile.in
+/src/external/liblzma/src/src/liblzma/rangecoder/Makefile.inc
+/src/external/liblzma/src/src/lzmainfo
+/src/external/liblzma/src/src/Makefile.am
+/src/external/liblzma/src/src/Makefile.in
+/src/external/liblzma/src/src/liblzma/validate_map.sh
+/src/external/liblzma/src/src/scripts
+/src/external/liblzma/src/src/xz
+/src/external/liblzma/src/src/xzdec
+/src/external/liblzma/src/tests
