@@ -12,6 +12,7 @@
 #include "fixtures_raw.h"
 #include "fixtures_pcx.h"
 #include "fixtures_tiff.h"
+#include "fixtures_jbig.h"
 #include "test_core.h"
 
 #include <stdio.h>
@@ -1048,4 +1049,7 @@ void fixtures_prepare(void)
 
     /* TIFF fixtures for the libtiff decoder (fixtures_tiff.c). */
     fixtures_prepare_tiff();
+
+    /* JBIG fixtures for the libjbig decoder (fixtures_jbig.c). */
+    fixtures_prepare_jbig();
 }

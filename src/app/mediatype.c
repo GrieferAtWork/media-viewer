@@ -75,6 +75,7 @@ static int min_header_bytes(MediaFormat fmt)
         case FMT_RAW: return 64;
         case FMT_PCX: return 128;
         case FMT_TIFF: return 8;
+        case FMT_JBIG: return 20;
         case FMT_TXT: return 1;
         default:      return 0;
     }
@@ -181,6 +182,34 @@ static bool looks_like_pcx(const unsigned char* h, size_t len)
         int planes = h[65];
         if (planes < 1 || planes > 4) return false;
     }
+    return true;
+}
+
+/* JBIG (ITU-T T.82) has no magic: a BIE starts with its 20-byte BIH, which is
+   recognised structurally - the same field checks libjbig itself makes before
+   it starts decoding. */
+static bool looks_like_jbig(const unsigned char* h, size_t len)
+{
+    if (len < 20) return false;
+
+    int dl = h[0], d = h[1];
+    if (d < dl || d > 31) return false;
+    if (h[2] == 0) return false;              /* planes */
+    if (h[3] != 0) return false;              /* reserved */
+
+    unsigned xd = ((unsigned)h[4] << 24) | ((unsigned)h[5] << 16) |
+                  ((unsigned)h[6] << 8)  | (unsigned)h[7];
+    unsigned yd = ((unsigned)h[8] << 24) | ((unsigned)h[9] << 16) |
+                  ((unsigned)h[10] << 8) | (unsigned)h[11];
+    unsigned l0 = ((unsigned)h[12] << 24) | ((unsigned)h[13] << 16) |
+                  ((unsigned)h[14] << 8)  | (unsigned)h[15];
+    if (!xd || !yd || !l0) return false;
+
+    if (h[16] > 127) return false;            /* mx */
+    int order = h[18] & 7;
+    if (order == 1 || order == 7) return false;   /* illegal SDE orderings */
+    if ((h[18] & 0xF0) != 0) return false;
+    if ((h[19] & 0x80) != 0) return false;
     return true;
 }
 
@@ -326,12 +355,14 @@ static HeaderProbe mediatype_probe_header(MediaProbe* p, FILE* stream)
         if (head_has(head, head_len, 0, "RIFF") && head_has(head, head_len, 8, "WEBP"))
             return probe_result(FMT_WEBP, "magic 'RIFF' + 'WEBP' at offset 8");
 
-        /* The icon directory header: reserved 00 00, type 1 (icon) or 2 (cursor).
-           A raw TGA header starts with the same four bytes as a cursor, so a
-           type-2 match needs a directory with at least one entry. An animated
+        /* The icon directory header: reserved 00 00, type 1 (icon) or 2 (cursor),
+           followed by the entry count. A raw TGA header starts with the same four
+           bytes as a cursor and a JBIG picture header (no resolution layers, one
+           plane) starts with those of an icon, so the count decides. An animated
            cursor is a RIFF container carrying 'ACON'. */
-        if (head_has_n(head, head_len, 0, (const unsigned char*)"\x00\x00\x01\x00", 4))
-            return probe_result(FMT_ICO, "icon header 00 00 01 00");
+        if (head_has_n(head, head_len, 0, (const unsigned char*)"\x00\x00\x01\x00", 4) &&
+            head_len >= 6 && (head[4] || head[5]))
+            return probe_result(FMT_ICO, "icon header 00 00 01 00 with a directory entry");
         if (head_has(head, head_len, 0, "RIFF") && head_has(head, head_len, 8, "ACON"))
             return probe_result(FMT_ANI, "magic 'RIFF' + 'ACON' at offset 8");
         if (head_len >= 6 && head[0] == 0 && head[1] == 0 && head[2] == 2 && head[3] == 0 &&
@@ -392,6 +423,13 @@ static HeaderProbe mediatype_probe_header(MediaProbe* p, FILE* stream)
                 return probe_result(FMT_TIFF, "BigTIFF header 'II'/'MM' with version 43");
         }
 
+        /* JBIG: no magic, so the 20-byte BIH of the first BIE decides. */
+        head_preload(p, stream, 20);
+        head     = p->head;
+        head_len = p->head_len;
+        if (looks_like_jbig(head, head_len))
+            return probe_result(FMT_JBIG, "JBIG picture header (BIH) with picture geometry");
+
     }
 
     {
@@ -423,7 +461,7 @@ static HeaderProbe mediatype_probe_header(MediaProbe* p, FILE* stream)
 static const char* g_format_names[] = {
     "unknown", "bmp", "jpg", "png", "gif", "svg", "psd", "tga", "ppm", "pgm",
     "ico", "cur", "ani", "txt", "mp4", "mkv", "avi", "flv", "asf", "mpeg",
-    "mpegts", "ogg", "webp", "raw", "pcx", "tiff"
+    "mpegts", "ogg", "webp", "raw", "pcx", "tiff", "jbig"
 };
 
 static const MediaKind g_format_kinds[] = {
@@ -431,7 +469,7 @@ static const MediaKind g_format_kinds[] = {
     KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE,
     KIND_IMAGE, KIND_TEXT, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO,
     KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_IMAGE, KIND_IMAGE,
-    KIND_IMAGE, KIND_IMAGE
+    KIND_IMAGE, KIND_IMAGE, KIND_IMAGE
 };
 
 /* Supported extensions. The header beats the extension. Every container here is
@@ -445,6 +483,7 @@ static const struct { const char* ext; MediaFormat fmt; } g_ext_table[] = {
     {"cur",  FMT_CUR}, {"ani",  FMT_ANI},
     {"pcx",  FMT_PCX}, {"pcc",  FMT_PCX}, {"dcx",  FMT_PCX},
     {"tif",  FMT_TIFF}, {"tiff", FMT_TIFF},
+    {"jbg",  FMT_JBIG}, {"jbig", FMT_JBIG},
     {"txt",  FMT_TXT}, {"md",   FMT_TXT},
     {"mp4",  FMT_MP4}, {"mov",  FMT_MP4}, {"m4v",  FMT_MP4}, {"3gp",  FMT_MP4},
     {"3g2",  FMT_MP4},

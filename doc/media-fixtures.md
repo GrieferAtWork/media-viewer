@@ -325,6 +325,28 @@ palette, alpha, ...)` is what the assertions read back.
 | `tiff_no_dir.tif` | a valid `II`/42 header whose directory claims 65535 entries | T22.13 |
 | `not_tiff.tif` | 16 bytes matching no TIFF rule | T22.16 |
 
+## JBIG fixtures (`src/app/tests/fixtures_jbig.c`)
+
+`fixture_write_jbig(name, spec)` encodes with libjbig's encoder; the pixel value of
+a fixture is `fixture_jbig_value(seed, x, y, planes) = (x*7 + y*11 + seed) &
+((1 << planes) - 1)`, spread most significant bit first over `planes` bit planes.
+The decoder reads that value back as the gray level
+`fixture_jbig_luma(seed, x, y, planes)`: with one plane a set bit is ink, so the
+level is 0 or 255; with several planes it is `value * 255 / ((1 << planes) - 1)`.
+
+| name | shape | used by |
+|---|---|---|
+| `jbg_mono.jbg` | 24x18 bi-level, seed 30 | T23.1, T23.2, T23.3, T23.11, T23.12, T23.13 |
+| `jbg_wide.jbg` | 13x9 bi-level (plane rows padded to a byte), seed 31 | T23.2, T23.4 |
+| `jbg_gray.jbg` | 16x12, 4 bit planes, seed 32 | T23.2, T23.5 |
+| `jbg_gray8.jbg` | 8x8, 8 bit planes, seed 33 | T23.2, T23.5 |
+| `jbg_layers.jbg` | 32x24 bi-level over 2 resolution layers, seed 34 | T23.2, T23.6 |
+| `jbg_stripes.jbg` | 20x16 bi-level, 2 layer-0 lines per stripe, seed 35 | T23.2, T23.7 |
+| `jbg_plain.jbg` | 12x10 bi-level, no ordering bits, no prediction, seed 36 | T23.2, T23.7 |
+| `jbg_as_txt.txt` | the bytes of `jbg_mono.jbg` under a `.txt` name | T23.10 |
+| `jbg_cut.jbg` | `jbg_mono.jbg` minus its last 40 bytes | T23.8 |
+| `not_jbig.jbg` | 16 bytes matching no BIH rule | T23.9 |
+
 ## Video fixtures (`src/app/tests/fixtures_video.c`)
 
 `build.bat` copies `ffmpeg.exe` (and every FFmpeg dll it needs) next to the exe;

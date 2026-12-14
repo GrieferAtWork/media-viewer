@@ -16,6 +16,7 @@
 #include "decoder/dec_raw.h"
 #include "decoder/dec_pcx.h"
 #include "decoder/dec_tiff.h"
+#include "decoder/dec_jbig.h"
 #include "decoder/dec_svg.h"
 #include "decoder/dec_txt.h"
 
@@ -78,7 +79,10 @@ static const Loader g_loaders[] = {
       dec_pcx_open, NULL, dec_pcx_first, dec_pcx_next, dec_pcx_seek, NULL, NULL, dec_pcx_close },
 
     { "libtiff",    KIND_IMAGE, { FMT_TIFF, FMT_UNKNOWN },
-      dec_tiff_open, NULL, dec_tiff_first, dec_tiff_next, dec_tiff_seek, NULL, NULL, dec_tiff_close }
+      dec_tiff_open, NULL, dec_tiff_first, dec_tiff_next, dec_tiff_seek, NULL, NULL, dec_tiff_close },
+
+    { "libjbig",    KIND_IMAGE, { FMT_JBIG, FMT_UNKNOWN },
+      dec_jbig_open, NULL, dec_jbig_first, NULL, NULL, NULL, NULL, dec_jbig_close }
 };
 
 static const int g_loader_count = (int)countof(g_loaders);

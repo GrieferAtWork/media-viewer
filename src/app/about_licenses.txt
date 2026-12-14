@@ -49,6 +49,12 @@ libtiff (4.7.2)
   The LZW unit (tif_lzw.c) descends from the Unix compress program, whose code was contributed to Berkeley by James A. Woods, from original work by Spencer Thomas and Joseph Orost; Copyright (c) 1985, 1986 The Regents of the University of California, redistributed provided the notice and the acknowledgement paragraph are duplicated in all forms. The full texts are in src\external\libtiff\src\LICENSE.md.
 
 
+libjbig - JBIG-KIT (1.6)
+  Used for: JBIG decoding (src\app\decoder\dec_jbig.c): the picture header (BIH), the marker segments and the arithmetic-coded scan data of a bi-level or multi-plane image. src\external\libjbig\build.bat compiles the codec and its tables to libjbig.lib, which is linked into the executable.
+  Copyright (C) Markus Kuhn (JBIG-KIT, http://www.cl.cam.ac.uk/~mgk25/jbigkit/)
+  GNU General Public License v2, 29 June 1991 - the executable links libjbig, so this entry and the notice in the library's own sources travel with it; the full text is in src\external\libjbig\src\COPYING and the source the linked library is built from (jbig.c, jbig_tab.c) in src\external\libjbig\src\libjbig. There is no warranty, as the licence states.
+
+
 stb_image (v2.32)
   Used for: BMP, TGA, PSD, PPM and PGM decoding (src\app\decoder\dec_stb.c), EXIF and PSD thumbnail previews, and - in the self-test suite - writing the fixture files back out and reading them for comparison.
   Copyright (c) 2017 Sean Barrett

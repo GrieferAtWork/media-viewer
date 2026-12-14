@@ -10,7 +10,7 @@ rule pre-reads it to 128 bytes, the size of a PCX header.
 
 | Kind | Formats |
 |---|---|
-| `KIND_IMAGE` | bmp, jpg/jpeg/jpe/jif/jfif/jfi, png/apng, webp, gif, svg, psd, tga, ppm, pgm, ico, cur, ani, raw, pcx/pcc/dcx, tif/tiff |
+| `KIND_IMAGE` | bmp, jpg/jpeg/jpe/jif/jfif/jfi, png/apng, webp, gif, svg, psd, tga, ppm, pgm, ico, cur, ani, raw, pcx/pcc/dcx, tif/tiff, jbg/jbig |
 | `KIND_TEXT`  | txt, md |
 | `KIND_VIDEO` | mp4/mov/m4v/3gp/3g2, mkv/webm/mk3d, avi, flv, asf/wmv, mpeg, mpegts, ogv |
 | `KIND_UNKNOWN` | anything else |
@@ -58,7 +58,7 @@ exempt Ã¢â‚¬â€ an SVG file is text.
 | `OggS` | ogv | Ogg page header |
 | `RIFF` + `WEBP` at offset 8 | webp | 12 bytes minimum |
 | Ã¢â‚¬â€ | mpegts | no signature fits in 64 bytes: the packets are 188 bytes wide, so only the extension identifies `.ts`, `.mts`, `.m2ts` |
-| `00 00 01 00` | ico | 4 bytes minimum |
+| `00 00 01 00` + non-zero entry count | ico | 6 bytes minimum; the count keeps a JBIG picture header (no resolution layers, one plane), which starts with the same four bytes, out |
 | `00 00 02 00` + non-zero entry count | cur | 6 bytes minimum; the count keeps a raw TGA header out, which starts with the same bytes |
 | `RIFF` + `ACON` at offset 8 | ani | 12 bytes minimum |
 | `B1 68 DE 3A` | pcx | DCX container magic |
@@ -69,6 +69,7 @@ exempt Ã¢â‚¬â€ an SVG file is text.
 | structural 18-byte TGA header | tga | as `stbi__tga_info` accepts: colour-map flag 0/1; paletted Ã¢â€¡â€™ type 1/9, palette bits 8/15/16/24/32, non-empty palette, bpp 8/16; unpaletted Ã¢â€¡â€™ type 2/3/10/11, bpp 8/15/16/24/32; non-zero w/h |
 | LibRaw's `identify()` picks a decoder for the head | raw | camera raw: before the check the head is pre-read to 2048 bytes through the probe's handle. The head is handed to `is_raw_image_header()` (`src/external/libraw/src/src/utils/raw_header_probe.cpp`), which runs it through a buffer datastream; a set decoder means the head is a raw format LibRaw knows. The extension table maps every extension a known raw format uses (`.3fr`, `.arw`, `.dng`, `.nef`, `.raw`, ...) to `raw`; without a matching header the extension alone identifies it (`from_header` false) |
 | `II`/`MM` + version 42 (classic) or 43 (BigTIFF), version read in the file's own byte order | tiff | 8 bytes minimum; raw formats are TIFF containers too, so LibRaw's verdict wins only when the extension does not already say `tif`/`tiff` or `txt` |
+| BIH: `DL <= D`, non-zero planes, reserved 0, non-zero xd/yd/L0, `MX <= 127`, legal SDE order, options below 0x80 | jbig | a JBIG picture header; the head is pre-read to 20 bytes to check it |
 | `<svg` after optional BOM/whitespace | svg | |
 | `<?xml` + `svg` element | svg | XML without `svg` Ã¢â€¡â€™ unknown |
 | printable bytes, or NULs shaped like UTF-16/UTF-32 | txt | weak rule |
@@ -146,4 +147,6 @@ the cursor and animated-cursor signatures. `T21.1`/`T21.15`
 (`src/app/tests/test_phase21.c`) cover the PCX and DCX signatures and the
 extension mapping; `T22.1`/`T22.11`/`T22.16`
 (`src/app/tests/test_phase22.c`) the TIFF and BigTIFF signatures, the `.tif`/
-`.tiff` extensions and a header beating the extension. See `doc/selftest.md`.
+`.tiff` extensions and a header beating the extension; `T23.1`/`T23.9`/`T23.10`
+(`src/app/tests/test_phase23.c`) the JBIG BIH rule, the `.jbg`/`.jbig` extensions
+and a JBIG header beating a text extension. See `doc/selftest.md`.

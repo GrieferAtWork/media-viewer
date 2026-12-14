@@ -52,6 +52,7 @@ typedef enum MediaFormat {
     FMT_RAW,   /* camera raw: any format LibRaw identifies */
     FMT_PCX,   /* PCX: .pcx/.pcc, and .dcx, which bundles several PCX pages */
     FMT_TIFF,  /* TIFF: .tif/.tiff, one image per directory */
+    FMT_JBIG,  /* JBIG: .jbg/.jbig, one bi-level or multi-plane image */
     FMT_COUNT  /* number of entries + 1; used by the registry consistency check */
 } MediaFormat;
 

@@ -1,4 +1,4 @@
-# Decoders (`src/app/image.c`, plus `src/app/decoder/`: `dec_stb.c`, `dec_png.c`, `dec_webp.c`, `dec_jpeg.c`, `dec_gif.c`, `dec_ico.c`, `dec_ani.c`, `dec_svg.c`, `dec_txt.c`, `dec_raw.c`, `dec_pcx.c`, `dec_tiff.c`)
+# Decoders (`src/app/image.c`, plus `src/app/decoder/`: `dec_stb.c`, `dec_png.c`, `dec_webp.c`, `dec_jpeg.c`, `dec_gif.c`, `dec_ico.c`, `dec_ani.c`, `dec_svg.c`, `dec_txt.c`, `dec_raw.c`, `dec_pcx.c`, `dec_tiff.c`, `dec_jbig.c`)
 
 Every decoder ends in the same shape, so nothing downstream cares which format the
 pixels came from.
@@ -475,6 +475,36 @@ cancelled read returns 0 bytes, so libtiff fails and the call reports
 - Frame 0 is kept in the context and handed over with `loader_hand_over_frame`;
   `close` closes the TIFF handle, the source and the frame.
 
+## `dec_jbig.c` — JBIG (libjbig)
+
+libjbig (JBIG-KIT 1.6, `src\external\libjbig`, statically linked by
+`src\external\libjbig\build.bat`) does the whole decode; the decoder only feeds it
+bytes and copies the planes it returns. `_LIB` is defined before `jbig.h` in every
+file that includes it, keeping the prototypes plain.
+
+| part | contents |
+|---|---|
+| BIH | 20 bytes: DL, D (resolution layers), planes, reserved, xd, yd, L0, MX, MY, SDE order, options |
+| SDE | marker segments (`FF` + `SDNORM`/`SDRST`/`ATMOVE`/`NEWLEN`/`ABORT`/`COMMENT`) carrying the arithmetic-coded scan data |
+| planes | bit plane 0 is the most significant bit; `line_bytes = (width + 7) / 8`, packed most significant bit first |
+
+- `open` reads the file in `JBIG_READ_BLOCK` (4096) byte chunks into
+  `jbg_dec_in` until it returns `JBG_EOK` or `JBG_EOK_INTR`, then reports
+  `width`/`height` from `jbg_dec_getwidth`/`getheight`, `frames = 1`, `loops = 1`,
+  `can_seek` from the handle.
+- The bit planes are stacked into one gray level: plane 0 is the most significant
+  bit. A bi-level picture's set bit is ink, so `1` becomes black and `0` white; a
+  multi-plane one carries the pixel value, scaled to 0..255 by
+  `v * 255 / ((1 << planes) - 1)`. The frame is recorded `ALPHA_NO`. More than
+  `JBIG_MAX_PLANES` (8) planes is a failure.
+- Every frame reports `FRAME_DELAY_FOREVER`; there is no `next` and no `seek`.
+- Cancellation is checked before each read block and before every raster row.
+- Failures: `the JBIG file is empty`, `libjbig could not decode the JBIG image:
+  <jbg_strerror(JBG_EN)>`, `libjbig read the JBIG image with N bit planes; up to 8
+  are decoded`.
+- Frame 0 is kept in the context and handed over with `loader_hand_over_frame`;
+  `close` frees the decoder state, the handle, the frame and the context.
+
 ## Embedded previews
 
 `load` takes a `ThumbnailSinkFn` (`doc/loader.md`). A decoder that finds an embedded
@@ -508,5 +538,5 @@ Per-decoder tests: T4.x (still formats, alpha, 16-bit rounding, errors, lifecycl
 cancellation, frame-0 ownership), T5.1/T5.9/T5.10 (previews), T8.20â€“T8.38 (GIF),
 T8.40â€“T8.58 (APNG), T19.1â€“T19.13 (WebP), T8.60â€“T8.78 (icons), T9.1â€“T9.5 (SVG),
 T17.1â€“T17.25 (cursors and animated cursors), T20.1â€“T20.9 (camera raw), T21.1â€“T21.17
-(PCX and DCX), T22.1–T22.18 (TIFF). Fixture shapes:
+(PCX and DCX), T22.1–T22.18 (TIFF), T23.1–T23.13 (JBIG). Fixture shapes:
 `doc/media-fixtures.md`; full catalogue: `doc/selftest.md`.

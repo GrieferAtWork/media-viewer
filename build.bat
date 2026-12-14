@@ -11,9 +11,9 @@ rem                          hand only - test.bat rejects --dist.
 rem
 rem The compilation itself is done by msbuild on .vs\media-viewer.sln
 rem (.vs\media-viewer.vcxproj): Debug / Release / Dist configurations.
-rem This script prepares the inputs (the Scintilla, SQLite, libwebp and
-rem libpng/zlib static libs, the generated icons) and copies the runtime dlls
-rem afterwards.
+rem This script prepares the inputs (the Scintilla, SQLite, libwebp, libpng/zlib,
+rem libraw, libtiff and libjbig static libs, the generated icons) and copies the
+rem runtime dlls afterwards.
 rem ===========================================================================
 
 set ROOT=%~dp0
@@ -51,6 +51,7 @@ set WEBPLIB=%ROOT%\src\external\libwebp\lib\libwebp.lib
 set PNGLIB=%ROOT%\src\external\libpng\lib\libpng.lib
 set RAWLIB=%ROOT%\src\external\libraw\lib\libraw.lib
 set TIFFLIB=%ROOT%\src\external\libtiff\lib\libtiff.lib
+set JBIGLIB=%ROOT%\src\external\libjbig\lib\libjbig.lib
 
 rem The text pane needs Scintilla: build the static library if it is not there.
 if not exist "%SCILIB%" call "%ROOT%\src\external\scintilla\build.bat"
@@ -72,6 +73,10 @@ if not exist "%RAWLIB%" call "%ROOT%\src\external\libraw\build.bat"
 rem TIFF pictures are read by libtiff: build the static library if it is not
 rem there.
 if not exist "%TIFFLIB%" call "%ROOT%\src\external\libtiff\build.bat"
+
+rem JBIG pictures are read by libjbig: build the static library if it is not
+rem there.
+if not exist "%JBIGLIB%" call "%ROOT%\src\external\libjbig\build.bat"
 
 if not exist "%OBJROOT%" mkdir "%OBJROOT%"
 if not exist "%OUTDIR%" mkdir "%OUTDIR%"
