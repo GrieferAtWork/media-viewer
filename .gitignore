@@ -32,6 +32,34 @@
 /src/external/libraw/include/*.h
 /src/external/libraw/lib/*.lib
 /src/external/sqlite/lib/*.lib
+/src/external/libtiff/src/aclocal.m4
+/src/external/libtiff/src/autogen.sh
+/src/external/libtiff/src/build
+/src/external/libtiff/src/ChangeLog
+/src/external/libtiff/src/cmake
+/src/external/libtiff/src/CMakeLists.txt
+/src/external/libtiff/src/config
+/src/external/libtiff/src/configure
+/src/external/libtiff/src/configure.ac
+/src/external/libtiff/src/doc/CMakeLists.txt
+/src/external/libtiff/src/doc/conf.py
+/src/external/libtiff/src/doc/html-prebuilt
+/src/external/libtiff/src/doc/images
+/src/external/libtiff/src/doc/Makefile.am
+/src/external/libtiff/src/doc/Makefile.in
+/src/external/libtiff/src/doc/man-prebuilt
+/src/external/libtiff/src/doc/project
+/src/external/libtiff/src/doc/releases
+/src/external/libtiff/src/HOWTO-RELEASE
+/src/external/libtiff/src/libtiff-4.pc.in
+/src/external/libtiff/src/m4
+/src/external/libtiff/src/Makefile.am
+/src/external/libtiff/src/Makefile.in
+/src/external/libtiff/src/placeholder.h
+/src/external/libtiff/src/test
+/src/external/libtiff/include/*.h
+/src/external/libtiff/lib/*.lib
+
 
 # Generated tool output
 /tools/apng-unpacker/frames/
