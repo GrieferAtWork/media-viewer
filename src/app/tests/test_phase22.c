@@ -306,14 +306,15 @@ static void t22_6_alpha_page(void)
     l->close(ctx);
 }
 
-/* -------------------------------- T22.7 PackBits and LZW pages decode whole */
+/* ------------------ T22.7 PackBits, LZW and JBIG pages decode whole */
 
 static void t22_7_compressed_pages_decode(void)
 {
     const Loader* l = tiff_handler();
-    static const struct { const char* name; unsigned int seed; } cases[] = {
-        { "tiff_packbits.tif", 26 },
-        { "tiff_lzw.tif",      27 },
+    static const struct { const char* name; unsigned int seed; int samples; int bits; } cases[] = {
+        { "tiff_packbits.tif", 26, 3, 8 },
+        { "tiff_lzw.tif",      27, 3, 8 },
+        { "tiff_jbig.tif",     30, 1, 1 },
     };
 
     for (int i = 0; i < (int)countof(cases); ++i) {
@@ -327,7 +328,8 @@ static void t22_7_compressed_pages_decode(void)
 
         expect(l->first(ctx, &out, true, &fi, NULL, NULL) == LOAD_OK,
                "%s failed to decode: %s", cases[i].name, util_last_error());
-        expect_page_pixels(&out, cases[i].seed, 3, 8, false, false, cases[i].name);
+        expect_page_pixels(&out, cases[i].seed, cases[i].samples, cases[i].bits,
+                           false, false, cases[i].name);
 
         image_fini(&out);
         l->close(ctx);
@@ -669,7 +671,7 @@ const Test phase22_tiff_tests[] = {
     UNIT_TEST("T22.4",  "gray and bilevel pages decode",                t22_4_gray_and_bilevel_pages),
     UNIT_TEST("T22.5",  "a palette page indexes its Colormap",          t22_5_palette_page_indexes_its_colormap),
     UNIT_TEST("T22.6",  "a fourth sample is alpha",                     t22_6_alpha_page),
-    UNIT_TEST("T22.7",  "PackBits and LZW pages decode whole",          t22_7_compressed_pages_decode),
+    UNIT_TEST("T22.7",  "PackBits, LZW and JBIG pages decode whole",    t22_7_compressed_pages_decode),
     UNIT_TEST("T22.8",  "a tiled page decodes",                         t22_8_tiled_page_decodes),
     UNIT_TEST("T22.9",  "pages come in order and are held forever",     t22_9_pages_in_order_held_forever),
     UNIT_TEST("T22.10", "every page keeps its own size",                t22_10_pages_keep_their_own_size),

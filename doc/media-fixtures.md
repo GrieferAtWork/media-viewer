@@ -315,6 +315,7 @@ palette, alpha, ...)` is what the assertions read back.
 | `tiff_rgba.tif` | 12x10 RGB with associated alpha, seed 25 | T22.2, T22.6 |
 | `tiff_packbits.tif` | 200x4 RGB, PackBits, seed 26 | T22.2, T22.7 |
 | `tiff_lzw.tif` | 32x24 RGB, LZW, seed 27 | T22.2, T22.7 |
+| `tiff_jbig.tif` | 12x10 bilevel, JBIG, seed 30 | T22.7 |
 | `tiff_strips.tif` | 16x12 RGB in strips of 2 rows, seed 28 | T22.2, T22.14 |
 | `tiff_tiles.tif` | 64x64 RGB in 32x32 tiles, seed 29 | T22.2, T22.8 |
 | `tiff_two.tif` | two pages: 20x16 RGB (seed 101), 12x8 gray (seed 102) | T22.2, T22.9, T22.10, T22.18 |

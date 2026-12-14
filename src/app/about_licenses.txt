@@ -42,7 +42,7 @@ LibRaw (0.22.3)
 
 
 libtiff (4.7.2)
-  Used for: TIFF decoding (src\app\decoder\dec_tiff.c): classic and BigTIFF headers, little- and big-endian byte order, strips and tiles, and the compression units whose libraries the viewer already ships (CCITT Group 3/4, LZW, PackBits, ThunderScan, NeXT 2-bit RLE, LogLuv, JPEG, Zip and PixarLog). src\external\libtiff\build.bat compiles the reader to libtiff.lib, which is linked into the executable.
+  Used for: TIFF decoding (src\app\decoder\dec_tiff.c): classic and BigTIFF headers, little- and big-endian byte order, strips and tiles, and the compression units whose libraries the viewer already ships (CCITT Group 3/4, LZW, PackBits, ThunderScan, NeXT 2-bit RLE, LogLuv, JPEG, Zip, PixarLog, WebP and JBIG). src\external\libtiff\build.bat compiles the reader to libtiff.lib, which is linked into the executable; the JBIG unit (tif_jbig.c) decodes through libjbig.
   Copyright (c) 1988-1997 Sam Leffler
   Copyright (c) 1991-1997 Silicon Graphics, Inc.
   libtiff licence: use, copying, modification, distribution and sale of the software and its documentation for any purpose are granted without fee, provided the copyright notices and this notice appear in all copies and related documentation, and the names of Sam Leffler and Silicon Graphics are not used for advertising or publicity relating to the software without specific, prior written permission. The software is provided "as-is", without warranty of any kind.
@@ -50,7 +50,7 @@ libtiff (4.7.2)
 
 
 libjbig - JBIG-KIT (1.6)
-  Used for: JBIG decoding (src\app\decoder\dec_jbig.c): the picture header (BIH), the marker segments and the arithmetic-coded scan data of a bi-level or multi-plane image. src\external\libjbig\build.bat compiles the codec and its tables to libjbig.lib, which is linked into the executable.
+  Used for: JBIG decoding (src\app\decoder\dec_jbig.c): the picture header (BIH), the marker segments and the arithmetic-coded scan data of a bi-level or multi-plane image; the same codec also backs the JBIG compression unit of libtiff (src\external\libtiff\src\libtiff\tif_jbig.c). src\external\libjbig\build.bat compiles the codec and its tables to libjbig.lib, which is linked into the executable.
   Copyright (C) Markus Kuhn (JBIG-KIT, http://www.cl.cam.ac.uk/~mgk25/jbigkit/)
   GNU General Public License v2, 29 June 1991 - the executable links libjbig, so this entry and the notice in the library's own sources travel with it; the full text is in src\external\libjbig\src\COPYING and the source the linked library is built from (jbig.c, jbig_tab.c) in src\external\libjbig\src\libjbig. There is no warranty, as the licence states.
 

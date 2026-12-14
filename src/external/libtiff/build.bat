@@ -9,10 +9,12 @@ rem libtiff is C. The viewer only reads TIFF, so the library holds the reader
 rem (tif_read/tif_dir/tif_tile/tif_strip/tif_getimage) plus the compression
 rem units whose libraries the viewer already ships: CCITT Group 3/4 (tif_fax3),
 rem LZW, PackBits, ThunderScan, NeXT 2-bit RLE, LogLuv, JPEG + old JPEG
-rem (libjpeg-turbo), Zip, PixarLog (zlib) and WebP (libwebp, decoder only).
-rem Units for JBIG, LZMA, zstd and LERC are not compiled - those libraries are
-rem not in src\external - and neither is the C++ stream API (tif_stream.cxx)
-rem nor the Unix file IO (tif_unix.c): Windows uses tif_win32.c.
+rem (libjpeg-turbo), Zip, PixarLog (zlib), WebP (libwebp, decoder only) and JBIG
+rem (tif_jbig.c through libjbig, the same library src\app\decoder\dec_jbig.c
+rem uses).
+rem Units for LZMA, zstd and LERC are not compiled - those libraries are not in
+rem src\external - and neither is the C++ stream API (tif_stream.cxx) nor the
+rem Unix file IO (tif_unix.c): Windows uses tif_win32.c.
 rem
 rem tif_webp.c also calls the libwebp encoder. libwebp.lib is decode-only, so
 rem tif_webp_stub.c defines the encoder entry points as failing stubs: writing
@@ -33,8 +35,9 @@ rem libtiff ships tif_config.h.in/tiffconf.h.in as templates that CMake fills
 rem in. The two files written here are the MSVC x64 equivalents: little-endian,
 rem 64-bit size_t, Win32 file IO.
 rem
-rem Linking libtiff.lib needs: kernel32.lib, jpeg-static.lib and zlib.lib (the
-rem latter two already linked for the JPEG/PNG decoders), plus the CRT.
+rem Linking libtiff.lib needs: kernel32.lib, jpeg-static.lib, zlib.lib and
+rem libjbig.lib (all already linked for the JPEG, PNG and JBIG decoders), plus
+rem the CRT.
 rem ---------------------------------------------------------------------------
 
 setlocal enabledelayedexpansion
@@ -50,6 +53,9 @@ set ZINC=%ROOT%\src\external\libpng\include
 rem libwebp headers are reached as "webp/decode.h": the decoder entry points
 rem live under src\external\libwebp\src\src\webp in the libwebp source tree.
 set WINC=%ROOT%\src\external\libwebp\src\src
+rem tif_jbig.c calls the JBIG-KIT codec, whose public header sits flat in
+rem src\external\libjbig\include.
+set JBIGINC=%ROOT%\src\external\libjbig\include
 set LBDIR=%ROOT%\src\external\libtiff\lib
 set OBJ=%ROOT%\build\external\libtiff
 set DIR=%ROOT%\src\external\libtiff
@@ -99,6 +105,7 @@ for %%F in (tiffio.hxx tiffconf.h.in tiffconf.h.cmake.in tif_config.h.in tif_con
     echo.
     echo /* Compression units compiled into libtiff.lib */
     echo #define CCITT_SUPPORT 1
+    echo #define JBIG_SUPPORT 1
     echo #define JPEG_SUPPORT 1
     echo #define LOGLUV_SUPPORT 1
     echo #define LZW_SUPPORT 1
@@ -147,6 +154,9 @@ for %%F in (tiffio.hxx tiffconf.h.in tiffconf.h.cmake.in tif_config.h.in tif_con
     echo /* library, so the separate 12-bit unit tif_jpeg_12.c is not built. */
     echo #define HAVE_JPEGTURBO_DUAL_MODE_8_12 1
     echo.
+    echo /* JBIG-KIT provides jbg_newlen, which re-reads the BIE length. */
+    echo #define HAVE_JBG_NEWLEN 1
+    echo.
     echo /* tif_win32.c is the file IO layer, so tiffio.h must expose HANDLE as */
     echo /* thandle_t in every translation unit, the library and the viewer. */
     echo #define USE_WIN32_FILEIO 1
@@ -191,6 +201,7 @@ set SRCLIST=%OBJ%\sources.txt
     echo "%SRC%\tif_flush.c"
     echo "%SRC%\tif_getimage.c"
     echo "%SRC%\tif_hash_set.c"
+    echo "%SRC%\tif_jbig.c"
     echo "%SRC%\tif_jpeg.c"
     echo "%SRC%\tif_jpeg_12.c"
     echo "%SRC%\tif_luv.c"
@@ -230,7 +241,8 @@ for /f "usebackq delims=" %%A in ("%SRCLIST%") do set /a SRCCOUNT+=1
 set STALECOUNT=0
 for /f "usebackq delims=" %%A in ("%STALELIST%") do set /a STALECOUNT+=1
 
-set CFLAGS=/nologo /W3 /TC /MP /O2 /Zi /c /D_CRT_SECURE_NO_WARNINGS /DWIN32 /I"%INC%" /I"%SRC%" /I"%JINC%" /I"%ZINC%" /I"%WINC%"
+rem _LIB keeps jbig.h's prototypes plain: libjbig.lib is linked statically.
+set CFLAGS=/nologo /W3 /TC /MP /O2 /Zi /c /D_CRT_SECURE_NO_WARNINGS /DWIN32 /D_LIB /I"%INC%" /I"%SRC%" /I"%JINC%" /I"%ZINC%" /I"%WINC%" /I"%JBIGINC%"
 
 if %STALECOUNT% equ 0 (
     echo [skip] all %SRCCOUNT% libtiff translation units up to date

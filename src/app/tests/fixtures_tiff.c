@@ -199,12 +199,38 @@ static bool tiff_write_tiles(TIFF* tif, const TiffPageSpec* s)
     return ok;
 }
 
+/* JBIG has no scanline encoder in libtiff: the picture goes out as one strip
+   holding the whole BIE. */
+static bool tiff_write_jbig_strip(TIFF* tif, const TiffPageSpec* s)
+{
+    size_t row_bytes = (size_t)((s->w + 7) / 8);
+    size_t strip_bytes = row_bytes * (size_t)s->h;
+    unsigned char* strip = (unsigned char*)malloc(strip_bytes ? strip_bytes : 1);
+    if (!strip) return false;
+
+    memset(strip, 0, strip_bytes);
+    for (int y = 0; y < s->h; ++y) {
+        int bit = 0, byte = 0;
+        for (int x = 0; x < s->w; ++x) {
+            int v[4];
+            pixel_samples(s, x, y, v);
+            if (v[0]) strip[(size_t)y * row_bytes + (size_t)byte] |= (unsigned char)(1 << (7 - bit));
+            if (++bit == 8) { bit = 0; ++byte; }
+        }
+    }
+
+    bool ok = TIFFWriteEncodedStrip(tif, 0, strip, (tmsize_t)strip_bytes) >= 0;
+    free(strip);
+    return ok;
+}
+
 static bool tiff_write_page(TIFF* tif, const TiffPageSpec* s)
 {
     app_assert(tif != NULL);
     app_assert(s != NULL);
 
     if (!tiff_set_fields(tif, s)) return false;
+    if (s->compression == COMPRESSION_JBIG) return tiff_write_jbig_strip(tif, s);
     return s->tile_w > 0 ? tiff_write_tiles(tif, s) : tiff_write_strips(tif, s);
 }
 
@@ -265,6 +291,7 @@ void fixtures_prepare_tiff(void)
     static const TiffPageSpec rgba    = { 12, 10, 4, 8, COMPRESSION_NONE,     false, true,  0,  0,  0, 25 };
     static const TiffPageSpec packbits= { 200, 4, 3, 8, COMPRESSION_PACKBITS, false, false, 0,  0,  0, 26 };
     static const TiffPageSpec lzw     = { 32, 24, 3, 8, COMPRESSION_LZW,      false, false, 0,  0,  0, 27 };
+    static const TiffPageSpec jbig    = { 12, 10, 1, 1, COMPRESSION_JBIG,     false, false, 10, 0,  0, 30 };
     static const TiffPageSpec strips  = { 16, 12, 3, 8, COMPRESSION_NONE,     false, false, 2,  0,  0, 28 };
     static const TiffPageSpec tiles   = { 64, 64, 3, 8, COMPRESSION_NONE,     false, false, 0, 32, 32, 29 };
 
@@ -281,6 +308,7 @@ void fixtures_prepare_tiff(void)
         { "tiff_rgba.tif",     &rgba,     1 },
         { "tiff_packbits.tif", &packbits, 1 },
         { "tiff_lzw.tif",      &lzw,      1 },
+        { "tiff_jbig.tif",     &jbig,     1 },
         { "tiff_strips.tif",   &strips,   1 },
         { "tiff_tiles.tif",    &tiles,    1 },
         { "tiff_two.tif",      pages,     2 },
