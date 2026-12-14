@@ -12,7 +12,7 @@ rem
 rem The compilation itself is done by msbuild on .vs\media-viewer.sln
 rem (.vs\media-viewer.vcxproj): Debug / Release / Dist configurations.
 rem This script prepares the inputs (the Scintilla, SQLite, libwebp, libpng/zlib,
-rem libraw, libtiff, libjbig and liblzma static libs, the generated icons) and
+rem libraw, libtiff, libjbig, liblzma and libzstd static libs, the generated icons) and
 rem copies the runtime dlls afterwards.
 rem ===========================================================================
 
@@ -53,6 +53,7 @@ set RAWLIB=%ROOT%\src\external\libraw\lib\libraw.lib
 set TIFFLIB=%ROOT%\src\external\libtiff\lib\libtiff.lib
 set JBIGLIB=%ROOT%\src\external\libjbig\lib\libjbig.lib
 set LZMALIB=%ROOT%\src\external\liblzma\lib\liblzma.lib
+set ZSTDLIB=%ROOT%\src\external\libzstd\lib\libzstd.lib
 
 rem The text pane needs Scintilla: build the static library if it is not there.
 if not exist "%SCILIB%" call "%ROOT%\src\external\scintilla\build.bat"
@@ -74,6 +75,10 @@ if not exist "%RAWLIB%" call "%ROOT%\src\external\libraw\build.bat"
 rem LZMA-compressed TIFF pages are decoded by liblzma: build the static
 rem library before libtiff, which compiles its LZMA unit against its headers.
 if not exist "%LZMALIB%" call "%ROOT%\src\external\liblzma\build.bat"
+
+rem Zstd-compressed TIFF pages are decoded by libzstd: build the static
+rem library before libtiff, which compiles its Zstd unit against its headers.
+if not exist "%ZSTDLIB%" call "%ROOT%\src\external\libzstd\build.bat"
 
 rem TIFF pictures are read by libtiff: build the static library if it is not
 rem there.

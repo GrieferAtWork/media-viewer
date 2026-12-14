@@ -61,6 +61,12 @@ liblzma - XZ Utils (5.8.5)
   BSD Zero Clause License (0BSD): permission to use, copy, modify and/or distribute this software for any purpose with or without fee is hereby granted; the software is provided "as is" with no warranties. The full text is in src\external\liblzma\src\COPYING.0BSD.
 
 
+libzstd - Zstandard (1.6.0)
+  Used for: Zstd-compressed TIFF pages, through the libtiff compression unit (src\external\libtiff\src\libtiff\tif_zstd.c). src\external\libzstd\build.bat compiles the frame compressor, the decompressor, the FSE/Huffman entropy coders and the match finders to libzstd.lib, which is linked into the executable; the dictionary builder, the legacy decoders, the zbuff API and the multithreaded compressor are not built.
+  Copyright (c) Meta Platforms, Inc. and affiliates
+  Dual-licensed: BSD 2-Clause licence or GNU General Public License v2, at the user's choice. The full texts are in src\external\libzstd\src\LICENSE and src\external\libzstd\src\COPYING.
+
+
 stb_image (v2.32)
   Used for: BMP, TGA, PSD, PPM and PGM decoding (src\app\decoder\dec_stb.c), EXIF and PSD thumbnail previews, and - in the self-test suite - writing the fixture files back out and reading them for comparison.
   Copyright (c) 2017 Sean Barrett

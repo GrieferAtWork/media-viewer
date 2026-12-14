@@ -11,11 +11,12 @@ rem units whose libraries the viewer already ships: CCITT Group 3/4 (tif_fax3),
 rem LZW, PackBits, ThunderScan, NeXT 2-bit RLE, LogLuv, JPEG + old JPEG
 rem (libjpeg-turbo), Zip, PixarLog (zlib), WebP (libwebp, decoder only), JBIG
 rem (tif_jbig.c through libjbig, the same library src\app\decoder\dec_jbig.c
-rem uses) and LZMA (tif_lzma.c through liblzma, the .xz codec built by
-rem src\external\liblzma\build.bat).
-rem Units for zstd and LERC are not compiled - those libraries are not in
-rem src\external - and neither is the C++ stream API (tif_stream.cxx) nor the
-rem Unix file IO (tif_unix.c): Windows uses tif_win32.c.
+rem uses), LZMA (tif_lzma.c through liblzma, the .xz codec built by
+rem src\external\liblzma\build.bat) and Zstd (tif_zstd.c through libzstd, built
+rem by src\external\libzstd\build.bat).
+rem Units for LERC are not compiled - that library is not in src\external - and
+rem neither is the C++ stream API (tif_stream.cxx) nor the Unix file IO
+rem (tif_unix.c): Windows uses tif_win32.c.
 rem
 rem tif_webp.c also calls the libwebp encoder. libwebp.lib is decode-only, so
 rem tif_webp_stub.c defines the encoder entry points as failing stubs: writing
@@ -37,8 +38,8 @@ rem in. The two files written here are the MSVC x64 equivalents: little-endian,
 rem 64-bit size_t, Win32 file IO.
 rem
 rem Linking libtiff.lib needs: kernel32.lib, jpeg-static.lib, zlib.lib,
-rem libjbig.lib and liblzma.lib (all already linked for the JPEG, PNG, JBIG and
-rem LZMA decoders), plus the CRT.
+rem libjbig.lib, liblzma.lib and libzstd.lib (all already linked for the JPEG,
+rem PNG, JBIG, LZMA and Zstd decoders), plus the CRT.
 rem ---------------------------------------------------------------------------
 
 setlocal enabledelayedexpansion
@@ -60,6 +61,9 @@ set JBIGINC=%ROOT%\src\external\libjbig\include
 rem tif_lzma.c calls the .xz codec; its public headers sit flat in
 rem src\external\liblzma\include (lzma.h plus the lzma\ headers it includes).
 set LZMAINC=%ROOT%\src\external\liblzma\include
+rem tif_zstd.c calls the Zstandard codec; its public header sits flat in
+rem src\external\libzstd\include (zstd.h plus the zstd_errors.h it includes).
+set ZSTDINC=%ROOT%\src\external\libzstd\include
 set LBDIR=%ROOT%\src\external\libtiff\lib
 set OBJ=%ROOT%\build\external\libtiff
 set DIR=%ROOT%\src\external\libtiff
@@ -121,6 +125,7 @@ for %%F in (tiffio.hxx tiffconf.h.in tiffconf.h.cmake.in tif_config.h.in tif_con
     echo #define THUNDER_SUPPORT 1
     echo #define WEBP_SUPPORT 1
     echo #define ZIP_SUPPORT 1
+    echo #define ZSTD_SUPPORT 1
     echo.
     echo #define STRIPCHOP_DEFAULT TIFF_STRIPCHOP
     echo #define SUBIFD_SUPPORT 1
@@ -184,7 +189,7 @@ if errorlevel 1 (
 
 rem ---------------------------------------------------------------------------
 rem Sources: reader + directory handling + the codecs whose libraries the viewer
-rem already ships (libjpeg-turbo, zlib, libjbig, liblzma).
+rem already ships (libjpeg-turbo, zlib, libjbig, liblzma, libzstd).
 rem A response file feeds them all to cl in one parallel (/MP) pass.
 rem ---------------------------------------------------------------------------
 set SRCLIST=%OBJ%\sources.txt
@@ -230,6 +235,7 @@ set SRCLIST=%OBJ%\sources.txt
     echo "%SRC%\tif_win32.c"
     echo "%SRC%\tif_write.c"
     echo "%SRC%\tif_zip.c"
+    echo "%SRC%\tif_zstd.c"
     echo "%DIR%\tif_webp_stub.c"
 ) > "%SRCLIST%"
 
@@ -249,7 +255,9 @@ for /f "usebackq delims=" %%A in ("%STALELIST%") do set /a STALECOUNT+=1
 
 rem _LIB keeps jbig.h's prototypes plain: libjbig.lib is linked statically.
 rem LZMA_API_STATIC does the same for lzma.h: liblzma.lib is linked statically.
-set CFLAGS=/nologo /W3 /TC /MP /O2 /Zi /c /D_CRT_SECURE_NO_WARNINGS /DWIN32 /D_LIB /DLZMA_API_STATIC /I"%INC%" /I"%SRC%" /I"%JINC%" /I"%ZINC%" /I"%WINC%" /I"%JBIGINC%" /I"%LZMAINC%"
+rem libzstd.lib is linked statically too, so ZSTD_DLL_IMPORT stays undefined and
+rem zstd.h declares the API as ordinary functions.
+set CFLAGS=/nologo /W3 /TC /MP /O2 /Zi /c /D_CRT_SECURE_NO_WARNINGS /DWIN32 /D_LIB /DLZMA_API_STATIC /I"%INC%" /I"%SRC%" /I"%JINC%" /I"%ZINC%" /I"%WINC%" /I"%JBIGINC%" /I"%LZMAINC%" /I"%ZSTDINC%"
 
 if %STALECOUNT% equ 0 (
     echo [skip] all %SRCCOUNT% libtiff translation units up to date

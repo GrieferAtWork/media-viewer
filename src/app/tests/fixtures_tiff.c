@@ -293,6 +293,7 @@ void fixtures_prepare_tiff(void)
     static const TiffPageSpec lzw     = { 32, 24, 3, 8, COMPRESSION_LZW,      false, false, 0,  0,  0, 27 };
     static const TiffPageSpec jbig    = { 12, 10, 1, 1, COMPRESSION_JBIG,     false, false, 10, 0,  0, 30 };
     static const TiffPageSpec lzma    = { 40, 32, 3, 8, COMPRESSION_LZMA,     false, false, 0,  0,  0, 31 };
+    static const TiffPageSpec zstd    = { 40, 32, 3, 8, COMPRESSION_ZSTD,     false, false, 0,  0,  0, 32 };
     static const TiffPageSpec strips  = { 16, 12, 3, 8, COMPRESSION_NONE,     false, false, 2,  0,  0, 28 };
     static const TiffPageSpec tiles   = { 64, 64, 3, 8, COMPRESSION_NONE,     false, false, 0, 32, 32, 29 };
 
@@ -311,6 +312,7 @@ void fixtures_prepare_tiff(void)
         { "tiff_lzw.tif",      &lzw,      1 },
         { "tiff_jbig.tif",     &jbig,     1 },
         { "tiff_lzma.tif",     &lzma,     1 },
+        { "tiff_zstd.tif",     &zstd,     1 },
         { "tiff_strips.tif",   &strips,   1 },
         { "tiff_tiles.tif",    &tiles,    1 },
         { "tiff_two.tif",      pages,     2 },

@@ -8,32 +8,32 @@ tests the optimized build).
 
 | Phase | IDs | Covers |
 |---|---|---|
-| 0 | T0.1 – T0.9 | harness |
-| 0 | T0.10 – T0.32 | util, command-line parsing, name comparison |
-| 1 | T1.1 – T1.21 | config, window geometry |
-| 2 | T2.1 – T2.26 | window shell, dropped files |
-| 3 | T3.1 – T3.13 | format detection |
-| 4 | T4.1 – T4.30 | still-image decoders, decode lifecycle |
-| 4.5 | T4.16 – T4.28 | loader interface |
-| 5 | T5.1 – T5.20 | async loading, loader threads |
-| 6 | T6.1 – T6.45 | zoom/pan, resampling |
-| 7 | T7.1 – T7.97 | control bar, input dispatch, menu, zoom rules, glyphs/labels |
-| 8 | T8.1 – T8.79 | animation decoding, streaming, on-screen playback |
-| 9 | T9.1 – T9.9 | SVG |
-| 10 | T10.1 – T10.21 | view-order loading, Explorer integration, seed files |
-| 11 | T11.1 – T11.39 | text pane, split unit, panes, backdrops |
-| 12 | T12.1 – T12.30 | change watch, clipboard reference, trash, reload |
-| 13 | T13.1 – T13.26, T13.30 – T13.37 | FFmpeg video, position store |
-| 14 | T14.1 – T14.13 | rename popup, pair rename, Explorer stub |
-| 15 | T15.1 – T15.67 | settings window, widgets, scrolling |
-| 16 | T16.1 – T16.45 | preload cache: the slots around the cursor, the thread cap, cached decodes staying silent |
-| 17 | T17.1 – T17.25 | cursors, animated cursors |
-| 18 | T18.1 – T18.13 | fallback view order: the folder walk, its sorting modes, the Explorer switch |
-| 19 | T19.1 – T19.13 | WebP decoding, canvas compositing, seeking, playback |
-| 20 | T20.1 – T20.9 | camera raw decoding through LibRaw |
-| 21 | T21.1 – T21.17 | PCX and DCX pages: geometry, palettes, true colour, run-length decoding, page walking, cancellation, on-screen stepping |
-| 22 | T22.1 – T22.18 | TIFF pages through libtiff: geometry, gray/bilevel/palette/alpha pages, PackBits, LZW, JBIG and LZMA, tiles, page walking, BigTIFF and big-endian files, cancellation, on-screen stepping |
-| 23 | T23.1 – T23.13 | JBIG pictures through libjbig: routing, geometry, bi-level and multi-plane pixels, padded plane widths, progressive layers, stripes, cancellation, truncated and non-JBIG files, on-screen still media |
+| 0 | T0.1 â€“ T0.9 | harness |
+| 0 | T0.10 â€“ T0.32 | util, command-line parsing, name comparison |
+| 1 | T1.1 â€“ T1.21 | config, window geometry |
+| 2 | T2.1 â€“ T2.26 | window shell, dropped files |
+| 3 | T3.1 â€“ T3.13 | format detection |
+| 4 | T4.1 â€“ T4.30 | still-image decoders, decode lifecycle |
+| 4.5 | T4.16 â€“ T4.28 | loader interface |
+| 5 | T5.1 â€“ T5.20 | async loading, loader threads |
+| 6 | T6.1 â€“ T6.45 | zoom/pan, resampling |
+| 7 | T7.1 â€“ T7.97 | control bar, input dispatch, menu, zoom rules, glyphs/labels |
+| 8 | T8.1 â€“ T8.79 | animation decoding, streaming, on-screen playback |
+| 9 | T9.1 â€“ T9.9 | SVG |
+| 10 | T10.1 â€“ T10.21 | view-order loading, Explorer integration, seed files |
+| 11 | T11.1 â€“ T11.39 | text pane, split unit, panes, backdrops |
+| 12 | T12.1 â€“ T12.30 | change watch, clipboard reference, trash, reload |
+| 13 | T13.1 â€“ T13.26, T13.30 â€“ T13.37 | FFmpeg video, position store |
+| 14 | T14.1 â€“ T14.13 | rename popup, pair rename, Explorer stub |
+| 15 | T15.1 â€“ T15.67 | settings window, widgets, scrolling |
+| 16 | T16.1 â€“ T16.45 | preload cache: the slots around the cursor, the thread cap, cached decodes staying silent |
+| 17 | T17.1 â€“ T17.25 | cursors, animated cursors |
+| 18 | T18.1 â€“ T18.13 | fallback view order: the folder walk, its sorting modes, the Explorer switch |
+| 19 | T19.1 â€“ T19.13 | WebP decoding, canvas compositing, seeking, playback |
+| 20 | T20.1 â€“ T20.9 | camera raw decoding through LibRaw |
+| 21 | T21.1 â€“ T21.17 | PCX and DCX pages: geometry, palettes, true colour, run-length decoding, page walking, cancellation, on-screen stepping |
+| 22 | T22.1 â€“ T22.18 | TIFF pages through libtiff: geometry, gray/bilevel/palette/alpha pages, PackBits, LZW, JBIG, LZMA and Zstd, tiles, page walking, BigTIFF and big-endian files, cancellation, on-screen stepping |
+| 23 | T23.1 â€“ T23.13 | JBIG pictures through libjbig: routing, geometry, bi-level and multi-plane pixels, padded plane widths, progressive layers, stripes, cancellation, truncated and non-JBIG files, on-screen still media |
 
 ## Waiting for asynchronous work
 
@@ -106,7 +106,7 @@ them needs no solo registration. Process-wide means the loader worker pool, the
 `.ini` beside the exe, the posstore database, the window/GDI state and the debug heap
 tracker.
 
-- T8.5 — animation residency across the shared loader pool
+- T8.5 â€” animation residency across the shared loader pool
 
 ## Budget issues
 
