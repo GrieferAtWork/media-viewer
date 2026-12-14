@@ -155,3 +155,15 @@ __pycache__/
 /src/external/libzstd/src/programs
 /src/external/libzstd/src/zlibWrapper/BUCK
 /src/external/libzstd/src/zlibWrapper/Makefile
+
+/src/external/liblerc/include/*.h
+/src/external/liblerc/lib/*.lib
+/src/external/liblerc/src/.github
+/src/external/liblerc/src/build
+/src/external/liblerc/src/CMakeLists.txt
+/src/external/liblerc/src/doc
+/src/external/liblerc/src/Lerc.pc.in
+/src/external/liblerc/src/HOWTO-RELEASE.md
+/src/external/liblerc/src/OtherLanguages
+/src/external/liblerc/src/src/LercTest
+/src/external/liblerc/src/testData
