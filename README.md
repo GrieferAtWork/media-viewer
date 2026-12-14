@@ -31,7 +31,7 @@ A general-purpose image/video/text viewer application for Windows.
 
 - Written in C, using native windows APIs
 - **No** frameworks
-- **No** html/WebUI/brower
+- **No** Html/WebUI/Browser
 - **No** dependencies that don't come pre-installed with windows
 - **Opens instantly:** No runtime to speak of, other than your standard CRT
 - Just pure, low-level, old-school GDI, common controls, and pixel pumping
@@ -68,13 +68,19 @@ A general-purpose image/video/text viewer application for Windows.
 3. Make sure you have Visual Studio installed (any decently-modern one should do; I'm using Community 2022)
 4. Run `build.bat`
 
+## Installation
+
+1. Download the latest release
+2. Unpack anywhere
+3. Direct *Open With* at `media-viewer.exe`
+
 ## Q/A
 
 **Is this vibe-coded?**
-	Yes. About 98% of code is written by a self-hosted `Qwen3.8-Flash-Next Q2_0`. The rest is written by me.
+Yes. About 98% of code is written by a self-hosted `Qwen3.8-Flash-Next Q2_0`. The rest is written by me.
 
 **Is this Readme written by AI?**
-	No. Last I checked, I'm still flesh and blood :)
+No. Last I checked, I'm still flesh and blood :)
 
 **Will this work on linux?**
-	Sadly, no. The whole point of this project was to create a **properly integrated** replacement for Windows's outdated *Windows Photo Viewer*.
+Sadly, no. The whole point of this project was to create a **properly integrated** replacement for Windows's outdated *Windows Photo Viewer*.
