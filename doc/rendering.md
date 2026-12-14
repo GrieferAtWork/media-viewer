@@ -269,7 +269,7 @@ The bar also holds the play state: `ui_bar_restart_play_state()` (called when th
 on screen changes) sets it from `autoplay`, `ui_bar_toggle_play_pause()` flips it (a
 single click on the media does the same) and the button's label follows. Only media with
 finite frame delays have a playing state: `ui_bar_playable()` is false for a still,
-text, or frames held at `FRAME_DELAY_FOREVER` (icons), and the toggle then does nothing.
+text, or frames held at `FRAME_DELAY_FOREVER` (icons, PCX pages), and the toggle then does nothing.
 A preview of the same file promoted to full media is not a new file, so the user's choice
 survives the promotion; the seek thumb returns to 0. Seek and volume are kept in the bar
 and on the track bar (`TBM_SETRANGE`/`TBM_SETPOS`), clamped to range; a reversed range is

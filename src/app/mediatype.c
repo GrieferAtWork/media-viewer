@@ -73,6 +73,7 @@ static int min_header_bytes(MediaFormat fmt)
         case FMT_ANI: return 12;
         case FMT_SVG: return 4;
         case FMT_RAW: return 64;
+        case FMT_PCX: return 128;
         case FMT_TXT: return 1;
         default:      return 0;
     }
@@ -154,6 +155,31 @@ static bool looks_like_tga(const unsigned char* h, size_t len)
         if (bpp != 8 && bpp != 15 && bpp != 16 && bpp != 24 && bpp != 32) return false;
     }
 
+    return true;
+}
+
+/* PCX has no magic longer than its header byte: 0A, a version, the run-length
+   flag 1 and a plane depth, followed by the image's corners. The planes and the
+   scanline width sit further in the 128-byte header and are checked only when
+   the head reached them. */
+static bool looks_like_pcx(const unsigned char* h, size_t len)
+{
+    if (len < 4 || h[0] != 0x0A) return false;
+    if (h[1] > 5) return false;
+    if (h[2] != 1) return false;
+    if (h[3] != 1 && h[3] != 2 && h[3] != 4 && h[3] != 8) return false;
+
+    if (len >= 12) {
+        int xmin = h[4]  | (h[5]  << 8);
+        int ymin = h[6]  | (h[7]  << 8);
+        int xmax = h[8]  | (h[9]  << 8);
+        int ymax = h[10] | (h[11] << 8);
+        if (xmax < xmin || ymax < ymin) return false;
+    }
+    if (len >= 66) {
+        int planes = h[65];
+        if (planes < 1 || planes > 4) return false;
+    }
     return true;
 }
 
@@ -311,6 +337,18 @@ static HeaderProbe mediatype_probe_header(MediaProbe* p, FILE* stream)
             (head[4] || head[5]))
             return probe_result(FMT_CUR, "cursor header 00 00 02 00");
 
+        /* PCX: the container magic of a multi-page .dcx, or a page header. The
+           whole 128-byte header is read before the fields are checked. */
+        if (head_has_n(head, head_len, 0, (const unsigned char*)"\xB1\x68\xDE\x3A", 4))
+            return probe_result(FMT_PCX, "DCX container magic B1 68 DE 3A");
+        if (head[0] == 0x0A) {
+            head_preload(p, stream, 128);
+            head     = p->head;
+            head_len = p->head_len;
+            if (looks_like_pcx(head, head_len))
+                return probe_result(FMT_PCX, "PCX header 0A with run-length encoded planes");
+        }
+
         /* Netpbm: only P2/P3/P5/P6 are decodable; P1/P4 (PBM) are unsupported. */
         if (head_len >= 2 && head[0] == 'P' && head[1] >= '1' && head[1] <= '6') {
             switch (head[1]) {
@@ -366,14 +404,15 @@ static HeaderProbe mediatype_probe_header(MediaProbe* p, FILE* stream)
 static const char* g_format_names[] = {
     "unknown", "bmp", "jpg", "png", "gif", "svg", "psd", "tga", "ppm", "pgm",
     "ico", "cur", "ani", "txt", "mp4", "mkv", "avi", "flv", "asf", "mpeg",
-    "mpegts", "ogg", "webp", "raw"
+    "mpegts", "ogg", "webp", "raw", "pcx"
 };
 
 static const MediaKind g_format_kinds[] = {
     KIND_UNKNOWN, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE,
     KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE,
     KIND_IMAGE, KIND_TEXT, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO,
-    KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_IMAGE, KIND_IMAGE
+    KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_IMAGE, KIND_IMAGE,
+    KIND_IMAGE
 };
 
 /* Supported extensions. The header beats the extension. Every container here is
@@ -385,6 +424,7 @@ static const struct { const char* ext; MediaFormat fmt; } g_ext_table[] = {
     {"apng", FMT_PNG}, {"gif",  FMT_GIF}, {"svg",  FMT_SVG}, {"psd",  FMT_PSD},
     {"tga",  FMT_TGA}, {"ppm",  FMT_PPM}, {"pgm",  FMT_PGM}, {"ico",  FMT_ICO},
     {"cur",  FMT_CUR}, {"ani",  FMT_ANI},
+    {"pcx",  FMT_PCX}, {"pcc",  FMT_PCX}, {"dcx",  FMT_PCX},
     {"txt",  FMT_TXT}, {"md",   FMT_TXT},
     {"mp4",  FMT_MP4}, {"mov",  FMT_MP4}, {"m4v",  FMT_MP4}, {"3gp",  FMT_MP4},
     {"3g2",  FMT_MP4},

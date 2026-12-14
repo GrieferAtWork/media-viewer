@@ -97,7 +97,7 @@ An animated cursor separates the two: `_frame_count` is the step count
 (`cSteps`), the decoder's `first`/`next`/`seek` index is the step, and a step maps
 to a frame through the container's sequence table. The pump caches the frames it
 has decoded, so a step that revisits a frame reuses the buffer rather than
-decoding again. Icons and cursors report `loops = 1` with `FRAME_DELAY_FOREVER`
+decoding again. Icons, cursors and multi-page PCX files report `loops = 1` with `FRAME_DELAY_FOREVER`
 delays; animated cursors report `loops = 0` (forever) and a real delay per step.
 
 ## Looping

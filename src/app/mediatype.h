@@ -50,6 +50,7 @@ typedef enum MediaFormat {
     FMT_OGG,   /* Ogg carrying video */
     FMT_WEBP,  /* webp, still or animated */
     FMT_RAW,   /* camera raw: any format LibRaw identifies */
+    FMT_PCX,   /* PCX: .pcx/.pcc, and .dcx, which bundles several PCX pages */
     FMT_COUNT  /* number of entries + 1; used by the registry consistency check */
 } MediaFormat;
 

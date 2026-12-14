@@ -1,4 +1,4 @@
-# Decoders (`src/app/image.c`, plus `src/app/decoder/`: `dec_stb.c`, `dec_png.c`, `dec_webp.c`, `dec_jpeg.c`, `dec_gif.c`, `dec_ico.c`, `dec_ani.c`, `dec_svg.c`, `dec_txt.c`, `dec_raw.c`)
+# Decoders (`src/app/image.c`, plus `src/app/decoder/`: `dec_stb.c`, `dec_png.c`, `dec_webp.c`, `dec_jpeg.c`, `dec_gif.c`, `dec_ico.c`, `dec_ani.c`, `dec_svg.c`, `dec_txt.c`, `dec_raw.c`, `dec_pcx.c`)
 
 Every decoder ends in the same shape, so nothing downstream cares which format the
 pixels came from.
@@ -398,6 +398,48 @@ Every call that can be cut short - `open_buffer`, `unpack`, `unpack_thumb`,
 maps `LIBRAW_CANCELLED_BY_CALLBACK` to `LOAD_CANCELLED`. Failures report
 `libraw_strerror(code)` plus the code.
 
+## `dec_pcx.c` — PCX and DCX
+
+The file is read whole into memory in `PCX_READ_BLOCK` (4096) byte chunks, so every
+page is reachable by offset: `can_seek` is true, `width`/`height` are the largest page
+in the file, `frames` is the page count and `loops` is 1.
+
+| part | contents |
+|---|---|
+| header | 128 bytes: `0A`, version 0..5, compression (must be 1), bits per plane (1, 2, 4, 8), min x/y then max x/y, dpi, 16 RGB triples, plane count 1..4, bytes per plane of a scanline, palette mode |
+| scanlines | top-down rows; within a row the planes sit one after the other, each `stride` bytes wide; sub-8-bit pixels are packed most significant bit first and the row is padded to a whole byte |
+| palette | for an 8-bit indexed page, `0C` followed by 768 RGB triples after the scanline data |
+| RLE | a byte with its top two bits set is a run of `b & 0x3F` copies of the byte that follows; every other byte is literal. A run is clamped to the bytes the row still needs |
+
+A plain file holds its pages back to back: the next page begins where the previous
+page's data (or palette) ends, and a page whose header does not parse ends the walk.
+A file whose first four bytes are `B1 68 DE 3A` is a **DCX**: one little-endian 4-byte
+offset per page, ended by `00 00 00 00`, each offset pointing at a complete page header.
+The extension never decides how many pages there are.
+
+- `planes * bits <= 8` is an indexed page: the planes of one pixel stack into a single
+  index (plane 0 in the low bits), and the index selects the page's own 256-colour
+  table when it has one, otherwise the 16 triples in its header. An index past the
+  table clamps to the last entry.
+- `planes * bits > 8` is true colour: planes 0, 1, 2 are R, G, B; a fourth plane is
+  alpha, recorded `ALPHA_YES` when any pixel carries alpha < 255.
+- Every frame reports `FRAME_DELAY_FOREVER`, so playback never advances on its own.
+  `next` past the last page is `LOAD_END` and leaves the frame info untouched; an
+  out-of-range `seek` is `LOAD_ERROR` (`page N is out of range: the PCX has M pages`).
+- Cancellation is checked before the file is read, before each read block, before
+  `first`/`next`/`seek` and before every scanline of a page.
+- Failures: `page N of the PCX starts with %02x; the header byte is 0A`, `... is
+  version V; 0 to 5 are read`, `... encodes its pixels with method M; only
+  run-length encoding (1) is read`, `... has B bits per plane; 1, 2, 4 and 8 are read`,
+  `... has P color planes; 1 to 4 are read`, `... ends at (x,y) before starting at
+  (x,y)`, `... declares S bytes per plane of a scanline; N pixels at B bits need K`,
+  `page N of the PCX ends after P of its Q scanline bytes`, `the DCX index points at
+  offset O, past the end of the file`, `the DCX index lists no page`, `the PCX holds
+  no page: its header is shorter than 128 bytes`, `the PCX file is empty`,
+  `the PCX file is too large to hold in memory`.
+- Frame 0 is kept in the context and handed over with `loader_hand_over_frame`;
+  `close` frees the pages, the buffered file and the handle.
+
 ## Embedded previews
 
 `load` takes a `ThumbnailSinkFn` (`doc/loader.md`). A decoder that finds an embedded
@@ -430,5 +472,6 @@ abandoned load leaves the previous item's text untouched.
 Per-decoder tests: T4.x (still formats, alpha, 16-bit rounding, errors, lifecycle,
 cancellation, frame-0 ownership), T5.1/T5.9/T5.10 (previews), T8.20–T8.38 (GIF),
 T8.40–T8.58 (APNG), T19.1–T19.13 (WebP), T8.60–T8.78 (icons), T9.1–T9.5 (SVG),
-T17.1–T17.25 (cursors and animated cursors), T20.1–T20.9 (camera raw). Fixture shapes:
+T17.1–T17.25 (cursors and animated cursors), T20.1–T20.9 (camera raw), T21.1–T21.17
+(PCX and DCX). Fixture shapes:
 `doc/media-fixtures.md`; full catalogue: `doc/selftest.md`.

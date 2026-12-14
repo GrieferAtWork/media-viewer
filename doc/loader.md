@@ -109,6 +109,7 @@ vector region it shows (`sub_x, sub_y`): raster pixel `(x, y)` samples
 | `scintilla text` | text | txt | text |
 | `ffmpeg` | video | mp4/mov/m4v/3gp, mkv/webm, avi, flv, asf/wmv, mpeg, mpegts, ogv | none |
 | `libraw` | image | raw (camera raw) | open, load, first, close |
+| `pcx reader` | image | pcx, pcc, dcx | open, first, next, seek, close |
 
 From that table: animated = `next != NULL` (`loader_is_animated`), index-addressable =
 `seek != NULL`, rasterized per paint = `raster != NULL`, text = `text != NULL`
@@ -117,10 +118,12 @@ From that table: animated = `next != NULL` (`loader_is_animated`), index-address
 points; the media engine reports "no decoder yet" and the composite draws the technical
 message instead of pixels.
 
-GIF, APNG, WebP, icons/cursors and animated cursors are the animated decoders: `open`
+GIF, APNG, WebP, icons/cursors, animated cursors and PCX/DCX are the animated
+decoders: `open`
 already knows `frames` and `loops` (GIF from a header-only walk of the block chain,
 APNG from `acTL`, WebP from the animation decoder's own info, icons and cursors from
-the directory, animated cursors from the `anih` chunk), `next` continues the cursor and
+the directory, animated cursors from the `anih` chunk, PCX from its page count),
+`next` continues the cursor and
 `seek` rewinds and composites up to an index. A raster-only handler (nanosvg) publishes geometry but no pixels and keeps its
 context open for the paints that follow. File-based decoders keep the handle open in
 the context so the frame cursor can be rewound.

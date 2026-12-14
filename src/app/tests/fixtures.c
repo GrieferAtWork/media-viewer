@@ -10,6 +10,7 @@
 #include "fixtures_video.h"
 #include "fixtures_webp.h"
 #include "fixtures_raw.h"
+#include "fixtures_pcx.h"
 #include "test_core.h"
 
 #include <stdio.h>
@@ -1040,4 +1041,7 @@ void fixtures_prepare(void)
     fixture_write_dng("raw_bands.dng", 64, 48, 4, 16, 12, 301);
     fixture_write_dng("raw_plain.dng", 32, 24, 2, 0, 0, 0);
     fixture_write_dng_short("raw_short.dng", 32, 32, 2);
+
+    /* PCX fixtures for the PCX decoder (fixtures_pcx.c). */
+    fixtures_prepare_pcx();
 }

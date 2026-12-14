@@ -1,16 +1,16 @@
 # Media type detection (`src/app/mediatype.c`)
 
 Answers "what is this file?" before any decoder is touched, from the first 64
-bytes (`MEDIATYPE_HEAD_BYTES`) and the path. The only sniff that reads more is
-the camera-raw rule: through the probe's open handle the head buffer is pre-read
-to `MEDIATYPE_HEAD_PROBE_BYTES` (2048) just before LibRaw's `identify()` runs,
-up to whatever the file holds.
+bytes (`MEDIATYPE_HEAD_BYTES`) and the path. Two sniffs read more through the
+probe's open handle: the camera-raw rule pre-reads the head to
+`MEDIATYPE_HEAD_PROBE_BYTES` (2048) before LibRaw's `identify()` runs, and the PCX
+rule pre-reads it to 128 bytes, the size of a PCX header.
 
 ## Kinds and formats
 
 | Kind | Formats |
 |---|---|
-| `KIND_IMAGE` | bmp, jpg/jpeg/jpe/jif/jfif/jfi, png/apng, webp, gif, svg, psd, tga, ppm, pgm, ico, cur, ani, raw |
+| `KIND_IMAGE` | bmp, jpg/jpeg/jpe/jif/jfif/jfi, png/apng, webp, gif, svg, psd, tga, ppm, pgm, ico, cur, ani, raw, pcx/pcc/dcx |
 | `KIND_TEXT`  | txt, md |
 | `KIND_VIDEO` | mp4/mov/m4v/3gp/3g2, mkv/webm/mk3d, avi, flv, asf/wmv, mpeg, mpegts, ogv |
 | `KIND_UNKNOWN` | anything else |
@@ -61,6 +61,8 @@ exempt — an SVG file is text.
 | `00 00 01 00` | ico | 4 bytes minimum |
 | `00 00 02 00` + non-zero entry count | cur | 6 bytes minimum; the count keeps a raw TGA header out, which starts with the same bytes |
 | `RIFF` + `ACON` at offset 8 | ani | 12 bytes minimum |
+| `B1 68 DE 3A` | pcx | DCX container magic |
+| `0A` + version 0..5 + compression 1 + plane bits 1/2/4/8, ordered corners, 1..4 planes | pcx | a plain PCX header; the head is pre-read to 128 bytes to check it |
 | `P2`/`P5` | pgm | |
 | `P3`/`P6` | ppm | |
 | `P1`/`P4` | — | PBM: unsupported, decisive header |
@@ -139,4 +141,6 @@ unknown types, truncated/empty headers, view-order pattern, loader routing,
 handler capabilities, real fixtures, text encodings, unreadable files, the
 binary-head gate, the raw rule's dynamic head pre-read. `T17.1`/`T17.2`
 (`src/app/tests/test_phase17_cur_ani.c`) cover
-the cursor and animated-cursor signatures. See `doc/selftest.md`.
+the cursor and animated-cursor signatures. `T21.1`/`T21.15`
+(`src/app/tests/test_phase21.c`) cover the PCX and DCX signatures and the
+extension mapping. See `doc/selftest.md`.

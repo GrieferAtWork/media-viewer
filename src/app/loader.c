@@ -14,6 +14,7 @@
 #include "decoder/dec_ico.h"
 #include "decoder/dec_ani.h"
 #include "decoder/dec_raw.h"
+#include "decoder/dec_pcx.h"
 #include "decoder/dec_svg.h"
 #include "decoder/dec_txt.h"
 
@@ -70,7 +71,10 @@ static const Loader g_loaders[] = {
       NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL },
 
     { "libraw",    KIND_IMAGE, { FMT_RAW, FMT_UNKNOWN },
-      dec_raw_open, dec_raw_load, dec_raw_first, NULL, NULL, NULL, NULL, dec_raw_close }
+      dec_raw_open, dec_raw_load, dec_raw_first, NULL, NULL, NULL, NULL, dec_raw_close },
+
+    { "pcx reader", KIND_IMAGE, { FMT_PCX, FMT_UNKNOWN },
+      dec_pcx_open, NULL, dec_pcx_first, dec_pcx_next, dec_pcx_seek, NULL, NULL, dec_pcx_close }
 };
 
 static const int g_loader_count = (int)countof(g_loaders);

@@ -31,6 +31,7 @@ tests the optimized build).
 | 18 | T18.1 – T18.13 | fallback view order: the folder walk, its sorting modes, the Explorer switch |
 | 19 | T19.1 – T19.13 | WebP decoding, canvas compositing, seeking, playback |
 | 20 | T20.1 – T20.9 | camera raw decoding through LibRaw |
+| 21 | T21.1 – T21.17 | PCX and DCX pages: geometry, palettes, true colour, run-length decoding, page walking, cancellation, on-screen stepping |
 
 ## Waiting for asynchronous work
 

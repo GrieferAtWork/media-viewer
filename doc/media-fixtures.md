@@ -259,6 +259,40 @@ RGB, uncompressed - carrying `fixture_expected_pixel(preview_seed, x, y)`.
 | `raw_plain.dng` | 32x24, two twelve-row bands, no preview | T20.2, T20.5 |
 | `raw_short.dng` | 32x32, two bands, half the declared strip present | T20.7 |
 
+## PCX fixtures (`src/app/tests/fixtures_pcx.c`)
+
+`fixture_write_pcx(name, pages, count)` writes pages back to back;
+`fixture_write_dcx(name, pages, count)` puts the `B1 68 DE 3A` magic and one
+little-endian offset per page (ended by `00 00 00 00`) in front of the same pages.
+A page is a 128-byte header, run-length encoded scanlines and - for an 8-bit
+indexed page - the `0C` marker plus 768 palette bytes. Pixels of an indexed page
+carry `fixture_expected_pixel(seed, fixture_pcx_index(x,y,planes,bits), 0)`; a
+true colour page carries `fixture_expected_pixel(seed, x, y)` and, with four
+planes, `fixture_alpha_at(seed, x, y)` as alpha. `fixture_pcx_pixel(seed, x, y,
+planes, bits, flat, ...)` is what the assertions read back.
+`fixture_write_pcx_header(name, page, planes, compression, stride)` writes a header
+only, with the given fields overridden; `fixture_write_dcx_bad_index(name, page)`
+writes an index whose single offset points past the end of the file.
+
+| name | shape | used by |
+|---|---|---|
+| `pcx_256.pcx` | 40x30, one 8-bit indexed page, header origin (3,2), seed 12, file palette | T21.1, T21.2, T21.3, T21.16 |
+| `pcx_ega.pcx` | 16x12, one 4-bit indexed page, seed 13, header palette only | T21.2, T21.4 |
+| `pcx_mono.pcx` | 22x6, one 1-bit page, seed 14, stride 4 | T21.2, T21.4 |
+| `pcx_rgb.pcx` | 24x18, three 8-bit planes, seed 15 | T21.2, T21.5, T21.13 |
+| `pcx_rgba.pcx` | 12x10, four 8-bit planes, seed 16 | T21.5 |
+| `pcx_rgi.pcx` | 10x8, four 1-bit planes indexing the 16 header colours, seed 17 | T21.6 |
+| `pcx_runs.pcx` | 200x4, one flat 8-bit page, seed 18: every row is four 63/63/63/11 runs | T21.2, T21.10 |
+| `pcx_two.pcx` | two 10x10 indexed pages (seeds 111, 112) under a plain `.pcx` name | T21.2, T21.9 |
+| `pcx_pages.dcx` | three pages: 20x16 indexed (seed 101), 12x12 4-bit (seed 102), 8x8 RGB (seed 103) | T21.2, T21.7, T21.8, T21.13, T21.17 |
+| `pcx_as_txt.txt` | the bytes of `pcx_256.pcx` under a `.txt` name | T21.15 |
+| `pcx_planes.pcx` | header only, 5 planes | T21.11 |
+| `pcx_no_rle.pcx` | header only, compression 0 | T21.11 |
+| `pcx_stride.pcx` | header only, stride 10 for a 24-pixel 8-bit row | T21.11 |
+| `pcx_index.dcx` | DCX magic, one offset of `0xFFFFFFF0`, terminator, then a page | T21.9 |
+| `pcx_cut.pcx` | a full 24x18 header plus 7 of its scanline bytes | T21.12 |
+| `not_pcx.pcx` | 16 bytes matching no PCX rule | T21.15 |
+
 ## Video fixtures (`src/app/tests/fixtures_video.c`)
 
 `build.bat` copies `ffmpeg.exe` (and every FFmpeg dll it needs) next to the exe;
