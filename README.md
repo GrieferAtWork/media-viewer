@@ -14,18 +14,18 @@ A general-purpose image/video/text viewer application for Windows.
 - Still images
 - Animations
 - Video (+Audio)
-- Text (+ split-screen media+text pairing)
+- Text (+Split-screen Media+Text pairing)
 
 **Windows Explorer integration**:
 
-- Match file-order/filter of explorer window that started the app
+- In-app view-order matches order/filter of explorer window that started the app
 	- Just like the good 'ol *Windows Photo Viewer* used to do
 - Show explorer's thumbnails while an image is loading
 
 **Controls**:
 
 - Keyboard + Mouse
-- Touchpad pan+zoom (2 finger gesture support for high precision touchpads)
+- Touchpad pan+zoom (2 finger gesture support for "High Precision Touchpads")
 
 **Fast**:
 
@@ -44,7 +44,7 @@ A general-purpose image/video/text viewer application for Windows.
 
 **Multi-media support**:
 
-- Images: `bmp`, `jpg`, `png` (+animated), `gif` (+animated), `svg` (+infinite zoom), `psd`, `tga`, `ico`, `cur`, `ani`, `webp`, `dng` (+every other "raw" camera format), ...
+- Images: `bmp`, `jpg`, `png` (+animated), `gif` (+animated), `svg` (+infinite zoom), `psd`, `tga`, `ico` (+sub-image selection), `cur`, `ani`, `webp` (+animated), `dng` (+every other "raw" camera format), `tif`, ...
 - Video: `mp4`, `mov`, `mkv`, `webm`, `avi`, `flv`, ... (anything *FFmpeg* supports)
 - Text: `.txt`, `.md` (source-only), ...
 
@@ -53,13 +53,13 @@ A general-purpose image/video/text viewer application for Windows.
 - Many vide-projects tend to ignore configurability and just hard-code everything...
 - ... but **not** this project!
 - Over 100 tunables saved in an `.ini` next to the executable
-- Settings UI
+- In-app settings UI lets you configure stuff on-the-fly
 
 **Private**:
 
 - **No** Analytics
-- **No** Internet required
-- Nothing here touches the internet, and you have my promise that won't change
+- **No** Internet required (or used)
+- Nothing here touches the web, and you have my promise that won't change
 
 ## Building
 
@@ -68,11 +68,16 @@ A general-purpose image/video/text viewer application for Windows.
 3. Make sure you have Visual Studio installed (any decently-modern one should do; I'm using Community 2022)
 4. Run `build.bat`
 
-## Installation
+## Download/Installation
 
-1. Download the latest release
+1. Download the latest release [from here](https://github.com/GrieferAtWork/media-viewer/releases)
 2. Unpack anywhere
-3. Direct *Open With* at `media-viewer.exe`
+3. Direct *Open With* at `media-viewer.exe` for files you want to use the app for
+
+## Updating
+
+1. Same as *Installation*
+2. Optional: to enable support for newly added file types, open Settings (CTRL+P) -> Media list -> Media view-order filter, reset that config, and save
 
 ## Q/A
 
