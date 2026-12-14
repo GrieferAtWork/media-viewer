@@ -59,6 +59,8 @@
 /src/external/libtiff/src/test
 /src/external/libtiff/include/*.h
 /src/external/libtiff/lib/*.lib
+/src/external/libjbig/include/*.h
+/src/external/libjbig/lib/*.lib
 
 
 # Generated tool output

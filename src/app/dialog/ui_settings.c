@@ -25,7 +25,7 @@ const SettingsTab g_tabs[SETTINGS_TAB_COUNT] = {
     { "colors",      "Colours"      },
     { "layout",      "Layout"       },
     { "text",        "Text view"    },
-    { "zoom",        "Zoom & pan"   },
+    { "zoom",        "Zoom + pan"   },
     { "playback",    "Playback"     },
     { "list",        "Media list"   },
     { "menu",        "Menu"         },
