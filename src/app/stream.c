@@ -3,6 +3,7 @@
 #include "stream.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <io.h>
 #include <string.h>
 
@@ -34,7 +35,10 @@ bool source_open(MediaProbe* probe, ByteSource* out)
 
     if (source_is_seekable(f)) {
         _fseeki64(f, 0, SEEK_SET);
-        out->file     = f;      /* the head is no longer needed: the file starts again */
+        free(probe->head);            /* the head is no longer needed: the file starts again */
+        probe->head     = NULL;
+        probe->head_len = 0;
+        out->file     = f;
         out->seekable = true;
         return true;
     }
@@ -42,8 +46,10 @@ bool source_open(MediaProbe* probe, ByteSource* out)
     /* The handle cannot be re-wound: the probe's head bytes are the start of
        the stream and are handed out before the rest of the handle. */
     out->file     = f;
+    out->head     = probe->head;      /* stolen, not copied */
     out->head_len = probe->head_len;
-    if (probe->head_len) memcpy(out->head, probe->head, probe->head_len);
+    probe->head     = NULL;
+    probe->head_len = 0;
     return true;
 }
 
@@ -105,5 +111,6 @@ void source_close(ByteSource* s)
 {
     app_assert(s != NULL);
     if (s->file) fclose(s->file);
+    free(s->head);
     memset(s, 0, sizeof(*s));
 }

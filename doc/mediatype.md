@@ -1,7 +1,10 @@
 # Media type detection (`src/app/mediatype.c`)
 
 Answers "what is this file?" before any decoder is touched, from the first 64
-bytes (`MEDIATYPE_HEAD_BYTES`) and the path. No I/O inside the sniff itself.
+bytes (`MEDIATYPE_HEAD_BYTES`) and the path. The only sniff that reads more is
+the camera-raw rule: through the probe's open handle the head buffer is pre-read
+to `MEDIATYPE_HEAD_PROBE_BYTES` (2048) just before LibRaw's `identify()` runs,
+up to whatever the file holds.
 
 ## Kinds and formats
 
@@ -62,7 +65,7 @@ exempt — an SVG file is text.
 | `P3`/`P6` | ppm | |
 | `P1`/`P4` | — | PBM: unsupported, decisive header |
 | structural 18-byte TGA header | tga | as `stbi__tga_info` accepts: colour-map flag 0/1; paletted ⇒ type 1/9, palette bits 8/15/16/24/32, non-empty palette, bpp 8/16; unpaletted ⇒ type 2/3/10/11, bpp 8/15/16/24/32; non-zero w/h |
-| LibRaw's `identify()` picks a decoder for the head | raw | camera raw: the head is handed to `is_raw_image_header()` (`src/external/libraw/src/src/utils/raw_header_probe.cpp`), which runs it through a buffer datastream; a set decoder means the head is a raw format LibRaw knows. No extension list: only the header decides |
+| LibRaw's `identify()` picks a decoder for the head | raw | camera raw: before the check the head is pre-read to 2048 bytes through the probe's handle. The head is handed to `is_raw_image_header()` (`src/external/libraw/src/src/utils/raw_header_probe.cpp`), which runs it through a buffer datastream; a set decoder means the head is a raw format LibRaw knows. No extension list: only the header decides |
 | `<svg` after optional BOM/whitespace | svg | |
 | `<?xml` + `svg` element | svg | XML without `svg` ⇒ unknown |
 | printable bytes, or NULs shaped like UTF-16/UTF-32 | txt | weak rule |
@@ -89,7 +92,7 @@ format so the error view can show it; the decode error comes from the loader.
 
 ```c
 MediaProbe p;                                 /* zero-initialised */
-mediatype_probe_file(cfg, "holiday.png", &p); /* one open, up to 64 bytes read */
+mediatype_probe_file(cfg, "holiday.png", &p); /* one open, 64 bytes read up front */
 p.format;  p.kind;  p.from_header;  p.detail;  p.extension;
 p.stream;  p.head;  p.head_len;               /* the handle the decoder adopts */
 mediatype_probe_free(&p);
@@ -99,12 +102,15 @@ mediatype_probe_free(&p);
 `preserve-access-time`). Self-tests use `test_mediatype_probe_file(path, &p)`,
 which passes the running test's config.
 
-`path`, `detail` and `extension` are heap-allocated; there are no fixed buffers.
-The handle stays in `stream` and is adopted by `source_open` (`doc/decoders.md`),
-so no decoder reopens the file; `mediatype_probe_free` closes it if nobody took
-it. `mediatype_probe_file()` opens the file once; `mediatype_probe_free` must be
-called before a probe is reused. `mediatype_error_text()` is never NULL and is
-what the error view shows.
+`path`, `detail`, `extension` and `head` are heap-allocated; there are no fixed
+buffers. `head` holds `head_len` bytes and is grown in place while sniffing
+(`head_preload`); `mediatype_detect()` never grows it, since its caller supplies
+the bytes. The handle stays in `stream` and is adopted by `source_open`
+(`doc/decoders.md`), which takes `head` over as well (the probe's fields become
+NULL), so no decoder reopens the file; `mediatype_probe_free` closes the handle
+and frees the head if nobody took it. `mediatype_probe_file()` opens the file
+once; `mediatype_probe_free` must be called before a probe is reused.
+`mediatype_error_text()` is never NULL and is what the error view shows.
 
 If the file cannot be opened or read, the probe is still filled: `format`/`kind`
 are `FMT_UNKNOWN` and `detail` carries the read error (`could not read
@@ -128,8 +134,9 @@ list the supported extensions in table order.
 
 ## Tests
 
-T3.1–T3.11 (`src/app/tests/test_phase3.c`): magic table, header beats extension,
+T3.1–T3.13 (`src/app/tests/test_phase3.c`): magic table, header beats extension,
 unknown types, truncated/empty headers, view-order pattern, loader routing,
 handler capabilities, real fixtures, text encodings, unreadable files, the
-binary-head gate. `T17.1`/`T17.2` (`src/app/tests/test_phase17_cur_ani.c`) cover
+binary-head gate, the raw rule's dynamic head pre-read. `T17.1`/`T17.2`
+(`src/app/tests/test_phase17_cur_ani.c`) cover
 the cursor and animated-cursor signatures. See `doc/selftest.md`.

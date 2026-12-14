@@ -12,7 +12,7 @@ tests the optimized build).
 | 0 | T0.10 – T0.32 | util, command-line parsing, name comparison |
 | 1 | T1.1 – T1.21 | config, window geometry |
 | 2 | T2.1 – T2.26 | window shell, dropped files |
-| 3 | T3.1 – T3.12 | format detection |
+| 3 | T3.1 – T3.13 | format detection |
 | 4 | T4.1 – T4.30 | still-image decoders, decode lifecycle |
 | 4.5 | T4.16 – T4.28 | loader interface |
 | 5 | T5.1 – T5.20 | async loading, loader threads |
@@ -108,7 +108,7 @@ tracker.
 
 These tests are often seen with the `budget exceeded on all 3 attempts` failure. Report here and move on.
 
-The pump waits in T8.4 and T8.5 (`the playback pump did not settle`, and the frame
+The pump waits in T8.4, T8.5 and T8.79 (`the playback pump did not settle`, and the frame
 counts read right after it) expire only inside an attempt that already ran past the
 budget: the host is down-clocked, not the code.
 

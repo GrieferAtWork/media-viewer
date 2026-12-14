@@ -6,10 +6,11 @@ pixels came from.
 ## The byte source (`src/app/stream.c`)
 
 A media file is opened exactly once: the type probe opens it, and `source_open`
-moves that handle into a `ByteSource` (the probe's field becomes NULL) and rewinds
-it to byte 0 for disk files. The 64 head bytes the probe read sit in front of the
-stream, so a handle that cannot be re-wound (pipe, character device) still reads
-from the beginning in one pass. `source_open` checks `GetFileType` once and stores
+moves that handle — and the probe's head buffer — into a `ByteSource` (both probe
+fields become NULL) and rewinds it to byte 0 for disk files. The head bytes the
+probe read (64, or up to 2048 when the raw rule pre-read them) sit in front of
+the stream, so a handle that cannot be re-wound (pipe, character device) still
+reads from the beginning in one pass. `source_open` checks `GetFileType` once and stores
 it in `ByteSource.seekable`; `source_seek`, `source_pos` and `LoaderInfo.can_seek`
 follow from it. `source_read`/`source_skip`/`source_seek`/`source_pos` are the only
 ways a decoder touches the file; the decoder's `close` closes the handle. All

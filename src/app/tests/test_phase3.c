@@ -10,12 +10,14 @@
 
 #include "../mediatype.h"
 #include "../loader.h"
+#include "../stream.h"
 #include "../config.h"
 #include "../vieworder.h"
 #include "../util.h"
 
 /* Phase 3 tests are almost entirely pure unit tests: a 64-byte header plus a
-   path, no file I/O and no window. Only T3.8 and T3.10 touch the fixture files. */
+   path, no file I/O and no window. Only T3.8, T3.10, T3.12 and T3.13 touch the
+   fixture files. */
 
 static void head_copy(unsigned char* head, const unsigned char* bytes, size_t n,
                       size_t* out_len)
@@ -1078,6 +1080,109 @@ static void t3_12_non_ascii_file_name(void)
     free(name); free(path); free(absent_name); free(absent);
 }
 
+/* ---------------- T3.13 the raw rule pre-reads the head beyond 64 bytes */
+
+static void t3_13_head_preload(void)
+{
+    /* Binary filler: no magic, so LibRaw's identify() is the rule that gets
+       a chance, and the head grows to its probe size first. */
+    static const size_t BIG = 3000;
+    unsigned char* filler = (unsigned char*)malloc(BIG);
+    expect(filler != NULL, "could not allocate the filler");
+    for (size_t i = 0; i < BIG; ++i) filler[i] = (unsigned char)((i % 3) ? 0x00 : 0x01);
+
+    char* tiny = heap_format("preload_tiny.bin");
+    char* mid  = heap_format("preload_mid.bin");
+    char* big  = heap_format("preload_big.bin");
+    char* text = heap_format("preload_text.txt");
+
+    expect(fixture_write_raw(tiny, filler, 40), "the tiny fixture could not be written");
+    expect(fixture_write_raw(mid,  filler, 300), "the mid fixture could not be written");
+    expect(fixture_write_raw(big,  filler, BIG), "the big fixture could not be written");
+    static const char text_body[] = "The quick brown fox jumps over the lazy dog. "
+                                    "The quick brown fox jumps over the lazy dog.\n";
+    expect(fixture_write_raw(text, text_body, strlen(text_body)),
+           "the text fixture could not be written");
+
+    struct { const char* name; size_t want; } cases[] = {
+        { tiny, 40   },   /* the file ends before the pre-read reaches 2048 */
+        { mid,  300  },
+        { big,  MEDIATYPE_HEAD_PROBE_BYTES }
+    };
+
+    for (size_t i = 0; i < countof(cases); ++i) {
+        char* path = fixture_path(cases[i].name);
+        MediaProbe p;
+        expect(test_mediatype_probe_file(path, &p),
+               "%s could not be probed: %s", util_last_error());
+        expect(p.head != NULL, "%s has no head buffer", cases[i].name);
+        expect(p.head_len == cases[i].want,
+               "%s: the head holds %u bytes, expected %u",
+               cases[i].name, (unsigned)p.head_len, (unsigned)cases[i].want);
+        expect(p.kind == KIND_UNKNOWN, "%s: the filler was detected as %s",
+               cases[i].name, mediatype_format_name(p.format));
+        mediatype_probe_free(&p);
+        free(path);
+    }
+
+    /* A head that settles the format never triggers the pre-read. */
+    {
+        char* path = fixture_path("preload_text.txt");
+        MediaProbe p;
+        expect(test_mediatype_probe_file(path, &p),
+               "%s could not be probed: %s", util_last_error());
+        expect(p.head_len == MEDIATYPE_HEAD_BYTES,
+               "a text head grew to %u bytes", (unsigned)p.head_len);
+        mediatype_probe_free(&p);
+        free(path);
+
+        path = fixture_path("seed8.png");
+        expect(test_mediatype_probe_file(path, &p),
+               "%s could not be probed: %s", util_last_error());
+        expect(p.head_len == MEDIATYPE_HEAD_BYTES,
+               "a PNG head grew to %u bytes", (unsigned)p.head_len);
+        mediatype_probe_free(&p);
+        free(path);
+    }
+
+    /* source_open takes the grown head over, so reading the source reproduces
+       the file from byte 0. */
+    {
+        char* path = fixture_path("preload_big.bin");
+        MediaProbe p;
+        expect(test_mediatype_probe_file(path, &p),
+               "%s could not be probed: %s", util_last_error());
+
+        ByteSource src;
+        expect(source_open(&p, &src), "the source could not be opened: %s",
+               util_last_error());
+        expect(p.stream == NULL && p.head == NULL,
+               "source_open left the probe holding the handle or the head");
+
+        Buf b; buf_init(&b);
+        unsigned char chunk[1024];
+        size_t got;
+        while ((got = source_read(&src, chunk, sizeof chunk)) > 0)
+            buf_append(&b, chunk, got);
+        expect(b.len == BIG, "the source delivered %u of %u bytes",
+               (unsigned)b.len, (unsigned)BIG);
+
+        size_t file_len = 0;
+        char* whole = heap_read_file(path, &file_len);
+        expect(whole != NULL && file_len == BIG, "the fixture could not be read back: %s",
+               util_last_error());
+        expect(b.data && memcmp(b.data, whole, BIG) == 0,
+              "the bytes handed out by the source differ from the file");
+        free(whole);
+        buf_free(&b);
+        source_close(&src);
+        mediatype_probe_free(&p);
+        free(path);
+    }
+
+    free(filler); free(tiny); free(mid); free(big); free(text);
+}
+
 const Test phase3_tests[] = {
     UNIT_TEST("T3.1", "every supported format's magic is detected", t3_1_magic_table),
     UNIT_TEST("T3.2", "the header beats the extension", t3_2_header_beats_extension),
@@ -1091,5 +1196,6 @@ const Test phase3_tests[] = {
     UNIT_TEST("T3.10", "an unreadable file is reported, not crashed on", t3_10_unreadable_file),
     UNIT_TEST("T3.11", "a binary magic needs a non-text byte in the head", t3_11_binary_signature_gate),
     UNIT_TEST("T3.12", "a file name with non-ASCII characters", t3_12_non_ascii_file_name),
+    UNIT_TEST("T3.13", "the raw rule pre-reads the head beyond 64 bytes", t3_13_head_preload),
     TEST_TABLE_END,
 };

@@ -14,7 +14,9 @@
    produce (SVG is text and is exempt). doc/mediatype.md.
    -------------------------------------------------------------------------- */
 
-#define MEDIATYPE_HEAD_BYTES 64
+#define MEDIATYPE_HEAD_BYTES 64           /* read before the sniff starts */
+#define MEDIATYPE_HEAD_PROBE_BYTES 2048   /* the most the head grows to when a
+                                            sniff needs more bytes (the raw rule) */
 
 typedef enum MediaKind {
     KIND_UNKNOWN = 0,
@@ -70,7 +72,8 @@ typedef struct MediaProbe {
     char*       detail;      /* [0..1] [owned] technical description for the error view */
     char*       extension;   /* [0..1] [owned] the extension without the dot (may be "") */
     FILE*       stream;      /* [0..1] [owned] the open read handle, handed to the decoder */
-    unsigned char head[MEDIATYPE_HEAD_BYTES];  /* the bytes the header sniff saw */
+    unsigned char* head;     /* [0..1] [owned] heap buffer of the bytes the header
+                              sniff saw; grown through `stream` while sniffing */
     size_t      head_len;    /* how many of them there are */
 } MediaProbe;
 

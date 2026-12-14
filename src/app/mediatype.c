@@ -2,6 +2,7 @@
 
 #include <windows.h>
 #include <stddef.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "mediatype.h"
@@ -229,8 +230,24 @@ static bool looks_like_text(const unsigned char* h, size_t len)
     return true;
 }
 
-static HeaderProbe mediatype_probe_header(const unsigned char* head, size_t head_len)
+/* Read more of the file into the probe's head buffer, up to `want` bytes. Does
+   nothing without a handle or when the head already reaches `want`; a file
+   shorter than `want` yields what it has. */
+static void head_preload(MediaProbe* p, FILE* stream, size_t want)
 {
+    if (!stream || !p->head || p->head_len >= want) return;
+
+    unsigned char* grown = (unsigned char*)realloc(p->head, want);
+    if (!grown) return;                    /* the head already read stays in place */
+    p->head = grown;
+    p->head_len += fread(p->head + p->head_len, 1, want - p->head_len, stream);
+}
+
+static HeaderProbe mediatype_probe_header(MediaProbe* p, FILE* stream)
+{
+    const unsigned char* head = p->head;
+    size_t head_len = p->head_len;
+
     if (head_len == 0) return probe_result(FMT_UNKNOWN, "the file is empty");
 
     if (head_is_binary(head, head_len)) {
@@ -311,7 +328,11 @@ static HeaderProbe mediatype_probe_header(const unsigned char* head, size_t head
 
         /* LibRaw's own identify(): it picks a decoder for the header it was
            handed, so a picked decoder means the head is a raw format LibRaw
-           understands. */
+           understands. identify() walks the tables after the magic, so the head
+           is pre-read to its probe size first. */
+        head_preload(p, stream, MEDIATYPE_HEAD_PROBE_BYTES);
+        head     = p->head;
+        head_len = p->head_len;
         if (is_raw_image_header(head, head_len))
             return probe_result(FMT_RAW, "header identified by LibRaw as camera raw");
     }
@@ -411,16 +432,24 @@ const char* mediatype_kind_name(MediaKind kind)
 
 /* -------------------------------------------------------------- full probe */
 
-bool mediatype_detect(const char* path, const unsigned char* head, size_t head_len,
-                      MediaProbe* out)
+/* Build the probe from a head already read. `stream` is the handle the head came
+   from (NULL when the head is the caller's own bytes): the raw rule pre-reads
+   further through it. */
+static bool mediatype_probe_stream(const char* path, const unsigned char* head,
+                                   size_t head_len, FILE* stream, MediaProbe* out)
 {
     app_assert(out != NULL);
     app_assert(path != NULL);
-    if (head_len > MEDIATYPE_HEAD_BYTES) head_len = MEDIATYPE_HEAD_BYTES;
     memset(out, 0, sizeof(*out));
 
+    out->head     = (unsigned char*)malloc(head_len ? head_len : 1);
+    if (!out->head) head_len = 0;      /* nothing held: the sniff sees an empty head */
+    if (head && head_len) memcpy(out->head, head, head_len);
+    out->head_len = head_len;
+
     out->path      = heap_strdup(path);
-    out->header    = mediatype_probe_header(head, head_len);
+    out->header    = mediatype_probe_header(out, stream);
+    head_len       = out->head_len;   /* the raw rule may have pre-read more */
     out->extension = heap_strdup("");
 
     const char* dot = path ? strrchr(path, '.') : NULL;
@@ -521,6 +550,13 @@ bool mediatype_detect(const char* path, const unsigned char* head, size_t head_l
     return out->kind != KIND_UNKNOWN;
 }
 
+bool mediatype_detect(const char* path, const unsigned char* head, size_t head_len,
+                      MediaProbe* out)
+{
+    if (head_len > MEDIATYPE_HEAD_BYTES) head_len = MEDIATYPE_HEAD_BYTES;
+    return mediatype_probe_stream(path, head, head_len, NULL, out);
+}
+
 /* Read the head from the file and detect. The open handle stays in the probe
    for the decoder that reads the same file. false on a read error (util_last_error()). */
 bool mediatype_probe_file(Config* cfg, const char* path, MediaProbe* out)
@@ -545,12 +581,9 @@ bool mediatype_probe_file(Config* cfg, const char* path, MediaProbe* out)
     unsigned char head[MEDIATYPE_HEAD_BYTES];
     size_t head_len = fread(head, 1, MEDIATYPE_HEAD_BYTES, f);
 
-    /* Detection zeroes the probe, so the handle and its head bytes are recorded
-       afterwards. */
-    mediatype_detect(path, head, head_len, out);
-    out->stream   = f;
-    out->head_len = head_len;
-    if (head_len) memcpy(out->head, head, head_len);
+    /* Detection zeroes the probe, so the handle is recorded afterwards. */
+    mediatype_probe_stream(path, head, head_len, f, out);
+    out->stream = f;
     return true;
 }
 
@@ -561,6 +594,7 @@ void mediatype_probe_free(MediaProbe* p)
     free(p->path);
     free(p->detail);
     free(p->extension);
+    free(p->head);
     memset(p, 0, sizeof(*p));
 }
 
