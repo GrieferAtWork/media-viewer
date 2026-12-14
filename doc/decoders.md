@@ -1,4 +1,4 @@
-# Decoders (`src/app/image.c`, plus `src/app/decoder/`: `dec_stb.c`, `dec_png.c`, `dec_webp.c`, `dec_jpeg.c`, `dec_gif.c`, `dec_ico.c`, `dec_ani.c`, `dec_svg.c`, `dec_txt.c`)
+# Decoders (`src/app/image.c`, plus `src/app/decoder/`: `dec_stb.c`, `dec_png.c`, `dec_webp.c`, `dec_jpeg.c`, `dec_gif.c`, `dec_ico.c`, `dec_ani.c`, `dec_svg.c`, `dec_txt.c`, `dec_raw.c`)
 
 Every decoder ends in the same shape, so nothing downstream cares which format the
 pixels came from.
@@ -376,6 +376,28 @@ and their count. NUL bytes are part of the text, so the count bounds it.
 
 `test_textview_text(tv)` reads the pane's document back as a `TextDoc`.
 
+## `dec_raw.c` — camera raw (LibRaw)
+
+Any file LibRaw identifies (`FMT_RAW`) goes through `libraw_init` →
+`libraw_open_buffer` → `libraw_unpack` → `libraw_dcraw_process` →
+`libraw_dcraw_make_mem_image`, the C API of the statically linked
+`src\external\libraw\lib\libraw.lib` (`LIBRAW_NODLL` is defined before
+`libraw.h` so the symbols are not `dllimport`-decorated).
+
+| step | what happens |
+|---|---|
+| open | the stream is read whole into memory in 4096-byte blocks (LibRaw seeks inside it); `libraw_open_buffer` identifies the format, `libraw_get_iwidth`/`get_iheight` give the geometry, `frames`/`loops` are 1 and `can_seek` is false |
+| load | `libraw_unpack_thumb` + `libraw_dcraw_make_mem_thumb`; a `LIBRAW_IMAGE_BITMAP` preview of 8 bits and 1 or 3 channels is converted and handed to the sink. No preview, or a JPEG one, is not an error |
+| first | `libraw_unpack` once per context, `libraw_dcraw_process`, `libraw_dcraw_make_mem_image`, RGB → BGRA with alpha 255, then `loader_hand_over_frame` |
+| close | `libraw_close`, the source handle, the buffered bytes |
+
+Cancellation is wired to LibRaw's progress handler (`libraw_set_progress_handler`):
+`raw_progress_cb` asks the loader's cancel predicate and returns non-zero to stop.
+Every call that can be cut short - `open_buffer`, `unpack`, `unpack_thumb`,
+`dcraw_process`, `make_mem_image`/`make_mem_thumb` - is preceded by `raw_hook` and
+maps `LIBRAW_CANCELLED_BY_CALLBACK` to `LOAD_CANCELLED`. Failures report
+`libraw_strerror(code)` plus the code.
+
 ## Embedded previews
 
 `load` takes a `ThumbnailSinkFn` (`doc/loader.md`). A decoder that finds an embedded
@@ -388,6 +410,7 @@ NULL when the caller has no use for one.
 |---|---|
 | JPEG | the APP1 `Exif` marker, saved with `jpeg_save_markers(JPEG_APP0 + 1, 65535)` before the header; the TIFF inside is walked (little/big-endian, magic 42) through IFD0, its `ExifIFD` (tag `0x8769`) and next-IFD pointers, looking for a sub-IFD with `Compression` 6 and `StripOffsets`/`StripByteCounts` — that strip is a complete JPEG, decoded from memory |
 | PSD | Photoshop's flattened preview plane, located at `open` (`preview_at`, `preview_planes`); channel blocks read as raw bytes and assembled into BGRA, alpha only when a fourth plane exists |
+| DNG | the IFD1 preview, decoded by LibRaw as an 8-bit bitmap |
 | other | none |
 
 A cancelled preview decode returns nothing and leaves the error text empty; EXIF with
@@ -407,5 +430,5 @@ abandoned load leaves the previous item's text untouched.
 Per-decoder tests: T4.x (still formats, alpha, 16-bit rounding, errors, lifecycle,
 cancellation, frame-0 ownership), T5.1/T5.9/T5.10 (previews), T8.20–T8.38 (GIF),
 T8.40–T8.58 (APNG), T19.1–T19.13 (WebP), T8.60–T8.78 (icons), T9.1–T9.5 (SVG),
-T17.1–T17.25 (cursors and animated cursors). Fixture shapes:
+T17.1–T17.25 (cursors and animated cursors), T20.1–T20.9 (camera raw). Fixture shapes:
 `doc/media-fixtures.md`; full catalogue: `doc/selftest.md`.

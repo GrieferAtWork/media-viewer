@@ -30,6 +30,7 @@ tests the optimized build).
 | 17 | T17.1 – T17.25 | cursors, animated cursors |
 | 18 | T18.1 – T18.13 | fallback view order: the folder walk, its sorting modes, the Explorer switch |
 | 19 | T19.1 – T19.13 | WebP decoding, canvas compositing, seeking, playback |
+| 20 | T20.1 – T20.9 | camera raw decoding through LibRaw |
 
 ## Waiting for asynchronous work
 
@@ -114,6 +115,7 @@ budget: the host is down-clocked, not the code.
 
 - T5.14
 - T5.15
+- T7.45
 - T7.47
 - T7.58
 - T7.67

@@ -13,6 +13,7 @@
 #include "decoder/dec_gif.h"
 #include "decoder/dec_ico.h"
 #include "decoder/dec_ani.h"
+#include "decoder/dec_raw.h"
 #include "decoder/dec_svg.h"
 #include "decoder/dec_txt.h"
 
@@ -69,7 +70,7 @@ static const Loader g_loaders[] = {
       NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL },
 
     { "libraw",    KIND_IMAGE, { FMT_RAW, FMT_UNKNOWN },
-      NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL }
+      dec_raw_open, dec_raw_load, dec_raw_first, NULL, NULL, NULL, NULL, dec_raw_close }
 };
 
 static const int g_loader_count = (int)countof(g_loaders);

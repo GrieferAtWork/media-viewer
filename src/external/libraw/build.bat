@@ -23,7 +23,7 @@ rem LIBRAW_NO_WINSOCK2: winsock2.h is not included; the htonl/ntohl/htons/ntohs
 rem byte-order helpers come from internal/defines.h as inline functions, so no
 rem ws2_32.lib is referenced.
 rem
-rem Project patch: src\src\utils\raw_header_probe.cpp adds the C-callable
+rem Project patches: src\src\utils\raw_header_probe.cpp adds the C-callable
 rem is_raw_image_header(head, head_len), which runs identify() over the head
 rem bytes and reports whether LibRaw recognised a raw format it can decode.
 rem

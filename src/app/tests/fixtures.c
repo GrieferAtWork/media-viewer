@@ -9,6 +9,7 @@
 #include "fixtures_ani.h"
 #include "fixtures_video.h"
 #include "fixtures_webp.h"
+#include "fixtures_raw.h"
 #include "test_core.h"
 
 #include <stdio.h>
@@ -1032,4 +1033,11 @@ void fixtures_prepare(void)
 
     /* WebP fixtures for the libwebp decoder (fixtures_webp.c). */
     fixtures_prepare_webp();
+
+    /* Camera raw fixtures for the LibRaw decoder (fixtures_raw.c): a banded
+       raw plane with a bitmap preview, one without a preview, and one whose
+       raw strip is cut short. */
+    fixture_write_dng("raw_bands.dng", 64, 48, 4, 16, 12, 301);
+    fixture_write_dng("raw_plain.dng", 32, 24, 2, 0, 0, 0);
+    fixture_write_dng_short("raw_short.dng", 32, 32, 2);
 }

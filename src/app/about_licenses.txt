@@ -35,6 +35,12 @@ libjpeg-turbo (3.2.1)
   Modified BSD licence: redistribution and use in source and binary forms, with or without modification, are permitted provided the copyright notice, this list of conditions and the disclaimer are retained, and neither the name of the libjpeg-turbo Project nor the names of its contributors are used to endorse products derived from this software.
 
 
+LibRaw (0.22.3)
+  Used for: camera raw decoding (src\app\decoder\dec_raw.c) and the header sniff that labels a file as raw (src\app\mediatype.c); src\external\libraw\build.bat compiles the library to libraw.lib, which is linked into the executable.
+  Copyright 2008-2025 LibRaw LLC (info@libraw.org)
+  Dual-licensed: GNU Lesser General Public License v2.1 or Common Development and Distribution License (CDDL) 1.0, at the user's choice; the full texts are in src\external\libraw\src\LICENSE.LGPL and src\external\libraw\src\LICENSE.CDDL.
+
+
 stb_image (v2.32)
   Used for: BMP, TGA, PSD, PPM and PGM decoding (src\app\decoder\dec_stb.c), EXIF and PSD thumbnail previews, and - in the self-test suite - writing the fixture files back out and reading them for comparison.
   Copyright (c) 2017 Sean Barrett

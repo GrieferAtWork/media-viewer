@@ -767,10 +767,9 @@ static void t3_7_handler_capabilities(void)
            "the nanosvg handler declares a frame path");
     expect(svg && svg->raster != NULL, "the nanosvg handler has no raster entry");
 
-    /* Registered but not yet decoded: video, and raw (LibRaw is linked for the
-       header sniff only; no decoder is wired in yet). */
+    /* Registered but not yet decoded: the video containers. */
     static const MediaFormat unwired[] = {
-        FMT_MP4, FMT_MKV, FMT_AVI, FMT_FLV, FMT_RAW
+        FMT_MP4, FMT_MKV, FMT_AVI, FMT_FLV
     };
     for (int i = 0; i < (int)countof(unwired); ++i) {
         const Loader* l = loader_find_format(unwired[i]);

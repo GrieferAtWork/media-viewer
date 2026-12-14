@@ -240,6 +240,25 @@ duration, dispose and blend flags. Fully transparent fixture pixels decode to
 | `webp_outside.webp` | 20x20 canvas, a 10x10 frame at (15,15) - off the canvas | T19.9 |
 | `webp_cut.webp` | the first 20 bytes of `webp_still.webp` | T19.8 |
 
+## Camera raw fixtures (`src/app/tests/fixtures_raw.c`)
+
+`fixture_write_dng(name, w, h, bands, tw, th, preview_seed)` writes a little-endian
+DNG by hand: TIFF magic `II`, revision 42, IFD0 with `NewSubfileType` 0,
+`BitsPerSample` 16, `Compression` 1, `PhotometricInterpretation` 34892,
+`SamplesPerPixel` 3 and `DNGVersion` 1.0 - no colour filter array, so the samples
+are straight RGB. The raw plane is `w*h*3` 16-bit samples: row `y` of band
+`y / (h / bands)` is the flat value `fixture_raw_band_value(band) = (band+1)*10000`.
+When `tw` and `th` are non-zero a second IFD follows - `NewSubfileType` 1, 8-bit
+RGB, uncompressed - carrying `fixture_expected_pixel(preview_seed, x, y)`.
+`fixture_write_dng_short(name, w, h, bands)` declares the full strip in
+`StripByteCounts` and writes only half of it.
+
+| name | shape | used by |
+|---|---|---|
+| `raw_bands.dng` | 64x48, four twelve-row bands, 16x12 preview (seed 301) | T20.2, T20.3, T20.4, T20.6, T20.8, T20.9 |
+| `raw_plain.dng` | 32x24, two twelve-row bands, no preview | T20.2, T20.5 |
+| `raw_short.dng` | 32x32, two bands, half the declared strip present | T20.7 |
+
 ## Video fixtures (`src/app/tests/fixtures_video.c`)
 
 `build.bat` copies `ffmpeg.exe` (and every FFmpeg dll it needs) next to the exe;
