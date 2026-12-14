@@ -88,6 +88,7 @@ __pycache__/
 /src/external/libjbig/lib/*.lib
 
 /src/external/liblzma/include/*.h
+/src/external/liblzma/include/lzma
 /src/external/liblzma/lib/*.lib
 /src/external/liblzma/src/aclocal.m4
 /src/external/liblzma/src/autogen.sh

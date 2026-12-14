@@ -12,8 +12,8 @@ rem
 rem The compilation itself is done by msbuild on .vs\media-viewer.sln
 rem (.vs\media-viewer.vcxproj): Debug / Release / Dist configurations.
 rem This script prepares the inputs (the Scintilla, SQLite, libwebp, libpng/zlib,
-rem libraw, libtiff and libjbig static libs, the generated icons) and copies the
-rem runtime dlls afterwards.
+rem libraw, libtiff, libjbig and liblzma static libs, the generated icons) and
+rem copies the runtime dlls afterwards.
 rem ===========================================================================
 
 set ROOT=%~dp0
@@ -52,6 +52,7 @@ set PNGLIB=%ROOT%\src\external\libpng\lib\libpng.lib
 set RAWLIB=%ROOT%\src\external\libraw\lib\libraw.lib
 set TIFFLIB=%ROOT%\src\external\libtiff\lib\libtiff.lib
 set JBIGLIB=%ROOT%\src\external\libjbig\lib\libjbig.lib
+set LZMALIB=%ROOT%\src\external\liblzma\lib\liblzma.lib
 
 rem The text pane needs Scintilla: build the static library if it is not there.
 if not exist "%SCILIB%" call "%ROOT%\src\external\scintilla\build.bat"
@@ -69,6 +70,10 @@ if not exist "%PNGLIB%" call "%ROOT%\src\external\libpng\build.bat"
 rem Camera raw headers are sniffed by LibRaw: build the static library if it is
 rem not there.
 if not exist "%RAWLIB%" call "%ROOT%\src\external\libraw\build.bat"
+
+rem LZMA-compressed TIFF pages are decoded by liblzma: build the static
+rem library before libtiff, which compiles its LZMA unit against its headers.
+if not exist "%LZMALIB%" call "%ROOT%\src\external\liblzma\build.bat"
 
 rem TIFF pictures are read by libtiff: build the static library if it is not
 rem there.

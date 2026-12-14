@@ -9,10 +9,11 @@ rem libtiff is C. The viewer only reads TIFF, so the library holds the reader
 rem (tif_read/tif_dir/tif_tile/tif_strip/tif_getimage) plus the compression
 rem units whose libraries the viewer already ships: CCITT Group 3/4 (tif_fax3),
 rem LZW, PackBits, ThunderScan, NeXT 2-bit RLE, LogLuv, JPEG + old JPEG
-rem (libjpeg-turbo), Zip, PixarLog (zlib), WebP (libwebp, decoder only) and JBIG
+rem (libjpeg-turbo), Zip, PixarLog (zlib), WebP (libwebp, decoder only), JBIG
 rem (tif_jbig.c through libjbig, the same library src\app\decoder\dec_jbig.c
-rem uses).
-rem Units for LZMA, zstd and LERC are not compiled - those libraries are not in
+rem uses) and LZMA (tif_lzma.c through liblzma, the .xz codec built by
+rem src\external\liblzma\build.bat).
+rem Units for zstd and LERC are not compiled - those libraries are not in
 rem src\external - and neither is the C++ stream API (tif_stream.cxx) nor the
 rem Unix file IO (tif_unix.c): Windows uses tif_win32.c.
 rem
@@ -35,9 +36,9 @@ rem libtiff ships tif_config.h.in/tiffconf.h.in as templates that CMake fills
 rem in. The two files written here are the MSVC x64 equivalents: little-endian,
 rem 64-bit size_t, Win32 file IO.
 rem
-rem Linking libtiff.lib needs: kernel32.lib, jpeg-static.lib, zlib.lib and
-rem libjbig.lib (all already linked for the JPEG, PNG and JBIG decoders), plus
-rem the CRT.
+rem Linking libtiff.lib needs: kernel32.lib, jpeg-static.lib, zlib.lib,
+rem libjbig.lib and liblzma.lib (all already linked for the JPEG, PNG, JBIG and
+rem LZMA decoders), plus the CRT.
 rem ---------------------------------------------------------------------------
 
 setlocal enabledelayedexpansion
@@ -56,6 +57,9 @@ set WINC=%ROOT%\src\external\libwebp\src\src
 rem tif_jbig.c calls the JBIG-KIT codec, whose public header sits flat in
 rem src\external\libjbig\include.
 set JBIGINC=%ROOT%\src\external\libjbig\include
+rem tif_lzma.c calls the .xz codec; its public headers sit flat in
+rem src\external\liblzma\include (lzma.h plus the lzma\ headers it includes).
+set LZMAINC=%ROOT%\src\external\liblzma\include
 set LBDIR=%ROOT%\src\external\libtiff\lib
 set OBJ=%ROOT%\build\external\libtiff
 set DIR=%ROOT%\src\external\libtiff
@@ -108,6 +112,7 @@ for %%F in (tiffio.hxx tiffconf.h.in tiffconf.h.cmake.in tif_config.h.in tif_con
     echo #define JBIG_SUPPORT 1
     echo #define JPEG_SUPPORT 1
     echo #define LOGLUV_SUPPORT 1
+    echo #define LZMA_SUPPORT 1
     echo #define LZW_SUPPORT 1
     echo #define NEXT_SUPPORT 1
     echo #define OJPEG_SUPPORT 1
@@ -179,7 +184,7 @@ if errorlevel 1 (
 
 rem ---------------------------------------------------------------------------
 rem Sources: reader + directory handling + the codecs whose libraries the viewer
-rem already ships (libjpeg-turbo, zlib).
+rem already ships (libjpeg-turbo, zlib, libjbig, liblzma).
 rem A response file feeds them all to cl in one parallel (/MP) pass.
 rem ---------------------------------------------------------------------------
 set SRCLIST=%OBJ%\sources.txt
@@ -205,6 +210,7 @@ set SRCLIST=%OBJ%\sources.txt
     echo "%SRC%\tif_jpeg.c"
     echo "%SRC%\tif_jpeg_12.c"
     echo "%SRC%\tif_luv.c"
+    echo "%SRC%\tif_lzma.c"
     echo "%SRC%\tif_lzw.c"
     echo "%SRC%\tif_next.c"
     echo "%SRC%\tif_ojpeg.c"
@@ -242,7 +248,8 @@ set STALECOUNT=0
 for /f "usebackq delims=" %%A in ("%STALELIST%") do set /a STALECOUNT+=1
 
 rem _LIB keeps jbig.h's prototypes plain: libjbig.lib is linked statically.
-set CFLAGS=/nologo /W3 /TC /MP /O2 /Zi /c /D_CRT_SECURE_NO_WARNINGS /DWIN32 /D_LIB /I"%INC%" /I"%SRC%" /I"%JINC%" /I"%ZINC%" /I"%WINC%" /I"%JBIGINC%"
+rem LZMA_API_STATIC does the same for lzma.h: liblzma.lib is linked statically.
+set CFLAGS=/nologo /W3 /TC /MP /O2 /Zi /c /D_CRT_SECURE_NO_WARNINGS /DWIN32 /D_LIB /DLZMA_API_STATIC /I"%INC%" /I"%SRC%" /I"%JINC%" /I"%ZINC%" /I"%WINC%" /I"%JBIGINC%" /I"%LZMAINC%"
 
 if %STALECOUNT% equ 0 (
     echo [skip] all %SRCCOUNT% libtiff translation units up to date

@@ -460,9 +460,9 @@ cancelled read returns 0 bytes, so libtiff fails and the call reports
   orders, classic and BigTIFF, palette, gray, bilevel, RGB and extra-sample alpha
   are libtiff's job; whatever it can read becomes 8-bit BGRA. The compiled codecs
   are CCITT G3/G4, JPEG, old JPEG, LZW, PackBits, ThunderScan, NeXT RLE, LogLuv,
-  Zip, PixarLog, WebP and JBIG (libtiff's WebP unit decodes through libwebp; its encoder
-  entry points are stubs, since libwebp.lib is decode-only, and the JBIG unit
-   decodes through libjbig).
+  Zip, PixarLog, WebP, JBIG and LZMA (libtiff's WebP unit decodes through libwebp; its encoder
+  entry points are stubs, since libwebp.lib is decode-only, the JBIG unit
+  decodes through libjbig and the LZMA unit through liblzma).
 - Alpha: libtiff turns unassociated alpha into associated (pre-multiplied) samples
   while reading, so the stored pixels are already premultiplied. The frame is
   `ALPHA_YES` when any pixel's alpha is below 255.
