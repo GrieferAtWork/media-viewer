@@ -134,6 +134,7 @@ All files are formatted UTF-8/no-BOM/LF (auto-fixed by a pre-commit hook).
 - Once a task has been implemented and the self-test suite passes, commit changes to git.
 - Always generate `.pdb` files.
 - Files in `/doc` mirror what code is doing and are there as a reference. If the code behaves differently, docs must be adjusted.
+- Don't use memories for project-specific knowledge; instead: document. Don't use them as a log of things you did either; that's already done by git.
 - Rules that apply to documentation and comments alike:
 	- Must reflect the **is**-state.
 	- Must be compact, concise and easy/quick to digest/read.
@@ -148,7 +149,7 @@ All files are formatted UTF-8/no-BOM/LF (auto-fixed by a pre-commit hook).
 	- `perf_trace()`, `perf_span()`, ...: use to narrow down performance problems.
 	- `DBG_HERE()`: prints a debug message `DBG_HERE:<file>:<line>:<func>` to narrow down crashes. (or just use regular `printf()`)
 - Don't write probe programs or analyze hex data. Read documentation. If incomplete or missing, request what you need.
-- Do not over-engineer:
+- Do not over-engineer, but don't omit features either:
 	- Things that don't need to be dynamic/extensible should NOT be. (e.g.: no resizable heap buffers that use enums/IDs with a fixed maximum)
 	- If a one-liner achieves the same goal as a redesign, pick the one-liner.
 	- No time-of-check-to-time-of-use bugs (don't `if (exists(file)) open(file)`; just `open(file)` and handle an error)
