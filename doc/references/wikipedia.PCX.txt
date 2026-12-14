@@ -1,0 +1,220 @@
+{{short description|Image file format}}
+{{about|the image file format|the stock exchange|Pacific Exchange|the motorcycle|Honda PCX|}}
+{{Infobox file format
+| name                   = PCX
+| extension              = .pcx
+| _nomimecode            = y
+| mime                   = <code>image/vnd.zbrush.pcx</code>, <code>image/x-pcx</code> (deprecated)<ref name="iana">.pcx [[MIME]] type not [https://www.iana.org/assignments/media-types/media-types.xhtml#image registered] at [[Internet Assigned Numbers Authority|IANA]]</ref>
+| owner                  = ZSoft Corporation
+| creatorcode            =
+| type                   = [[Lossless data compression|Lossless]] [[bitmap]] [[graphics file format|image format]]
+| released               = {{Start date and age|1985}}
+| latest release version = 5
+| latest release date    = {{Start date and age|1991}}
+| container for          =
+| contained by           =
+| extended from          =
+| extended to            =
+}}
+'''PCX''', standing for ''PiCture eXchange'', is an [[graphics file formats|image file format]] developed by the now-defunct ZSoft Corporation of [[Marietta, Georgia]], [[United States]]. It was the native file format for [[PC Paintbrush]] and became one of the first widely accepted [[MS-DOS|DOS]] imaging standards, although it has since been succeeded by more sophisticated image formats, such as [[BMP file format|BMP]], [[JPEG]], and [[Portable Network Graphics|PNG]]. PCX files commonly store [[Indexed color|palette-indexed]] images ranging from 2 or 4 colors to 16 and 256 colors, although the format has been extended to record true-color (24-bit) images as well.<ref name="pcx">
+{{cite book
+ | title=Encyclopedia of Graphics File Formats, Second Edition
+ | date=April 1996
+ | author1=James D. Murray
+ | author2=William vanRyper
+ | isbn=1-56592-161-5
+ | publisher=[[O'Reilly Media|O'Reilly]]
+ | url=https://archive.org/details/mac_Graphics_File_Formats_Second_Edition_1996
+ | access-date=2014-03-07
+ | url-access=registration
+ }}</ref>
+
+==PCX image formats==
+PCX was designed during the early development of PC display hardware and most of the formats are no longer used.  The table below shows a list of the most commonly used PCX formats. Contemporary image editing programs may not read PCX files that match older hardware.
+{| class="wikitable" 
+|+ Common PCX Image Formats<ref>{{Cite web
+ |title=ZSoft .PCX File Format Specification
+ |url=https://www.fileformat.info/format/pcx/spec/a10e75307b3a4cc49c3bbe6db4c41fa2/text.htm
+ |website=FileFormat.info
+ |access-date=2025-04-29
+ |publisher=FileFormat.info
+ |quote=Technical reference for the PCX bitmap format, originally published by ZSoft Corporation.
+}}</ref>
+! Bit Depth || Planes || Number of Colors
+|-
+| 4 || 1 || 16 colors from a palette
+|-
+| 8 || 1 || 256 colors from a palette
+|-
+| 8 || 1 || 256 shades of gray
+|-
+| 4 || 4 || 4096 colors with 16 levels of transparency
+|-
+| 8 || 3 || 16.7 million, 24-bit "true color"
+|-
+| 8 || 4 || 16.7 million with 256 levels of transparency
+|-
+| 1 || 1 || 2 colors monochrome (1-Bit) (Win 3.1 Paintbrush)
+|-
+| 1 || 4 || 16 colors RGBi (4-Bit) in 4 planes (Win 3.1 Paintbrush)
+|}
+
+
+PCX is understood and produced by common image processing software including [[ACDSee]], [[FastStone]], [[GIMP]], [[ImageMagick]], [[IrfanView]], [[LView]], [[Netpbm]], [[PaintShop Pro]], [[Photoshop Elements|Photoshop]], [[Microsoft Visio|Visio]], [[PMview]], [[XnView]] and [[GraphicConverter]].<ref>{{cite web|url=http://extension.nirsoft.net/ras|title=.pcx Extension|author=Nir Sofer|access-date=2014-01-12}}</ref><ref>{{cite web|url=http://shell.windows.com/fileassoc/0409/xml/redir.asp?EXT=pcx|publisher=[[Microsoft]]|work=Windows File Association 
+|title=File Type: Microsoft PaintBrush Bitmap Graphic|year=2013|access-date=2014-03-14|archive-url=https://web.archive.org/web/20140314192341/http://shell.windows.com/fileassoc/0409/xml/redir.asp?EXT=pcx|archive-date=2014-03-14|url-status=dead}}</ref> In version 2.1.4 [[FFmpeg]] could encode and decode the PCX pixel formats ''rgb24, rgb8, bgr8, rgb4_byte, bgr4_byte, gray, pal8,'' and ''monob''.<ref>{{cite web|url=http://www.ffmpeg.org/general.html#Image-Formats|title=Image Formats|work=[[FFmpeg]] General Documentation|year=2014|access-date=2014-02-23}}</ref>
+
+There is a multi-page version of PCX, used by some computer [[fax]] and document management programs, with file extension <code>.dcx</code>. A DCX file consists of a header introducing a set of following PCX files.<ref>{{cite web|url=http://www.fileinfo.com/extension/dcx|title=.DCX File Extension|publisher=fileinfo.com|date=2010-02-19|access-date=2014-03-14}}</ref>
+
+==PCX file format==
+PCX files were designed for use on IBM-compatible PCs and always use [[Endianness|little endian]] byte ordering. A PCX file has three main sections, in the following order
+# 128-byte header
+# image data
+# (optional) 256-color palette
+
+The PCX file header contains an identifier byte (value 10), a version number, image dimensions, 16 palette colors, number color planes, bit depth of each plane, and a value for compression method. PCX version numbers range from 0 to 5, this originally denoted the version of the [[PC Paintbrush]] program used to create the PCX file. The header always has space for 16 colors though the number of colors used depends upon the bit depth of the image.{{Clarify|date=January 2015}}  The header is composed of 18 fields:<ref name=":1">{{cite web|title=ZSoft PCX File Format Technical Reference Manual|url=http://bespin.org/~qz/pc-gpe/pcx.txt|author=Dean Ansley|publisher=ZSoft Corporation|year=1991|access-date=2014-03-14|archive-url=https://web.archive.org/web/20140314192326/http://bespin.org/~qz/pc-gpe/pcx.txt|archive-date=2014-03-14|url-status=dead}}</ref><ref name="pcx" />
+
+{| class="wikitable" 
+|-
+! Offset hex
+! Offset dec
+! Size
+! Purpose
+|-
+| 00||0
+| 1&nbsp;byte
+| The fixed [[File format#Magic number|header field]] valued at a [[hexadecimal]] <code>0x0A</code> (= 10 in decimal).
+|-
+| 01||1
+| 1&nbsp;byte
+| The version number referring to the Paintbrush software release, which might be:
+;0: PC Paintbrush version 2.5 using a fixed EGA palette
+;2: PC Paintbrush version 2.8 using a modifiable EGA palette
+;3: PC Paintbrush version 2.8 using no palette
+;4: PC Paintbrush for Windows
+;5: PC Paintbrush version 3.0, including 24-bit images
+|-
+| 02||2
+| 1&nbsp;byte
+| The method used for encoding the image data. Can be:
+;0: No encoding (rarely used)
+;1: Run-length encoding (RLE)
+|-
+| 03||3
+| 1&nbsp;byte
+| The number of bits constituting one plane. Most often 1, 2, 4 or 8.
+|-
+| 04||4
+| 2&nbsp;bytes
+| The minimum x co-ordinate of the image position.
+|-
+| 06||6
+| 2&nbsp;bytes
+| The minimum y co-ordinate of the image position.
+|-
+| 08||8
+| 2&nbsp;bytes
+| The maximum x co-ordinate of the image position.
+|-
+| 0A||10
+| 2&nbsp;bytes
+| The maximum y co-ordinate of the image position.
+|-
+| 0C||12
+| 2&nbsp;bytes
+| The horizontal image resolution in DPI.
+|-
+| 0E||14
+| 2&nbsp;bytes
+| The vertical image resolution in DPI.
+|-
+| 10||16
+| 48&nbsp;bytes
+| The EGA palette for 16-color images.
+|-
+| 40||64
+| 1&nbsp;byte
+| The first reserved field, usually set to zero.
+|-
+| 41||65
+| 1&nbsp;byte
+| The number of color planes constituting the pixel data. Mostly chosen to be 1, 3, or 4.
+|-
+| 42||66
+| 2&nbsp;bytes
+| The number of bytes of one color plane representing a single scan line.
+|-
+| 44||68
+| 2&nbsp;bytes
+| The mode in which to construe the palette:
+; 1: The palette contains monochrome or color information
+; 2: The palette contains grayscale information
+|-
+| 46||70
+| 2&nbsp;bytes
+| The horizontal resolution of the source system's screen.
+|-
+| 48||72
+| 2&nbsp;bytes
+| The vertical resolution of the source system's screen.
+|-
+| 4A||74
+| 54&nbsp;bytes
+| The second reserved field, intended for future extensions, and usually set to zero bytes.
+|}
+
+All PCX files use the same compression scheme and the compression value is always 1. No other values have been defined and there are no uncompressed PCX files. One source claims that 0 (uncompressed) is ''allowed, but not much software supports it''.<ref name=":0">{{cite web|title=PCX Format|url=http://www.shikadi.net/moddingwiki/PCX_Format|date=2012-06-23|publisher=ModdingWiki|access-date=2014-03-14}}</ref>
+
+===Image data layout===
+PCX image data is stored in rows or scan lines in top-down order. If the image has multiple planes, these are stored by plane within row, such that all the red data for row 0 are followed by all the green data for row 0, then all the blue data, then alpha data. This pattern is repeated for each line as shown in the next table:
+
+{| class="wikitable" 
+|+ PCX Image Data Arranged into Color Planes
+|-
+|align="center" width="60" rowspan="4"| Row 0
+|align="center" style="background:#ffafaf;font-family: monospace"| R R R R R R R R R
+|-
+|align="center" style="background:#afffaf;font-family: monospace"| G G G G G G G G G
+|-
+|align="center" style="background:#afafff;font-family: monospace"| B B B B B B B B B
+|-
+|align="center" style="background:#cfcfcf;font-family: monospace"| A A A A A A A A A
+|-
+|align="center" rowspan="4"| Row 1
+|align="center" style="background:#ffafaf;font-family: monospace"| R R R R R R R R R
+|-
+|align="center" style="background:#afffaf;font-family: monospace"| G G G G G G G G G
+|-
+|align="center" style="background:#afafff;font-family: monospace"| B B B B B B B B B
+|-
+|align="center" style="background:#cfcfcf;font-family: monospace"| A A A A A A A A A
+|-
+|align="center" style="height:64px"| Row 2 etc.||align="center"| ....
+|}
+
+When an image is less than 8 bits per pixel, each line is padded to the next even byte boundary.<ref name=":1" /> For example, if an image has 1 plane of 1-bit data (monochrome) with a width of 22 pixels, each row will be 4 bytes long, having 32 bits per row with 10 bits unused.
+
+===Image data compression===
+{{Unreferenced section|date=January 2024}}
+PCX image data are compressed using [[run-length encoding]] (RLE), a simple [[lossless compression]] algorithm that collapses a series of three or more consecutive bytes with identical values into a two-byte pair. The two most-significant bits of a byte are used to determine whether the given data represent a single [[pixel]] of a given palette index or color value, or an RLE pair representing a series of several pixels of a single value:
+# If both bits are 1, the byte is interpreted as the run length. This leaves 6 bits for the actual run length value, a  range of 0-63.
+# In any other case, the byte is interpreted as a single pixel value. This leaves all values for which bit #7 and bit #8 are not 1 at the same time. This allows all values under 192 to be encoded in a single byte. 
+
+Due to the use of the two most-significant bits as flags, pixel values from 192 to 255 (with their most-significant bit already set) must be stored in an RLE byte pair, even when they only occur one or two pixels in succession, whereas color indexes 0 to 191 can be stored directly or in RLE byte pairs (whichever is more space-efficient); therefore, the actual compression ratio could be optimized with proper sorting of palette entries, though this is not feasible where the file must share its color palette with other images. For example, a palette could be optimized with the most commonly used colors occurring in palette positions 0 to 191 and the least common colors allocated to the remaining quarter of the palette.
+
+Another "inefficiency" with the RLE algorithm is that it is possible to store chunks with a length of 0, which allows whitespace in the file. This is because otherwise the length would have to be incremented once which would slow down decompression slightly, this allowed PCX files to be decompressed faster on the processors it was originally intended for.
+
+The PCX compression algorithm requires very little processor power or memory to apply, a significant concern with computer systems when it was designed.  Compression algorithms used by newer image formats are more efficient when compressing images such as photographs, and [[dithering|dithered]] or otherwise complex graphics.
+
+===Color palette===
+A PCX file has space in its header for a 16 color palette. When 256-color VGA hardware became available there was not enough space for the palette in a PCX file; even the 54 unused bytes after the header would not be enough. The solution chosen was to put the palette at the end of the file, along with a marker byte to confirm its existence.
+
+If a PCX file has a 256-color palette, it is found 768 bytes from the end of the file. In this case the value in the byte preceding the palette should be 12 (0x0C). The palette is stored as a sequence of RGB triples; its usable length is defined by the number of colors in the image. Color values in a PCX palette always use 8 bits, regardless of the bit depth of the image.
+
+==References==
+{{reflist}}
+
+{{Graphics file formats}}
+
+{{DEFAULTSORT:Pcx}}
+[[Category:Raster graphics file formats]]
+[[Category:Filename extensions]]
