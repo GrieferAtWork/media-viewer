@@ -9,10 +9,15 @@ rem libtiff is C. The viewer only reads TIFF, so the library holds the reader
 rem (tif_read/tif_dir/tif_tile/tif_strip/tif_getimage) plus the compression
 rem units whose libraries the viewer already ships: CCITT Group 3/4 (tif_fax3),
 rem LZW, PackBits, ThunderScan, NeXT 2-bit RLE, LogLuv, JPEG + old JPEG
-rem (libjpeg-turbo), Zip and PixarLog (zlib). Units for JBIG, LZMA, zstd, LERC
-rem and WebP are not compiled - those libraries are not in src\external - and
-rem neither is the C++ stream API (tif_stream.cxx) nor the Unix file IO
-rem (tif_unix.c): Windows uses tif_win32.c.
+rem (libjpeg-turbo), Zip, PixarLog (zlib) and WebP (libwebp, decoder only).
+rem Units for JBIG, LZMA, zstd and LERC are not compiled - those libraries are
+rem not in src\external - and neither is the C++ stream API (tif_stream.cxx)
+rem nor the Unix file IO (tif_unix.c): Windows uses tif_win32.c.
+rem
+rem tif_webp.c also calls the libwebp encoder. libwebp.lib is decode-only, so
+rem tif_webp_stub.c defines the encoder entry points as failing stubs: writing
+rem a WebP-compressed TIFF reports an error instead of linking against the
+rem encoder.
 rem
 rem tif_jpeg_12.c re-includes tif_jpeg.c for the 12-bit sample path; libjpeg-
 rem turbo 3.0+ handles both depths in one library, so no second libjpeg is
@@ -42,8 +47,12 @@ set SRC=%ROOT%\src\external\libtiff\src\libtiff
 set INC=%ROOT%\src\external\libtiff\include
 set JINC=%ROOT%\src\external\libjpeg-turbo\include
 set ZINC=%ROOT%\src\external\libpng\include
+rem libwebp headers are reached as "webp/decode.h": the decoder entry points
+rem live under src\external\libwebp\src\src\webp in the libwebp source tree.
+set WINC=%ROOT%\src\external\libwebp\src\src
 set LBDIR=%ROOT%\src\external\libtiff\lib
 set OBJ=%ROOT%\build\external\libtiff
+set DIR=%ROOT%\src\external\libtiff
 
 if not exist "%INC%" mkdir "%INC%"
 if not exist "%LBDIR%" mkdir "%LBDIR%"
@@ -98,6 +107,7 @@ for %%F in (tiffio.hxx tiffconf.h.in tiffconf.h.cmake.in tif_config.h.in tif_con
     echo #define PACKBITS_SUPPORT 1
     echo #define PIXARLOG_SUPPORT 1
     echo #define THUNDER_SUPPORT 1
+    echo #define WEBP_SUPPORT 1
     echo #define ZIP_SUPPORT 1
     echo.
     echo #define STRIPCHOP_DEFAULT TIFF_STRIPCHOP
@@ -198,10 +208,12 @@ set SRCLIST=%OBJ%\sources.txt
     echo "%SRC%\tif_thunder.c"
     echo "%SRC%\tif_tile.c"
     echo "%SRC%\tif_version.c"
+    echo "%SRC%\tif_webp.c"
     echo "%SRC%\tif_warning.c"
     echo "%SRC%\tif_win32.c"
     echo "%SRC%\tif_write.c"
     echo "%SRC%\tif_zip.c"
+    echo "%DIR%\tif_webp_stub.c"
 ) > "%SRCLIST%"
 
 rem Keep only the units whose .obj is missing or older than its source or the
@@ -218,7 +230,7 @@ for /f "usebackq delims=" %%A in ("%SRCLIST%") do set /a SRCCOUNT+=1
 set STALECOUNT=0
 for /f "usebackq delims=" %%A in ("%STALELIST%") do set /a STALECOUNT+=1
 
-set CFLAGS=/nologo /W3 /TC /MP /O2 /Zi /c /D_CRT_SECURE_NO_WARNINGS /DWIN32 /I"%INC%" /I"%SRC%" /I"%JINC%" /I"%ZINC%"
+set CFLAGS=/nologo /W3 /TC /MP /O2 /Zi /c /D_CRT_SECURE_NO_WARNINGS /DWIN32 /I"%INC%" /I"%SRC%" /I"%JINC%" /I"%ZINC%" /I"%WINC%"
 
 if %STALECOUNT% equ 0 (
     echo [skip] all %SRCCOUNT% libtiff translation units up to date

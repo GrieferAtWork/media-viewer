@@ -458,7 +458,10 @@ cancelled read returns 0 bytes, so libtiff fails and the call reports
 - A page is decoded with `TIFFReadRGBAImageOriented(..., ORIENTATION_TOPLEFT, 1)`
   into a 32-bit raster, then converted in place to BGRA. Strips, tiles, both byte
   orders, classic and BigTIFF, palette, gray, bilevel, RGB and extra-sample alpha
-  are libtiff's job; whatever it can read becomes 8-bit BGRA.
+  are libtiff's job; whatever it can read becomes 8-bit BGRA. The compiled codecs
+  are CCITT G3/G4, JPEG, old JPEG, LZW, PackBits, ThunderScan, NeXT RLE, LogLuv,
+  Zip, PixarLog and WebP (libtiff's WebP unit decodes through libwebp; its encoder
+  entry points are stubs, since libwebp.lib is decode-only).
 - Alpha: libtiff turns unassociated alpha into associated (pre-multiplied) samples
   while reading, so the stored pixels are already premultiplied. The frame is
   `ALPHA_YES` when any pixel's alpha is below 255.
