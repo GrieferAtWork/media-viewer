@@ -41,6 +41,14 @@ LibRaw (0.22.3)
   Dual-licensed: GNU Lesser General Public License v2.1 or Common Development and Distribution License (CDDL) 1.0, at the user's choice; the full texts are in src\external\libraw\src\LICENSE.LGPL and src\external\libraw\src\LICENSE.CDDL.
 
 
+libtiff (4.7.2)
+  Used for: TIFF decoding (src\app\decoder\dec_tiff.c): classic and BigTIFF headers, little- and big-endian byte order, strips and tiles, and the compression units whose libraries the viewer already ships (CCITT Group 3/4, LZW, PackBits, ThunderScan, NeXT 2-bit RLE, LogLuv, JPEG, Zip and PixarLog). src\external\libtiff\build.bat compiles the reader to libtiff.lib, which is linked into the executable.
+  Copyright (c) 1988-1997 Sam Leffler
+  Copyright (c) 1991-1997 Silicon Graphics, Inc.
+  libtiff licence: use, copying, modification, distribution and sale of the software and its documentation for any purpose are granted without fee, provided the copyright notices and this notice appear in all copies and related documentation, and the names of Sam Leffler and Silicon Graphics are not used for advertising or publicity relating to the software without specific, prior written permission. The software is provided "as-is", without warranty of any kind.
+  The LZW unit (tif_lzw.c) descends from the Unix compress program, whose code was contributed to Berkeley by James A. Woods, from original work by Spencer Thomas and Joseph Orost; Copyright (c) 1985, 1986 The Regents of the University of California, redistributed provided the notice and the acknowledgement paragraph are duplicated in all forms. The full texts are in src\external\libtiff\src\LICENSE.md.
+
+
 stb_image (v2.32)
   Used for: BMP, TGA, PSD, PPM and PGM decoding (src\app\decoder\dec_stb.c), EXIF and PSD thumbnail previews, and - in the self-test suite - writing the fixture files back out and reading them for comparison.
   Copyright (c) 2017 Sean Barrett

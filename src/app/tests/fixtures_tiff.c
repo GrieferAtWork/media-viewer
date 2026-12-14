@@ -1,0 +1,333 @@
+#include "../definc.h"
+//
+
+#include "fixtures_tiff.h"
+#include "fixtures.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "../../external/libtiff/include/tiffio.h"
+
+#include "../util.h"
+
+/* --------------------------------------------------------------------------
+    | page                | stored as                                  |
+    |-------------------|----------------------------------------------|
+    | 8-bit palette      | one index per pixel, Colormap of 256 RGB    |
+    |                    | triples; the index is fixture_tiff_index     |
+    | 1-bit bilevel      | 0 = black, 1 = white, MSB first              |
+    | 8-bit gray         | the luminance of the seeded colour           |
+    | 8-bit RGB/RGBA     | fixture_expected_pixel; RGBA carries         |
+    |                    | associated (pre-multiplied) alpha from       |
+    |                    | fixture_alpha_at                             |
+
+   A page is written with TIFFWriteScanline row by row, or - when it has a tile
+   size - tile by tile. fixture_tiff_pixel is what the assertions read back.
+   -------------------------------------------------------------------------- */
+
+/* libtiff's RGBA reader passes associated alpha through unchanged. */
+static int assoc_channel(int v, int a)
+{
+    return (v * a + 127) / 255;
+}
+
+int fixture_tiff_index(int x, int y)
+{
+    return (x * 7 + y * 11) % 256;
+}
+
+void fixture_tiff_pixel(unsigned int seed, int x, int y, int samples, int bits,
+                        bool palette, bool alpha, int* r, int* g, int* b, int* a)
+{
+    app_assert(r != NULL);
+    app_assert(g != NULL);
+    app_assert(b != NULL);
+    app_assert(a != NULL);
+
+    *a = 255;
+    if (palette) {
+        fixture_expected_pixel(seed, fixture_tiff_index(x, y), 0, r, g, b, a);
+        if (alpha) *a = (int)fixture_alpha_at(seed, x, y);
+        return;
+    }
+    if (bits == 1) {
+        int v = ((x + y) & 1) ? 255 : 0;
+        *r = *g = *b = v;
+        return;
+    }
+    if (samples == 1) {
+        int v = (int)fixture_gray_at(seed, x, y);
+        *r = *g = *b = v;
+        return;
+    }
+
+    fixture_expected_pixel(seed, x, y, r, g, b, a);
+    if (alpha) {
+        *a = (int)fixture_alpha_at(seed, x, y);
+        *r = assoc_channel(*r, *a);
+        *g = assoc_channel(*g, *a);
+        *b = assoc_channel(*b, *a);
+    }
+}
+
+/* The samples stored for pixel (x,y) of a page. */
+static void pixel_samples(const TiffPageSpec* s, int x, int y, int* v)
+{
+    if (s->palette)   { v[0] = fixture_tiff_index(x, y); return; }
+    if (s->bits == 1) { v[0] = (x + y) & 1; return; }
+
+    int r, g, b, a;
+    fixture_expected_pixel(s->seed, x, y, &r, &g, &b, &a);
+    if (s->samples == 1) { v[0] = (int)fixture_gray_at(s->seed, x, y); return; }
+
+    if (s->samples == 4 && s->alpha) {
+        int a = (int)fixture_alpha_at(s->seed, x, y);
+        v[0] = assoc_channel(r, a); v[1] = assoc_channel(g, a); v[2] = assoc_channel(b, a);
+        v[3] = a;
+        return;
+    }
+    v[0] = r; v[1] = g; v[2] = b;
+    if (s->samples == 4) v[3] = 255;
+}
+
+static bool tiff_set_fields(TIFF* tif, const TiffPageSpec* s)
+{
+    /* A tiled page still declares its whole size; the tiles only say how the
+       pixels are stored. */
+    TIFFSetField(tif, TIFFTAG_IMAGEWIDTH,  (uint32_t)s->w);
+    TIFFSetField(tif, TIFFTAG_IMAGELENGTH, (uint32_t)s->h);
+    if (s->tile_w > 0) {
+        TIFFSetField(tif, TIFFTAG_TILEWIDTH,  (uint32_t)s->tile_w);
+        TIFFSetField(tif, TIFFTAG_TILELENGTH, (uint32_t)s->tile_h);
+    } else if (s->rows_per_strip > 0) {
+        TIFFSetField(tif, TIFFTAG_ROWSPERSTRIP, (uint32_t)s->rows_per_strip);
+    }
+
+    TIFFSetField(tif, TIFFTAG_BITSPERSAMPLE,   (uint16_t)s->bits);
+    TIFFSetField(tif, TIFFTAG_SAMPLESPERPIXEL, (uint16_t)s->samples);
+    TIFFSetField(tif, TIFFTAG_COMPRESSION,     (uint16_t)s->compression);
+    TIFFSetField(tif, TIFFTAG_ORIENTATION,     ORIENTATION_TOPLEFT);
+
+    if (s->palette) {
+        uint16_t cr[256], cg[256], cb[256];
+        for (int i = 0; i < 256; ++i) {
+            int r, g, b, a;
+            fixture_expected_pixel(s->seed, i, 0, &r, &g, &b, &a);
+            cr[i] = (uint16_t)r; cg[i] = (uint16_t)g; cb[i] = (uint16_t)b;
+        }
+        TIFFSetField(tif, TIFFTAG_PHOTOMETRIC, PHOTOMETRIC_PALETTE);
+        TIFFSetField(tif, TIFFTAG_COLORMAP, cr, cg, cb);
+    } else if (s->samples == 1) {
+        TIFFSetField(tif, TIFFTAG_PHOTOMETRIC, PHOTOMETRIC_MINISBLACK);
+    } else {
+        TIFFSetField(tif, TIFFTAG_PHOTOMETRIC, PHOTOMETRIC_RGB);
+        if (s->samples == 4) {
+            uint16_t extra[1] = { EXTRASAMPLE_ASSOCALPHA };
+            TIFFSetField(tif, TIFFTAG_EXTRASAMPLES, (uint16_t)1, extra);
+        }
+    }
+    return true;
+}
+
+static bool tiff_write_strips(TIFF* tif, const TiffPageSpec* s)
+{
+    size_t row_bytes = (size_t)((s->w * s->bits * s->samples + 7) / 8);
+    unsigned char* row = (unsigned char*)malloc(row_bytes ? row_bytes : 1);
+    if (!row) return false;
+
+    bool ok = true;
+    for (int y = 0; y < s->h && ok; ++y) {
+        memset(row, 0, row_bytes);
+        int bit = 0, byte = 0;
+        for (int x = 0; x < s->w; ++x) {
+            int v[4];
+            pixel_samples(s, x, y, v);
+            if (s->bits == 1) {
+                if (v[0]) row[byte] |= (unsigned char)(1 << (7 - bit));
+                if (++bit == 8) { bit = 0; ++byte; }
+            } else {
+                for (int c = 0; c < s->samples; ++c)
+                    row[(size_t)x * (size_t)s->samples + (size_t)c] = (unsigned char)v[c];
+            }
+        }
+        if (TIFFWriteScanline(tif, row, (uint32_t)y, 0) < 0) ok = false;
+    }
+
+    free(row);
+    return ok;
+}
+
+static bool tiff_write_tiles(TIFF* tif, const TiffPageSpec* s)
+{
+    size_t tile_bytes = (size_t)((s->tile_w * s->tile_h * s->bits * s->samples + 7) / 8);
+    unsigned char* tile = (unsigned char*)malloc(tile_bytes ? tile_bytes : 1);
+    if (!tile) return false;
+
+    int across = (s->w + s->tile_w - 1) / s->tile_w;
+
+    bool ok = true;
+    for (int ty = 0; ty < s->h && ok; ty += s->tile_h) {
+        for (int tx = 0; tx < s->w; tx += s->tile_w) {
+            memset(tile, 0, tile_bytes);
+            for (int yy = 0; yy < s->tile_h; ++yy) {
+                int sy = ty + yy;
+                if (sy >= s->h) break;
+                int bit = 0, byte = 0;
+                for (int xx = 0; xx < s->tile_w; ++xx) {
+                    int sx = tx + xx;
+                    if (sx >= s->w) break;
+                    int v[4];
+                    pixel_samples(s, sx, sy, v);
+                    if (s->bits == 1) {
+                        if (v[0]) tile[byte] |= (unsigned char)(1 << (7 - bit));
+                        if (++bit == 8) { bit = 0; ++byte; }
+                    } else {
+                        for (int c = 0; c < s->samples; ++c)
+                            tile[(size_t)yy * (size_t)s->tile_w * (size_t)s->samples
+                                 + (size_t)xx * (size_t)s->samples + (size_t)c] = (unsigned char)v[c];
+                    }
+                }
+            }
+            if (TIFFWriteEncodedTile(tif, (uint32_t)((ty / s->tile_h) * across + tx / s->tile_w),
+                                    tile, (tmsize_t)tile_bytes) < 0) { ok = false; break; }
+        }
+    }
+
+    free(tile);
+    return ok;
+}
+
+static bool tiff_write_page(TIFF* tif, const TiffPageSpec* s)
+{
+    app_assert(tif != NULL);
+    app_assert(s != NULL);
+
+    if (!tiff_set_fields(tif, s)) return false;
+    return s->tile_w > 0 ? tiff_write_tiles(tif, s) : tiff_write_strips(tif, s);
+}
+
+bool fixture_write_tiff(const char* name, const TiffPageSpec* pages, int count)
+{
+    app_assert(pages != NULL);
+    app_assert(count > 0);
+
+    char* path = fixture_path(name);
+    TIFF* tif = TIFFOpen(path, "w");
+    free(path);
+    if (!tif) return false;
+
+    bool ok = true;
+    for (int i = 0; i < count && ok; ++i) {
+        if (!tiff_write_page(tif, &pages[i])) ok = false;
+        if (ok && i + 1 < count) ok = TIFFWriteDirectory(tif) != 0;
+    }
+
+    TIFFClose(tif);
+    return ok;
+}
+
+bool fixture_write_tiff_big(const char* name, const TiffPageSpec* page)
+{
+    app_assert(page != NULL);
+
+    char* path = fixture_path(name);
+    TIFF* tif = TIFFOpen(path, "w8");   /* '8': BigTIFF */
+    free(path);
+    if (!tif) return false;
+
+    bool ok = tiff_write_page(tif, page);
+    TIFFClose(tif);
+    return ok;
+}
+
+bool fixture_write_tiff_be(const char* name, const TiffPageSpec* page)
+{
+    app_assert(page != NULL);
+
+    char* path = fixture_path(name);
+    TIFF* tif = TIFFOpen(path, "wb");   /* 'b': big-endian */
+    free(path);
+    if (!tif) return false;
+
+    bool ok = tiff_write_page(tif, page);
+    TIFFClose(tif);
+    return ok;
+}
+
+void fixtures_prepare_tiff(void)
+{
+    static const TiffPageSpec rgb      = { 24, 18, 3, 8, COMPRESSION_NONE,     false, false, 0,  0,  0, 21 };
+    static const TiffPageSpec gray    = { 16, 12, 1, 8, COMPRESSION_NONE,     false, false, 0,  0,  0, 22 };
+    static const TiffPageSpec mono    = { 12, 10, 1, 1, COMPRESSION_NONE,     false, false, 0,  0,  0, 23 };
+    static const TiffPageSpec cmap    = { 20, 16, 1, 8, COMPRESSION_NONE,     true,  false, 0,  0,  0, 24 };
+    static const TiffPageSpec rgba    = { 12, 10, 4, 8, COMPRESSION_NONE,     false, true,  0,  0,  0, 25 };
+    static const TiffPageSpec packbits= { 200, 4, 3, 8, COMPRESSION_PACKBITS, false, false, 0,  0,  0, 26 };
+    static const TiffPageSpec lzw     = { 32, 24, 3, 8, COMPRESSION_LZW,      false, false, 0,  0,  0, 27 };
+    static const TiffPageSpec strips  = { 16, 12, 3, 8, COMPRESSION_NONE,     false, false, 2,  0,  0, 28 };
+    static const TiffPageSpec tiles   = { 64, 64, 3, 8, COMPRESSION_NONE,     false, false, 0, 32, 32, 29 };
+
+    static const TiffPageSpec pages[2] = {
+        { 20, 16, 3, 8, COMPRESSION_NONE, false, false, 0, 0, 0, 101 },
+        { 12,  8, 1, 8, COMPRESSION_NONE, false, false, 0, 0, 0, 102 },
+    };
+
+    static const struct { const char* name; const TiffPageSpec* pages; int count; } list[] = {
+        { "tiff_rgb.tif",      &rgb,      1 },
+        { "tiff_gray.tif",     &gray,     1 },
+        { "tiff_mono.tif",     &mono,     1 },
+        { "tiff_cmap.tif",     &cmap,     1 },
+        { "tiff_rgba.tif",     &rgba,     1 },
+        { "tiff_packbits.tif", &packbits, 1 },
+        { "tiff_lzw.tif",      &lzw,      1 },
+        { "tiff_strips.tif",   &strips,   1 },
+        { "tiff_tiles.tif",    &tiles,    1 },
+        { "tiff_two.tif",      pages,     2 },
+        { "tiff_as_txt.txt",   &rgb,      1 },
+    };
+
+    for (int i = 0; i < (int)countof(list); ++i)
+        fixture_write_tiff(list[i].name, list[i].pages, list[i].count);
+
+    fixture_write_tiff_big("tiff_big.tiff", &rgb);
+    fixture_write_tiff_be("tiff_be.tif",    &rgb);
+
+    /* A TIFF cut short at the end: libtiff writes pixel data before the
+       directory, so the tail of the file (the last directory) is missing. */
+    {
+        char* path = fixture_path("tiff_rgb.tif");
+        FILE* f = fopen(path, "rb");
+        if (f) {
+            fseek(f, 0, SEEK_END);
+            long long len = ftell(f);
+            fseek(f, 0, SEEK_SET);
+            unsigned char* whole = (unsigned char*)malloc((size_t)len);
+            if (whole && fread(whole, 1, (size_t)len, f) == (size_t)len) {
+                long long cut = len - 300;   /* the last 300 bytes are gone */
+                if (cut > 0) fixture_write_raw("tiff_cut.tif", whole, (size_t)cut);
+            }
+            free(whole);
+            fclose(f);
+        }
+        free(path);
+    }
+
+    /* A directory count no TIFF can satisfy, behind a valid header. */
+    {
+        unsigned char head[16];
+        memset(head, 0, sizeof head);
+        head[0] = 'I'; head[1] = 'I';
+        head[2] = 42; head[3] = 0;
+        head[4] = 8; head[5] = 0; head[6] = 0; head[7] = 0;   /* IFD at byte 8 */
+        head[8] = 0xFF; head[9] = 0xFF;                       /* 65535 entries */
+        fixture_write_raw("tiff_no_dir.tif", head, sizeof head);
+    }
+
+    /* Bytes no TIFF header rule matches, carrying a TIFF extension. */
+    static const unsigned char junk[16] = {
+        0x40, 0x41, 0x42, 0x43, 0x00, 0x01, 0x02, 0x03,
+        0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B
+    };
+    fixture_write_raw("not_tiff.tif", junk, sizeof junk);
+}

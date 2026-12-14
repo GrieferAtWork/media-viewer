@@ -293,6 +293,38 @@ writes an index whose single offset points past the end of the file.
 | `pcx_cut.pcx` | a full 24x18 header plus 7 of its scanline bytes | T21.12 |
 | `not_pcx.pcx` | 16 bytes matching no PCX rule | T21.15 |
 
+## TIFF fixtures (`src/app/tests/fixtures_tiff.c`)
+
+`fixture_write_tiff(name, pages, count)` writes one directory per page through
+libtiff; `fixture_write_tiff_big(name, page)` uses mode `"w8"` (BigTIFF) and
+`fixture_write_tiff_be(name, page)` mode `"wb"` (big-endian). A page is written
+scanline by scanline, or tile by tile when it has a tile size. Stored samples come
+from `fixture_expected_pixel` (gray pages from `fixture_gray_at`, bilevel from the
+parity of `x+y`, palette pages from index `fixture_tiff_index(x,y) = (x*7 + y*11)
+% 256` against a 256-entry Colormap); an RGBA page carries
+`fixture_alpha_at(seed,x,y)` as an **associated** sample, so its RGB channels are
+pre-multiplied by that alpha. `fixture_tiff_pixel(seed, x, y, samples, bits,
+palette, alpha, ...)` is what the assertions read back.
+
+| name | shape | used by |
+|---|---|---|
+| `tiff_rgb.tif` | 24x18 RGB, seed 21 | T22.1, T22.2, T22.3, T22.14, T22.15 |
+| `tiff_gray.tif` | 16x12 8-bit gray, seed 22 | T22.2, T22.4 |
+| `tiff_mono.tif` | 12x10 bilevel, seed 23 | T22.2, T22.4 |
+| `tiff_cmap.tif` | 20x16 8-bit palette, seed 24 | T22.2, T22.5 |
+| `tiff_rgba.tif` | 12x10 RGB with associated alpha, seed 25 | T22.2, T22.6 |
+| `tiff_packbits.tif` | 200x4 RGB, PackBits, seed 26 | T22.2, T22.7 |
+| `tiff_lzw.tif` | 32x24 RGB, LZW, seed 27 | T22.2, T22.7 |
+| `tiff_strips.tif` | 16x12 RGB in strips of 2 rows, seed 28 | T22.2, T22.14 |
+| `tiff_tiles.tif` | 64x64 RGB in 32x32 tiles, seed 29 | T22.2, T22.8 |
+| `tiff_two.tif` | two pages: 20x16 RGB (seed 101), 12x8 gray (seed 102) | T22.2, T22.9, T22.10, T22.18 |
+| `tiff_big.tiff` | BigTIFF, 24x18 RGB, seed 21 | T22.2, T22.11 |
+| `tiff_be.tif` | big-endian classic TIFF, 24x18 RGB, seed 21 | T22.2, T22.11 |
+| `tiff_as_txt.txt` | the bytes of `tiff_rgb.tif` under a `.txt` name | T22.16 |
+| `tiff_cut.tif` | `tiff_rgb.tif` minus its last 300 bytes (the tail directory) | T22.12 |
+| `tiff_no_dir.tif` | a valid `II`/42 header whose directory claims 65535 entries | T22.13 |
+| `not_tiff.tif` | 16 bytes matching no TIFF rule | T22.16 |
+
 ## Video fixtures (`src/app/tests/fixtures_video.c`)
 
 `build.bat` copies `ffmpeg.exe` (and every FFmpeg dll it needs) next to the exe;

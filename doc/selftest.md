@@ -32,6 +32,7 @@ tests the optimized build).
 | 19 | T19.1 – T19.13 | WebP decoding, canvas compositing, seeking, playback |
 | 20 | T20.1 – T20.9 | camera raw decoding through LibRaw |
 | 21 | T21.1 – T21.17 | PCX and DCX pages: geometry, palettes, true colour, run-length decoding, page walking, cancellation, on-screen stepping |
+| 22 | T22.1 – T22.18 | TIFF pages through libtiff: geometry, gray/bilevel/palette/alpha pages, PackBits and LZW, tiles, page walking, BigTIFF and big-endian files, cancellation, on-screen stepping |
 
 ## Waiting for asynchronous work
 

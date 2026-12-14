@@ -11,6 +11,7 @@
 #include "fixtures_webp.h"
 #include "fixtures_raw.h"
 #include "fixtures_pcx.h"
+#include "fixtures_tiff.h"
 #include "test_core.h"
 
 #include <stdio.h>
@@ -660,7 +661,7 @@ bool fixture_write_raw(const char* name, const void* data, size_t len)
 {
     char* path = fixture_path(name);
     bool ok = heap_write_file(path, data, len);
-    if (!ok) util_set_error("fixture_write_raw failed for %s", path_basename(path));
+    if (!ok) util_set_error("fixture_write_raw failed for %s: %s", path_basename(path), util_last_error());
     free(path);
     return ok;
 }
@@ -1044,4 +1045,7 @@ void fixtures_prepare(void)
 
     /* PCX fixtures for the PCX decoder (fixtures_pcx.c). */
     fixtures_prepare_pcx();
+
+    /* TIFF fixtures for the libtiff decoder (fixtures_tiff.c). */
+    fixtures_prepare_tiff();
 }

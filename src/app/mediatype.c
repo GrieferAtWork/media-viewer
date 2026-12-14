@@ -74,6 +74,7 @@ static int min_header_bytes(MediaFormat fmt)
         case FMT_SVG: return 4;
         case FMT_RAW: return 64;
         case FMT_PCX: return 128;
+        case FMT_TIFF: return 8;
         case FMT_TXT: return 1;
         default:      return 0;
     }
@@ -349,6 +350,7 @@ static HeaderProbe mediatype_probe_header(MediaProbe* p, FILE* stream)
                 return probe_result(FMT_PCX, "PCX header 0A with run-length encoded planes");
         }
 
+
         /* Netpbm: only P2/P3/P5/P6 are decodable; P1/P4 (PBM) are unsupported. */
         if (head_len >= 2 && head[0] == 'P' && head[1] >= '1' && head[1] <= '6') {
             switch (head[1]) {
@@ -367,12 +369,29 @@ static HeaderProbe mediatype_probe_header(MediaProbe* p, FILE* stream)
         /* LibRaw's own identify(): it picks a decoder for the header it was
            handed, so a picked decoder means the head is a raw format LibRaw
            understands. identify() walks the tables after the magic, so the head
-           is pre-read to its probe size first. */
+           is pre-read to its probe size first. Raw formats are TIFF containers,
+           so the verdict counts only when the name does not already name TIFF or
+           text: a plain `.tif` is a TIFF. */
         head_preload(p, stream, MEDIATYPE_HEAD_PROBE_BYTES);
         head     = p->head;
         head_len = p->head_len;
-        if (is_raw_image_header(head, head_len))
+        MediaFormat ext_format = mediatype_format_from_extension(p->path);
+        if (is_raw_image_header(head, head_len) &&
+            ext_format != FMT_TIFF && ext_format != FMT_TXT)
             return probe_result(FMT_RAW, "header identified by LibRaw as camera raw");
+
+        /* TIFF: the byte-order mark 'II'/'MM' followed by the version - 42 for
+           classic TIFF, 43 for BigTIFF - in the file's own byte order. */
+        if (head_len >= 4 && head[0] == head[1] && (head[0] == 'I' || head[0] == 'M')) {
+            unsigned int version = head[0] == 'M'
+                                 ? (head[2] << 8) | head[3]
+                                 : (head[3] << 8) | head[2];
+            if (version == 42)
+                return probe_result(FMT_TIFF, "TIFF header 'II'/'MM' with version 42");
+            if (version == 43)
+                return probe_result(FMT_TIFF, "BigTIFF header 'II'/'MM' with version 43");
+        }
+
     }
 
     {
@@ -404,7 +423,7 @@ static HeaderProbe mediatype_probe_header(MediaProbe* p, FILE* stream)
 static const char* g_format_names[] = {
     "unknown", "bmp", "jpg", "png", "gif", "svg", "psd", "tga", "ppm", "pgm",
     "ico", "cur", "ani", "txt", "mp4", "mkv", "avi", "flv", "asf", "mpeg",
-    "mpegts", "ogg", "webp", "raw", "pcx"
+    "mpegts", "ogg", "webp", "raw", "pcx", "tiff"
 };
 
 static const MediaKind g_format_kinds[] = {
@@ -412,7 +431,7 @@ static const MediaKind g_format_kinds[] = {
     KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE,
     KIND_IMAGE, KIND_TEXT, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO,
     KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_IMAGE, KIND_IMAGE,
-    KIND_IMAGE
+    KIND_IMAGE, KIND_IMAGE
 };
 
 /* Supported extensions. The header beats the extension. Every container here is
@@ -425,6 +444,7 @@ static const struct { const char* ext; MediaFormat fmt; } g_ext_table[] = {
     {"tga",  FMT_TGA}, {"ppm",  FMT_PPM}, {"pgm",  FMT_PGM}, {"ico",  FMT_ICO},
     {"cur",  FMT_CUR}, {"ani",  FMT_ANI},
     {"pcx",  FMT_PCX}, {"pcc",  FMT_PCX}, {"dcx",  FMT_PCX},
+    {"tif",  FMT_TIFF}, {"tiff", FMT_TIFF},
     {"txt",  FMT_TXT}, {"md",   FMT_TXT},
     {"mp4",  FMT_MP4}, {"mov",  FMT_MP4}, {"m4v",  FMT_MP4}, {"3gp",  FMT_MP4},
     {"3g2",  FMT_MP4},

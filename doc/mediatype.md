@@ -10,13 +10,13 @@ rule pre-reads it to 128 bytes, the size of a PCX header.
 
 | Kind | Formats |
 |---|---|
-| `KIND_IMAGE` | bmp, jpg/jpeg/jpe/jif/jfif/jfi, png/apng, webp, gif, svg, psd, tga, ppm, pgm, ico, cur, ani, raw, pcx/pcc/dcx |
+| `KIND_IMAGE` | bmp, jpg/jpeg/jpe/jif/jfif/jfi, png/apng, webp, gif, svg, psd, tga, ppm, pgm, ico, cur, ani, raw, pcx/pcc/dcx, tif/tiff |
 | `KIND_TEXT`  | txt, md |
 | `KIND_VIDEO` | mp4/mov/m4v/3gp/3g2, mkv/webm/mk3d, avi, flv, asf/wmv, mpeg, mpegts, ogv |
 | `KIND_UNKNOWN` | anything else |
 
 `MediaFormat` is the enum behind the table (`FMT_UNKNOWN` .. `FMT_COUNT-1`).
-Extension → format is `g_ext_table`; kind comes from `g_format_kinds`. Every
+Extension Ã¢â€ â€™ format is `g_ext_table`; kind comes from `g_format_kinds`. Every
 video extension in the table is a container FFmpeg demuxes, so a file of that
 kind is handed to FFmpeg by name.
 
@@ -24,13 +24,13 @@ kind is handed to FFmpeg by name.
 
 `mediatype_detect()` decides in this order:
 
-1. **A conclusive header** (`header.conclusive`) — wins over the extension. A
+1. **A conclusive header** (`header.conclusive`) Ã¢â‚¬â€ wins over the extension. A
    magic signature is conclusive, and so is a header identifying a family with no
    decoder: `P4` stays unknown even when named `bitmap.ppm`.
-2. **The extension** — when no signature matched. The one exception: MPEG-TS has
+2. **The extension** Ã¢â‚¬â€ when no signature matched. The one exception: MPEG-TS has
    no magic the head can show (its sync byte sits 188 bytes in), so a `.ts`/`.mts`/
    `.m2ts` file whose bytes are plain text is treated as text.
-3. **"Looks like plain text"** — when 1 gave nothing and 2 has nothing to confirm,
+3. **"Looks like plain text"** Ã¢â‚¬â€ when 1 gave nothing and 2 has nothing to confirm,
    so `README` is text, `app.ts` holding source code is text, while a truncated
    `one_byte.ppm` is still PPM. This sets `format = FMT_TXT` with `conclusive = 0`:
    text has no magic and never overrides a signature.
@@ -38,7 +38,7 @@ kind is handed to FFmpeg by name.
 
 Every binary magic is additionally gated by a "not plain text" check: the head
 must contain a control byte (`< 0x20`), `0x7F`, or a byte `>= 0x80`. SVG is
-exempt — an SVG file is text.
+exempt Ã¢â‚¬â€ an SVG file is text.
 
 ## Header rules, in test order
 
@@ -57,7 +57,7 @@ exempt — an SVG file is text.
 | `00 00 01 BA` / `00 00 01 B3` | mpeg | MPEG-1/2 program stream sequence or GOP header |
 | `OggS` | ogv | Ogg page header |
 | `RIFF` + `WEBP` at offset 8 | webp | 12 bytes minimum |
-| — | mpegts | no signature fits in 64 bytes: the packets are 188 bytes wide, so only the extension identifies `.ts`, `.mts`, `.m2ts` |
+| Ã¢â‚¬â€ | mpegts | no signature fits in 64 bytes: the packets are 188 bytes wide, so only the extension identifies `.ts`, `.mts`, `.m2ts` |
 | `00 00 01 00` | ico | 4 bytes minimum |
 | `00 00 02 00` + non-zero entry count | cur | 6 bytes minimum; the count keeps a raw TGA header out, which starts with the same bytes |
 | `RIFF` + `ACON` at offset 8 | ani | 12 bytes minimum |
@@ -65,11 +65,12 @@ exempt — an SVG file is text.
 | `0A` + version 0..5 + compression 1 + plane bits 1/2/4/8, ordered corners, 1..4 planes | pcx | a plain PCX header; the head is pre-read to 128 bytes to check it |
 | `P2`/`P5` | pgm | |
 | `P3`/`P6` | ppm | |
-| `P1`/`P4` | — | PBM: unsupported, decisive header |
-| structural 18-byte TGA header | tga | as `stbi__tga_info` accepts: colour-map flag 0/1; paletted ⇒ type 1/9, palette bits 8/15/16/24/32, non-empty palette, bpp 8/16; unpaletted ⇒ type 2/3/10/11, bpp 8/15/16/24/32; non-zero w/h |
+| `P1`/`P4` | Ã¢â‚¬â€ | PBM: unsupported, decisive header |
+| structural 18-byte TGA header | tga | as `stbi__tga_info` accepts: colour-map flag 0/1; paletted Ã¢â€¡â€™ type 1/9, palette bits 8/15/16/24/32, non-empty palette, bpp 8/16; unpaletted Ã¢â€¡â€™ type 2/3/10/11, bpp 8/15/16/24/32; non-zero w/h |
 | LibRaw's `identify()` picks a decoder for the head | raw | camera raw: before the check the head is pre-read to 2048 bytes through the probe's handle. The head is handed to `is_raw_image_header()` (`src/external/libraw/src/src/utils/raw_header_probe.cpp`), which runs it through a buffer datastream; a set decoder means the head is a raw format LibRaw knows. The extension table maps every extension a known raw format uses (`.3fr`, `.arw`, `.dng`, `.nef`, `.raw`, ...) to `raw`; without a matching header the extension alone identifies it (`from_header` false) |
+| `II`/`MM` + version 42 (classic) or 43 (BigTIFF), version read in the file's own byte order | tiff | 8 bytes minimum; raw formats are TIFF containers too, so LibRaw's verdict wins only when the extension does not already say `tif`/`tiff` or `txt` |
 | `<svg` after optional BOM/whitespace | svg | |
-| `<?xml` + `svg` element | svg | XML without `svg` ⇒ unknown |
+| `<?xml` + `svg` element | svg | XML without `svg` Ã¢â€¡â€™ unknown |
 | printable bytes, or NULs shaped like UTF-16/UTF-32 | txt | weak rule |
 | nothing | unknown | |
 
@@ -116,7 +117,7 @@ once; `mediatype_probe_fini` must be called before a probe is reused.
 
 If the file cannot be opened or read, the probe is still filled: `format`/`kind`
 are `FMT_UNKNOWN` and `detail` carries the read error (`could not read
-'<basename>' (error <n>)` — basename only, never the directory). Opening a
+'<basename>' (error <n>)` Ã¢â‚¬â€ basename only, never the directory). Opening a
 directory is one such failure: the head read uses `CreateFileW` without
 `FILE_FLAG_BACKUP_SEMANTICS`.
 
@@ -136,11 +137,13 @@ list the supported extensions in table order.
 
 ## Tests
 
-T3.1–T3.13 (`src/app/tests/test_phase3.c`): magic table, header beats extension,
+T3.1Ã¢â‚¬â€œT3.13 (`src/app/tests/test_phase3.c`): magic table, header beats extension,
 unknown types, truncated/empty headers, view-order pattern, loader routing,
 handler capabilities, real fixtures, text encodings, unreadable files, the
 binary-head gate, the raw rule's dynamic head pre-read. `T17.1`/`T17.2`
 (`src/app/tests/test_phase17_cur_ani.c`) cover
 the cursor and animated-cursor signatures. `T21.1`/`T21.15`
 (`src/app/tests/test_phase21.c`) cover the PCX and DCX signatures and the
-extension mapping. See `doc/selftest.md`.
+extension mapping; `T22.1`/`T22.11`/`T22.16`
+(`src/app/tests/test_phase22.c`) the TIFF and BigTIFF signatures, the `.tif`/
+`.tiff` extensions and a header beating the extension. See `doc/selftest.md`.
