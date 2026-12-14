@@ -295,8 +295,8 @@ prints a `WARN` line.
 ## Heap discipline
 
 `util.c` provides `Buf` (self-growing) plus `heap_strdup`, `heap_dup_n`, `heap_format`,
-`heap_read_file`, … — no fixed-size string buffers. Debug builds track every allocation:
-`doc/leak-detection.md`.
+`heap_read_file`, … — no fixed-size string buffers. Debug builds track every allocation,
+including plain `malloc`/`calloc`/`realloc`: `doc/leak-detection.md`.
 
 ## Last error (one per thread)
 

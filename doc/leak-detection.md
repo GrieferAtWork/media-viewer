@@ -2,9 +2,24 @@
 
 `build.bat` (no flags) -> `out\media-viewer-d.exe`: every CRT allocation is tracked and
 the ones still live at the end of the self-test are dumped to stderr. Each block
-names the **file and line of the call site that asked for the memory**, not the
-`util.c` helper that did the `malloc`. Release builds track nothing (the helpers
-expand to no-op macros).
+names the **file and line of the call site that asked for the memory**. Release builds
+track nothing (the helpers expand to no-op macros).
+
+## Plain `malloc` needs no macro
+
+`_CRTDBG_MAP_ALLOC` is defined in `definc.h` before it includes `<crtdbg.h>`, and every
+`src/app` file includes `definc.h` first (headers do it, so `#include "foo.h"` is
+enough). In a debug build that makes `malloc`, `calloc`, `realloc` and `free` in *any*
+translation unit resolve to `_malloc_dbg` / `_calloc_dbg` / `_realloc_dbg` / `_free_dbg`
+with `__FILE__` and `__LINE__` of the call site.
+
+So a module that allocates for itself writes plain `malloc`/`calloc`/`realloc` — see
+`anim.c`, `mediatype.c`, `cli.c`, the fixtures — and the dump already blames the right
+line. The `LEAK_DBG_*` macros are **not** needed for those; they are only for helpers
+that allocate on behalf of the caller.
+
+Scope: `src/app` only. `src/external` (libpng, libwebp, libraw, stb, nanosvg, ...) is
+compiled without this mapping. `_aligned_malloc` and friends are not mapped.
 
 ## Machinery
 
@@ -15,22 +30,21 @@ expand to no-op macros).
 | `src/app/util.c` | `test_debug_runtime_setup()`, `test_debug_heap_check()`, `test_debug_dump_leaks()` |
 | `src/app/main.c` | calls the heap check + leak dump at the end of `run_selftest()` |
 
-## Attribution
+## Attribution for shared helpers
 
-1. `_CRTDBG_MAP_ALLOC` (defined in `definc.h` before `<crtdbg.h>`) turns plain
-   `malloc`/`calloc`/`realloc` in a translation unit into `_malloc_dbg(n, _NORMAL_BLOCK, __FILE__, __LINE__)`.
-   That blames the file containing the call — so anything allocated inside `util.c`
-   would always read as `util.c`.
-2. Every allocator in `util.h` has a `_dbg` form plus a macro that injects the origin:
+A helper in `util.c` that allocates for its caller is blamed on `util.c` by the mapping
+above. Every such allocator in `util.h` therefore has a `_dbg` form plus a macro that
+passes the caller's origin:
 
-   ```c
-   char* heap_strdup_dbg(const char* s LEAK_DBG__PARAMS);
-   #define heap_strdup(s) heap_strdup_dbg(s LEAK_DBG__HERE)   /* -> __FILE__, __LINE__ */
-   ```
+```c
+char* heap_strdup_dbg(const char* s LEAK_DBG__PARAMS);
+#define heap_strdup(s) heap_strdup_dbg(s LEAK_DBG__HERE)   /* -> __FILE__, __LINE__ */
+```
 
-   Inside `util.c` the forwarded values reach `dbg_malloc(..., LEAK_DBG_GETFILE(), LEAK_DBG_GETLINE())`,
-   so the dump points at the caller. `__FILE__`/`__LINE__` expand where the macro is
-   written (`build.bat` passes absolute source paths). `free()` needs no attribution.
+Inside the implementation the forwarded values reach
+`dbg_malloc(..., LEAK_DBG_GETFILE(), LEAK_DBG_GETLINE())`. `__FILE__`/`__LINE__` expand
+where the macro is written (`build.bat` passes absolute source paths). `free()` needs no
+attribution.
 
 Variadic helpers (`heap_format`, `heap_format_v`, `error_set`) take the origin
 first: `va_start` anchors on the parameter immediately before `...`.
@@ -61,8 +75,9 @@ Errors: `error_set`, `win_error_text`.
 
 Everything else (`media.c`, `input.c`, `render.c`, `scale.c`, the test
 files, ...) allocates with `heap_alloc` / `heap_alloc_zero`, which injects the
-caller's origin the same way; plain `malloc`/`calloc` in a module would also be
-attributed to that file by mechanism 1.
+caller's origin; plain `malloc`/`calloc`/`realloc` there is attributed to that file by
+the mapping. Both are tracked — the helper is the shorter way to get the origin when the
+allocation is forwarded to the caller.
 
 ## CRT setup
 
@@ -99,6 +114,9 @@ only the leaking test fails the leak check; blocks present in every run come fro
 setup (settings, fixtures).
 
 ## Adding a heap helper
+
+Only a helper that allocates *for its caller* needs the origin parameters; a function
+that allocates and frees inside its own module uses plain `malloc`/`calloc`/`realloc`.
 
 ```c
 char* heap_thing_dbg(const char* in LEAK_DBG__PARAMS);
