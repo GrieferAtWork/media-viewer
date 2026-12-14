@@ -96,7 +96,7 @@ there is no handle (`doc/watch.md`).
 | entry point | what it does |
 |---|---|
 | `media_create(window, path, displayed)` / `media_destroy(media)` | the item for one file, decode starting at once / clear the item, stop its loader thread and release everything. The loader thread probes the file itself (`doc/mediatype.md`): a `KIND_VIDEO` is played by that thread (`doc/video.md`), every other kind is decoded by a handler |
-| `media_set_displayed(media, displayed)` | put the item on or off the screen: an item taken off it paints nothing and its pane is hidden, its document kept; a text document decoded while it was off is handed to the pane the first time the item is composed, and coming back resets the view to the configured default zoom rule |
+| `media_set_displayed(media, displayed)` | put the item on or off the screen: an item taken off it paints nothing, its pane is hidden, its document kept and its error-view controls are hidden; a text document decoded while it was off is handed to the pane the first time the item is composed, and coming back resets the view to the configured default zoom rule |
 | `test_media_create(window, path)` | the same item, with the decode waited for |
 | `media_poll(media)` | apply one stage the loader thread published; true when one was applied |
 | `media_harvest_frame(media)` | take the frame the item's playback produced: a video harvests its frame ring and PCM, an animation its delivery slot; true when the screen's frame changed |
@@ -248,7 +248,9 @@ to the pane. The controls are real GDI `BUTTON`s with `hMenu` ids
 runs the same command a menu entry would. They sit on one row under the text, "Retry" to
 the right of "Open Externally", separated by `ERROR_BUTTON_GAP_LOGICAL` = 8 logical px, sized
 to the config button dimensions (shrunk when the pair doesn't fit), and re-created when
-their window is gone.
+their window is gone. `media_overlay_hide_error_buttons()` turns them off; every composite
+that paints an item without an error view calls it, as does an item taken off the screen
+(`media_set_displayed(m, false)`) and a `media_clear`.
 
 ## The "Loading..." overlay
 

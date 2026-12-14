@@ -1001,6 +1001,54 @@ static void t16_30_cache_array_is_the_config_size(Window* win)
     for (int i = 0; i < 12; ++i) free(files[i]);
 }
 
+/* -------------------------------------------------------------- T16.46 */
+
+/* The error view's controls belong to the item that painted it: a navigation that
+   parks that item in a cache slot takes them off the screen, and the cursor landing
+   on it again brings them back. */
+static void t16_46_error_controls_follow_the_item(Window* win)
+{
+    counts(1, 1, 2);
+    char* broken = fixture_path("truncated.png");
+    char* next   = still("p16_after_error.png", 31);
+    const char* order[2] = { broken, next };
+
+    window_set_size(win, 600, 400);
+    vo_seed(window_view_order(win), order, 2, broken);
+    render_show(rd(win), broken);
+    expect(settle_unit(win, 2000), "the error view never came up");
+    render_stage(rd(win));
+    render_commit(rd(win));
+
+    Media* failed = render_media(rd(win));
+    HWND open = test_media_open_button(media_overlay(failed));
+    HWND retry = test_media_retry_button(media_overlay(failed));
+    expect(open && IsWindow(open) && retry && IsWindow(retry),
+           "the error view has no Open Externally or Retry control");
+    expect(test_ui_control_is_shown(open) && test_ui_control_is_shown(retry),
+           "the error view's controls are hidden");
+
+    render_go_next(rd(win));
+    expect(settle_unit(win, 2000), "the item ahead never came up");
+    render_stage(rd(win));
+    render_commit(rd(win));
+
+    Media* parked = test_split_cached_side(un(win), -1);
+    expect(parked == failed, "the item the cursor left is not in a cache slot");
+    expect(!test_ui_control_is_shown(open) && !test_ui_control_is_shown(retry),
+           "the controls of the item the cursor left are still on screen");
+
+    render_go_prev(rd(win));
+    expect(settle_unit(win, 2000), "the failed item never came back");
+    render_stage(rd(win));
+    render_commit(rd(win));
+    expect(render_media(rd(win)) == failed, "the failed item was rebuilt instead of adopted");
+    expect(test_ui_control_is_shown(open) && test_ui_control_is_shown(retry),
+           "the error view came back without its controls");
+
+    free(broken); free(next);
+}
+
 /* -------------------------------------------------------------- T16.41 */
 
 /* More cached decodes than the parked-worker pool holds: a decode that came to
@@ -1102,5 +1150,6 @@ const Test phase16_preload_tests[] = {
     INTEGRATION_TEST("T16.30", "the cache array is the config size",                  t16_30_cache_array_is_the_config_size),
     INTEGRATION_TEST("T16.41", "an ended cached decode holds no worker",              t16_41_every_cached_worker_returns_to_the_pool),
     INTEGRATION_TEST("T16.45", "a navigation burst claims no worker without a loader", t16_45_a_navigation_burst_leaves_no_worker_in_between),
+    INTEGRATION_TEST("T16.46", "error controls follow the item that painted them",    t16_46_error_controls_follow_the_item),
     TEST_TABLE_END
 };
