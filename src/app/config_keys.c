@@ -36,9 +36,10 @@
     "*.rw2;*.rwz;*.sr2;*.srf;*.srw;*.x3f"
 
 #define VIEW_ORDER_DEFAULT \
-    "*.bmp;*.jpg;*.jpeg;*.png;*.apng;*.gif;*.svg;*.psd;*.tga;*.ppm;*.pgm;*.ico;" \
-    "*.cur;*.ani;*.txt;*.md;*.mp4;*.mov;*.m4v;*.3gp;*.3g2;*.mkv;*.mk3d;*.webm;*.avi;*.flv;" \
-    "*.asf;*.wmv;*.mpg;*.mpeg;*.m2v;*.vob;*.ts;*.mts;*.m2ts;*.ogv;*.webp;" \
+    "*.bmp;*.jpg;*.jpeg;*.jpe;*.jif;*.jfif;*.jfi;*.png;*.apng;*.gif;*.svg;*.psd;" \
+    "*.tga;*.ppm;*.pgm;*.ico;*.cur;*.ani;*.txt;*.md;*.mp4;*.mov;*.m4v;*.3gp;*.3g2;" \
+    "*.mkv;*.mk3d;*.webm;*.avi;*.flv;*.asf;*.wmv;*.mpg;*.mpeg;*.m2v;*.vob;*.ts;" \
+    "*.mts;*.m2ts;*.ogv;*.webp;" \
     RAW_IMAGE_FORMAT_EXTENSIONS
 
 /* name, label, kind, default, field, min, max, has_range, clamp, enums,

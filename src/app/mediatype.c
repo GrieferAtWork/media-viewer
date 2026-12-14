@@ -380,7 +380,8 @@ static const MediaKind g_format_kinds[] = {
    one FFmpeg demuxes: mp4/mov (ISOMBFF), matroska/webm, avi, flv, asf, MPEG
    program streams, MPEG-TS and Ogg. */
 static const struct { const char* ext; MediaFormat fmt; } g_ext_table[] = {
-    {"bmp",  FMT_BMP}, {"jpg",  FMT_JPG}, {"jpeg", FMT_JPG}, {"png",  FMT_PNG},
+    {"bmp",  FMT_BMP}, {"jpg",  FMT_JPG}, {"jpeg", FMT_JPG}, {"jpe",  FMT_JPG},
+    {"jif",  FMT_JPG}, {"jfif", FMT_JPG}, {"jfi",  FMT_JPG}, {"png",  FMT_PNG},
     {"apng", FMT_PNG}, {"gif",  FMT_GIF}, {"svg",  FMT_SVG}, {"psd",  FMT_PSD},
     {"tga",  FMT_TGA}, {"ppm",  FMT_PPM}, {"pgm",  FMT_PGM}, {"ico",  FMT_ICO},
     {"cur",  FMT_CUR}, {"ani",  FMT_ANI},

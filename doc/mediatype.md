@@ -10,7 +10,7 @@ up to whatever the file holds.
 
 | Kind | Formats |
 |---|---|
-| `KIND_IMAGE` | bmp, jpg/jpeg, png/apng, webp, gif, svg, psd, tga, ppm, pgm, ico, cur, ani, raw |
+| `KIND_IMAGE` | bmp, jpg/jpeg/jpe/jif/jfif/jfi, png/apng, webp, gif, svg, psd, tga, ppm, pgm, ico, cur, ani, raw |
 | `KIND_TEXT`  | txt, md |
 | `KIND_VIDEO` | mp4/mov/m4v/3gp/3g2, mkv/webm/mk3d, avi, flv, asf/wmv, mpeg, mpegts, ogv |
 | `KIND_UNKNOWN` | anything else |
@@ -46,7 +46,7 @@ exempt — an SVG file is text.
 |---|---|---|
 | `BM` | bmp | needs 26 bytes |
 | `89 50 4E 47 0D 0A 1A 0A` | png | |
-| `FF D8 FF` | jpg | |
+| `FF D8 FF` | jpg | `.jpe`, `.jif`, `.jfif` and `.jfi` are the same container |
 | `GIF87a` / `GIF89a` | gif | |
 | `8BPS` | psd | |
 | `1A 45 DF A3` | mkv | EBML top-level tag, so `.webm` and `.mk3d` land here too; 16 bytes minimum |

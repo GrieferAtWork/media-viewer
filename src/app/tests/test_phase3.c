@@ -374,6 +374,15 @@ static void t3_1_magic_table(void)
                "'%s' is not routed to %s", ext_cases[i].name,
                mediatype_format_name(ext_cases[i].want));
     }
+
+    /* JPEG aliases: same container, different spelling. */
+    static const char* jpg_aliases[] = {
+        "photo.jpe", "photo.jif", "photo.jfif", "photo.jfi"
+    };
+    for (size_t i = 0; i < countof(jpg_aliases); ++i) {
+        expect(mediatype_format_from_extension(jpg_aliases[i]) == FMT_JPG,
+               "'%s' is not routed to jpg", jpg_aliases[i]);
+    }
 }
 
 /* --------------------------------------------------- T3.2 header vs extension */
