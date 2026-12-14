@@ -1108,9 +1108,9 @@ void _gle_emit_warning(const char* expr, const char* file, int line, const char*
         gle_output_string(":");
         gle_output_string(func);
     }
-    gle_output_string("]: unexpected error in '");
+    gle_output_string("]: unexpected error in 'gle_warnif(");
     gle_output_string(expr);
-    gle_output_string("': ");
+    gle_output_string(")': ");
     char *gle_message = win_error_text(err);
     gle_output_string(gle_message);
     free(gle_message);

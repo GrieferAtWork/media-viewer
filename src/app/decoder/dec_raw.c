@@ -165,7 +165,7 @@ LoadStatus dec_raw_open(ByteSource* src, const LoaderOptions* opts,
     if (st == -1) { raw_release(c); return LOAD_CANCELLED; }
     if (st == 0)  { raw_release(c); return LOAD_ERROR; }
 
-    c->raw = libraw_init(0);
+    c->raw = libraw_init(LIBRAW_OPTIONS_NO_DATAERR_CALLBACK);
     if (!c->raw) {
         util_set_error("libraw could not start up");
         raw_release(c);
