@@ -95,7 +95,7 @@ MediaProbe p;                                 /* zero-initialised */
 mediatype_probe_file(cfg, "holiday.png", &p); /* one open, 64 bytes read up front */
 p.format;  p.kind;  p.from_header;  p.detail;  p.extension;
 p.stream;  p.head;  p.head_len;               /* the handle the decoder adopts */
-mediatype_probe_free(&p);
+mediatype_probe_fini(&p);
 ```
 
 `cfg` decides whether the open carries the last-access guard (`doc/config.md`,
@@ -107,9 +107,9 @@ buffers. `head` holds `head_len` bytes and is grown in place while sniffing
 (`head_preload`); `mediatype_detect()` never grows it, since its caller supplies
 the bytes. The handle stays in `stream` and is adopted by `source_open`
 (`doc/decoders.md`), which takes `head` over as well (the probe's fields become
-NULL), so no decoder reopens the file; `mediatype_probe_free` closes the handle
+NULL), so no decoder reopens the file; `mediatype_probe_fini` closes the handle
 and frees the head if nobody took it. `mediatype_probe_file()` opens the file
-once; `mediatype_probe_free` must be called before a probe is reused.
+once; `mediatype_probe_fini` must be called before a probe is reused.
 `mediatype_error_text()` is never NULL and is what the error view shows.
 
 If the file cannot be opened or read, the probe is still filled: `format`/`kind`

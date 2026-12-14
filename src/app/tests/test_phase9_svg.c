@@ -66,7 +66,7 @@ static LoadStatus svg_open(const char* fixture, LoaderCtx** ctx, LoaderInfo* inf
     opts.app = test_app();
     LoadStatus st = l->open(&src, &opts, NULL, NULL, ctx, info);
 
-    mediatype_probe_free(&probe);
+    mediatype_probe_fini(&probe);
     free(path);
     return st;
 }

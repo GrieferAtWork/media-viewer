@@ -83,8 +83,8 @@ const char* mediatype_format_name(MediaFormat fmt);
 const char* mediatype_kind_name(MediaKind kind);
 
 /* Combine a sniffed header with a path. Writes *out (the caller frees it with
-   mediatype_probe_free); *out is zero-initialised, so a probe must be freed
-   with mediatype_probe_free before mediatype_detect is called on it again.
+   mediatype_probe_fini); *out is zero-initialised, so a probe must be freed
+   with mediatype_probe_fini before mediatype_detect is called on it again.
    Returns true when a kind was identified. */
 bool  mediatype_detect(const char* path, const unsigned char* head, size_t head_len,
                        MediaProbe* out);
@@ -94,7 +94,7 @@ bool  mediatype_detect(const char* path, const unsigned char* head, size_t head_
    last-access time from being refreshed. */
 struct Config;
 bool  mediatype_probe_file(struct Config* cfg, const char* path, MediaProbe* out);
-void  mediatype_probe_free(MediaProbe* p);
+void  mediatype_probe_fini(MediaProbe* p);
 
 /* Text for the error view; never NULL for a probe built by mediatype_detect. */
 const char* mediatype_error_text(const MediaProbe* p);

@@ -57,7 +57,7 @@ static LoadStatus gif_open(const char* fixture, bool streaming,
     }
     LoadStatus st = l->open(&src, &opts, cancel, cookie, ctx, info);
 
-    mediatype_probe_free(&probe);
+    mediatype_probe_fini(&probe);
     free(path);
     return st;
 }

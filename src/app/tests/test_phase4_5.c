@@ -45,7 +45,7 @@ static LoadStatus open_fixture(const char* fixture, bool streaming,
     const Loader* l = loader_find_format(probe.format);
     if (!l || !loader_decoder_ready(l)) {
         expect(false, "%s routes to a handler with no decoder", fixture);
-        mediatype_probe_free(&probe);
+        mediatype_probe_fini(&probe);
         free(path);
         return LOAD_ERROR;
     }
@@ -60,7 +60,7 @@ static LoadStatus open_fixture(const char* fixture, bool streaming,
     if (!source_open(&probe, &src)) {
         expect(false, "the stream of %s could not be opened: %s",
                fixture, util_last_error());
-        mediatype_probe_free(&probe);
+        mediatype_probe_fini(&probe);
         free(path);
         return LOAD_ERROR;
     }
@@ -68,7 +68,7 @@ static LoadStatus open_fixture(const char* fixture, bool streaming,
     LoadStatus st = l->open(&src, &opts, cancel, cookie, ctx, info);
 
     if (loader) *loader = l;
-    mediatype_probe_free(&probe);
+    mediatype_probe_fini(&probe);
     free(path);
     return st;
 }

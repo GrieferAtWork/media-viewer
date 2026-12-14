@@ -92,7 +92,7 @@ static LoadStatus handler_open_path(const char* path, const Loader* l, bool stre
         const char* why = mediatype_error_text(&probe);
         if (!reference_absent())
             expect(false, "the probe of %s failed: %s", path, why);
-        mediatype_probe_free(&probe);
+        mediatype_probe_fini(&probe);
         return LOAD_ERROR;
     }
 
@@ -103,13 +103,13 @@ static LoadStatus handler_open_path(const char* path, const Loader* l, bool stre
     ByteSource src;
     if (!source_open(&probe, &src)) {
         expect(false, "the stream of %s could not be opened: %s", path, util_last_error());
-        mediatype_probe_free(&probe);
+        mediatype_probe_fini(&probe);
         return LOAD_ERROR;
     }
 
     st = l->open(&src, &opts, cancel, cookie, ctx, info);
 
-    mediatype_probe_free(&probe);
+    mediatype_probe_fini(&probe);
     return st;
 }
 
@@ -173,14 +173,14 @@ static void t17_1_cur_probe(void)
     expect(p.from_header, "the cursor was identified by its extension only");
     expect(text_contains(p.detail, "cursor header 00 00 02 00"),
            "the cursor detection does not name the header: %s", p.detail);
-    mediatype_probe_free(&p);
+    mediatype_probe_fini(&p);
 
     /* The header decides even when the name says .ico. */
     char* as_ico = fixture_path("cursor.ico");
     test_mediatype_probe_file(as_ico, &p);
     expect(p.format == FMT_CUR && p.kind == KIND_IMAGE && p.from_header,
            "a cursor header named 'cursor.ico' probed as %s", mediatype_format_name(p.format));
-    mediatype_probe_free(&p);
+    mediatype_probe_fini(&p);
     free(as_ico);
 
     /* A type-2 header with an empty directory is not a cursor. */
@@ -188,7 +188,7 @@ static void t17_1_cur_probe(void)
     mediatype_detect("thing.cur", empty, sizeof empty, &p);
     expect(p.header.format == FMT_UNKNOWN,
            "an empty cursor directory was read as %s", mediatype_format_name(p.header.format));
-    mediatype_probe_free(&p);
+    mediatype_probe_fini(&p);
 
     free(path);
 }
@@ -208,14 +208,14 @@ static void t17_2_ani_probe(void)
     expect(p.from_header, "the animated cursor was identified by its extension only");
     expect(text_contains(p.detail, "'RIFF' + 'ACON' at offset 8"),
            "the animated cursor detection does not name the header: %s", p.detail);
-    mediatype_probe_free(&p);
+    mediatype_probe_fini(&p);
 
     /* A text-looking name holding the container header still reads as ANI. */
     static const unsigned char head[12] = { 'R','I','F','F', 0x40,0,0,0, 'A','C','O','N' };
     mediatype_detect("notes.txt", head, sizeof head, &p);
     expect(p.format == FMT_ANI && p.kind == KIND_IMAGE,
            "an ACON header named 'notes.txt' probed as %s", mediatype_format_name(p.format));
-    mediatype_probe_free(&p);
+    mediatype_probe_fini(&p);
 
     free(path);
 }
@@ -751,7 +751,7 @@ static void t17_23_step_tables_are_heap_allocated(void)
     expect(p.format == FMT_ANI, "a cut .ani head probes as %s", mediatype_format_name(p.format));
     expect(text_contains(p.detail, "truncated"),
            "the cut head is described as: %s", p.detail);
-    mediatype_probe_free(&p);
+    mediatype_probe_fini(&p);
     free(path);
 }
 

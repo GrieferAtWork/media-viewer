@@ -698,7 +698,7 @@ static int decode_media(Config* cfg, Application* app, const char* path, MediaPr
     }
 
     /* The decode is finished with the file: its handle and its sniff are released. */
-    mediatype_probe_free(probe);
+    mediatype_probe_fini(probe);
 
     if (result == -1) {
         image_clear(&out->pixels);
@@ -718,7 +718,7 @@ static void video_loader_body(LoaderThread* loader, MediaProbe* probe,
                               LoaderWorker* worker, DecodeCookie* cookie)
 {
     MediaFormat format = probe->format;
-    mediatype_probe_free(probe);   /* FFmpeg reads the file by name: the handle is not needed */
+    mediatype_probe_fini(probe);   /* FFmpeg reads the file by name: the handle is not needed */
 
     /* The shell picture is queued before FFmpeg touches the file: the container's
        geometry is not known yet, so the preview stands at its own size until the

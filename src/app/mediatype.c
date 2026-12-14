@@ -601,7 +601,7 @@ bool mediatype_probe_file(Config* cfg, const char* path, MediaProbe* out)
     return true;
 }
 
-void mediatype_probe_free(MediaProbe* p)
+void mediatype_probe_fini(MediaProbe* p)
 {
     app_assert(p != NULL);
     if (p->stream) fclose(p->stream);
@@ -609,7 +609,7 @@ void mediatype_probe_free(MediaProbe* p)
     free(p->detail);
     free(p->extension);
     free(p->head);
-    memset(p, 0, sizeof(*p));
+    DBG_memset(p, sizeof(MediaProbe));
 }
 
 const char* mediatype_error_text(const MediaProbe* p)

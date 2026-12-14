@@ -54,7 +54,7 @@ static int detail_count(const MediaProbe* p, const char* needle)
 static void reprobe(MediaProbe* p, const char* path,
                     const unsigned char* head, size_t len)
 {
-    mediatype_probe_free(p);
+    mediatype_probe_fini(p);
     mediatype_detect(path, head, len, p);
 }
 
@@ -167,7 +167,7 @@ static void t3_1_magic_table(void)
                "%s: the sniff recorded no rule", cases[i].path);
         expect(p.detail != NULL && p.detail[0] != '\0',
                "%s: the probe has no description for the error view", cases[i].path);
-        mediatype_probe_free(&p);
+        mediatype_probe_fini(&p);
     }
 
     /* Netpbm: P2/P5 are PGM and P3/P6 are PPM. P1/P4 are PBM bitmaps, which no
@@ -184,7 +184,7 @@ static void t3_1_magic_table(void)
         expect(detail_contains(&p, "'P3'"),
                "the P3 description does not name the magic that matched: %s",
                mediatype_error_text(&p));
-        mediatype_probe_free(&p);
+        mediatype_probe_fini(&p);
 
         head_text(head, "P2\n4 4\n255\n0 128\n", &len);
         mediatype_detect("ascii.pgm", head, len, &p);
@@ -193,7 +193,7 @@ static void t3_1_magic_table(void)
         expect(detail_contains(&p, "'P2'"),
                "the P2 description does not name the magic that matched: %s",
                mediatype_error_text(&p));
-        mediatype_probe_free(&p);
+        mediatype_probe_fini(&p);
 
         head_text(head, "P1\n4 4\n0 1 0 1\n", &len);
         mediatype_detect("bitmap.pbm", head, len, &p);
@@ -201,7 +201,7 @@ static void t3_1_magic_table(void)
                mediatype_format_name(p.format));
         expect(detail_contains(&p, "PBM"),
                "the PBM rejection does not say why: %s", mediatype_error_text(&p));
-        mediatype_probe_free(&p);
+        mediatype_probe_fini(&p);
 
         /* The PBM rejection is decisive: a '.ppm' name cannot rescue a file
            the header has already identified as an unsupported bitmap. */
@@ -209,7 +209,7 @@ static void t3_1_magic_table(void)
         mediatype_detect("bitmap.ppm", head, len, &p);
         expect(p.kind == KIND_UNKNOWN && p.from_header,
                "a '.ppm' extension rescued a binary PBM bitmap");
-        mediatype_probe_free(&p);
+        mediatype_probe_fini(&p);
     }
 
     /* Camera raw: LibRaw's identify() decides. A magic it recognises is
@@ -227,18 +227,18 @@ static void t3_1_magic_table(void)
         expect(detail_contains(&p, "LibRaw"),
                "the raw description does not name the library: %s",
                mediatype_error_text(&p));
-        mediatype_probe_free(&p);
+        mediatype_probe_fini(&p);
 
         memset(head, 0, sizeof(head));
         mediatype_detect("filler.bin", head, MEDIATYPE_HEAD_BYTES, &p);
         expect(p.format != FMT_RAW, "zero filler detected as raw");
-        mediatype_probe_free(&p);
+        mediatype_probe_fini(&p);
 
         head_copy(head, bmp_head, sizeof(bmp_head), &len);
         mediatype_detect("photo.bmp", head, len, &p);
         expect(p.format == FMT_BMP, "a BMP header was taken for raw: %s",
                mediatype_format_name(p.format));
-        mediatype_probe_free(&p);
+        mediatype_probe_fini(&p);
     }
 
     /* An icon directory is a 4-byte signature: 00 00 then type 1. A cursor
@@ -255,7 +255,7 @@ static void t3_1_magic_table(void)
                "a cursor header named '.ico' detected as %s", mediatype_format_name(p.format));
         expect(detail_contains(&p, "cursor header 00 00 02 00"),
                "the cursor detection does not name the header: %s", mediatype_error_text(&p));
-        mediatype_probe_free(&p);
+        mediatype_probe_fini(&p);
 
         head_copy(head, cursor_head, 4, &len);
         mediatype_detect("pointer.cur", head, len, &p);
@@ -264,7 +264,7 @@ static void t3_1_magic_table(void)
         expect(detail_contains(&p, "truncated"),
                "the short cursor head is not reported as truncated: %s",
                mediatype_error_text(&p));
-        mediatype_probe_free(&p);
+        mediatype_probe_fini(&p);
     }
 
     /* TGA has no magic: the sniff is structural. Type 11 (RLE greyscale) is a
@@ -284,7 +284,7 @@ static void t3_1_magic_table(void)
         expect(p.format == FMT_TGA && p.kind == KIND_IMAGE,
                "RLE greyscale TGA (type 11) detected as %s",
                mediatype_format_name(p.format));
-        mediatype_probe_free(&p);
+        mediatype_probe_fini(&p);
 
         unsigned char bad[18] = { 0 };
         bad[1] = 2;              /* colormap flag > 1: stb rejects this */
@@ -296,7 +296,7 @@ static void t3_1_magic_table(void)
         expect(p.kind == KIND_UNKNOWN,
                "a TGA header with an impossible colormap flag was read as %s",
                mediatype_format_name(p.format));
-        mediatype_probe_free(&p);
+        mediatype_probe_fini(&p);
 
         /* The paths below carry no media extension on purpose: the sniff is
            tested on its own, without the extension as a fallback. */
@@ -313,7 +313,7 @@ static void t3_1_magic_table(void)
         mediatype_detect("image_type_8", head, len, &p);
         expect(p.kind == KIND_UNKNOWN,
                "TGA image type 8 was read as %s", mediatype_format_name(p.format));
-        mediatype_probe_free(&p);
+        mediatype_probe_fini(&p);
 
         /* A paletted image indexes one byte per pixel: a colormap with 24 bpp
            is self-contradictory and is not accepted. */
@@ -325,7 +325,7 @@ static void t3_1_magic_table(void)
         expect(p.kind == KIND_UNKNOWN,
                "a paletted TGA with 24 bits per pixel was read as %s",
                mediatype_format_name(p.format));
-        mediatype_probe_free(&p);
+        mediatype_probe_fini(&p);
 
         /* A header with no size is a shape, not an image. */
         unsigned char zero[18] = { 0 };
@@ -334,7 +334,7 @@ static void t3_1_magic_table(void)
         mediatype_detect("zero_sized", head, len, &p);
         expect(p.kind == KIND_UNKNOWN,
                "a 0 x 0 TGA header was read as %s", mediatype_format_name(p.format));
-        mediatype_probe_free(&p);
+        mediatype_probe_fini(&p);
 
         /* A paletted TGA (indexed, 8 bpp, 8-bit palette) is a valid TGA. */
         unsigned char pal[18] = { 0 };
@@ -346,7 +346,7 @@ static void t3_1_magic_table(void)
                "a paletted TGA was read as %s", mediatype_format_name(p.format));
         expect(detail_contains(&p, "structurally valid TGA header"),
                "the TGA description is not usable: %s", mediatype_error_text(&p));
-        mediatype_probe_free(&p);
+        mediatype_probe_fini(&p);
     }
 
     /* Case-insensitive extensions. */
@@ -395,7 +395,7 @@ static void t3_2_header_beats_extension(void)
     expect(p.from_header, "the header did not win over the extension");
     expect(detail_contains(&p, "header wins"), "the description does not mention the extension conflict: %s",
            mediatype_error_text(&p));
-    mediatype_probe_free(&p);
+    mediatype_probe_fini(&p);
 
     /* The reverse: a JPEG magic inside a .png file. */
     static const unsigned char jpg_sig[3] = { 0xFF, 0xD8, 0xFF };
@@ -404,7 +404,7 @@ static void t3_2_header_beats_extension(void)
     expect(p.format == FMT_JPG && p.from_header,
            "'photo.png' holding JPEG bytes was detected as %s",
            mediatype_format_name(p.format));
-    mediatype_probe_free(&p);
+    mediatype_probe_fini(&p);
 
     /* A video header in a file with no media extension at all. */
     static const unsigned char ftyp[12] = { 0,0,0,0x10,'f','t','y','p','i','s','o','m' };
@@ -413,7 +413,7 @@ static void t3_2_header_beats_extension(void)
     expect(p.format == FMT_MP4 && p.kind == KIND_VIDEO,
            "the ftyp box was not detected as video (got %s)",
            mediatype_format_name(p.format));
-    mediatype_probe_free(&p);
+    mediatype_probe_fini(&p);
 
     /* When the header says nothing, the extension is used. */
     head_text(head, "just some words, no magic", &len);
@@ -423,7 +423,7 @@ static void t3_2_header_beats_extension(void)
     expect(detail_contains(&p, "file extension"),
            "the description does not say the extension decided: %s",
            mediatype_error_text(&p));
-    mediatype_probe_free(&p);
+    mediatype_probe_fini(&p);
 
     /* Plain text under a media extension: the extension still decides, and the
        description says so - the decoder will produce the real error later. */
@@ -433,7 +433,7 @@ static void t3_2_header_beats_extension(void)
            "'photo.jpg' holding text was detected as %s", mediatype_format_name(p.format));
     expect(detail_contains(&p, "only look like"),
            "the description ignores that the contents are text: %s", mediatype_error_text(&p));
-    mediatype_probe_free(&p);
+    mediatype_probe_fini(&p);
 
     /* MPEG-TS is the only format whose signature the head cannot see - its sync
        byte sits 188 bytes in - so there plainly-text content outweighs the
@@ -446,7 +446,7 @@ static void t3_2_header_beats_extension(void)
     expect(detail_contains(&p, "the contents are plain text"),
            "the description does not say why '.ts' was ignored: %s",
            mediatype_error_text(&p));
-    mediatype_probe_free(&p);
+    mediatype_probe_fini(&p);
 
     /* A transport stream keeps its extension: its head is binary. */
     static const unsigned char ts_sig[8] = { 0x47,0x40,0x11,0x10,0x00,0x42,0xF0,0x25 };
@@ -455,7 +455,7 @@ static void t3_2_header_beats_extension(void)
     expect(p.format == FMT_MPEGTS && p.kind == KIND_VIDEO,
            "'stream.ts' was detected as %s / %s",
            mediatype_format_name(p.format), mediatype_kind_name(p.kind));
-    mediatype_probe_free(&p);
+    mediatype_probe_fini(&p);
 
     /* No extension and no magic: the plain-text rule identifies the file. */
     head_text(head, "README contents\n", &len);
@@ -464,7 +464,7 @@ static void t3_2_header_beats_extension(void)
            "'README' (no extension) was detected as %s", mediatype_format_name(p.format));
     expect(detail_contains(&p, "plain text"),
            "the description does not name the text rule: %s", mediatype_error_text(&p));
-    mediatype_probe_free(&p);
+    mediatype_probe_fini(&p);
 }
 
 /* -------------------------------------------------------------- T3.3 unknown */
@@ -495,7 +495,7 @@ static void t3_3_unknown_format(void)
            "the error text is not explicit about an unknown type: %s", mediatype_error_text(&p));
     expect(detail_contains(&p, "dat"),
            "the error text does not name the offending extension: %s", mediatype_error_text(&p));
-    mediatype_probe_free(&p);
+    mediatype_probe_fini(&p);
 
     /* No extension to fall back on: the error says so. */
     mediatype_detect("mystery", head, MEDIATYPE_HEAD_BYTES, &p);
@@ -503,7 +503,7 @@ static void t3_3_unknown_format(void)
            mediatype_format_name(p.format));
     expect(detail_contains(&p, "no extension"),
            "the error text ignores the missing extension: %s", mediatype_error_text(&p));
-    mediatype_probe_free(&p);
+    mediatype_probe_fini(&p);
 
     /* XML that is not SVG is not media either. */
     head_text(head, "<?xml version=\"1.0\"?><config><a>1</a></config>", &len);
@@ -512,7 +512,7 @@ static void t3_3_unknown_format(void)
            mediatype_format_name(p.format));
     expect(detail_contains(&p, "XML"),
            "the error text does not explain the XML case: %s", mediatype_error_text(&p));
-    mediatype_probe_free(&p);
+    mediatype_probe_fini(&p);
 }
 
 /* ------------------------------------------------------ T3.4 truncated headers */
@@ -535,7 +535,7 @@ static void t3_4_truncated_headers(void)
            mediatype_format_name(p.header.format));
     expect(detail_contains(&p, "truncated") && detail_contains(&p, "3 of 26"),
            "the truncation is reported imprecisely: %s", mediatype_error_text(&p));
-    mediatype_probe_free(&p);
+    mediatype_probe_fini(&p);
 
     /* A head that really is binary: the magic is there, the rest of the BMP
        header is not. */
@@ -547,7 +547,7 @@ static void t3_4_truncated_headers(void)
            mediatype_error_text(&p));
     expect(detail_contains(&p, "3 of 26"),
            "the BMP truncation is wrong: %s", mediatype_error_text(&p));
-    mediatype_probe_free(&p);
+    mediatype_probe_fini(&p);
 
     /* 6 bytes of GIF: magic yes, logical screen descriptor no. */
     static const unsigned char short_gif[8] = { 'G','I','F','8','9','a', 8, 0 };
@@ -557,7 +557,7 @@ static void t3_4_truncated_headers(void)
            "a 6-byte GIF header lost the GIF magic");
     expect(detail_contains(&p, "8 of 13"),
            "the GIF truncation is wrong: %s", mediatype_error_text(&p));
-    mediatype_probe_free(&p);
+    mediatype_probe_fini(&p);
 
     /* 3 bytes of an icon directory: the fourth byte of the signature is missing,
        so the extension decides and the header is reported as truncated. */
@@ -568,7 +568,7 @@ static void t3_4_truncated_headers(void)
            "a 3-byte icon head was read as a conclusive signature");
     expect(detail_contains(&p, "3 of 4"),
            "the icon truncation is wrong: %s", mediatype_error_text(&p));
-    mediatype_probe_free(&p);
+    mediatype_probe_fini(&p);
 
     /* 1 byte: not even Netpbm's two-byte magic is present, so the extension
        decides - but the header is still reported as truncated. */
@@ -578,7 +578,7 @@ static void t3_4_truncated_headers(void)
            "'one_byte.ppm' was detected as %s", mediatype_format_name(p.format));
     expect(detail_contains(&p, "truncated"),
            "a 1-byte Netpbm file is not reported as truncated: %s", mediatype_error_text(&p));
-    mediatype_probe_free(&p);
+    mediatype_probe_fini(&p);
 
     /* Empty file, and a header that is exactly the minimum length. */
     memset(head, 0, sizeof(head));
@@ -589,14 +589,14 @@ static void t3_4_truncated_headers(void)
            mediatype_format_name(p.format));
     expect(detail_contains(&p, "empty"), "an empty file is not described as empty: %s",
            mediatype_error_text(&p));
-    mediatype_probe_free(&p);
+    mediatype_probe_fini(&p);
 
     static const unsigned char png_sig[8] = { 0x89,'P','N','G',0x0D,0x0A,0x1A,0x0A };
     head_copy(head, png_sig, 8, &len);
     mediatype_detect("exactly_png.png", head, len, &p);
     expect(!detail_contains(&p, "truncated"),
            "a complete PNG header was reported truncated: %s", mediatype_error_text(&p));
-    mediatype_probe_free(&p);
+    mediatype_probe_fini(&p);
 
     /* A one-byte head is bounded by the length it was given, not by 64: only
        byte 0 is inspected, and a lone NUL matches nothing. */
@@ -604,7 +604,7 @@ static void t3_4_truncated_headers(void)
     mediatype_detect("tiny.bin", head, 1, &p);
     expect(p.kind == KIND_UNKNOWN, "a 1-byte head invented a media type (%s)",
            mediatype_format_name(p.format));
-    mediatype_probe_free(&p);
+    mediatype_probe_fini(&p);
 }
 
 /* ----------------------------------------- T3.5 the view-order pattern */
@@ -695,7 +695,7 @@ static void t3_6_registry_routing(void)
     const Loader* l = loader_find_format(p.format);
     expect(l != NULL && l->kind == KIND_IMAGE,
            "a PPM probe routes to %s", l ? l->name : "nothing");
-    mediatype_probe_free(&p);
+    mediatype_probe_fini(&p);
 
     /* Formats that share a library but not a capability must not share a handler. */
     expect(loader_find_format(FMT_BMP) != loader_find_format(FMT_JPG),
@@ -834,11 +834,9 @@ static void t3_8_real_files_from_disk(void)
                    mediatype_kind_name(p.kind),
                    mediatype_format_name(cases[i].want),
                    mediatype_kind_name(cases[i].kind));
-            mediatype_probe_free(&p);
         }
-        /* A failed probe owns heap strings too (its path and its description),
-           so it is freed on both paths. */
-        mediatype_probe_free(&p);
+        /* A probe owns heap strings on both paths, so it is released once here. */
+        mediatype_probe_fini(&p);
         free(path);
     }
 }
@@ -859,7 +857,7 @@ static void t3_9_text_encodings(void)
     mediatype_detect("with_bom.txt", head, len, &p);
     expect(p.kind == KIND_TEXT, "a UTF-8 BOM file was detected as %s",
            mediatype_format_name(p.format));
-    mediatype_probe_free(&p);
+    mediatype_probe_fini(&p);
 
     /* UTF-16LE: ASCII letters followed by NULs, NULs all on odd offsets. */
     static const unsigned char u16le[] = { 0xFF,0xFE,'h',0,'e',0,'l',0,'l',0,'o',0 };
@@ -867,14 +865,14 @@ static void t3_9_text_encodings(void)
     mediatype_detect("wide.txt", head, len, &p);
     expect(p.kind == KIND_TEXT, "UTF-16LE text was detected as %s",
            mediatype_format_name(p.format));
-    mediatype_probe_free(&p);
+    mediatype_probe_fini(&p);
 
     static const unsigned char u16be[] = { 0xFE,0xFF,0,'h',0,'e',0,'l',0,'l',0,'o' };
     head_copy(head, u16be, sizeof(u16be), &len);
     mediatype_detect("wide_be.txt", head, len, &p);
     expect(p.kind == KIND_TEXT, "UTF-16BE text was detected as %s",
            mediatype_format_name(p.format));
-    mediatype_probe_free(&p);
+    mediatype_probe_fini(&p);
 
     /* UTF-32 has NULs on both parities, so only the content rule can recognise
        it: these paths deliberately have no extension to fall back on. */
@@ -885,28 +883,28 @@ static void t3_9_text_encodings(void)
            "UTF-32LE text was detected as %s", mediatype_format_name(p.format));
     expect(detail_contains(&p, "plain text"),
            "UTF-32LE was not decided by the text rule: %s", mediatype_error_text(&p));
-    mediatype_probe_free(&p);
+    mediatype_probe_fini(&p);
 
     static const unsigned char u32be[] = { 0,0,0,'h',0,0,0,'e',0,0,0,'l',0,0,0,'o',0,0,0 };
     head_copy(head, u32be, sizeof(u32be), &len);
     mediatype_detect("wide32be", head, len, &p);
     expect(p.format == FMT_TXT && p.kind == KIND_TEXT,
            "UTF-32BE text was detected as %s", mediatype_format_name(p.format));
-    mediatype_probe_free(&p);
+    mediatype_probe_fini(&p);
 
     /* A form feed is whitespace, not a binary control byte. */
     head_text(head, "page one\r\n\fpage two\r\n", &len);
     mediatype_detect("pagedoc", head, len, &p);
     expect(p.kind == KIND_TEXT, "text containing a form feed was detected as %s",
            mediatype_format_name(p.format));
-    mediatype_probe_free(&p);
+    mediatype_probe_fini(&p);
 
     /* CRLF and bare CR are still text. */
     head_text(head, "old mac line\014end\015", &len);
     mediatype_detect("old.txt", head, len, &p);
     expect(p.kind == KIND_TEXT, "CR-only text was detected as %s",
            mediatype_format_name(p.format));
-    mediatype_probe_free(&p);
+    mediatype_probe_fini(&p);
 
     /* UTF-8 above 0x7F stays text. */
     static const unsigned char utf8_accent[] = { 'c','a','f',0xC3,0xA9,' ',
@@ -915,7 +913,7 @@ static void t3_9_text_encodings(void)
     mediatype_detect("utf8.txt", head, len, &p);
     expect(p.kind == KIND_TEXT, "UTF-8 accented text was detected as %s",
            mediatype_format_name(p.format));
-    mediatype_probe_free(&p);
+    mediatype_probe_fini(&p);
 
     /* NULs on both parities are not a 16/32-bit encoding: unknown. */
     static const unsigned char mixed[] = { 'a',0,'b',0,0,'c',0,'d' };
@@ -923,14 +921,14 @@ static void t3_9_text_encodings(void)
     mediatype_detect("broken.bin", head, len, &p);
     expect(p.kind == KIND_UNKNOWN, "a mixed-parity NUL blob was called %s",
            mediatype_format_name(p.format));
-    mediatype_probe_free(&p);
+    mediatype_probe_fini(&p);
 
     /* All-NUL content is binary, not an empty text file. */
     memset(head, 0, sizeof(head));
     mediatype_detect("zeros.dat", head, 32, &p);
     expect(p.kind == KIND_UNKNOWN, "32 NUL bytes were called %s",
            mediatype_format_name(p.format));
-    mediatype_probe_free(&p);
+    mediatype_probe_fini(&p);
 }
 
 /* ------------------------------------------------ T3.10 unreadable / missing */
@@ -956,7 +954,7 @@ static void t3_10_unreadable_file(void)
            detail_count(&p, "does_not_exist.png"), mediatype_error_text(&p));
     expect(strstr(mediatype_error_text(&p), selftest_media_dir()) == NULL,
            "the failure names the whole path: %s", mediatype_error_text(&p));
-    mediatype_probe_free(&p);
+    mediatype_probe_fini(&p);
     free(missing);
 
     /* An empty file is detected by extension and reported as empty. */
@@ -965,7 +963,7 @@ static void t3_10_unreadable_file(void)
     expect(ok, "an existing empty file could not be probed: %s", util_last_error());
     expect(p.format == FMT_PNG && p.kind == KIND_IMAGE,
            "'empty.png' probed as %s", mediatype_format_name(p.format));
-    mediatype_probe_free(&p);
+    mediatype_probe_fini(&p);
     free(empty);
 }
 
@@ -989,7 +987,7 @@ static void t3_11_binary_signature_gate(void)
     expect(p.header.format == FMT_TXT && !p.header.conclusive,
            "a head of printable ASCII produced the conclusive format %s",
            mediatype_format_name(p.header.format));
-    mediatype_probe_free(&p);
+    mediatype_probe_fini(&p);
 
     /* The same coincidence with a media extension: the extension still decides,
        and it is not described as a header hit. */
@@ -999,7 +997,7 @@ static void t3_11_binary_signature_gate(void)
            mediatype_error_text(&p));
     expect(detail_contains(&p, "file extension"),
            "the description does not say what decided it: %s", mediatype_error_text(&p));
-    mediatype_probe_free(&p);
+    mediatype_probe_fini(&p);
 
     /* "P1"..."P6" behave the same way: the magic is two ASCII bytes. */
     head_text(head, "P6 is the hex code for magenta. P1 and P4 are bitmaps.", &len);
@@ -1007,7 +1005,7 @@ static void t3_11_binary_signature_gate(void)
     expect(p.kind == KIND_TEXT && p.format == FMT_TXT,
            "text beginning with 'P6' was detected as %s",
            mediatype_format_name(p.format));
-    mediatype_probe_free(&p);
+    mediatype_probe_fini(&p);
 
     /* A Netpbm header is text too, but it is a header: the magic plus the
        control bytes that separate the fields make it binary, so the header
@@ -1016,14 +1014,14 @@ static void t3_11_binary_signature_gate(void)
     mediatype_detect("picture.txt", head, len, &p);
     expect(p.format == FMT_PPM && p.from_header,
            "an ASCII PPM header was not recognised: %s", mediatype_error_text(&p));
-    mediatype_probe_free(&p);
+    mediatype_probe_fini(&p);
 
     /* SVG is the one format whose header may consist purely of ASCII text. */
     head_text(head, "<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>", &len);
     mediatype_detect("icon", head, len, &p);
     expect(p.format == FMT_SVG && p.kind == KIND_IMAGE,
            "a pure-ASCII SVG was detected as %s", mediatype_format_name(p.format));
-    mediatype_probe_free(&p);
+    mediatype_probe_fini(&p);
 
     /* Real headers carry NULs or high bytes, so the gate lets them through. */
     static const unsigned char real_bmp[26] = {
@@ -1036,7 +1034,7 @@ static void t3_11_binary_signature_gate(void)
            mediatype_error_text(&p));
     expect(detail_contains(&p, "the header wins"),
            "the conflicting extension is not mentioned: %s", mediatype_error_text(&p));
-    mediatype_probe_free(&p);
+    mediatype_probe_fini(&p);
 }
 
 /* ---------------- T3.12 a file name with non-ASCII characters */
@@ -1064,7 +1062,7 @@ static void t3_12_non_ascii_file_name(void)
            "the unicode-named PNG could not be probed: %s", util_last_error());
     expect(p.format == FMT_PNG && p.kind == KIND_IMAGE,
            "the unicode-named PNG probed as %s", mediatype_format_name(p.format));
-    mediatype_probe_free(&p);
+    mediatype_probe_fini(&p);
 
     /* The same name with a file that is not there: the reason quotes it once,
        in its UTF-8 spelling. */
@@ -1075,7 +1073,7 @@ static void t3_12_non_ascii_file_name(void)
     expect(detail_count(&p, absent_name) == 1,
            "the failure names the file %d times: %s",
            detail_count(&p, absent_name), mediatype_error_text(&p));
-    mediatype_probe_free(&p);
+    mediatype_probe_fini(&p);
 
     free(name); free(path); free(absent_name); free(absent);
 }
@@ -1121,7 +1119,7 @@ static void t3_13_head_preload(void)
                cases[i].name, (unsigned)p.head_len, (unsigned)cases[i].want);
         expect(p.kind == KIND_UNKNOWN, "%s: the filler was detected as %s",
                cases[i].name, mediatype_format_name(p.format));
-        mediatype_probe_free(&p);
+        mediatype_probe_fini(&p);
         free(path);
     }
 
@@ -1133,7 +1131,7 @@ static void t3_13_head_preload(void)
                "%s could not be probed: %s", util_last_error());
         expect(p.head_len == MEDIATYPE_HEAD_BYTES,
                "a text head grew to %u bytes", (unsigned)p.head_len);
-        mediatype_probe_free(&p);
+        mediatype_probe_fini(&p);
         free(path);
 
         path = fixture_path("seed8.png");
@@ -1141,7 +1139,7 @@ static void t3_13_head_preload(void)
                "%s could not be probed: %s", util_last_error());
         expect(p.head_len == MEDIATYPE_HEAD_BYTES,
                "a PNG head grew to %u bytes", (unsigned)p.head_len);
-        mediatype_probe_free(&p);
+        mediatype_probe_fini(&p);
         free(path);
     }
 
@@ -1176,7 +1174,7 @@ static void t3_13_head_preload(void)
         free(whole);
         buf_free(&b);
         source_close(&src);
-        mediatype_probe_free(&p);
+        mediatype_probe_fini(&p);
         free(path);
     }
 
