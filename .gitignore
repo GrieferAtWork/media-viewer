@@ -19,15 +19,19 @@
 /build
 *.exe
 *.obj
-*.lib
 *.pdb
 *.ilk
 
 # Copied by "src/external/libpng/build.bat"
 /src/external/libpng/include/*.h
+/src/external/libpng/lib/*.lib
 /src/external/scintilla/include/*.h
+/src/external/scintilla/lib/*.lib
 /src/external/libwebp/include/*.h
+/src/external/libwebp/lib/*.lib
 /src/external/libraw/include/*.h
+/src/external/libraw/lib/*.lib
+/src/external/sqlite/lib/*.lib
 
 # Generated tool output
 /tools/apng-unpacker/frames/
