@@ -10,7 +10,7 @@ rule pre-reads it to 128 bytes, the size of a PCX header.
 
 | Kind | Formats |
 |---|---|
-| `KIND_IMAGE` | bmp, jpg/jpeg/jpe/jif/jfif/jfi, png/apng, webp, gif, svg, psd, tga, ppm, pgm, ico, cur, ani, raw, pcx/pcc/dcx, tif/tiff, jbg/jbig |
+| `KIND_IMAGE` | bmp, jpg/jpeg/jpe/jif/jfif/jfi, png/apng, webp, gif, svg, psd, tga, ppm, pgm, ico, cur, ani, raw, pcx/pcc/dcx, tif/tiff, jbg/jbig, lerc1/lerc2 |
 | `KIND_TEXT`  | txt, md |
 | `KIND_VIDEO` | mp4/mov/m4v/3gp/3g2, mkv/webm/mk3d, avi, flv, asf/wmv, mpeg, mpegts, ogv |
 | `KIND_UNKNOWN` | anything else |
@@ -70,6 +70,8 @@ exempt Ã¢â‚¬â€ an SVG file is text.
 | LibRaw's `identify()` picks a decoder for the head | raw | camera raw: before the check the head is pre-read to 2048 bytes through the probe's handle. The head is handed to `is_raw_image_header()` (`src/external/libraw/src/src/utils/raw_header_probe.cpp`), which runs it through a buffer datastream; a set decoder means the head is a raw format LibRaw knows. The extension table maps every extension a known raw format uses (`.3fr`, `.arw`, `.dng`, `.nef`, `.raw`, ...) to `raw`; without a matching header the extension alone identifies it (`from_header` false) |
 | `II`/`MM` + version 42 (classic) or 43 (BigTIFF), version read in the file's own byte order | tiff | 8 bytes minimum; raw formats are TIFF containers too, so LibRaw's verdict wins only when the extension does not already say `tif`/`tiff` or `txt` |
 | BIH: `DL <= D`, non-zero planes, reserved 0, non-zero xd/yd/L0, `MX <= 127`, legal SDE order, options below 0x80 | jbig | a JBIG picture header; the head is pre-read to 20 bytes to check it |
+| `Lerc2 ` at offset 0 | lerc | a Lerc 2.x blob key |
+| `CntZImage ` at offset 0 | lerc | a Lerc 1.0 blob key |
 | `<svg` after optional BOM/whitespace | svg | |
 | `<?xml` + `svg` element | svg | XML without `svg` Ã¢â€¡â€™ unknown |
 | printable bytes, or NULs shaped like UTF-16/UTF-32 | txt | weak rule |
@@ -149,4 +151,6 @@ extension mapping; `T22.1`/`T22.11`/`T22.16`
 (`src/app/tests/test_phase22.c`) the TIFF and BigTIFF signatures, the `.tif`/
 `.tiff` extensions and a header beating the extension; `T23.1`/`T23.9`/`T23.10`
 (`src/app/tests/test_phase23.c`) the JBIG BIH rule, the `.jbg`/`.jbig` extensions
-and a JBIG header beating a text extension. See `doc/selftest.md`.
+and a JBIG header beating a text extension; `T24.1`/`T24.12`/`T24.13`
+(`src/app/tests/test_phase24.c`) the Lerc blob keys, the `.lerc1`/`.lerc2`
+extensions and a Lerc blob key beating a text extension. See `doc/selftest.md`.

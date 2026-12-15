@@ -67,7 +67,7 @@ libzstd - Zstandard (1.6.0)
   Dual-licensed: BSD 2-Clause licence or GNU General Public License v2, at the user's choice. The full texts are in src\external\libzstd\src\LICENSE and src\external\libzstd\src\COPYING.
 
 liblerc - Lerc (4.3.1)
-  Used for: LERC-compressed TIFF pages, through the libtiff compression unit (src\external\libtiff\src\libtiff\tif_lerc.c). src\external\liblerc\build.bat compiles the Lerc2 decoder, its bit/mask/Huffman/RLE helpers and the Lerc 1.0 header reader to liblerc.lib, which is linked into the executable; the test harness, the DLL version resource and the C#, Python and JavaScript bindings are not built.
+  Used for: Lerc files (.lerc1/.lerc2), decoded directly by src\app\decoder\dec_lerc.c, and LERC-compressed TIFF pages, through the libtiff compression unit (src\external\libtiff\src\libtiff\tif_lerc.c). src\external\liblerc\build.bat compiles the Lerc2 decoder and encoder, its bit/mask/Huffman/RLE helpers and the Lerc 1.0 header reader to liblerc.lib, which is linked into the executable; the test harness, the DLL version resource and the C#, Python and JavaScript bindings are not built.
   Copyright 2016 - 2026 Esri
   Apache License, Version 2.0: the software may be used, reproduced and distributed provided the copyright notice and this licence are retained; the full text is in src\external\liblerc\src\LICENSE.
 

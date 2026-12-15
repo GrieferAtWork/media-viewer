@@ -112,6 +112,7 @@ vector region it shows (`sub_x, sub_y`): raster pixel `(x, y)` samples
 | `pcx reader` | image | pcx, pcc, dcx | open, first, next, seek, close |
 | `libtiff` | image | tif, tiff | open, first, next, seek, close |
 | `libjbig` | image | jbg, jbig | open, first, close |
+| `liblerc` | image | lerc1, lerc2 | open, first, close |
 
 From that table: animated = `next != NULL` (`loader_is_animated`), index-addressable =
 `seek != NULL`, rasterized per paint = `raster != NULL`, text = `text != NULL`

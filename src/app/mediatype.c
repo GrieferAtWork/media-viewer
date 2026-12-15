@@ -76,6 +76,7 @@ static int min_header_bytes(MediaFormat fmt)
         case FMT_PCX: return 128;
         case FMT_TIFF: return 8;
         case FMT_JBIG: return 20;
+        case FMT_LERC: return 10;
         case FMT_TXT: return 1;
         default:      return 0;
     }
@@ -211,6 +212,21 @@ static bool looks_like_jbig(const unsigned char* h, size_t len)
     if ((h[18] & 0xF0) != 0) return false;
     if ((h[19] & 0x80) != 0) return false;
     return true;
+}
+
+/* A Lerc blob carries its codec key: 'Lerc2 ' for the Lerc 2.x stream,
+   'CntZImage ' for the Lerc 1.0 one. */
+static bool looks_like_lerc(const unsigned char* h, size_t len, const char** out_key)
+{
+    if (head_has_n(h, len, 0, (const unsigned char*)"Lerc2 ", 6)) {
+        *out_key = "Lerc2";
+        return true;
+    }
+    if (head_has_n(h, len, 0, (const unsigned char*)"CntZImage ", 10)) {
+        *out_key = "CntZImage";
+        return true;
+    }
+    return false;
 }
 
 /* Skip a byte-order mark / leading whitespace; return the offset of the first
@@ -430,6 +446,15 @@ static HeaderProbe mediatype_probe_header(MediaProbe* p, FILE* stream)
         if (looks_like_jbig(head, head_len))
             return probe_result(FMT_JBIG, "JBIG picture header (BIH) with picture geometry");
 
+        /* Lerc: the blob key at offset 0 says which codec the stream is. */
+        {
+            const char* key = NULL;
+            if (looks_like_lerc(head, head_len, &key))
+                return probe_result(FMT_LERC,
+                                    key[0] == 'L' ? "Lerc blob key 'Lerc2 '"
+                                                  : "Lerc blob key 'CntZImage '");
+        }
+
     }
 
     {
@@ -461,7 +486,7 @@ static HeaderProbe mediatype_probe_header(MediaProbe* p, FILE* stream)
 static const char* g_format_names[] = {
     "unknown", "bmp", "jpg", "png", "gif", "svg", "psd", "tga", "ppm", "pgm",
     "ico", "cur", "ani", "txt", "mp4", "mkv", "avi", "flv", "asf", "mpeg",
-    "mpegts", "ogg", "webp", "raw", "pcx", "tiff", "jbig"
+    "mpegts", "ogg", "webp", "raw", "pcx", "tiff", "jbig", "lerc"
 };
 
 static const MediaKind g_format_kinds[] = {
@@ -469,7 +494,7 @@ static const MediaKind g_format_kinds[] = {
     KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE,
     KIND_IMAGE, KIND_TEXT, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO,
     KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_IMAGE, KIND_IMAGE,
-    KIND_IMAGE, KIND_IMAGE, KIND_IMAGE
+    KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE
 };
 
 /* Supported extensions. The header beats the extension. Every container here is
@@ -484,6 +509,7 @@ static const struct { const char* ext; MediaFormat fmt; } g_ext_table[] = {
     {"pcx",  FMT_PCX}, {"pcc",  FMT_PCX}, {"dcx",  FMT_PCX},
     {"tif",  FMT_TIFF}, {"tiff", FMT_TIFF},
     {"jbg",  FMT_JBIG}, {"jbig", FMT_JBIG},
+    {"lerc1", FMT_LERC}, {"lerc2", FMT_LERC},
     {"txt",  FMT_TXT}, {"md",   FMT_TXT},
     {"mp4",  FMT_MP4}, {"mov",  FMT_MP4}, {"m4v",  FMT_MP4}, {"3gp",  FMT_MP4},
     {"3g2",  FMT_MP4},

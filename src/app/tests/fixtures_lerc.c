@@ -1,0 +1,185 @@
+#include "../definc.h"
+//
+
+#include "fixtures_lerc.h"
+#include "fixtures.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+
+/* liblerc.lib is linked statically, so Lerc_c_api.h's prototypes stay plain. */
+#ifndef LERC_STATIC
+#define LERC_STATIC
+#endif
+#include "../../external/liblerc/include/Lerc_c_api.h"
+
+#include "../util.h"
+
+/* --------------------------------------------------------------------------
+    liblerc's encoder writes every Lerc 2.x fixture; the Lerc 1.0 blob is a
+    byte-for-byte copy of the sample shipped with the library. doc/media-fixtures.md.
+    -------------------------------------------------------------------------- */
+
+double fixture_lerc_value(const LercSpec* spec, int x, int y, int component)
+{
+    app_assert(spec != NULL);
+
+    if (spec->dtype == 6) {
+        int n = (spec->axis == 2) ? spec->h - 1 : spec->w - 1;
+        int i = (spec->axis == 2) ? y : x;
+        if (n <= 0) n = 1;
+        return spec->min + spec->span * (double)i / (double)n;
+    }
+
+    int r, g, b, a;
+    fixture_expected_pixel(spec->seed, x, y, &r, &g, &b, &a);
+
+    if (component == 0)
+        return (spec->depth * spec->bands == 1)
+             ? (double)((r * 299 + g * 587 + b * 114) / 1000)
+             : (double)r;
+    if (component == 1) return (double)g;
+    if (component == 2) return (double)b;
+    return (double)fixture_alpha_at(spec->seed, x, y);
+}
+
+static size_t lerc_elem_size(int dtype)
+{
+    return (dtype == 1) ? 1 : sizeof(float);
+}
+
+bool fixture_write_lerc(const char* name, const LercSpec* spec)
+{
+    app_assert(name != NULL);
+    app_assert(spec != NULL);
+    app_assert(spec->w > 0 && spec->h > 0);
+    app_assert(spec->depth >= 1 && spec->bands >= 1);
+    app_assert(spec->dtype == 1 || spec->dtype == 6);
+
+    int    values = spec->depth * spec->bands;
+    size_t pixels = (size_t)spec->w * (size_t)spec->h;
+    size_t elem   = lerc_elem_size(spec->dtype);
+
+    unsigned char* raw   = (unsigned char*)calloc(pixels * (size_t)values * elem, 1);
+    unsigned char* valid = spec->mask_mod ? (unsigned char*)calloc(pixels, 1) : NULL;
+    if (!raw || (spec->mask_mod && !valid)) {
+        free(raw);
+        free(valid);
+        return false;
+    }
+
+    for (int y = 0; y < spec->h; ++y) {
+        for (int x = 0; x < spec->w; ++x) {
+            size_t px = (size_t)y * (size_t)spec->w + (size_t)x;
+            for (int k = 0; k < values; ++k) {
+                int band = (spec->bands > 1) ? k : 0;
+                int comp = (spec->bands > 1) ? 0 : k;
+                size_t off = ((size_t)band * pixels + px) * (size_t)spec->depth + (size_t)comp;
+                double v = fixture_lerc_value(spec, x, y, k);
+                if (spec->dtype == 1) raw[off] = (unsigned char)v;
+                else *(float*)(raw + off * elem) = (float)v;
+            }
+            if (valid) valid[px] = ((x + y) % spec->mask_mod) == 0 ? 0 : 1;
+        }
+    }
+
+    unsigned int cap     = (unsigned int)(pixels * (size_t)values * elem + 4096);
+    unsigned char* out   = (unsigned char*)malloc(cap);
+    unsigned int   written = 0;
+    int            masks   = spec->mask_mod ? 1 : 0;
+
+    lerc_status st = (spec->version > 0)
+                   ? lerc_encodeForVersion(raw, spec->version, (unsigned int)spec->dtype,
+                                          spec->depth, spec->w, spec->h, spec->bands,
+                                          masks, valid, 0.0, out, cap, &written)
+                   : lerc_encode(raw, (unsigned int)spec->dtype,
+                                 spec->depth, spec->w, spec->h, spec->bands,
+                                 masks, valid, 0.0, out, cap, &written);
+
+    bool ok = (st == 0) && written > 0 && fixture_write_raw(name, out, written);
+
+    free(raw);
+    free(valid);
+    free(out);
+    return ok;
+}
+
+/* The Lerc 1.0 sample that comes with liblerc, copied into the fixture set. */
+bool fixture_copy_lerc1(const char* name, size_t keep)
+{
+    app_assert(name != NULL);
+
+    char* module = heap_module_dir();
+    char* root   = heap_parent_dir(module);      /* the exe sits in <root>\out */
+    char* src    = heap_join_path(root, "src\\external\\liblerc\\src\\testData\\world.lerc1");
+
+    FILE* f = fopen(src, "rb");
+    bool  ok = false;
+    if (f) {
+        Buf data;
+        buf_init(&data);
+        unsigned char block[8192];
+        size_t got, total = 0;
+        while ((got = fread(block, 1, sizeof block, f)) > 0) {
+            if (keep && total >= keep) break;
+            size_t take = keep ? (got > keep - total ? keep - total : got) : got;
+            if (!buf_reserve(&data, total + take)) break;
+            buf_append(&data, block, take);
+            total += take;
+        }
+        fclose(f);
+        ok = total > 0 && fixture_write_raw(name, data.data, total);
+        buf_free(&data);
+    }
+
+    free(src);
+    free(root);
+    free(module);
+    return ok;
+}
+
+void fixtures_prepare_lerc(void)
+{
+    static const LercSpec specs[] = {
+        /* w,  h, depth, bands, dtype, version, mask, min, span, axis, seed */
+        { 24, 18, 3, 1, 1, 0, 0, 0.0,   0.0, 0, 40 },   /* interleaved RGB */
+        { 16, 12, 1, 1, 1, 0, 0, 0.0,   0.0, 0, 41 },   /* 8-bit gray */
+        { 20, 16, 1, 3, 1, 0, 0, 0.0,   0.0, 0, 42 },   /* planar RGB */
+        { 14, 10, 4, 1, 1, 0, 0, 0.0,   0.0, 0, 43 },   /* RGBA */
+        { 18, 14, 1, 1, 1, 0, 3, 0.0,   0.0, 0, 44 },   /* gray with a mask */
+        { 12, 10, 1, 1, 6, 0, 0, 0.0, 255.0, 1, 45 },   /* float ramp over x */
+        { 10, 11, 1, 1, 1, 4, 0, 0.0,   0.0, 0, 46 },   /* gray encoded by codec v2.4 */
+    };
+    static const char* names[] = {
+        "lerc_rgb.lerc2", "lerc_gray.lerc2", "lerc_planar.lerc2", "lerc_rgba.lerc2",
+        "lerc_masked.lerc2", "lerc_float.lerc2", "lerc_old.lerc2"
+    };
+
+    for (size_t i = 0; i < countof(specs); ++i)
+        fixture_write_lerc(names[i], &specs[i]);
+
+    /* The Lerc 1.0 blob shipped with liblerc, whole and cut short to its
+       header bytes only. */
+    fixture_copy_lerc1("lerc1_world.lerc1", 0);
+    fixture_copy_lerc1("lerc1_cut.lerc1", 26);
+
+    /* The same bytes under a text name, and bytes no blob key matches. */
+    {
+        unsigned char head[4096];
+        char* path = fixture_path("lerc_gray.lerc2");
+        FILE* f = fopen(path, "rb");
+        if (f) {
+            size_t n = fread(head, 1, sizeof head, f);
+            fclose(f);
+            fixture_write_raw("lerc_as_txt.txt", head, n);
+            if (n > 20) fixture_write_raw("lerc_cut.lerc2", head, 20);
+        }
+        free(path);
+    }
+
+    static const unsigned char junk[16] = {
+        0x4C, 0x65, 0x72, 0x63, 0x33, 0x20, 0x01, 0x02,
+        0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A
+    };
+    fixture_write_raw("not_lerc.lerc2", junk, sizeof junk);
+}

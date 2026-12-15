@@ -53,6 +53,7 @@ typedef enum MediaFormat {
     FMT_PCX,   /* PCX: .pcx/.pcc, and .dcx, which bundles several PCX pages */
     FMT_TIFF,  /* TIFF: .tif/.tiff, one image per directory */
     FMT_JBIG,  /* JBIG: .jbg/.jbig, one bi-level or multi-plane image */
+    FMT_LERC,  /* Lerc: .lerc1/.lerc2, one image per blob */
     FMT_COUNT  /* number of entries + 1; used by the registry consistency check */
 } MediaFormat;
 

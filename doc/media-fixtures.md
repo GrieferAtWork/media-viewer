@@ -351,6 +351,29 @@ level is 0 or 255; with several planes it is `value * 255 / ((1 << planes) - 1)`
 | `jbg_cut.jbg` | `jbg_mono.jbg` minus its last 40 bytes | T23.8 |
 | `not_jbig.jbg` | 16 bytes matching no BIH rule | T23.9 |
 
+## Lerc fixtures (`src/app/tests/fixtures_lerc.c`)
+
+`fixture_write_lerc(name, spec)` encodes with liblerc's encoder at `maxZErr = 0`,
+optionally with an older codec version. An 8-bit blob holds `fixture_expected_pixel`'s
+channels (the luminance for one-value blobs) plus `fixture_alpha_at` as the fourth
+value; a float blob is a ramp `min + span * i / n` along `axis` (1 = x, 2 = y). Values
+are laid out band by band, row by row.
+
+| name | shape | used by |
+|---|---|---|
+| `lerc_rgb.lerc2` | 24x18 interleaved RGB, seed 40 | T24.1, T24.2, T24.3, T24.14, T24.16 |
+| `lerc_gray.lerc2` | 16x12 8-bit gray, seed 41 | T24.2, T24.4, T24.13 |
+| `lerc_planar.lerc2` | 20x16 RGB in 3 bands, seed 42 | T24.2, T24.5 |
+| `lerc_rgba.lerc2` | 14x10 RGBA, seed 43 | T24.2, T24.6 |
+| `lerc_masked.lerc2` | 18x14 gray, `(x + y) % 3 == 0` marked invalid, seed 44 | T24.2, T24.7 |
+| `lerc_float.lerc2` | 12x10 float ramp 0..255 along x | T24.2, T24.8 |
+| `lerc_old.lerc2` | 10x11 gray written by codec version 4 (v2.4), seed 46 | T24.2, T24.9 |
+| `lerc1_world.lerc1` | 257x257 float Lerc 1.0 blob, byte copy of `src\external\liblerc\src\testData\world.lerc1` | T24.2, T24.10 |
+| `lerc1_cut.lerc1` | the first 26 bytes of `world.lerc1`, header only | T24.11 |
+| `lerc_as_txt.txt` | the bytes of `lerc_gray.lerc2` under a `.txt` name | T24.13 |
+| `lerc_cut.lerc2` | the first 20 bytes of `lerc_gray.lerc2` | T24.11 |
+| `not_lerc.lerc2` | 16 bytes starting `4C 65 72 63 33 20`, no blob key | T24.12 |
+
 ## Video fixtures (`src/app/tests/fixtures_video.c`)
 
 `build.bat` copies `ffmpeg.exe` (and every FFmpeg dll it needs) next to the exe;

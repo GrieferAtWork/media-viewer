@@ -34,6 +34,7 @@ tests the optimized build).
 | 21 | T21.1 Ã¢â‚¬â€œ T21.17 | PCX and DCX pages: geometry, palettes, true colour, run-length decoding, page walking, cancellation, on-screen stepping |
 | 22 | T22.1 Ã¢â‚¬â€œ T22.18 | TIFF pages through libtiff: geometry, gray/bilevel/palette/alpha pages, PackBits, LZW, JBIG, LZMA, Zstd and LERC, tiles, page walking, BigTIFF and big-endian files, cancellation, on-screen stepping |
 | 23 | T23.1 Ã¢â‚¬â€œ T23.13 | JBIG pictures through libjbig: routing, geometry, bi-level and multi-plane pixels, padded plane widths, progressive layers, stripes, cancellation, truncated and non-JBIG files, on-screen still media |
+| 24 | T24.1Ã¢â‚¬â€œ T24.16 | Lerc blobs through liblerc: routing, geometry, interleaved and planar bands, alpha, blob masks, value-range scaling, older codec versions, the Lerc 1.0 blob, truncated and non-Lerc files, cancellation, on-screen still media |
 
 ## Waiting for asynchronous work
 
