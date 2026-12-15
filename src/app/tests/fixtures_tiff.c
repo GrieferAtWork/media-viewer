@@ -234,6 +234,52 @@ static bool tiff_write_page(TIFF* tif, const TiffPageSpec* s)
     return s->tile_w > 0 ? tiff_write_tiles(tif, s) : tiff_write_strips(tif, s);
 }
 
+/* A page written through libtiff with BitsPerSample rewritten in the directory:
+   the pixels stay byte-aligned, only the declared sample width changes. */
+static bool fixture_write_tiff_declared_bits(const char* source, const char* name, int bits)
+{
+    app_assert(source != NULL);
+    app_assert(name != NULL);
+    app_assert(bits > 0 && bits <= 255);
+
+    char*  path  = fixture_path(source);
+    size_t len   = 0;
+    char*  bytes = heap_read_file(path, &len);
+    free(path);
+    if (!bytes || len < 14) { free(bytes); return false; }
+
+    unsigned char* data = (unsigned char*)bytes;
+    if (data[0] != 'I' || data[1] != 'I') { free(bytes); return false; }
+
+    size_t ifd = (size_t)data[4] | ((size_t)data[5] << 8) |
+                 ((size_t)data[6] << 16) | ((size_t)data[7] << 24);
+    if (ifd + 2 > len) { free(bytes); return false; }
+
+    size_t entries = (size_t)data[ifd] | ((size_t)data[ifd + 1] << 8);
+    bool found = false;
+    for (size_t i = 0; i < entries && !found; ++i) {
+        size_t e = ifd + 2 + i * 12;
+        if (e + 12 > len) break;
+        if ((unsigned)(data[e] | (data[e + 1] << 8)) != 258) continue;   /* BitsPerSample */
+
+        unsigned count = (unsigned)(data[e + 4] | ((data[e + 5] << 8) | ((data[e + 6] << 16) | ((size_t)data[e + 7] << 24))));
+        size_t where = e + 8;
+        if (count > 2)
+            where = (size_t)(data[e + 8] | ((data[e + 9] << 8) | ((data[e + 10] << 16) | ((size_t)data[e + 11] << 24))));
+        if (where + 2 * count > len) break;
+
+        for (unsigned s = 0; s < count; ++s) {
+            data[where + 2 * (size_t)s]     = (unsigned char)bits;
+            data[where + 2 * (size_t)s + 1] = 0;
+        }
+        found = true;
+    }
+
+    bool ok = found && fixture_write_raw(name, bytes, len);
+    free(bytes);
+    return ok;
+}
+
 bool fixture_write_tiff(const char* name, const TiffPageSpec* pages, int count)
 {
     app_assert(pages != NULL);
@@ -326,6 +372,21 @@ void fixtures_prepare_tiff(void)
 
     fixture_write_tiff_big("tiff_big.tiff", &rgb);
     fixture_write_tiff_be("tiff_be.tif",    &rgb);
+
+    /* tiff_gray.tif with BitsPerSample rewritten to 12: libtiff reads the
+       directory and then refuses the raster. */
+    fixture_write_tiff_declared_bits("tiff_gray.tif", "tiff_12bit.tif", 12);
+
+    /* A DNG behind a TIFF extension: libtiff reads its directory but cannot
+       rasterise the raw photometric interpretation, so libraw decodes it. */
+    {
+        char*  path  = fixture_path("raw_plain.dng");
+        size_t len   = 0;
+        char*  bytes = heap_read_file(path, &len);
+        free(path);
+        if (bytes && len) fixture_write_raw("tiff_dng.tif", bytes, len);
+        free(bytes);
+    }
 
     /* A TIFF cut short at the end: libtiff writes pixel data before the
        directory, so the tail of the file (the last directory) is missing. */

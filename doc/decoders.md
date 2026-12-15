@@ -477,6 +477,15 @@ cancelled read returns 0 bytes, so libtiff fails and the call reports
   swallowed.
 - Frame 0 is kept in the context and handed over with `loader_hand_over_frame`;
   `close` closes the TIFF handle, the source and the frame.
+- Sub-decoder: any `TIFF*` call in `open` that fails, and a failing page decode in
+  `first` of a single-directory file, rewind the `ByteSource` and open
+  `dec_raw_open` on it. When that succeeds, `tif` is closed and every later
+  `first`/`next`/`seek` goes through the libraw context: `frames`/`width`/`height`
+  come from libraw, `next` is `LOAD_END`, `seek` of page 0 is a libraw `first`.
+  The stream is owned by libraw from that point on.
+- When libraw cannot read the file either, the error slot is restored to the
+  libtiff message that triggered the attempt, and the attempt is not repeated:
+  further calls report that message again (`open` then returns `LOAD_ERROR`).
 
 ## `dec_jbig.c` — JBIG (libjbig)
 
@@ -574,5 +583,5 @@ Per-decoder tests: T4.x (still formats, alpha, 16-bit rounding, errors, lifecycl
 cancellation, frame-0 ownership), T5.1/T5.9/T5.10 (previews), T8.20–T8.38 (GIF),
 T8.40–T8.58 (APNG), T19.1–T19.13 (WebP), T8.60–T8.78 (icons), T9.1–T9.5 (SVG),
 T17.1–T17.25 (cursors and animated cursors), T20.1–T20.9 (camera raw), T21.1–T21.17
-(PCX and DCX), T22.1–T22.18 (TIFF), T23.1–T23.13 (JBIG), T24.1-T24.16 (Lerc). Fixture shapes:
+(PCX and DCX), T22.1–T22.21 (TIFF), T23.1–T23.13 (JBIG), T24.1-T24.16 (Lerc). Fixture shapes:
 `doc/media-fixtures.md`; full catalogue: `doc/selftest.md`.

@@ -327,6 +327,8 @@ palette, alpha, ...)` is what the assertions read back.
 | `tiff_as_txt.txt` | the bytes of `tiff_rgb.tif` under a `.txt` name | T22.16 |
 | `tiff_cut.tif` | `tiff_rgb.tif` minus its last 300 bytes (the tail directory) | T22.12 |
 | `tiff_no_dir.tif` | a valid `II`/42 header whose directory claims 65535 entries | T22.13 |
+| `tiff_12bit.tif` | `tiff_gray.tif` with every BitsPerSample value rewritten to 12 | T22.19 |
+| `tiff_dng.tif` | the bytes of `raw_plain.dng` (32x24, 2 bands) under a `.tif` name | T22.21 |
 | `not_tiff.tif` | 16 bytes matching no TIFF rule | T22.16 |
 
 ## JBIG fixtures (`src/app/tests/fixtures_jbig.c`)

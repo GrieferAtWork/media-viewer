@@ -32,7 +32,7 @@ tests the optimized build).
 | 19 | T19.1 – T19.13 | WebP decoding, canvas compositing, seeking, playback |
 | 20 | T20.1 – T20.9 | camera raw decoding through LibRaw |
 | 21 | T21.1 – T21.17 | PCX and DCX pages: geometry, palettes, true colour, run-length decoding, page walking, cancellation, on-screen stepping |
-| 22 | T22.1 – T22.18 | TIFF pages through libtiff: geometry, gray/bilevel/palette/alpha pages, PackBits, LZW, JBIG, LZMA, Zstd and LERC, tiles, page walking, BigTIFF and big-endian files, cancellation, on-screen stepping |
+| 22 | T22.1 – T22.21 | TIFF pages through libtiff: geometry, gray/bilevel/palette/alpha pages, PackBits, LZW, JBIG, LZMA, Zstd and LERC, tiles, page walking, BigTIFF and big-endian files, the libraw sub-decoder, cancellation, on-screen stepping |
 | 23 | T23.1 – T23.13 | JBIG pictures through libjbig: routing, geometry, bi-level and multi-plane pixels, padded plane widths, progressive layers, stripes, cancellation, truncated and non-JBIG files, on-screen still media |
 | 24 | T24.1–T24.16 | Lerc blobs through liblerc: routing, geometry, interleaved and planar bands, alpha, blob masks, value-range scaling, older codec versions, the Lerc 1.0 blob, truncated and non-Lerc files, cancellation, on-screen still media |
 

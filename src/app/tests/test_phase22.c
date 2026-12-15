@@ -24,7 +24,7 @@
 /* --------------------------------------------------------------------------
    Phase 22 (TIFF): the libtiff handler - routing, page geometry, the pixel
    layouts libtiff converts (RGB, gray, bilevel, palette, alpha), compression,
-   tiles, multi-page walking, BigTIFF and big-endian files, cancellation and
+   tiles, multi-page walking, BigTIFF and big-endian files, the libraw sub-decoder, cancellation and
    failure reports.
 
    tiff_rgb.tif     24x18 RGB, seed 21.
@@ -42,6 +42,8 @@
    tiff_two.tif     two pages: 20x16 RGB (seed 101), 12x8 gray (seed 102).
    tiff_big.tiff    BigTIFF, 24x18 RGB, seed 21.
    tiff_be.tif      big-endian classic TIFF, 24x18 RGB, seed 21.
+   tiff_12bit.tif   tiff_gray.tif whose BitsPerSample is rewritten to 12.
+   tiff_dng.tif     raw_plain.dng behind a .tif extension.
    -------------------------------------------------------------------------- */
 
 /* ---------------------------------------------------------------- helpers */
@@ -609,6 +611,93 @@ static void t22_16_header_beats_extension(void)
     expect(ctx == NULL, "a rejected TIFF left a context behind");
 }
 
+/* ----------------- T22.19 libraw covers a page libtiff cannot rasterise */
+
+static void t22_19_libraw_covers_what_libtiff_refuses(void)
+{
+    const Loader* l = tiff_handler();
+    LoaderCtx* ctx = NULL;
+    LoaderInfo info;
+
+    /* The directory is readable; only the sample width is beyond libtiff's RGBA
+       reader. */
+    expect(tiff_open("tiff_12bit.tif", true, NULL, NULL, &ctx, &info) == LOAD_OK,
+           "tiff_12bit.tif could not be opened: %s", util_last_error());
+    expect(info.frames == 1, "tiff_12bit.tif reports %d frames", info.frames);
+
+    Image out;
+    image_init(&out, test_app());
+    FrameInfo fi;
+    LoadStatus st = l->first(ctx, &out, true, &fi, NULL, NULL);
+
+    /* Either libraw decoded it, or the failure is the libtiff message: the
+       libraw attempt leaves no trace in the error. */
+    expect(st == LOAD_OK || strstr(util_last_error(), "libtiff") != NULL,
+           "tiff_12bit.tif is described as '%s'", util_last_error());
+    expect(st == LOAD_OK || strstr(util_last_error(), "12-bit") != NULL,
+           "tiff_12bit.tif is described as '%s'", util_last_error());
+    expect(strstr(util_last_error(), "libraw") == NULL,
+           "the libraw attempt shows up in '%s'", util_last_error());
+
+    /* The handle is gone and libraw could not read the file: the page is not
+       recoverable, and every later call repeats the libtiff message. */
+    expect(l->next(ctx, &out, &fi, NULL, NULL) == LOAD_ERROR,
+           "tiff_12bit.tif reported no failure on the second call");
+    expect(strstr(util_last_error(), "libtiff") != NULL &&
+           strstr(util_last_error(), "libraw") == NULL,
+           "tiff_12bit.tif is described as '%s'", util_last_error());
+
+    image_fini(&out);
+    l->close(ctx);
+}
+
+/* ------------------ T22.20 a rejected TIFF keeps its libtiff message */
+
+static void t22_20_a_rejected_tiff_keeps_its_error(void)
+{
+    LoaderCtx* ctx = NULL;
+    LoaderInfo info;
+
+    expect(tiff_open("not_tiff.tif", true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
+           "not_tiff.tif opened as a TIFF");
+    expect(ctx == NULL, "a rejected TIFF left a context behind");
+    expect(util_last_error() != NULL && strstr(util_last_error(), "libtiff") != NULL,
+           "not_tiff.tif is described as '%s'", util_last_error());
+    expect(strstr(util_last_error(), "libraw") == NULL,
+           "the libraw attempt shows up in '%s'", util_last_error());
+}
+
+/* ----------------- T22.21 libraw takes over a page libtiff cannot read */
+
+static void t22_21_libraw_takes_over_a_page_libtiff_cannot_read(void)
+{
+    const Loader* l = tiff_handler();
+    LoaderCtx* ctx = NULL;
+    LoaderInfo info;
+
+    /* A DNG carries a TIFF header: libtiff reads the directory, then refuses the
+       raw photometric interpretation. */
+    expect(tiff_open("tiff_dng.tif", true, NULL, NULL, &ctx, &info) == LOAD_OK,
+           "tiff_dng.tif could not be opened: %s", util_last_error());
+    expect(info.frames == 1, "tiff_dng.tif reports %d frames", info.frames);
+
+    Image out;
+    image_init(&out, test_app());
+    FrameInfo fi;
+    expect(l->first(ctx, &out, true, &fi, NULL, NULL) == LOAD_OK,
+           "the libraw sub-decoder did not decode tiff_dng.tif: %s", util_last_error());
+    expect(out.w == 32 && out.h == 24, "tiff_dng.tif decoded to %dx%d", out.w, out.h);
+    expect(image_is_valid(&out), "tiff_dng.tif produced no pixels");
+
+    expect(l->next(ctx, &out, &fi, NULL, NULL) == LOAD_END,
+           "tiff_dng.tif has more than one frame");
+    expect(l->seek(ctx, 0, &out, &fi, NULL, NULL) == LOAD_OK,
+           "seeking tiff_dng.tif to page 0 failed: %s", util_last_error());
+
+    image_fini(&out);
+    l->close(ctx);
+}
+
 /* --------------------------------------- T22.17 a TIFF on screen is a still */
 
 static void t22_17_a_single_page_shows_as_a_still(Window* win)
@@ -690,5 +779,8 @@ const Test phase22_tiff_tests[] = {
     UNIT_TEST("T22.16", "the TIFF header beats the extension",          t22_16_header_beats_extension),
     INTEGRATION_TEST("T22.17", "a single-page TIFF shows as a still",   t22_17_a_single_page_shows_as_a_still),
     INTEGRATION_TEST("T22.18", "pages step but never play on screen",   t22_18_pages_step_without_playing),
+    UNIT_TEST("T22.19", "libraw covers a page libtiff refuses",         t22_19_libraw_covers_what_libtiff_refuses),
+    UNIT_TEST("T22.20", "a rejected TIFF keeps its libtiff message",    t22_20_a_rejected_tiff_keeps_its_error),
+    UNIT_TEST("T22.21", "libraw takes over a page libtiff cannot read",  t22_21_libraw_takes_over_a_page_libtiff_cannot_read),
     TEST_TABLE_END
 };

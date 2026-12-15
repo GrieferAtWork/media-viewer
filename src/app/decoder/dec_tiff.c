@@ -10,6 +10,8 @@
 
 #include "../../external/libtiff/include/tiffio.h"
 
+#include "dec_raw.h"
+
 #include "../util.h"
 #include "../image.h"
 #include "../stream.h"
@@ -19,13 +21,16 @@
    handle the probe opened: libtiff's read/seek callbacks go to the ByteSource,
    so the cancel predicate is consulted at every read. Each directory of the
    file is a page; a page is a frame held forever, so playback never advances on
-   its own. doc/decoders.md.
+   its own. A file libtiff cannot read is handed to libraw, which covers the
+   pages libtiff's RGBA reader rejects. doc/decoders.md.
    -------------------------------------------------------------------------- */
 
 typedef struct TiffCtx {
-    ByteSource    src;             /* [owned] the handle the probe opened */
+    ByteSource    src;             /* [0..1] [owned] the handle the probe opened; NULL once libraw took the stream over */
     Application*  app;             /* [1..1] [const] the app its Images are booked on */
-    TIFF*         tif;             /* [1..1] [owned] the open libtiff handle */
+    TIFF*         tif;             /* [0..1] [owned] the open libtiff handle; NULL once libraw took the file over */
+    LoaderCtx*    raw;             /* [0..1] [owned] the libraw sub-decoder every call goes through once it is open */
+    char*         raw_error;       /* [0..1] [owned] the libtiff message of the page that sent the file to libraw; set when libraw cannot read it either */
     int           frames;          /* directories in the file, 1 for a still */
     bool          streaming;       /* LoaderOptions.stream_frames */
     int           cursor;          /* the page frame0 holds; -1 before the first */
@@ -110,10 +115,65 @@ static void tiff_release(TiffCtx* c)
 {
     app_assert(c != NULL);
     if (c->tif) TIFFClose(c->tif);
+    if (c->raw) dec_raw_close(c->raw);
     source_close(&c->src);
     image_fini(&c->frame0);
     free(c->library_error);
+    free(c->raw_error);
     free(c);
+}
+
+/* libtiff reads the directories of files it cannot rasterise - 12-bit samples,
+   for instance - and libraw does read those. The stream is rewound and handed
+   to libraw; every later call then goes through the sub-decoder.
+   `tiff_error` is the message the failing libtiff call left in the error slot.
+   When libraw fails too, that message is put back, so a failed attempt leaves no
+   trace of libraw. Returns LOAD_OK once the sub-decoder is live. */
+static LoadStatus tiff_take_raw(TiffCtx* c, const char* tiff_error, LoaderInfo* info,
+                                CancelCheckFn cancel, void* cancel_cookie)
+{
+    app_assert(c != NULL);
+    app_assert(tiff_error != NULL);
+    if (c->raw) return LOAD_OK;
+
+    char* tiff_message = heap_strdup(tiff_error);
+    if (!tiff_message) return LOAD_ERROR;
+
+    LoadStatus st = LOAD_ERROR;
+    if (source_seek(&c->src, 0)) {
+        LoaderOptions opts;
+        opts.app          = c->app;
+        opts.stream_frames = c->streaming;
+
+        LoaderInfo raw_info;
+        st = dec_raw_open(&c->src, &opts, cancel, cancel_cookie, &c->raw, &raw_info);
+        memset(&c->src, 0, sizeof(c->src));   /* libraw owns the handle from here on */
+
+        if (st == LOAD_OK) {
+            if (c->tif) { TIFFClose(c->tif); c->tif = NULL; }
+            c->frames = raw_info.frames;
+            c->cursor = -1;
+            if (info) *info = raw_info;
+        } else {
+            c->raw = NULL;
+            free(c->raw_error);
+            c->raw_error = tiff_message;      /* libtiff has no handle left either */
+            tiff_message = NULL;
+            if (st == LOAD_ERROR) util_set_error("%s", c->raw_error);
+        }
+    }
+
+    free(tiff_message);
+    return st;
+}
+
+/* libtiff has no handle left and libraw could not read the file either: every
+   call reports the libtiff message that started the attempt. */
+static LoadStatus tiff_dead_end(TiffCtx* c)
+{
+    app_assert(c != NULL);
+    util_set_error("%s", c->raw_error ? c->raw_error : "the TIFF cannot be read");
+    return LOAD_ERROR;
 }
 
 /* The declared size of directory `page`; false when it holds no geometry. */
@@ -225,18 +285,28 @@ LoadStatus dec_tiff_open(ByteSource* src, const LoaderOptions* opts,
                             tiff_read, tiff_write, tiff_seek, tiff_close, tiff_size,
                             NULL, NULL);
     if (!c->tif) {
-        LoadStatus st = c->cancelled ? LOAD_CANCELLED : LOAD_ERROR;
-        if (st == LOAD_ERROR)
-            util_set_error("libtiff could not read the TIFF header: %s",
-                           tiff_lib_error(c, "the file is not a TIFF"));
+        if (c->cancelled) {
+            tiff_release(c);
+            return LOAD_CANCELLED;
+        }
+        util_set_error("libtiff could not read the TIFF header: %s",
+                       tiff_lib_error(c, "the file is not a TIFF"));
+        if (tiff_take_raw(c, util_last_error(), info, cancel, cancel_cookie) == LOAD_OK) {
+            *ctx = (LoaderCtx*)c;
+            return LOAD_OK;
+        }
         tiff_release(c);
-        return st;
+        return LOAD_ERROR;
     }
 
     int dirs = (int)TIFFNumberOfDirectories(c->tif);
     if (dirs <= 0) {
         util_set_error("libtiff could not read the TIFF directories: %s",
                        tiff_lib_error(c, "the file holds no image directory"));
+        if (tiff_take_raw(c, util_last_error(), info, cancel, cancel_cookie) == LOAD_OK) {
+            *ctx = (LoaderCtx*)c;
+            return LOAD_OK;
+        }
         tiff_release(c);
         return LOAD_ERROR;
     }
@@ -245,12 +315,18 @@ LoadStatus dec_tiff_open(ByteSource* src, const LoaderOptions* opts,
     for (int i = 0; i < dirs; ++i) {
         int w = 0, h = 0;
         if (!tiff_page_size(c, i, &w, &h)) {
-            LoadStatus st = c->cancelled ? LOAD_CANCELLED : LOAD_ERROR;
-            if (st == LOAD_ERROR)
-                util_set_error("libtiff could not read page %d of the TIFF: %s",
-                               i, tiff_lib_error(c, "the directory holds no image size"));
+            if (c->cancelled) {
+                tiff_release(c);
+                return LOAD_CANCELLED;
+            }
+            util_set_error("libtiff could not read page %d of the TIFF: %s",
+                           i, tiff_lib_error(c, "the directory holds no image size"));
+            if (tiff_take_raw(c, util_last_error(), info, cancel, cancel_cookie) == LOAD_OK) {
+                *ctx = (LoaderCtx*)c;
+                return LOAD_OK;
+            }
             tiff_release(c);
-            return st;
+            return LOAD_ERROR;
         }
         if (w > widest)  widest  = w;
         if (h > tallest) tallest = h;
@@ -273,6 +349,29 @@ LoadStatus dec_tiff_open(ByteSource* src, const LoaderOptions* opts,
     return LOAD_OK;
 }
 
+/* The page libtiff could not decode, decoded by a libraw sub-decoder opened in
+   the same call. The error slot keeps the libtiff message whenever libraw fails
+   in this call. */
+static LoadStatus tiff_first_through_raw(TiffCtx* c, Image* out, bool last_call,
+                                         FrameInfo* info,
+                                         CancelCheckFn cancel, void* cancel_cookie)
+{
+    app_assert(c != NULL);
+    app_assert(out != NULL);
+
+    char* tiff_error = heap_strdup(util_last_error());
+    if (!tiff_error) return LOAD_ERROR;
+
+    LoadStatus st = tiff_take_raw(c, tiff_error, NULL, cancel, cancel_cookie);
+    if (st == LOAD_OK) {
+        st = dec_raw_first(c->raw, out, last_call, info, cancel, cancel_cookie);
+        if (st == LOAD_ERROR) util_set_error("%s", tiff_error);
+    }
+
+    free(tiff_error);
+    return st;
+}
+
 LoadStatus dec_tiff_first(LoaderCtx* ctx_, Image* out, bool last_call, FrameInfo* info,
                           CancelCheckFn cancel, void* cancel_cookie)
 {
@@ -282,10 +381,18 @@ LoadStatus dec_tiff_first(LoaderCtx* ctx_, Image* out, bool last_call, FrameInfo
     c->cancel = cancel;
     c->cancel_cookie = cancel_cookie;
     if (cancel && cancel(cancel_cookie)) return LOAD_CANCELLED;
+    if (c->raw) return dec_raw_first(c->raw, out, last_call, info, cancel, cancel_cookie);
+    if (!c->tif) return tiff_dead_end(c);
 
     if (c->cursor != 0 || !image_is_valid(&c->frame0)) {
         LoadStatus st = tiff_page_decode(c, 0, &c->frame0);
-        if (st != LOAD_OK) return st;
+        if (st != LOAD_OK) {
+            /* A single page libtiff cannot rasterise is handed to libraw in the
+               same call; if libraw fails too, the libtiff message stands. */
+            if (st == LOAD_ERROR && c->frames == 1)
+                st = tiff_first_through_raw(c, out, last_call, info, cancel, cancel_cookie);
+            return st;
+        }
         c->cursor = 0;
     }
 
@@ -309,6 +416,9 @@ LoadStatus dec_tiff_next(LoaderCtx* ctx_, Image* inout, FrameInfo* info,
     app_assert(inout != NULL);
     c->cancel = cancel;
     c->cancel_cookie = cancel_cookie;
+
+    if (c->raw) return LOAD_END;   /* libraw hands a single frame */
+    if (!c->tif) return tiff_dead_end(c);
 
     int index = c->cursor + 1;
     if (index >= c->frames) return LOAD_END;
@@ -334,11 +444,16 @@ LoadStatus dec_tiff_seek(LoaderCtx* ctx_, int frame_index, Image* out, FrameInfo
     c->cancel_cookie = cancel_cookie;
     if (cancel && cancel(cancel_cookie)) return LOAD_CANCELLED;
 
+    if (c->raw) return dec_raw_first(c->raw, out, true, info, cancel, cancel_cookie);
+    if (!c->tif) return tiff_dead_end(c);
+
     if (frame_index < 0 || frame_index >= c->frames) {
         util_set_error("TIFF page %d is out of range: the file has %d",
                        frame_index, c->frames);
         return LOAD_ERROR;
     }
+
+    if (c->raw) return dec_raw_first(c->raw, out, true, info, cancel, cancel_cookie);
 
     LoadStatus st = tiff_page_decode(c, frame_index, out);
     if (st != LOAD_OK) return st;
