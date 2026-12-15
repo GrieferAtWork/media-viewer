@@ -174,6 +174,7 @@ All files are formatted UTF-8/no-BOM/LF (auto-fixed by a pre-commit hook).
 - Don't use `app_assert(A && B)`. Use `app_assert(A); app_assert(B);` on separate lines so failures show which sub-expression actually failed.
 - Invariants assumed by a function must be `app_assert()`ed first
 - OS functions that can fail, but whose return value is ignored, must be wrapped with `gle_warnif` (e.g. `gle_warnif(!InvalidateRect(...))`)
+- Don't use PowerShell to edit files. It breaks encodings and turns UTF-8 into mojibake (see `/doc/tools.md`)
 
 ### Error fixing hints
 
