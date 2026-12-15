@@ -148,7 +148,6 @@ __pycache__/
 /src/external/libzstd/src/lib/dll
 /src/external/libzstd/src/lib/install_oses.mk
 /src/external/libzstd/src/lib/libzstd.mk
-/src/external/libzstd/src/lib/legacy
 /src/external/libzstd/src/tests
 /src/external/libzstd/src/Makefile
 /src/external/libzstd/src/Package.swift

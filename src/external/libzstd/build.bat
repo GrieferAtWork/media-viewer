@@ -16,9 +16,7 @@ rem coders and the LZ match finders (fast, double-fast, lazy, LDM, opt),
 rem including the dictionary/CDict/DDict hooks those contexts use internally.
 rem
 rem Left out: the dictionary builder (zdict.c, cover.c, fastcover.c,
-rem divsufsort.c) - no frame here is built from a dictionary; the legacy
-rem decoders zstd_v01.c..zstd_v07.c (ZSTD_LEGACY_SUPPORT is 0, and a TIFF
-rem page only ever carries a current-format frame); the deprecated zbuff
+rem divsufsort.c) - no frame here is built from a dictionary; the deprecated zbuff
 rem API; the multi-threaded compressor and its thread pool (zstdmt_compress.c,
 rem pool.c, threading.c), since ZSTD_MULTITHREAD is not defined and libtiff
 rem feeds one block at a time; debug.c, which only compiles with DEBUGLEVEL
@@ -75,7 +73,8 @@ if errorlevel 1 (
 )
 
 rem ---------------------------------------------------------------------------
-rem Sources: frame compress + decompress, entropy coders, match finders.
+rem Sources: frame compress + decompress, entropy coders, match finders, and
+rem the pre-1.0 frame decoders.
 rem A response file feeds them all to cl in one parallel (/MP) pass.
 rem ---------------------------------------------------------------------------
 set SRCLIST=%OBJ%\sources.txt
@@ -102,12 +101,19 @@ set SRCLIST=%OBJ%\sources.txt
     echo "%SRC%\decompress\zstd_ddict.c"
     echo "%SRC%\decompress\zstd_decompress.c"
     echo "%SRC%\decompress\zstd_decompress_block.c"
+    echo "%SRC%\legacy\zstd_v01.c"
+    echo "%SRC%\legacy\zstd_v02.c"
+    echo "%SRC%\legacy\zstd_v03.c"
+    echo "%SRC%\legacy\zstd_v04.c"
+    echo "%SRC%\legacy\zstd_v05.c"
+    echo "%SRC%\legacy\zstd_v06.c"
+    echo "%SRC%\legacy\zstd_v07.c"
 ) > "%SRCLIST%"
 
-rem Keep only the units whose .obj is missing or older than its source or the
-rem newest header anywhere in the library.
+rem Keep only the units whose .obj is missing or older than its source, the
+rem newest header anywhere in the library, or this build.bat (its flags change).
 set STALELIST=%OBJ%\stale_sources.txt
-powershell -NoProfile -Command "$obj='%OBJ%'; $hdr=Get-ChildItem -Path '%SRC%' -Recurse -Filter '*.h' | Sort-Object LastWriteTime -Descending | Select-Object -First 1; foreach ($line in Get-Content '%SRCLIST%') { $src=$line.Trim([char]34); if (-not $src) { continue }; $o=Join-Path $obj ((Get-Item $src).BaseName + '.obj'); $ot=$null; if (Test-Path -LiteralPath $o) { $ot=(Get-Item -LiteralPath $o).LastWriteTime }; $newest=(Get-Item $src).LastWriteTime; if ($hdr -and $hdr.LastWriteTime -gt $newest) { $newest=$hdr.LastWriteTime }; if (-not $ot -or $newest -gt $ot) { Write-Output $src } }" > "%STALELIST%"
+powershell -NoProfile -Command "$obj='%OBJ%'; $hdr=@(Get-ChildItem -Path '%SRC%' -Recurse -Filter '*.h'; Get-Item '%~dp0build.bat') | Sort-Object LastWriteTime -Descending | Select-Object -First 1; foreach ($line in Get-Content '%SRCLIST%') { $src=$line.Trim([char]34); if (-not $src) { continue }; $o=Join-Path $obj ((Get-Item $src).BaseName + '.obj'); $ot=$null; if (Test-Path -LiteralPath $o) { $ot=(Get-Item -LiteralPath $o).LastWriteTime }; $newest=(Get-Item $src).LastWriteTime; if ($hdr -and $hdr.LastWriteTime -gt $newest) { $newest=$hdr.LastWriteTime }; if (-not $ot -or $newest -gt $ot) { Write-Output $src } }" > "%STALELIST%"
 if errorlevel 1 (
     echo [error] staleness scan failed
     exit /b 1
@@ -119,9 +125,10 @@ set STALECOUNT=0
 for /f "usebackq delims=" %%A in ("%STALELIST%") do set /a STALECOUNT+=1
 
 rem XXH_NAMESPACE prefixes the hash functions with ZSTD_, as upstream does, so
-rem they cannot collide with another xxhash in the executable. ZSTD_LEGACY_SUPPORT=0
-rem keeps the pre-1.0 decoders out of the frame reader.
-set CFLAGS=/nologo /W3 /TC /MP /O2 /Zi /c /D_CRT_SECURE_NO_WARNINGS /DWIN32 /DXXH_NAMESPACE=ZSTD_ /DZSTD_LEGACY_SUPPORT=0 /I"%SRC%"
+rem they cannot collide with another xxhash in the executable. ZSTD_LEGACY_SUPPORT=1
+rem means "support legacy frames from v0.1 upwards", so libtiff's Zstd unit can
+rem decode pre-1.0 frames.
+set CFLAGS=/nologo /W3 /TC /MP /O2 /Zi /c /D_CRT_SECURE_NO_WARNINGS /DWIN32 /DXXH_NAMESPACE=ZSTD_ /DZSTD_LEGACY_SUPPORT=1 /I"%SRC%"
 
 if %STALECOUNT% equ 0 (
     echo [skip] all %SRCCOUNT% libzstd translation units up to date

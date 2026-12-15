@@ -463,7 +463,8 @@ cancelled read returns 0 bytes, so libtiff fails and the call reports
   Zip, PixarLog, WebP, JBIG, LZMA, Zstd and LERC (libtiff's WebP unit decodes
   through libwebp; its encoder entry points are stubs, since libwebp.lib is
   decode-only, the JBIG unit decodes through libjbig, the LZMA unit through liblzma,
-  the Zstd unit through libzstd and the LERC unit through liblerc, built by
+  the Zstd unit through libzstd (built with `ZSTD_LEGACY_SUPPORT`=1, so pre-1.0 Zstd
+  frames decode too) and the LERC unit through liblerc, built by
   src\external\liblerc\build.bat.)
 - Alpha: libtiff turns unassociated alpha into associated (pre-multiplied) samples
   while reading, so the stored pixels are already premultiplied. The frame is
