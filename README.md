@@ -44,7 +44,7 @@ A general-purpose image/video/text viewer application for Windows.
 
 **Multi-media support**:
 
-- Images: `bmp`, `jpg`, `png` (+animated), `gif` (+animated), `svg` (+infinite zoom), `psd`, `tga`, `ico` (+sub-image selection), `cur`, `ani`, `webp` (+animated), `dng` (+every other "raw" camera format), `tif`, ...
+- Images: `bmp`, `jpg`, `png` (+animated), `gif` (+animated), `svg` (+infinite zoom), `psd`, `tga`, `ico` (+sub-image selection), `cur`, `ani`, `webp` (+animated), `dng` (+every other "raw" camera format), `tiff`, ... (lots more)
 - Video: `mp4`, `mov`, `mkv`, `webm`, `avi`, `flv`, ... (anything *FFmpeg* supports)
 - Text: `.txt`, `.md` (source-only), ...
 
