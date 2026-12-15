@@ -121,6 +121,31 @@ __pycache__/
 
 /src/external/scintilla/include/*.h
 /src/external/scintilla/lib/*.lib
+/src/external/scintilla/src/.editorconfig
+/src/external/scintilla/src/.hg_archival.txt
+/src/external/scintilla/src/.hgeol
+/src/external/scintilla/src/.hgignore
+/src/external/scintilla/src/.hgtags
+/src/external/scintilla/src/bin
+/src/external/scintilla/src/cocoa
+/src/external/scintilla/src/CONTRIBUTING
+/src/external/scintilla/src/cppcheck.suppress
+/src/external/scintilla/src/delbin.bat
+/src/external/scintilla/src/doc
+/src/external/scintilla/src/gtk
+/src/external/scintilla/src/qt
+/src/external/scintilla/src/scripts
+/src/external/scintilla/src/test/gi
+/src/external/scintilla/src/test
+/src/external/scintilla/src/tgzsrc
+/src/external/scintilla/src/win32/DepGen.py
+/src/external/scintilla/src/win32/*.mak
+/src/external/scintilla/src/win32/makefile
+/src/external/scintilla/src/win32/Scintilla.def
+/src/external/scintilla/src/win32/Scintilla.vcxproj
+/src/external/scintilla/src/win32/SciTE.properties
+/src/external/scintilla/src/win32/ScintRes.rc
+/src/external/scintilla/src/zipsrc.bat
 
 /src/external/libwebp/include/*.h
 /src/external/libwebp/lib/*.lib
