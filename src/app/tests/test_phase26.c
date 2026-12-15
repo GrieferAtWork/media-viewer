@@ -302,6 +302,13 @@ static void t26_8_cut_codestream_reports_it(void)
            "jxl_head_only.jxl opened as a JPEG XL image");
     expect(strstr(util_last_error(), "JPEG XL") != NULL,
            "the error for jxl_head_only.jxl is \"%s\"", util_last_error());
+    expect(strstr(util_last_error(), "end of input") != NULL,
+           "the error for jxl_head_only.jxl carries libjxl's reason: \"%s\"",
+           util_last_error());
+    expect(strstr(util_last_error(), "decode.cc:") != NULL,
+           "the reason names the libjxl unit by basename: \"%s\"", util_last_error());
+    expect(strstr(util_last_error(), "\\jxl\\") == NULL,
+           "the reason carries the absolute libjxl path: \"%s\"", util_last_error());
     expect(ctx == NULL, "a rejected codestream left a context behind");
 
     /* The header is readable, the pixels are not: the frame is reported. */
@@ -314,6 +321,9 @@ static void t26_8_cut_codestream_reports_it(void)
            "jxl_cut.jxl delivered a frame");
     expect(strstr(util_last_error(), "JPEG XL") != NULL,
            "the error for jxl_cut.jxl is \"%s\"", util_last_error());
+    expect(strstr(util_last_error(), "end of input") != NULL,
+           "the error for jxl_cut.jxl carries libjxl's reason: \"%s\"",
+           util_last_error());
     expect(!image_is_valid(&out), "a cut codestream delivered pixels");
     image_fini(&out);
     l->close(ctx);
@@ -338,6 +348,9 @@ static void t26_9_not_a_codestream_says_so(void)
            "not_jxl.jxl opened as a JPEG XL image");
     expect(strstr(util_last_error(), "JPEG XL") != NULL,
            "the error for not_jxl.jxl is \"%s\"", util_last_error());
+    expect(strstr(util_last_error(), "signature") != NULL,
+           "the error for not_jxl.jxl carries libjxl's reason: \"%s\"",
+           util_last_error());
     expect(ctx == NULL, "a rejected codestream left a context behind");
     mediatype_probe_fini(&p);
 }

@@ -38,21 +38,22 @@ inline void android_vprintf(const char* format, va_list args) {
 }
 #endif
 
-// Print a debug message on standard error or android logs. You should use the
-// JXL_DEBUG macro instead of calling Debug directly. This function returns
-// false, so it can be used as a return value in JXL_FAILURE.
+// Report a message to the application that links the library instead of writing
+// it to standard error or android logs. You should use the JXL_DEBUG macro
+// instead of calling Debug directly. This function returns false, so it can be
+// used as a return value in JXL_FAILURE.
 JXL_FORMAT(1, 2)
-inline JXL_NOINLINE bool Debug(const char* format, ...) {
-  va_list args;
-  va_start(args, format);
-#ifdef USE_ANDROID_LOGGER
-  android_vprintf(format, args);
-#else
-  vfprintf(stderr, format, args);
-#endif
-  va_end(args);
-  return false;
-}
+JXL_NOINLINE bool Debug(const char* format, ...);
+
+// The message last reported on the calling thread, the "<file>:<line>: " prefix
+// and the trailing newline removed; an empty string when nothing was reported.
+extern "C" const char* JxlLastDebugMessage();
+
+// Empties the message slot of the calling thread.
+extern "C" void JxlClearDebugMessage();
+
+// Same as Debug, taking the arguments already gathered in a va_list.
+JXL_NOINLINE void DebugMessage(const char* format, va_list args);
 
 // Print a debug message on standard error if "enabled" is true. "enabled" is
 // normally a macro that evaluates to 0 or 1 at compile time, so the Debug
@@ -271,7 +272,7 @@ inline JXL_FORMAT(2, 3) Status
 #ifdef USE_ANDROID_LOGGER
     android_vprintf(format, args);
 #else
-    vfprintf(stderr, format, args);
+    DebugMessage(format, args);
 #endif
     va_end(args);
   }

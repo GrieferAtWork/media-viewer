@@ -621,10 +621,14 @@ tail of the block for the next turn.
   over nothing.
 - Cancellation is checked before every decoder turn and before every frame of a
   `seek` walk: `LOAD_CANCELLED` with no error text.
-- Failures: `libjxl could not read the JPEG XL codestream`,
+- Failures: `libjxl could not read the JPEG XL codestream: <libjxl message>`,
   `libjxl could not read the JPEG XL basic info`,
   `libjxl read the JPEG XL image as WxH`, `the JPEG XL codestream is truncated`,
   `libjxl produced no JPEG XL frame`, `libjxl ran out of frames before frame N`.
+  Every libjxl call that can fail is preceded by `JxlClearDebugMessage()`; the
+  message libjxl kept in its per-thread message slot (`JxlLastDebugMessage()`) is
+  appended to the text when there is one. Its `<file>:<line>: ` prefix is kept,
+  reduced to the basename of the libjxl unit.
 
 ## Embedded previews
 

@@ -7,6 +7,12 @@
 /* libjxl.lib is linked statically, so JXL_EXPORT is a plain declaration. */
 #include "../../external/libjxl/include/jxl/decode.h"
 
+/* The vendored libjxl keeps the message of every error it reports in a
+   per-thread slot instead of writing it to standard error
+   (src\external\libjxl\src\lib\jxl\base\status.h). */
+extern const char* JxlLastDebugMessage(void);
+extern void JxlClearDebugMessage(void);
+
 #include "../util.h"
 #include "../image.h"
 #include "../stream.h"
@@ -65,6 +71,44 @@ typedef struct JxlCtx {
     void*        cancel_cookie;   /* [0..1] handed to it */
 } JxlCtx;
 
+/* The reason libjxl gave for the call that just failed, or NULL when it gave
+   none. The slot is emptied before every call that can fail.
+   A message reads "<file>:<line>: <text>". When the part ahead of the first
+   space carries a path, the pointer skips the directories: it starts at the
+   file's basename and keeps everything after it. */
+static const char* jxl_reason(void)
+{
+    const char* msg = JxlLastDebugMessage();
+    if (!msg || !*msg) return NULL;
+
+    const char* space = strchr(msg, ' ');
+    if (!space) return msg;
+
+    const char* sep = NULL;
+    for (const char* p = msg; p < space; ++p) {
+        if (*p == '\\' || *p == '/') { sep = p; break; }
+    }
+    if (!sep) return msg;
+
+    const char* start = (msg[1] == ':') ? msg + 2 : msg;   /* past the drive letter */
+    const char* end   = strchr(start, ':');
+    if (!end || end > space) return msg;
+
+    const char* name = start;
+    for (const char* p = start; p < end; ++p) {
+        if (*p == '\\' || *p == '/') name = p + 1;
+    }
+    return name;
+}
+
+/* util_set_error for a libjxl failure: `what` plus libjxl's own message. */
+static void jxl_report(const char* what)
+{
+    const char* why = jxl_reason();
+    if (why) util_set_error("%s: %s", what, why);
+    else     util_set_error("%s", what);
+}
+
 static void jxl_release(JxlCtx* c)
 {
     app_assert(c != NULL);
@@ -83,6 +127,7 @@ static int jxl_restart(JxlCtx* c)
 
     if (c->cancel && c->cancel(c->cancel_cookie)) return -1;
 
+    JxlClearDebugMessage();
     if (c->dec) { JxlDecoderDestroy(c->dec); c->dec = NULL; }
 
     if (!source_seek(&c->src, 0)) {
@@ -92,13 +137,13 @@ static int jxl_restart(JxlCtx* c)
 
     c->dec = JxlDecoderCreate(NULL);
     if (!c->dec) {
-        util_set_error("libjxl could not create a decoder");
+        jxl_report("libjxl could not create a decoder");
         return 0;
     }
     if (JxlDecoderSubscribeEvents(c->dec, JXL_DEC_BASIC_INFO | JXL_DEC_FRAME |
                                         JXL_DEC_FULL_IMAGE | JXL_DEC_PREVIEW_IMAGE) !=
         JXL_DEC_SUCCESS) {
-        util_set_error("libjxl does not support the decoder events");
+        jxl_report("libjxl does not support the decoder events");
         return 0;
     }
 
@@ -152,6 +197,7 @@ static JxlStep jxl_step(JxlCtx* c, Image* into)
             c->input_closed = true;
         }
 
+        JxlClearDebugMessage();
         JxlDecoderStatus st = JxlDecoderProcessInput(c->dec);
 
         if (st == JXL_DEC_NEED_MORE_INPUT) {
@@ -176,14 +222,14 @@ static JxlStep jxl_step(JxlCtx* c, Image* into)
         }
 
         if (st == JXL_DEC_ERROR) {
-            util_set_error("libjxl could not read the JPEG XL codestream");
+            jxl_report("libjxl could not read the JPEG XL codestream");
             return JXL_STEP_ERROR;
         }
 
         if (st == JXL_DEC_BASIC_INFO) {
             JxlBasicInfo basic;
             if (JxlDecoderGetBasicInfo(c->dec, &basic) != JXL_DEC_SUCCESS) {
-                util_set_error("libjxl could not read the JPEG XL basic info");
+                jxl_report("libjxl could not read the JPEG XL basic info");
                 return JXL_STEP_ERROR;
             }
             if (basic.xsize == 0 || basic.ysize == 0 ||
@@ -218,8 +264,9 @@ static JxlStep jxl_step(JxlCtx* c, Image* into)
             fmt.align        = 0;
 
             size_t size = 0;
+            JxlClearDebugMessage();
             if (JxlDecoderPreviewOutBufferSize(c->dec, &fmt, &size) != JXL_DEC_SUCCESS) {
-                util_set_error("libjxl could not tell the size of the JPEG XL preview");
+                jxl_report("libjxl could not tell the size of the JPEG XL preview");
                 return JXL_STEP_ERROR;
             }
             unsigned char* rgba = (unsigned char*)heap_alloc(size);
@@ -228,8 +275,9 @@ static JxlStep jxl_step(JxlCtx* c, Image* into)
                                c->preview_w, c->preview_h);
                 return JXL_STEP_ERROR;
             }
+            JxlClearDebugMessage();
             if (JxlDecoderSetPreviewOutBuffer(c->dec, &fmt, rgba, size) != JXL_DEC_SUCCESS) {
-                util_set_error("libjxl could not take the JPEG XL preview buffer");
+                jxl_report("libjxl could not take the JPEG XL preview buffer");
                 free(rgba);
                 return JXL_STEP_ERROR;
             }
@@ -265,8 +313,9 @@ static JxlStep jxl_step(JxlCtx* c, Image* into)
             fmt.align        = 0;
 
             size_t size = 0;
+            JxlClearDebugMessage();
             if (JxlDecoderImageOutBufferSize(c->dec, &fmt, &size) != JXL_DEC_SUCCESS) {
-                util_set_error("libjxl could not tell the size of the JPEG XL frame");
+                jxl_report("libjxl could not tell the size of the JPEG XL frame");
                 return JXL_STEP_ERROR;
             }
             unsigned char* rgba = (unsigned char*)heap_alloc(size);
@@ -274,8 +323,9 @@ static JxlStep jxl_step(JxlCtx* c, Image* into)
                 util_set_error("out of memory for a JPEG XL frame %dx%d", c->w, c->h);
                 return JXL_STEP_ERROR;
             }
+            JxlClearDebugMessage();
             if (JxlDecoderSetImageOutBuffer(c->dec, &fmt, rgba, size) != JXL_DEC_SUCCESS) {
-                util_set_error("libjxl could not take the JPEG XL frame buffer");
+                jxl_report("libjxl could not take the JPEG XL frame buffer");
                 free(rgba);
                 return JXL_STEP_ERROR;
             }
@@ -309,7 +359,7 @@ static JxlStep jxl_step(JxlCtx* c, Image* into)
             return JXL_STEP_END;
         }
 
-        util_set_error("libjxl reported an unexpected decoder state");
+        jxl_report("libjxl reported an unexpected decoder state");
         return JXL_STEP_ERROR;
     }
 }
@@ -440,7 +490,7 @@ LoadStatus dec_jxl_first(LoaderCtx* ctx_, Image* out, bool last_call, FrameInfo*
     JxlStep st = jxl_fetch_frame(c, &c->frame0);
     if (st == JXL_STEP_CANCELLED) return LOAD_CANCELLED;
     if (st != JXL_STEP_FRAME) {
-        util_set_error("libjxl produced no JPEG XL frame");
+        jxl_report("libjxl produced no JPEG XL frame");
         return LOAD_ERROR;
     }
 

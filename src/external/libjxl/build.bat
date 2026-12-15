@@ -154,6 +154,7 @@ rem A response file feeds them all to cl in one parallel (/MP) pass.
 rem ---------------------------------------------------------------------------
 set SRCLIST=%OBJ%\sources.txt
 (
+    echo "%DEC%\base\debug_message.cc"
     echo "%DEC%\ac_strategy.cc"
     echo "%DEC%\alpha.cc"
     echo "%DEC%\ans_common.cc"
