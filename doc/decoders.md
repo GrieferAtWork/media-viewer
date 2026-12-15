@@ -6,7 +6,7 @@ pixels came from.
 ## The byte source (`src/app/stream.c`)
 
 A media file is opened exactly once: the type probe opens it, and `source_open`
-moves that handle ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â and the probe's head buffer ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â into a `ByteSource` (both probe
+moves that handle — and the probe's head buffer — into a `ByteSource` (both probe
 fields become NULL) and rewinds it to byte 0 for disk files. The head bytes the
 probe read (64, or up to 2048 when the raw rule pre-read them) sit in front of
 the stream, so a handle that cannot be re-wound (pipe, character device) still
@@ -34,7 +34,7 @@ typedef struct Image {
 `image_set()` adopts a decoder's heap buffer (exactly `w*h*4 bytes`; formats with
 fewer channels are expanded first). Ownership moves to the `Image`; on failure the
 buffer is freed and the image stays empty. Pixels are BGRA (the GDI DIB order) and
-`image_has_alpha()` ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â some pixel with alpha < 255 ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â lets an opaque run skip the
+`image_has_alpha()` — some pixel with alpha < 255 — lets an opaque run skip the
 media-background blend; a state of `ALPHA_UNKNOWN` is scanned once, on the first
 read, and cached in the image. `set`/`alloc`/`reuse` take the state as an argument,
 so a decoder that knows the answer passes it on; `image_set_alpha()` records it for
@@ -46,14 +46,14 @@ moves pixels from one image to another and leaves the source empty.
 `test_image_px()` reads one pixel, `image_is_valid()` means a non-empty buffer,
 `image_byte_count()` is `w*h*4`.
 
-No maximum size ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â everything is sized from the decoded dimensions. The struct holds
+No maximum size — everything is sized from the decoded dimensions. The struct holds
 pixels only: no channel count, no error string; the reason a decode failed belongs
 to the media item. `image_init(im, app)` records the app the image belongs to;
 `test_image_live_buffers()`/`test_image_live_bytes()` count the BGRA buffers that
 app's images currently hold (every `image_alloc`/`image_set` increments, every
 `image_clear`/`image_fini` decrements).
 
-## `dec_stb.c` ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â bmp, tga, psd, ppm, pgm
+## `dec_stb.c` — bmp, tga, psd, ppm, pgm
 
 One `open`/`load`/`first`/`close` set serves all five handlers; stb picks the
 format from the bytes, not the name.
@@ -61,7 +61,7 @@ format from the bytes, not the name.
 - `open` adopts the probe's `ByteSource` (no path, no second `fopen`), reads only
   the header via `stbi_info2_from_callbacks`, and reports `width`, `height`,
   `frames = 1`, `loops = 1`, `can_seek`. For a PSD it also records where the
-  flattened preview plane begins (0 when there is none ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â not an error).
+  flattened preview plane begins (0 when there is none — not an error).
 - `load` decodes frame 0: a re-windable handle is positioned with `stb_goto`, a
   non-windable one is already at byte 0 and read straight through. Decoding runs
   through `stbi_load_from_callbacks` on the same handle, so peak memory is the
@@ -79,7 +79,7 @@ format from the bytes, not the name.
 - `close` frees frame 0 (already empty if transferred), closes the handle and frees
   the context; it is also the cleanup path when `open` fails.
 
-## `dec_png.c` ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â PNG and APNG (libpng)
+## `dec_png.c` — PNG and APNG (libpng)
 
 libpng is linked into the exe and is the only route to PNG variants. `open` adopts
 the `ByteSource`, reads the header (`png_read_info`), and reports geometry plus
@@ -111,7 +111,7 @@ with no temporary copy.
   background and never delivered: `frames` counts visible frames only.
 - An animated file composites onto a full-size canvas. `png_paint` walks to the
   frame with `png_read_frame_head`, reads its fcTL rectangle, delay, dispose and
-  blend op, and decodes its rows ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â directly into the canvas when the frame covers
+  blend op, and decodes its rows — directly into the canvas when the frame covers
   it wholly with blend `source`, otherwise into a scratch buffer painted into the
   canvas. A frame owns its rectangle only once its rows are complete.
 - `blend source` writes pixels over the canvas, alpha included. `blend over`
@@ -148,10 +148,10 @@ image as WxH`.
 
 The read function is the unit of work: each chunk and each 32-row block consults the
 cancel predicate. A cancelled read raises `the PNG load was cancelled`, which is
-swallowed ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â the context records the cancellation and no error text reaches the
+swallowed — the context records the cancellation and no error text reaches the
 caller. A short read is reported as libpng's `Read Error`.
 
-## `dec_webp.c` ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â WebP (libwebp)
+## `dec_webp.c` — WebP (libwebp)
 
 libwebp is linked into the exe and is the only route to `webp`. `build.bat` links
 `src\external\libwebp\lib\libwebp.lib`, building it with
@@ -184,7 +184,7 @@ file.
   WebP image as WxH with N frames`, `the WebP file is empty`, `the WebP file is too
   large to hold in memory`.
 
-## `dec_jpeg.c` ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â JPEG (libjpeg)
+## `dec_jpeg.c` — JPEG (libjpeg)
 
 libjpeg (libjpeg-turbo static build) is the only route to `jpg`. Its error manager
 has no jump buffer of its own, so the context embeds a `jpeg_error_mgr` as the first
@@ -201,7 +201,7 @@ destroys the decompressor, frees scratch rows and empties frame 0.
   handle, so a decode never holds the whole file; the skip callback moves the file
   position when a marker exceeds the window.
 - `jpeg_start_decompress` keeps the library's output color space: 1 channel for
-  grayscale, 3 for RGB/YCbCr, 4 for CMYK. `widen_row` makes four bytes per pixel ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â
+  grayscale, 3 for RGB/YCbCr, 4 for CMYK. `widen_row` makes four bytes per pixel —
   grayscale repeats its sample, CMYK multiplies each primary by the key sample
   (Adobe CMYK stores ink inverted: 0 is full ink). Rows arrive in blocks of 32 and
   are written straight into frame 0.
@@ -218,7 +218,7 @@ destroys the decompressor, frees scratch rows and empties frame 0.
   retry starts from the top of the file rather than tripping the library's state
   check.
 
-## `dec_gif.c` ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â GIF
+## `dec_gif.c` — GIF
 
 Frames are decoded from the adopted handle on demand onto a `width x height`
 canvas, so an animated file never holds more than the canvas plus the frame being
@@ -228,7 +228,7 @@ delivered.
   colour table when the packed flag says one exists (`2 << (packed & 7)` entries).
   A re-windable handle gets a header-only walk of the block chain, recording one
   entry per image descriptor: offset, x/y/w/h, delay, dispose, transparent index,
-  local palette size, interlace flag ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â `frames` is the descriptor count, `can_seek`
+  local palette size, interlace flag — `frames` is the descriptor count, `can_seek`
   is true. A non-windable handle stops at the first descriptor: `frames` is 0,
   `can_seek` false, and that descriptor's data is held in the context. A Graphic
   Control Extension applies to the descriptor that follows it; `NETSCAPE2.0` sets
@@ -247,7 +247,7 @@ delivered.
 - LZW runs at `min code size + 1` bits with a 4096-entry dictionary, reading
   sub-blocks until the terminator. Clear code resets the dictionary;
   end-of-information ends the frame; a code equal to the next free entry expands to
-  the previous chain plus its own first byte. Code 0 is an ordinary palette index ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â
+  the previous chain plus its own first byte. Code 0 is an ordinary palette index —
   the stream ends at the sub-block terminator, not at a code. Pixels use the frame's
   own palette if it has one, else the global; an index beyond the table clamps to the
   last entry. Interlaced frames walk rows in pass order 0,4,2,6,1,3,5,7. A
@@ -264,7 +264,7 @@ delivered.
   descriptor`, `the frame data ends after P of Q pixels (LZW code size N)`, `the
   media stream is closed`.
 
-## `dec_ico.c` ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â icons and cursors
+## `dec_ico.c` — icons and cursors
 
 An icon or cursor is a directory of images: 6-byte header (`00 00`, type, count),
 16 bytes per record (width, height, colour count, planes, byte length, file
@@ -309,7 +309,7 @@ LoadStatus ico_decode_record(const IcoEntry* e, const unsigned char* blob,
 - `first` re-decodes record 0 unless already held, then hands it over with
   `loader_hand_over_frame`. Cancellation is checked before each 4096-byte read.
 
-## `dec_ani.c` ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â animated cursors
+## `dec_ani.c` — animated cursors
 
 An `.ani` is a RIFF container: `RIFF`, size, `ACON`, then fourcc+size chunks.
 `open` walks the chunks and keeps only what playback needs.
@@ -336,11 +336,11 @@ An `.ani` is a RIFF container: `RIFF`, size, `ACON`, then fourcc+size chunks.
   (`step %d is out of range: the animation has %d steps`); `next` past it is
   `LOAD_END`. Cancellation is checked before each 4096-byte read.
 
-## `dec_svg.c` ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â SVG (nanosvg)
+## `dec_svg.c` — SVG (nanosvg)
 
 `open` reads the file in 4096-byte chunks (cancel predicate before each; a file
-that won't fit in memory is an error), releases the handle ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â the parse consumes the
-whole file ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â and hands the text to `nsvgParse`. The shape tree is the only thing the
+that won't fit in memory is an error), releases the handle — the parse consumes the
+whole file — and hands the text to `nsvgParse`. The shape tree is the only thing the
 context keeps; an svg never has a bitmap. `width`/`height` are the `<svg>` element's
 size, or the viewBox's when it carries neither; `frames = 1`, `loops = 1`,
 `can_seek` from the handle. Parse failures come from `nsvgParseError()`: an XML
@@ -353,14 +353,14 @@ hold in memory`.
 region it shows, raster pixel `(x, y)` carries vector point `(sub_x + x/zoom,
 sub_y + y/zoom)`, so the region is translated to the rasterizer's origin first.
 nanosvg's fixed point counts 1024ths of a device pixel in an `int`, so the scale is
-bounded by `SVG_RASTERIZER_RANGE (1<<20) / extent` ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â the same bound the view model
+bounded by `SVG_RASTERIZER_RANGE (1<<20) / extent` — the same bound the view model
 caps a vector's zoom at, keeping raster and media rect in step. The destination
 `Image` is refilled with `image_reuse`, rasterized as RGBA (the rasterizer clears the
 buffer itself) and swapped to BGRA, so a paint at the same size keeps the buffer it
 had. The rasterizer is created and destroyed per call, so nothing resident grows with
 the zoom.
 
-## `dec_txt.c` ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â text
+## `dec_txt.c` — text
 
 The text handler has no context: its entry point is `text`, not
 `open`/`first`/`close`. `dec_txt_read(src, out, cancel, cookie)` reads the stream in
@@ -376,10 +376,10 @@ and their count. NUL bytes are part of the text, so the count bounds it.
 
 `test_textview_text(tv)` reads the pane's document back as a `TextDoc`.
 
-## `dec_raw.c` ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â camera raw (LibRaw)
+## `dec_raw.c` — camera raw (LibRaw)
 
-Any file LibRaw identifies (`FMT_RAW`) goes through `libraw_init` ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢
-`libraw_open_buffer` ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ `libraw_unpack` ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ `libraw_dcraw_process` ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢
+Any file LibRaw identifies (`FMT_RAW`) goes through `libraw_init` →
+`libraw_open_buffer` → `libraw_unpack` → `libraw_dcraw_process` →
 `libraw_dcraw_make_mem_image`, the C API of the statically linked
 `src\external\libraw\lib\libraw.lib` (`LIBRAW_NODLL` is defined before
 `libraw.h` so the symbols are not `dllimport`-decorated).
@@ -388,7 +388,7 @@ Any file LibRaw identifies (`FMT_RAW`) goes through `libraw_init` ÃƒÆ’Ã‚
 |---|---|
 | open | the stream is read whole into memory in 4096-byte blocks (LibRaw seeks inside it); `libraw_open_buffer` identifies the format, `libraw_get_iwidth`/`get_iheight` give the geometry, `frames`/`loops` are 1 and `can_seek` is false |
 | load | `libraw_unpack_thumb` + `libraw_dcraw_make_mem_thumb`; a `LIBRAW_IMAGE_BITMAP` preview of 8 bits and 1 or 3 channels is converted and handed to the sink. No preview, or a JPEG one, is not an error |
-| first | `libraw_unpack` once per context, `libraw_dcraw_process`, `libraw_dcraw_make_mem_image`, RGB ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ BGRA with alpha 255, then `loader_hand_over_frame` |
+| first | `libraw_unpack` once per context, `libraw_dcraw_process`, `libraw_dcraw_make_mem_image`, RGB → BGRA with alpha 255, then `loader_hand_over_frame` |
 | close | `libraw_close`, the source handle, the buffered bytes |
 
 Cancellation is wired to LibRaw's progress handler (`libraw_set_progress_handler`):
@@ -398,7 +398,7 @@ Every call that can be cut short - `open_buffer`, `unpack`, `unpack_thumb`,
 maps `LIBRAW_CANCELLED_BY_CALLBACK` to `LOAD_CANCELLED`. Failures report
 `libraw_strerror(code)` plus the code.
 
-## `dec_pcx.c` ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â PCX and DCX
+## `dec_pcx.c` — PCX and DCX
 
 The file is read whole into memory in `PCX_READ_BLOCK` (4096) byte chunks, so every
 page is reachable by offset: `can_seek` is true, `width`/`height` are the largest page
@@ -440,7 +440,7 @@ The extension never decides how many pages there are.
 - Frame 0 is kept in the context and handed over with `loader_hand_over_frame`;
   `close` frees the pages, the buffered file and the handle.
 
-## `dec_tiff.c` ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â TIFF and BigTIFF (libtiff)
+## `dec_tiff.c` — TIFF and BigTIFF (libtiff)
 
 libtiff (`src/external/libtiff`, statically linked) does the parsing; the decoder
 only feeds it the probe's handle and converts the raster it returns.
@@ -478,7 +478,7 @@ cancelled read returns 0 bytes, so libtiff fails and the call reports
 - Frame 0 is kept in the context and handed over with `loader_hand_over_frame`;
   `close` closes the TIFF handle, the source and the frame.
 
-## `dec_jbig.c` ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â JBIG (libjbig)
+## `dec_jbig.c` — JBIG (libjbig)
 
 libjbig (JBIG-KIT 1.6, `src\external\libjbig`, statically linked by
 `src\external\libjbig\build.bat`) does the whole decode; the decoder only feeds it
@@ -508,7 +508,7 @@ file that includes it, keeping the prototypes plain.
 - Frame 0 is kept in the context and handed over with `loader_hand_over_frame`;
   `close` frees the decoder state, the handle, the frame and the context.
 
-## `dec_lerc.c` â€” Lerc (liblerc)
+## `dec_lerc.c` — Lerc (liblerc)
 
 liblerc (Lerc 4.3.1, `src\external\liblerc`, statically linked by
 `src\external\liblerc\build.bat`) does the whole decode; `LERC_STATIC` is defined
@@ -551,7 +551,7 @@ NULL when the caller has no use for one.
 
 | format | preview source |
 |---|---|
-| JPEG | the APP1 `Exif` marker, saved with `jpeg_save_markers(JPEG_APP0 + 1, 65535)` before the header; the TIFF inside is walked (little/big-endian, magic 42) through IFD0, its `ExifIFD` (tag `0x8769`) and next-IFD pointers, looking for a sub-IFD with `Compression` 6 and `StripOffsets`/`StripByteCounts` ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â that strip is a complete JPEG, decoded from memory |
+| JPEG | the APP1 `Exif` marker, saved with `jpeg_save_markers(JPEG_APP0 + 1, 65535)` before the header; the TIFF inside is walked (little/big-endian, magic 42) through IFD0, its `ExifIFD` (tag `0x8769`) and next-IFD pointers, looking for a sub-IFD with `Compression` 6 and `StripOffsets`/`StripByteCounts` — that strip is a complete JPEG, decoded from memory |
 | PSD | Photoshop's flattened preview plane, located at `open` (`preview_at`, `preview_planes`); channel blocks read as raw bytes and assembled into BGRA, alpha only when a fourth plane exists |
 | DNG | the IFD1 preview, decoded by LibRaw as an 8-bit bitmap |
 | other | none |
@@ -571,8 +571,8 @@ abandoned load leaves the previous item's text untouched.
 ## Tests
 
 Per-decoder tests: T4.x (still formats, alpha, 16-bit rounding, errors, lifecycle,
-cancellation, frame-0 ownership), T5.1/T5.9/T5.10 (previews), T8.20ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œT8.38 (GIF),
-T8.40ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œT8.58 (APNG), T19.1ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œT19.13 (WebP), T8.60ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œT8.78 (icons), T9.1ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œT9.5 (SVG),
-T17.1ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œT17.25 (cursors and animated cursors), T20.1ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œT20.9 (camera raw), T21.1ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œT21.17
-(PCX and DCX), T22.1ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“T22.18 (TIFF), T23.1ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“T23.13 (JBIG), T24.1-T24.16 (Lerc). Fixture shapes:
+cancellation, frame-0 ownership), T5.1/T5.9/T5.10 (previews), T8.20–T8.38 (GIF),
+T8.40–T8.58 (APNG), T19.1–T19.13 (WebP), T8.60–T8.78 (icons), T9.1–T9.5 (SVG),
+T17.1–T17.25 (cursors and animated cursors), T20.1–T20.9 (camera raw), T21.1–T21.17
+(PCX and DCX), T22.1–T22.18 (TIFF), T23.1–T23.13 (JBIG), T24.1-T24.16 (Lerc). Fixture shapes:
 `doc/media-fixtures.md`; full catalogue: `doc/selftest.md`.

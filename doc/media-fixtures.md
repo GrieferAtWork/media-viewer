@@ -36,7 +36,7 @@ fixture_expected_pixel(seed, x, y, &r, &g, &b, &a)
 
 Values below 16 are pushed up, so no fixture is near-black.
 `fixture_alpha_at(seed,x,y) = (x*5 + y*3 + seed*11) & 0xFF` and
-`fixture_png16_sample(seed,x,y,ch) = ((v & 0xFF) % 127 << 8) | 0xFF` Ã¢â‚¬â€ the low byte is
+`fixture_png16_sample(seed,x,y,ch) = ((v & 0xFF) % 127 << 8) | 0xFF` — the low byte is
 0xFF, so rounding and truncating always differ (T4.9).
 
 ## Files
@@ -67,9 +67,9 @@ Values below 16 are pushed up, so no fixture is near-black.
 | `truncated.jpg` | `blocks32.jpg` cut 20 bytes past its start-of-scan marker | raw copy | T4.11 |
 | `header_only.jpg` | first 60 bytes of `blocks32.jpg`: no start-of-frame marker | raw copy | T4.11 |
 | `square.svg`, `notes.txt` | 12x9 svg / mixed line endings | text | T3.x |
-| `text_lf.txt`, `text_crlf.txt`, `text_cr.txt`, `text_utf8bom.txt`, `text_utf16le.txt`, `text_utf16be.txt`, `text_utf32le.txt`, `text_utf32be.txt`, `text_cp1252.txt`, `empty_text.txt` | `one\ntwo\nthree\n` in each encoding the pane reads; the CP1252 one carries ÃƒÂ©, curly quotes, the euro sign and a right single quote; the last is 0 bytes | `fixture_write_txt`, `fixture_write_txt_utf16`, `fixture_write_txt_utf32`, `fixture_write_txt_cp1252`, raw bytes | T11.3, T11.4, T11.7, T11.9 |
+| `text_lf.txt`, `text_crlf.txt`, `text_cr.txt`, `text_utf8bom.txt`, `text_utf16le.txt`, `text_utf16be.txt`, `text_utf32le.txt`, `text_utf32be.txt`, `text_cp1252.txt`, `empty_text.txt` | `one\ntwo\nthree\n` in each encoding the pane reads; the CP1252 one carries é, curly quotes, the euro sign and a right single quote; the last is 0 bytes | `fixture_write_txt`, `fixture_write_txt_utf16`, `fixture_write_txt_utf32`, `fixture_write_txt_cp1252`, raw bytes | T11.3, T11.4, T11.7, T11.9 |
 | `text_utf8_nul.txt`, `text_utf16le_nul.txt` | `a` NUL `b` LF - the same document in UTF-8 and in BOM-less UTF-16 LE | raw bytes, `fixture_write_txt_utf16` | T11.10 |
-| `mixed_utf8.txt` | `caf` + `C3 A9` + space + `E9 FF` + LF: valid UTF-8 for "ÃƒÂ©" followed by two bytes that are not | raw bytes | T11.23 |
+| `mixed_utf8.txt` | `caf` + `C3 A9` + space + `E9 FF` + LF: valid UTF-8 for "é" followed by two bytes that are not | raw bytes | T11.23 |
 | `pair.png` / `pair.txt`, `PairCaps.PNG` / `paircaps.txt`, `lonely.png` / `other.txt` | 120x90 seed 31, 60x40 seed 32, 24x20 seed 33 with the `.txt` descriptions beside them - the pairs, the case-insensitive pair and the mismatched names | `fixture_write_png`, `fixture_write_txt` | T11.13-T11.18, T11.20-T11.22, T11.24, T11.33, T11.34 |
 | `wrappair.png` / `wrappair.txt`, `scrollpair.png` / `scrollpair.txt` | 48x32 seed 34 with one 690-character line, and 60x40 seed 35 with 200 lines | `fixture_write_png`, `fixture_write_txt` | T11.19, T11.20, T11.21 |
 | `mdpair.png` / `mdpair.md` | 40x30 seed 36 beside a 15-byte `# heading\nbody\n` | `fixture_write_png`, `fixture_write_txt` | T11.29, T11.30 |
@@ -119,7 +119,7 @@ tests compare against, so no assertion carries a hand-copied value.
 
 | name | shape | used by |
 |---|---|---|
-| `icon3.ico` | 16x16 32-bit with a mask (seed 1), 8x8 24-bit with a mask (seed 2), 32x32 16-bit without one (seed 3) | T8.60Ã¢â‚¬â€œT8.64, T8.67, T8.68, T8.72Ã¢â‚¬â€œT8.78 |
+| `icon3.ico` | 16x16 32-bit with a mask (seed 1), 8x8 24-bit with a mask (seed 2), 32x32 16-bit without one (seed 3) | T8.60–T8.64, T8.67, T8.68, T8.72–T8.78 |
 | `icon1.ico` | one 24x24 32-bit entry | T8.60, T8.77 |
 | `iconpng.ico` | two PNG entries, 10x10 (seed 5) and 20x20 (seed 6) | T8.60, T8.65 |
 | `icon256.ico` | one record sized 0x0, 8-bit with a mask (seed 7) | T8.60, T8.66 |
@@ -214,7 +214,7 @@ quantization tables and no chroma subsampling, so the DCT round trip leaves at m
 one unit per channel (two for CMYK, whose ink samples are multiplied by the key).
 T4.2 checks that tolerance and that every decoded block is uniform. Gray fixtures
 store `fixture_gray_at(seed,x,y)`, the luminance `(r*299 + g*587 + b*114)/1000` of the
-seeded pixel. `seed256.jpg` has no pixel assertions Ã¢â‚¬â€ its size is what makes a decode
+seeded pixel. `seed256.jpg` has no pixel assertions — its size is what makes a decode
 long enough for the cancel predicate to stop it mid-file.
 
 `fixture_decode_rgba(path, &w, &h)` decodes any fixture back to RGBA through stb
