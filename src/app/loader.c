@@ -18,6 +18,7 @@
 #include "decoder/dec_tiff.h"
 #include "decoder/dec_jbig.h"
 #include "decoder/dec_lerc.h"
+#include "decoder/dec_j2k.h"
 #include "decoder/dec_svg.h"
 #include "decoder/dec_txt.h"
 
@@ -86,7 +87,10 @@ static const Loader g_loaders[] = {
       dec_jbig_open, NULL, dec_jbig_first, NULL, NULL, NULL, NULL, dec_jbig_close },
 
     { "liblerc",    KIND_IMAGE, { FMT_LERC, FMT_UNKNOWN },
-      dec_lerc_open, NULL, dec_lerc_first, NULL, NULL, NULL, NULL, dec_lerc_close }
+      dec_lerc_open, NULL, dec_lerc_first, NULL, NULL, NULL, NULL, dec_lerc_close },
+
+    { "libopenjpeg", KIND_IMAGE, { FMT_JP2, FMT_UNKNOWN },
+      dec_j2k_open, NULL, dec_j2k_first, NULL, NULL, NULL, NULL, dec_j2k_close }
 };
 
 static const int g_loader_count = (int)countof(g_loaders);

@@ -14,6 +14,7 @@
 #include "fixtures_tiff.h"
 #include "fixtures_lerc.h"
 #include "fixtures_jbig.h"
+#include "fixtures_j2k.h"
 #include "test_core.h"
 
 #include <stdio.h>
@@ -1056,4 +1057,8 @@ void fixtures_prepare(void)
 
     /* Lerc fixtures for the liblerc decoder (fixtures_lerc.c). */
     fixtures_prepare_lerc();
+
+    /* JPEG 2000 fixtures for the libopenjpeg decoder (fixtures_j2k.c): the
+       reversible DWT keeps the seeded pixels exact. */
+    fixtures_prepare_j2k();
 }

@@ -376,6 +376,27 @@ are laid out band by band, row by row.
 | `lerc_cut.lerc2` | the first 20 bytes of `lerc_gray.lerc2` | T24.11 |
 | `not_lerc.lerc2` | 16 bytes starting `4C 65 72 63 33 20`, no blob key | T24.12 |
 
+## JPEG 2000 fixtures (`src/app/tests/fixtures_j2k.c`)
+
+`fixture_write_j2k(spec)` encodes a seeded raw picture with FFmpeg's native
+`jpeg2000` encoder at `-pred dwt53`, the reversible transform, so a fixture
+reproduces the seeded pixels bit for bit. `-format j2k` writes the bare
+codestream; without it FFmpeg writes the JP2 container.
+
+| name | shape | used by |
+|---|---|---|
+| `jp2_rgb.jp2` | 40x30 RGB, seed 60 | T25.1, T25.2, T25.3, T25.4, T25.12, T25.13, T25.14 |
+| `jp2_gray.jp2` | 24x18 gray, seed 61 | T25.2, T25.3, T25.5 |
+| `jp2_rgba.jp2` | 20x16 RGBA, seed 62 | T25.3, T25.6 |
+| `jp2_tiles.jp2` | 64x48 RGB in 16x16 tiles, seed 63 | T25.3, T25.7 |
+| `j2k_raw.j2c` | 32x24 RGB bare codestream, seed 64 | T25.2, T25.3, T25.8 |
+| `jp2_head_only.jp2` | the first 12 bytes of `jp2_rgb.jp2`, signature box only | T25.9 |
+| `j2k_cut.j2c` | the first 60 bytes of `j2k_raw.j2c` | T25.9 |
+| `not_jp2.jp2` | 16 bytes matching no JPEG 2000 rule | T25.10 |
+| `jpm_wrapped.jpm` | `j2k_raw.j2c` inside a container with boxes ahead of the `jp2c` box | T25.15 |
+| `jpf_wrapped.jpf` | the same, with the `jp2c` box sized by the 64-bit field a size of 1 introduces | T25.16 |
+| `jp2_as_txt.txt` | the bytes of `jp2_gray.jp2` under a `.txt` name | T25.11 |
+
 ## Video fixtures (`src/app/tests/fixtures_video.c`)
 
 `build.bat` copies `ffmpeg.exe` (and every FFmpeg dll it needs) next to the exe;

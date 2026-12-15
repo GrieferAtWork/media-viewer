@@ -57,6 +57,7 @@
     <LzmaLib>$(ProjectRoot)src\external\liblzma\lib\liblzma.lib</LzmaLib>
     <ZstdLib>$(ProjectRoot)src\external\libzstd\lib\libzstd.lib</ZstdLib>
     <LercLib>$(ProjectRoot)src\external\liblerc\lib\liblerc.lib</LercLib>
+    <OpenJpegLib>$(ProjectRoot)src\external\libopenjpeg\lib\libopenjp2.lib</OpenJpegLib>
     <SystemLibs>user32.lib;gdi32.lib;kernel32.lib;shell32.lib;ole32.lib;comdlg32.lib;comctl32.lib;imm32.lib;oleaut32.lib;advapi32.lib;uuid.lib</SystemLibs>
   </PropertyGroup>
 
@@ -106,7 +107,7 @@
       <SubSystem>Windows</SubSystem>
       <EntryPointSymbol>mainCRTStartup</EntryPointSymbol>
       <GenerateDebugInformation>true</GenerateDebugInformation>
-      <AdditionalDependencies>$(SystemLibs);$(PngLibs);$(JpegLib);$(WebpLib);$(ScintillaLib);$(SqliteLib);$(LibrawLib);$(TiffLib);$(JbigLib);$(LzmaLib);$(ZstdLib);$(LercLib)</AdditionalDependencies>
+      <AdditionalDependencies>$(SystemLibs);$(PngLibs);$(JpegLib);$(WebpLib);$(ScintillaLib);$(SqliteLib);$(LibrawLib);$(TiffLib);$(JbigLib);$(LzmaLib);$(ZstdLib);$(LercLib);$(OpenJpegLib)</AdditionalDependencies>
       <AdditionalOptions>$(LinkFlags) %(AdditionalOptions)</AdditionalOptions>
     </Link>
   </ItemDefinitionGroup>

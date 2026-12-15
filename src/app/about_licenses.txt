@@ -72,6 +72,20 @@ liblerc - Lerc (4.3.1)
   Apache License, Version 2.0: the software may be used, reproduced and distributed provided the copyright notice and this licence are retained; the full text is in src\external\liblerc\src\LICENSE.
 
 
+libopenjpeg - OpenJPEG (2.5.4)
+  Used for: JPEG 2000 decoding (.jp2, .j2c and the other JPEG 2000 extensions) in src\app\decoder\dec_j2k.c. src\external\libopenjpeg\build.bat compiles the codestream reader, the box and codestream parsers, the tile/codeblock decoding chain, the inverse DWT, the colour transforms, the image and stream objects and the thread pool to libopenjp2.lib, which is linked into the executable; the encoders, the JPIP index units, the command-line apps and the wx viewer are not built.
+  Copyright (c) 2002-2014, Universite catholique de Louvain (UCL), Belgium
+  Copyright (c) 2002-2014, Professor Benoit Macq
+  Copyright (c) 2003-2014, Antonin Descampe
+  Copyright (c) 2003-2009, Francois-Olivier Devaux
+  Copyright (c) 2005, Herve Drolon, FreeImage Team
+  Copyright (c) 2002-2003, Yannick Verschueren
+  Copyright (c) 2001-2003, David Janssens
+  Copyright (c) 2011-2012, Centre National d'Etudes Spatiales (CNES), France
+  Copyright (c) 2012, CS Systemes d'Information, France
+  2-clause BSD licence: redistribution in source and binary forms is permitted provided the copyright notice and this licence appear in all copies; the full text is in src\external\libopenjpeg\src\LICENSE.
+
+
 stb_image (v2.32)
   Used for: BMP, TGA, PSD, PPM and PGM decoding (src\app\decoder\dec_stb.c), EXIF and PSD thumbnail previews, and - in the self-test suite - writing the fixture files back out and reading them for comparison.
   Copyright (c) 2017 Sean Barrett

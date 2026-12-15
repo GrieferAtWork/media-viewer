@@ -77,7 +77,8 @@ static int min_header_bytes(MediaFormat fmt)
         case FMT_TIFF: return 8;
         case FMT_JBIG: return 20;
         case FMT_LERC: return 10;
-        case FMT_TXT: return 1;
+        case FMT_JP2:  return 12;
+        case FMT_TXT:  return 1;
         default:      return 0;
     }
 }
@@ -333,6 +334,15 @@ static HeaderProbe mediatype_probe_header(MediaProbe* p, FILE* stream)
         if (head_has_n(head, head_len, 0, (const unsigned char*)"\xFF\xD8\xFF", 3))
             return probe_result(FMT_JPG, "JPEG signature FF D8 FF");
 
+        /* JPEG 2000: a JP2 file opens with its signature box - a box length,
+           the 'jP  ' box type and the 0D 0A 87 0A signature - a bare codestream
+           with the two-byte SOC marker FF 4F. */
+        if (head_has(head, head_len, 4, "jP  ") &&
+            head_has_n(head, head_len, 8, (const unsigned char*)"\x0D\x0A\x87\x0A", 4))
+            return probe_result(FMT_JP2, "JP2 signature box 'jP  ' at offset 4");
+        if (head_has_n(head, head_len, 0, (const unsigned char*)"\xFF\x4F", 2))
+            return probe_result(FMT_JP2, "JPEG 2000 codestream marker FF 4F");
+
         if (head_has(head, head_len, 0, "GIF89a") || head_has(head, head_len, 0, "GIF87a"))
             return probe_result(FMT_GIF, "magic 'GIF89a'/'GIF87a'");
 
@@ -486,7 +496,7 @@ static HeaderProbe mediatype_probe_header(MediaProbe* p, FILE* stream)
 static const char* g_format_names[] = {
     "unknown", "bmp", "jpg", "png", "gif", "svg", "psd", "tga", "ppm", "pgm",
     "ico", "cur", "ani", "txt", "mp4", "mkv", "avi", "flv", "asf", "mpeg",
-    "mpegts", "ogg", "webp", "raw", "pcx", "tiff", "jbig", "lerc"
+    "mpegts", "ogg", "webp", "raw", "pcx", "tiff", "jbig", "lerc", "jp2"
 };
 
 static const MediaKind g_format_kinds[] = {
@@ -494,7 +504,7 @@ static const MediaKind g_format_kinds[] = {
     KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE,
     KIND_IMAGE, KIND_TEXT, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO,
     KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_IMAGE, KIND_IMAGE,
-    KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE
+    KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE
 };
 
 /* Supported extensions. The header beats the extension. Every container here is
@@ -510,6 +520,9 @@ static const struct { const char* ext; MediaFormat fmt; } g_ext_table[] = {
     {"tif",  FMT_TIFF}, {"tiff", FMT_TIFF},
     {"jbg",  FMT_JBIG}, {"jbig", FMT_JBIG},
     {"lerc1", FMT_LERC}, {"lerc2", FMT_LERC},
+    {"j2c",  FMT_JP2}, {"j2k",  FMT_JP2}, {"jp2",  FMT_JP2}, {"jpf",  FMT_JP2},
+    {"jpm",  FMT_JP2}, {"jpg2", FMT_JP2}, {"jpc",  FMT_JP2}, {"jpx",  FMT_JP2},
+    {"jpt",  FMT_JP2},
     {"txt",  FMT_TXT}, {"md",   FMT_TXT},
     {"mp4",  FMT_MP4}, {"mov",  FMT_MP4}, {"m4v",  FMT_MP4}, {"3gp",  FMT_MP4},
     {"3g2",  FMT_MP4},

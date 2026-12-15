@@ -1,4 +1,4 @@
-# Decoders (`src/app/image.c`, plus `src/app/decoder/`: `dec_stb.c`, `dec_png.c`, `dec_webp.c`, `dec_jpeg.c`, `dec_gif.c`, `dec_ico.c`, `dec_ani.c`, `dec_svg.c`, `dec_txt.c`, `dec_raw.c`, `dec_pcx.c`, `dec_tiff.c`, `dec_jbig.c`, `dec_lerc.c`)
+# Decoders (`src/app/image.c`, plus `src/app/decoder/`: `dec_stb.c`, `dec_png.c`, `dec_webp.c`, `dec_jpeg.c`, `dec_gif.c`, `dec_ico.c`, `dec_ani.c`, `dec_svg.c`, `dec_txt.c`, `dec_raw.c`, `dec_pcx.c`, `dec_tiff.c`, `dec_jbig.c`, `dec_lerc.c`, `dec_j2k.c`)
 
 Every decoder ends in the same shape, so nothing downstream cares which format the
 pixels came from.
@@ -548,6 +548,38 @@ before `Lerc_c_api.h` in every file that includes it, keeping the prototypes pla
   blob header: <lerc_status>`, `liblerc could not decode the Lerc blob:
   <lerc_status>`, `liblerc read the Lerc image as WxH`, `liblerc read the Lerc
   image with N values per pixel; 1, 3 and 4 are decoded`.
+- Frame 0 is kept in the context and handed over with `loader_hand_over_frame`;
+  `close` closes the handle, frees the frame and the context.
+
+## `dec_j2k.c` — JPEG 2000 (libopenjpeg)
+
+libopenjpeg (OpenJPEG 2.5.4, `src\external\libopenjpeg`, statically linked by
+`src\external\libopenjpeg\build.bat`) does the whole decode; `OPJ_STATIC` is
+defined before `openjpeg.h` in every file that includes it.
+
+| part | contents |
+|---|---|
+| codestream | starts with the SOC marker `FF 4F`; the image size is the CSIZ box's reference-grid area (`x1 - x0`, `y1 - y0`) |
+| container | the JP2 signature box `jP  ` + `0D 0A 87 0A`, then boxes; the codestream is the body of the first `jp2c` box. A box whose size field is 1 carries its real size in the 8 bytes after the type |
+| components | one per band; `prec`/`sgnd` describe the sample, `dx`/`dy` the sampling grid |
+
+- `open` locates the codestream - offset 0 for a bare one, the byte after the
+  header of the first `jp2c` box for a container - and builds an
+  `opj_stream_t` over the handle with `J2K_READ_BLOCK` (4096) byte reads, a skip
+  function and, for a re-windable handle, a seek function. The read callback
+  returns `-1` at the end of the stream. It reports `width`/`height`,
+  `frames = 1`, `loops = 1`, `can_seek` from the handle.
+- 1 component is gray (r=g=b), 3 are r/g/b, 4 make the fourth the alpha; any
+  other count is a failure. A signed sample is biased by `1 << (prec - 1)`, and
+  a precision above 8 is scaled to 0..255.
+- Every frame reports `FRAME_DELAY_FOREVER`; there is no `next` and no `seek`.
+- Cancellation is checked before the header read, before the decode and before
+  every raster row; the read callback ends the stream when it fires.
+- Failures: `the JPEG 2000 file carries no codestream`,
+  `libopenjpeg could not read the JPEG 2000 header: <message>`,
+  `libopenjpeg could not decode the image: <message>`,
+  `libopenjpeg read the JPEG 2000 image as WxH`,
+  `libopenjpeg decoded N components; 1, 3 and 4 are read`.
 - Frame 0 is kept in the context and handed over with `loader_hand_over_frame`;
   `close` closes the handle, frees the frame and the context.
 

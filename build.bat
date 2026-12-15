@@ -14,8 +14,8 @@ rem
 rem The compilation itself is done by msbuild on .vs\media-viewer.sln
 rem (.vs\media-viewer.vcxproj): Debug / Release / Dist configurations.
 rem This script prepares the inputs (the Scintilla, SQLite, libwebp, libpng/zlib,
-rem libraw, libtiff, libjbig, liblzma, libzstd and liblerc static libs, the
-rem generated icons) and
+rem libraw, libtiff, libjbig, liblzma, libzstd, liblerc and libopenjpeg static libs,
+rem the generated icons) and
 rem copies the runtime dlls afterwards.
 rem ===========================================================================
 
@@ -58,6 +58,7 @@ set JBIGLIB=%ROOT%\src\external\libjbig\lib\libjbig.lib
 set LZMALIB=%ROOT%\src\external\liblzma\lib\liblzma.lib
 set ZSTDLIB=%ROOT%\src\external\libzstd\lib\libzstd.lib
 set LERCLIB=%ROOT%\src\external\liblerc\lib\liblerc.lib
+set OPENJPLIB=%ROOT%\src\external\libopenjpeg\lib\libopenjp2.lib
 
 rem The text pane needs Scintilla: build the static library if it is not there.
 if not exist "%SCILIB%" call "%ROOT%\src\external\scintilla\build.bat"
@@ -92,6 +93,10 @@ rem JBIG pictures are read by libjbig: build the static library if it is not
 rem there.
 if not exist "%JBIGLIB%" call "%ROOT%\src\external\libjbig\build.bat"
 
+rem JPEG 2000 pictures are read by libopenjpeg: build the static library if it
+rem is not there.
+if not exist "%OPENJPLIB%" call "%ROOT%\src\external\libopenjpeg\build.bat"
+
 rem TIFF pictures are read by libtiff: build the static library if it is not
 rem there.
 if not exist "%TIFFLIB%" call "%ROOT%\src\external\libtiff\build.bat"
@@ -124,6 +129,8 @@ if "%1"=="--clean" (
     if errorlevel 1 (echo [error] liblerc build failed & exit /b 1)
     call "%ROOT%\src\external\libjbig\build.bat" --clean
     if errorlevel 1 (echo [error] libjbig build failed & exit /b 1)
+    call "%ROOT%\src\external\libopenjpeg\build.bat" --clean
+    if errorlevel 1 (echo [error] libopenjpeg build failed & exit /b 1)
     call "%ROOT%\src\external\libtiff\build.bat" --clean
     if errorlevel 1 (echo [error] libtiff build failed & exit /b 1)
     echo [clean] removing %OBJROOT%

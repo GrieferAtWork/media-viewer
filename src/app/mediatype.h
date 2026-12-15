@@ -54,6 +54,7 @@ typedef enum MediaFormat {
     FMT_TIFF,  /* TIFF: .tif/.tiff, one image per directory */
     FMT_JBIG,  /* JBIG: .jbg/.jbig, one bi-level or multi-plane image */
     FMT_LERC,  /* Lerc: .lerc1/.lerc2, one image per blob */
+    FMT_JP2,   /* JPEG 2000: the JP2 container or a bare J2K codestream */
     FMT_COUNT  /* number of entries + 1; used by the registry consistency check */
 } MediaFormat;
 
