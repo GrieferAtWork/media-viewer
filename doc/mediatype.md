@@ -10,7 +10,7 @@ rule pre-reads it to 128 bytes, the size of a PCX header.
 
 | Kind | Formats |
 |---|---|
-| `KIND_IMAGE` | bmp, jpg/jpeg/jpe/jif/jfif/jfi, png/apng, webp, gif, svg, psd, tga, ppm, pgm, ico, cur, ani, raw, pcx/pcc/dcx, tif/tiff, jbg/jbig, lerc1/lerc2, jp2/j2c/j2k/jpf/jpm/jpg2/jpc/jpx/jpt |
+| `KIND_IMAGE` | bmp, jpg/jpeg/jpe/jif/jfif/jfi, png/apng, webp, gif, svg, psd, tga, ppm, pgm, ico, cur, ani, raw, pcx/pcc/dcx, tif/tiff, jbg/jbig, lerc1/lerc2, jp2/j2c/j2k/jpf/jpm/jpg2/jpc/jpx/jpt, jxl |
 | `KIND_TEXT`  | txt, md |
 | `KIND_VIDEO` | mp4/mov/m4v/3gp/3g2, mkv/webm/mk3d, avi, flv, asf/wmv, mpeg, mpegts, ogv |
 | `KIND_UNKNOWN` | anything else |
@@ -74,6 +74,8 @@ exempt — an SVG file is text.
 | `CntZImage ` at offset 0 | lerc | a Lerc 1.0 blob key |
 | `jP  ` at offset 4 + `0D 0A 87 0A` at offset 8 | jp2 | the JP2 signature box |
 | `FF 4F` at offset 0 | jp2 | the SOC marker of a JPEG 2000 codestream |
+| `FF 0A` at offset 0 | jxl | the codestream marker of a JPEG XL codestream |
+| `00 00 00 0C 'J' 'X' 'L' ' ' 0D 0A 87 0A` at offset 0 | jxl | the JXL container signature box |
 | `<svg` after optional BOM/whitespace | svg | |
 | `<?xml` + `svg` element | svg | XML without `svg` ⇒ unknown |
 | printable bytes, or NULs shaped like UTF-16/UTF-32 | txt | weak rule |
@@ -157,5 +159,7 @@ and a JBIG header beating a text extension; `T24.1`/`T24.12`/`T24.13`
 (`src/app/tests/test_phase24.c`) the Lerc blob keys, the `.lerc1`/`.lerc2`
 extensions and a Lerc blob key beating a text extension; `T25.1`/`T25.2`/`T25.10`
 (`src/app/tests/test_phase25.c`) the JP2 signature box, the `FF 4F` codestream
-marker, the JPEG 2000 extensions and a header beating the extension. See
-`doc/selftest.md`.
+marker, the JPEG 2000 extensions and a header beating the extension; `T26.1`/
+`T26.2`/`T26.10` (`src/app/tests/test_phase26.c`) the JXL signature box, the
+`FF 0A` codestream marker, the `.jxl` extension and a header beating the
+extension. See `doc/selftest.md`.

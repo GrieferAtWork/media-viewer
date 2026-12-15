@@ -117,10 +117,16 @@ struct ModularOptions {
   bool zero_tokens = false;
 
   ModularOptions() {
-    // GCC has complaints about inline vector initialization; do it manually.
-    static const std::vector<uint32_t> kDefaultSplittingHeuristicsProperties = {
+    // The defaults are a fixed set of channel indices. A constexpr array keeps
+    // the heap clean: a function-local static vector is filled on first use and
+    // its buffer is still live when the process exits. See NOTES.md.
+    static constexpr uint32_t kDefaultSplittingHeuristicsProperties[] = {
         0, 1, 15, 9, 10, 11, 12, 13};
-    splitting_heuristics_properties = kDefaultSplittingHeuristicsProperties;
+    splitting_heuristics_properties.assign(
+        kDefaultSplittingHeuristicsProperties,
+        kDefaultSplittingHeuristicsProperties +
+            sizeof(kDefaultSplittingHeuristicsProperties) /
+                sizeof(kDefaultSplittingHeuristicsProperties[0]));
   }
 };
 

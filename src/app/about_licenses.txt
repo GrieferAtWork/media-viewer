@@ -86,6 +86,14 @@ libopenjpeg - OpenJPEG (2.5.4)
   2-clause BSD licence: redistribution in source and binary forms is permitted provided the copyright notice and this licence appear in all copies; the full text is in src\external\libopenjpeg\src\LICENSE.
 
 
+libjxl - JPEG XL (0.13.0)
+  Used for: JPEG XL decoding (.jxl) in src\app\decoder\dec_jxl.c. src\external\libjxl\build.bat compiles the codestream and container readers, the modular and ANS entropy decoders, the inverse transforms and render pipeline, the colour management units, the box/Brotli metadata readers and the thread parallel runner to libjxl.lib, which is linked into the executable; the encoding units (enc_*, encode.cc, butteraugli), the command-line extras and the tests are not built.
+  Copyright (c) the JPEG XL Project Authors
+  3-clause BSD licence: redistribution and use in source and binary forms, with or without modification, are permitted provided the copyright notice, the list of conditions and the disclaimer are retained in source distributions and reproduced in the documentation or other materials provided with the distribution; the full text is in src\external\libjxl\src\LICENSE.
+  Additional patent grant: Google grants a perpetual, worldwide, non-exclusive, royalty-free licence to the patents it owns or controls that are necessarily infringed by this implementation of JPEG XL; the full text is in src\external\libjxl\src\PATENTS.
+  Vendored under src\external\libjxl\src\third_party: highway (the SIMD dispatch library, Apache License 2.0, src\external\libjxl\src\third_party/highway/LICENSE), skcms (colour management, 3-clause BSD licence, src\external\libjxl\src\third_party/skcms/LICENSE) and brotli (the "brob" box and JPEG metadata decompressor, MIT licence, src\external\libjxl\src\third_party/brotli/LICENSE).
+
+
 stb_image (v2.32)
   Used for: BMP, TGA, PSD, PPM and PGM decoding (src\app\decoder\dec_stb.c), EXIF and PSD thumbnail previews, and - in the self-test suite - writing the fixture files back out and reading them for comparison.
   Copyright (c) 2017 Sean Barrett

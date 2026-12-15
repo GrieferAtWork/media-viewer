@@ -583,6 +583,49 @@ defined before `openjpeg.h` in every file that includes it.
 - Frame 0 is kept in the context and handed over with `loader_hand_over_frame`;
   `close` closes the handle, frees the frame and the context.
 
+## `dec_jxl.c` — JPEG XL (libjxl)
+
+libjxl (JPEG XL 0.13.0, `src\external\libjxl`, statically linked by
+`src\external\libjxl\build.bat`) does the whole decode. The codestream is fed to
+the decoder in `JXL_READ_BLOCK` (4096) byte chunks from the `ByteSource`, so the
+file never sits in memory whole; `JxlDecoderReleaseInput` keeps the unconsumed
+tail of the block for the next turn.
+
+| part | contents |
+|---|---|
+| codestream | starts with `FF 0A`; `JXL_DEC_BASIC_INFO` gives `xsize`/`ysize`, `alpha_bits`, `have_animation` and the animation's `tps_numerator`/`tps_denominator`/`num_loops` |
+| container | the signature box `00 00 00 0C 'J' 'X' 'L' ' ' 0D 0A 87 0A`, then an `ftyp` box and the `jxlc`/`jxlp` boxes whose bodies are the codestream |
+| frames | `JXL_DEC_FRAME` reports the frame header (`duration`), `JXL_DEC_FULL_IMAGE` the composited frame |
+
+- `open` subscribes to basic info, frames, full images and the preview, reads the
+  basic info and reports `width`/`height`, `frames = 1` for a still and `0` while
+  an animation is being walked, `loops` from the animation header (0 = forever),
+  and `can_seek` from the handle.
+- Each frame is delivered as 8-bit RGBA, converted to BGRA by `pixels_to_bgra`.
+  A codestream with `alpha_bits == 0` is recorded `ALPHA_NO`; anything else is
+  `ALPHA_UNKNOWN`, settled by the first read.
+- `delay_ms` is `duration * 1000 * tps_denominator / tps_numerator`; a frame with
+  duration 0 is held `FRAME_DELAY_FOREVER`. A still is one frame and is held
+  forever; `next` on it is `LOAD_END`.
+- Frame 0 is kept in the context for looping and handed over with
+  `loader_hand_over_frame`. `streaming` is off for a one-pass (non-seekable)
+  handle and off when `opts.stream_frames` is off. `seek` to an index at or
+  behind the cursor restarts the walk (`JxlDecoderDestroy` + `source_seek(0)`) and
+  runs up to that index; an index outside the frame count fails with
+  `frame N is outside the M frames`, and a one-pass handle fails with
+  `the frames of a JPEG XL animation read from a one-pass stream cannot be
+  addressed by index`.
+- The preview frame a codestream carries (`have_preview`, `preview.xsize/ysize`)
+  is decoded by `load` into a local `Image` handed to the thumbnail sink and then
+  released; the context keeps no copy of it. A codestream with no preview hands
+  over nothing.
+- Cancellation is checked before every decoder turn and before every frame of a
+  `seek` walk: `LOAD_CANCELLED` with no error text.
+- Failures: `libjxl could not read the JPEG XL codestream`,
+  `libjxl could not read the JPEG XL basic info`,
+  `libjxl read the JPEG XL image as WxH`, `the JPEG XL codestream is truncated`,
+  `libjxl produced no JPEG XL frame`, `libjxl ran out of frames before frame N`.
+
 ## Embedded previews
 
 `load` takes a `ThumbnailSinkFn` (`doc/loader.md`). A decoder that finds an embedded
@@ -596,6 +639,7 @@ NULL when the caller has no use for one.
 | JPEG | the APP1 `Exif` marker, saved with `jpeg_save_markers(JPEG_APP0 + 1, 65535)` before the header; the TIFF inside is walked (little/big-endian, magic 42) through IFD0, its `ExifIFD` (tag `0x8769`) and next-IFD pointers, looking for a sub-IFD with `Compression` 6 and `StripOffsets`/`StripByteCounts` — that strip is a complete JPEG, decoded from memory |
 | PSD | Photoshop's flattened preview plane, located at `open` (`preview_at`, `preview_planes`); channel blocks read as raw bytes and assembled into BGRA, alpha only when a fourth plane exists |
 | DNG | the IFD1 preview, decoded by LibRaw as an 8-bit bitmap |
+| JPEG XL | the codestream's preview frame, emitted before the display frames (`JXL_DEC_PREVIEW_IMAGE`) |
 | other | none |
 
 A cancelled preview decode returns nothing and leaves the error text empty; EXIF with
@@ -616,5 +660,6 @@ Per-decoder tests: T4.x (still formats, alpha, 16-bit rounding, errors, lifecycl
 cancellation, frame-0 ownership), T5.1/T5.9/T5.10 (previews), T8.20–T8.38 (GIF),
 T8.40–T8.58 (APNG), T19.1–T19.13 (WebP), T8.60–T8.78 (icons), T9.1–T9.5 (SVG),
 T17.1–T17.25 (cursors and animated cursors), T20.1–T20.9 (camera raw), T21.1–T21.17
-(PCX and DCX), T22.1–T22.21 (TIFF), T23.1–T23.13 (JBIG), T24.1-T24.16 (Lerc). Fixture shapes:
+(PCX and DCX), T22.1–T22.21 (TIFF), T23.1–T23.13 (JBIG), T24.1-T24.16 (Lerc), T25.1–T25.16 (JPEG 2000),
+T26.1–T26.14 (JPEG XL). Fixture shapes:
 `doc/media-fixtures.md`; full catalogue: `doc/selftest.md`.

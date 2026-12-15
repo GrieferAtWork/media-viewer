@@ -397,6 +397,24 @@ codestream; without it FFmpeg writes the JP2 container.
 | `jpf_wrapped.jpf` | the same, with the `jp2c` box sized by the 64-bit field a size of 1 introduces | T25.16 |
 | `jp2_as_txt.txt` | the bytes of `jp2_gray.jp2` under a `.txt` name | T25.11 |
 
+## JPEG XL fixtures (`src/app/tests/fixtures_jxl.c`)
+
+`fixture_write_jxl(spec)` encodes a seeded raw picture with FFmpeg's `libjxl`
+encoder at `-distance 0`, the lossless setting, so a fixture reproduces the
+seeded pixels bit for bit. FFmpeg writes a bare codestream, never a container.
+
+| name | shape | used by |
+|---|---|---|
+| `jxl_rgb.jxl` | 40x30 RGB, seed 70 | T26.1, T26.2, T26.3, T26.4, T26.12, T26.13, T26.14 |
+| `jxl_gray.jxl` | 24x18 gray, seed 71 | T26.2, T26.3, T26.5 |
+| `jxl_rgba.jxl` | 20x16 RGBA, seed 72 | T26.3, T26.6 |
+| `jxl_container.jxl` | `jxl_rgb.jxl`'s codestream in a container: signature box, `ftyp` box, `jxlc` box | T26.3, T26.7 |
+| `jxl_head_only.jxl` | the first 2 bytes of `jxl_rgb.jxl`, the codestream marker only | T26.8 |
+| `jxl_cut.jxl` | the first 40 bytes of `jxl_rgb.jxl` | T26.8 |
+| `not_jxl.jxl` | 16 bytes matching no JPEG XL rule | T26.9 |
+| `jxl_as_txt.txt` | the bytes of `jxl_gray.jxl` under a `.txt` name | T26.10 |
+
+
 ## Video fixtures (`src/app/tests/fixtures_video.c`)
 
 `build.bat` copies `ffmpeg.exe` (and every FFmpeg dll it needs) next to the exe;

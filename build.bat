@@ -59,6 +59,7 @@ set LZMALIB=%ROOT%\src\external\liblzma\lib\liblzma.lib
 set ZSTDLIB=%ROOT%\src\external\libzstd\lib\libzstd.lib
 set LERCLIB=%ROOT%\src\external\liblerc\lib\liblerc.lib
 set OPENJPLIB=%ROOT%\src\external\libopenjpeg\lib\libopenjp2.lib
+set JXLLIB=%ROOT%\src\external\libjxl\lib\libjxl.lib
 
 rem The text pane needs Scintilla: build the static library if it is not there.
 if not exist "%SCILIB%" call "%ROOT%\src\external\scintilla\build.bat"
@@ -97,6 +98,10 @@ rem JPEG 2000 pictures are read by libopenjpeg: build the static library if it
 rem is not there.
 if not exist "%OPENJPLIB%" call "%ROOT%\src\external\libopenjpeg\build.bat"
 
+rem JPEG XL pictures are read by libjxl: build the static library if it is not
+rem there.
+if not exist "%JXLLIB%" call "%ROOT%\src\external\libjxl\build.bat"
+
 rem TIFF pictures are read by libtiff: build the static library if it is not
 rem there.
 if not exist "%TIFFLIB%" call "%ROOT%\src\external\libtiff\build.bat"
@@ -131,6 +136,8 @@ if "%1"=="--clean" (
     if errorlevel 1 (echo [error] libjbig build failed & exit /b 1)
     call "%ROOT%\src\external\libopenjpeg\build.bat" --clean
     if errorlevel 1 (echo [error] libopenjpeg build failed & exit /b 1)
+    call "%ROOT%\src\external\libjxl\build.bat" --clean
+    if errorlevel 1 (echo [error] libjxl build failed & exit /b 1)
     call "%ROOT%\src\external\libtiff\build.bat" --clean
     if errorlevel 1 (echo [error] libtiff build failed & exit /b 1)
     echo [clean] removing %OBJROOT%

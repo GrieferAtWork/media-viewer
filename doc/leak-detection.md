@@ -18,7 +18,7 @@ So a module that allocates for itself writes plain `malloc`/`calloc`/`realloc` â
 line. The `LEAK_DBG_*` macros are **not** needed for those; they are only for helpers
 that allocate on behalf of the caller.
 
-Scope: `src/app` only. `src/external` (libpng, libwebp, libraw, stb, nanosvg, ...) is
+Scope: `src/app` only. `src/external` (libpng, libwebp, libraw, libjxl, stb, nanosvg, ...) is
 compiled without this mapping. `_aligned_malloc` and friends are not mapped.
 
 ## Machinery

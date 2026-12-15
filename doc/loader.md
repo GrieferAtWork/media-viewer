@@ -114,6 +114,7 @@ vector region it shows (`sub_x, sub_y`): raster pixel `(x, y)` samples
 | `libjbig` | image | jbg, jbig | open, first, close |
 | `liblerc` | image | lerc1, lerc2 | open, first, close |
 | `libopenjpeg` | image | jp2 (JP2/JPF/JPM/MJ2 containers and bare J2K codestreams) | open, first, close |
+| `libjxl` | image | jxl (bare codestreams and JXL containers, incl. animations) | open, load, first, next, seek, close |
 
 From that table: animated = `next != NULL` (`loader_is_animated`), index-addressable =
 `seek != NULL`, rasterized per paint = `raster != NULL`, text = `text != NULL`
@@ -122,11 +123,13 @@ From that table: animated = `next != NULL` (`loader_is_animated`), index-address
 points; the media engine reports "no decoder yet" and the composite draws the technical
 message instead of pixels.
 
-GIF, APNG, WebP, icons/cursors, animated cursors and PCX/DCX are the animated
-decoders: `open`
+GIF, APNG, WebP, icons/cursors, animated cursors, PCX/DCX and JPEG XL are the
+animated decoders: `open`
 already knows `frames` and `loops` (GIF from a header-only walk of the block chain,
 APNG from `acTL`, WebP from the animation decoder's own info, icons and cursors from
-the directory, animated cursors from the `anih` chunk, PCX from its page count),
+the directory, animated cursors from the `anih` chunk, PCX from its page count, JPEG
+XL from the animation header - where `frames` stays 0 while the frames are still being
+walked),
 `next` continues the cursor and
 `seek` rewinds and composites up to an index. A raster-only handler (nanosvg) publishes geometry but no pixels and keeps its
 context open for the paints that follow. File-based decoders keep the handle open in

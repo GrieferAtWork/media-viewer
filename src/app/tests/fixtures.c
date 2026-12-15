@@ -15,6 +15,7 @@
 #include "fixtures_lerc.h"
 #include "fixtures_jbig.h"
 #include "fixtures_j2k.h"
+#include "fixtures_jxl.h"
 #include "test_core.h"
 
 #include <stdio.h>
@@ -1061,4 +1062,8 @@ void fixtures_prepare(void)
     /* JPEG 2000 fixtures for the libopenjpeg decoder (fixtures_j2k.c): the
        reversible DWT keeps the seeded pixels exact. */
     fixtures_prepare_j2k();
+
+    /* JPEG XL fixtures for the libjxl decoder (fixtures_jxl.c): -distance 0
+       keeps the seeded pixels exact. */
+    fixtures_prepare_jxl();
 }

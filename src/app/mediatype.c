@@ -343,6 +343,15 @@ static HeaderProbe mediatype_probe_header(MediaProbe* p, FILE* stream)
         if (head_has_n(head, head_len, 0, (const unsigned char*)"\xFF\x4F", 2))
             return probe_result(FMT_JP2, "JPEG 2000 codestream marker FF 4F");
 
+        /* JPEG XL: a bare codestream starts with FF 0A, a container with the
+           12-byte signature box 00 00 00 0C 'JXL ' 0D 0A 87 0A. */
+        if (head_has_n(head, head_len, 0, (const unsigned char*)"\xFF\x0A", 2))
+            return probe_result(FMT_JXL, "JPEG XL codestream marker FF 0A");
+        if (head_has_n(head, head_len, 0,
+                       (const unsigned char*)"\x00\x00\x00\x0C\x4A\x58\x4C\x20"
+                                             "\x0D\x0A\x87\x0A", 12))
+            return probe_result(FMT_JXL, "JXL container signature box");
+
         if (head_has(head, head_len, 0, "GIF89a") || head_has(head, head_len, 0, "GIF87a"))
             return probe_result(FMT_GIF, "magic 'GIF89a'/'GIF87a'");
 
@@ -496,7 +505,7 @@ static HeaderProbe mediatype_probe_header(MediaProbe* p, FILE* stream)
 static const char* g_format_names[] = {
     "unknown", "bmp", "jpg", "png", "gif", "svg", "psd", "tga", "ppm", "pgm",
     "ico", "cur", "ani", "txt", "mp4", "mkv", "avi", "flv", "asf", "mpeg",
-    "mpegts", "ogg", "webp", "raw", "pcx", "tiff", "jbig", "lerc", "jp2"
+    "mpegts", "ogg", "webp", "raw", "pcx", "tiff", "jbig", "lerc", "jp2", "jxl"
 };
 
 static const MediaKind g_format_kinds[] = {
@@ -504,7 +513,7 @@ static const MediaKind g_format_kinds[] = {
     KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE,
     KIND_IMAGE, KIND_TEXT, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO,
     KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_IMAGE, KIND_IMAGE,
-    KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE
+    KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE
 };
 
 /* Supported extensions. The header beats the extension. Every container here is
@@ -523,6 +532,7 @@ static const struct { const char* ext; MediaFormat fmt; } g_ext_table[] = {
     {"j2c",  FMT_JP2}, {"j2k",  FMT_JP2}, {"jp2",  FMT_JP2}, {"jpf",  FMT_JP2},
     {"jpm",  FMT_JP2}, {"jpg2", FMT_JP2}, {"jpc",  FMT_JP2}, {"jpx",  FMT_JP2},
     {"jpt",  FMT_JP2},
+    {"jxl",  FMT_JXL},
     {"txt",  FMT_TXT}, {"md",   FMT_TXT},
     {"mp4",  FMT_MP4}, {"mov",  FMT_MP4}, {"m4v",  FMT_MP4}, {"3gp",  FMT_MP4},
     {"3g2",  FMT_MP4},
