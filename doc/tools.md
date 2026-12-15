@@ -37,3 +37,23 @@ python tools/git-normalize/repair-encoding.py doc/scale.md    # specific files
 Files are rewritten only when the text changes, and normalized (no BOM, LF, one
 trailing newline) as written. A pass applies only when the whole file maps back to
 valid UTF-8, so genuine `—`/`→`/`…` text stops it immediately.
+
+## `src/tools/include-relativizer` — self-contained vendored headers
+
+Built by `src/tools/include-relativizer/build.bat` into
+`tools/include-relativizer/include-relativizer.exe`; the binary is rebuilt only
+when the source is newer than it. Portable C only (`stdio`, `stdlib`, `string`,
+`ctype`).
+
+```
+include-relativizer.exe [-I<include-dir>]... [-f<file>]... [--dry-run] [--verbose]
+```
+
+For every `#include <...>` / `#include "..."` in the given files, each `-I`
+directory is tried as `<dir>/<token>`. The first existing match is rewritten to a
+path relative to the file containing the directive: `#include "rel/path.h"`.
+Paths are compared as text — separators unified to `/`, `.` and `..` resolved, no
+filesystem canonicalization. `src\external\libjxl\build.bat` runs it over
+`src\external\libjxl\include\jxl\*.h` after copying the public headers, so those
+headers can be included without putting the include root on the compiler's search
+path.

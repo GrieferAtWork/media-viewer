@@ -122,6 +122,26 @@ echo #define JXL_THREADS_EXPORT_H >> "%INC%\jxl\jxl_threads_export.h"
 echo #define JXL_THREADS_EXPORT >> "%INC%\jxl\jxl_threads_export.h"
 echo #endif >> "%INC%\jxl\jxl_threads_export.h"
 
+rem ---------------------------------------------------------------------------
+rem The public headers include each other as <jxl/name.h>, which only resolves
+rem when the include root is on the compiler's search path. The relativizer
+rem turns those into paths relative to the header that contains them, so the
+rem headers can be included without any -I.
+rem ---------------------------------------------------------------------------
+call "%ROOT%\src\tools\include-relativizer\build.bat"
+if errorlevel 1 (
+    echo [error] include-relativizer build failed
+    exit /b 1
+)
+
+set RELFILES=
+for %%F in ("%INC%\jxl\*.h") do set RELFILES=!RELFILES! "%%F"
+"%ROOT%\tools\include-relativizer\include-relativizer.exe" -I"%INC%" %RELFILES%
+if errorlevel 1 (
+    echo [error] include relativization failed
+    exit /b 1
+)
+
 call "%ROOT%\vcvars.bat"
 if errorlevel 1 (
     echo [error] vcvars64.bat failed
