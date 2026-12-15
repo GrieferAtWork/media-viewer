@@ -87,13 +87,14 @@ if not exist "%ZSTDLIB%" call "%ROOT%\src\external\libzstd\build.bat"
 rem LERC-compressed TIFF pages are decoded through liblerc: build the static
 rem library before libtiff, which compiles its LERC unit against its headers.
 if not exist "%LERCLIB%" call "%ROOT%\src\external\liblerc\build.bat"
-rem TIFF pictures are read by libtiff: build the static library if it is not
-rem there.
-if not exist "%TIFFLIB%" call "%ROOT%\src\external\libtiff\build.bat"
 
 rem JBIG pictures are read by libjbig: build the static library if it is not
 rem there.
 if not exist "%JBIGLIB%" call "%ROOT%\src\external\libjbig\build.bat"
+
+rem TIFF pictures are read by libtiff: build the static library if it is not
+rem there.
+if not exist "%TIFFLIB%" call "%ROOT%\src\external\libtiff\build.bat"
 
 if not exist "%OBJROOT%" mkdir "%OBJROOT%"
 if not exist "%OUTDIR%" mkdir "%OUTDIR%"
@@ -121,10 +122,10 @@ if "%1"=="--clean" (
     if errorlevel 1 (echo [error] libzstd build failed & exit /b 1)
     call "%ROOT%\src\external\liblerc\build.bat" --clean
     if errorlevel 1 (echo [error] liblerc build failed & exit /b 1)
-    call "%ROOT%\src\external\libtiff\build.bat" --clean
-    if errorlevel 1 (echo [error] libtiff build failed & exit /b 1)
     call "%ROOT%\src\external\libjbig\build.bat" --clean
     if errorlevel 1 (echo [error] libjbig build failed & exit /b 1)
+    call "%ROOT%\src\external\libtiff\build.bat" --clean
+    if errorlevel 1 (echo [error] libtiff build failed & exit /b 1)
     echo [clean] removing %OBJROOT%
     rd /s /q "%OBJROOT%"
     if not exist "%OBJROOT%" mkdir "%OBJROOT%"
