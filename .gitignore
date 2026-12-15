@@ -268,6 +268,9 @@ __pycache__/
 
 /src/external/libjbig/include/*.h
 /src/external/libjbig/lib/*.lib
+/src/external/libjbig/src/contrib
+/src/external/libjbig/src/.github
+/src/external/libjbig/src/.ImageMagick
 
 /src/external/liblzma/include/*.h
 /src/external/liblzma/include/lzma
