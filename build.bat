@@ -3,7 +3,9 @@ setlocal enabledelayedexpansion
 rem ===========================================================================
 rem build.bat - build the media viewer (MSVC x64, incremental)
 rem   build.bat              debug (default): out\media-viewer-d.exe, /MTd + _DEBUG
-rem   build.bat --clean      rebuild everything from scratch
+rem   build.bat --clean      rebuild everything from scratch, including every
+rem                          external static library (each external build.bat is
+rem                          called with --clean)
 rem   build.bat --release    optimized: out\media-viewer-r.exe
 rem   build.bat --dist       release without the self-test suite: out\dist\media-viewer.exe
 rem                          (+ its .pdb and the FFmpeg dlls it needs). Built by
@@ -99,6 +101,30 @@ if not exist "%OUTDIR%" mkdir "%OUTDIR%"
 echo [build] !EXE! (mode: %MODE%)
 
 if "%1"=="--clean" (
+    rem --clean rebuilds every external static library from scratch: each build.bat
+    rem is called with --clean, which wipes its object directory and relinks the
+    rem .lib. libtiff comes after liblzma, libzstd and liblerc, whose headers its
+    rem LZMA/Zstd/LERC units compile against.
+    call "%ROOT%\src\external\scintilla\build.bat" --clean
+    if errorlevel 1 (echo [error] scintilla build failed & exit /b 1)
+    call "%ROOT%\src\external\sqlite\build.bat" --clean
+    if errorlevel 1 (echo [error] sqlite build failed & exit /b 1)
+    call "%ROOT%\src\external\libwebp\build.bat" --clean
+    if errorlevel 1 (echo [error] libwebp build failed & exit /b 1)
+    call "%ROOT%\src\external\libpng\build.bat" --clean
+    if errorlevel 1 (echo [error] libpng build failed & exit /b 1)
+    call "%ROOT%\src\external\libraw\build.bat" --clean
+    if errorlevel 1 (echo [error] libraw build failed & exit /b 1)
+    call "%ROOT%\src\external\liblzma\build.bat" --clean
+    if errorlevel 1 (echo [error] liblzma build failed & exit /b 1)
+    call "%ROOT%\src\external\libzstd\build.bat" --clean
+    if errorlevel 1 (echo [error] libzstd build failed & exit /b 1)
+    call "%ROOT%\src\external\liblerc\build.bat" --clean
+    if errorlevel 1 (echo [error] liblerc build failed & exit /b 1)
+    call "%ROOT%\src\external\libtiff\build.bat" --clean
+    if errorlevel 1 (echo [error] libtiff build failed & exit /b 1)
+    call "%ROOT%\src\external\libjbig\build.bat" --clean
+    if errorlevel 1 (echo [error] libjbig build failed & exit /b 1)
     echo [clean] removing %OBJROOT%
     rd /s /q "%OBJROOT%"
     if not exist "%OBJROOT%" mkdir "%OBJROOT%"
@@ -190,7 +216,3 @@ if "%MODE%"=="dist" (
 
 echo [ok] built !EXE!
 exit /b 0
-
-
-
-
