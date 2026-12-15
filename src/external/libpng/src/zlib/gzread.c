@@ -251,7 +251,7 @@ local int gz_decomp(gz_statep state) {
    file depending on state->how.  If state->how is LOOK, then a gzip header is
    looked for to determine whether to copy or decompress.  Returns -1 on error,
    otherwise 0.  gz_fetch() will leave state->how as COPY or GZIP unless the
-   end of the input file has been reached and all data has been processed.  */
+   end of the input file has been reached and all data has been processed. */
 local int gz_fetch(gz_statep state) {
     z_streamp strm = &(state->strm);
 

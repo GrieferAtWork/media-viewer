@@ -27,7 +27,7 @@ png_destroy_png_struct(png_structrp png_ptr)
    {
       /* png_free might call png_error and may certainly call
        * png_get_mem_ptr, so fake a temporary png_struct to support this.
-       */
+ */
       png_struct dummy_struct = *png_ptr;
       memset(png_ptr, 0, (sizeof *png_ptr));
       png_free(&dummy_struct, png_ptr);
@@ -72,19 +72,19 @@ png_malloc_base,(png_const_structrp png_ptr, png_alloc_size_t size),
     * allocators have also been removed in 1.6.0, so any 16-bit system now has
     * to implement a user memory handler.  This checks to be sure it isn't
     * called with big numbers.
-    */
+ */
 #  ifdef PNG_MAX_MALLOC_64K
       /* This is support for legacy systems which had segmented addressing
        * limiting the maximum allocation size to 65536.  It takes precedence
        * over PNG_SIZE_MAX which is set to 65535 on true 16-bit systems.
        *
        * TODO: libpng-1.8: finally remove both cases.
-       */
+ */
       if (size > 65536U) return NULL;
 #  endif
 
    /* This is checked too because the system malloc call below takes a (size_t).
-    */
+ */
    if (size > PNG_SIZE_MAX) return NULL;
 
 #  ifdef PNG_USER_MEM_SUPPORTED
@@ -140,7 +140,7 @@ png_realloc_array,(png_const_structrp png_ptr, png_const_voidp old_array,
 
    /* Check for overflow on the elements count (so the caller does not have to
     * check.)
-    */
+ */
    if (add_elements <= INT_MAX - old_elements)
    {
       png_voidp new_array = png_malloc_array_checked(png_ptr,
@@ -150,7 +150,7 @@ png_realloc_array,(png_const_structrp png_ptr, png_const_voidp old_array,
       {
          /* Because png_malloc_array worked the size calculations below cannot
           * overflow.
-          */
+ */
          if (old_elements > 0)
             memcpy(new_array, old_array, element_size*(unsigned)old_elements);
 

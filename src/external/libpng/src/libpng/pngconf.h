@@ -185,13 +185,13 @@
    * MinGW on any architecture currently supported by Windows.  Also includes
    * Watcom builds but these need special treatment because they are not
    * compatible with GCC or Visual C because of different calling conventions.
-   */
+ */
 #  if PNG_API_RULE == 2
    /* If this line results in an error, either because __watcall is not
     * understood or because of a redefine just below you cannot use *this*
     * build of the library with the compiler you are using.  *This* build was
     * build using Watcom and applications must also be built using Watcom!
-    */
+ */
 #    define PNGCAPI __watcall
 #  endif
 
@@ -200,14 +200,14 @@
 #    if PNG_API_RULE == 1
    /* If this line results in an error __stdcall is not understood and
     * PNG_API_RULE should not have been set to '1'.
-    */
+ */
 #      define PNGAPI __stdcall
 #    endif
 #  else
    /* An older compiler, or one not detected (erroneously) above,
     * if necessary override on the command line to get the correct
     * variants for the compiler.
-    */
+ */
 #    ifndef PNGCAPI
 #      define PNGCAPI _cdecl
 #    endif
@@ -233,7 +233,7 @@
 #  else /* !Windows/x86 && !OS/2 */
    /* Use the defaults, or define PNG*API on the command line (but
     * this will have to be done for every compile!)
-    */
+ */
 #  endif /* other system, !OS/2 */
 #endif /* !Windows/x86 */
 
@@ -281,7 +281,7 @@
    /* The ordinal value is only relevant when preprocessing png.h for symbol
     * table entries, so we discard it here.  See the .dfn files in the
     * scripts directory.
-    */
+ */
 
 #ifndef PNG_EXPORTA
 #  define PNG_EXPORTA(ordinal, type, name, args, attributes) \
@@ -325,7 +325,7 @@
    * functions in png.h will generate compiler warnings.  Added at libpng
    * version 1.2.41.  Disabling these removes the warnings but may also produce
    * less efficient code.
-   */
+ */
 #  if defined(__clang__) && defined(__has_attribute)
    /* Clang defines both __clang__ and __GNUC__. Check __clang__ first. */
 #    if !defined(PNG_USE_RESULT) && __has_attribute(__warn_unused_result__)
@@ -519,7 +519,7 @@ typedef ptrdiff_t png_ptrdiff_t;
    /* Compiler specific tests for systems where size_t is known to be less than
     * 32 bits (some of these systems may no longer work because of the lack of
     * 'far' support; see above.)
-    */
+ */
 #  if (defined(__TURBOC__) && !defined(__FLAT__)) ||\
    (defined(_MSC_VER) && defined(MAXSEG_64K))
 #     define PNG_SMALL_SIZE_T

@@ -578,7 +578,7 @@ typedef struct png_text_struct
                              -1: tEXt, none
                               0: zTXt, deflate
                               1: iTXt, none
-                              2: iTXt, deflate  */
+                              2: iTXt, deflate */
    png_charp key;          /* keyword, 1-79 character description of "text" */
    png_charp text;         /* comment, may be an empty string (ie "")
                               or a NULL pointer */
@@ -643,7 +643,7 @@ typedef struct png_unknown_chunk_t
     * more bits set than are listed below.  Always treat the value as a
     * bitmask.  On write set only one bit - setting multiple bits may cause the
     * chunk to be written in multiple places.
-    */
+ */
    png_byte location; /* mode of operation at read time */
 }
 png_unknown_chunk;
@@ -1077,7 +1077,7 @@ PNG_EXPORT(22, void, png_read_info,
    /* Convert to a US string format: there is no localization support in this
     * routine.  The original implementation used a 29 character buffer in
     * png_struct, this will be removed in future versions.
-    */
+ */
 #if PNG_LIBPNG_VER < 10700
 /* To do: remove this from libpng17 (and from libpng17/png.c and pngstruct.h) */
 PNG_EXPORTA(23, png_const_charp, png_convert_to_rfc1123,
@@ -1518,10 +1518,10 @@ PNG_EXPORT(66, void, png_set_crc_action,
  *      value                       action:critical     action:ancillary
  */
 #define PNG_CRC_DEFAULT       0  /* error/quit          warn/discard data */
-#define PNG_CRC_ERROR_QUIT    1  /* error/quit          error/quit        */
+#define PNG_CRC_ERROR_QUIT    1  /* error/quit          error/quit */
 #define PNG_CRC_WARN_DISCARD  2  /* (INVALID)           warn/discard data */
-#define PNG_CRC_WARN_USE      3  /* warn/use data       warn/use data     */
-#define PNG_CRC_QUIET_USE     4  /* quiet/use data      quiet/use data    */
+#define PNG_CRC_WARN_USE      3  /* warn/use data       warn/use data */
+#define PNG_CRC_QUIET_USE     4  /* quiet/use data      quiet/use data */
 #define PNG_CRC_NO_CHANGE     5  /* use current value   use current value */
 
 #ifdef PNG_WRITE_SUPPORTED
@@ -2012,7 +2012,7 @@ PNG_EXPORT(123, png_uint_32, png_get_x_pixels_per_meter,
 PNG_EXPORT(124, png_uint_32, png_get_y_pixels_per_meter,
    (png_const_structrp png_ptr, png_const_inforp info_ptr));
 
-/* Returns pixel aspect ratio, computed from pHYs chunk data.  */
+/* Returns pixel aspect ratio, computed from pHYs chunk data. */
 PNG_FP_EXPORT(125, float, png_get_pixel_aspect_ratio,
    (png_const_structrp png_ptr, png_const_inforp info_ptr))
 PNG_FIXED_EXPORT(210, png_fixed_point, png_get_pixel_aspect_ratio_fixed,
@@ -2127,7 +2127,7 @@ PNG_FIXED_EXPORT(253, png_uint_32, png_get_cLLI_fixed,
    (png_const_structrp png_ptr, png_const_inforp info_ptr,
     /* The values below are in cd/m2 (nits) and are scaled by 10,000; not
      * 100,000 as in the case of png_fixed_point.
-     */
+ */
     png_uint_32p maximum_content_light_level_scaled_by_10000,
     png_uint_32p maximum_frame_average_light_level_scaled_by_10000))
 #endif
@@ -2141,7 +2141,7 @@ PNG_FIXED_EXPORT(255, void, png_set_cLLI_fixed,
    (png_const_structrp png_ptr, png_inforp info_ptr,
     /* The values below are in cd/m2 (nits) and are scaled by 10,000; not
      * 100,000 as in the case of png_fixed_point.
-     */
+ */
     png_uint_32 maximum_content_light_level_scaled_by_10000,
     png_uint_32 maximum_frame_average_light_level_scaled_by_10000))
 #endif
@@ -2203,7 +2203,7 @@ PNG_FP_EXPORT(256, png_uint_32, png_get_mDCV,
     /* The chromaticities of the mastering display.  As cHRM, but independent of
      * the encoding endpoints in cHRM, or cICP, or iCCP.  These values will
      * always be in the range 0 to 1.3107.
-     */
+ */
     double *white_x, double *white_y,
     double *red_x, double *red_y,
     double *green_x, double *green_y,
@@ -2220,7 +2220,7 @@ PNG_FIXED_EXPORT(257, png_uint_32, png_get_mDCV_fixed,
     png_fixed_point *int_blue_x, png_fixed_point *int_blue_y,
     /* Mastering display luminance in cd/m2 (nits) multiplied (scaled) by
      * 10,000.
-     */
+ */
     png_uint_32p mastering_display_maximum_luminance_scaled_by_10000,
     png_uint_32p mastering_display_minimum_luminance_scaled_by_10000))
 #endif
@@ -2230,7 +2230,7 @@ PNG_FP_EXPORT(258, void, png_set_mDCV,
    (png_const_structrp png_ptr, png_inforp info_ptr,
     /* The chromaticities of the mastering display.  As cHRM, but independent of
      * the encoding endpoints in cHRM, or cICP, or iCCP.
-     */
+ */
     double white_x, double white_y,
     double red_x, double red_y,
     double green_x, double green_y,
@@ -2250,7 +2250,7 @@ PNG_FIXED_EXPORT(259, void, png_set_mDCV_fixed,
     png_fixed_point int_blue_x, png_fixed_point int_blue_y,
     /* These are PNG unsigned 4 byte values: 31-bit unsigned values.  The MSB
      * must be zero.
-     */
+ */
     png_uint_32 mastering_display_maximum_luminance_scaled_by_10000,
     png_uint_32 mastering_display_minimum_luminance_scaled_by_10000))
 #endif
@@ -2552,7 +2552,7 @@ PNG_EXPORT(174, void, png_set_unknown_chunks,
     * code won't be compiled on earlier versions you can rely on
     * png_set_unknown_chunks(write-ptr, png_get_unknown_chunks(read-ptr)) doing
     * the correct thing.
-    */
+ */
 
 PNG_EXPORT(175, void, png_set_unknown_chunk_location,
    (png_const_structrp png_ptr, png_inforp info_ptr,
@@ -2846,7 +2846,7 @@ PNG_EXPORT(207, void, png_save_uint_16,
 
    /* From libpng-1.4.0 until 1.4.4, the png_get_uint_16 macro (but not the
     * function) incorrectly returned a value of type png_uint_32.
-    */
+ */
 #  define PNG_get_uint_16(buf) \
    ((png_uint_16) \
     (((unsigned int)(*(buf)) << 8) + \
@@ -2954,7 +2954,7 @@ typedef struct
     *
     * The upper 30 bits of this value are reserved, the low two bits contain
     * a value as follows:
-    */
+ */
 #  define PNG_IMAGE_WARNING 1
 #  define PNG_IMAGE_ERROR 2
    /*
@@ -2965,7 +2965,7 @@ typedef struct
     *    1 - warning
     *    2 - error
     *    3 - error preceded by warning
-    */
+ */
 #  define PNG_IMAGE_FAILED(png_cntrl) ((((png_cntrl).warning_or_error)&0x03)>1)
 
    png_uint_32  warning_or_error;
@@ -3117,14 +3117,14 @@ typedef struct
    ((((fmt) & PNG_FORMAT_FLAG_LINEAR) >> 2)+1)
    /* Return the size in bytes of a single component of a pixel or color-map
     * entry (as appropriate) in the image: 1 or 2.
-    */
+ */
 
 #define PNG_IMAGE_SAMPLE_SIZE(fmt)\
    (PNG_IMAGE_SAMPLE_CHANNELS(fmt) * PNG_IMAGE_SAMPLE_COMPONENT_SIZE(fmt))
    /* This is the size of the sample data for one sample.  If the image is
     * color-mapped it is the size of one color-map entry (and image pixels are
     * one byte in size), otherwise it is the size of one image pixel.
-    */
+ */
 
 #define PNG_IMAGE_MAXIMUM_COLORMAP_COMPONENTS(fmt)\
    (PNG_IMAGE_SAMPLE_CHANNELS(fmt) * 256)
@@ -3139,7 +3139,7 @@ typedef struct
     * Alternatively use the PNG_IMAGE_COLORMAP_SIZE macro below to use the
     * information from one of the png_image_begin_read_ APIs and dynamically
     * allocate the required memory.
-    */
+ */
 
 /* Corresponding information about the pixels */
 #define PNG_IMAGE_PIXEL_(test,fmt)\
@@ -3149,13 +3149,13 @@ typedef struct
    PNG_IMAGE_PIXEL_(PNG_IMAGE_SAMPLE_CHANNELS,fmt)
    /* The number of separate channels (components) in a pixel; 1 for a
     * color-mapped image.
-    */
+ */
 
 #define PNG_IMAGE_PIXEL_COMPONENT_SIZE(fmt)\
    PNG_IMAGE_PIXEL_(PNG_IMAGE_SAMPLE_COMPONENT_SIZE,fmt)
    /* The size, in bytes, of each component in a pixel; 1 for a color-mapped
     * image.
-    */
+ */
 
 #define PNG_IMAGE_PIXEL_SIZE(fmt) PNG_IMAGE_PIXEL_(PNG_IMAGE_SAMPLE_SIZE,fmt)
    /* The size, in bytes, of a complete pixel; 1 for a color-mapped image. */
@@ -3171,7 +3171,7 @@ typedef struct
     * WARNING: this macro overflows for some images with more than one component
     * and very large image widths.  libpng will refuse to process an image where
     * this macro would overflow.
-    */
+ */
 
 #define PNG_IMAGE_BUFFER_SIZE(image, row_stride)\
    (PNG_IMAGE_PIXEL_COMPONENT_SIZE((image).format)*(image).height*(row_stride))
@@ -3180,13 +3180,13 @@ typedef struct
     *
     * WARNING: this macro overflows a 32-bit integer for some large PNG images,
     * libpng will refuse to process an image where such an overflow would occur.
-    */
+ */
 
 #define PNG_IMAGE_SIZE(image)\
    PNG_IMAGE_BUFFER_SIZE(image, PNG_IMAGE_ROW_STRIDE(image))
    /* Return the size, in bytes, of the image in memory given just a png_image;
     * the row stride is the minimum stride required for the image.
-    */
+ */
 
 #define PNG_IMAGE_COLORMAP_SIZE(image)\
    (PNG_IMAGE_SAMPLE_SIZE((image).format) * (image).colormap_entries)
@@ -3194,7 +3194,7 @@ typedef struct
     * format is not a color-map format this will return a size sufficient for
     * 256 entries in the given format; check PNG_FORMAT_FLAG_COLORMAP if
     * you don't want to allocate a color-map in this case.
-    */
+ */
 
 /* PNG_IMAGE_FLAG_*
  *
@@ -3204,7 +3204,7 @@ typedef struct
 #define PNG_IMAGE_FLAG_COLORSPACE_NOT_sRGB 0x01
    /* This indicates that the RGB values of the in-memory bitmap do not
     * correspond to the red, green and blue end-points defined by sRGB.
-    */
+ */
 
 #define PNG_IMAGE_FLAG_FAST 0x02
    /* On write emphasise speed over compression; the resultant PNG file will be
@@ -3215,7 +3215,7 @@ typedef struct
     * speed at the cost of increasing the image size by 25%, however for many
     * more compressible images the PNG file can be 10 times larger with only a
     * slight speed gain.
-    */
+ */
 
 #define PNG_IMAGE_FLAG_16BIT_sRGB 0x04
    /* On read if the image is a 16-bit per component image and there is no gAMA
@@ -3233,7 +3233,7 @@ typedef struct
     *
     * NOTE: the flag can only be set after the png_image_begin_read_ call,
     * because that call initializes the 'flags' field.
-    */
+ */
 
 #ifdef PNG_SIMPLIFIED_READ_SUPPORTED
 /* READ APIs
@@ -3247,7 +3247,7 @@ PNG_EXPORT(234, int, png_image_begin_read_from_file,
    (png_imagep image, const char *file_name));
    /* The named file is opened for read and the image header is filled in
     * from the PNG header in the file.
-    */
+ */
 
 PNG_EXPORT(235, int, png_image_begin_read_from_stdio,
    (png_imagep image, FILE *file));
@@ -3292,13 +3292,13 @@ PNG_EXPORT(237, int, png_image_finish_read,
     * be at least the size (in bytes) returned by PNG_IMAGE_COLORMAP_SIZE.
     * image->colormap_entries will be updated to the actual number of entries
     * written to the colormap; this may be less than the original value.
-    */
+ */
 
 PNG_EXPORT(238, void, png_image_free,
    (png_imagep image));
    /* Free any data allocated by libpng in image->opaque, setting the pointer to
     * NULL.  May be called at any time after the structure is initialized.
-    */
+ */
 #endif /* SIMPLIFIED_READ */
 
 #ifdef PNG_SIMPLIFIED_WRITE_SUPPORTED
@@ -3378,7 +3378,7 @@ PNG_EXPORT(245, int, png_image_write_to_memory,
     * 'memory' was NULL, the write would have succeeded but for the memory
     * buffer being too small.  *memory_bytes contains the required number of
     * bytes and will be bigger that the original value.
-    */
+ */
 
 #define png_image_write_get_memory_size(image, size, convert_to_8_bit, buffer,\
    row_stride, colormap)\
@@ -3392,7 +3392,7 @@ PNG_EXPORT(245, int, png_image_write_to_memory,
     *
     * NOTE: the macro returns true/false, if false is returned 'size' will be
     * set to zero and the write failed and probably will fail if tried again.
-    */
+ */
 
 /* You can pre-allocate the buffer by making sure it is of sufficient size
  * regardless of the amount of compression achieved.  The buffer size will
@@ -3408,7 +3408,7 @@ PNG_EXPORT(245, int, png_image_write_to_memory,
     * need to avoid this macro if your image size approaches 2^30 in width or
     * height.  The same goes for the remainder of these macros; they all produce
     * bigger numbers than the actual in-memory image size.
-    */
+ */
 #ifndef PNG_ZLIB_MAX_SIZE
 #  define PNG_ZLIB_MAX_SIZE(b) ((b)+(((b)+7U)>>3)+(((b)+63U)>>6)+11U)
    /* An upper bound on the number of compressed bytes given 'b' uncompressed
@@ -3416,7 +3416,7 @@ PNG_EXPORT(245, int, png_image_write_to_memory,
     * implementations of zlib compression may conceivably produce more data so
     * if your zlib implementation is not zlib itself redefine this macro
     * appropriately.
-    */
+ */
 #endif
 
 #define PNG_IMAGE_COMPRESSED_SIZE_MAX(image)\
@@ -3434,7 +3434,7 @@ PNG_EXPORT(245, int, png_image_write_to_memory,
     * following macro use this one with the result of
     * PNG_IMAGE_COMPRESSED_SIZE_MAX(image) as the second argument (most
     * compilers should handle this just fine.)
-    */
+ */
 
 #define PNG_IMAGE_PNG_SIZE_MAX(image)\
    PNG_IMAGE_PNG_SIZE_MAX_(image, PNG_IMAGE_COMPRESSED_SIZE_MAX(image))
@@ -3442,7 +3442,7 @@ PNG_EXPORT(245, int, png_image_write_to_memory,
     * The result is of type png_alloc_size_t, on 32-bit systems this may
     * overflow even though PNG_IMAGE_DATA_SIZE does not overflow; the write will
     * run out of buffer space but return a corrected size which should work.
-    */
+ */
 #endif /* SIMPLIFIED_WRITE */
 /*******************************************************************************
  *  END OF SIMPLIFIED API

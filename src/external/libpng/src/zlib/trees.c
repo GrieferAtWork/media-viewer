@@ -208,14 +208,14 @@ local void gen_codes(ct_data *tree, int max_code, ushf *bl_count) {
 
     /* The distribution counts are first used to generate the code values
      * without bit reversal.
-     */
+ */
     for (bits = 1; bits <= MAX_BITS; bits++) {
         code = (code + bl_count[bits - 1]) << 1;
         next_code[bits] = (ush)code;
     }
     /* Check that the bit counts in bl_count are consistent. The last code
      * must be all ones.
-     */
+ */
     Assert (code + bl_count[MAX_BITS] - 1 == (1 << MAX_BITS) - 1,
             "inconsistent bit counts");
     Tracev((stderr,"\ngen_codes: max_code %d ", max_code));
@@ -258,7 +258,7 @@ local void send_bits(deflate_state *s, int value, int length) {
     /* If not enough room in bi_buf, use (valid) bits from bi_buf and
      * (16 - bi_valid) bits from value, leaving (width - (16 - bi_valid))
      * unused bits in value.
-     */
+ */
     if (s->bi_valid > (int)Buf_size - length) {
         s->bi_buf |= (ush)value << s->bi_valid;
         put_short(s, s->bi_buf);
@@ -326,7 +326,7 @@ local void tr_static_init(void) {
     /* Note that the length 255 (match length 258) can be represented
      * in two different ways: code 284 + 5 bits or code 285, so we
      * overwrite length_code[255] to use the best encoding:
-     */
+ */
     _length_code[length - 1] = (uch)code;
 
     /* Initialize the mapping dist (0..32K) -> dist code (0..29) */
@@ -357,7 +357,7 @@ local void tr_static_init(void) {
     /* Codes 286 and 287 do not exist, but we must include them in the
      * tree construction to get a canonical Huffman tree (longest code
      * all ones)
-     */
+ */
     gen_codes((ct_data *)static_ltree, L_CODES+1, bl_count);
 
     /* The static distance tree is trivial: */
@@ -555,7 +555,7 @@ local void gen_bitlen(deflate_state *s, tree_desc *desc) {
 
     /* In a first pass, compute the optimal bit lengths (which may
      * overflow in the case of the bit length tree).
-     */
+ */
     tree[s->heap[s->heap_max]].Len = 0; /* root of the heap */
 
     for (h = s->heap_max + 1; h < HEAP_SIZE; h++) {
@@ -588,7 +588,7 @@ local void gen_bitlen(deflate_state *s, tree_desc *desc) {
         s->bl_count[max_length]--;
         /* The brother of the overflow item also moves one step up,
          * but this does not affect bl_count[max_length]
-         */
+ */
         overflow -= 2;
     } while (overflow > 0);
 
@@ -596,7 +596,7 @@ local void gen_bitlen(deflate_state *s, tree_desc *desc) {
      * h is still equal to HEAP_SIZE. (It is simpler to reconstruct all
      * lengths instead of fixing only the wrong ones. This idea is taken
      * from 'ar' written by Haruhiko Okumura.)
-     */
+ */
     for (bits = max_length; bits != 0; bits--) {
         n = s->bl_count[bits];
         while (n != 0) {
@@ -635,7 +635,7 @@ local void build_tree(deflate_state *s, tree_desc *desc) {
     /* Construct the initial heap, with least frequent element in
      * heap[SMALLEST]. The sons of heap[n] are heap[2*n] and heap[2*n + 1].
      * heap[0] is not used.
-     */
+ */
     s->heap_len = 0, s->heap_max = HEAP_SIZE;
 
     for (n = 0; n < elems; n++) {
@@ -651,7 +651,7 @@ local void build_tree(deflate_state *s, tree_desc *desc) {
      * and that at least one bit should be sent even if there is only one
      * possible code. So to avoid special checks later on we force at least
      * two codes of non zero frequency.
-     */
+ */
     while (s->heap_len < 2) {
         node = s->heap[++(s->heap_len)] = (max_code < 2 ? ++max_code : 0);
         tree[node].Freq = 1;
@@ -663,12 +663,12 @@ local void build_tree(deflate_state *s, tree_desc *desc) {
 
     /* The elements heap[heap_len/2 + 1 .. heap_len] are leaves of the tree,
      * establish sub-heaps of increasing lengths:
-     */
+ */
     for (n = s->heap_len/2; n >= 1; n--) pqdownheap(s, tree, n);
 
     /* Construct the Huffman tree by repeatedly combining the least two
      * frequent nodes.
-     */
+ */
     node = elems;              /* next internal node of the tree */
     do {
         pqremove(s, tree, n);  /* n = node of least frequency */
@@ -698,7 +698,7 @@ local void build_tree(deflate_state *s, tree_desc *desc) {
 
     /* At this point, the fields freq and dad are set. We can now
      * generate the bit lengths.
-     */
+ */
     gen_bitlen(s, (tree_desc *)desc);
 
     /* The field len is now set, we can generate the bit codes */
@@ -808,12 +808,12 @@ local int build_bl_tree(deflate_state *s) {
     build_tree(s, (tree_desc *)(&(s->bl_desc)));
     /* opt_len now includes the length of the tree representations, except the
      * lengths of the bit lengths codes and the 5 + 5 + 4 bits for the counts.
-     */
+ */
 
     /* Determine the number of bit length codes to send. The pkzip format
      * requires that at least 4 bit length codes be sent. (appnote.txt says
      * 3 but the actual value used is 4.)
-     */
+ */
     for (max_blindex = BL_CODES-1; max_blindex >= 3; max_blindex--) {
         if (s->bl_tree[bl_order[max_blindex]].Len != 0) break;
     }
@@ -967,7 +967,7 @@ local int detect_data_type(deflate_state *s) {
     /* block_mask is the bit mask of block-listed bytes
      * set bits 0..6, 14..25, and 28..31
      * 0xf3ffc07f = binary 11110011111111111100000001111111
-     */
+ */
     unsigned long block_mask = 0xf3ffc07fUL;
     int n;
 
@@ -986,7 +986,7 @@ local int detect_data_type(deflate_state *s) {
 
     /* There are no "block-listed" or "allow-listed" bytes:
      * this stream either is empty or has tolerated ("gray-listed") bytes only.
-     */
+ */
     return Z_BINARY;
 }
 
@@ -1016,11 +1016,11 @@ void ZLIB_INTERNAL _tr_flush_block(deflate_state *s, charf *buf,
                 s->static_len));
         /* At this point, opt_len and static_len are the total bit lengths of
          * the compressed block data, excluding the tree representations.
-         */
+ */
 
         /* Build the bit length tree for the above two trees, and get the index
          * in bl_order of the last bit length code to send.
-         */
+ */
         max_blindex = build_bl_tree(s);
 
         /* Determine the best encoding. Compute the block lengths in bytes. */
@@ -1052,7 +1052,7 @@ void ZLIB_INTERNAL _tr_flush_block(deflate_state *s, charf *buf,
          * the last block flush, because compression would have been
          * successful. If LIT_BUFSIZE <= WSIZE, it is never too late to
          * transform a block into a stored block.
-         */
+ */
         _tr_stored_block(s, buf, stored_len, last);
 
     } else if (static_lenb == opt_lenb) {
@@ -1075,7 +1075,7 @@ void ZLIB_INTERNAL _tr_flush_block(deflate_state *s, charf *buf,
     Assert (s->compressed_len == s->bits_sent, "bad compressed size");
     /* The above check is made mod 2^32, for files larger than 512 MB
      * and uLong implemented on 32 bits.
-     */
+ */
     init_block(s);
 
     if (last) {

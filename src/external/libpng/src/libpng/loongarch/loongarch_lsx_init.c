@@ -42,7 +42,7 @@ png_init_filter_functions_lsx(png_structp pp, unsigned int bpp)
     * and examining pngprefix.h; it must contain a #define for every external
     * function you add.  (Notice that this happens automatically for the
     * initialization function.)
-    */
+ */
 
    if (png_has_lsx())
    {

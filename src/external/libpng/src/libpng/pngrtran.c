@@ -282,7 +282,7 @@ translate_gamma_flags(png_fixed_point output_gamma, int is_screen)
     * flag is that it is pretty near impossible to work out what the correct
     * value is from Apple documentation - a working Mac system is needed to
     * discover the value!
-    */
+ */
    if (output_gamma == PNG_DEFAULT_sRGB ||
       output_gamma == PNG_FP_1 / PNG_DEFAULT_sRGB)
    {
@@ -314,7 +314,7 @@ convert_gamma_value(png_structrp png_ptr, double output_gamma)
     * API.  The alternative would just lead to undetected errors and spurious
     * bug reports.  Negative values fail inside the _fixed API unless they
     * correspond to the flag values.
-    */
+ */
    if (output_gamma > 0 && output_gamma < 128)
       output_gamma *= PNG_FP_1;
 
@@ -340,7 +340,7 @@ unsupported_gamma(png_structrp png_ptr, png_fixed_point gamma, int warn)
     * false if it fires.
     *
     * TODO: 1.8: make this an app_error in png_set_gamma as well.
-    */
+ */
    if (gamma < PNG_LIB_GAMMA_MIN || gamma > PNG_LIB_GAMMA_MAX)
    {
 #     define msg "gamma out of supported range"
@@ -377,7 +377,7 @@ png_set_alpha_mode_fixed(png_structrp png_ptr, int mode,
     * gamma may be changed below so get the file value first.  The default_gamma
     * is set here and from the simplified API (which uses a different algorithm)
     * so don't overwrite a set value:
-    */
+ */
    file_gamma = png_ptr->default_gamma;
    if (file_gamma == 0)
    {
@@ -400,7 +400,7 @@ png_set_alpha_mode_fixed(png_structrp png_ptr, int mode,
     * png_compose to do the work.  Calling both is only useful when
     * png_set_alpha_mode is used to set the default mode - PNG_ALPHA_PNG - along
     * with a default gamma value.  Otherwise PNG_COMPOSE must not be set.
-    */
+ */
    switch (mode)
    {
       case PNG_ALPHA_PNG:        /* default: png standard */
@@ -439,7 +439,7 @@ png_set_alpha_mode_fixed(png_structrp png_ptr, int mode,
 
    /* Finally, if pre-multiplying, set the background fields to achieve the
     * desired result.
-    */
+ */
    if (compose != 0)
    {
       /* And obtain alpha pre-multiplication by composing on black: */
@@ -512,7 +512,7 @@ png_set_quantize(png_structrp png_ptr, png_colorp palette,
        *
        * Be careful to avoid leaking memory. Applications are allowed to call
        * this function more than once per png_struct.
-       */
+ */
       png_free(png_ptr, png_ptr->quantize_index);
       png_ptr->quantize_index = NULL;
       png_ptr->quantize_index = (png_bytep)png_malloc(png_ptr,
@@ -527,7 +527,7 @@ png_set_quantize(png_structrp png_ptr, png_colorp palette,
       {
          /* This is easy enough, just throw out the least used colors.
           * Perhaps not the best solution, but good enough.
-          */
+ */
 
          png_bytep quantize_sort;
          int i, j;
@@ -543,7 +543,7 @@ png_set_quantize(png_structrp png_ptr, png_colorp palette,
           * out enough colors.  Note that we don't care about
           * sorting all the colors, just finding which are
           * least used.
-          */
+ */
 
          for (i = num_palette - 1; i >= maximum_colors; i--)
          {
@@ -575,7 +575,7 @@ png_set_quantize(png_structrp png_ptr, png_colorp palette,
 
             /* Put all the useful colors within the max, but don't
              * move the others.
-             */
+ */
             for (i = 0; i < maximum_colors; i++)
             {
                if ((int)quantize_sort[i] >= maximum_colors)
@@ -594,7 +594,7 @@ png_set_quantize(png_structrp png_ptr, png_colorp palette,
 
             /* Move all the used colors inside the max limit, and
              * develop a translation table.
-             */
+ */
             for (i = 0; i < maximum_colors; i++)
             {
                /* Only move the colors we need to */
@@ -653,7 +653,7 @@ png_set_quantize(png_structrp png_ptr, png_colorp palette,
           * and throw out one of them (chosen somewhat randomly).
           * [We don't understand this at all, so if someone wants to
           *  work on improving it, be our guest - AED, GRP]
-          */
+ */
          int i;
          int max_d;
          int num_new_palette;
@@ -687,7 +687,7 @@ png_set_quantize(png_structrp png_ptr, png_colorp palette,
           * having to do this all over again.
           *
           * I have not done extensive checking on this number.
-          */
+ */
          max_d = 96;
 
          while (num_new_palette > maximum_colors)
@@ -817,7 +817,7 @@ png_set_quantize(png_structrp png_ptr, png_colorp palette,
    {
       /* Allocate an owned copy rather than aliasing the caller's pointer,
        * so that png_read_destroy can free png_ptr->palette unconditionally.
-       */
+ */
       png_ptr->palette = png_voidcast(png_colorp, png_calloc(png_ptr,
           PNG_MAX_PALETTE_LENGTH * (sizeof (png_color))));
       memcpy(png_ptr->palette, palette, (unsigned int)num_palette *
@@ -912,7 +912,7 @@ png_set_gamma_fixed(png_structrp png_ptr, png_fixed_point scrn_gamma,
     * Since this is an API change (albeit a very minor one that removes an
     * undocumented API feature) the following checks were only enabled in
     * libpng-1.6.0.
-    */
+ */
    if (file_gamma <= 0)
       png_app_error(png_ptr, "invalid file gamma in png_set_gamma");
    if (scrn_gamma <= 0)
@@ -925,7 +925,7 @@ png_set_gamma_fixed(png_structrp png_ptr, png_fixed_point scrn_gamma,
    /* 1.6.47: png_struct::file_gamma and png_struct::screen_gamma are now only
     * written by this API.  This removes dependencies on the order of API calls
     * and allows the complex gamma checks to be delayed until needed.
-    */
+ */
    png_ptr->file_gamma = file_gamma;
    png_ptr->screen_gamma = scrn_gamma;
 }
@@ -1079,7 +1079,7 @@ png_set_rgb_to_gray_fixed(png_structrp png_ptr, int error_action,
    {
       /* Make this an error in 1.6 because otherwise the application may assume
        * that it just worked and get a memory overwrite.
-       */
+ */
       png_error(png_ptr,
           "Cannot do RGB_TO_GRAY without EXPAND_SUPPORTED");
 
@@ -1095,7 +1095,7 @@ png_set_rgb_to_gray_fixed(png_structrp png_ptr, int error_action,
           * for consistency; the inaccuracy is very small.  The code here always
           * overwrites the coefficients, regardless of whether they have been
           * defaulted or set already.
-          */
+ */
          red_int = (png_uint_16)(((png_uint_32)red*32768)/100000);
          green_int = (png_uint_16)(((png_uint_32)green*32768)/100000);
 
@@ -1157,7 +1157,7 @@ png_gamma_threshold(png_fixed_point screen_gamma, png_fixed_point file_gamma)
     * We want to compare the threshold with s*f - 1, if we get
     * overflow here it is because of wacky gamma values so we
     * turn on processing anyway.
-    */
+ */
    png_fixed_point gtest;
    return !png_muldiv(&gtest, screen_gamma, file_gamma, PNG_FP_1) ||
        png_gamma_significant(gtest);
@@ -1183,7 +1183,7 @@ png_init_palette_transformations(png_structrp png_ptr)
     *
     * STRIP_ALPHA has already been handled in the caller (by setting num_trans
     * to 0.)
-    */
+ */
    int input_has_alpha = 0;
    int input_has_transparency = 0;
 
@@ -1213,7 +1213,7 @@ png_init_palette_transformations(png_structrp png_ptr)
       /* Any alpha means background and associative alpha processing is
        * required, however if the alpha is 0 or 1 throughout OPTIMIZE_ALPHA
        * and ENCODE_ALPHA are irrelevant.
-       */
+ */
       png_ptr->transformations &= ~PNG_ENCODE_ALPHA;
       png_ptr->flags &= ~PNG_FLAG_OPTIMIZE_ALPHA;
 
@@ -1225,11 +1225,11 @@ png_init_palette_transformations(png_structrp png_ptr)
    /* png_set_background handling - deals with the complexity of whether the
     * background color is in the file format or the screen format in the case
     * where an 'expand' will happen.
-    */
+ */
 
    /* The following code cannot be entered in the alpha pre-multiplication case
     * because PNG_BACKGROUND_EXPAND is cancelled below.
-    */
+ */
    if ((png_ptr->transformations & PNG_BACKGROUND_EXPAND) != 0 &&
        (png_ptr->transformations & PNG_EXPAND) != 0)
    {
@@ -1248,7 +1248,7 @@ png_init_palette_transformations(png_structrp png_ptr)
             {
                /* Invert the alpha channel (in tRNS) unless the pixels are
                 * going to be expanded, in which case leave it for later
-                */
+ */
                int i, istop = png_ptr->num_trans;
 
                for (i = 0; i < istop; i++)
@@ -1268,7 +1268,7 @@ png_init_rgb_transformations(png_structrp png_ptr)
    /* Added to libpng-1.5.4: check the color type to determine whether there
     * is any alpha or transparency in the image and simply cancel the
     * background and alpha mode stuff if there isn't.
-    */
+ */
    int input_has_alpha = (png_ptr->color_type & PNG_COLOR_MASK_ALPHA) != 0;
    int input_has_transparency = png_ptr->num_trans > 0;
 
@@ -1278,7 +1278,7 @@ png_init_rgb_transformations(png_structrp png_ptr)
       /* Any alpha means background and associative alpha processing is
        * required, however if the alpha is 0 or 1 throughout OPTIMIZE_ALPHA
        * and ENCODE_ALPHA are irrelevant.
-       */
+ */
 #     ifdef PNG_READ_ALPHA_MODE_SUPPORTED
          png_ptr->transformations &= ~PNG_ENCODE_ALPHA;
          png_ptr->flags &= ~PNG_FLAG_OPTIMIZE_ALPHA;
@@ -1292,11 +1292,11 @@ png_init_rgb_transformations(png_structrp png_ptr)
    /* png_set_background handling - deals with the complexity of whether the
     * background color is in the file format or the screen format in the case
     * where an 'expand' will happen.
-    */
+ */
 
    /* The following code cannot be entered in the alpha pre-multiplication case
     * because PNG_BACKGROUND_EXPAND is cancelled below.
-    */
+ */
    if ((png_ptr->transformations & PNG_BACKGROUND_EXPAND) != 0 &&
        (png_ptr->transformations & PNG_EXPAND) != 0 &&
        (png_ptr->color_type & PNG_COLOR_MASK_COLOR) == 0)
@@ -1361,7 +1361,7 @@ png_resolve_file_gamma(png_const_structrp png_ptr)
     *    png_set_gamma; 1/png_struct::screen_gamma if not zero
     *
     *    0 (i.e. do no gamma handling)
-    */
+ */
    file_gamma = png_ptr->file_gamma;
    if (file_gamma != 0)
       return file_gamma;
@@ -1377,7 +1377,7 @@ png_resolve_file_gamma(png_const_structrp png_ptr)
    /* If png_reciprocal overflows, it returns 0, indicating to the caller that
     * there is no usable file gamma.  (The checks added to png_set_gamma and
     * png_set_alpha_mode should prevent a screen_gamma which would overflow.)
-    */
+ */
    if (png_ptr->screen_gamma != 0)
       file_gamma = png_reciprocal(png_ptr->screen_gamma);
 
@@ -1389,13 +1389,13 @@ png_init_gamma_values(png_structrp png_ptr)
 {
    /* The following temporary indicates if overall gamma correction is
     * required.
-    */
+ */
    int gamma_correction = 0;
    png_fixed_point file_gamma, screen_gamma;
 
    /* Resolve the file_gamma.  See above: if png_ptr::screen_gamma is set
     * file_gamma will always be set here:
-    */
+ */
    file_gamma = png_resolve_file_gamma(png_ptr);
    screen_gamma = png_ptr->screen_gamma;
 
@@ -1407,7 +1407,7 @@ png_init_gamma_values(png_structrp png_ptr)
       else
          /* Assume the output matches the input; a long time default behavior
           * of libpng, although the standard has nothing to say about this.
-          */
+ */
          screen_gamma = png_reciprocal(file_gamma);
    }
 
@@ -1432,7 +1432,7 @@ png_init_read_transformations(png_structrp png_ptr)
     *
     * First do updates that do not depend on the details of the PNG image data
     * being processed.
-    */
+ */
 
 #ifdef PNG_READ_GAMMA_SUPPORTED
    /* Prior to 1.5.4 these tests were performed from png_set_gamma, 1.5.4 adds
@@ -1450,7 +1450,7 @@ png_init_read_transformations(png_structrp png_ptr)
     * (e.g. if the file has a gAMA chunk but the screen gamma hasn't been
     * specified.)  In any case this flag may get turned off in the code
     * immediately below if the transform can be handled outside the row loop.
-    */
+ */
    if (png_init_gamma_values(png_ptr) != 0)
       png_ptr->transformations |= PNG_GAMMA;
 
@@ -1486,7 +1486,7 @@ png_init_read_transformations(png_structrp png_ptr)
     * 21) PNG_SWAP_ALPHA
     * 22) PNG_SWAP_BYTES
     * 23) PNG_USER_TRANSFORM [must be last]
-    */
+ */
 #ifdef PNG_READ_STRIP_ALPHA_SUPPORTED
    if ((png_ptr->transformations & PNG_STRIP_ALPHA) != 0 &&
        (png_ptr->transformations & PNG_COMPOSE) == 0)
@@ -1495,7 +1495,7 @@ png_init_read_transformations(png_structrp png_ptr)
        * transformations, before all other transformation, so it cancels out
        * the alpha handling.  It has the side effect negating the effect of
        * PNG_EXPAND_tRNS too:
-       */
+ */
       png_ptr->transformations &= ~(PNG_BACKGROUND_EXPAND | PNG_ENCODE_ALPHA |
          PNG_EXPAND_tRNS);
       png_ptr->flags &= ~PNG_FLAG_OPTIMIZE_ALPHA;
@@ -1506,7 +1506,7 @@ png_init_read_transformations(png_structrp png_ptr)
        * that do PNG_EXPAND_tRNS changes (perfectly possible given the
        * documentation - which says ask for what you want, accept what you
        * get.)  This makes the behavior consistent from 1.5.4:
-       */
+ */
       png_ptr->num_trans = 0;
    }
 #endif /* STRIP_ALPHA supported, no COMPOSE */
@@ -1514,7 +1514,7 @@ png_init_read_transformations(png_structrp png_ptr)
 #ifdef PNG_READ_ALPHA_MODE_SUPPORTED
    /* If the screen gamma is about 1.0 then the OPTIMIZE_ALPHA and ENCODE_ALPHA
     * settings will have no effect.
-    */
+ */
    if (png_gamma_significant(png_ptr->screen_gamma) == 0)
    {
       png_ptr->transformations &= ~PNG_ENCODE_ALPHA;
@@ -1525,7 +1525,7 @@ png_init_read_transformations(png_structrp png_ptr)
 #ifdef PNG_READ_RGB_TO_GRAY_SUPPORTED
    /* Make sure the coefficients for the rgb to gray conversion are set
     * appropriately.
-    */
+ */
    if ((png_ptr->transformations & PNG_RGB_TO_GRAY) != 0)
       png_set_rgb_coefficients(png_ptr);
 #endif
@@ -1546,12 +1546,12 @@ png_init_read_transformations(png_structrp png_ptr)
     * interdependencies.  The color type of the background should be recorded in
     * png_set_background, along with the bit depth, then the code has a record
     * of exactly what color space the background is currently in.
-    */
+ */
    if ((png_ptr->transformations & PNG_BACKGROUND_EXPAND) != 0)
    {
       /* PNG_BACKGROUND_EXPAND: the background is in the file color space, so if
        * the file was grayscale the background value is gray.
-       */
+ */
       if ((png_ptr->color_type & PNG_COLOR_MASK_COLOR) == 0)
          png_ptr->mode |= PNG_BACKGROUND_IS_GRAY;
    }
@@ -1562,7 +1562,7 @@ png_init_read_transformations(png_structrp png_ptr)
        * so the color is in the color space of the output or png_set_alpha_mode
        * was called and the color is black.  Ignore RGB_TO_GRAY because that
        * happens before GRAY_TO_RGB.
-       */
+ */
       if ((png_ptr->transformations & PNG_GRAY_TO_RGB) != 0)
       {
          if (png_ptr->background.red == png_ptr->background.green &&
@@ -1586,7 +1586,7 @@ png_init_read_transformations(png_structrp png_ptr)
     * earlier and the palette stuff is actually handled on the first row.  This
     * leads to the reported bug that the palette returned by png_get_PLTE is not
     * updated.
-    */
+ */
    if (png_ptr->color_type == PNG_COLOR_TYPE_PALETTE)
       png_init_palette_transformations(png_ptr);
 
@@ -1609,7 +1609,7 @@ png_init_read_transformations(png_structrp png_ptr)
        *
        * NOTE: this discards the low 16 bits of the user supplied background
        * color, but until expand_16 works properly there is no choice!
-       */
+ */
 #     define CHOP(x) (x)=((png_uint_16)PNG_DIV257(x))
       CHOP(png_ptr->background.red);
       CHOP(png_ptr->background.green);
@@ -1632,7 +1632,7 @@ png_init_read_transformations(png_structrp png_ptr)
        * color must be pre-expanded here.
        *
        * TODO: fix this too.
-       */
+ */
       png_ptr->background.red = (png_uint_16)(png_ptr->background.red * 257);
       png_ptr->background.green =
          (png_uint_16)(png_ptr->background.green * 257);
@@ -1647,7 +1647,7 @@ png_init_read_transformations(png_structrp png_ptr)
     * compositing on black.  This is probably sub-optimal and has been done in
     * 1.5.4 betas simply to enable external critique and testing (i.e. to
     * implement the new API quickly, without lots of internal changes.)
-    */
+ */
 
 #ifdef PNG_READ_GAMMA_SUPPORTED
 #  ifdef PNG_READ_BACKGROUND_SUPPORTED
@@ -1667,7 +1667,7 @@ png_init_read_transformations(png_structrp png_ptr)
     * In 1.5.4 this is addressed below by an additional check on the individual
     * file gamma - if it is not 1.0 both RGB_TO_GRAY and COMPOSE need the
     * tables.
-    */
+ */
    if ((png_ptr->transformations & PNG_GAMMA) != 0 ||
        ((png_ptr->transformations & PNG_RGB_TO_GRAY) != 0 &&
         (png_gamma_significant(png_ptr->file_gamma) != 0 ||
@@ -1692,7 +1692,7 @@ png_init_read_transformations(png_structrp png_ptr)
           * to do the same thing if both options are set a
           * double-gamma-correction happens.  This is true in all versions of
           * libpng to date.
-          */
+ */
          if ((png_ptr->transformations & PNG_RGB_TO_GRAY) != 0)
             png_warning(png_ptr,
                 "libpng does not support gamma+background+rgb_to_gray");
@@ -1701,7 +1701,7 @@ png_init_read_transformations(png_structrp png_ptr)
          {
             /* We don't get to here unless there is a tRNS chunk with non-opaque
              * entries - see the checking code at the start of this function.
-             */
+ */
             png_color back, back_1;
             png_colorp palette = png_ptr->palette;
             int num_palette = png_ptr->num_palette;
@@ -1795,7 +1795,7 @@ png_init_read_transformations(png_structrp png_ptr)
                      {
                         /* Premultiply only:
                          * component = round((component * alpha) / 255)
-                         */
+ */
                         png_uint_32 component;
 
                         component = png_ptr->gamma_to_1[palette[i].red];
@@ -1818,7 +1818,7 @@ png_init_read_transformations(png_structrp png_ptr)
                         /* Composite with background color:
                          * component =
                          *    alpha * component + (1 - alpha) * background
-                         */
+ */
                         png_byte v, w;
 
                         v = png_ptr->gamma_to_1[palette[i].red];
@@ -1851,7 +1851,7 @@ png_init_read_transformations(png_structrp png_ptr)
              * NOTE: this is highly dubious; it removes the transformations in
              * place.  This seems inconsistent with the general treatment of the
              * transformations elsewhere.
-             */
+ */
             png_ptr->transformations &= ~(PNG_COMPOSE | PNG_GAMMA);
             png_ptr->flags &= ~PNG_FLAG_OPTIMIZE_ALPHA;
          } /* color_type == PNG_COLOR_TYPE_PALETTE */
@@ -1959,7 +1959,7 @@ png_init_read_transformations(png_structrp png_ptr)
 
          /* NOTE: there are other transformations that should probably be in
           * here too.
-          */
+ */
          for (i = 0; i < num_palette; i++)
          {
             palette[i].red = png_ptr->gamma_table[palette[i].red];
@@ -2029,7 +2029,7 @@ png_init_read_transformations(png_structrp png_ptr)
       /* significant bits can be in the range 1 to 7 for a meaningful result, if
        * the number of significant bits is 0 then no shift is done (this is an
        * error condition which is silently ignored.)
-       */
+ */
       if (shift > 0 && shift < 8)
          for (i=0; i<istop; ++i)
          {
@@ -2077,7 +2077,7 @@ png_read_transform_info(png_structrp png_ptr, png_inforp info_ptr)
       /* Sync info_ptr->palette with png_ptr->palette, which may
        * have been modified by png_init_read_transformations
        * (e.g. for gamma correction or background compositing).
-       */
+ */
       memcpy(info_ptr->palette, png_ptr->palette,
           PNG_MAX_PALETTE_LENGTH * (sizeof (png_color)));
    }
@@ -2090,7 +2090,7 @@ png_read_transform_info(png_structrp png_ptr, png_inforp info_ptr)
          /* This check must match what actually happens in
           * png_do_expand_palette; if it ever checks the tRNS chunk to see if
           * it is all opaque we must do the same (at present it does not.)
-          */
+ */
          if (png_ptr->num_trans > 0)
             info_ptr->color_type = PNG_COLOR_TYPE_RGB_ALPHA;
 
@@ -2122,7 +2122,7 @@ png_read_transform_info(png_structrp png_ptr, png_inforp info_ptr)
    defined(PNG_READ_ALPHA_MODE_SUPPORTED)
    /* The following is almost certainly wrong unless the background value is in
     * the screen space!
-    */
+ */
    if ((png_ptr->transformations & PNG_COMPOSE) != 0)
       info_ptr->background = png_ptr->background;
 #endif
@@ -2136,7 +2136,7 @@ png_read_transform_info(png_structrp png_ptr, png_inforp info_ptr)
     * TODO: this is confusing.  It only changes the result of png_get_gAMA and,
     * yes, it does return the value that the transformed data effectively has
     * but does any app really understand this?
-    */
+ */
    info_ptr->gamma = png_ptr->file_gamma;
 #endif
 
@@ -2157,12 +2157,12 @@ png_read_transform_info(png_structrp png_ptr, png_inforp info_ptr)
       /* No 16-bit support: force chopping 16-bit input down to 8, in this case
        * the app program can chose if both APIs are available by setting the
        * correct scaling to use.
-       */
+ */
 #     ifdef PNG_READ_STRIP_16_TO_8_SUPPORTED
          /* For compatibility with previous versions use the strip method by
           * default.  This code works because if PNG_SCALE_16_TO_8 is already
           * set the code below will do that in preference to the chop.
-          */
+ */
          png_ptr->transformations |= PNG_16_TO_8;
          info_ptr->bit_depth = 8;
 #     else
@@ -2273,7 +2273,7 @@ defined(PNG_READ_USER_TRANSFORM_SUPPORTED)
     * that the field is not always set - if png_read_update_info isn't called
     * the application has to either not do any transforms or get the calculation
     * right itself.
-    */
+ */
    png_ptr->info_rowbytes = info_ptr->rowbytes;
 
 #ifndef PNG_READ_EXPAND_SUPPORTED
@@ -2428,7 +2428,7 @@ png_do_unshift(png_row_infop row_info, png_bytep row,
          {
             /* A shift of more than the bit depth is an error condition but it
              * gets ignored here.
-             */
+ */
             if (shift[c] <= 0 || shift[c] >= bit_depth)
                shift[c] = 0;
 
@@ -2569,7 +2569,7 @@ png_do_scale_16_to_8(png_row_infop row_info, png_bytep row)
           * An alternative arithmetic calculation which also gives no errors is:
           *
           *    (V * 255 + 32895) >> 16
-          */
+ */
 
          png_int_32 tmp = *sp++; /* must be signed! */
          tmp += (((int)*sp++ - tmp + 128) * 65535) >> 24;
@@ -3159,7 +3159,7 @@ png_do_rgb_to_gray(png_structrp png_ptr, png_row_infop row_info, png_bytep row)
           * there is an overall gamma correction).  Prior to 1.5.5 this code
           * checked the linearized values for equality; this doesn't match
           * the documentation, the original values must be checked.
-          */
+ */
          if (png_ptr->gamma_from_1 != NULL && png_ptr->gamma_to_1 != NULL)
          {
             png_bytep sp = row;
@@ -3187,7 +3187,7 @@ png_do_rgb_to_gray(png_structrp png_ptr, png_row_infop row_info, png_bytep row)
                {
                   /* If there is no overall correction the table will not be
                    * set.
-                   */
+ */
                   if (png_ptr->gamma_table != NULL)
                      red = png_ptr->gamma_table[red];
 
@@ -3216,7 +3216,7 @@ png_do_rgb_to_gray(png_structrp png_ptr, png_row_infop row_info, png_bytep row)
                   rgb_error |= 1;
                   /* NOTE: this is the historical approach which simply
                    * truncates the results.
-                   */
+ */
                   *(dp++) = (png_byte)((rc*red + gc*green + bc*blue)>>15);
                }
 
@@ -3305,7 +3305,7 @@ png_do_rgb_to_gray(png_structrp png_ptr, png_row_infop row_info, png_bytep row)
                /* From 1.5.5 in the 16-bit case do the accurate conversion even
                 * in the 'fast' case - this is because this is where the code
                 * ends up when handling linear 16-bit data.
-                */
+ */
                gray16  = (png_uint_16)((rc*red + gc*green + bc*blue + 16384) >>
                   15);
                *(dp++) = (png_byte)((gray16 >> 8) & 0xff);
@@ -4337,7 +4337,7 @@ png_do_encode_alpha(png_row_infop row_info, png_bytep row, png_structrp png_ptr)
 
    /* Only get to here if called with a weird row_info; no harm has been done,
     * so just issue a warning.
-    */
+ */
    png_warning(png_ptr, "png_do_encode_alpha: unexpected call");
 }
 #endif
@@ -4460,7 +4460,7 @@ png_do_expand_palette(png_structrp png_ptr, png_row_infop row_info,
                   /* The RGBA optimization works with png_ptr->bit_depth == 8
                    * but sometimes row_info->bit_depth has been changed to 8.
                    * In these cases, the palette hasn't been riffled.
-                   */
+ */
                   i = png_do_expand_palette_rgba8_neon(png_ptr, row_info, row,
                       &sp, &dp);
                }
@@ -4764,7 +4764,7 @@ png_do_expand_16(png_row_infop row_info, png_bytep row)
        *
        *  Which happens to be exactly input * 257 and this can be achieved
        *  simply by byte replication in place (copying backwards).
-       */
+ */
       png_byte *sp = row + row_info->rowbytes; /* source, last byte + 1 */
       png_byte *dp = sp + row_info->rowbytes;  /* destination, end + 1 */
       while (dp > sp)
@@ -4809,7 +4809,7 @@ png_do_quantize(png_row_infop row_info, png_bytep row,
              * p = (((r >> 3) & 0x1f) << 10) |
              *    (((g >> 3) & 0x1f) << 5) |
              *    ((b >> 3) & 0x1f);
-             */
+ */
             p = (((r >> (8 - PNG_QUANTIZE_RED_BITS)) &
                 ((1 << PNG_QUANTIZE_RED_BITS) - 1)) <<
                 (PNG_QUANTIZE_GREEN_BITS + PNG_QUANTIZE_BLUE_BITS)) |
@@ -4887,7 +4887,7 @@ png_do_read_transformations(png_structrp png_ptr, png_row_infop row_info)
       /* Prior to 1.5.4 this output row/pass where the NULL pointer is, but this
        * error is incredibly rare and incredibly easy to debug without this
        * information.
-       */
+ */
       png_error(png_ptr, "NULL row buffer");
    }
 
@@ -4896,14 +4896,14 @@ png_do_read_transformations(png_structrp png_ptr, png_row_infop row_info)
     * PNG_WARN_UNINITIALIZED_ROW removed.  In 1.6 the new flag is set only for
     * all transformations, however in practice the ROW_INIT always gets done on
     * demand, if necessary.
-    */
+ */
    if ((png_ptr->flags & PNG_FLAG_DETECT_UNINITIALIZED) != 0 &&
        (png_ptr->flags & PNG_FLAG_ROW_INIT) == 0)
    {
       /* Application has failed to call either png_read_start_image() or
        * png_read_update_info() after setting transforms that expand pixels.
        * This check added to libpng-1.2.19 (but not enabled until 1.5.4).
-       */
+ */
       png_error(png_ptr, "Uninitialized row");
    }
 
@@ -5005,7 +5005,7 @@ png_do_read_transformations(png_structrp png_ptr, png_row_infop row_info)
 #ifdef PNG_READ_GRAY_TO_RGB_SUPPORTED
    /* If gray -> RGB, do so now only if background is non-gray; else do later
     * for performance reasons
-    */
+ */
    if ((png_ptr->transformations & PNG_GRAY_TO_RGB) != 0 &&
        (png_ptr->mode & PNG_BACKGROUND_IS_GRAY) == 0)
       png_do_gray_to_rgb(row_info, png_ptr->row_buf + 1);
@@ -5027,14 +5027,14 @@ png_do_read_transformations(png_structrp png_ptr, png_row_infop row_info)
    defined(PNG_READ_ALPHA_MODE_SUPPORTED)
       /* Because PNG_COMPOSE does the gamma transform if there is something to
        * do (if there is an alpha channel or transparency.)
-       */
+ */
        !((png_ptr->transformations & PNG_COMPOSE) != 0 &&
        ((png_ptr->num_trans != 0) ||
        (png_ptr->color_type & PNG_COLOR_MASK_ALPHA) != 0)) &&
 #endif
       /* Because png_init_read_transformations transforms the palette, unless
        * RGB_TO_GRAY will do the transform.
-       */
+ */
        (png_ptr->color_type != PNG_COLOR_TYPE_PALETTE))
       png_do_gamma(row_info, png_ptr->row_buf + 1, png_ptr);
 #endif
@@ -5063,7 +5063,7 @@ png_do_read_transformations(png_structrp png_ptr, png_row_infop row_info)
    /* There is no harm in doing both of these because only one has any effect,
     * by putting the 'scale' option first if the app asks for scale (either by
     * calling the API or in a TRANSFORM flag) this is what happens.
-    */
+ */
    if ((png_ptr->transformations & PNG_16_TO_8) != 0)
       png_do_chop(row_info, png_ptr->row_buf + 1);
 #endif
@@ -5079,7 +5079,7 @@ png_do_read_transformations(png_structrp png_ptr, png_row_infop row_info)
     * that previous transformations can handle the PNG_EXPAND_16 flag if this
     * is efficient (particularly true in the case of gamma correction, where
     * better accuracy results faster!)
-    */
+ */
    if ((png_ptr->transformations & PNG_EXPAND_16) != 0)
       png_do_expand_16(row_info, png_ptr->row_buf + 1);
 #endif

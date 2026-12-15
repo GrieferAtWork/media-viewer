@@ -56,7 +56,7 @@ png_err,(png_const_structrp png_ptr),
     * erroneously as '\0', instead of the empty string "".  This was
     * apparently an error, introduced in libpng-1.2.20, and png_default_error
     * will crash in this case.
-    */
+ */
    if (png_ptr != NULL && png_ptr->error_fn != NULL)
       (*(png_ptr->error_fn))(png_constcast(png_structrp,png_ptr), "");
 
@@ -102,7 +102,7 @@ png_format_number(png_const_charp start, png_charp end, int format,
 
    /* This is written so that the loop always runs at least once, even with
     * number zero.
-    */
+ */
    while (end > start && (number != 0 || count < mincount))
    {
 
@@ -155,7 +155,7 @@ png_format_number(png_const_charp start, png_charp end, int format,
          /* End of the fraction, but maybe nothing was output?  In that case
           * drop the decimal point.  If the number is a true zero handle that
           * here.
-          */
+ */
          if (output != 0)
             *--end = '.';
          else if (number == 0) /* and !output */
@@ -234,7 +234,7 @@ png_formatted_warning(png_const_structrp png_ptr, png_warning_parameters p,
     * overflow doesn't happen because this code checks!  If someone figures
     * out how to send us a message longer than 192 bytes, all that will
     * happen is that the message will be truncated appropriately.
-    */
+ */
    size_t i = 0; /* Index in the msg[] buffer: */
    char msg[192];
 
@@ -243,12 +243,12 @@ png_formatted_warning(png_const_structrp png_ptr, png_warning_parameters p,
     * the trailing '\0'.  It may (in the case of a parameter) read more than
     * one character from message[]; it must check for '\0' and continue to the
     * test if it finds the end of string.
-    */
+ */
    while (i<(sizeof msg)-1 && *message != '\0')
    {
       /* '@' at end of string is now just printed (previously it was skipped);
        * it is an error in the calling code to terminate the string with @.
-       */
+ */
       if (p != NULL && *message == '@' && message[1] != '\0')
       {
          int parameter_char = *++message; /* Consume the '@' */
@@ -257,7 +257,7 @@ png_formatted_warning(png_const_structrp png_ptr, png_warning_parameters p,
 
          /* Search for the parameter digit, the index in the string is the
           * parameter to use.
-          */
+ */
          while (valid_parameters[parameter] != parameter_char &&
             valid_parameters[parameter] != '\0')
             ++parameter;
@@ -272,7 +272,7 @@ png_formatted_warning(png_const_structrp png_ptr, png_warning_parameters p,
             /* No need to copy the trailing '\0' here, but there is no guarantee
              * that parm[] has been initialized, so there is no guarantee of a
              * trailing '\0':
-             */
+ */
             while (i<(sizeof msg)-1 && *parm != '\0' && parm < pend)
                msg[i++] = *parm++;
 
@@ -283,12 +283,12 @@ png_formatted_warning(png_const_structrp png_ptr, png_warning_parameters p,
 
          /* else not a parameter and there is a character after the @ sign; just
           * copy that.  This is known not to be '\0' because of the test above.
-          */
+ */
       }
 
       /* At this point *message can't be '\0', even in the bad parameter case
        * above where there is a lone '@' at the end of the message string.
-       */
+ */
       msg[i++] = *message++;
    }
 
@@ -298,7 +298,7 @@ png_formatted_warning(png_const_structrp png_ptr, png_warning_parameters p,
    /* And this is the formatted message. It may be larger than
     * PNG_MAX_ERROR_TEXT, but that is only used for 'chunk' errors and these
     * are not (currently) formatted.
-    */
+ */
    png_warning(png_ptr, msg);
 }
 #endif /* WARNINGS */
@@ -482,7 +482,7 @@ png_chunk_report(png_const_structrp png_ptr, png_const_charp message, int error)
 
    /* This is always supported, but for just read or just write it
     * unconditionally does the right thing.
-    */
+ */
 #  if defined(PNG_READ_SUPPORTED) && defined(PNG_WRITE_SUPPORTED)
       if ((png_ptr->mode & PNG_IS_READ_STRUCT) != 0)
 #  endif
@@ -553,7 +553,7 @@ png_set_longjmp_fn(png_structrp png_ptr, png_longjmp_ptr longjmp_fn,
     * semantics that this call will not fail.  If the size is larger, however,
     * the buffer is allocated and this may fail, causing the function to return
     * NULL.
-    */
+ */
    if (png_ptr == NULL)
       return NULL;
 
@@ -589,7 +589,7 @@ png_set_longjmp_fn(png_structrp png_ptr, png_longjmp_ptr longjmp_fn,
              * with a stack allocated jmp_buf when the application regained
              * control.  It's always possible to fix this up, but for the moment
              * this is a png_error because that makes it easy to detect.
-             */
+ */
             png_error(png_ptr, "Libpng jmp_buf still allocated");
             /* png_ptr->jmp_buf_ptr = &png_ptr->jmp_buf_local; */
          }
@@ -604,7 +604,7 @@ png_set_longjmp_fn(png_structrp png_ptr, png_longjmp_ptr longjmp_fn,
 
    /* Finally fill in the function, now we have a satisfactory buffer. It is
     * valid to change the function on every call.
-    */
+ */
    png_ptr->longjmp_fn = longjmp_fn;
    return png_ptr->jmp_buf_ptr;
 }
@@ -618,14 +618,14 @@ png_free_jmpbuf(png_structrp png_ptr)
 
       /* A size of 0 is used to indicate a local, stack, allocation of the
        * pointer; used here and in png.c
-       */
+ */
       if (jb != NULL && png_ptr->jmp_buf_size > 0)
       {
 
          /* This stuff is so that a failure to free the error control structure
           * does not leave libpng in a state with no valid error handling: the
           * free always succeeds, if there is an error it gets ignored.
-          */
+ */
          if (jb != &png_ptr->jmp_buf_local)
          {
             /* Make an internal, libpng, jmp_buf to return here */
@@ -686,7 +686,7 @@ png_longjmp,(png_const_structrp png_ptr, int val),
     * this the ANSI-C abort() function is used unless a different method is
     * implemented by overriding the default configuration setting for
     * PNG_ABORT().
-    */
+ */
    PNG_ABORT();
 }
 
@@ -759,7 +759,7 @@ png_set_strip_error_numbers(png_structrp png_ptr, png_uint_32 strip_mode)
    /* Currently the above both depend on SETJMP_SUPPORTED, however it would be
     * possible to implement without setjmp support just so long as there is some
     * way to handle the error return here:
-    */
+ */
 PNG_FUNCTION(void /* PRIVATE */, (PNGCBAPI
 png_safe_error),(png_structp png_nonconst_ptr, png_const_charp error_message),
     PNG_NORETURN)
@@ -769,7 +769,7 @@ png_safe_error),(png_structp png_nonconst_ptr, png_const_charp error_message),
 
    /* An error is always logged here, overwriting anything (typically a warning)
     * that is already there:
-    */
+ */
    if (image != NULL)
    {
       png_safecat(image->message, (sizeof image->message), 0, error_message);
@@ -778,7 +778,7 @@ png_safe_error),(png_structp png_nonconst_ptr, png_const_charp error_message),
       /* Retrieve the jmp_buf from within the png_control, making this work for
        * C++ compilation too is pretty tricky: C++ wants a pointer to the first
        * element of a jmp_buf, but C doesn't tell us the type of that.
-       */
+ */
       if (image->opaque != NULL && image->opaque->error_buf != NULL)
          longjmp(png_control_jmp_buf(image->opaque), 1);
 
@@ -834,13 +834,13 @@ png_safe_execute(png_imagep image, int (*function)(png_voidp), png_voidp arg)
     * return of false above or because of an uncaught png_error from the
     * function itself.  Ensure that the error_buf is always set back to the
     * value saved above:
-    */
+ */
    image->opaque->error_buf = saved_error_buf;
 
    /* On the final false return, when about to return control to the caller, the
     * image is freed (png_image_free does this check but it is duplicated here
     * for clarity:
-    */
+ */
    if (saved_error_buf == NULL)
       png_image_free(image);
 

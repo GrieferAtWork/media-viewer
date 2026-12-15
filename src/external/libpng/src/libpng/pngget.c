@@ -25,7 +25,7 @@ png_get_valid(png_const_structrp png_ptr, png_const_inforp info_ptr,
       /* png_handle_PLTE() may have canceled a valid tRNS chunk but left the
        * 'valid' flag for the detection of duplicate chunks. Do not report a
        * valid tRNS chunk in this case.
-       */
+ */
       if (flag == PNG_INFO_tRNS && png_ptr->num_trans == 0)
          return 0;
 #endif
@@ -226,7 +226,7 @@ png_get_pixel_aspect_ratio_fixed(png_const_structrp png_ptr,
 
       /* The following casts work because a PNG 4 byte integer only has a valid
        * range of 0..2^31-1; otherwise the cast might overflow.
-       */
+ */
       if (png_muldiv(&res, (png_int_32)info_ptr->y_pixels_per_unit, PNG_FP_1,
           (png_int_32)info_ptr->x_pixels_per_unit) != 0)
          return res;
@@ -327,7 +327,7 @@ ppi_from_ppm(png_uint_32 ppm)
 #if 0
    /* The conversion is *(2.54/100), in binary (32 digits):
     * .00000110100000001001110101001001
-    */
+ */
    png_uint_32 t1001, t1101;
    ppm >>= 1;                  /* .1 */
    t1001 = ppm + (ppm >> 3);   /* .1001 */
@@ -342,7 +342,7 @@ ppi_from_ppm(png_uint_32 ppm)
 #else
    /* The argument is a PNG unsigned integer, so it is not permitted
     * to be bigger than 2^31.
-    */
+ */
    png_fixed_point result;
    if (ppm <= PNG_UINT_31_MAX && png_muldiv(&result, (png_int_32)ppm, 127,
        5000) != 0)
@@ -379,7 +379,7 @@ png_fixed_inches_from_microns(png_const_structrp png_ptr, png_int_32 microns)
     * inches is simply *(100/2.54), so we want *(10/2.54) == 500/127.
     * Notice that this can overflow - a warning is output and 0 is
     * returned.
-    */
+ */
    png_fixed_point result;
 
    if (png_muldiv(&result, microns, 500, 127) != 0)
@@ -414,7 +414,7 @@ png_get_x_offset_inches(png_const_structrp png_ptr, png_const_inforp info_ptr)
 {
    /* To avoid the overflow do the conversion directly in floating
     * point.
-    */
+ */
    return (float)(png_get_x_offset_microns(png_ptr, info_ptr) * .00003937);
 }
 #endif
@@ -425,7 +425,7 @@ png_get_y_offset_inches(png_const_structrp png_ptr, png_const_inforp info_ptr)
 {
    /* To avoid the overflow do the conversion directly in floating
     * point.
-    */
+ */
    return (float)(png_get_y_offset_microns(png_ptr, info_ptr) * .00003937);
 }
 #endif
@@ -730,7 +730,7 @@ png_get_iCCP(png_const_structrp png_ptr, png_inforp info_ptr,
       *proflen = png_get_uint_32(info_ptr->iccp_profile);
       /* This is somewhat irrelevant since the profile data returned has
        * actually been uncompressed.
-       */
+ */
       if (compression_type != NULL)
          *compression_type = PNG_COMPRESSION_TYPE_BASE;
       return PNG_INFO_iCCP;
@@ -970,7 +970,7 @@ png_get_IHDR(png_const_structrp png_ptr, png_const_inforp info_ptr,
     * assigned in png_set_IHDR().  We do the check anyhow in case an
     * application has ignored our advice not to mess with the members
     * of info_ptr directly.
-    */
+ */
    png_check_IHDR(png_ptr, info_ptr->width, info_ptr->height,
        info_ptr->bit_depth, info_ptr->color_type, info_ptr->interlace_type,
        info_ptr->compression_type, info_ptr->filter_type);
@@ -1043,7 +1043,7 @@ png_get_sCAL_fixed(png_const_structrp png_ptr, png_const_inforp info_ptr,
       /*TODO: make this work without FP support; the API is currently eliminated
        * if neither floating point APIs nor internal floating point arithmetic
        * are enabled.
-       */
+ */
       *width = png_fixed(png_ptr, atof(info_ptr->scal_s_width), "sCAL width");
       *height = png_fixed(png_ptr, atof(info_ptr->scal_s_height),
           "sCAL height");

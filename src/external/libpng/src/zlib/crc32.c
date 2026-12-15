@@ -273,7 +273,7 @@ local void make_crc_table(void) {
           z_word_t's, and so requires a 64-bit type be available. In that case,
           z_word_t must be defined to be 64-bits. This code then also generates
           and writes out the tables for the case that z_word_t is 32 bits.
-         */
+ */
 #if !defined(W) || W != 8
 #  error Need a 64-bit integer type in order to generate crc32.h.
 #endif
@@ -706,7 +706,7 @@ uLong ZEXPORT crc32_z(uLong crc, const unsigned char FAR *buf, z_size_t len) {
             /*
               Process the first blks-1 blocks, computing the CRCs on each braid
               independently.
-             */
+ */
             while (--blks) {
                 /* Load the word for each braid into registers. */
                 word0 = crc0 ^ words[0];
@@ -768,7 +768,7 @@ uLong ZEXPORT crc32_z(uLong crc, const unsigned char FAR *buf, z_size_t len) {
             /*
               Process the last block, combining the CRCs of the N braids at the
               same time.
-             */
+ */
             crc = crc_word(crc0 ^ words[0]);
 #if N > 1
             crc = crc_word(crc1 ^ words[1] ^ crc);
@@ -828,7 +828,7 @@ uLong ZEXPORT crc32_z(uLong crc, const unsigned char FAR *buf, z_size_t len) {
             /*
               Process the first blks-1 blocks, computing the CRCs on each braid
               independently.
-             */
+ */
             while (--blks) {
                 /* Load the word for each braid into registers. */
                 word0 = crc0 ^ words[0];
@@ -890,7 +890,7 @@ uLong ZEXPORT crc32_z(uLong crc, const unsigned char FAR *buf, z_size_t len) {
             /*
               Process the last block, combining the CRCs of the N braids at the
               same time.
-             */
+ */
             comb = crc_word_big(crc0 ^ words[0]);
 #if N > 1
             comb = crc_word_big(crc1 ^ words[1] ^ comb);
@@ -913,7 +913,7 @@ uLong ZEXPORT crc32_z(uLong crc, const unsigned char FAR *buf, z_size_t len) {
 
         /*
           Update the pointer to the remaining bytes to process.
-         */
+ */
         buf = (unsigned char const *)words;
     }
 

@@ -52,7 +52,7 @@ png_read_filter_row_sub_rvv(size_t len, size_t bpp, unsigned char *row)
     *
     * a .. [v0](e8)
     * x .. [v8](e8)
-    */
+ */
 
    size_t vl = __riscv_vsetvl_e8m1(bpp);
 
@@ -110,7 +110,7 @@ png_read_filter_row_avg_rvv(size_t len, size_t bpp, unsigned char *row,
     * b ..   [v4](e8)
     * x ..   [v8](e8)
     * tmp .. [v12-v13](e16)
-    */
+ */
 
    /* first pixel */
 
@@ -193,7 +193,7 @@ png_read_filter_row_paeth_rvv(size_t len, size_t bpp, unsigned char *row,
     * x .. [v8](e8)
     * p .. [v12-v13](e16)
     * pa, pb, pc .. [v16-v17, v20-v21, v24-v25](e16)
-    */
+ */
 
    /* first pixel */
 
@@ -246,7 +246,7 @@ png_read_filter_row_paeth_rvv(size_t len, size_t bpp, unsigned char *row,
        * - If pa <= pb and pa <= pc, use a
        * - Else if pb <= pc, use b
        * - Else use c
-       */
+ */
 
       /* if (pb < pa) { pa = pb; a = b; } */
       vbool8_t m1 = __riscv_vmsltu_vv_u16m2_b8(pb, pa, vl);

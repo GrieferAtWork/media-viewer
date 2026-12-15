@@ -128,18 +128,18 @@ typedef struct internal_state {
      * performed with a length multiple of the block size. Also, it limits
      * the window size to 64K, which is quite useful on MSDOS.
      * To do: use the user input buffer as sliding window.
-     */
+ */
 
     ulg window_size;
     /* Actual size of window: 2*wSize, except when the user input buffer
      * is directly used as sliding window.
-     */
+ */
 
     Posf *prev;
     /* Link to older string with same hash index. To limit the size of this
      * array to 64K, this link is maintained only for the last 32K strings.
      * An index in this array is thus a window index modulo 32K.
-     */
+ */
 
     Posf *head; /* Heads of the hash chains or NIL. */
 
@@ -153,12 +153,12 @@ typedef struct internal_state {
      * step. It must be such that after MIN_MATCH steps, the oldest
      * byte no longer takes part in the hash key, that is:
      *   hash_shift * MIN_MATCH >= hash_bits
-     */
+ */
 
     long block_start;
     /* Window position at the beginning of the current output block. Gets
      * negative when the window is moved backwards.
-     */
+ */
 
     uInt match_length;           /* length of best match */
     IPos prev_match;             /* previous match */
@@ -170,24 +170,24 @@ typedef struct internal_state {
     uInt prev_length;
     /* Length of the best match at previous step. Matches not greater than this
      * are discarded. This is used in the lazy match evaluation.
-     */
+ */
 
     uInt max_chain_length;
     /* To speed up deflation, hash chains are never searched beyond this
      * length.  A higher limit improves compression ratio but degrades the
      * speed.
-     */
+ */
 
     uInt max_lazy_match;
     /* Attempt to find a better match only when the current match is strictly
      * smaller than this value. This mechanism is used only for compression
      * levels >= 4.
-     */
+ */
 #   define max_insert_length  max_lazy_match
     /* Insert new strings in the hash table only if the match length is not
      * greater than this length. This saves time but degrades compression.
      * max_insert_length is used only for compression levels <= 3.
-     */
+ */
 
     int level;    /* compression level (1..9) */
     int strategy; /* favor or force Huffman coding*/
@@ -215,11 +215,11 @@ typedef struct internal_state {
     int heap_max;               /* element of largest frequency */
     /* The sons of heap[n] are heap[2*n] and heap[2*n+1]. heap[0] is not used.
      * The same heap array is used to build all trees.
-     */
+ */
 
     uch depth[2*L_CODES+1];
     /* Depth of each subtree used as tie breaker for trees of equal frequency
-     */
+ */
 
 #ifdef LIT_MEM
 #   define LIT_BUFS 5
@@ -248,7 +248,7 @@ typedef struct internal_state {
      *     fast adaptation but have of course the overhead of transmitting
      *     trees more frequently.
      *   - I can't count above 4
-     */
+ */
 
     uInt sym_next;      /* running index in symbol buffer */
     uInt sym_end;       /* symbol table full when sym_next reaches this */
@@ -266,21 +266,21 @@ typedef struct internal_state {
     ush bi_buf;
     /* Output buffer. bits are inserted starting at the bottom (least
      * significant bits).
-     */
+ */
     int bi_valid;
     /* Number of valid bits in bi_buf.  All bits above the last valid bit
      * are always zero.
-     */
+ */
     int bi_used;
     /* Last number of used bits when going to a byte boundary.
-     */
+ */
 
     ulg high_water;
     /* High water mark offset in window for initialized bytes -- bytes above
      * this are set to zero in order to avoid memory check warnings when
      * longest match routines access bytes past the input.  This is then
      * updated to the new high water mark.
-     */
+ */
 
     int slid;
     /* True if the hash table has been slid since it was cleared. */

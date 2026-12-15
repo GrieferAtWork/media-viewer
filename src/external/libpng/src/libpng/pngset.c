@@ -162,7 +162,7 @@ void PNGFAPI
 png_set_cLLI_fixed(png_const_structrp png_ptr, png_inforp info_ptr,
     /* The values below are in cd/m2 (nits) and are scaled by 10,000; not
      * 100,000 as in the case of png_fixed_point.
-     */
+ */
     png_uint_32 maxCLL, png_uint_32 maxFALL)
 {
    png_debug1(1, "in %s storage function", "cLLI");
@@ -178,7 +178,7 @@ png_set_cLLI_fixed(png_const_structrp png_ptr, png_inforp info_ptr,
        *
        * The reference sRGB monitor is 80cd/m2 and the limit of PQ encoding is
        * 2kcd/m2.
-       */
+ */
       png_chunk_report(png_ptr, "cLLI light level exceeds PNG limit",
             PNG_CHUNK_WRITE_ERROR);
       return;
@@ -210,7 +210,7 @@ png_ITU_fixed_16(int *error, png_fixed_point v)
     * png_fixed() internal function with regard to errors: it's an error on
     * write, a chunk_benign_error on read: See the definition of
     * png_chunk_report in pngpriv.h.
-    */
+ */
    v /= 2; /* rounds to 0 in C: avoids insignificant arithmetic errors */
    if (v > 65535 || v < 0)
    {
@@ -265,7 +265,7 @@ png_set_mDCV_fixed(png_const_structrp png_ptr, png_inforp info_ptr,
        *
        * The reference sRGB monitor is 80cd/m2 and the limit of PQ encoding is
        * 2kcd/m2.
-       */
+ */
       png_chunk_report(png_ptr, "mDCV display light level exceeds PNG limit",
             PNG_CHUNK_WRITE_ERROR);
       return;
@@ -278,7 +278,7 @@ png_set_mDCV_fixed(png_const_structrp png_ptr, png_inforp info_ptr,
     * once, the second time with an invalid value.  This approach is more
     * obviously correct at the cost of typing and a very slight machine
     * overhead.
-    */
+ */
    info_ptr->mastering_red_x = rx;
    info_ptr->mastering_red_y = ry;
    info_ptr->mastering_green_x = gx;
@@ -404,7 +404,7 @@ png_set_hIST(png_const_structrp png_ptr, png_inforp info_ptr,
 
    /* Snapshot the caller's hist before freeing, in case it points to
     * info_ptr->hist (getter-to-setter aliasing).
-    */
+ */
    memcpy(safe_hist, hist, (unsigned int)info_ptr->num_palette *
        (sizeof (png_uint_16)));
    hist = safe_hist;
@@ -413,7 +413,7 @@ png_set_hIST(png_const_structrp png_ptr, png_inforp info_ptr,
 
    /* Changed from info->num_palette to PNG_MAX_PALETTE_LENGTH in
     * version 1.2.1
-    */
+ */
    info_ptr->hist = png_voidcast(png_uint_16p, png_malloc_warn(png_ptr,
        PNG_MAX_PALETTE_LENGTH * (sizeof (png_uint_16))));
 
@@ -473,7 +473,7 @@ png_set_IHDR(png_const_structrp png_ptr, png_inforp info_ptr,
 #ifdef PNG_APNG_SUPPORTED
    /* Assume a non-animated PNG in the beginning. This may be overridden after
     * seeing an acTL chunk later.
-    */
+ */
    info_ptr->num_frames = 1;
 #endif
 }
@@ -625,7 +625,7 @@ png_set_sCAL_s(png_const_structrp png_ptr, png_inforp info_ptr,
 
    /* Double check the unit (should never get here with an invalid
     * unit unless this is an API call.)
-    */
+ */
    if (unit != 1 && unit != 2)
       png_error(png_ptr, "Invalid sCAL unit");
 
@@ -793,7 +793,7 @@ png_set_PLTE(png_structrp png_ptr, png_inforp info_ptr,
 
    /* Snapshot the caller's palette before freeing, in case it points to
     * info_ptr->palette (getter-to-setter aliasing).
-    */
+ */
    if (num_palette > 0)
       memcpy(safe_palette, palette, (unsigned int)num_palette *
           (sizeof (png_color)));
@@ -816,7 +816,7 @@ png_set_PLTE(png_structrp png_ptr, png_inforp info_ptr,
     * Both buffers are allocated with png_calloc to zero-fill, because
     * the ARM NEON palette riffle reads all 256 entries unconditionally,
     * regardless of num_palette.
-    */
+ */
    png_free(png_ptr, png_ptr->palette);
    png_ptr->palette = NULL;
    png_ptr->palette = png_voidcast(png_colorp, png_calloc(png_ptr,
@@ -884,9 +884,9 @@ png_set_sRGB_gAMA_and_cHRM(png_const_structrp png_ptr, png_inforp info_ptr,
       png_set_cHRM_fixed(png_ptr, info_ptr,
          /* color      x       y */
          /* white */ 31270, 32900,
-         /* red   */ 64000, 33000,
+         /* red */ 64000, 33000,
          /* green */ 30000, 60000,
-         /* blue  */ 15000,  6000);
+         /* blue */ 15000,  6000);
 #  endif /* cHRM */
 }
 #endif /* sRGB */
@@ -974,7 +974,7 @@ png_set_text_2(png_const_structrp png_ptr, png_inforp info_ptr,
     * to hold all of the incoming text_ptr objects.  This compare can't overflow
     * because max_text >= num_text (anyway, subtract of two positive integers
     * can't overflow in any case.)
-    */
+ */
    if (num_text > info_ptr->max_text - info_ptr->num_text)
    {
       int old_num_text = info_ptr->num_text;
@@ -996,7 +996,7 @@ png_set_text_2(png_const_structrp png_ptr, png_inforp info_ptr,
 
          /* Now allocate a new array and copy the old members in; this does all
           * the overflow checks.
-          */
+ */
          new_text = png_voidcast(png_textp,png_realloc_array(png_ptr,
              info_ptr->text, old_num_text, max_text-old_num_text,
              sizeof *new_text));
@@ -1012,7 +1012,7 @@ png_set_text_2(png_const_structrp png_ptr, png_inforp info_ptr,
 
       /* Defer freeing the old array until after the copy loop below,
        * in case text_ptr aliases info_ptr->text (getter-to-setter).
-       */
+ */
       old_text = info_ptr->text;
 
       info_ptr->text = new_text;
@@ -1199,7 +1199,7 @@ png_set_tRNS(png_structrp png_ptr, png_inforp info_ptr,
    {
        /* Snapshot the caller's trans_alpha before freeing, in case it
         * points to info_ptr->trans_alpha (getter-to-setter aliasing).
-        */
+ */
        png_byte safe_trans[PNG_MAX_PALETTE_LENGTH];
 
        if (num_trans > 0 && num_trans <= PNG_MAX_PALETTE_LENGTH)
@@ -1214,7 +1214,7 @@ png_set_tRNS(png_structrp png_ptr, png_inforp info_ptr,
           /* Allocate info_ptr's copy of the transparency data.
            * Initialize all entries to fully opaque (0xff), then overwrite
            * the first num_trans entries with the actual values.
-           */
+ */
           info_ptr->trans_alpha = png_voidcast(png_bytep,
               png_malloc(png_ptr, PNG_MAX_PALETTE_LENGTH));
           memset(info_ptr->trans_alpha, 0xff, PNG_MAX_PALETTE_LENGTH);
@@ -1229,7 +1229,7 @@ png_set_tRNS(png_structrp png_ptr, png_inforp info_ptr,
            * png_free_data freed info_ptr->trans_alpha while
            * png_ptr->trans_alpha was still in use by the row transform
            * functions (e.g. png_do_expand_palette).
-           */
+ */
           png_free(png_ptr, png_ptr->trans_alpha);
           png_ptr->trans_alpha = NULL;
           png_ptr->trans_alpha = png_voidcast(png_bytep,
@@ -1301,7 +1301,7 @@ png_set_sPLT(png_const_structrp png_ptr,
 
    /* Use the internal realloc function, which checks for all the possible
     * overflows.  Notice that the parameters are (int) and (size_t)
-    */
+ */
    np = png_voidcast(png_sPLT_tp,png_realloc_array(png_ptr,
        info_ptr->splt_palettes, info_ptr->splt_palettes_num, nentries,
        sizeof *np));
@@ -1315,7 +1315,7 @@ png_set_sPLT(png_const_structrp png_ptr,
 
    /* Defer freeing the old array until after the copy loop below,
     * in case entries aliases info_ptr->splt_palettes (getter-to-setter).
-    */
+ */
    old_spalettes = info_ptr->splt_palettes;
 
    info_ptr->splt_palettes = np;
@@ -1340,7 +1340,7 @@ png_set_sPLT(png_const_structrp png_ptr,
 
       /* In the event of out-of-memory just return - there's no point keeping
        * on trying to add sPLT chunks.
-       */
+ */
       length = strlen(entries->name) + 1;
       np->name = png_voidcast(png_charp, png_malloc_base(png_ptr, length));
 
@@ -1352,7 +1352,7 @@ png_set_sPLT(png_const_structrp png_ptr,
       /* IMPORTANT: we have memory now that won't get freed if something else
        * goes wrong; this code must free it.  png_malloc_array produces no
        * warnings; use a png_chunk_report (below) if there is an error.
-       */
+ */
       np->entries = png_voidcast(png_sPLT_entryp, png_malloc_array(png_ptr,
           entries->nentries, sizeof (png_sPLT_entry)));
 
@@ -1366,13 +1366,13 @@ png_set_sPLT(png_const_structrp png_ptr,
       np->nentries = entries->nentries;
       /* This multiply can't overflow because png_malloc_array has already
        * checked it when doing the allocation.
-       */
+ */
       memcpy(np->entries, entries->entries,
           (unsigned int)entries->nentries * sizeof (png_sPLT_entry));
 
       /* Note that 'continue' skips the advance of the out pointer and out
        * count, so an invalid entry is not added.
-       */
+ */
       info_ptr->valid |= PNG_INFO_sPLT;
       ++(info_ptr->splt_palettes_num);
       ++np;
@@ -1449,7 +1449,7 @@ png_set_next_frame_fcTL(png_structp png_ptr, png_infop info_ptr,
 
    /* No checking is required for delay_num and delay_den.
     * They can hold any 16-bit value, including zero.
-    */
+ */
 
    if (blend_op == PNG_BLEND_OP_OVER)
    {
@@ -1535,7 +1535,7 @@ check_location(png_const_structrp png_ptr, int location)
    /* New in 1.6.0; copy the location and check it.  This is an API
     * change; previously the app had to use the
     * png_set_unknown_chunk_location API below for each chunk.
-    */
+ */
    if (location == 0 && (png_ptr->mode & PNG_IS_READ_STRUCT) == 0)
    {
       /* Write struct, so unknown chunks come from the app */
@@ -1548,19 +1548,19 @@ check_location(png_const_structrp png_ptr, int location)
 
    /* This need not be an internal error - if the app calls
     * png_set_unknown_chunks on a read pointer it must get the location right.
-    */
+ */
    if (location == 0)
       png_error(png_ptr, "invalid location in png_set_unknown_chunks");
 
    /* Now reduce the location to the top-most set bit by removing each least
     * significant bit in turn.
-    */
+ */
    while (location != (location & -location))
       location &= ~(location & -location);
 
    /* The cast is safe because 'location' is a bit mask and only the low four
     * bits are significant.
-    */
+ */
    return (png_byte)location;
 }
 
@@ -1580,7 +1580,7 @@ png_set_unknown_chunks(png_const_structrp png_ptr,
     * STORE_UNKNOWN_CHUNKS is set by both read and write code (compiling in this
     * code) but may be meaningless if the read or write handling of unknown
     * chunks is not compiled in.
-    */
+ */
 #  if !defined(PNG_READ_UNKNOWN_CHUNKS_SUPPORTED) && \
       defined(PNG_READ_SUPPORTED)
       if ((png_ptr->mode & PNG_IS_READ_STRUCT) != 0)
@@ -1604,7 +1604,7 @@ png_set_unknown_chunks(png_const_structrp png_ptr,
     * unknown critical chunks could be lost with just a warning resulting in
     * undefined behavior.  Now png_chunk_report is used to provide behavior
     * appropriate to read or write.
-    */
+ */
    np = png_voidcast(png_unknown_chunkp, png_realloc_array(png_ptr,
        info_ptr->unknown_chunks, info_ptr->unknown_chunks_num, num_unknowns,
        sizeof *np));
@@ -1618,7 +1618,7 @@ png_set_unknown_chunks(png_const_structrp png_ptr,
 
    /* Defer freeing the old array until after the copy loop below,
     * in case unknowns aliases info_ptr->unknown_chunks (getter-to-setter).
-    */
+ */
    old_unknowns = info_ptr->unknown_chunks;
 
    info_ptr->unknown_chunks = np; /* safe because it is initialized */
@@ -1628,7 +1628,7 @@ png_set_unknown_chunks(png_const_structrp png_ptr,
 
    /* Increment unknown_chunks_num each time round the loop to protect the
     * just-allocated chunk data.
-    */
+ */
    for (; num_unknowns > 0; --num_unknowns, ++unknowns)
    {
       memcpy(np->name, unknowns->name, (sizeof np->name));
@@ -1661,7 +1661,7 @@ png_set_unknown_chunks(png_const_structrp png_ptr,
       /* These increments are skipped on out-of-memory for the data - the
        * unknown chunk entry gets overwritten if the png_chunk_report returns.
        * This is correct in the read case (the chunk is just dropped.)
-       */
+ */
       ++np;
       ++(info_ptr->unknown_chunks_num);
    }
@@ -1677,7 +1677,7 @@ png_set_unknown_chunk_location(png_const_structrp png_ptr, png_inforp info_ptr,
     * before the call to png_set_unknown_chunks.
     *
     * TODO: add a png_app_warning in 1.7
-    */
+ */
    if (png_ptr != NULL && info_ptr != NULL && chunk >= 0 &&
       chunk < info_ptr->unknown_chunks_num)
    {
@@ -1721,7 +1721,7 @@ add_one_chunk(png_bytep list, unsigned int count, png_const_bytep add, int keep)
 
    /* Utility function: update the 'keep' state of a chunk if it is already in
     * the list, otherwise add it to the list.
-    */
+ */
    for (i=0; i<count; ++i, list += 5)
    {
       if (memcmp(list, add, 4) == 0)
@@ -1772,7 +1772,7 @@ png_set_keep_unknown_chunks(png_structrp png_ptr, int keep,
    {
       /* Ignore all unknown chunks and all chunks recognized by
        * libpng except for IHDR, PLTE, tRNS, IDAT, and IEND
-       */
+ */
       static const png_byte chunks_to_ignore[] = {
          98,  75,  71,  68, '\0',  /* bKGD */
          99,  72,  82,  77, '\0',  /* cHRM */
@@ -1807,7 +1807,7 @@ png_set_keep_unknown_chunks(png_structrp png_ptr, int keep,
       {
          /* Prior to 1.6.0 this was silently ignored, now it is an app_error
           * which can be switched off.
-          */
+ */
          png_app_error(png_ptr, "png_set_keep_unknown_chunks: no chunk list");
 
          return;
@@ -1821,7 +1821,7 @@ png_set_keep_unknown_chunks(png_structrp png_ptr, int keep,
       old_num_chunks = 0;
 
    /* Since num_chunks is always restricted to UINT_MAX/5 this can't overflow.
-    */
+ */
    if (num_chunks + old_num_chunks > UINT_MAX/5)
    {
       png_app_error(png_ptr, "png_set_keep_unknown_chunks: too many chunks");
@@ -1832,7 +1832,7 @@ png_set_keep_unknown_chunks(png_structrp png_ptr, int keep,
    /* If these chunks are being reset to the default then no more memory is
     * required because add_one_chunk above doesn't extend the list if the 'keep'
     * parameter is the default.
-    */
+ */
    if (keep != 0)
    {
       new_list = png_voidcast(png_bytep, png_malloc(png_ptr,
@@ -1852,7 +1852,7 @@ png_set_keep_unknown_chunks(png_structrp png_ptr, int keep,
     * already exists the code is updated, otherwise the chunk is added to the
     * end.  (In libpng 1.6.0 order no longer matters because this code enforces
     * the earlier convention that the last setting is the one that is used.)
-    */
+ */
    if (new_list != NULL)
    {
       png_const_bytep inlist;
@@ -1972,7 +1972,7 @@ png_set_compression_buffer_size(png_structrp png_ptr, size_t size)
 #ifndef __COVERITY__
       /* Some compilers complain that this is always false.  However, it
        * can be true when integer overflow happens.
-       */
+ */
       if (size > ZLIB_IO_MAX)
       {
          png_warning(png_ptr,
@@ -1985,7 +1985,7 @@ png_set_compression_buffer_size(png_structrp png_ptr, size_t size)
       {
          /* Deflate will potentially go into an infinite loop on a SYNC_FLUSH
           * if this is permitted.
-          */
+ */
          png_warning(png_ptr,
              "Compression buffer size cannot be reduced below 6");
 
@@ -2020,7 +2020,7 @@ png_set_user_limits(png_structrp png_ptr, png_uint_32 user_width_max,
    /* Images with dimensions larger than these limits will be
     * rejected by png_set_IHDR().  To accept any PNG datastream
     * regardless of dimensions, set both limits to 0x7fffffff.
-    */
+ */
    if (png_ptr == NULL)
       return;
 
@@ -2049,7 +2049,7 @@ png_set_chunk_malloc_max(png_structrp png_ptr,
     * png.c.  This API supports '0' for unlimited, make sure the correct
     * (unlimited) value is set here to avoid a need to check for 0 everywhere
     * the parameter is used.
-    */
+ */
    if (png_ptr != NULL)
    {
       if (user_chunk_malloc_max == 0U) /* unlimited */
@@ -2077,7 +2077,7 @@ png_set_benign_errors(png_structrp png_ptr, int allowed)
     *
     * If allowed is 0, png_benign_error() is treated as an error (which
     * is the default behavior if png_set_benign_errors() is not called).
-    */
+ */
 
    if (allowed != 0)
       png_ptr->flags |= PNG_FLAG_BENIGN_ERRORS_WARN |
@@ -2097,7 +2097,7 @@ png_set_benign_errors(png_structrp png_ptr, int allowed)
     * from this gracefully by filling any incomplete palette with zeros
     * (opaque black).  By default, when this occurs libpng will issue
     * a benign error.  This API can be used to override that behavior.
-    */
+ */
 void PNGAPI
 png_set_check_for_invalid_index(png_structrp png_ptr, int allowed)
 {
@@ -2154,7 +2154,7 @@ png_check_keyword(png_structrp png_ptr, png_const_charp key, png_bytep new_key)
       {
          /* A space or an invalid character when one wasn't seen immediately
           * before; output just a space.
-          */
+ */
          *new_key++ = 32; ++key_len; space = 1;
 
          /* If the character was not a space then it is invalid. */

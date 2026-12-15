@@ -65,7 +65,7 @@ void png_read_filter_row_up_vsx(png_row_infop row_info, png_bytep row,
    /* Altivec operations require 16-byte aligned data
     * but input can be unaligned. So we calculate
     * unaligned part as usual.
-    */
+ */
    for (i = 0; i < unaligned_top; i++)
    {
       *rp = (png_byte)(((int)(*rp) + (int)(*pp++)) & 0xff);
@@ -91,7 +91,7 @@ void png_read_filter_row_up_vsx(png_row_infop row_info, png_bytep row,
    {
       /* If byte count of row is not divisible by 16
        * we will process remaining part as usual
-       */
+ */
       for (i = 0; i < istop; i++)
       {
          *rp = (png_byte)(((int)(*rp) + (int)(*pp++)) & 0xff);
@@ -186,7 +186,7 @@ void png_read_filter_row_sub4_vsx(png_row_infop row_info, png_bytep row,
    /* Altivec operations require 16-byte aligned data
     * but input can be unaligned. So we calculate
     * unaligned part as usual.
-    */
+ */
    for (i = 0; i < unaligned_top; i++)
    {
       *rp = (png_byte)(((int)(*rp) + (int)(*(rp-bpp))) & 0xff);
@@ -243,7 +243,7 @@ void png_read_filter_row_sub3_vsx(png_row_infop row_info, png_bytep row,
    /* Altivec operations require 16-byte aligned data
     * but input can be unaligned. So we calculate
     * unaligned part as usual.
-    */
+ */
    for (i = 0; i < unaligned_top; i++)
    {
       *rp = (png_byte)(((int)(*rp) + (int)(*(rp-bpp))) & 0xff);
@@ -279,7 +279,7 @@ void png_read_filter_row_sub3_vsx(png_row_infop row_info, png_bytep row,
 
       /* Since 16 % bpp = 16 % 3 = 1, last element of array must
        * be proceeded manually
-       */
+ */
       *rp = (png_byte)(((int)(*rp) + (int)(*(rp-bpp))) & 0xff);
       rp++;
    }
@@ -319,7 +319,7 @@ void png_read_filter_row_avg4_vsx(png_row_infop row_info, png_bytep row,
    /* Altivec operations require 16-byte aligned data
     * but input can be unaligned. So we calculate
     * unaligned part as usual.
-    */
+ */
    for (i = 0; i < unaligned_top; i++)
    {
       *rp = (png_byte)(((int)(*rp) +
@@ -406,7 +406,7 @@ void png_read_filter_row_avg3_vsx(png_row_infop row_info, png_bytep row,
   /* Altivec operations require 16-byte aligned data
    * but input can be unaligned. So we calculate
    * unaligned part as usual.
-   */
+ */
   for (i = 0; i < unaligned_top; i++)
   {
      *rp = (png_byte)(((int)(*rp) +
@@ -463,7 +463,7 @@ void png_read_filter_row_avg3_vsx(png_row_infop row_info, png_bytep row,
 
      /* Since 16 % bpp = 16 % 3 = 1, last element of array must
       * be proceeded manually
-      */
+ */
      *rp = (png_byte)(((int)(*rp) +
         (int)(*pp++ + *(rp-bpp)) / 2 ) & 0xff);
      rp++;
@@ -515,7 +515,7 @@ void png_read_filter_row_paeth4_vsx(png_row_infop row_info, png_bytep row,
 
    /* Process the first pixel in the row completely (this is the same as 'up'
     * because there is only one candidate predictor for the first row).
-    */
+ */
    for(i = 0; i < bpp ; i++)
    {
       *rp = (png_byte)( *rp + *pp);
@@ -635,7 +635,7 @@ void png_read_filter_row_paeth3_vsx(png_row_infop row_info, png_bytep row,
 
   /* Process the first pixel in the row completely (this is the same as 'up'
    * because there is only one candidate predictor for the first row).
-   */
+ */
   for(i = 0; i < bpp ; i++)
   {
      *rp = (png_byte)( *rp + *pp);
@@ -752,7 +752,7 @@ void png_read_filter_row_paeth3_vsx(png_row_infop row_info, png_bytep row,
 
      /* Since 16 % bpp = 16 % 3 = 1, last element of array must
       * be proceeded manually
-      */
+ */
      vsx_paeth_process(rp,pp,a,b,c,pa,pb,pc,bpp)
   }
 

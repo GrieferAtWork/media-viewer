@@ -47,7 +47,7 @@ struct png_info_def
 
    /* The following are set by png_set_IHDR, called from the application on
     * write, but the are never actually used by the write code.
-    */
+ */
    png_byte channels;       /* number of data channels per pixel (1, 2, 3, 4) */
    png_byte pixel_depth;    /* number of bits per pixel */
    png_byte spare_byte;     /* to align the data, and for future use */
@@ -61,7 +61,7 @@ struct png_info_def
     * valid field to see if the information in these are valid.  If you
     * are writing, set the valid field to those chunks you want written,
     * and initialize the appropriate fields below.
-    */
+ */
 
 #ifdef PNG_cICP_SUPPORTED
    /* cICP chunk data */
@@ -104,7 +104,7 @@ struct png_info_def
     * textual data contained in that chunk.  Keywords are not required to be
     * unique, and the text string may be empty.  Any number of text chunks may
     * be in an image.
-    */
+ */
    int num_text; /* number of comments read or comments to write */
    int max_text; /* current size of text array */
    png_textp text; /* array of comments read or comments to write */
@@ -113,7 +113,7 @@ struct png_info_def
 #ifdef PNG_tIME_SUPPORTED
    /* The tIME chunk holds the last time the displayed image data was
     * modified.  See the png_time struct for the contents of this struct.
-    */
+ */
    png_time mod_time;
 #endif
 
@@ -123,7 +123,7 @@ struct png_info_def
     * only specified for the channels in the pixel data.  The contents of
     * the low-order bits is not specified.  Data is valid if
     * (valid & PNG_INFO_sBIT) is non-zero.
-    */
+ */
    png_color_8 sig_bit; /* significant bits in color channels */
 #endif
 
@@ -137,7 +137,7 @@ defined(PNG_READ_BACKGROUND_SUPPORTED)
     * to fully opaque, respectively.  For non-paletted images, there is a
     * single color specified that should be treated as fully transparent.
     * Data is valid if (valid & PNG_INFO_tRNS) is non-zero.
-    */
+ */
    png_bytep trans_alpha;    /* alpha values for paletted image */
    png_color_16 trans_color; /* transparent color for non-palette image */
 #endif
@@ -148,7 +148,7 @@ defined(PNG_READ_BACKGROUND_SUPPORTED)
     * is needs to composited onto a background before display.  The colors
     * in "background" are normally in the same color space/depth as the
     * pixel data.  Data is valid if (valid & PNG_INFO_bKGD) is non-zero.
-    */
+ */
    png_color_16 background;
 #endif
 
@@ -157,7 +157,7 @@ defined(PNG_READ_BACKGROUND_SUPPORTED)
     * and downwards from the top-left corner of the display, page, or other
     * application-specific co-ordinate space.  See the PNG_OFFSET_ defines
     * below for the unit types.  Valid if (valid & PNG_INFO_oFFs) non-zero.
-    */
+ */
    png_int_32 x_offset; /* x offset on page */
    png_int_32 y_offset; /* y offset on page */
    png_byte offset_unit_type; /* offset units type */
@@ -167,7 +167,7 @@ defined(PNG_READ_BACKGROUND_SUPPORTED)
    /* The pHYs chunk gives the physical pixel density of the image for
     * display or printing in "phys_unit_type" units (see PNG_RESOLUTION_
     * defines below).  Data is valid if (valid & PNG_INFO_pHYs) is non-zero.
-    */
+ */
    png_uint_32 x_pixels_per_unit; /* horizontal pixel density */
    png_uint_32 y_pixels_per_unit; /* vertical pixel density */
    png_byte phys_unit_type; /* resolution type (see PNG_RESOLUTION_ below) */
@@ -184,7 +184,7 @@ defined(PNG_READ_BACKGROUND_SUPPORTED)
     * reduced-color palette, if required.  Data is an array of "num_palette"
     * values in the range [0,65535]. Data valid if (valid & PNG_INFO_hIST)
     * is non-zero.
-    */
+ */
    png_uint_16p hist;
 #endif
 
@@ -199,7 +199,7 @@ defined(PNG_READ_BACKGROUND_SUPPORTED)
     * complete description of the transformations and how they should be
     * implemented, and for a description of the ASCII parameter strings.
     * Data values are valid if (valid & PNG_INFO_pCAL) non-zero.
-    */
+ */
    png_charp pcal_purpose;  /* pCAL chunk description string */
    png_int_32 pcal_X0;      /* minimum value */
    png_int_32 pcal_X1;      /* maximum value */
@@ -218,7 +218,7 @@ defined(PNG_READ_BACKGROUND_SUPPORTED)
 
    /* The type of this field is limited by the type of
     * png_struct::user_chunk_cache_max, else overflow can occur.
-    */
+ */
    int                unknown_chunks_num;
 #endif
 
@@ -235,7 +235,7 @@ defined(PNG_READ_BACKGROUND_SUPPORTED)
     * values.  The values are width and height corresponding to one pixel
     * in the image.  Data values are valid if (valid & PNG_INFO_sCAL) is
     * non-zero.
-    */
+ */
    png_byte scal_unit;         /* unit of physical scale */
    png_charp scal_s_width;     /* string containing height */
    png_charp scal_s_height;    /* string containing width */

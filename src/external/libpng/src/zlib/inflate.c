@@ -1136,7 +1136,7 @@ int ZEXPORT inflate(z_streamp strm, int flush) {
        If there was no progress during the inflate() call, return a buffer
        error.  Call updatewindow() to create and/or update the window state.
        Note: a memory error from inflate() is non-recoverable.
-     */
+ */
   inf_leave:
     RESTORE();
     if (state->wsize || (out != strm->avail_out && state->mode < BAD &&

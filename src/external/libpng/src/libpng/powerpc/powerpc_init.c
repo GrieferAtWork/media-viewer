@@ -57,7 +57,7 @@ png_init_filter_functions_vsx(png_structp pp, unsigned int bpp)
     * png_have_vsx is compiled in for POWERPC_VSX_CHECK. If both are defined
     * the check is only performed if the API has not set the PowerPC option on
     * or off explicitly. In this case the check controls what happens.
-    */
+ */
 
 #ifdef PNG_POWERPC_VSX_API_SUPPORTED
    switch ((pp->options >> PNG_POWERPC_VSX) & 3)
@@ -67,7 +67,7 @@ png_init_filter_functions_vsx(png_structp pp, unsigned int bpp)
           * thus both API and CHECK can be turned on.  If it isn't supported
           * this case will fall through to the 'default' below, which just
           * returns.
-          */
+ */
 #endif /* PNG_POWERPC_VSX_API_SUPPORTED */
 #ifdef PNG_POWERPC_VSX_CHECK_SUPPORTED
          {
@@ -104,7 +104,7 @@ png_init_filter_functions_vsx(png_structp pp, unsigned int bpp)
     * and examining pngprefix.h; it must contain a #define for every external
     * function you add.  (Notice that this happens automatically for the
     * initialization function.)
-    */
+ */
    pp->read_filter[PNG_FILTER_VALUE_UP-1] = png_read_filter_row_up_vsx;
 
    if (bpp == 3)

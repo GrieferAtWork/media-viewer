@@ -68,7 +68,7 @@ png_init_filter_functions_neon(png_structp pp, unsigned int bpp)
     * to 1.6.7 was to use the NEON code - this was a bug caused by having the
     * wrong order of the 'ON' and 'default' cases.  UNSET now defaults to OFF,
     * as documented in png.h
-    */
+ */
    png_debug(1, "in png_init_filter_functions_neon");
 #ifdef PNG_ARM_NEON_API_SUPPORTED
    switch ((pp->options >> PNG_ARM_NEON) & 3)
@@ -78,7 +78,7 @@ png_init_filter_functions_neon(png_structp pp, unsigned int bpp)
           * thus both API and CHECK can be turned on.  If it isn't supported
           * this case will fall through to the 'default' below, which just
           * returns.
-          */
+ */
 #endif /* PNG_ARM_NEON_API_SUPPORTED */
 #ifdef PNG_ARM_NEON_CHECK_SUPPORTED
          {
@@ -115,7 +115,7 @@ png_init_filter_functions_neon(png_structp pp, unsigned int bpp)
     * and examining pngprefix.h; it must contain a #define for every external
     * function you add.  (Notice that this happens automatically for the
     * initialization function.)
-    */
+ */
    pp->read_filter[PNG_FILTER_VALUE_UP-1] = png_read_filter_row_up_neon;
 
    if (bpp == 3)

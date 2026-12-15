@@ -133,7 +133,7 @@ MIPS_MSA_INIT:
     * png_have_msa is compiled in for MIPS_MSA_CHECK. If both are defined
     * the check is only performed if the API has not set the MSA option on
     * or off explicitly. In this case the check controls what happens.
-    */
+ */
 
 #ifdef PNG_MIPS_MSA_API_SUPPORTED
    switch ((pp->options >> PNG_MIPS_MSA) & 3)
@@ -143,7 +143,7 @@ MIPS_MSA_INIT:
           * thus both API and CHECK can be turned on.  If it isn't supported
           * this case will fall through to the 'default' below, which just
           * returns.
-          */
+ */
 #endif /* PNG_MIPS_MSA_API_SUPPORTED */
 #ifdef PNG_MIPS_MSA_CHECK_SUPPORTED
          {
@@ -180,7 +180,7 @@ MIPS_MSA_INIT:
     * and examining pngprefix.h; it must contain a #define for every external
     * function you add.  (Notice that this happens automatically for the
     * initialization function.)
-    */
+ */
    pp->read_filter[PNG_FILTER_VALUE_UP-1] = png_read_filter_row_up_msa;
 
    if (bpp == 3)

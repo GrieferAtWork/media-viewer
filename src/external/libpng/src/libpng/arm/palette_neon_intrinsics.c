@@ -41,7 +41,7 @@ png_riffle_palette_neon(png_structrp png_ptr)
 
    /* First, riffle the RGB colours into an RGBA8 palette.
     * The alpha component is set to opaque for now.
-    */
+ */
    for (i = 0; i < 256; i += 16)
    {
       uint8x16x3_t v = vld3q_u8((png_const_bytep)(palette + i));
@@ -76,7 +76,7 @@ png_do_expand_palette_rgba8_neon(png_structrp png_ptr, png_row_infop row_info,
    /* This function originally gets the last byte of the output row.
     * The NEON part writes forward from a given position, so we have
     * to seek this back by 4 pixels x 4 bytes.
-    */
+ */
    *ddp = *ddp - (pixels_per_chunk * 4 - 1);
 
    for (i = 0; i + pixels_per_chunk <= row_width; i += pixels_per_chunk)
@@ -93,7 +93,7 @@ png_do_expand_palette_rgba8_neon(png_structrp png_ptr, png_row_infop row_info,
    /* Undo the pre-adjustment of *ddp before the pointer handoff,
     * so the scalar fallback in pngrtran.c receives a dp that points
     * to the correct position.
-    */
+ */
    *ddp = *ddp + (pixels_per_chunk * 4 - 1);
    *ssp = *ssp - i;
    *ddp = *ddp - i * 4;
@@ -137,7 +137,7 @@ png_do_expand_palette_rgb8_neon(png_structrp png_ptr, png_row_infop row_info,
    /* Undo the pre-adjustment of *ddp before the pointer handoff,
     * so the scalar fallback in pngrtran.c receives a dp that points
     * to the correct position.
-    */
+ */
    *ddp = *ddp + (pixels_per_chunk * 3 - 1);
    *ssp = *ssp - i;
    *ddp = *ddp - i * 3;

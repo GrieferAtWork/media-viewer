@@ -239,7 +239,7 @@ count_zero_samples(png_structp png_ptr, png_row_infop row_info, png_bytep data)
     *  png_byte bit_depth     bit depth of samples
     *  png_byte channels      number of channels (1-4)
     *  png_byte pixel_depth   bits per pixel (depth*channels)
-    */
+ */
 
    /* Counts the number of zero samples (or zero pixels if color_type is 3 */
 
@@ -357,7 +357,7 @@ pngtest_check_io_state(png_structp png_ptr, size_t data_length,
 
    /* Check if the buffer size specific to the current location
     * (file signature / header / data / crc) is as expected.
-    */
+ */
    switch ((io_state & PNG_IO_MASK_LOC) != 0)
    {
    case PNG_IO_SIGNATURE:
@@ -393,7 +393,7 @@ pngtest_read_data(png_structp png_ptr, png_bytep data, size_t length)
 
    /* fread() returns 0 on error, so it is OK to store this in a size_t
     * instead of an int, which is what fread() actually returns.
-    */
+ */
    io_ptr = png_get_io_ptr(png_ptr);
    if (io_ptr != NULL)
       check = fread(data, 1, length, (FILE *)io_ptr);
@@ -479,7 +479,7 @@ pngtest_error(png_structp png_ptr, png_const_charp message)
    pngtest_warning(png_ptr, message);
    /* We can return because png_error calls the default handler, which is
     * actually OK in this case.
-    */
+ */
 }
 
 /* END of code to validate stdio-free compilation */
@@ -520,7 +520,7 @@ PNGCBAPI png_debug_malloc(png_structp png_ptr, png_alloc_size_t size)
 
    /* png_malloc has already tested for NULL; png_create_struct calls
     * png_debug_malloc directly, with png_ptr == NULL which is OK
-    */
+ */
 
    if (size == 0)
       return NULL;
@@ -632,7 +632,7 @@ png_debug_free(png_structp png_ptr, png_voidp ptr)
 /* Demonstration of user chunk support of the sTER and vpAg chunks */
 
 /* (sTER is a public chunk not yet known by libpng.  vpAg is a private
-chunk used in ImageMagick to store "virtual page" size).  */
+chunk used in ImageMagick to store "virtual page" size). */
 
 typedef struct user_chunk_info_def
 {
@@ -668,7 +668,7 @@ set_chunk_location(png_structp png_ptr, user_chunk_info *chunk_data, int what)
 
    /* Find where we are (the code below zeroes info_ptr to indicate that the
     * chunks before the first IDAT have been read.)
-    */
+ */
    if (chunk_data->info_ptr == NULL) /* after IDAT */
       location = what | after_IDAT;
 
@@ -707,7 +707,7 @@ read_user_chunk_callback(png_struct *png_ptr, png_unknown_chunkp chunk)
     * size_t size;
     *
     * Note that libpng has already taken care of the CRC handling.
-    */
+ */
 
    if (chunk->name[0] == 115 && chunk->name[1] ==  84 &&     /* s  T */
        chunk->name[2] ==  69 && chunk->name[3] ==  82)       /* E  R */
@@ -789,7 +789,7 @@ write_chunks(png_structp write_ptr, user_chunk_info *data, int location)
     * libpng.  This will actually reverse a pair of sTER chunks or a pair of
     * vpAg chunks, resulting in an error later.  This is not worth worrying
     * about - the chunks should not be duplicated!
-    */
+ */
    for (i = 0; i < 2; ++i)
    {
       if (data->location[i] == (location | have_sTER))
@@ -991,7 +991,7 @@ test_one_file(const char *inname, const char *outname)
       /* if strict is not set, then app warnings and errors are treated as
        * warnings in release builds, but not in unstable builds; this can be
        * changed with '--relaxed'.
-       */
+ */
    }
 
    else if (relaxed != 0)
@@ -1064,7 +1064,7 @@ test_one_file(const char *inname, const char *outname)
     *
     * Notice that if SET_UNKNOWN_CHUNKS is *not* supported, the reader will
     * discard all unknown chunks, and the writer will write them all.
-    */
+ */
 #ifdef PNG_SAVE_UNKNOWN_CHUNKS_SUPPORTED
    png_set_keep_unknown_chunks(read_ptr, PNG_HANDLE_CHUNK_ALWAYS,
        NULL, 0);
@@ -1083,7 +1083,7 @@ test_one_file(const char *inname, const char *outname)
     * to determine that the chunks before the first IDAT have been read, so
     * remove the info_ptr (which is only used to determine position relative to
     * PLTE) here to indicate that we are after the IDAT.
-    */
+ */
    my_user_chunk_data.info_ptr = NULL;
 #endif
 
@@ -1098,7 +1098,7 @@ test_one_file(const char *inname, const char *outname)
              color_type, interlace_type, compression_type, filter_type);
          /* num_passes may not be available below if interlace support is not
           * provided by libpng for both read and write.
-          */
+ */
          switch (interlace_type)
          {
             case PNG_INTERLACE_NONE:
@@ -1473,7 +1473,7 @@ test_one_file(const char *inname, const char *outname)
 
    /* Write the info in two steps so that if we write the 'unknown' chunks here
     * they go to the correct place.
-    */
+ */
    png_write_info_before_PLTE(write_ptr, write_info_ptr);
 
    write_chunks(write_ptr, &my_user_chunk_data, before_PLTE); /* before PLTE */
@@ -1499,7 +1499,7 @@ test_one_file(const char *inname, const char *outname)
    /* Both must be defined for libpng to be able to handle the interlace,
     * otherwise it gets handled below by simply reading and writing the passes
     * directly.
-    */
+ */
    if (png_set_interlace_handling(read_ptr) != num_passes)
       png_error(write_ptr,
           "png_set_interlace_handling(read): wrong pass count ");
@@ -1767,7 +1767,7 @@ test_one_file(const char *inname, const char *outname)
    /* Normally one would use Z_DEFAULT_STRATEGY for text compression.
     * This is here just to make pngtest replicate the results from libpng
     * versions prior to 1.5.4, and to test this new API.
-    */
+ */
    png_set_text_compression_strategy(write_ptr, Z_FILTERED);
 #endif
 
@@ -1776,7 +1776,7 @@ test_one_file(const char *inname, const char *outname)
     * chunks are written by libpng, however, they are written just before IEND.
     * There seems to be no way round this, however vpAg/sTER are not expected
     * after IDAT.
-    */
+ */
    write_chunks(write_ptr, &my_user_chunk_data, after_IDAT);
 
    png_write_end(write_ptr, write_end_info_ptr);
@@ -1810,12 +1810,12 @@ test_one_file(const char *inname, const char *outname)
    /* Summarize any warnings or errors and in 'strict' mode fail the test.
     * Unsupported chunks can result in warnings, in that case ignore the strict
     * setting, otherwise fail the test on warnings as well as errors.
-    */
+ */
    if (error_count > 0)
    {
       /* We don't really expect to get here because of the setjmp handling
        * above, but this is safe.
-       */
+ */
       fprintf(STDERR, "\n  %s: %d libpng errors found (%d warnings)",
           inname, error_count, warning_count);
 
@@ -1926,7 +1926,7 @@ test_one_file(const char *inname, const char *outname)
              * unsupported text chunk compression will result in the compression
              * mode being changed (to NONE) yet, in the test case, the result
              * can be exactly the same size!
-             */
+ */
             if (strict != 0 && unsupported_chunks == 0)
               return 1;
 
@@ -1976,7 +1976,7 @@ main(int argc, char *argv[])
     * not sure this matters, but it is nice to know, the first of these
     * tests should be impossible because of the way the macros are set
     * in pngconf.h
-    */
+ */
 #if defined(MAXSEG_64K) && !defined(PNG_MAX_MALLOC_64K)
       fprintf(STDERR, " NOTE: Zlib compiled for max 64k, libpng not\n");
 #endif

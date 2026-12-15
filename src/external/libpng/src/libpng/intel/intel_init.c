@@ -25,7 +25,7 @@ png_init_filter_functions_sse2(png_structp pp, unsigned int bpp)
     * but they'd not likely have any benefit for 1bpp images.
     * Most of these can be implemented using only MMX and 64-bit registers,
     * but they end up a bit slower than using the equally-ubiquitous SSE2.
-   */
+ */
    png_debug(1, "in png_init_filter_functions_sse2");
    if (bpp == 3)
    {
@@ -44,7 +44,7 @@ png_init_filter_functions_sse2(png_structp pp, unsigned int bpp)
 
    /* No need optimize PNG_FILTER_VALUE_UP.  The compiler should
     * autovectorize.
-    */
+ */
 }
 
 #endif /* PNG_INTEL_SSE_IMPLEMENTATION > 0 */

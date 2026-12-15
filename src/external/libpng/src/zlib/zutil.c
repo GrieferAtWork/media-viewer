@@ -11,9 +11,9 @@
 #endif
 
 z_const char * const z_errmsg[10] = {
-    (z_const char *)"need dictionary",     /* Z_NEED_DICT       2  */
-    (z_const char *)"stream end",          /* Z_STREAM_END      1  */
-    (z_const char *)"",                    /* Z_OK              0  */
+    (z_const char *)"need dictionary",     /* Z_NEED_DICT       2 */
+    (z_const char *)"stream end",          /* Z_STREAM_END      1 */
+    (z_const char *)"",                    /* Z_OK              0 */
     (z_const char *)"file error",          /* Z_ERRNO         (-1) */
     (z_const char *)"stream error",        /* Z_STREAM_ERROR  (-2) */
     (z_const char *)"data error",          /* Z_DATA_ERROR    (-3) */
@@ -63,7 +63,7 @@ uLong ZEXPORT zlibCompileFlags(void) {
 #if defined(ASMV) || defined(ASMINF)
     flags += 1 << 9;
 #endif
-     */
+ */
 #ifdef ZLIB_WINAPI
     flags += 1 << 10;
 #endif
@@ -144,7 +144,7 @@ const char * ZEXPORT zError(int err) {
     /* The older Microsoft C Run-Time Library for Windows CE doesn't have
      * errno.  We define it as a global variable to simplify porting.
      * Its value is always 0 and should not be used.
-     */
+ */
     int errno = 0;
 #endif
 
@@ -220,7 +220,7 @@ voidpf ZLIB_INTERNAL zcalloc(voidpf opaque, unsigned items, unsigned size) {
 
     /* If we allocate less than 65520 bytes, we assume that farmalloc
      * will return a usable pointer which doesn't have to be normalized.
-     */
+ */
     if (bsize < 65520L) {
         buf = farmalloc(bsize);
         if (*(ush*)&buf != 0) return buf;

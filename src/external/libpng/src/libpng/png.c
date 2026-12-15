@@ -114,7 +114,7 @@ png_zalloc,(voidpf png_ptr, uInt items, uInt size),
     * We're still keeping it here for now, as an extra-cautious
     * prevention against programming errors inside zlib, although it
     * should rather be a debug-time assertion instead.
-    */
+ */
    if (size != 0 && items >= (~(png_alloc_size_t)0) / size)
    {
       png_warning(png_voidcast(png_structrp, png_ptr),
@@ -170,7 +170,7 @@ png_calculate_crc(png_structrp png_ptr, png_const_bytep ptr, size_t length)
     * systems it is a 64-bit value.  crc32, however, returns 32 bits so the
     * following cast is safe.  'uInt' may be no more than 16 bits, so it is
     * necessary to perform a loop here.
-    */
+ */
    if (need_crc != 0 && length > 0)
    {
       uLong crc = png_ptr->crc; /* Should never issue a warning */
@@ -188,7 +188,7 @@ png_calculate_crc(png_structrp png_ptr, png_const_bytep ptr, size_t length)
          /* The following should never issue compiler warnings; if they do the
           * target system has characteristics that will probably violate other
           * assumptions within the libpng code.
-          */
+ */
          ptr += safe_length;
          length -= safe_length;
       }
@@ -208,7 +208,7 @@ png_user_version_check(png_structrp png_ptr, png_const_charp user_png_ver)
    /* Libpng versions 1.0.0 and later are binary compatible if the version
     * string matches through the second '.'; we must recompile any
     * applications that use any older library version.
-    */
+ */
 
    if (user_png_ver != NULL)
    {
@@ -269,7 +269,7 @@ png_create_png_struct,(png_const_charp user_png_ver, png_voidp error_ptr,
    /* This temporary stack-allocated structure is used to provide a place to
     * build enough context to allow the user provided memory allocator (if any)
     * to be called.
-    */
+ */
    memset(&create_struct, 0, (sizeof create_struct));
 
 #  ifdef PNG_USER_LIMITS_SUPPORTED
@@ -294,7 +294,7 @@ png_create_png_struct,(png_const_charp user_png_ver, png_voidp error_ptr,
 
    /* The following two API calls simply set fields in png_struct, so it is safe
     * to do them now even though error handling is not yet set up.
-    */
+ */
 #  ifdef PNG_USER_MEM_SUPPORTED
       png_set_mem_fn(&create_struct, mem_ptr, malloc_fn, free_fn);
 #  else
@@ -307,7 +307,7 @@ png_create_png_struct,(png_const_charp user_png_ver, png_voidp error_ptr,
     * this will result in a memory leak unless the error_fn does something
     * extremely sophisticated.  The design lacks merit but is implicit in the
     * API.
-    */
+ */
    png_set_error_fn(&create_struct, error_ptr, error_fn, warn_fn);
 
 #  ifdef PNG_SETJMP_SUPPORTED
@@ -319,13 +319,13 @@ png_create_png_struct,(png_const_charp user_png_ver, png_voidp error_ptr,
           * successfully completed this function.  This only works if we have
           * setjmp() support compiled in, but it is safe - this stuff should
           * never happen.
-          */
+ */
          create_struct.jmp_buf_ptr = &create_jmp_buf;
          create_struct.jmp_buf_size = 0; /*stack allocation*/
          create_struct.longjmp_fn = longjmp;
 #  endif
          /* Call the general version checker (shared with read and write code):
-          */
+ */
          if (png_user_version_check(&create_struct, user_png_ver) != 0)
          {
             png_structrp png_ptr = png_voidcast(png_structrp,
@@ -335,7 +335,7 @@ png_create_png_struct,(png_const_charp user_png_ver, png_voidp error_ptr,
             {
                /* png_ptr->zstream holds a back-pointer to the png_struct, so
                 * this can only be done now:
-                */
+ */
                create_struct.zstream.zalloc = png_zalloc;
                create_struct.zstream.zfree = png_zfree;
                create_struct.zstream.opaque = png_ptr;
@@ -357,7 +357,7 @@ png_create_png_struct,(png_const_charp user_png_ver, png_voidp error_ptr,
 
    /* A longjmp because of a bug in the application storage allocator or a
     * simple failure to allocate the png_struct.
-    */
+ */
    return NULL;
 }
 
@@ -377,7 +377,7 @@ png_create_info_struct,(png_const_structrp png_ptr),
     * that this call always returns ok.  The application typically sets up the
     * error handling *after* creating the info_struct because this is the way it
     * has always been done in 'example.c'.
-    */
+ */
    info_ptr = png_voidcast(png_inforp, png_malloc_base(png_ptr,
        (sizeof *info_ptr)));
 
@@ -415,7 +415,7 @@ png_destroy_info_struct(png_const_structrp png_ptr, png_infopp info_ptr_ptr)
        * will abort this routine and return control to the app error handler.
        * An infinite loop may result if it then tries to free the same info
        * ptr.
-       */
+ */
       *info_ptr_ptr = NULL;
 
       png_free_data(png_ptr, info_ptr, PNG_FREE_ALL, -1);
@@ -942,7 +942,7 @@ png_handle_as_unknown(png_const_structrp png_ptr, png_const_bytep chunk_name)
    /* The code is the fifth byte after each four byte string.  Historically this
     * code was always searched from the end of the list, this is no longer
     * necessary because the 'set' routine handles duplicate entries correctly.
-    */
+ */
    do /* num_chunk_list > 0, so at least one */
    {
       p -= 5;
@@ -956,7 +956,7 @@ png_handle_as_unknown(png_const_structrp png_ptr, png_const_bytep chunk_name)
     * be handled according to the value of png_ptr->unknown_default; this can be
     * confusing because, as a result, there are two levels of defaulting for
     * unknown chunks.
-    */
+ */
    return PNG_HANDLE_CHUNK_AS_DEFAULT;
 }
 
@@ -1005,7 +1005,7 @@ png_zstream_error(png_structrp png_ptr, int ret)
    /* Translate 'ret' into an appropriate error string, priority is given to the
     * one in zstream if set.  This always returns a string, even in cases like
     * Z_OK or Z_STREAM_END where the error code is a success code.
-    */
+ */
    if (png_ptr->zstream.msg == NULL) switch (ret)
    {
       default:
@@ -1021,7 +1021,7 @@ png_zstream_error(png_structrp png_ptr, int ret)
       case Z_NEED_DICT:
          /* This means the deflate stream did not have a dictionary; this
           * indicates a bogus PNG.
-          */
+ */
          png_ptr->zstream.msg = PNGZ_MSG_CAST("missing LZ dictionary");
          break;
 
@@ -1046,7 +1046,7 @@ png_zstream_error(png_structrp png_ptr, int ret)
       case Z_BUF_ERROR:
          /* End of input or output; not a problem if the caller is doing
           * incremental read or write.
-          */
+ */
          png_ptr->zstream.msg = PNGZ_MSG_CAST("truncated");
          break;
 
@@ -1059,7 +1059,7 @@ png_zstream_error(png_structrp png_ptr, int ret)
           * pngpriv.h for PNG_UNEXPECTED_ZLIB_RETURN; update the switch above
           * and change pngpriv.h.  Note that this message is "... return",
           * whereas the default/Z_OK one is "... return code".
-          */
+ */
          png_ptr->zstream.msg = PNGZ_MSG_CAST("unexpected zlib return");
          break;
    }
@@ -1074,7 +1074,7 @@ png_fp_add(png_int_32 addend0, png_int_32 addend1, int *error)
     * IMPLEMENTATION NOTE: ANSI requires signed overflow not to occur, therefore
     * relying on addition of two positive values producing a negative one is not
     * safe.
-    */
+ */
    if (addend0 > 0)
    {
       if (0x7fffffff - addend0 >= addend1)
@@ -1119,7 +1119,7 @@ png_safe_add(png_int_32 *addend0_and_result, png_int_32 addend1,
 {
    /* Safely add three integers.  Returns 0 on success, 1 on overflow.  Does not
     * set the result on overflow.
-    */
+ */
    int error = 0;
    int result = png_fp_add(*addend0_and_result,
                            png_fp_add(addend1, addend2, &error),
@@ -1141,7 +1141,7 @@ png_xy_from_XYZ(png_xy *xy, const png_XYZ *XYZ)
 
    /* 'd' in each of the blocks below is just X+Y+Z for each component,
     * x, y and z are X,Y,Z/(X+Y+Z).
-    */
+ */
    d = XYZ->red_X;
    if (png_safe_add(&d, XYZ->red_Y, XYZ->red_Z))
       return 1;
@@ -1172,7 +1172,7 @@ png_xy_from_XYZ(png_xy *xy, const png_XYZ *XYZ)
    /* The reference white is simply the sum of the end-point (X,Y,Z) vectors so
     * the following calculates (X+Y+Z) of the reference white (media white,
     * encoding white) itself:
-    */
+ */
    d = dblue;
    if (png_safe_add(&d, dred, dgreen))
       return 1;
@@ -1180,7 +1180,7 @@ png_xy_from_XYZ(png_xy *xy, const png_XYZ *XYZ)
 
    /* Find the white X,Y values from the sum of the red, green and blue X,Y
     * values.
-    */
+ */
    d = XYZ->red_X;
    if (png_safe_add(&d, XYZ->green_X, XYZ->blue_X))
       return 1;
@@ -1218,7 +1218,7 @@ png_XYZ_from_xy(png_XYZ *XYZ, const png_xy *xy)
     * Instead the upper limits have been relaxed to accommodate ACES AP1 where
     * redz ends up as -600 (-0.006).  ProPhotoRGB was already "in range."
     * The new limit accommodates the AP0 and AP1 ranges for z but not AP0 redy.
-    */
+ */
    const png_fixed_point fpLimit = PNG_FP_1+(PNG_FP_1/10);
    if (xy->redx   < 0 || xy->redx > fpLimit) return 1;
    if (xy->redy   < 0 || xy->redy > fpLimit-xy->redx) return 1;
@@ -1409,7 +1409,7 @@ png_XYZ_from_xy(png_XYZ *XYZ, const png_xy *xy)
     *    0.297344975250536 0.627363566255466 0.075291458493998
     *  Adobe Wide Gamut RGB
     *    0.258728243040113 0.724682314948566 0.016589442011321
-    */
+ */
    {
       int error = 0;
 
@@ -1418,7 +1418,7 @@ png_XYZ_from_xy(png_XYZ *XYZ, const png_xy *xy)
        * arguments to png_muldiv are *not* checked for overflow because the
        * checks at the start guarantee they are in the range 0..110000 and
        * png_fixed_point is a 32-bit signed number.
-       */
+ */
       if (png_muldiv(&left, xy->greenx-xy->bluex, xy->redy - xy->bluey, 8) == 0)
          return 1;
       if (png_muldiv(&right, xy->greeny-xy->bluey, xy->redx - xy->bluex, 8) ==
@@ -1438,7 +1438,7 @@ png_XYZ_from_xy(png_XYZ *XYZ, const png_xy *xy)
        * chunk values.  This calculation actually returns the reciprocal of the
        * scale value because this allows us to delay the multiplication of
        * white-y into the denominator, which tends to produce a small number.
-       */
+ */
       if (png_muldiv(&red_inverse, xy->whitey, denominator,
                      png_fp_sub(left, right, &error)) == 0 || error ||
           red_inverse <= xy->whitey /* r+g+b scales = white scale */)
@@ -1456,7 +1456,7 @@ png_XYZ_from_xy(png_XYZ *XYZ, const png_xy *xy)
 
       /* And the blue scale, the checks above guarantee this can't overflow but
        * it can still produce 0 for extreme cHRM values.
-       */
+ */
       blue_scale = png_fp_sub(png_fp_sub(png_reciprocal(xy->whitey),
                                          png_reciprocal(red_inverse), &error),
                               png_reciprocal(green_inverse), &error);
@@ -1467,7 +1467,7 @@ png_XYZ_from_xy(png_XYZ *XYZ, const png_xy *xy)
    /* And fill in the png_XYZ.  Again the subtracts are safe because of the
     * checks on the xy values at the start (the subtracts just calculate the
     * corresponding z values.)
-    */
+ */
    if (png_muldiv(&XYZ->red_X, xy->redx, PNG_FP_1, red_inverse) == 0)
       return 1;
    if (png_muldiv(&XYZ->red_Y, xy->redy, PNG_FP_1, red_inverse) == 0)
@@ -1602,7 +1602,7 @@ png_icc_check_length(png_const_structrp png_ptr, png_const_charp name,
     * png_malloc_base the required data.  We only need this on read; on write
     * the caller supplies the profile buffer so libpng doesn't allocate it.  See
     * the call to icc_check_length below (the write case).
-    */
+ */
    if (profile_length > png_chunk_max(png_ptr))
       return png_icc_profile_error(png_ptr, name, profile_length,
             "profile too long");
@@ -1621,7 +1621,7 @@ png_icc_check_header(png_const_structrp png_ptr, png_const_charp name,
     * is used later to check the tag table, so even if the profile seems over
     * long profile_length from the caller must be correct.  The caller can fix
     * this up on read or write by just passing in the profile header length.
-    */
+ */
    temp = png_get_uint_32(profile);
    if (temp != profile_length)
       return png_icc_profile_error(png_ptr, name, temp,
@@ -1640,7 +1640,7 @@ png_icc_check_header(png_const_structrp png_ptr, png_const_charp name,
 
    /* The 'intent' must be valid or we can't store it, ICC limits the intent to
     * 16 bits.
-    */
+ */
    temp = png_get_uint_32(profile+64);
    if (temp >= 0xffff) /* The ICC limit */
       return png_icc_profile_error(png_ptr, name, temp,
@@ -1648,7 +1648,7 @@ png_icc_check_header(png_const_structrp png_ptr, png_const_charp name,
 
    /* This is just a warning because the profile may be valid in future
     * versions.
-    */
+ */
    if (temp >= PNG_sRGB_INTENT_LAST)
       (void)png_icc_profile_error(png_ptr, name, temp,
           "intent outside defined range");
@@ -1658,13 +1658,13 @@ png_icc_check_header(png_const_structrp png_ptr, png_const_charp name,
     * are for values permitted by the PNG spec in an ICC profile; the PNG spec
     * restricts the profiles that can be passed in an iCCP chunk (they must be
     * appropriate to processing PNG data!)
-    */
+ */
 
    /* Data checks (could be skipped).  These checks must be independent of the
     * version number; however, the version number doesn't accommodate changes in
     * the header fields (just the known tags and the interpretation of the
     * data.)
-    */
+ */
    temp = png_get_uint_32(profile+36); /* signature 'ascp' */
    if (temp != 0x61637370)
       return png_icc_profile_error(png_ptr, name, temp,
@@ -1676,7 +1676,7 @@ png_icc_check_header(png_const_structrp png_ptr, png_const_charp name,
     * expects to be able to change this in the future (despite the rationale in
     * the introduction for using a fixed PCS adopted white.)  Consequently the
     * following is just a warning.
-    */
+ */
    if (memcmp(profile+68, D50_nCIEXYZ, 12) != 0)
       (void)png_icc_profile_error(png_ptr, name, 0/*no tag value*/,
           "PCS illuminant is not D50");
@@ -1700,7 +1700,7 @@ png_icc_check_header(png_const_structrp png_ptr, png_const_charp name,
     * handled.  However it is clear that using an RGB profile in this context
     * must be an error - there is no specification of what it means.  Thus it is
     * almost certainly more correct to ignore the profile.
-    */
+ */
    temp = png_get_uint_32(profile+16); /* data colour space field */
    switch (temp)
    {
@@ -1729,7 +1729,7 @@ png_icc_check_header(png_const_structrp png_ptr, png_const_charp name,
     * contain the records necessary to transform the color-space to anything
     * other than the target device (and not even that for an abstract profile).
     * Profiles of these classes may not be embedded in images.
-    */
+ */
    temp = png_get_uint_32(profile+12); /* profile/device class */
    switch (temp)
    {
@@ -1751,7 +1751,7 @@ png_icc_check_header(png_const_structrp png_ptr, png_const_charp name,
           * undefined unless the result is sent to the intended device,
           * therefore a DeviceLink profile should not be found embedded in a
           * PNG.
-          */
+ */
          return png_icc_profile_error(png_ptr, name, temp,
              "unexpected DeviceLink ICC profile class");
 
@@ -1759,7 +1759,7 @@ png_icc_check_header(png_const_structrp png_ptr, png_const_charp name,
          /* A NamedColor profile is also device specific, however it doesn't
           * contain an AToB0 tag that is open to misinterpretation.  Almost
           * certainly it will fail the tests below.
-          */
+ */
          (void)png_icc_profile_error(png_ptr, name, temp,
              "unexpected NamedColor ICC profile class");
          break;
@@ -1769,7 +1769,7 @@ png_icc_check_header(png_const_structrp png_ptr, png_const_charp name,
           * profile classes with a warning, these then hit the test below on the
           * tag content to ensure they are backward compatible with one of the
           * understood profiles.
-          */
+ */
          (void)png_icc_profile_error(png_ptr, name, temp,
              "unrecognized ICC profile class");
          break;
@@ -1777,7 +1777,7 @@ png_icc_check_header(png_const_structrp png_ptr, png_const_charp name,
 
    /* For any profile other than a device link one the PCS must be encoded
     * either in XYZ or Lab.
-    */
+ */
    temp = png_get_uint_32(profile+20);
    switch (temp)
    {
@@ -1804,7 +1804,7 @@ png_icc_check_tag_table(png_const_structrp png_ptr, png_const_charp name,
 
    /* First scan all the tags in the table and add bits to the icc_info value
     * (temporarily in 'tags').
-    */
+ */
    for (itag=0; itag < tag_count; ++itag, tag += 12)
    {
       png_uint_32 tag_id = png_get_uint_32(tag+0);
@@ -1816,11 +1816,11 @@ png_icc_check_tag_table(png_const_structrp png_ptr, png_const_charp name,
        * a clear abuse of the intent of the standard so the start is checked for
        * being in range.  All defined tag types have an 8 byte header - a 4 byte
        * type signature then 0.
-       */
+ */
 
       /* This is a hard error; potentially it can cause read outside the
        * profile.
-       */
+ */
       if (tag_start > profile_length || tag_length > profile_length - tag_start)
          return png_icc_profile_error(png_ptr, name, tag_id,
              "ICC profile tag outside profile");
@@ -1830,7 +1830,7 @@ png_icc_check_tag_table(png_const_structrp png_ptr, png_const_charp name,
          /* CNHP730S.icc shipped with Microsoft Windows 64 violates this; it is
           * only a warning here because libpng does not care about the
           * alignment.
-          */
+ */
          (void)png_icc_profile_error(png_ptr, name, tag_id,
              "ICC profile tag start not a multiple of 4");
       }
@@ -1860,7 +1860,7 @@ have_chromaticities(png_const_structrp png_ptr)
     * sRGB: the defaults match sRGB
     *
     * cHRM: calculate the coefficients
-    */
+ */
 #  ifdef PNG_READ_mDCV_SUPPORTED
       if (png_has_chunk(png_ptr, mDCV))
          return 1;
@@ -1888,7 +1888,7 @@ png_set_rgb_coefficients(png_structrp png_ptr)
    /* Set the rgb_to_gray coefficients from the colorspace if available.  Note
     * that '_set' means that png_rgb_to_gray was called **and** it successfully
     * set up the coefficients.
-    */
+ */
    if (png_ptr->rgb_to_gray_coefficients_set == 0)
    {
 #  if check_chromaticities
@@ -1899,7 +1899,7 @@ png_set_rgb_coefficients(png_structrp png_ptr)
       {
          /* png_set_rgb_to_gray has not set the coefficients, get them from the
           * Y * values of the colorspace colorants.
-          */
+ */
          png_fixed_point r = xyz.red_Y;
          png_fixed_point g = xyz.green_Y;
          png_fixed_point b = xyz.blue_Y;
@@ -1915,7 +1915,7 @@ png_set_rgb_coefficients(png_structrp png_ptr)
              * all of the coefficients were rounded up.  Handle this by
              * reducing the *largest* coefficient by 1; this matches the
              * approach used for the default coefficients in pngrtran.c
-             */
+ */
             int add = 0;
 
             if (r+g+b > 32768)
@@ -1985,7 +1985,7 @@ png_check_IHDR(png_const_structrp png_ptr,
     * which also avoids a common warning on 64-bit systems that the comparison
     * of (png_uint_32) against the constant value on the RHS will always be
     * false.
-    */
+ */
    if (((width + 7) & ~(png_alloc_size_t)7) >
        (((PNG_SIZE_MAX
            - 48        /* big_row_buf hack */
@@ -2003,7 +2003,7 @@ png_check_IHDR(png_const_structrp png_ptr,
        * but the effect in the real world is minor and the changes are more
        * extensive, therefore much more dangerous and much more difficult to
        * write in a way that avoids compiler warnings.
-       */
+ */
       png_warning(png_ptr, "Image width is too large for this architecture");
       error = 1;
    }
@@ -2085,7 +2085,7 @@ png_check_IHDR(png_const_structrp png_ptr,
     *    included PNG_FLAG_MNG_FILTER_64 and
     * 4. The filter_method is 64 and
     * 5. The color_type is RGB or RGBA
-    */
+ */
    if ((png_ptr->mode & PNG_HAVE_PNG_SIGNATURE) != 0 &&
        png_ptr->mng_features_permitted != 0)
       png_warning(png_ptr, "MNG features are not allowed in a PNG datastream");
@@ -2158,7 +2158,7 @@ png_check_fp_number(png_const_charp string, size_t size, int *statep,
       /* Now deal with this type according to the current
        * state, the type is arranged to not overlap the
        * bits of the PNG_FP_STATE.
-       */
+ */
       switch ((state & PNG_FP_STATE) + (type & PNG_FP_SAW_ANY))
       {
       case PNG_FP_INTEGER + PNG_FP_SAW_SIGN:
@@ -2211,7 +2211,7 @@ png_check_fp_number(png_const_charp string, size_t size, int *statep,
          /* This is correct because the trailing '.' on an
           * integer is handled above - so we can only get here
           * with the sequence ".E" (with no preceding digits).
-          */
+ */
          if ((state & PNG_FP_SAW_DIGIT) == 0)
             goto PNG_FP_End;
 
@@ -2248,7 +2248,7 @@ png_check_fp_number(png_const_charp string, size_t size, int *statep,
 PNG_FP_End:
    /* Here at the end, update the state and return the correct
     * return code.
-    */
+ */
    *statep = state;
    *whereami = i;
 
@@ -2284,7 +2284,7 @@ png_pow10(int power)
 
    /* Handle negative exponent with a reciprocal at the end because
     * 10 is exact whereas .1 is inexact in base 2
-    */
+ */
    if (power < 0)
    {
       if (power < DBL_MIN_10_EXP) return 0;
@@ -2321,7 +2321,7 @@ png_ascii_from_fp(png_const_structrp png_ptr, png_charp ascii, size_t size,
     * that would require stdio.  The caller must supply a buffer of
     * sufficient size or we will png_error.  The tests on size and
     * the space in ascii[] consumed are indicated below.
-    */
+ */
    if (precision < 1)
       precision = DBL_DIG;
 
@@ -2352,7 +2352,7 @@ png_ascii_from_fp(png_const_structrp png_ptr, png_charp ascii, size_t size,
           * performs a floor() unlike C arithmetic - using a
           * C multiply would break the following for negative
           * exponents.
-          */
+ */
          (void)frexp(fp, &exp_b10); /* exponent to base 2 */
 
          exp_b10 = (exp_b10 * 77) >> 8; /* <= exponent to base 10 */
@@ -2380,7 +2380,7 @@ png_ascii_from_fp(png_const_structrp png_ptr, png_charp ascii, size_t size,
           * (starting with 0 for the first digit).  Note that this
           * works even if 10^exp_b10 is out of range because of the
           * test on DBL_MAX above.
-          */
+ */
          fp /= base;
          while (fp >= 1)
          {
@@ -2391,7 +2391,7 @@ png_ascii_from_fp(png_const_structrp png_ptr, png_charp ascii, size_t size,
           * less than .1, this is ok because the code below can
           * handle the leading zeros this generates, so no attempt
           * is made to correct that here.
-          */
+ */
 
          {
             unsigned int czero, clead, cdigits;
@@ -2399,7 +2399,7 @@ png_ascii_from_fp(png_const_structrp png_ptr, png_charp ascii, size_t size,
 
             /* Allow up to two leading zeros - this will not lengthen
              * the number compared to using E-n.
-             */
+ */
             if (exp_b10 < 0 && exp_b10 > -3) /* PLUS 3 TOTAL 4 */
             {
                czero = 0U-exp_b10; /* PLUS 2 digits: TOTAL 3 */
@@ -2410,7 +2410,7 @@ png_ascii_from_fp(png_const_structrp png_ptr, png_charp ascii, size_t size,
 
             /* Generate the digit list, stripping trailing zeros and
              * inserting a '.' before a digit if the exponent is 0.
-             */
+ */
             clead = czero; /* Count of leading zeros */
             cdigits = 0;   /* Count of digits in list. */
 
@@ -2423,7 +2423,7 @@ png_ascii_from_fp(png_const_structrp png_ptr, png_charp ascii, size_t size,
                 * the separation is done in one step.  At the end
                 * of the loop don't break the number into parts so
                 * that the final digit is rounded.
-                */
+ */
                if (cdigits+czero+1 < precision+clead)
                   fp = modf(fp, &d);
 
@@ -2454,7 +2454,7 @@ png_ascii_from_fp(png_const_structrp png_ptr, png_charp ascii, size_t size,
                               /* Advance exp_b10 to '1', so that the
                                * decimal point happens after the
                                * previous digit.
-                               */
+ */
                               exp_b10 = 1;
                            }
 
@@ -2465,7 +2465,7 @@ png_ascii_from_fp(png_const_structrp png_ptr, png_charp ascii, size_t size,
                         /* Did we reach the beginning? If so adjust the
                          * exponent but take into account the leading
                          * decimal point.
-                         */
+ */
                         if (d > 9)  /* cdigits == 0 */
                         {
                            if (exp_b10 == (-1))
@@ -2473,7 +2473,7 @@ png_ascii_from_fp(png_const_structrp png_ptr, png_charp ascii, size_t size,
                               /* Leading decimal point (plus zeros?), if
                                * we lose the decimal point here it must
                                * be reentered below.
-                               */
+ */
                               int ch = *--ascii;
 
                               if (ch == 46)
@@ -2483,7 +2483,7 @@ png_ascii_from_fp(png_const_structrp png_ptr, png_charp ascii, size_t size,
 
                               /* Else lost a leading zero, so 'exp_b10' is
                                * still ok at (-1)
-                               */
+ */
                            }
                            else
                               ++exp_b10;
@@ -2512,7 +2512,7 @@ png_ascii_from_fp(png_const_structrp png_ptr, png_charp ascii, size_t size,
                      /* exp_b10 == (-1) means we just output the decimal
                       * place - after the DP don't adjust 'exp_b10' any
                       * more!
-                      */
+ */
                      if (exp_b10 != (-1))
                      {
                         if (exp_b10 == 0)
@@ -2547,7 +2547,7 @@ png_ascii_from_fp(png_const_structrp png_ptr, png_charp ascii, size_t size,
              * to '-1' because of the decrement, after outputting
              * the decimal point above. (The exponent required is
              * *not* -1.)
-             */
+ */
             if (exp_b10 >= (-1) && exp_b10 <= 2)
             {
                /* The following only happens if we didn't output the
@@ -2556,14 +2556,14 @@ png_ascii_from_fp(png_const_structrp png_ptr, png_charp ascii, size_t size,
                 * two zeros here can only be output if the two leading
                 * zeros were *not* output, so this doesn't increase
                 * the output count.
-                */
+ */
                while (exp_b10-- > 0) *ascii++ = 48;
 
                *ascii = 0;
 
                /* Total buffer requirement (including the '\0') is
                 * 5+precision - see check at the start.
-                */
+ */
                return;
             }
 
@@ -2572,7 +2572,7 @@ png_ascii_from_fp(png_const_structrp png_ptr, png_charp ascii, size_t size,
              * digit output here so far is at most 1+precision - no
              * decimal point and no leading or trailing zeros have
              * been output.
-             */
+ */
             size -= cdigits;
 
             *ascii++ = 69; --size;    /* 'E': PLUS 1 TOTAL 2+precision */
@@ -2580,7 +2580,7 @@ png_ascii_from_fp(png_const_structrp png_ptr, png_charp ascii, size_t size,
             /* The following use of an unsigned temporary avoids ambiguities in
              * the signed arithmetic on exp_b10 and permits GCC at least to do
              * better optimization.
-             */
+ */
             {
                unsigned int uexp_b10;
 
@@ -2604,7 +2604,7 @@ png_ascii_from_fp(png_const_structrp png_ptr, png_charp ascii, size_t size,
 
             /* Need another size check here for the exponent digits, so
              * this need not be considered above.
-             */
+ */
             if (size > cdigits)
             {
                while (cdigits > 0) *ascii++ = exponent[--cdigits];
@@ -2645,7 +2645,7 @@ png_ascii_from_fixed(png_const_structrp png_ptr, png_charp ascii,
 {
    /* Require space for 10 decimal digits, a decimal point, a minus sign and a
     * trailing \0, 13 characters:
-    */
+ */
    if (size > 12)
    {
       png_uint_32 num;
@@ -2671,7 +2671,7 @@ png_ascii_from_fixed(png_const_structrp png_ptr, png_charp ascii,
             digits[ndigits++] = (char)(48 + num);
             /* Record the first non-zero digit, note that this is a number
              * starting at 1, it's not actually the array index.
-             */
+ */
             if (first == 16 && num > 0)
                first = ndigits;
             num = tmp;
@@ -2683,14 +2683,14 @@ png_ascii_from_fixed(png_const_structrp png_ptr, png_charp ascii,
             /* The remaining digits are fractional digits, ndigits is '5' or
              * smaller at this point.  It is certainly not zero.  Check for a
              * non-zero fractional digit:
-             */
+ */
             if (first <= 5)
             {
                unsigned int i;
                *ascii++ = 46; /* decimal point */
                /* ndigits may be <5 for small numbers, output leading zeros
                 * then ndigits digits to first:
-                */
+ */
                i = 5;
                while (ndigits < i)
                {
@@ -2814,12 +2814,12 @@ png_muldiv(png_fixed_point_p res, png_fixed_point a, png_int_32 times,
 
          /* Following can't overflow because the arguments only
           * have 31 bits each, however the result may be 32 bits.
-          */
+ */
          s16 = (A >> 16) * (T & 0xffff) +
                            (A & 0xffff) * (T >> 16);
          /* Can't overflow because the a*times bit is only 30
           * bits at most.
-          */
+ */
          s32 = (A >> 16) * (T >> 16) + (s16 >> 16);
          s00 = (A & 0xffff) * (T & 0xffff);
 
@@ -2834,7 +2834,7 @@ png_muldiv(png_fixed_point_p res, png_fixed_point a, png_int_32 times,
             /* s32.s00 is now the 64-bit product, do a standard
              * division, we know that s32 < D, so the maximum
              * required shift is 31.
-             */
+ */
             int bitshift = 32;
             png_fixed_point result = 0; /* NOTE: signed */
 
@@ -2919,7 +2919,7 @@ png_gamma_significant(png_fixed_point gamma_val)
     * 23).  Note that the Adobe choice seems to be something intended to give an
     * exact number with 8 binary fractional digits - it is the closest to 2.2
     * that is possible a base 2 .8p representation.
-    */
+ */
    return gamma_val < PNG_FP_1 - PNG_GAMMA_THRESHOLD_FIXED ||
        gamma_val > PNG_FP_1 + PNG_GAMMA_THRESHOLD_FIXED;
 }
@@ -2967,7 +2967,7 @@ png_reciprocal2(png_fixed_point a, png_fixed_point b)
     * but this API is only used for the product of file and screen gamma so it
     * doesn't matter that the smallest number it can produce is 1/21474, not
     * 1/100000
-    */
+ */
    png_fixed_point res = png_product2(a, b);
 
    if (res != 0)
@@ -3028,7 +3028,7 @@ png_8bit_l2[128] =
     * 8-bit conversions but produce very slightly larger errors in the 16-bit
     * log (about 1.2 as opposed to 0.7 absolute error in the final value).  To
     * use these all the shifts below must be adjusted appropriately.
-    */
+ */
    65166, 64430, 63700, 62976, 62257, 61543, 60835, 60132, 59434, 58741, 58054,
    57371, 56693, 56020, 55352, 54689, 54030, 53375, 52726, 52080, 51439, 50803,
    50170, 49542, 48918, 48298, 47682, 47070, 46462, 45858, 45257, 44661, 44068,
@@ -3053,7 +3053,7 @@ png_log8bit(unsigned int x)
     * returned value thus has the range 0 (for 255 input) to 7.994 (for 1
     * input), return -1 for the overflow (log 0) case, - so the result is
     * always at most 19 bits.
-    */
+ */
    if ((x &= 0xff) == 0)
       return -1;
 
@@ -3124,13 +3124,13 @@ png_log16bit(png_uint_32 x)
 
    /* Calculate the base logarithm from the top 8 bits as a 28-bit fractional
     * value.
-    */
+ */
    lg2 <<= 28;
    lg2 += (png_8bit_l2[(x>>8)-128]+8) >> 4;
 
    /* Now we need to interpolate the factor, this requires a division by the top
     * 8 bits.  Do this with maximum precision.
-    */
+ */
    x = ((x << 16) + (x >> 9)) / (x >> 8);
 
    /* Since we divided by the top 8 bits of 'x' there will be a '1' at 1<<24,
@@ -3139,7 +3139,7 @@ png_log16bit(png_uint_32 x)
     * answer.  Note that the end point values are scaled by 64 to retain overall
     * precision and that 'lg2' is current scaled by an extra 12 bits, so adjust
     * the overall scaling by 6-12.  Round at every step.
-    */
+ */
    x -= 1U << 24;
 
    if (x <= 65536U) /* <= '257' */
@@ -3206,7 +3206,7 @@ png_exp(png_fixed_point x)
        * is determined by the above table and the shift. Notice that the values
        * converge on 45426 and this is used to allow linear interpolation of the
        * low bits.
-       */
+ */
       if (x & 0x800)
          e -= (((e >> 16) * 44938U) +  16U) >> 5;
 
@@ -3250,7 +3250,7 @@ png_exp8bit(png_fixed_point lg2)
    /* Convert the 32-bit value to 0..255 by multiplying by 256-1. Note that the
     * second, rounding, step can't overflow because of the first, subtraction,
     * step.
-    */
+ */
    x -= x >> 8;
    return (png_byte)(((x + 0x7fffffU) >> 24) & 0xff);
 }
@@ -3298,7 +3298,7 @@ png_gamma_8bit_correct(unsigned int value, png_fixed_point gamma_val)
           * 16-bit platforms, it is assigned a value which might be out of
           * range for an (int); that would result in undefined behavior in the
           * caller if the *argument* ('value') were to be declared (int).
-          */
+ */
          double r = floor(255*pow((int)/*SAFE*/value/255.,gamma_val*.00001)+.5);
          return (png_byte)r;
 #     else
@@ -3327,7 +3327,7 @@ png_gamma_16bit_correct(unsigned int value, png_fixed_point gamma_val)
        * however in this case the (unsigned int) to (int) conversion can
        * overflow on an ANSI-C90 compliant system so the cast needs to ensure
        * that this is not possible.
-       */
+ */
       double r = floor(65535*pow((png_int_32)value/65535.,
           gamma_val*.00001)+.5);
       return (png_uint_16)r;
@@ -3386,7 +3386,7 @@ png_build_16bit_table(png_structrp png_ptr, png_uint_16pp *ptable,
 #ifdef PNG_FLOATING_ARITHMETIC_SUPPORTED
    /* CSE the division and work round wacky GCC warnings (see the comments
     * in png_gamma_8bit_correct for where these come from.)
-    */
+ */
    double fmax = 1.0 / (((png_int_32)1 << (16U - shift)) - 1);
 #endif
    unsigned int max = (1U << (16U - shift)) - 1U;
@@ -3403,7 +3403,7 @@ png_build_16bit_table(png_structrp png_ptr, png_uint_16pp *ptable,
 
       /* The 'threshold' test is repeated here because it can arise for one of
        * the 16-bit tables even if the others don't hit it.
-       */
+ */
       if (png_gamma_significant(gamma_val) != 0)
       {
          /* The old code would overflow at the end and this would cause the
@@ -3413,7 +3413,7 @@ png_build_16bit_table(png_structrp png_ptr, png_uint_16pp *ptable,
           *
           * We want input * 65535/max, rounded, the arithmetic fits in 32
           * bits (unsigned) so long as max <= 32767.
-          */
+ */
          unsigned int j;
          for (j = 0; j < 256; j++)
          {
@@ -3422,7 +3422,7 @@ png_build_16bit_table(png_structrp png_ptr, png_uint_16pp *ptable,
                /* Inline the 'max' scaling operation: */
                /* See png_gamma_8bit_correct for why the cast to (int) is
                 * required here.
-                */
+ */
                double d = floor(65535.*pow(ig*fmax, gamma_val*.00001)+.5);
                sub_table[j] = (png_uint_16)d;
 #           else
@@ -3469,7 +3469,7 @@ png_build_16to8_table(png_structrp png_ptr, png_uint_16pp *ptable,
    /* 'num' is the number of tables and also the number of low bits of low
     * bits of the input 16-bit value used to select a table.  Each table is
     * itself indexed by the high 8 bits of the value.
-    */
+ */
    for (i = 0; i < num; i++)
       table[i] = (png_uint_16p)png_malloc(png_ptr,
           256 * (sizeof (png_uint_16)));
@@ -3489,7 +3489,7 @@ png_build_16to8_table(png_structrp png_ptr, png_uint_16pp *ptable,
     * 128.5 (for 0.5) and step by 257, for a total of 254 values (the last
     * entries are filled with 255).  Start i at 128 and fill all 'last'
     * table entries <= 'max'
-    */
+ */
    last = 0;
    for (i = 0; i < 255; ++i) /* 8-bit output value */
    {
@@ -3628,7 +3628,7 @@ png_build_gamma_table(png_structrp png_ptr, int bit_depth)
     * multiple times is a performance hit - it's harmless but the ability to
     * call png_read_update_info() multiple times is new in 1.5.6 so it seems
     * sensible to warn if the app introduces such a hit.
-    */
+ */
    if (png_ptr->gamma_table != NULL || png_ptr->gamma_16_table != NULL)
    {
       png_warning(png_ptr, "gamma table being rebuilt");
@@ -3638,7 +3638,7 @@ png_build_gamma_table(png_structrp png_ptr, int bit_depth)
    /* The following fields are set, finally, in png_init_read_transformations.
     * If file_gamma is 0 (unset) nothing can be done otherwise if screen_gamma
     * is 0 (unset) there is no gamma correction but to/from linear is possible.
-    */
+ */
    file_gamma = png_ptr->file_gamma;
    screen_gamma = png_ptr->screen_gamma;
 #  if GAMMA_TRANSFORMS
@@ -3709,7 +3709,7 @@ png_build_gamma_table(png_structrp png_ptr, int bit_depth)
        *
        *   <all high 8-bit values><n << gamma_shift>..<(n+1 << gamma_shift)-1>
        *
-       */
+ */
       if (sig_bit > 0 && sig_bit < 16U)
          /* shift == insignificant bits */
          shift = (png_byte)((16U - sig_bit) & 0xff);
@@ -3722,7 +3722,7 @@ png_build_gamma_table(png_structrp png_ptr, int bit_depth)
          /* PNG_MAX_GAMMA_8 is the number of bits to keep - effectively
           * the significant bits in the *input* when the output will
           * eventually be 8 bits.  By default it is 11.
-          */
+ */
          if (shift < (16U - PNG_MAX_GAMMA_8))
             shift = (16U - PNG_MAX_GAMMA_8);
       }
@@ -3736,7 +3736,7 @@ png_build_gamma_table(png_structrp png_ptr, int bit_depth)
        * PNG_COMPOSE).  This effectively smashed the background calculation for
        * 16-bit output because the 8-bit table assumes the result will be
        * reduced to 8 bits.
-       */
+ */
       if ((png_ptr->transformations & (PNG_16_TO_8 | PNG_SCALE_16_TO_8)) != 0)
          png_build_16to8_table(png_ptr, &png_ptr->gamma_16_table, shift,
             png_reciprocal(correction));
@@ -3753,7 +3753,7 @@ png_build_gamma_table(png_structrp png_ptr, int bit_depth)
          /* Notice that the '16 from 1' table should be full precision, however
           * the lookup on this table still uses gamma_shift, so it can't be.
           * TODO: fix this.
-          */
+ */
          png_build_16bit_table(png_ptr, &png_ptr->gamma_16_from_1, shift,
             linear_to_screen);
       }
@@ -3964,7 +3964,7 @@ png_image_free_function(png_voidp argument)
 
    /* Double check that we have a png_ptr - it should be impossible to get here
     * without one.
-    */
+ */
    if (cp->png_ptr == NULL)
       return 0;
 
@@ -3988,7 +3988,7 @@ png_image_free_function(png_voidp argument)
     * safely freed.  Notice that a png_error here stops the remainder of the
     * cleanup, but this is probably fine because that would indicate bad memory
     * problems anyway.
-    */
+ */
    c = *cp;
    image->opaque = &c;
    png_free(c.png_ptr, cp);
@@ -4021,7 +4021,7 @@ png_image_free(png_imagep image)
    /* Safely call the real function, but only if doing so is safe at this point
     * (if not inside an error handling context).  Otherwise assume
     * png_safe_execute will call this API after the return.
-    */
+ */
    if (image != NULL && image->opaque != NULL &&
       image->opaque->error_buf == NULL)
    {

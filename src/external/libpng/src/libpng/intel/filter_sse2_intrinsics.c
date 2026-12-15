@@ -63,7 +63,7 @@ png_read_filter_row_sub3_sse2(png_row_infop row_info, png_bytep row,
    /* The Sub filter predicts each pixel as the previous pixel, a.
     * There is no pixel to the left of the first pixel.  It's encoded directly.
     * That works with our main loop if we just say that left pixel was zero.
-    */
+ */
    size_t rb;
 
    __m128i a, d = _mm_setzero_si128();
@@ -97,7 +97,7 @@ png_read_filter_row_sub4_sse2(png_row_infop row_info, png_bytep row,
    /* The Sub filter predicts each pixel as the previous pixel, a.
     * There is no pixel to the left of the first pixel.  It's encoded directly.
     * That works with our main loop if we just say that left pixel was zero.
-    */
+ */
    size_t rb;
 
    __m128i a, d = _mm_setzero_si128();
@@ -124,7 +124,7 @@ png_read_filter_row_avg3_sse2(png_row_infop row_info, png_bytep row,
     * There's no pixel to the left of the first pixel.  Luckily, it's
     * predicted to be half of the pixel above it.  So again, this works
     * perfectly with our loop if we make sure a starts at zero.
-    */
+ */
 
    size_t rb;
 
@@ -180,7 +180,7 @@ png_read_filter_row_avg4_sse2(png_row_infop row_info, png_bytep row,
     * There's no pixel to the left of the first pixel.  Luckily, it's
     * predicted to be half of the pixel above it.  So again, this works
     * perfectly with our loop if we make sure a starts at zero.
-    */
+ */
    size_t rb;
    const __m128i zero = _mm_setzero_si128();
    __m128i b;
@@ -218,7 +218,7 @@ abs_i16(__m128i x)
 #else
    /* Read this all as, return x<0 ? -x : x.
    * To negate two's complement, you flip all the bits then add 1.
-    */
+ */
    __m128i is_negative = _mm_cmplt_epi16(x, _mm_setzero_si128());
 
    /* Flip negative lanes. */
@@ -257,7 +257,7 @@ png_read_filter_row_paeth3_sse2(png_row_infop row_info, png_bytep row,
     * to zero.
     * Here we zero b and d, which become c and a respectively at the start of
     * the loop.
-    */
+ */
    size_t rb;
    const __m128i zero = _mm_setzero_si128();
    __m128i c, b = zero,
@@ -269,7 +269,7 @@ png_read_filter_row_paeth3_sse2(png_row_infop row_info, png_bytep row,
    while (rb >= 4) {
       /* It's easiest to do this math (particularly, deal with pc) with 16-bit
        * intermediates.
-       */
+ */
       __m128i pa,pb,pc,smallest,nearest;
       c = b; b = _mm_unpacklo_epi8(load4(prev), zero);
       a = d; d = _mm_unpacklo_epi8(load4(row ), zero);
@@ -306,7 +306,7 @@ png_read_filter_row_paeth3_sse2(png_row_infop row_info, png_bytep row,
    if (rb > 0) {
       /* It's easiest to do this math (particularly, deal with pc) with 16-bit
        * intermediates.
-       */
+ */
       __m128i pa,pb,pc,smallest,nearest;
       c = b; b = _mm_unpacklo_epi8(load3(prev), zero);
       a = d; d = _mm_unpacklo_epi8(load3(row ), zero);
@@ -357,7 +357,7 @@ png_read_filter_row_paeth4_sse2(png_row_infop row_info, png_bytep row,
     * to zero.
     * Here we zero b and d, which become c and a respectively at the start of
     * the loop.
-    */
+ */
    size_t rb;
    const __m128i zero = _mm_setzero_si128();
    __m128i pa,pb,pc,smallest,nearest;
@@ -370,7 +370,7 @@ png_read_filter_row_paeth4_sse2(png_row_infop row_info, png_bytep row,
    while (rb > 4) {
       /* It's easiest to do this math (particularly, deal with pc) with 16-bit
        * intermediates.
-       */
+ */
       c = b; b = _mm_unpacklo_epi8(load4(prev), zero);
       a = d; d = _mm_unpacklo_epi8(load4(row ), zero);
 

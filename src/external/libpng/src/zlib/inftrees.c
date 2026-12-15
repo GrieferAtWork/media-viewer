@@ -110,7 +110,7 @@ int ZLIB_INTERNAL inflate_table(codetype type, unsigned short FAR *lens,
        codes at all, checking for a valid set of lengths, and looking ahead
        at length counts to determine sub-table sizes when building the
        decoding tables.
-     */
+ */
 
     /* accumulate lengths for codes (assumes lens[] all in 0..MAXBITS) */
     for (len = 0; len <= MAXBITS; len++)
@@ -184,7 +184,7 @@ int ZLIB_INTERNAL inflate_table(codetype type, unsigned short FAR *lens,
        all codes of length max, i.e. all codes, have been processed.  This
        routine permits incomplete codes, so another loop after this one fills
        in the rest of the decoding tables with invalid code markers.
-     */
+ */
 
     /* set up for code type */
     switch (type) {

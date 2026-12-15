@@ -68,7 +68,7 @@ png_process_data_pause(png_structrp png_ptr, int save)
    {
       /* It's easiest for the caller if we do the save; then the caller doesn't
        * have to supply the same data again:
-       */
+ */
       if (save != 0)
          png_push_save_buffer(png_ptr);
       else
@@ -79,7 +79,7 @@ png_process_data_pause(png_structrp png_ptr, int save)
 
          /* So subtract the saved buffer size, unless all the data
           * is actually 'saved', in which case we just return 0
-          */
+ */
          if (png_ptr->save_buffer_size < remaining)
             return remaining - png_ptr->save_buffer_size;
       }
@@ -190,7 +190,7 @@ png_push_read_chunk(png_structrp png_ptr, png_inforp info_ptr)
     * chunk data.  To fully decode each of these chunks, we also make
     * sure we have enough data in the buffer for the 4-byte CRC at the
     * end of every chunk (except IDAT, which is handled separately).
-    */
+ */
    if ((png_ptr->mode & PNG_HAVE_CHUNK_HEADER) == 0)
    {
       PNG_PUSH_SAVE_BUFFER_IF_LT(8)
@@ -310,7 +310,7 @@ png_push_read_chunk(png_structrp png_ptr, png_inforp info_ptr)
       /* If we reach an IDAT chunk, this means we have read all of the
        * header chunks, and we can start reading the image (or if this
        * is called after the image has been read - we have an error).
-       */
+ */
       if ((png_ptr->mode & PNG_HAVE_IHDR) == 0)
          png_error(png_ptr, "Missing IHDR before IDAT");
 
@@ -335,7 +335,7 @@ png_push_read_chunk(png_structrp png_ptr, png_inforp info_ptr)
    {
       /* These flags must be set consistently for all non-IDAT chunks,
        * including the unknown chunks.
-       */
+ */
       png_ptr->mode |= PNG_HAVE_CHUNK_AFTER_IDAT | PNG_AFTER_IDAT;
    }
 
@@ -620,7 +620,7 @@ png_push_read_IDAT(png_structrp png_ptr)
        * bits.  Carefully select the smaller and cast it to the type of the
        * larger - this cannot overflow.  Do not cast in the following test - it
        * will break on either 16-bit or 64-bit platforms.
-       */
+ */
       if (idat_size < save_size)
          save_size = (size_t)idat_size;
 
@@ -646,7 +646,7 @@ png_push_read_IDAT(png_structrp png_ptr)
        * are of different types and we don't know which variable has the fewest
        * bits.  Carefully select the smaller and cast it to the type of the
        * larger - this cannot overflow.
-       */
+ */
       if (idat_size < save_size)
          save_size = (size_t)idat_size;
 
@@ -693,14 +693,14 @@ png_process_IDAT_data(png_structrp png_ptr, png_bytep buffer,
    /* This routine must process all the data it has been given
     * before returning, calling the row callback as required to
     * handle the uncompressed results.
-    */
+ */
    png_ptr->zstream.next_in = buffer;
    /* TODO: WARNING: TRUNCATION ERROR: DANGER WILL ROBINSON: */
    png_ptr->zstream.avail_in = (uInt)buffer_length;
 
    /* Keep going until the decompressed data is all processed
     * or the stream marked as finished.
-    */
+ */
    while (png_ptr->zstream.avail_in > 0 &&
       (png_ptr->flags & PNG_FLAG_ZSTREAM_ENDED) == 0)
    {
@@ -710,7 +710,7 @@ png_process_IDAT_data(png_structrp png_ptr, png_bytep buffer,
        * has someplace to put the results.  It doesn't matter
        * if we don't expect any results -- it may be the input
        * data is just the LZ end code.
-       */
+ */
       if (!(png_ptr->zstream.avail_out > 0))
       {
          /* TODO: WARNING: TRUNCATION ERROR: DANGER WILL ROBINSON: */
@@ -726,7 +726,7 @@ png_process_IDAT_data(png_structrp png_ptr, png_bytep buffer,
        * implementation might defer output and therefore
        * change the current behavior (see comments in inflate.c
        * for why this doesn't happen at present with zlib 1.2.5).
-       */
+ */
       ret = PNG_INFLATE(png_ptr, Z_SYNC_FLUSH);
 
       /* Check for any failure before proceeding. */
@@ -738,7 +738,7 @@ png_process_IDAT_data(png_structrp png_ptr, png_bytep buffer,
 
          /* This may be a truncated stream (missing or
           * damaged end code).  Treat that as a warning.
-          */
+ */
          if (png_ptr->row_number >= png_ptr->num_rows ||
              png_ptr->pass > 6)
             png_warning(png_ptr, "Truncated compressed data in IDAT");
@@ -761,7 +761,7 @@ png_process_IDAT_data(png_structrp png_ptr, png_bytep buffer,
          /* Is this unexpected data after the last row?
           * If it is, artificially terminate the LZ output
           * here.
-          */
+ */
          if (png_ptr->row_number >= png_ptr->num_rows ||
              png_ptr->pass > 6)
          {
@@ -772,7 +772,7 @@ png_process_IDAT_data(png_structrp png_ptr, png_bytep buffer,
 
             /* Do no more processing; skip the unprocessed
              * input check below.
-             */
+ */
             return;
          }
 
@@ -789,7 +789,7 @@ png_process_IDAT_data(png_structrp png_ptr, png_bytep buffer,
    /* All the data should have been processed, if anything
     * is left at this point we have bytes of IDAT data
     * after the zlib end code.
-    */
+ */
    if (png_ptr->zstream.avail_in > 0)
       png_warning(png_ptr, "Extra compression data in IDAT");
 }
@@ -820,7 +820,7 @@ png_push_process_row(png_structrp png_ptr)
     * 1.5.6, while the buffer really is this big in current versions of libpng
     * it may not be in the future, so this was changed just to copy the
     * interlaced row count:
-    */
+ */
    memcpy(png_ptr->prev_row, png_ptr->row_buf, row_info.rowbytes + 1);
 
 #ifdef PNG_READ_TRANSFORMS_SUPPORTED
@@ -1102,7 +1102,7 @@ png_progressive_combine_row(png_const_structrp png_ptr, png_bytep old_row,
    /* new_row is a flag here - if it is NULL then the app callback was called
     * from an empty row (see the calls to png_struct::row_fn below), otherwise
     * it must be png_ptr->row_buf+1
-    */
+ */
    if (new_row != NULL)
       png_combine_row(png_ptr, old_row, 1/*blocky display*/);
 }

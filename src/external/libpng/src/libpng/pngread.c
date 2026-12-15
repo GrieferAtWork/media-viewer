@@ -53,7 +53,7 @@ png_create_read_struct_2,(png_const_charp user_png_ver, png_voidp error_ptr,
 
       /* Added in libpng-1.6.0; this can be used to detect a read structure if
        * required (it will be zero in a write structure.)
-       */
+ */
 #     ifdef PNG_SEQUENTIAL_READ_SUPPORTED
          png_ptr->IDAT_read_size = PNG_IDAT_READ_SIZE;
 #     endif
@@ -63,7 +63,7 @@ png_create_read_struct_2,(png_const_charp user_png_ver, png_voidp error_ptr,
 
          /* In stable builds only warn if an application error can be completely
           * handled.
-          */
+ */
 #        if PNG_RELEASE_BUILD
             png_ptr->flags |= PNG_FLAG_APP_WARNINGS_WARN;
 #        endif
@@ -72,7 +72,7 @@ png_create_read_struct_2,(png_const_charp user_png_ver, png_voidp error_ptr,
       /* TODO: delay this, it can be done in png_init_io (if the app doesn't
        * do it itself) avoiding setting the default function if it is not
        * required.
-       */
+ */
       png_set_read_fn(png_ptr, NULL, NULL);
    }
 
@@ -111,7 +111,7 @@ png_read_info(png_structrp png_ptr, png_inforp info_ptr)
 
       /* IDAT logic needs to happen here to simplify getting the two flags
        * right.
-       */
+ */
       if (chunk_name == png_IDAT)
       {
          if ((png_ptr->mode & PNG_HAVE_IHDR) == 0)
@@ -376,7 +376,7 @@ png_read_row(png_structrp png_ptr, png_bytep row, png_bytep dsp_row)
 
    /* png_read_start_row sets the information (in particular iwidth) for this
     * interlace pass.
-    */
+ */
    if ((png_ptr->flags & PNG_FLAG_ROW_INIT) == 0)
       png_read_start_row(png_ptr);
 
@@ -436,7 +436,7 @@ png_read_row(png_structrp png_ptr, png_bytep row, png_bytep dsp_row)
     * already; we can only combine like with like (transformed or
     * untransformed) and, because of the libpng API for interlaced images, this
     * means we must transform before de-interlacing.
-    */
+ */
    if (png_ptr->interlaced != 0 &&
        (png_ptr->transformations & PNG_INTERLACE) != 0)
    {
@@ -539,7 +539,7 @@ png_read_row(png_structrp png_ptr, png_bytep row, png_bytep dsp_row)
     * 1.5.6, while the buffer really is this big in current versions of libpng
     * it may not be in the future, so this was changed just to copy the
     * interlaced count:
-    */
+ */
    memcpy(png_ptr->prev_row, png_ptr->row_buf, row_info.rowbytes + 1);
 
 #ifdef PNG_MNG_FEATURES_SUPPORTED
@@ -710,7 +710,7 @@ png_read_image(png_structrp png_ptr, png_bytepp image)
          /* Caller called png_start_read_image or png_read_update_info without
           * first turning on the PNG_INTERLACE transform.  We can fix this here,
           * but the caller should do it!
-          */
+ */
          png_warning(png_ptr, "Interlace handling should be turned on when "
              "using png_read_image");
          /* Make sure this is set correctly */
@@ -719,7 +719,7 @@ png_read_image(png_structrp png_ptr, png_bytepp image)
 
       /* Obtain the pass number, which also turns on the PNG_INTERLACE flag in
        * the above error case.
-       */
+ */
       pass = png_set_interlace_handling(png_ptr);
    }
 #else
@@ -765,7 +765,7 @@ png_read_end(png_structrp png_ptr, png_inforp info_ptr)
     * there may still be pending IDAT data and an owned zstream.
     * If it is called before row reading starts, there is pending
     * IDAT data but no owned zstream.
-    */
+ */
 #ifdef PNG_HANDLE_AS_UNKNOWN_SUPPORTED
    if (png_chunk_unknown_handling(png_ptr, png_IDAT) == 0)
 #endif
@@ -787,7 +787,7 @@ png_read_end(png_structrp png_ptr, png_inforp info_ptr)
       {
          /* These flags must be set consistently for all non-IDAT chunks,
           * including the unknown chunks.
-          */
+ */
          png_ptr->mode |= PNG_HAVE_CHUNK_AFTER_IDAT | PNG_AFTER_IDAT;
       }
 
@@ -822,7 +822,7 @@ png_read_end(png_structrp png_ptr, png_inforp info_ptr)
           * always read all the deflate data; specifically it cannot be relied
           * upon to read the Adler32 at the end.  If it doesn't ignore IDAT
           * chunks which are longer than zero as well:
-          */
+ */
          if ((length > 0 && !(png_ptr->flags & PNG_FLAG_ZSTREAM_ENDED))
              || (png_ptr->mode & PNG_HAVE_CHUNK_AFTER_IDAT) != 0)
             png_benign_error(png_ptr, "..Too many IDATs found");
@@ -862,7 +862,7 @@ png_read_destroy(png_structrp png_ptr)
 
    /* png_ptr->palette is always independently allocated (not aliased
     * with info_ptr->palette), so free it unconditionally.
-    */
+ */
    png_free(png_ptr, png_ptr->palette);
    png_ptr->palette = NULL;
 
@@ -870,7 +870,7 @@ png_read_destroy(png_structrp png_ptr)
     defined(PNG_READ_EXPAND_SUPPORTED) || defined(PNG_READ_BACKGROUND_SUPPORTED)
    /* png_ptr->trans_alpha is always independently allocated (not aliased
     * with info_ptr->trans_alpha), so free it unconditionally.
-    */
+ */
    png_free(png_ptr, png_ptr->trans_alpha);
    png_ptr->trans_alpha = NULL;
 #endif
@@ -903,7 +903,7 @@ png_read_destroy(png_structrp png_ptr)
    /* NOTE: the 'setjmp' buffer may still be allocated and the memory and error
     * callbacks are still set at this point.  They are required to complete the
     * destruction of the png_struct itself.
-    */
+ */
 }
 
 /* Free all memory used by the read */
@@ -924,7 +924,7 @@ png_destroy_read_struct(png_structpp png_ptr_ptr, png_infopp info_ptr_ptr,
    /* libpng 1.6.0: use the API to destroy info structs to ensure consistent
     * behavior.  Prior to 1.6.0 libpng did extra 'info' destruction in this API.
     * The extra was, apparently, unnecessary yet this hides memory leak bugs.
-    */
+ */
    png_destroy_info_struct(png_ptr, end_info_ptr_ptr);
    png_destroy_info_struct(png_ptr, info_ptr_ptr);
 
@@ -956,7 +956,7 @@ png_read_png(png_structrp png_ptr, png_inforp info_ptr,
 
    /* png_read_info() gives us all of the information from the
     * PNG file before the first IDAT (image data chunk).
-    */
+ */
    png_read_info(png_ptr, info_ptr);
    if (info_ptr->height > PNG_UINT_32_MAX/(sizeof (png_bytep)))
       png_error(png_ptr, "Image is too high to process with png_read_png()");
@@ -966,14 +966,14 @@ png_read_png(png_structrp png_ptr, png_inforp info_ptr,
     * is not implemented.  This will only happen in de-configured (non-default)
     * libpng builds.  The results can be unexpected - png_read_png may return
     * short or mal-formed rows because the transform is skipped.
-    */
+ */
 
    /* Tell libpng to strip 16-bit/color files down to 8 bits per color.
-    */
+ */
    if ((transforms & PNG_TRANSFORM_SCALE_16) != 0)
       /* Added at libpng-1.5.4. "strip_16" produces the same result that it
        * did in earlier versions, while "scale_16" is now more accurate.
-       */
+ */
 #ifdef PNG_READ_SCALE_16_TO_8_SUPPORTED
       png_set_scale_16(png_ptr);
 #else
@@ -983,7 +983,7 @@ png_read_png(png_structrp png_ptr, png_inforp info_ptr,
    /* If both SCALE and STRIP are required pngrtran will effectively cancel the
     * latter by doing SCALE first.  This is ok and allows apps not to check for
     * which is supported to get the right answer.
-    */
+ */
    if ((transforms & PNG_TRANSFORM_STRIP_16) != 0)
 #ifdef PNG_READ_STRIP_16_TO_8_SUPPORTED
       png_set_strip_16(png_ptr);
@@ -993,7 +993,7 @@ png_read_png(png_structrp png_ptr, png_inforp info_ptr,
 
    /* Strip alpha bytes from the input data without combining with
     * the background (not recommended).
-    */
+ */
    if ((transforms & PNG_TRANSFORM_STRIP_ALPHA) != 0)
 #ifdef PNG_READ_STRIP_ALPHA_SUPPORTED
       png_set_strip_alpha(png_ptr);
@@ -1003,7 +1003,7 @@ png_read_png(png_structrp png_ptr, png_inforp info_ptr,
 
    /* Extract multiple pixels with bit depths of 1, 2, or 4 from a single
     * byte into separate bytes (useful for paletted and grayscale images).
-    */
+ */
    if ((transforms & PNG_TRANSFORM_PACKING) != 0)
 #ifdef PNG_READ_PACK_SUPPORTED
       png_set_packing(png_ptr);
@@ -1013,7 +1013,7 @@ png_read_png(png_structrp png_ptr, png_inforp info_ptr,
 
    /* Change the order of packed pixels to least significant bit first
     * (not useful if you are using png_set_packing).
-    */
+ */
    if ((transforms & PNG_TRANSFORM_PACKSWAP) != 0)
 #ifdef PNG_READ_PACKSWAP_SUPPORTED
       png_set_packswap(png_ptr);
@@ -1025,7 +1025,7 @@ png_read_png(png_structrp png_ptr, png_inforp info_ptr,
     * Expand grayscale images to full 8 bits from 1, 2, or 4 bits/pixel
     * Expand paletted or RGB images with transparency to full alpha
     * channels so the data will be available as RGBA quartets.
-    */
+ */
    if ((transforms & PNG_TRANSFORM_EXPAND) != 0)
 #ifdef PNG_READ_EXPAND_SUPPORTED
       png_set_expand(png_ptr);
@@ -1034,10 +1034,10 @@ png_read_png(png_structrp png_ptr, png_inforp info_ptr,
 #endif
 
    /* We don't handle background color or gamma transformation or quantizing.
-    */
+ */
 
    /* Invert monochrome files to have 0 as white and 1 as black
-    */
+ */
    if ((transforms & PNG_TRANSFORM_INVERT_MONO) != 0)
 #ifdef PNG_READ_INVERT_SUPPORTED
       png_set_invert_mono(png_ptr);
@@ -1048,7 +1048,7 @@ png_read_png(png_structrp png_ptr, png_inforp info_ptr,
    /* If you want to shift the pixel values from the range [0,255] or
     * [0,65535] to the original [0,7] or [0,31], or whatever range the
     * colors were originally in:
-    */
+ */
    if ((transforms & PNG_TRANSFORM_SHIFT) != 0)
 #ifdef PNG_READ_SHIFT_SUPPORTED
       if ((info_ptr->valid & PNG_INFO_sBIT) != 0)
@@ -1111,13 +1111,13 @@ png_read_png(png_structrp png_ptr, png_inforp info_ptr,
 
    /* We use png_read_image and rely on that for interlace handling, but we also
     * call png_read_update_info therefore must turn on interlace handling now:
-    */
+ */
    (void)png_set_interlace_handling(png_ptr);
 
    /* Optional call to gamma correct and add the background to the palette
     * and update info structure.  REQUIRED if you are expecting libpng to
     * update the palette for you (i.e., you selected such a transform above).
-    */
+ */
    png_read_update_info(png_ptr, info_ptr);
 
    /* -------------- image transformations end here ------------------- */
@@ -1215,7 +1215,7 @@ png_image_read_init(png_imagep image)
 
       /* And set the rest of the structure to NULL to ensure that the various
        * fields are consistent.
-       */
+ */
       memset(image, 0, (sizeof *image));
       image->version = PNG_IMAGE_VERSION;
 
@@ -1269,7 +1269,7 @@ png_image_format(png_structrp png_ptr)
     * sets the png_struct fields; that's all we are interested in here.  The
     * precise interaction with an app call to png_set_tRNS and PNG file reading
     * is unclear.
-    */
+ */
    else if (png_ptr->num_trans > 0)
       format |= PNG_FORMAT_FLAG_ALPHA;
 
@@ -1289,9 +1289,9 @@ chromaticities_match_sRGB(const png_xy *xy)
    static const png_xy sRGB_xy = /* From ITU-R BT.709-3 */
    {
       /* color      x       y */
-      /* red   */ 64000, 33000,
+      /* red */ 64000, 33000,
       /* green */ 30000, 60000,
-      /* blue  */ 15000,  6000,
+      /* blue */ 15000,  6000,
       /* white */ 31270, 32900
    };
 
@@ -1336,7 +1336,7 @@ png_image_is_not_sRGB(png_const_structrp png_ptr)
     * requires rgb-to-gray.  The mDCV, cICP and cHRM chunks may all set it to
     * a non-sRGB value, so it needs to be checked but **only** if one of
     * those chunks occurred in the file.
-    */
+ */
    /* Highest priority: check to be safe. */
    if (png_has_chunk(png_ptr, cICP) || png_has_chunk(png_ptr, mDCV))
       return !chromaticities_match_sRGB(&png_ptr->chromaticities);
@@ -1377,7 +1377,7 @@ png_image_read_header(png_voidp argument)
       /* Greyscale images don't (typically) have colour space information and
        * using it is pretty much impossible, so use sRGB for grayscale (it
        * doesn't matter r==g==b so the transform is irrelevant.)
-       */
+ */
       if ((format & PNG_FORMAT_FLAG_COLOR) != 0 &&
           png_image_is_not_sRGB(png_ptr))
          image->flags |= PNG_IMAGE_FLAG_COLORSPACE_NOT_sRGB;
@@ -1385,7 +1385,7 @@ png_image_read_header(png_voidp argument)
 
    /* We need the maximum number of entries regardless of the format the
     * application sets here.
-    */
+ */
    {
       png_uint_32 cmap_entries;
 
@@ -1426,7 +1426,7 @@ png_image_begin_read_from_stdio(png_imagep image, FILE *file)
             /* This is slightly evil, but png_init_io doesn't do anything other
              * than this and we haven't changed the standard IO functions so
              * this saves a 'safe' function.
-             */
+ */
             image->opaque->png_ptr->io_ptr = file;
             return png_safe_execute(image, png_image_read_header, image);
          }
@@ -1525,7 +1525,7 @@ int PNGAPI png_image_begin_read_from_memory(png_imagep image,
             /* Now set the IO functions to read from the memory buffer and
              * store it into io_ptr.  Again do this in-place to avoid calling a
              * libpng function that requires error handling.
-             */
+ */
             image->opaque->memory = png_voidcast(png_const_bytep, memory);
             image->opaque->size = size;
             image->opaque->png_ptr->io_ptr = image;
@@ -1569,7 +1569,7 @@ png_image_skip_unused_chunks(png_structrp png_ptr)
     *
     * At present the iCCP chunk data isn't used, so iCCP chunk can be ignored
     * too.  This allows the simplified API to be compiled without iCCP support.
-    */
+ */
    {
          static const png_byte chunks_to_process[] = {
             98,  75,  71,  68, '\0',  /* bKGD */
@@ -1583,7 +1583,7 @@ png_image_skip_unused_chunks(png_structrp png_ptr)
 
        /* Ignore unknown chunks and all other chunks except for the
         * IHDR, PLTE, tRNS, IDAT, and IEND chunks.
-        */
+ */
        png_set_keep_unknown_chunks(png_ptr, PNG_HANDLE_CHUNK_NEVER,
            NULL, -1);
 
@@ -1613,7 +1613,7 @@ set_file_encoding(png_image_read_control *display)
 
    /* PNGv3: the result may be 0 however the 'default_gamma' should have been
     * set before this is called so zero is an error:
-    */
+ */
    if (g == 0)
       png_error(png_ptr, "internal: default gamma not set");
 
@@ -1681,20 +1681,20 @@ png_colormap_compose(png_image_read_control *display,
     * encoding and so does the result, the file is encoded with P_FILE and the
     * file and alpha are 8-bit values.  The (output) encoding will always be
     * P_LINEAR or P_sRGB.
-    */
+ */
    png_uint_32 f = decode_gamma(display, foreground, foreground_encoding);
    png_uint_32 b = decode_gamma(display, background, encoding);
 
    /* The alpha is always an 8-bit value (it comes from the palette), the value
     * scaled by 255 is what PNG_sRGB_FROM_LINEAR requires.
-    */
+ */
    f = f * alpha + b * (255-alpha);
 
    if (encoding == P_LINEAR)
    {
       /* Scale to 65535; divide by 255, approximately (in fact this is extremely
        * accurate, it divides by 255.00000005937181414556, with no overflow.)
-       */
+ */
       f *= 257; /* Now scaled by 65535 */
       f += f >> 16;
       f = (f+32768) >> 16;
@@ -1725,7 +1725,7 @@ png_create_colormap_entry(png_image_read_control *display,
 
    /* Update the cache with whether the file gamma is significantly different
     * from sRGB.
-    */
+ */
    if (encoding == P_FILE)
    {
       if (display->file_encoding == P_NOTSET)
@@ -1733,7 +1733,7 @@ png_create_colormap_entry(png_image_read_control *display,
 
       /* Note that the cached value may be P_FILE too, but if it is then the
        * gamma_to_linear member has been set.
-       */
+ */
       encoding = display->file_encoding;
    }
 
@@ -1764,7 +1764,7 @@ png_create_colormap_entry(png_image_read_control *display,
    {
       /* This encoding occurs quite frequently in test cases because PngSuite
        * includes a gAMA 1.0 chunk with most images.
-       */
+ */
       red *= 257;
       green *= 257;
       blue *= 257;
@@ -1777,7 +1777,7 @@ png_create_colormap_entry(png_image_read_control *display,
    {
       /* The values are 8-bit sRGB values, but must be converted to 16-bit
        * linear.
-       */
+ */
       red = png_sRGB_table[red];
       green = png_sRGB_table[green];
       blue = png_sRGB_table[blue];
@@ -1846,7 +1846,7 @@ png_create_colormap_entry(png_image_read_control *display,
          /* The linear 16-bit values must be pre-multiplied by the alpha channel
           * value, if less than 65535 (this is, effectively, composite on black
           * if the alpha channel is removed.)
-          */
+ */
          switch (PNG_IMAGE_SAMPLE_CHANNELS(image->format))
          {
             case 4:
@@ -1981,7 +1981,7 @@ make_ga_colormap(png_image_read_control *display)
     *    base = 226 + 6 * PNG_DIV51(alpha);
     *    entry = PNG_DIV51(gray);
     * }
-    */
+ */
    i = 0;
    while (i < 231)
    {
@@ -1991,7 +1991,7 @@ make_ga_colormap(png_image_read_control *display)
 
    /* 255 is used here for the component values for consistency with the code
     * that undoes premultiplication in pngwrite.c.
-    */
+ */
    png_create_colormap_entry(display, i++, 255, 255, 255, 0, P_sRGB);
 
    for (a=1; a<5; ++a)
@@ -2055,7 +2055,7 @@ png_image_read_colormap(png_voidp argument)
 
    /* Background information; the background color and the index of this color
     * in the color-map if it exists (else 256).
-    */
+ */
    unsigned int background_index = 256;
    png_uint_32 back_r, back_g, back_b;
 
@@ -2066,7 +2066,7 @@ png_image_read_colormap(png_voidp argument)
     * very difficult to do, the results look awful, and it is difficult to see
     * what possible use it is because the application can't control the
     * color-map.
-    */
+ */
    if (((png_ptr->color_type & PNG_COLOR_MASK_ALPHA) != 0 ||
          png_ptr->num_trans > 0) /* alpha in input */ &&
       ((output_format & PNG_FORMAT_FLAG_ALPHA) == 0) /* no alpha in output */)
@@ -2081,7 +2081,7 @@ png_image_read_colormap(png_voidp argument)
       /* Get a copy of the background color (this avoids repeating the checks
        * below.)  The encoding is 8-bit sRGB or 16-bit linear, depending on the
        * output format.
-       */
+ */
       else
       {
          back_g = display->background->green;
@@ -2109,7 +2109,7 @@ png_image_read_colormap(png_voidp argument)
     *
     * TODO: should be an internal API and all this code should be copied into a
     * single common gamma+colorspace file.
-    */
+ */
    if (png_ptr->bit_depth == 16 &&
       (image->flags & PNG_IMAGE_FLAG_16BIT_sRGB) == 0)
       png_ptr->default_gamma = PNG_GAMMA_LINEAR;
@@ -2121,7 +2121,7 @@ png_image_read_colormap(png_voidp argument)
     * utility function png_create_colormap_entry deals with most aspects of the
     * output transformations; this code works out how to produce bytes of
     * color-map entries from the original format.
-    */
+ */
    switch (png_ptr->color_type)
    {
       case PNG_COLOR_TYPE_GRAY:
@@ -2129,7 +2129,7 @@ png_image_read_colormap(png_voidp argument)
          {
             /* There at most 256 colors in the output, regardless of
              * transparency.
-             */
+ */
             unsigned int step, i, val, trans = 256/*ignore*/, back_alpha = 0;
 
             cmap_entries = 1U << png_ptr->bit_depth;
@@ -2141,7 +2141,7 @@ png_image_read_colormap(png_voidp argument)
 
             /* If there is a tRNS chunk then this either selects a transparent
              * value or, if the output has no alpha, the background color.
-             */
+ */
             if (png_ptr->num_trans > 0)
             {
                trans = png_ptr->trans_color.gray;
@@ -2156,13 +2156,13 @@ png_image_read_colormap(png_voidp argument)
              * appropriate.  The input values are always either sRGB (if the
              * gamma correction flag is 0) or 0..255 scaled file encoded values
              * (if the function must gamma correct them).
-             */
+ */
             for (i=val=0; i<cmap_entries; ++i, val += step)
             {
                /* 'i' is a file value.  While this will result in duplicated
                 * entries for 8-bit non-sRGB encoded files it is necessary to
                 * have non-gamma corrected values to do tRNS handling.
-                */
+ */
                if (i != trans)
                   png_create_colormap_entry(display, i, val, val, val, 255,
                       P_FILE/*8-bit with file gamma*/);
@@ -2174,7 +2174,7 @@ png_image_read_colormap(png_voidp argument)
                 *
                 * NOTE: this preserves the full precision of the application
                 * supplied background color when it is used.
-                */
+ */
                else
                   png_create_colormap_entry(display, i, back_r, back_g, back_b,
                       back_alpha, output_encoding);
@@ -2187,7 +2187,7 @@ png_image_read_colormap(png_voidp argument)
              * color-map indices; however, they may need to be expanded to 1
              * byte per pixel.  This is what png_set_packing does (i.e., it
              * unpacks the bit values into bytes.)
-             */
+ */
             if (png_ptr->bit_depth < 8)
                png_set_packing(png_ptr);
          }
@@ -2209,7 +2209,7 @@ png_image_read_colormap(png_voidp argument)
              * gray then it is possible to let libpng handle the substitution by
              * ensuring that the corresponding gray level matches the background
              * color exactly.
-             */
+ */
             data_encoding = P_sRGB;
 
             if (PNG_GRAY_COLORMAP_ENTRIES > image->colormap_entries)
@@ -2230,7 +2230,7 @@ png_image_read_colormap(png_voidp argument)
                   {
                      /* Background is gray; no special processing will be
                       * required.
-                      */
+ */
                      png_color_16 c;
                      png_uint_32 gray = back_g;
 
@@ -2240,21 +2240,21 @@ png_image_read_colormap(png_voidp argument)
 
                         /* And make sure the corresponding palette entry
                          * matches.
-                         */
+ */
                         png_create_colormap_entry(display, gray, back_g, back_g,
                             back_g, 65535, P_LINEAR);
                      }
 
                      /* The background passed to libpng, however, must be the
                       * sRGB value.
-                      */
+ */
                      c.index = 0; /*unused*/
                      c.gray = c.red = c.green = c.blue = (png_uint_16)gray;
 
                      /* NOTE: does this work without expanding tRNS to alpha?
                       * It should be the color->gray case below apparently
                       * doesn't.
-                      */
+ */
                      png_set_background_fixed(png_ptr, &c,
                          PNG_BACKGROUND_GAMMA_SCREEN, 0/*need_expand*/,
                          0/*gamma: not used*/);
@@ -2265,7 +2265,7 @@ png_image_read_colormap(png_voidp argument)
 #ifdef __COVERITY__
                  /* Coverity claims that output_encoding cannot be 2 (P_LINEAR)
                   * here.
-                  */
+ */
                   back_alpha = 255;
 #else
                   back_alpha = output_encoding == P_LINEAR ? 65535 : 255;
@@ -2278,14 +2278,14 @@ png_image_read_colormap(png_voidp argument)
                 * transparent entry or by the background color at full
                 * precision (and the background color is not a simple gray
                 * level in this case.)
-                */
+ */
                expand_tRNS = 1;
                output_processing = PNG_CMAP_TRANS;
                background_index = 254;
 
                /* And set (overwrite) color-map entry 254 to the actual
                 * background color at full precision.
-                */
+ */
                png_create_colormap_entry(display, 254, back_r, back_g, back_b,
                    back_alpha, output_encoding);
             }
@@ -2305,7 +2305,7 @@ png_image_read_colormap(png_voidp argument)
           * Reduce 16-bit files to 8-bit and sRGB encode the result.  No need to
           * worry about tRNS matching - tRNS is ignored if there is an alpha
           * channel.
-          */
+ */
          data_encoding = P_sRGB;
 
          if ((output_format & PNG_FORMAT_FLAG_ALPHA) != 0)
@@ -2336,7 +2336,7 @@ png_image_read_colormap(png_voidp argument)
              * If the background is gray, however, we only need a 256 entry gray
              * level color map.  It is sufficient to make the entry generated
              * for the background color be exactly the color specified.
-             */
+ */
             if ((output_format & PNG_FORMAT_FLAG_COLOR) == 0 ||
                (back_r == back_g && back_g == back_b))
             {
@@ -2360,7 +2360,7 @@ png_image_read_colormap(png_voidp argument)
 
                /* The background passed to libpng, however, must be the sRGB
                 * value.
-                */
+ */
                c.index = 0; /*unused*/
                c.gray = c.red = c.green = c.blue = (png_uint_16)gray;
 
@@ -2377,7 +2377,7 @@ png_image_read_colormap(png_voidp argument)
 
                /* This is the same as png_make_ga_colormap, above, except that
                 * the entries are all opaque.
-                */
+ */
                if (PNG_GA_COLORMAP_ENTRIES > image->colormap_entries)
                   png_error(png_ptr, "ga-alpha color-map: too few entries");
 
@@ -2391,13 +2391,13 @@ png_image_read_colormap(png_voidp argument)
 
                /* NOTE: this preserves the full precision of the application
                 * background color.
-                */
+ */
                background_index = i;
                png_create_colormap_entry(display, i++, back_r, back_g, back_b,
 #ifdef __COVERITY__
                    /* Coverity claims that output_encoding
                     * cannot be 2 (P_LINEAR) here.
-                    */ 255U,
+ */ 255U,
 #else
                     output_encoding == P_LINEAR ? 65535U : 255U,
 #endif
@@ -2410,13 +2410,13 @@ png_image_read_colormap(png_voidp argument)
                 * visual sensitivity, at least over the narrow range which PNG
                 * represents.  Consequently 'G' is always sRGB encoded, while
                 * 'A' is linear.  We need the linear background colors.
-                */
+ */
                if (output_encoding == P_sRGB) /* else already linear */
                {
                   /* This may produce a value not exactly matching the
                    * background, but that's ok because these numbers are only
                    * used when alpha != 0
-                   */
+ */
                   back_r = png_sRGB_table[back_r];
                   back_g = png_sRGB_table[back_g];
                   back_b = png_sRGB_table[back_b];
@@ -2428,7 +2428,7 @@ png_image_read_colormap(png_voidp argument)
 
                   /* PNG_sRGB_FROM_LINEAR expects a 16-bit linear value scaled
                    * by an 8-bit alpha value (0..255).
-                   */
+ */
                   png_uint_32 alpha = 51 * a;
                   png_uint_32 back_rx = (255-alpha) * back_r;
                   png_uint_32 back_gx = (255-alpha) * back_g;
@@ -2455,7 +2455,7 @@ png_image_read_colormap(png_voidp argument)
       case PNG_COLOR_TYPE_RGB_ALPHA:
          /* Exclude the case where the output is gray; we can always handle this
           * with the cases above.
-          */
+ */
          if ((output_format & PNG_FORMAT_FLAG_COLOR) == 0)
          {
             /* The color-map will be grayscale, so we may as well convert the
@@ -2465,14 +2465,14 @@ png_image_read_colormap(png_voidp argument)
              * NOTE: calling this apparently damages the recognition of the
              * transparent color in background color handling; call
              * png_set_tRNS_to_alpha before png_set_background_fixed.
-             */
+ */
             png_set_rgb_to_gray_fixed(png_ptr, PNG_ERROR_ACTION_NONE, -1,
                 -1);
             data_encoding = P_sRGB;
 
             /* The output will now be one or two 8-bit gray or gray+alpha
              * channels.  The more complex case arises when the input has alpha.
-             */
+ */
             if ((png_ptr->color_type == PNG_COLOR_TYPE_RGB_ALPHA ||
                png_ptr->num_trans > 0) &&
                (output_format & PNG_FORMAT_FLAG_ALPHA) != 0)
@@ -2480,7 +2480,7 @@ png_image_read_colormap(png_voidp argument)
                /* Both input and output have an alpha channel, so no background
                 * processing is required; just map the GA bytes to the right
                 * color-map entry.
-                */
+ */
                expand_tRNS = 1;
 
                if (PNG_GA_COLORMAP_ENTRIES > image->colormap_entries)
@@ -2498,7 +2498,7 @@ png_image_read_colormap(png_voidp argument)
                /* Either the input or the output has no alpha channel, so there
                 * will be no non-opaque pixels in the color-map; it will just be
                 * grayscale.
-                */
+ */
                if (PNG_GRAY_COLORMAP_ENTRIES > image->colormap_entries)
                   png_error(png_ptr, "rgb[gray] color-map: too few entries");
 
@@ -2512,7 +2512,7 @@ png_image_read_colormap(png_voidp argument)
                 *
                 * NOTE: PNGv3: check the resolved result of all the potentially
                 * different colour space chunks.
-                */
+ */
                if ((png_ptr->color_type == PNG_COLOR_TYPE_RGB_ALPHA ||
                   png_ptr->num_trans > 0) &&
                   png_gamma_not_sRGB(gamma) != 0)
@@ -2525,7 +2525,7 @@ png_image_read_colormap(png_voidp argument)
                   cmap_entries = (unsigned int)make_gray_colormap(display);
 
                /* But if the input has alpha or transparency it must be removed
-                */
+ */
                if (png_ptr->color_type == PNG_COLOR_TYPE_RGB_ALPHA ||
                   png_ptr->num_trans > 0)
                {
@@ -2536,14 +2536,14 @@ png_image_read_colormap(png_voidp argument)
                    * the colormap and that completely transparent pixels map to
                    * it.  Achieve this simply by ensuring that the entry
                    * selected for the background really is the background color.
-                   */
+ */
                   if (data_encoding == P_FILE) /* from the fixup above */
                   {
                      /* The app supplied a gray which is in output_encoding, we
                       * need to convert it to a value of the input (P_FILE)
                       * encoding then set this palette entry to the required
                       * output encoding.
-                      */
+ */
                      if (output_encoding == P_sRGB)
                         gray = png_sRGB_table[gray]; /* now P_LINEAR */
 
@@ -2552,7 +2552,7 @@ png_image_read_colormap(png_voidp argument)
 
                      /* And make sure the corresponding palette entry contains
                       * exactly the required sRGB value.
-                      */
+ */
                      png_create_colormap_entry(display, gray, back_g, back_g,
                          back_g, 0/*unused*/, output_encoding);
                   }
@@ -2562,21 +2562,21 @@ png_image_read_colormap(png_voidp argument)
                      gray = PNG_sRGB_FROM_LINEAR(gray * 255);
 
                      /* And make sure the corresponding palette entry matches.
-                      */
+ */
                      png_create_colormap_entry(display, gray, back_g, back_g,
                         back_g, 0/*unused*/, P_LINEAR);
                   }
 
                   /* The background passed to libpng, however, must be the
                    * output (normally sRGB) value.
-                   */
+ */
                   c.index = 0; /*unused*/
                   c.gray = c.red = c.green = c.blue = (png_uint_16)gray;
 
                   /* NOTE: the following is apparently a bug in libpng. Without
                    * it the transparent color recognition in
                    * png_set_background_fixed seems to go wrong.
-                   */
+ */
                   expand_tRNS = 1;
                   png_set_background_fixed(png_ptr, &c,
                       PNG_BACKGROUND_GAMMA_SCREEN, 0/*need_expand*/,
@@ -2593,7 +2593,7 @@ png_image_read_colormap(png_voidp argument)
              * color or alpha; png_quantize ignores alpha.  Easier overall just
              * to do it once and using PNG_DIV51 on the 6x6x6 reduced RGB cube.
              * Consequently we always want libpng to produce sRGB data.
-             */
+ */
             data_encoding = P_sRGB;
 
             /* Is there any transparency or alpha? */
@@ -2602,7 +2602,7 @@ png_image_read_colormap(png_voidp argument)
             {
                /* Is there alpha in the output too?  If so all four channels are
                 * processed into a special RGB cube with alpha support.
-                */
+ */
                if ((output_format & PNG_FORMAT_FLAG_ALPHA) != 0)
                {
                   png_uint_32 r;
@@ -2618,7 +2618,7 @@ png_image_read_colormap(png_voidp argument)
 
                   /* This is stored as the background index for the processing
                    * algorithm.
-                   */
+ */
                   background_index = cmap_entries++;
 
                   /* Add 27 r,g,b entries each with alpha 0.5. */
@@ -2632,7 +2632,7 @@ png_image_read_colormap(png_voidp argument)
 
                         /* This generates components with the values 0, 127 and
                          * 255
-                         */
+ */
                         for (b=0; b<256; b = (b << 1) | 0x7f)
                            png_create_colormap_entry(display, cmap_entries++,
                                r, g, b, 128, P_sRGB);
@@ -2651,7 +2651,7 @@ png_image_read_colormap(png_voidp argument)
                    * pick up this entry automatically that's all that is
                    * required; libpng can be called to do the background
                    * processing.
-                   */
+ */
                   unsigned int sample_size =
                      PNG_IMAGE_SAMPLE_SIZE(output_format);
                   png_uint_32 r, g, b; /* sRGB background */
@@ -2682,7 +2682,7 @@ png_image_read_colormap(png_voidp argument)
                    * PNG_CMAP_RGB algorithm will use.  If the two entries don't
                    * match, add the new one and set this as the background
                    * index.
-                   */
+ */
                   if (memcmp((png_const_bytep)display->colormap +
                       sample_size * cmap_entries,
                       (png_const_bytep)display->colormap +
@@ -2694,14 +2694,14 @@ png_image_read_colormap(png_voidp argument)
 
                      /* Add 27 r,g,b entries each with created by composing with
                       * the background at alpha 0.5.
-                      */
+ */
                      for (r=0; r<256; r = (r << 1) | 0x7f)
                      {
                         for (g=0; g<256; g = (g << 1) | 0x7f)
                         {
                            /* This generates components with the values 0, 127
                             * and 255
-                            */
+ */
                            for (b=0; b<256; b = (b << 1) | 0x7f)
                               png_create_colormap_entry(display, cmap_entries++,
                                   png_colormap_compose(display, r, P_sRGB, 128,
@@ -2740,7 +2740,7 @@ png_image_read_colormap(png_voidp argument)
             {
                /* Alpha in the output is irrelevant, simply map the opaque input
                 * pixels to the 6x6x6 color-map.
-                */
+ */
                if (PNG_RGB_COLORMAP_ENTRIES > image->colormap_entries)
                   png_error(png_ptr, "rgb color-map: too few entries");
 
@@ -2753,7 +2753,7 @@ png_image_read_colormap(png_voidp argument)
       case PNG_COLOR_TYPE_PALETTE:
          /* It's already got a color-map.  It may be necessary to eliminate the
           * tRNS entries though.
-          */
+ */
          {
             unsigned int num_trans = png_ptr->num_trans;
             png_const_bytep trans = num_trans > 0 ? png_ptr->trans_alpha : NULL;
@@ -2787,7 +2787,7 @@ png_image_read_colormap(png_voidp argument)
                   {
                      /* Must compose the PNG file color in the color-map entry
                       * on the sRGB color in 'back'.
-                      */
+ */
                      png_create_colormap_entry(display, i,
                          png_colormap_compose(display, colormap[i].red,
                              P_FILE, trans[i], back_r, output_encoding),
@@ -2809,7 +2809,7 @@ png_image_read_colormap(png_voidp argument)
 
             /* The PNG data may have indices packed in fewer than 8 bits, it
              * must be expanded if so.
-             */
+ */
             if (png_ptr->bit_depth < 8)
                png_set_packing(png_ptr);
          }
@@ -2902,7 +2902,7 @@ png_image_read_and_map(png_voidp argument)
    /* Called when the libpng data must be transformed into the color-mapped
     * form.  There is a local row buffer in display->local and this routine must
     * do the interlace handling.
-    */
+ */
    switch (png_ptr->interlaced)
    {
       case PNG_INTERLACE_NONE:
@@ -2961,7 +2961,7 @@ png_image_read_and_map(png_voidp argument)
             /* Now process the row according to the processing option, note
              * that the caller verifies that the format of the libpng output
              * data is as required.
-             */
+ */
             outrow += startx;
             switch (proc)
             {
@@ -2976,7 +2976,7 @@ png_image_read_and_map(png_voidp argument)
                      /* NOTE: this code is copied as a comment in
                       * make_ga_colormap above.  Please update the
                       * comment if you change this code!
-                      */
+ */
                      if (alpha > 229) /* opaque */
                      {
                         entry = (231 * gray + 128) >> 8;
@@ -3027,7 +3027,7 @@ png_image_read_and_map(png_voidp argument)
                      /* Because the alpha entries only hold alpha==0.5 values
                       * split the processing at alpha==0.25 (64) and 0.75
                       * (196).
-                      */
+ */
 
                      if (alpha >= 196)
                         *outrow = PNG_RGB_INDEX(inrow[0], inrow[1],
@@ -3043,7 +3043,7 @@ png_image_read_and_map(png_voidp argument)
                          * the top two bits on those architectures that
                          * support it, this is what the code below does,
                          * crudely.
-                         */
+ */
                         unsigned int back_i = PNG_CMAP_RGB_ALPHA_BACKGROUND+1;
 
                         /* Here are how the values map:
@@ -3054,7 +3054,7 @@ png_image_read_and_map(png_voidp argument)
                          *
                          * So, as above with the explicit alpha checks, the
                          * breakpoints are at 64 and 196.
-                         */
+ */
                         if (inrow[0] & 0x80) back_i += 9; /* red */
                         if (inrow[0] & 0x40) back_i += 9;
                         if (inrow[1] & 0x80) back_i += 3; /* green */
@@ -3096,7 +3096,7 @@ png_image_read_colormapped(png_voidp argument)
    /* Update the 'info' structure and make sure the result is as required; first
     * make sure to turn on the interlace handling if it will be required
     * (because it can't be turned on *after* the call to png_read_update_info!)
-    */
+ */
    if (display->colormap_processing == PNG_CMAP_NONE)
       passes = png_set_interlace_handling(png_ptr);
 
@@ -3108,7 +3108,7 @@ png_image_read_colormapped(png_voidp argument)
       case PNG_CMAP_NONE:
          /* Output must be one channel and one byte per pixel, the output
           * encoding can be anything.
-          */
+ */
          if ((info_ptr->color_type == PNG_COLOR_TYPE_PALETTE ||
             info_ptr->color_type == PNG_COLOR_TYPE_GRAY) &&
             info_ptr->bit_depth == 8)
@@ -3121,7 +3121,7 @@ png_image_read_colormapped(png_voidp argument)
          /* Output must be two channels and the 'G' one must be sRGB, the latter
           * can be checked with an exact number because it should have been set
           * to this number above!
-          */
+ */
          if (info_ptr->color_type == PNG_COLOR_TYPE_GRAY_ALPHA &&
             info_ptr->bit_depth == 8 &&
             png_ptr->screen_gamma == PNG_GAMMA_sRGB &&
@@ -3158,14 +3158,14 @@ png_image_read_colormapped(png_voidp argument)
    /* Now read the rows.  Do this here if it is possible to read directly into
     * the output buffer, otherwise allocate a local row buffer of the maximum
     * size libpng requires and call the relevant processing routine safely.
-    */
+ */
    {
       png_voidp first_row = display->buffer;
       ptrdiff_t row_step = display->row_stride;
 
       /* The following adjustment is to ensure that calculations are correct,
        * regardless whether row_step is positive or negative.
-       */
+ */
       if (row_step < 0)
       {
          char *ptr = png_voidcast(char*, first_row);
@@ -3256,7 +3256,7 @@ png_image_read_direct_scaled(png_voidp argument)
           * copying into output_row. Use row_step for advancing output_row,
           * to respect the caller's stride for padding or negative (bottom-up)
           * layouts.
-          */
+ */
          memcpy(output_row, local_row, row_bytes);
          output_row += row_step;
       }
@@ -3359,7 +3359,7 @@ png_image_read_composite(png_voidp argument)
                             * current outrow[c] value which is sRGB encoded.
                             * Arithmetic here is 16-bits to preserve the output
                             * values correctly.
-                            */
+ */
                            component *= 257*255; /* =65535 */
                            component += (255-alpha)*png_sRGB_table[outrow[c]];
 
@@ -3367,14 +3367,14 @@ png_image_read_composite(png_voidp argument)
                             * unforeseen cases where the data might be sRGB
                             * instead of linear premultiplied.
                             * (Belt-and-suspenders for CVE-2025-66293.)
-                            */
+ */
                            if (component > 255*65535)
                               component = 255*65535;
 
                            /* So 'component' is scaled by 255*65535 and is
                             * therefore appropriate for the sRGB-to-linear
                             * conversion table.
-                            */
+ */
                            component = PNG_sRGB_FROM_LINEAR(component);
                         }
                         else
@@ -3384,7 +3384,7 @@ png_image_read_composite(png_voidp argument)
                             * Composite with the background in sRGB space.
                             * This is not gamma-correct, but matches what was
                             * done to the palette.
-                            */
+ */
                            png_uint_32 background = outrow[c];
                            component += ((255-alpha) * background + 127) / 255;
                            if (component > 255)
@@ -3434,7 +3434,7 @@ png_image_read_background(png_voidp argument)
     * libpng doing rgb to gray and gamma correction but background processing
     * left to the png_image_read_background function.  The rows libpng produce
     * might be 8 or 16-bit but should always have two channels; gray plus alpha.
-    */
+ */
    if ((png_ptr->transformations & PNG_RGB_TO_GRAY) == 0)
       png_error(png_ptr, "lost rgb to gray");
 
@@ -3467,7 +3467,7 @@ png_image_read_background(png_voidp argument)
     * would require PNG_EASY_ACCESS_SUPPORTED (just for this.)  Note this is
     * checking the value after libpng expansions, not the original value in the
     * PNG.
-    */
+ */
    switch (info_ptr->bit_depth)
    {
       case 8:
@@ -3475,7 +3475,7 @@ png_image_read_background(png_voidp argument)
           * to be removed by composing on a background: either the row if
           * display->background is NULL or display->background->green if not.
           * Unlike the code above ALPHA_OPTIMIZED has *not* been done.
-          */
+ */
          {
             png_bytep first_row = png_voidcast(png_bytep, display->first_row);
             ptrdiff_t row_step = display->row_step;
@@ -3531,7 +3531,7 @@ png_image_read_background(png_voidp argument)
                               /* Since PNG_OPTIMIZED_ALPHA was not set it is
                                * necessary to invert the sRGB transfer
                                * function and multiply the alpha out.
-                               */
+ */
                               component = png_sRGB_table[component] * alpha;
                               component += png_sRGB_table[outrow[0]] *
                                  (255-alpha);
@@ -3596,13 +3596,13 @@ png_image_read_background(png_voidp argument)
          /* 16-bit linear with pre-multiplied alpha; the pre-multiplication must
           * still be done and, maybe, the alpha channel removed.  This code also
           * handles the alpha-first option.
-          */
+ */
          {
             png_uint_16p first_row = png_voidcast(png_uint_16p,
                 display->first_row);
             /* The division by two is safe because the caller passed in a
              * stride which was multiplied by 2 (below) to get row_step.
-             */
+ */
             ptrdiff_t row_step = display->row_step / 2;
             unsigned int preserve_alpha = (image->format &
                 PNG_FORMAT_FLAG_ALPHA) != 0;
@@ -3621,7 +3621,7 @@ png_image_read_background(png_voidp argument)
                png_uint_32 y;
 
                /* The 'x' start and step are adjusted to output components here.
-                */
+ */
                if (png_ptr->interlaced == PNG_INTERLACE_ADAM7)
                {
                   /* The row may be empty for a short image: */
@@ -3654,7 +3654,7 @@ png_image_read_background(png_voidp argument)
                   inrow = png_voidcast(png_const_uint_16p, display->local_row);
 
                   /* Now do the pre-multiplication on each pixel in this row.
-                   */
+ */
                   outrow += startx;
                   for (; outrow < row_end; outrow += stepx)
                   {
@@ -3714,7 +3714,7 @@ png_image_read_direct(png_voidp argument)
    /* Add transforms to ensure the correct output format is produced then check
     * that the required implementation support is there.  Always expand; always
     * need 8 bits minimum, no palette and expanded tRNS.
-    */
+ */
    png_set_expand(png_ptr);
 
    /* Now check the format to see if it was modified. */
@@ -3746,7 +3746,7 @@ png_image_read_direct(png_voidp argument)
              * For the moment (given that fixing this in pngrtran.c is an
              * enormous change) 'do_local_background' is used to indicate that
              * the problem exists.
-             */
+ */
             if ((base_format & PNG_FORMAT_FLAG_ALPHA) != 0)
                do_local_background = 1/*maybe*/;
 
@@ -3758,14 +3758,14 @@ png_image_read_direct(png_voidp argument)
       }
 
       /* Set the gamma appropriately, linear for 16-bit input, sRGB otherwise.
-       */
+ */
       {
          /* This is safe but should no longer be necessary as
           * png_ptr->default_gamma should have been set after the
           * info-before-IDAT was read in png_image_read_header.
           *
           * TODO: 1.8: remove this and see what happens.
-          */
+ */
          png_fixed_point input_gamma_default;
 
          if ((base_format & PNG_FORMAT_FLAG_LINEAR) != 0 &&
@@ -3776,7 +3776,7 @@ png_image_read_direct(png_voidp argument)
 
          /* Call png_set_alpha_mode to set the default for the input gamma; the
           * output gamma is set by a second call below.
-          */
+ */
          png_set_alpha_mode_fixed(png_ptr, PNG_ALPHA_PNG, input_gamma_default);
       }
 
@@ -3784,7 +3784,7 @@ png_image_read_direct(png_voidp argument)
       {
          /* If there *is* an alpha channel in the input it must be multiplied
           * out; use PNG_ALPHA_STANDARD, otherwise just use PNG_ALPHA_PNG.
-          */
+ */
          if ((base_format & PNG_FORMAT_FLAG_ALPHA) != 0)
             mode = PNG_ALPHA_STANDARD; /* associated alpha */
 
@@ -3811,7 +3811,7 @@ png_image_read_direct(png_voidp argument)
        * described above.
        *
        * TODO: fix libpng and remove this.
-       */
+ */
       if (do_local_background != 0)
       {
          png_fixed_point gtest;
@@ -3820,7 +3820,7 @@ png_image_read_direct(png_voidp argument)
           * gamma correction, the screen gamma hasn't been set on png_struct
           * yet; it's set below.  png_struct::gamma, however, is set to the
           * final value.
-          */
+ */
          if (png_muldiv(&gtest, output_gamma,
                   png_resolve_file_gamma(png_ptr), PNG_FP_1) != 0 &&
              png_gamma_significant(gtest) == 0)
@@ -3847,7 +3847,7 @@ png_image_read_direct(png_voidp argument)
 
             /* For interlaced images, use local_row buffer to avoid overflow
              * in png_combine_row() which writes using IHDR bit-depth.
-             */
+ */
             if (png_ptr->interlaced != 0)
                do_local_scale = 1;
          }
@@ -3861,14 +3861,14 @@ png_image_read_direct(png_voidp argument)
          /* Removing an alpha channel requires composition for the 8-bit
           * formats; for the 16-bit it is already done, above, by the
           * pre-multiplication and the channel just needs to be stripped.
-          */
+ */
          if ((base_format & PNG_FORMAT_FLAG_ALPHA) != 0)
          {
             /* If RGB->gray is happening the alpha channel must be left and the
              * operation completed locally.
              *
              * TODO: fix libpng and remove this.
-             */
+ */
             if (do_local_background != 0)
                do_local_background = 2/*required*/;
 
@@ -3892,7 +3892,7 @@ png_image_read_direct(png_voidp argument)
                 * we can get off-by-one errors in that calculation relative to
                 * the app expectations and that will show up in transparent
                 * pixels.
-                */
+ */
                png_set_background_fixed(png_ptr, &c,
                    PNG_BACKGROUND_GAMMA_SCREEN, 0/*need_expand*/,
                    0/*gamma: not used*/);
@@ -3905,7 +3905,7 @@ png_image_read_direct(png_voidp argument)
                 * removed by the code below.  Set the encoding to the 'OPTIMIZE'
                 * one so the code only has to hack on the pixels that require
                 * composition.
-                */
+ */
                mode = PNG_ALPHA_OPTIMIZED;
             }
          }
@@ -3916,7 +3916,7 @@ png_image_read_direct(png_voidp argument)
              * been accomplished; however, the swap does *not* swap the added
              * alpha channel (weird API), so it must be added in the correct
              * place.
-             */
+ */
             png_uint_32 filler; /* opaque filler */
             int where;
 
@@ -3947,7 +3947,7 @@ png_image_read_direct(png_voidp argument)
       /* Now set the alpha mode correctly; this is always done, even if there is
        * no alpha channel in either the input or the output because it correctly
        * sets the output gamma.
-       */
+ */
       png_set_alpha_mode_fixed(png_ptr, mode, output_gamma);
 
 #     ifdef PNG_FORMAT_BGR_SUPPORTED
@@ -3955,7 +3955,7 @@ png_image_read_direct(png_voidp argument)
          {
             /* Check only the output format; PNG is never BGR; don't do this if
              * the output is gray, but fix up the 'format' value in that case.
-             */
+ */
             if ((format & PNG_FORMAT_FLAG_COLOR) != 0)
                png_set_bgr(png_ptr);
 
@@ -3973,12 +3973,12 @@ png_image_read_direct(png_voidp argument)
              * important to handle this correctly because do_local_compose may
              * be set above and then libpng will keep the alpha channel for this
              * code to remove.
-             */
+ */
             if ((format & PNG_FORMAT_FLAG_ALPHA) != 0)
             {
                /* Disable this if doing a local background,
                 * TODO: remove this when local background is no longer required.
-                */
+ */
                if (do_local_background != 2)
                   png_set_swap_alpha(png_ptr);
             }
@@ -3992,7 +3992,7 @@ png_image_read_direct(png_voidp argument)
 
       /* If the *output* is 16-bit then we need to check for a byte-swap on this
        * architecture.
-       */
+ */
       if (linear != 0)
       {
          png_uint_16 le = 0x0001;
@@ -4013,7 +4013,7 @@ png_image_read_direct(png_voidp argument)
     * (because it can't be turned on *after* the call to png_read_update_info!)
     *
     * TODO: remove the do_local_background fixup below.
-    */
+ */
    if (do_local_compose == 0 && do_local_background != 2)
       passes = png_set_interlace_handling(png_ptr);
 
@@ -4079,7 +4079,7 @@ png_image_read_direct(png_voidp argument)
     * a local row buffer.  The output will be GA, RGBA or BGRA and must be
     * converted to G, RGB or BGR as appropriate.  The 'local_row' member of the
     * display acts as a flag.
-    */
+ */
    {
       png_voidp first_row = display->buffer;
       ptrdiff_t row_step = display->row_stride;
@@ -4089,7 +4089,7 @@ png_image_read_direct(png_voidp argument)
 
       /* The following adjustment is to ensure that calculations are correct,
        * regardless whether row_step is positive or negative.
-       */
+ */
       if (row_step < 0)
       {
          char *ptr = png_voidcast(char*, first_row);
@@ -4133,7 +4133,7 @@ png_image_read_direct(png_voidp argument)
        * to avoid buffer overflows in png_combine_row. The local_row is sized
        * for the transformed (8-bit) output, preventing the overflow that would
        * occur if png_combine_row wrote 16-bit data directly to the user buffer.
-       */
+ */
       int result;
       png_voidp row = png_malloc(png_ptr, png_get_rowbytes(png_ptr, info_ptr));
 
@@ -4174,7 +4174,7 @@ png_image_finish_read(png_imagep image, png_const_colorp background,
       /* Check for row_stride overflow.  This check is not performed on the
        * original PNG format because it may not occur in the output PNG format
        * and libpng deals with the issues of reading the original.
-       */
+ */
       unsigned int channels = PNG_IMAGE_PIXEL_CHANNELS(image->format);
 
       /* The following checks just the 'row_stride' calculation to ensure it
@@ -4182,7 +4182,7 @@ png_image_finish_read(png_imagep image, png_const_colorp background,
        * either 1 or 2 bytes in size the length of a row can still overflow 32
        * bits; this is just to verify that the 'row_stride' argument can be
        * represented.
-       */
+ */
       if (image->width <= 0x7fffffffU/channels) /* no overflow */
       {
          png_uint_32 check;
@@ -4200,7 +4200,7 @@ png_image_finish_read(png_imagep image, png_const_colorp background,
          /* This verifies 'check', the absolute value of the actual stride
           * passed in and detects overflow in the application calculation (i.e.
           * if the app did actually pass in a non-zero 'row_stride'.
-          */
+ */
          if (image->opaque != NULL && buffer != NULL && check >= png_row_stride)
          {
             /* Now check for overflow of the image buffer calculation; this
@@ -4218,7 +4218,7 @@ png_image_finish_read(png_imagep image, png_const_colorp background,
              * NOTE: this will be changed in 1.7 because PNG_IMAGE_BUFFER_SIZE
              * will be changed to use png_alloc_size_t; bigger images can be
              * accommodated on 64-bit systems.
-             */
+ */
             if (image->height <=
                 0xffffffffU/PNG_IMAGE_PIXEL_COMPONENT_SIZE(image->format)/check)
             {
@@ -4238,7 +4238,7 @@ png_image_finish_read(png_imagep image, png_const_colorp background,
 
                   /* Choose the correct 'end' routine; for the color-map case
                    * all the setup has already been done.
-                   */
+ */
                   if ((image->format & PNG_FORMAT_FLAG_COLORMAP) != 0)
                      result =
                          png_safe_execute(image,

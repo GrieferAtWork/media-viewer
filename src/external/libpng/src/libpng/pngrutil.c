@@ -89,7 +89,7 @@ png_get_int_32)(png_const_bytep buf)
    /* The following has to be safe; this function only gets called on PNG data
     * and if we get here that data is invalid.  0 is the most safe value and
     * if not then an attacker would surely just generate a PNG with 0 instead.
-    */
+ */
    return 0;
 }
 
@@ -101,7 +101,7 @@ png_get_uint_16)(png_const_bytep buf)
     * works and allows the compiler not to worry about possible narrowing
     * on 32-bit systems.  (Pre-ANSI systems did not make integers smaller
     * than 16 bits either.)
-    */
+ */
    unsigned int val =
        ((unsigned int)(*buf) << 8) +
        ((unsigned int)(*(buf + 1)));
@@ -157,19 +157,19 @@ check_chunk_name(png_uint_32 name)
    /* Remove bit 5 from all but the reserved byte; this means
     * every 8-bit unit must be in the range 65-90 to be valid.
     * So bit 5 must be zero, bit 6 must be set and bit 7 zero.
-    */
+ */
    name &= ~PNG_U32(32,32,0,32);
    t = (name & ~0x1f1f1f1fU) ^ 0x40404040U;
 
    /* Subtract 65 for each 8-bit quantity, this must not
     * overflow and each byte must then be in the range 0-25.
-    */
+ */
    name -= PNG_U32(65,65,65,65);
    t |= name;
 
    /* Subtract 26, handling the overflow which should set the
     * top three bits of each byte.
-    */
+ */
    name -= PNG_U32(25,25,25,26);
    t |= ~name;
 
@@ -192,7 +192,7 @@ png_read_chunk_header(png_structrp png_ptr)
    /* Read the length and the chunk name.  png_struct::chunk_name is immediately
     * updated even if they are detectably wrong.  This aids error message
     * handling by allowing png_chunk_error to be used.
-    */
+ */
    png_read_data(png_ptr, buf, 8);
    length = png_get_uint_31(png_ptr, buf);
    png_ptr->chunk_name = chunk_name = PNG_CHUNK_FROM_STRING(buf+4);
@@ -206,7 +206,7 @@ png_read_chunk_header(png_structrp png_ptr)
 
    /* Sanity check the length (first by <= 0x80) and the chunk name.  An error
     * here indicates a broken stream and libpng has no recovery from this.
-    */
+ */
    if (buf[0] >= 0x80U)
       png_chunk_error(png_ptr, "bad header (invalid length)");
 
@@ -267,7 +267,7 @@ png_crc_error(png_structrp png_ptr, int handle_as_ancillary)
     *
     * TODO: the flag names are internal so maybe this can be changed to
     * something comprehensible.
-    */
+ */
    if (handle_as_ancillary || PNG_CHUNK_ANCILLARY(png_ptr->chunk_name) != 0)
    {
       if ((png_ptr->flags & PNG_FLAG_CRC_ANCILLARY_MASK) ==
@@ -314,7 +314,7 @@ png_crc_finish_critical(png_structrp png_ptr, png_uint_32 skip,
 {
    /* The size of the local buffer for inflate is a good guess as to a
     * reasonable size to use for buffering reads from the application.
-    */
+ */
    while (skip > 0)
    {
       png_uint_32 len;
@@ -332,13 +332,13 @@ png_crc_finish_critical(png_structrp png_ptr, png_uint_32 skip,
     * but PNG_FLAG_CRC_CRITICAL_IGNORE was set then png_read_crc did not, in
     * fact, calculate the CRC so the ANCILLARY settings should not be used
     * instead.
-    */
+ */
    if (handle_as_ancillary &&
        (png_ptr->flags & PNG_FLAG_CRC_CRITICAL_IGNORE) != 0)
       handle_as_ancillary = 0;
 
    /* TODO: this might be more comprehensible if png_crc_error was inlined here.
-    */
+ */
    if (png_crc_error(png_ptr, handle_as_ancillary) != 0)
    {
       /* See above for the explanation of how the flags work. */
@@ -433,7 +433,7 @@ png_inflate_claim(png_structrp png_ptr, png_uint_32 owner)
       /* So the message that results is "<chunk> using zstream"; this is an
        * internal error, but is very useful for debugging.  i18n requirements
        * are minimal.
-       */
+ */
       (void)png_safecat(msg, (sizeof msg), 4, " using zstream");
 #if PNG_RELEASE_BUILD
       png_chunk_warning(png_ptr, msg);
@@ -455,7 +455,7 @@ png_inflate_claim(png_structrp png_ptr, png_uint_32 owner)
     * inflateReset2 was added to zlib 1.2.4; before this the window could not be
     * reset, therefore it is necessary to always allocate the maximum window
     * size with earlier zlibs just in case later compressed chunks need it.
-    */
+ */
    {
       int ret; /* zlib return code */
 #if ZLIB_VERNUM >= 0x1240
@@ -577,7 +577,7 @@ png_inflate(png_structrp png_ptr, png_uint_32 owner, int finish,
        * ZLIB_IO_MAX to a lower value in pngpriv.h and this may sometimes have
        * a performance advantage, because it reduces the amount of data accessed
        * at each step and that may give the OS more time to page it in.
-       */
+ */
       png_ptr->zstream.next_in = PNGZ_INPUT_CAST(input);
       /* avail_in and avail_out are set below from 'size' */
       png_ptr->zstream.avail_in = 0;
@@ -585,7 +585,7 @@ png_inflate(png_structrp png_ptr, png_uint_32 owner, int finish,
 
       /* Read directly into the output if it is available (this is set to
        * a local buffer below if output is NULL).
-       */
+ */
       if (output != NULL)
          png_ptr->zstream.next_out = output;
 
@@ -601,7 +601,7 @@ png_inflate(png_structrp png_ptr, png_uint_32 owner, int finish,
           * amounts of data to be passed through zlib at the unavoidable cost of
           * requiring a window save (memcpy of up to 32768 output bytes)
           * every ZLIB_IO_MAX input bytes.
-          */
+ */
          avail_in += png_ptr->zstream.avail_in; /* not consumed last time */
 
          avail = ZLIB_IO_MAX;
@@ -621,7 +621,7 @@ png_inflate(png_structrp png_ptr, png_uint_32 owner, int finish,
          {
             /* Reset the output buffer each time round if output is NULL and
              * make available the full buffer, up to 'remaining_space'
-             */
+ */
             png_ptr->zstream.next_out = local_buffer;
             if ((sizeof local_buffer) < avail)
                avail = (sizeof local_buffer);
@@ -638,7 +638,7 @@ png_inflate(png_structrp png_ptr, png_uint_32 owner, int finish,
           * of the read when the final LZ end code was not passed at the end of
           * the previous chunk of input data.  Tell zlib if we have reached the
           * end of the output buffer.
-          */
+ */
          ret = PNG_INFLATE(png_ptr, avail_out > 0 ? Z_NO_FLUSH :
              (finish ? Z_FINISH : Z_SYNC_FLUSH));
       } while (ret == Z_OK);
@@ -653,7 +653,7 @@ png_inflate(png_structrp png_ptr, png_uint_32 owner, int finish,
 
       /* Update the input and output sizes; the updated values are the amount
        * consumed or written, effectively the inverse of what zlib uses.
-       */
+ */
       if (avail_out > 0)
          *output_size_ptr -= avail_out;
 
@@ -670,7 +670,7 @@ png_inflate(png_structrp png_ptr, png_uint_32 owner, int finish,
       /* This is a bad internal error.  The recovery assigns to the zstream msg
        * pointer, which is not owned by the caller, but this is safe; it's only
        * used on errors!
-       */
+ */
       png_ptr->zstream.msg = PNGZ_MSG_CAST("zstream unclaimed");
       return Z_STREAM_ERROR;
    }
@@ -695,7 +695,7 @@ png_decompress_chunk(png_structrp png_ptr,
     * uncompressed data, but this routine allocates space for the prefix and
     * maybe a '\0' terminator too.  We have to assume that 'prefix_size' is
     * limited only by the maximum chunk size.
-    */
+ */
    png_alloc_size_t limit = png_chunk_max(png_ptr);
 
    if (limit >= prefix_size + (terminate != 0))
@@ -726,14 +726,14 @@ png_decompress_chunk(png_structrp png_ptr,
              * this doesn't matter anyway, because png_inflate will call inflate
              * with Z_FINISH in almost all cases, so the window will not be
              * maintained.
-             */
+ */
             if (inflateReset(&png_ptr->zstream) == Z_OK)
             {
                /* Because of the limit checks above we know that the new,
                 * expanded, size will fit in a size_t (let alone an
                 * png_alloc_size_t).  Use png_malloc_base here to avoid an
                 * extra OOM message.
-                */
+ */
                png_alloc_size_t new_size = *newlength;
                png_alloc_size_t buffer_size = prefix_size + new_size +
                    (terminate != 0);
@@ -774,7 +774,7 @@ png_decompress_chunk(png_structrp png_ptr,
                          * The 'msg' pointer has been set to "unexpected end of
                          * LZ stream", which is fine, but return an error code
                          * that the caller won't accept.
-                         */
+ */
                         ret = PNG_UNEXPECTED_ZLIB_RETURN;
                      }
                   }
@@ -784,12 +784,12 @@ png_decompress_chunk(png_structrp png_ptr,
 
                   /* Free the text pointer (this is the old read_buffer on
                    * success)
-                   */
+ */
                   png_free(png_ptr, text);
 
                   /* This really is very benign, but it's still an error because
                    * the extra space may otherwise be used as a Trojan Horse.
-                   */
+ */
                   if (ret == Z_STREAM_END &&
                       chunklength - prefix_size != lzsize)
                      png_chunk_benign_error(png_ptr, "extra compressed data");
@@ -880,7 +880,7 @@ png_inflate_read(png_structrp png_ptr, png_bytep read_buffer, uInt read_size,
          /* Use Z_SYNC_FLUSH when there is no more chunk data to ensure that all
           * the available output is produced; this allows reading of truncated
           * streams.
-          */
+ */
          ret = PNG_INFLATE(png_ptr, *chunk_bytes > 0 ?
              Z_NO_FLUSH : (finish ? Z_FINISH : Z_SYNC_FLUSH));
       }
@@ -976,7 +976,7 @@ png_handle_IHDR(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
 
    /* Rely on png_set_IHDR to completely validate the data and call png_error if
     * it's wrong.
-    */
+ */
    png_set_IHDR(png_ptr, info_ptr, width, height, bit_depth,
        color_type, interlace_type, compression_type, filter_type);
 
@@ -1000,7 +1000,7 @@ png_handle_PLTE(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
     * error even in an image which is not colour mapped, there isn't a good
     * justification for treating some errors here one way and others another so
     * everything uses the same logic.
-    */
+ */
    if ((png_ptr->mode & PNG_HAVE_PLTE) != 0)
       errmsg = "duplicate";
 
@@ -1023,7 +1023,7 @@ png_handle_PLTE(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
     * NOTE: the case of PNG_COLOR_TYPE_PALETTE need not be considered because
     * the png_handle_ routines for the three 'after PLTE' chunks tRNS, bKGD and
     * hIST all check for a preceding PLTE in these cases.
-    */
+ */
    else if (png_ptr->color_type != PNG_COLOR_TYPE_PALETTE &&
             (png_has_chunk(png_ptr, tRNS) || png_has_chunk(png_ptr, bKGD)))
       errmsg = "out of place";
@@ -1034,14 +1034,14 @@ png_handle_PLTE(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
        * depth we don't issue an error to preserve the behavior of previous
        * libpng versions. We silently truncate the unused extra palette entries
        * here.
-       */
+ */
       const unsigned max_palette_length =
          (png_ptr->color_type == PNG_COLOR_TYPE_PALETTE) ?
             1U << png_ptr->bit_depth : PNG_MAX_PALETTE_LENGTH;
 
       /* The cast is safe because 'length' is less than
        * 3*PNG_MAX_PALETTE_LENGTH
-       */
+ */
       const unsigned num = (length > 3U*max_palette_length) ?
          max_palette_length : (unsigned)length / 3U;
 
@@ -1084,7 +1084,7 @@ png_handle_PLTE(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
 
    /* Because PNG_UNUSED(errmsg) does not work if all the uses are compiled out
     * (this does happen).
-    */
+ */
    return errmsg != NULL ? handled_error : handled_error;
 }
 
@@ -1136,7 +1136,7 @@ png_handle_gAMA(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
 #ifdef PNG_READ_GAMMA_SUPPORTED
       /* PNGv3: chunk precedence for gamma is cICP, [iCCP], sRGB, gAMA.  gAMA is
        * at the end of the chain so simply check for an unset value.
-       */
+ */
       if (png_ptr->chunk_gamma == 0)
          png_ptr->chunk_gamma = (png_fixed_point)/*SAFE*/ugamma;
 #endif /*READ_GAMMA*/
@@ -1230,7 +1230,7 @@ png_get_int_32_checked(png_const_bytep buf, int *error)
 
    /* This version of png_get_int_32 has a way of returning the error to the
     * caller, so:
-    */
+ */
    *error = 1;
    return 0; /* Safe */
 }
@@ -1267,7 +1267,7 @@ png_handle_cHRM(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
    /* png_set_cHRM may complain about some of the values but this doesn't matter
     * because it was a cHRM and it did have vaguely (if, perhaps, ridiculous)
     * values.  Ridiculosity will be checked if the values are used later.
-    */
+ */
    png_set_cHRM_fixed(png_ptr, info_ptr, xy.whitex, xy.whitey, xy.redx, xy.redy,
          xy.greenx, xy.greeny, xy.bluex, xy.bluey);
 
@@ -1275,7 +1275,7 @@ png_handle_cHRM(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
 #  ifdef PNG_READ_RGB_TO_GRAY_SUPPORTED
       /* There is no need to check sRGB here, cICP is NYI and iCCP is not
        * supported so just check mDCV.
-       */
+ */
       if (!png_has_chunk(png_ptr, mDCV))
       {
          png_ptr->chromaticities = xy;
@@ -1306,7 +1306,7 @@ png_handle_sRGB(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
     * the PNG spec itself; the "reserved" values will result in the chunk not
     * being accepted, just as they do with the various "reserved" values in
     * IHDR.
-    */
+ */
    if (intent > 3/*PNGv3 spec*/)
    {
       png_chunk_benign_error(png_ptr, "invalid");
@@ -1316,13 +1316,13 @@ png_handle_sRGB(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
    png_set_sRGB(png_ptr, info_ptr, intent);
    /* NOTE: png_struct::chromaticities is not set here because the RGB to gray
     * coefficients are known without a need for the chromaticities.
-    */
+ */
 
 #ifdef PNG_READ_GAMMA_SUPPORTED
       /* PNGv3: chunk precedence for gamma is cICP, [iCCP], sRGB, gAMA.  iCCP is
        * not supported by libpng so the only requirement is to check for cICP
        * setting the gamma (this is NYI, but this check is safe.)
-       */
+ */
       if (!png_has_chunk(png_ptr, cICP) || png_ptr->chunk_gamma == 0)
          png_ptr->chunk_gamma = PNG_GAMMA_sRGB_INVERSE;
 #endif /*READ_GAMMA*/
@@ -1347,14 +1347,14 @@ png_handle_iCCP(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
    /* PNGv3: allow PNG files with both sRGB and iCCP because the PNG spec only
     * ever said that there "should" be only one, not "shall" and the PNGv3
     * colour chunk precedence rules give a handling for this case anyway.
-    */
+ */
    {
       uInt read_length, keyword_length;
       char keyword[81];
 
       /* Find the keyword; the keyword plus separator and compression method
        * bytes can be at most 81 characters long.
-       */
+ */
       read_length = 81; /* maximum */
       if (read_length > length)
          read_length = (uInt)/*SAFE*/length;
@@ -1379,7 +1379,7 @@ png_handle_iCCP(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
       {
          /* We only understand '0' compression - deflate - so if we get a
           * different value we can't safely decode the chunk.
-          */
+ */
          if (keyword_length+1 < read_length &&
             keyword[keyword_length+1] == PNG_COMPRESSION_TYPE_BASE)
          {
@@ -1400,7 +1400,7 @@ png_handle_iCCP(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
                if (size == 0)
                {
                   /* We have the ICC profile header; do the basic header checks.
-                   */
+ */
                   png_uint_32 profile_length = png_get_uint_32(profile_header);
 
                   if (png_icc_check_length(png_ptr, keyword, profile_length) !=
@@ -1408,7 +1408,7 @@ png_handle_iCCP(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
                   {
                      /* The length is apparently ok, so we can check the 132
                       * byte header.
-                      */
+ */
                      if (png_icc_check_header(png_ptr, keyword, profile_length,
                               profile_header, png_ptr->color_type) != 0)
                      {
@@ -1416,7 +1416,7 @@ png_handle_iCCP(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
                          * needed at this point, allocate one for the whole
                          * profile.  The header check has already validated
                          * that none of this stuff will overflow.
-                         */
+ */
                         png_uint_32 tag_count =
                            png_get_uint_32(profile_header + 128);
                         png_bytep profile = png_read_buffer(png_ptr,
@@ -1435,7 +1435,7 @@ png_handle_iCCP(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
 
                            /* Still expect a buffer error because we expect
                             * there to be some tag data!
-                            */
+ */
                            if (size == 0)
                            {
                               if (png_icc_check_tag_table(png_ptr,
@@ -1443,7 +1443,7 @@ png_handle_iCCP(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
                               {
                                  /* The profile has been validated for basic
                                   * security issues, so read the whole thing in.
-                                  */
+ */
                                  size = profile_length - (sizeof profile_header)
                                      - 12 * tag_count;
 
@@ -1463,7 +1463,7 @@ png_handle_iCCP(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
                                     {
                                        /* This can be handled completely, so
                                         * keep going.
-                                        */
+ */
                                        png_chunk_warning(png_ptr,
                                            "extra compressed data");
                                     }
@@ -1499,7 +1499,7 @@ png_handle_iCCP(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
                                     /* else the profile remains in the read
                                      * buffer which gets reused for subsequent
                                      * chunks.
-                                     */
+ */
 
                                     if (errmsg == NULL)
                                     {
@@ -1607,7 +1607,7 @@ png_handle_sPLT(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
    /* WARNING: this may break if size_t is less than 32 bits; it is assumed
     * that the PNG_MAX_MALLOC_64K test is enabled in this case, but this is a
     * potential breakage point if the types in pngconf.h aren't exactly right.
-    */
+ */
    png_crc_read(png_ptr, buffer, length);
 
    if (png_crc_finish(png_ptr, skip) != 0)
@@ -1620,7 +1620,7 @@ png_handle_sPLT(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
 
    ++entry_start;
 
-   /* A sample depth should follow the separator, and we should be on it  */
+   /* A sample depth should follow the separator, and we should be on it */
    if (length < 2U || entry_start > buffer + (length - 2U))
    {
       png_warning(png_ptr, "malformed sPLT chunk");
@@ -1631,7 +1631,7 @@ png_handle_sPLT(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
    entry_size = (new_palette.depth == 8 ? 6 : 10);
    /* This must fit in a png_uint_32 because it is derived from the original
     * chunk data length.
-    */
+ */
    data_length = length - (png_uint_32)(entry_start - buffer);
 
    /* Integrity-check the data length */
@@ -1825,7 +1825,7 @@ png_handle_bKGD(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
     * arbitrary RGB values for background when we have transparency, and
     * so it is easy to determine the RGB values of the background color
     * from the info_ptr struct.
-    */
+ */
    if (png_ptr->color_type == PNG_COLOR_TYPE_PALETTE)
    {
       background.index = buf[0];
@@ -1920,7 +1920,7 @@ png_handle_cICP(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
        * at the head so simply set the gamma if it can be determined.  If not
        * chunk_gamma remains unchanged; sRGB and gAMA handling check it for
        * being zero.
-       */
+ */
       /* TODO: set png_struct::chunk_gamma when possible */
 #endif /*READ_GAMMA*/
 
@@ -1978,7 +1978,7 @@ png_handle_mDCV(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
     * stored in just two bytes, whereas those in cHRM are scaled by 100,000 and
     * stored in four bytes.  This is very, very confusing.  These APIs remove
     * the confusion by copying the existing, well established, API.
-    */
+ */
    chromaticities.redx   = png_get_uint_16(buf+ 0U) << 1; /* red x */
    chromaticities.redy   = png_get_uint_16(buf+ 2U) << 1; /* red y */
    chromaticities.greenx = png_get_uint_16(buf+ 4U) << 1; /* green x */
@@ -2033,7 +2033,7 @@ png_handle_eXIf(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
    /* PNGv3: the code used to check the byte order mark at the start for MM or
     * II, however PNGv3 states that the first 4 bytes should be checked.
     * The caller ensures that there are four bytes available.
-    */
+ */
    {
       png_uint_32 header = png_get_uint_32(buffer);
 
@@ -2066,7 +2066,7 @@ png_handle_hIST(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
     *
     * TODO: maybe use png_uint_32 anyway, not unsigned int, to reduce the
     * casts.
-    */
+ */
    num = (unsigned int)length / 2 ;
 
    if (length != num * 2 ||
@@ -2191,7 +2191,7 @@ png_handle_pCAL(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
 
    /* We need to have at least 12 bytes after the purpose string
     * in order to get the parameter information.
-    */
+ */
    if (endptr - buf <= 12)
    {
       png_chunk_benign_error(png_ptr, "invalid");
@@ -2208,7 +2208,7 @@ png_handle_pCAL(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
    png_debug(3, "Checking pCAL equation type and number of parameters");
    /* Check that we have the right number of parameters for known
     * equation types.
-    */
+ */
    if ((type == PNG_EQUATION_LINEAR && nparams != 2) ||
        (type == PNG_EQUATION_BASE_E && nparams != 3) ||
        (type == PNG_EQUATION_ARBITRARY && nparams != 3) ||
@@ -2264,7 +2264,7 @@ png_handle_pCAL(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
     *
     * png_read_buffer needs to be allocated with space for both nparams and the
     * parameter strings.  Not hard to do.
-    */
+ */
    png_free(png_ptr, params);
    return handled_ok;
 }
@@ -2309,7 +2309,7 @@ png_handle_sCAL(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
 
    /* Validate the ASCII numbers, need two ASCII numbers separated by
     * a '\0' and they need to fit exactly in the chunk data.
-    */
+ */
    i = 1;
    state = 0;
 
@@ -2359,7 +2359,7 @@ png_handle_tIME(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
    /* TODO: what is this doing here?  It should be happened in pngread.c and
     * pngpread.c, although it could be moved to png_handle_chunk below and
     * thereby avoid some code duplication.
-    */
+ */
    if ((png_ptr->mode & PNG_HAVE_IDAT) != 0)
       png_ptr->mode |= PNG_AFTER_IDAT;
 
@@ -2487,7 +2487,7 @@ png_handle_zTXt(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
    /* Note, "length" is sufficient here; we won't be adding
     * a null terminator later.  The limit check in png_handle_chunk should be
     * sufficient.
-    */
+ */
    buffer = png_read_buffer(png_ptr, length);
 
    if (buffer == NULL)
@@ -2514,7 +2514,7 @@ png_handle_zTXt(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
    /* zTXt must have some LZ data after the keyword, although it may expand to
     * zero bytes; we need a '\0' at the end of the keyword, the compression type
     * then the LZ data:
-    */
+ */
    else if (keyword_length + 3 > length)
       errmsg = "truncated";
 
@@ -2528,7 +2528,7 @@ png_handle_zTXt(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
       /* TODO: at present png_decompress_chunk imposes a single application
        * level memory limit, this should be split to different values for iCCP
        * and text chunks.
-       */
+ */
       if (png_decompress_chunk(png_ptr, length, keyword_length+2,
           &uncompressed_length, 1/*terminate*/) == Z_STREAM_END)
       {
@@ -2541,7 +2541,7 @@ png_handle_zTXt(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
             /* It worked; png_ptr->read_buffer now looks like a tEXt chunk
              * except for the extra compression type byte and the fact that
              * it isn't necessarily '\0' terminated.
-             */
+ */
             buffer = png_ptr->read_buffer;
             buffer[uncompressed_length+(keyword_length+2)] = 0;
 
@@ -2627,7 +2627,7 @@ png_handle_iTXt(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
    /* Expect keyword, compression flag, compression type, language, translated
     * keyword (both may be empty but are 0 terminated) then the text, which may
     * be empty.
-    */
+ */
    else if (prefix_length + 5 > length)
       errmsg = "truncated";
 
@@ -2658,7 +2658,7 @@ png_handle_iTXt(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
        * keyword, but it may already be over the end.  None of this arithmetic
        * can overflow because chunks are at most 2^31 bytes long, but on 16-bit
        * systems the available allocation may overflow.
-       */
+ */
       ++prefix_length;
 
       if (compressed == 0 && prefix_length <= length)
@@ -2671,7 +2671,7 @@ png_handle_iTXt(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
          /* TODO: at present png_decompress_chunk imposes a single application
           * level memory limit, this should be split to different values for
           * iCCP and text chunks.
-          */
+ */
          if (png_decompress_chunk(png_ptr, length, prefix_length,
              &uncompressed_length, 1/*terminate*/) == Z_STREAM_END)
             buffer = png_ptr->read_buffer;
@@ -2790,7 +2790,7 @@ png_handle_fcTL(png_structp png_ptr, png_infop info_ptr, png_uint_32 length)
       /* For any frames other then the first this message may be misleading,
        * but correct. PNG_HAVE_IDAT is unset before the frame head is read.
        * I can't think of a better message.
-       */
+ */
       png_warning(png_ptr, "Ignoring invalid fcTL after IDAT");
       png_crc_finish(png_ptr, length-4);
       return;
@@ -2867,7 +2867,7 @@ png_handle_fdAT(png_structp png_ptr, png_infop info_ptr, png_uint_32 length)
     * - The user doesn't want to read this frame.
     * - This is an out-of-place fdAT.
     * In either case, it is safe to ignore the chunk with a warning.
-    */
+ */
    png_warning(png_ptr, "Ignoring fdAT chunk");
    png_crc_finish(png_ptr, length - 4);
    PNG_UNUSED(info_ptr)
@@ -2968,7 +2968,7 @@ png_handle_unknown(png_structrp png_ptr, png_inforp info_ptr,
     * will always be PNG_HANDLE_CHUNK_AS_DEFAULT and it needs to be set here.
     * This is just an optimization to avoid multiple calls to the lookup
     * function.
-    */
+ */
 #  ifndef PNG_HANDLE_AS_UNKNOWN_SUPPORTED
 #     ifdef PNG_SET_UNKNOWN_CHUNKS_SUPPORTED
    keep = png_chunk_unknown_handling(png_ptr, png_ptr->chunk_name);
@@ -2978,11 +2978,11 @@ png_handle_unknown(png_structrp png_ptr, png_inforp info_ptr,
    /* One of the following methods will read the chunk or skip it (at least one
     * of these is always defined because this is the only way to switch on
     * PNG_READ_UNKNOWN_CHUNKS_SUPPORTED)
-    */
+ */
 #  ifdef PNG_READ_USER_CHUNKS_SUPPORTED
    /* The user callback takes precedence over the chunk keep value, but the
     * keep value is still required to validate a save of a critical chunk.
-    */
+ */
    if (png_ptr->read_user_chunk_fn != NULL)
    {
       if (png_cache_unknown_chunk(png_ptr, length) != 0)
@@ -2999,7 +2999,7 @@ png_handle_unknown(png_structrp png_ptr, png_inforp info_ptr,
           *           case that will be used.  A critical chunk will cause an
           *           error at this point unless it is to be saved.
           * positive: The chunk was handled, libpng will ignore/discard it.
-          */
+ */
          if (ret < 0) /* handled_error */
             png_chunk_error(png_ptr, "error in user chunk");
 
@@ -3015,7 +3015,7 @@ png_handle_unknown(png_structrp png_ptr, png_inforp info_ptr,
              * The png_app_warning below catches the case that matters, where
              * the application has not set specific save or ignore for this
              * chunk or global save or ignore.
-             */
+ */
             if (keep < PNG_HANDLE_CHUNK_IF_SAFE)
             {
 #              ifdef PNG_SET_UNKNOWN_CHUNKS_SUPPORTED
@@ -3054,7 +3054,7 @@ png_handle_unknown(png_structrp png_ptr, png_inforp info_ptr,
        * setting change it to the global default now (not that this may
        * still be AS_DEFAULT) then obtain the cache of the chunk if required,
        * if not simply skip the chunk.
-       */
+ */
       if (keep == PNG_HANDLE_CHUNK_AS_DEFAULT)
          keep = png_ptr->unknown_default;
 
@@ -3080,7 +3080,7 @@ png_handle_unknown(png_structrp png_ptr, png_inforp info_ptr,
        * chunk.  If 'keep' is something other than AS_DEFAULT or NEVER then
        * the app has erroneously asked for unknown chunk saving when there
        * is no support.
-       */
+ */
       if (keep > PNG_HANDLE_CHUNK_NEVER)
          png_app_error(png_ptr, "no unknown chunk support available");
 
@@ -3091,7 +3091,7 @@ png_handle_unknown(png_structrp png_ptr, png_inforp info_ptr,
 #  ifdef PNG_STORE_UNKNOWN_CHUNKS_SUPPORTED
    /* Now store the chunk in the chunk list if appropriate, and if the limits
     * permit it.
-    */
+ */
    if (keep == PNG_HANDLE_CHUNK_ALWAYS ||
       (keep == PNG_HANDLE_CHUNK_IF_SAFE &&
        PNG_CHUNK_ANCILLARY(png_ptr->chunk_name)))
@@ -3106,7 +3106,7 @@ png_handle_unknown(png_structrp png_ptr, png_inforp info_ptr,
          case 1:
             /* NOTE: prior to 1.6.0 this case resulted in an unknown critical
              * chunk being skipped, now there will be a hard error below.
-             */
+ */
             break;
 
          default: /* not at limit */
@@ -3116,7 +3116,7 @@ png_handle_unknown(png_structrp png_ptr, png_inforp info_ptr,
 #  endif /* USER_LIMITS */
             /* Here when the limit isn't reached or when limits are compiled
              * out; store the chunk.
-             */
+ */
             png_set_unknown_chunks(png_ptr, info_ptr,
                 &png_ptr->unknown_chunk, 1);
             handled = handled_saved;
@@ -3132,7 +3132,7 @@ png_handle_unknown(png_structrp png_ptr, png_inforp info_ptr,
    /* Regardless of the error handling below the cached data (if any) can be
     * freed now.  Notice that the data is not freed if there is a png_error, but
     * it will be freed by destroy_read_struct.
-    */
+ */
    if (png_ptr->unknown_chunk.data != NULL)
       png_free(png_ptr, png_ptr->unknown_chunk.data);
    png_ptr->unknown_chunk.data = NULL;
@@ -3181,24 +3181,24 @@ static const struct
          png_structrp, png_inforp, png_uint_32 length);
       /* A chunk-specific 'handler', NULL if the chunk is not supported in this
        * build.
-       */
+ */
 
    /* Crushing these values helps on modern 32-bit architectures because the
     * pointer and the following bit fields both end up requiring 32 bits.
     * Typically this will halve the table size.  On 64-bit architectures the
     * table entries will typically be 8 bytes.
-    */
+ */
    png_uint_32 max_length :12; /* Length min, max in bytes */
    png_uint_32 min_length :8;
       /* Length errors on critical chunks have special handling to preserve the
        * existing behaviour in libpng 1.6.  Ancillary chunks are checked below
        * and produce a 'benign' error.
-       */
+ */
    png_uint_32 pos_before :4; /* PNG_HAVE_ values chunk must precede */
    png_uint_32 pos_after  :4; /* PNG_HAVE_ values chunk must follow */
       /* NOTE: PLTE, tRNS and bKGD require special handling which depends on
        * the colour type of the base image.
-       */
+ */
    png_uint_32 multiple   :1; /* Multiple occurrences permitted */
       /* This is enabled for PLTE because PLTE may, in practice, be optional */
 }
@@ -3210,7 +3210,7 @@ read_chunks[PNG_INDEX_unknown] =
     * Each CDcHNK definition lists the values for the parameters **after**
     * the first, 'handler', function.  'handler' is NULL when the chunk has no
     * compiled in support.
-    */
+ */
 #  define NoCheck 0x801U      /* Do not check the maximum length */
 #  define Limit   0x802U      /* Limit to png_chunk_max bytes */
 #  define LKMin   3U+LZ77Min  /* Minimum length of keyword+LZ77 */
@@ -3223,7 +3223,7 @@ read_chunks[PNG_INDEX_unknown] =
     * routine for colour mapped images were PLTE is required.  Also put a check
     * in PLTE for other image types to drop the PLTE if tRNS or bKGD have been
     * seen.
-    */
+ */
 #define hCOL  (PNG_HAVE_PLTE|PNG_HAVE_IDAT)
    /* Used for the decoding chunks which must be before PLTE. */
 #define aIDAT PNG_AFTER_IDAT
@@ -3234,7 +3234,7 @@ read_chunks[PNG_INDEX_unknown] =
 #  define CDPLTE  NoCheck,    0U,      0, hIHDR,        1
       /* PLTE errors are only critical for colour-map images, consequently the
        * handler does all the checks.
-       */
+ */
 #  define CDIDAT  NoCheck,    0U,  aIDAT, hIHDR,        1
 #  define CDIEND  NoCheck,    0U,      0, aIDAT,        0
       /* Historically data was allowed in IEND */
@@ -3281,7 +3281,7 @@ png_chunk_index_from_name(png_uint_32 chunk_name)
    /* For chunk png_cHNK return PNG_INDEX_cHNK.  Return PNG_INDEX_unknown if
     * chunk_name is not known.  Notice that in a particular build "known" does
     * not necessarily mean "supported", although the inverse applies.
-    */
+ */
    switch (chunk_name)
    {
 #     define PNG_CHUNK(cHNK, index)\
@@ -3300,7 +3300,7 @@ png_handle_chunk(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
 {
    /* CSE: these things don't change, these autos are just to save typing and
     * make the code more clear.
-    */
+ */
    const png_uint_32 chunk_name = png_ptr->chunk_name;
    const png_index chunk_index = png_chunk_index_from_name(chunk_name);
 
@@ -3311,7 +3311,7 @@ png_handle_chunk(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
     * png_handle_unknown does the correct checks.  This means that the values
     * for known but unsupported chunks in the above table are not used here
     * however the chunks_seen fields in png_struct are still set.
-    */
+ */
    if (chunk_index == PNG_INDEX_unknown ||
        read_chunks[chunk_index].handler == NULL)
    {
@@ -3321,7 +3321,7 @@ png_handle_chunk(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
 
    /* First check the position.   The first check is historical; the stream must
     * start with IHDR and anything else causes libpng to give up immediately.
-    */
+ */
    else if (chunk_index != PNG_INDEX_IHDR &&
             (png_ptr->mode & PNG_HAVE_IHDR) == 0)
       png_chunk_error(png_ptr, "missing IHDR"); /* NORETURN */
@@ -3336,7 +3336,7 @@ png_handle_chunk(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
 
    /* Now check for duplicates: duplicated critical chunks also produce a
     * full error.
-    */
+ */
    else if (read_chunks[chunk_index].multiple == 0 &&
             png_file_has_chunk(png_ptr, chunk_index))
    {
@@ -3353,7 +3353,7 @@ png_handle_chunk(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
        * The png_chunk_max check ensures that the variable length chunks are
        * always checked at this point for being within the system allocation
        * limits.
-       */
+ */
       unsigned max_length = read_chunks[chunk_index].max_length;
 
       switch (max_length)
@@ -3362,7 +3362,7 @@ png_handle_chunk(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
             /* png_read_chunk_header has already png_error'ed chunks with a
              * length exceeding the 31-bit PNG limit, so just check the memory
              * limit:
-             */
+ */
             if (length <= png_chunk_max(png_ptr))
                goto MeetsLimit;
 
@@ -3386,7 +3386,7 @@ png_handle_chunk(png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length)
 
    /* If there was an error or the chunk was simply skipped it is not counted as
     * 'seen'.
-    */
+ */
    if (errmsg != NULL)
    {
       if (PNG_CHUNK_CRITICAL(chunk_name)) /* stop immediately */
@@ -3430,14 +3430,14 @@ png_combine_row(png_const_structrp png_ptr, png_bytep dp, int display)
 
    /* Added in 1.5.6: it should not be possible to enter this routine until at
     * least one row has been read from the PNG data and transformed.
-    */
+ */
    if (pixel_depth == 0)
       png_error(png_ptr, "internal row logic error");
 
    /* Added in 1.5.4: the pixel depth should match the information returned by
     * any call to png_read_update_info at this point.  Do not continue if we got
     * this wrong.
-    */
+ */
 #if 0 /* Disabled: some apngs fail to load because of this check; when skipped, they load just fine
        * Maybe my test file isn't 100% compliant, but that shouldn't matter: browsers show it just
        * fine, and with this check disabled, our app does too. */
@@ -3453,7 +3453,7 @@ png_combine_row(png_const_structrp png_ptr, png_bytep dp, int display)
    /* Preserve the last byte in cases where only part of it will be overwritten,
     * the multiply below may overflow, we don't care because ANSI-C guarantees
     * we get the low bits.
-    */
+ */
    end_mask = (pixel_depth * row_width) & 7;
    if (end_mask != 0)
    {
@@ -3476,7 +3476,7 @@ png_combine_row(png_const_structrp png_ptr, png_bytep dp, int display)
     * does not call png_set_interlace_handling().  In the latter cases the
     * caller just gets a sequence of the unexpanded rows from each interlace
     * pass.
-    */
+ */
 #ifdef PNG_READ_INTERLACING_SUPPORTED
    if (png_ptr->interlaced != 0 &&
        (png_ptr->transformations & PNG_INTERLACE) != 0 &&
@@ -3486,7 +3486,7 @@ png_combine_row(png_const_structrp png_ptr, png_bytep dp, int display)
    {
       /* Narrow images may have no bits in a pass; the caller should handle
        * this, but this test is cheap:
-       */
+ */
       if (row_width <= PNG_PASS_START_COL(pass))
          return;
 
@@ -3528,7 +3528,7 @@ png_combine_row(png_const_structrp png_ptr, png_bytep dp, int display)
           * versions) and the Intel C compiler are known to do this.  To avoid
           * this the following macros are used in 1.5.6.  This is a temporary
           * solution to avoid destabilizing the code during the release process.
-          */
+ */
 #        if PNG_USE_COMPILE_TIME_MASKS
 #           define PNG_LSR(x,s) ((x)>>((s) & 0x1f))
 #           define PNG_LSL(x,s) ((x)<<((s) & 0x1f))
@@ -3546,19 +3546,19 @@ png_combine_row(png_const_structrp png_ptr, png_bytep dp, int display)
           * parameter 's' can be set to cause the mask position to be swapped
           * within each byte, to match the PNG format.  This is done by XOR of
           * the shift with 7, 6 or 4 for bit depths 1, 2 and 4.
-          */
+ */
 #        define PIXEL_MASK(p,x,d,s) \
             (PNG_LSL(((PNG_LSL(1U,(d)))-1),(((x)*(d))^((s)?8-(d):0))))
 
          /* Hence generate the appropriate 'block' or 'sparkle' pixel copy mask.
-          */
+ */
 #        define S_MASKx(p,x,d,s) (S_COPY(p,x)?PIXEL_MASK(p,x,d,s):0)
 #        define B_MASKx(p,x,d,s) (B_COPY(p,x)?PIXEL_MASK(p,x,d,s):0)
 
          /* Combine 8 of these to get the full mask.  For the 1-bpp and 2-bpp
           * cases the result needs replicating, for the 4-bpp case the above
           * generates a full 32 bits.
-          */
+ */
 #        define MASK_EXPAND(m,d) ((m)*((d)==1?0x01010101:((d)==2?0x00010001:1)))
 
 #        define S_MASK(p,d,s) MASK_EXPAND(S_MASKx(p,0,d,s) + S_MASKx(p,1,d,s) +\
@@ -3574,7 +3574,7 @@ png_combine_row(png_const_structrp png_ptr, png_bytep dp, int display)
           * combination.  The 's' parameter says whether the format is PNG
           * (big endian bytes) or not.  Only the three odd-numbered passes are
           * required for the display/block algorithm.
-          */
+ */
 #        define S_MASKS(d,s) { S_MASK(0,d,s), S_MASK(1,d,s), S_MASK(2,d,s),\
             S_MASK(3,d,s), S_MASK(4,d,s), S_MASK(5,d,s) }
 
@@ -3584,7 +3584,7 @@ png_combine_row(png_const_structrp png_ptr, png_bytep dp, int display)
 
          /* Hence the pre-compiled masks indexed by PACKSWAP (or not), depth and
           * then pass:
-          */
+ */
          static const png_uint_32 row_mask[2/*PACKSWAP*/][3/*depth*/][6] =
          {
             /* Little-endian byte masks for PACKSWAP */
@@ -3595,7 +3595,7 @@ png_combine_row(png_const_structrp png_ptr, png_bytep dp, int display)
 
          /* display_mask has only three entries for the odd passes, so index by
           * pass>>1.
-          */
+ */
          static const png_uint_32 display_mask[2][3][3] =
          {
             /* Little-endian byte masks for PACKSWAP */
@@ -3611,7 +3611,7 @@ png_combine_row(png_const_structrp png_ptr, png_bytep dp, int display)
 #else /* !PNG_USE_COMPILE_TIME_MASKS */
          /* This is the runtime alternative: it seems unlikely that this will
           * ever be either smaller or faster than the compile time approach.
-          */
+ */
 #        define MASK(pass,depth,display,png)\
             ((display)?B_MASK(pass,depth,png):S_MASK(pass,depth,png))
 #endif /* !USE_COMPILE_TIME_MASKS */
@@ -3620,7 +3620,7 @@ png_combine_row(png_const_structrp png_ptr, png_bytep dp, int display)
           * the byte mask will be 0 or 0xff; optimize these cases.  row_width is
           * the number of pixels, but the code copies bytes, so it is necessary
           * to special case the end.
-          */
+ */
          png_uint_32 pixels_per_byte = 8 / pixel_depth;
          png_uint_32 mask;
 
@@ -3639,7 +3639,7 @@ png_combine_row(png_const_structrp png_ptr, png_bytep dp, int display)
             /* It doesn't matter in the following if png_uint_32 has more than
              * 32 bits because the high bits always match those in m<<24; it is,
              * however, essential to use OR here, not +, because of this.
-             */
+ */
             m = mask;
             mask = (m >> 8) | (m << 24); /* rotate right to good compilers */
             m &= 0xff;
@@ -3655,7 +3655,7 @@ png_combine_row(png_const_structrp png_ptr, png_bytep dp, int display)
             /* NOTE: this may overwrite the last byte with garbage if the image
              * is not an exact number of bytes wide; libpng has always done
              * this.
-             */
+ */
             if (row_width <= pixels_per_byte)
                break; /* May need to restore part of the last byte */
 
@@ -3679,7 +3679,7 @@ png_combine_row(png_const_structrp png_ptr, png_bytep dp, int display)
          /* Regardless of pass number the Adam 7 interlace always results in a
           * fixed number of pixels to copy then to skip.  There may be a
           * different number of pixels to skip at the start though.
-          */
+ */
          {
             unsigned int offset = PNG_PASS_START_COL(pass) * pixel_depth;
 
@@ -3694,7 +3694,7 @@ png_combine_row(png_const_structrp png_ptr, png_bytep dp, int display)
             /* When doing the 'block' algorithm the pixel in the pass gets
              * replicated to adjacent pixels.  This is why the even (0,2,4,6)
              * passes are skipped above - the entire expanded row is copied.
-             */
+ */
             bytes_to_copy = (1<<((6-pass)>>1)) * pixel_depth;
 
             /* But don't allow this number to exceed the actual row width. */
@@ -3715,7 +3715,7 @@ png_combine_row(png_const_structrp png_ptr, png_bytep dp, int display)
           * Notice that these cases all 'return' rather than 'break' - this
           * avoids an unnecessary test on whether to restore the last byte
           * below.
-          */
+ */
          switch (bytes_to_copy)
          {
             case 1:
@@ -3734,7 +3734,7 @@ png_combine_row(png_const_structrp png_ptr, png_bytep dp, int display)
             case 2:
                /* There is a possibility of a partial copy at the end here; this
                 * slows the code down somewhat.
-                */
+ */
                do
                {
                   dp[0] = sp[0]; dp[1] = sp[1];
@@ -3755,7 +3755,7 @@ png_combine_row(png_const_structrp png_ptr, png_bytep dp, int display)
             case 3:
                /* This can only be the RGB case, so each copy is exactly one
                 * pixel and it is not necessary to check for a partial copy.
-                */
+ */
                for (;;)
                {
                   dp[0] = sp[0]; dp[1] = sp[1]; dp[2] = sp[2];
@@ -3774,7 +3774,7 @@ png_combine_row(png_const_structrp png_ptr, png_bytep dp, int display)
                 * 16-bit copy.  Don't attempt this for narrow images - ones that
                 * are less than an interlace panel wide.  Don't attempt it for
                 * wide bytes_to_copy either - use the memcpy there.
-                */
+ */
                if (bytes_to_copy < 16 /*else use memcpy*/ &&
                    png_isaligned(dp, png_uint_16) &&
                    png_isaligned(sp, png_uint_16) &&
@@ -3783,7 +3783,7 @@ png_combine_row(png_const_structrp png_ptr, png_bytep dp, int display)
                {
                   /* Everything is aligned for png_uint_16 copies, but try for
                    * png_uint_32 first.
-                   */
+ */
                   if (png_isaligned(dp, png_uint_32) &&
                       png_isaligned(sp, png_uint_32) &&
                       bytes_to_copy % (sizeof (png_uint_32)) == 0 &&
@@ -3817,7 +3817,7 @@ png_combine_row(png_const_structrp png_ptr, png_bytep dp, int display)
                      /* Get to here when the row_width truncates the final copy.
                       * There will be 1-3 bytes left to copy, so don't try the
                       * 16-bit loop below.
-                      */
+ */
                      dp = (png_bytep)dp32;
                      sp = (png_const_bytep)sp32;
                      do
@@ -3828,7 +3828,7 @@ png_combine_row(png_const_structrp png_ptr, png_bytep dp, int display)
 
                   /* Else do it in 16-bit quantities, but only if the size is
                    * not too large.
-                   */
+ */
                   else
                   {
                      png_uint_16p dp16 = png_aligncast(png_uint_16p, dp);
@@ -3894,7 +3894,7 @@ png_combine_row(png_const_structrp png_ptr, png_bytep dp, int display)
    /* If here then the switch above wasn't used so just memcpy the whole row
     * from the temporary row buffer (notice that this overwrites the end of the
     * destination row if it is a partial byte.)
-    */
+ */
    memcpy(dp, sp, PNG_ROWBYTES(pixel_depth, row_width));
 
    /* Restore the overwritten bits from the last byte if necessary. */
@@ -4242,7 +4242,7 @@ png_read_filter_row_paeth_1byte_pixel(png_row_infop row_info, png_bytep row,
 
       /* Find the best predictor, the least of pa, pb, pc favoring the earlier
        * ones in the case of a tie.
-       */
+ */
       if (pb < pa)
       {
          pa = pb; a = b;
@@ -4251,7 +4251,7 @@ png_read_filter_row_paeth_1byte_pixel(png_row_infop row_info, png_bytep row,
 
       /* Calculate the current pixel in a, and move the previous row pixel to c
        * for the next time round the loop
-       */
+ */
       c = b;
       a += *row;
       *row++ = (png_byte)a;
@@ -4267,7 +4267,7 @@ png_read_filter_row_paeth_multibyte_pixel(png_row_infop row_info, png_bytep row,
 
    /* Process the first pixel in the row completely (this is the same as 'up'
     * because there is only one candidate predictor for the first row).
-    */
+ */
    while (row < rp_end)
    {
       int a = *row + *prev_row++;
@@ -4319,7 +4319,7 @@ png_init_filter_functions(png_structrp pp)
     * the image pixel format.  If the implementation depends on image width then
     * take care to ensure that it works correctly if the image is interlaced -
     * interlacing causes the actual row width to vary.
-    */
+ */
 {
    unsigned int bpp = (pp->pixel_depth + 7) >> 3;
 
@@ -4341,7 +4341,7 @@ png_init_filter_functions(png_structrp pp)
     *
     * To see an example of this examine what configure.ac does when
     * --enable-arm-neon is specified on the command line.
-    */
+ */
    PNG_FILTER_OPTIMIZATIONS(pp, bpp);
 #endif
 }
@@ -4353,7 +4353,7 @@ png_read_filter_row(png_structrp pp, png_row_infop row_info, png_bytep row,
    /* OPTIMIZATION: DO NOT MODIFY THIS FUNCTION, instead #define
     * PNG_FILTER_OPTIMIZATIONS to a function that overrides the generic
     * implementations.  See png_init_filter_functions above.
-    */
+ */
    if (filter > PNG_FILTER_VALUE_NONE && filter < PNG_FILTER_VALUE_LAST)
    {
       if (pp->read_filter[0] == NULL)
@@ -4423,7 +4423,7 @@ png_read_IDAT_data(png_structrp png_ptr, png_bytep output,
             png_ptr->idat_size = png_read_chunk_header(png_ptr);
             /* This is an error even in the 'check' case because the code just
              * consumed a non-IDAT header.
-             */
+ */
             if (png_ptr->chunk_name != png_IDAT)
                png_error(png_ptr, "Not enough image data");
          }
@@ -4442,7 +4442,7 @@ png_read_IDAT_data(png_structrp png_ptr, png_bytep output,
           * big problem.
           *
           * An error here corresponds to the system being out of memory.
-          */
+ */
          buffer = png_read_buffer(png_ptr, avail_in);
 
          if (buffer == NULL)
@@ -4479,7 +4479,7 @@ png_read_IDAT_data(png_structrp png_ptr, png_bytep output,
        * following chunk (it then exits with png_error).
        *
        * TODO: deal more elegantly with truncated IDAT lists.
-       */
+ */
       ret = PNG_INFLATE(png_ptr, Z_NO_FLUSH);
 
       /* Take the unconsumed output back. */
@@ -4526,7 +4526,7 @@ png_read_IDAT_data(png_structrp png_ptr, png_bytep output,
    {
       /* The stream ended before the image; this is the same as too few IDATs so
        * should be handled the same way.
-       */
+ */
       if (output != NULL)
          png_error(png_ptr, "Not enough image data");
 
@@ -4542,19 +4542,19 @@ png_read_finish_IDAT(png_structrp png_ptr)
     * LZ end code may actually not have been processed.  In this case we must
     * read it otherwise stray unread IDAT data or, more likely, an IDAT chunk
     * may still remain to be consumed.
-    */
+ */
    if ((png_ptr->flags & PNG_FLAG_ZSTREAM_ENDED) == 0)
    {
       /* The NULL causes png_read_IDAT_data to swallow any remaining bytes in
        * the compressed stream, but the stream may be damaged too, so even after
        * this call we may need to terminate the zstream ownership.
-       */
+ */
       png_read_IDAT_data(png_ptr, NULL, 0);
       png_ptr->zstream.next_out = NULL; /* safety */
 
       /* Now clear everything out for safety; the following may not have been
        * done.
-       */
+ */
       if ((png_ptr->flags & PNG_FLAG_ZSTREAM_ENDED) == 0)
       {
          png_ptr->mode |= PNG_AFTER_IDAT;
@@ -4564,7 +4564,7 @@ png_read_finish_IDAT(png_structrp png_ptr)
 
    /* If the zstream has not been released do it now *and* terminate the reading
     * of the final IDAT chunk.
-    */
+ */
    if (png_ptr->zowner == png_IDAT)
    {
       png_inflate_detach_buffers(png_ptr);
@@ -4574,7 +4574,7 @@ png_read_finish_IDAT(png_structrp png_ptr)
        * are always in or at the end of an IDAT chunk, so we always need to do a
        * crc_finish here.  If idat_size is non-zero we also need to read the
        * spurious bytes at the end of the chunk now.
-       */
+ */
       (void)png_crc_finish(png_ptr, png_ptr->idat_size);
    }
 }
@@ -4593,7 +4593,7 @@ png_read_finish_row(png_structrp png_ptr)
 
       /* TO DO: don't do this if prev_row isn't needed (requires
        * read-ahead of the next row's filter byte.
-       */
+ */
       memset(png_ptr->prev_row, 0, png_ptr->rowbytes + 1);
 
       do
@@ -4673,7 +4673,7 @@ png_read_start_row(png_structrp png_ptr)
     * overwrites.
     *
     * TODO: fix this.
-    */
+ */
 #ifdef PNG_READ_PACK_SUPPORTED
    if ((png_ptr->transformations & PNG_PACK) != 0 && png_ptr->bit_depth < 8)
       max_pixel_depth = 8;
@@ -4717,7 +4717,7 @@ png_read_start_row(png_structrp png_ptr)
 #  ifdef PNG_READ_EXPAND_SUPPORTED
       /* In fact it is an error if it isn't supported, but checking is
        * the safe way.
-       */
+ */
       if ((png_ptr->transformations & PNG_EXPAND) != 0)
       {
          if (png_ptr->bit_depth < 16)
@@ -4807,17 +4807,17 @@ defined(PNG_USER_TRANSFORM_PTR_SUPPORTED)
 
    /* This value is stored in png_struct and double checked in the row read
     * code.
-    */
+ */
    png_ptr->maximum_pixel_depth = (png_byte)max_pixel_depth;
    png_ptr->transformed_pixel_depth = 0; /* calculated on demand */
 
    /* Align the width on the next larger 8 pixels.  Mainly used
     * for interlacing
-    */
+ */
    row_bytes = ((png_ptr->width + 7) & ~((png_uint_32)7));
    /* Calculate the maximum bytes needed, adding a byte and a pixel
     * for safety's sake
-    */
+ */
    row_bytes = PNG_ROWBYTES(max_pixel_depth, row_bytes) +
        1 + ((max_pixel_depth + 7) >> 3U);
 
@@ -4848,7 +4848,7 @@ defined(PNG_USER_TRANSFORM_PTR_SUPPORTED)
        * of the buffer, because of the filter byte.  Prior to libpng 1.5.6 this
        * was incorrect; the filter byte was aligned, which had the exact
        * opposite effect of that intended.
-       */
+ */
       {
          png_bytep temp = png_ptr->big_row_buf + 32;
          size_t extra = (size_t)temp & 0x0f;
@@ -4887,7 +4887,7 @@ defined(PNG_USER_TRANSFORM_PTR_SUPPORTED)
    /* The sequential reader needs a buffer for IDAT, but the progressive reader
     * does not, so free the read buffer now regardless; the sequential reader
     * reallocates it on demand.
-    */
+ */
    if (png_ptr->read_buffer != NULL)
    {
       png_bytep buffer = png_ptr->read_buffer;
@@ -4901,7 +4901,7 @@ defined(PNG_USER_TRANSFORM_PTR_SUPPORTED)
     * value from the stream (note that this will result in a fatal error if the
     * IDAT stream has a bogus deflate header window_bits value, but this should
     * not be happening any longer!)
-    */
+ */
    if (png_inflate_claim(png_ptr, png_IDAT) != Z_OK)
       png_error(png_ptr, png_ptr->zstream.msg);
 

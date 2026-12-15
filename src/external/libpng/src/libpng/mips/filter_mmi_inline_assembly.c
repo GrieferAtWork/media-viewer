@@ -110,7 +110,7 @@ void png_read_filter_row_sub4_mmi(png_row_infop row_info, png_bytep row,
    /* The Sub filter predicts each pixel as the previous pixel, a.
     * There is no pixel to the left of the first pixel.  It's encoded directly.
     * That works with our main loop if we just say that left pixel was zero.
-    */
+ */
    int istop = row_info->rowbytes;
    double rp,pp;
 
@@ -275,7 +275,7 @@ void png_read_filter_row_paeth3_mmi(png_row_infop row_info, png_bytep row,
     * to zero.
     * Here we zero b and d, which become c and a respectively at the start of
     * the loop.
-    */
+ */
    int istop = row_info->rowbytes;
    double rp, pp, rp1, pp1, zero;
    double a, b, c, d, pa, pb, pc;
@@ -463,7 +463,7 @@ void png_read_filter_row_paeth4_mmi(png_row_infop row_info, png_bytep row,
     * to zero.
     * Here we zero b and d, which become c and a respectively at the start of
     * the loop.
-    */
+ */
    int istop = row_info->rowbytes;
    double rp, pp, zero;
    double a, b, c, d, pa, pb, pc;

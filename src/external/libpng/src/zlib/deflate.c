@@ -203,7 +203,7 @@ local void slide_hash(deflate_state *s) {
         *p = (Pos)(m >= wsize ? m - wsize : NIL);
         /* If n is not on any hash chain, prev[n] is garbage but
          * its value will never be used.
-         */
+ */
     } while (--n);
 #endif
     s->slid = 1;
@@ -274,14 +274,14 @@ local void fill_window(deflate_state *s) {
             } else if (more == (unsigned)(-1)) {
                 /* Very unlikely, but possible on 16 bit machine if
                  * strstart == 0 && lookahead == 1 (input done a byte at time)
-                 */
+ */
                 more--;
             }
         }
 
         /* If the window is almost full and there is insufficient lookahead,
          * move the upper half to the lower one to make room in the upper half.
-         */
+ */
         if (s->strstart >= wsize + MAX_DIST(s)) {
 
             zmemcpy(s->window, s->window + wsize, (unsigned)wsize - more);
@@ -305,7 +305,7 @@ local void fill_window(deflate_state *s) {
          *   strstart + s->lookahead <= input_size => more >= MIN_LOOKAHEAD.
          * Otherwise, window_size == 2*WSIZE so more >= 2.
          * If there was sliding, more >= WSIZE. So in all cases, more >= 2.
-         */
+ */
         Assert(more >= 2, "more < 2");
 
         n = read_buf(s->strm, s->window + s->strstart + s->lookahead, more);
@@ -333,7 +333,7 @@ local void fill_window(deflate_state *s) {
         }
         /* If the whole input has less than MIN_MATCH bytes, ins_h is garbage,
          * but this is not important since only literal bytes will be emitted.
-         */
+ */
 
     } while (s->lookahead < MIN_LOOKAHEAD && s->strm->avail_in != 0);
 
@@ -343,7 +343,7 @@ local void fill_window(deflate_state *s) {
      * the longest match routines.  Update the high water mark for the next
      * time through here.  WIN_INIT is set to MAX_MATCH since the longest match
      * routines allow scanning to strstart + MAX_MATCH, ignoring lookahead.
-     */
+ */
     if (s->high_water < s->window_size) {
         ulg curr = s->strstart + (ulg)(s->lookahead);
         ulg init;
@@ -351,7 +351,7 @@ local void fill_window(deflate_state *s) {
         if (s->high_water < curr) {
             /* Previous high water mark below current data -- zero WIN_INIT
              * bytes or up to end of window, whichever is less.
-             */
+ */
             init = s->window_size - curr;
             if (init > WIN_INIT)
                 init = WIN_INIT;
@@ -362,7 +362,7 @@ local void fill_window(deflate_state *s) {
             /* High water mark at or above current data, but below current data
              * plus WIN_INIT -- zero out to current data plus WIN_INIT, or up
              * to end of window, whichever is less.
-             */
+ */
             init = (ulg)curr + WIN_INIT - s->high_water;
             if (init > s->window_size - s->high_water)
                 init = s->window_size - s->high_water;
@@ -499,7 +499,7 @@ int ZEXPORT deflateInit2_(z_streamp strm, int level, int method,
      * Therefore its average symbol length is assured to be less than 31. So
      * the compressed data for a dynamic block also cannot overwrite the
      * symbols from which it is being constructed.
-     */
+ */
 
     s->pending_buf = (uchf *) ZALLOC(strm, s->lit_bufsize, LIT_BUFS);
     s->pending_buf_size = (ulg)s->lit_bufsize * 4;
@@ -522,7 +522,7 @@ int ZEXPORT deflateInit2_(z_streamp strm, int level, int method,
     /* We avoid equality with lit_bufsize*3 because of wraparound at 64K
      * on 16 bit machines and because stored blocks are restricted to
      * 64K-1 bytes.
-     */
+ */
 
     s->level = level;
     s->strategy = strategy;
@@ -699,7 +699,7 @@ local void lm_init(deflate_state *s) {
     s->matches = 0;             /* the hash is clear */
 
     /* Set the default configuration parameters:
-     */
+ */
     s->max_lazy_match   = configuration_table[s->level].max_lazy;
     s->good_match       = configuration_table[s->level].good_length;
     s->nice_match       = configuration_table[s->level].nice_length;
@@ -1025,7 +1025,7 @@ int ZEXPORT deflate(z_streamp strm, int flush) {
              * avail_in equal to zero. There won't be anything to do,
              * but this is not an error situation so make sure we
              * return OK instead of BUF_ERROR at next call of deflate:
-             */
+ */
             s->last_flush = -1;
             return Z_OK;
         }
@@ -1033,7 +1033,7 @@ int ZEXPORT deflate(z_streamp strm, int flush) {
     /* Make sure there is something to do and avoid duplicate consecutive
      * flushes. For repeated and useless calls with Z_FINISH, we keep
      * returning Z_STREAM_END instead of Z_BUF_ERROR.
-     */
+ */
     } else if (strm->avail_in == 0 && RANK(flush) <= RANK(old_flush) &&
                flush != Z_FINISH) {
         ERR_RETURN(strm, Z_BUF_ERROR);
@@ -1228,7 +1228,7 @@ int ZEXPORT deflate(z_streamp strm, int flush) {
 #endif
 
     /* Start a new block or continue the current one.
-     */
+ */
     if (strm->avail_in != 0 || s->lookahead != 0 ||
         (flush != Z_NO_FLUSH && s->status != FINISH_STATE)) {
         block_state bstate;
@@ -1252,7 +1252,7 @@ int ZEXPORT deflate(z_streamp strm, int flush) {
              * empty block here, this will be done at next call. This also
              * ensures that for a very small output buffer, we emit at most
              * one empty block.
-             */
+ */
         }
         if (bstate == block_done) {
             if (flush == Z_PARTIAL_FLUSH) {
@@ -1261,7 +1261,7 @@ int ZEXPORT deflate(z_streamp strm, int flush) {
                 _tr_stored_block(s, (char*)0, 0L, 0);
                 /* For a full flush, this empty block will be recognized
                  * as a special marker by inflate_sync().
-                 */
+ */
                 if (flush == Z_FULL_FLUSH) {
                     CLEAR_HASH(s);             /* forget history */
                     if (s->lookahead == 0) {
@@ -1303,7 +1303,7 @@ int ZEXPORT deflate(z_streamp strm, int flush) {
     flush_pending(strm);
     /* If avail_out is zero, the application will call deflate again
      * to flush the rest.
-     */
+ */
     if (s->wrap > 0) s->wrap = -s->wrap; /* write the trailer only once! */
     return s->pending != 0 ? Z_OK : Z_STREAM_END;
 }
@@ -1426,14 +1426,14 @@ local uInt longest_match(deflate_state *s, IPos cur_match) {
         s->strstart - (IPos)MAX_DIST(s) : NIL;
     /* Stop when cur_match becomes <= limit. To simplify the code,
      * we prevent matches with the string of window index 0.
-     */
+ */
     Posf *prev = s->prev;
     uInt wmask = s->w_mask;
 
 #ifdef UNALIGNED_OK
     /* Compare two bytes at a time. Note: this is not always beneficial.
      * Try with and without -DUNALIGNED_OK to check.
-     */
+ */
     Bytef *strend = s->window + s->strstart + MAX_MATCH - 1;
     ush scan_start = *(ushf*)scan;
     ush scan_end   = *(ushf*)(scan + best_len - 1);
@@ -1445,7 +1445,7 @@ local uInt longest_match(deflate_state *s, IPos cur_match) {
 
     /* The code is optimized for HASH_BITS >= 8 and MAX_MATCH-2 multiple of 16.
      * It is easy to get rid of this optimization if necessary.
-     */
+ */
     Assert(s->hash_bits >= 8 && MAX_MATCH == 258, "Code too clever");
 
     /* Do not waste too much time if we already have a good match: */
@@ -1454,7 +1454,7 @@ local uInt longest_match(deflate_state *s, IPos cur_match) {
     }
     /* Do not look for matches beyond the end of the input. This is necessary
      * to make deflate deterministic.
-     */
+ */
     if ((uInt)nice_match > s->lookahead) nice_match = (int)s->lookahead;
 
     Assert((ulg)s->strstart <= s->window_size - MIN_LOOKAHEAD,
@@ -1471,11 +1471,11 @@ local uInt longest_match(deflate_state *s, IPos cur_match) {
          * conditional jumps will be made that depend on those values.
          * However the length of the match is limited to the lookahead, so
          * the output of deflate is not affected by the uninitialized values.
-         */
+ */
 #if (defined(UNALIGNED_OK) && MAX_MATCH == 258)
         /* This code assumes sizeof(unsigned short) == 2. Do not use
          * UNALIGNED_OK if your compiler uses a different size.
-         */
+ */
         if (*(ushf*)(match + best_len - 1) != scan_end ||
             *(ushf*)match != scan_start) continue;
 
@@ -1487,7 +1487,7 @@ local uInt longest_match(deflate_state *s, IPos cur_match) {
          * at strstart + 257. If MAX_MATCH-2 is not a multiple of 8, it is
          * necessary to put more guard bytes at the end of the window, or
          * to check more often for insufficient lookahead.
-         */
+ */
         Assert(scan[2] == match[2], "scan[2]?");
         scan++, match++;
         do {
@@ -1518,13 +1518,13 @@ local uInt longest_match(deflate_state *s, IPos cur_match) {
          * It is not necessary to compare scan[2] and match[2] since they
          * are always equal when the other bytes match, given that
          * the hash keys are equal and that HASH_BITS >= 8.
-         */
+ */
         scan += 2, match++;
         Assert(*scan == *match, "match[2]?");
 
         /* We check for insufficient lookahead only every 8th comparison;
          * the 256th check will be made at strstart + 258.
-         */
+ */
         do {
         } while (*++scan == *++match && *++scan == *++match &&
                  *++scan == *++match && *++scan == *++match &&
@@ -1571,7 +1571,7 @@ local uInt longest_match(deflate_state *s, IPos cur_match) {
 
     /* The code is optimized for HASH_BITS >= 8 and MAX_MATCH-2 multiple of 16.
      * It is easy to get rid of this optimization if necessary.
-     */
+ */
     Assert(s->hash_bits >= 8 && MAX_MATCH == 258, "Code too clever");
 
     Assert((ulg)s->strstart <= s->window_size - MIN_LOOKAHEAD,
@@ -1582,7 +1582,7 @@ local uInt longest_match(deflate_state *s, IPos cur_match) {
     match = s->window + cur_match;
 
     /* Return failure if the match length is less than 2:
-     */
+ */
     if (match[0] != scan[0] || match[1] != scan[1]) return MIN_MATCH-1;
 
     /* The check at best_len - 1 can be removed because it will be made
@@ -1590,13 +1590,13 @@ local uInt longest_match(deflate_state *s, IPos cur_match) {
      * It is not necessary to compare scan[2] and match[2] since they
      * are always equal when the other bytes match, given that
      * the hash keys are equal and that HASH_BITS >= 8.
-     */
+ */
     scan += 2, match += 2;
     Assert(*scan == *match, "match[2]?");
 
     /* We check for insufficient lookahead only every 8th comparison;
      * the 256th check will be made at strstart + 258.
-     */
+ */
     do {
     } while (*++scan == *++match && *++scan == *++match &&
              *++scan == *++match && *++scan == *++match &&
@@ -1701,13 +1701,13 @@ local block_state deflate_stored(deflate_state *s, int flush) {
     /* Smallest worthy block size when not flushing or finishing. By default
      * this is 32K. This can be as small as 507 bytes for memLevel == 1. For
      * large input and output buffers, the stored block size will be larger.
-     */
+ */
     unsigned min_block = (unsigned)(MIN(s->pending_buf_size - 5, s->w_size));
 
     /* Copy as many min_block or larger stored blocks directly to next_out as
      * possible. If flushing, copy the remaining available input to next_out as
      * stored blocks, if there is enough space.
-     */
+ */
     int last = 0, all;
     unsigned len, left, have;
     unsigned used = s->strm->avail_in;
@@ -1715,7 +1715,7 @@ local block_state deflate_stored(deflate_state *s, int flush) {
         /* Set len to the maximum size block that we can copy directly with the
          * available input data and output space. Set left to how much of that
          * would be copied from what's left in the window.
-         */
+ */
         len = MAX_STORED;       /* maximum deflate stored block length */
         have = ((unsigned)s->bi_valid + 42) >> 3;   /* bytes in header */
         if (s->strm->avail_out < have)          /* need room for header */
@@ -1735,7 +1735,7 @@ local block_state deflate_stored(deflate_state *s, int flush) {
          * unable to copy all of the available input when flushing, then try
          * copying to the window and the pending buffer instead. Also don't
          * write an empty block when flushing -- deflate() does that.
-         */
+ */
         if (len < min_block && ((len == 0 && flush != Z_FINISH) ||
                                 flush == Z_NO_FLUSH ||
                                 !all))
@@ -1743,7 +1743,7 @@ local block_state deflate_stored(deflate_state *s, int flush) {
 
         /* Make a dummy stored block in pending to get the header bytes,
          * including any pending bits. This also updates the debugging counts.
-         */
+ */
         last = flush == Z_FINISH && all ? 1 : 0;
         _tr_stored_block(s, (char *)0, 0L, last);
 
@@ -1776,7 +1776,7 @@ local block_state deflate_stored(deflate_state *s, int flush) {
 
         /* Copy uncompressed bytes directly from next_in to next_out, updating
          * the check value.
-         */
+ */
         if (len) {
             read_buf(s->strm, s->strm->next_out, len);
             s->strm->next_out += len;
@@ -1790,12 +1790,12 @@ local block_state deflate_stored(deflate_state *s, int flush) {
      * than s->w_size bytes were copied. Also update the number of bytes to
      * insert in the hash tables, in the event that deflateParams() switches to
      * a non-zero compression level.
-     */
+ */
     used -= s->strm->avail_in;      /* number of input bytes directly copied */
     if (used) {
         /* If any input was used, then no unused input remains in the window,
          * therefore s->block_start == s->strstart.
-         */
+ */
         if (used >= s->w_size) {    /* supplant the previous history */
             s->matches = 2;         /* clear hash */
             zmemcpy(s->window, s->strm->next_in - s->w_size, s->w_size);
@@ -1859,7 +1859,7 @@ local block_state deflate_stored(deflate_state *s, int flush) {
      * stored block to next_out. Write a stored block to pending instead, if we
      * have enough input for a worthy block, or if flushing and there is enough
      * room for the remaining input as a stored block in the pending buffer.
-     */
+ */
     have = ((unsigned)s->bi_valid + 42) >> 3;   /* bytes in header */
         /* maximum stored block length that will fit in pending: */
     have = (unsigned)MIN(s->pending_buf_size - have, MAX_STORED);
@@ -1898,7 +1898,7 @@ local block_state deflate_fast(deflate_state *s, int flush) {
          * at the end of the input file. We need MAX_MATCH bytes
          * for the next match, plus MIN_MATCH bytes to insert the
          * string following the next match.
-         */
+ */
         if (s->lookahead < MIN_LOOKAHEAD) {
             fill_window(s);
             if (s->lookahead < MIN_LOOKAHEAD && flush == Z_NO_FLUSH) {
@@ -1909,7 +1909,7 @@ local block_state deflate_fast(deflate_state *s, int flush) {
 
         /* Insert the string window[strstart .. strstart + 2] in the
          * dictionary, and set hash_head to the head of the hash chain:
-         */
+ */
         hash_head = NIL;
         if (s->lookahead >= MIN_MATCH) {
             INSERT_STRING(s, s->strstart, hash_head);
@@ -1917,12 +1917,12 @@ local block_state deflate_fast(deflate_state *s, int flush) {
 
         /* Find the longest match, discarding those <= prev_length.
          * At this point we have always match_length < MIN_MATCH
-         */
+ */
         if (hash_head != NIL && s->strstart - hash_head <= MAX_DIST(s)) {
             /* To simplify the code, we prevent matches with the string
              * of window index 0 (in particular we have to avoid a match
              * of the string with itself at the start of the input file).
-             */
+ */
             s->match_length = longest_match (s, hash_head);
             /* longest_match() sets match_start */
         }
@@ -1936,7 +1936,7 @@ local block_state deflate_fast(deflate_state *s, int flush) {
 
             /* Insert new strings in the hash table only if the match length
              * is not too large. This saves time but degrades compression.
-             */
+ */
 #ifndef FASTEST
             if (s->match_length <= s->max_insert_length &&
                 s->lookahead >= MIN_MATCH) {
@@ -1946,7 +1946,7 @@ local block_state deflate_fast(deflate_state *s, int flush) {
                     INSERT_STRING(s, s->strstart, hash_head);
                     /* strstart never exceeds WSIZE-MAX_MATCH, so there are
                      * always MIN_MATCH bytes ahead.
-                     */
+ */
                 } while (--s->match_length != 0);
                 s->strstart++;
             } else
@@ -1961,7 +1961,7 @@ local block_state deflate_fast(deflate_state *s, int flush) {
 #endif
                 /* If lookahead < MIN_MATCH, ins_h is garbage, but it does not
                  * matter since it will be recomputed at next deflate call.
-                 */
+ */
             }
         } else {
             /* No match, output a literal byte */
@@ -1998,7 +1998,7 @@ local block_state deflate_slow(deflate_state *s, int flush) {
          * at the end of the input file. We need MAX_MATCH bytes
          * for the next match, plus MIN_MATCH bytes to insert the
          * string following the next match.
-         */
+ */
         if (s->lookahead < MIN_LOOKAHEAD) {
             fill_window(s);
             if (s->lookahead < MIN_LOOKAHEAD && flush == Z_NO_FLUSH) {
@@ -2009,14 +2009,14 @@ local block_state deflate_slow(deflate_state *s, int flush) {
 
         /* Insert the string window[strstart .. strstart + 2] in the
          * dictionary, and set hash_head to the head of the hash chain:
-         */
+ */
         hash_head = NIL;
         if (s->lookahead >= MIN_MATCH) {
             INSERT_STRING(s, s->strstart, hash_head);
         }
 
         /* Find the longest match, discarding those <= prev_length.
-         */
+ */
         s->prev_length = s->match_length, s->prev_match = s->match_start;
         s->match_length = MIN_MATCH-1;
 
@@ -2025,7 +2025,7 @@ local block_state deflate_slow(deflate_state *s, int flush) {
             /* To simplify the code, we prevent matches with the string
              * of window index 0 (in particular we have to avoid a match
              * of the string with itself at the start of the input file).
-             */
+ */
             s->match_length = longest_match (s, hash_head);
             /* longest_match() sets match_start */
 
@@ -2038,13 +2038,13 @@ local block_state deflate_slow(deflate_state *s, int flush) {
 
                 /* If prev_match is also MIN_MATCH, match_start is garbage
                  * but we will ignore the current match anyway.
-                 */
+ */
                 s->match_length = MIN_MATCH-1;
             }
         }
         /* If there was a match at the previous step and the current
          * match is not better, output the previous match:
-         */
+ */
         if (s->prev_length >= MIN_MATCH && s->match_length <= s->prev_length) {
             uInt max_insert = s->strstart + s->lookahead - MIN_MATCH;
             /* Do not insert strings in hash table beyond this. */
@@ -2059,7 +2059,7 @@ local block_state deflate_slow(deflate_state *s, int flush) {
              * strstart - 1 and strstart are already inserted. If there is not
              * enough lookahead, the last two strings are not inserted in
              * the hash table.
-             */
+ */
             s->lookahead -= s->prev_length - 1;
             s->prev_length -= 2;
             do {
@@ -2077,7 +2077,7 @@ local block_state deflate_slow(deflate_state *s, int flush) {
             /* If there was no match at the previous position, output a
              * single literal. If there was a match but the current match
              * is longer, truncate the previous match to a single literal.
-             */
+ */
             Tracevv((stderr,"%c", s->window[s->strstart - 1]));
             _tr_tally_lit(s, s->window[s->strstart - 1], bflush);
             if (bflush) {
@@ -2089,7 +2089,7 @@ local block_state deflate_slow(deflate_state *s, int flush) {
         } else {
             /* There is no previous match to compare with, wait for
              * the next step to decide.
-             */
+ */
             s->match_available = 1;
             s->strstart++;
             s->lookahead--;
@@ -2126,7 +2126,7 @@ local block_state deflate_rle(deflate_state *s, int flush) {
         /* Make sure that we always have enough lookahead, except
          * at the end of the input file. We need MAX_MATCH bytes
          * for the longest run, plus one for the unrolled loop.
-         */
+ */
         if (s->lookahead <= MAX_MATCH) {
             fill_window(s);
             if (s->lookahead <= MAX_MATCH && flush == Z_NO_FLUSH) {

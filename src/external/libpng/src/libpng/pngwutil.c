@@ -103,7 +103,7 @@ png_write_chunk_header(png_structrp png_ptr, png_uint_32 chunk_name,
 #ifdef PNG_IO_STATE_SUPPORTED
    /* Inform the I/O callback that the chunk header is being written.
     * PNG_IO_CHUNK_HDR requires a single I/O call.
-    */
+ */
    png_ptr->io_state = PNG_IO_WRITING | PNG_IO_CHUNK_HDR;
 #endif
 
@@ -123,7 +123,7 @@ png_write_chunk_header(png_structrp png_ptr, png_uint_32 chunk_name,
 #ifdef PNG_IO_STATE_SUPPORTED
    /* Inform the I/O callback that chunk data will (possibly) be written.
     * PNG_IO_CHUNK_DATA does NOT require a specific number of I/O calls.
-    */
+ */
    png_ptr->io_state = PNG_IO_WRITING | PNG_IO_CHUNK_DATA;
 #endif
 }
@@ -153,7 +153,7 @@ png_write_chunk_data(png_structrp png_ptr, png_const_bytep data, size_t length)
 
       /* Update the CRC after writing the data,
        * in case the user I/O routine alters it.
-       */
+ */
       png_calculate_crc(png_ptr, data, length);
    }
 }
@@ -169,7 +169,7 @@ png_write_chunk_end(png_structrp png_ptr)
 #ifdef PNG_IO_STATE_SUPPORTED
    /* Inform the I/O callback that the chunk CRC is being written.
     * PNG_IO_CHUNK_CRC requires a single I/O function call.
-    */
+ */
    png_ptr->io_state = PNG_IO_WRITING | PNG_IO_CHUNK_CRC;
 #endif
 
@@ -222,7 +222,7 @@ png_image_size(png_structrp png_ptr)
 {
    /* Only return sizes up to the maximum of a png_uint_32; do this by limiting
     * the width and height used to 15 bits.
-    */
+ */
    png_uint_32 h = png_ptr->height;
 
    if (png_ptr->rowbytes < 32768 && h < 32768)
@@ -231,7 +231,7 @@ png_image_size(png_structrp png_ptr)
       {
          /* Interlacing makes the image larger because of the replication of
           * both the filter byte and the padding to a byte boundary.
-          */
+ */
          png_uint_32 w = png_ptr->width;
          unsigned int pd = png_ptr->pixel_depth;
          png_alloc_size_t cb_base;
@@ -262,13 +262,13 @@ png_image_size(png_structrp png_ptr)
     * size.  Note that the second argument is the *uncompressed* size but the
     * first argument is the *compressed* data (and it must be deflate
     * compressed.)
-    */
+ */
 static void
 optimize_cmf(png_bytep data, png_alloc_size_t data_size)
 {
    /* Optimize the CMF field in the zlib stream.  The resultant zlib stream is
     * still compliant to the stream specification.
-    */
+ */
    if (data_size <= 16384) /* else windowBits must be 15 */
    {
       unsigned int z_cmf = data[0];  /* zlib compression method and flags */
@@ -321,7 +321,7 @@ png_deflate_claim(png_structrp png_ptr, png_uint_32 owner,
       /* So the message that results is "<chunk> using zstream"; this is an
        * internal error, but is very useful for debugging.  i18n requirements
        * are minimal.
-       */
+ */
       (void)png_safecat(msg, (sizeof msg), 10, " using zstream");
 #endif
 #if PNG_RELEASE_BUILD
@@ -373,7 +373,7 @@ png_deflate_claim(png_structrp png_ptr, png_uint_32 owner,
              * IDAT values except for the strategy, which is fixed to the
              * default.  (This is the pre-1.6.0 behavior too, although it was
              * implemented in a very different way.)
-             */
+ */
             strategy = Z_DEFAULT_STRATEGY;
 #endif
       }
@@ -384,14 +384,14 @@ png_deflate_claim(png_structrp png_ptr, png_uint_32 owner,
        * able to see the whole of the data, so if data_size+262 takes us to the
        * next windowBits size we need to fix up the value later.  (Because even
        * though deflate needs the extra window, inflate does not!)
-       */
+ */
       if (data_size <= 16384)
       {
          /* IMPLEMENTATION NOTE: this 'half_window_size' stuff is only here to
           * work round a Microsoft Visual C misbehavior which, contrary to C-90,
           * widens the result of the following shift to 64-bits if (and,
           * apparently, only if) it is used in a test.
-          */
+ */
          unsigned int half_window_size = 1U << (windowBits-1);
 
          while (data_size + 262 <= half_window_size)
@@ -417,7 +417,7 @@ png_deflate_claim(png_structrp png_ptr, png_uint_32 owner,
 
       /* For safety clear out the input and output pointers (currently zlib
        * doesn't use them on Init, but it might in the future).
-       */
+ */
       png_ptr->zstream.next_in = NULL;
       png_ptr->zstream.avail_in = 0;
       png_ptr->zstream.next_out = NULL;
@@ -425,7 +425,7 @@ png_deflate_claim(png_structrp png_ptr, png_uint_32 owner,
 
       /* Now initialize if required, setting the new parameters, otherwise just
        * do a simple reset to the previous parameters.
-       */
+ */
       if ((png_ptr->flags & PNG_FLAG_ZSTREAM_INITIALIZED) != 0)
          ret = deflateReset(&png_ptr->zstream);
 
@@ -440,7 +440,7 @@ png_deflate_claim(png_structrp png_ptr, png_uint_32 owner,
 
       /* The return code is from either deflateReset or deflateInit2; they have
        * pretty much the same set of error codes.
-       */
+ */
       if (ret == Z_OK)
          png_ptr->zowner = owner;
 
@@ -516,7 +516,7 @@ png_text_compress(png_structrp png_ptr, png_uint_32 chunk_name,
     * upper limit on the output size, but it is always bigger than the input
     * size so it is likely to be more efficient to use this linked-list
     * approach.
-    */
+ */
    ret = png_deflate_claim(png_ptr, chunk_name, comp->input_len);
 
    if (ret != Z_OK)
@@ -527,7 +527,7 @@ png_text_compress(png_structrp png_ptr, png_uint_32 chunk_name,
     * by the output buffer size, so there is no need to check that.  Since this
     * is ANSI-C we know that an 'int', hence a uInt, is always at least 16 bits
     * in size.
-    */
+ */
    {
       png_compression_bufferp *end = &png_ptr->zbuffer_list;
       png_alloc_size_t input_len = comp->input_len; /* may be zero! */
@@ -558,7 +558,7 @@ png_text_compress(png_structrp png_ptr, png_uint_32 chunk_name,
 
             /* Chunk data is limited to 2^31 bytes in length, so the prefix
              * length must be counted here.
-             */
+ */
             if (output_len + prefix_len > PNG_UINT_31_MAX)
             {
                ret = Z_MEM_ERROR;
@@ -567,7 +567,7 @@ png_text_compress(png_structrp png_ptr, png_uint_32 chunk_name,
 
             /* Need a new (malloc'ed) buffer, but there may be one present
              * already.
-             */
+ */
             next = *end;
             if (next == NULL)
             {
@@ -599,7 +599,7 @@ png_text_compress(png_structrp png_ptr, png_uint_32 chunk_name,
 
          /* Claw back input data that was not consumed (because avail_in is
           * reset above every time round the loop).
-          */
+ */
          input_len += png_ptr->zstream.avail_in;
          png_ptr->zstream.avail_in = 0; /* safety */
       }
@@ -607,7 +607,7 @@ png_text_compress(png_structrp png_ptr, png_uint_32 chunk_name,
 
       /* There may be some space left in the last output buffer. This needs to
        * be subtracted from output_len.
-       */
+ */
       output_len -= png_ptr->zstream.avail_out;
       png_ptr->zstream.avail_out = 0; /* safety */
       comp->output_len = output_len;
@@ -615,7 +615,7 @@ png_text_compress(png_structrp png_ptr, png_uint_32 chunk_name,
       /* Now double check the output length, put in a custom message if it is
        * too long.  Otherwise ensure the z_stream::msg pointer is set to
        * something.
-       */
+ */
       if (output_len + prefix_len >= PNG_UINT_31_MAX)
       {
          png_ptr->zstream.msg = PNGZ_MSG_CAST("compressed data too long");
@@ -630,7 +630,7 @@ png_text_compress(png_structrp png_ptr, png_uint_32 chunk_name,
 
       /* The only success case is Z_STREAM_END, input_len must be 0; if not this
        * is an internal error.
-       */
+ */
       if (ret == Z_STREAM_END && input_len == 0)
       {
 #ifdef PNG_WRITE_OPTIMIZE_CMF_SUPPORTED
@@ -640,7 +640,7 @@ png_text_compress(png_structrp png_ptr, png_uint_32 chunk_name,
          /* But Z_OK is returned, not Z_STREAM_END; this allows the claim
           * function above to return Z_STREAM_END on an error (though it never
           * does in the current versions of zlib.)
-          */
+ */
          return Z_OK;
       }
 
@@ -782,7 +782,7 @@ png_write_IHDR(png_structrp png_ptr, png_uint_32 width, png_uint_32 height,
     *    included PNG_FLAG_MNG_FILTER_64 and
     * 4. The filter_method is 64 and
     * 5. The color_type is RGB or RGBA
-    */
+ */
    if (
 #ifdef PNG_MNG_FEATURES_SUPPORTED
        !((png_ptr->mng_features_permitted & PNG_FLAG_MNG_FILTER_64) != 0 &&
@@ -943,7 +943,7 @@ png_compress_IDAT(png_structrp png_ptr, png_const_bytep input,
        * trim the buffer list if it has more than one entry to free memory.
        * If 'WRITE_COMPRESSED_TEXT' is not set the list will never have been
        * created at this point, but the check here is quick and safe.
-       */
+ */
       if (png_ptr->zbuffer_list == NULL)
       {
          png_ptr->zbuffer_list = png_voidcast(png_compression_bufferp,
@@ -960,7 +960,7 @@ png_compress_IDAT(png_structrp png_ptr, png_const_bytep input,
 
       /* The output state is maintained in png_ptr->zstream, so it must be
        * initialized here after the claim.
-       */
+ */
       png_ptr->zstream.next_out = png_ptr->zbuffer_list->output;
       png_ptr->zstream.avail_out = png_ptr->zbuffer_size;
    }
@@ -968,7 +968,7 @@ png_compress_IDAT(png_structrp png_ptr, png_const_bytep input,
    /* Now loop reading and writing until all the input is consumed or an error
     * terminates the operation.  The _out values are maintained across calls to
     * this function, but the input must be reset each time.
-    */
+ */
    png_ptr->zstream.next_in = PNGZ_INPUT_CAST(input);
    png_ptr->zstream.avail_in = 0; /* set below */
    for (;;)
@@ -993,7 +993,7 @@ png_compress_IDAT(png_structrp png_ptr, png_const_bytep input,
       /* OUTPUT: write complete IDAT chunks when avail_out drops to zero. Note
        * that these two zstream fields are preserved across the calls, therefore
        * there is no need to set these up on entry to the loop.
-       */
+ */
       if (png_ptr->zstream.avail_out == 0)
       {
          png_bytep data = png_ptr->zbuffer_list->output;
@@ -1001,7 +1001,7 @@ png_compress_IDAT(png_structrp png_ptr, png_const_bytep input,
 
          /* Write an IDAT containing the data then reset the buffer.  The
           * first IDAT may need deflate header optimization.
-          */
+ */
 #ifdef PNG_WRITE_OPTIMIZE_CMF_SUPPORTED
             if ((png_ptr->mode & PNG_HAVE_IDAT) == 0 &&
                 png_ptr->compression_type == PNG_COMPRESSION_TYPE_BASE)
@@ -1028,20 +1028,20 @@ png_compress_IDAT(png_structrp png_ptr, png_const_bytep input,
          /* For SYNC_FLUSH or FINISH it is essential to keep calling zlib with
           * the same flush parameter until it has finished output, for NO_FLUSH
           * it doesn't matter.
-          */
+ */
          if (ret == Z_OK && flush != Z_NO_FLUSH)
             continue;
       }
 
       /* The order of these checks doesn't matter much; it just affects which
        * possible error might be detected if multiple things go wrong at once.
-       */
+ */
       if (ret == Z_OK) /* most likely return code! */
       {
          /* If all the input has been consumed then just return.  If Z_FINISH
           * was used as the flush parameter something has gone wrong if we get
           * here.
-          */
+ */
          if (input_len == 0)
          {
             if (flush == Z_FINISH)
@@ -1055,7 +1055,7 @@ png_compress_IDAT(png_structrp png_ptr, png_const_bytep input,
       {
          /* This is the end of the IDAT data; any pending output must be
           * flushed.  For small PNG files we may still be at the beginning.
-          */
+ */
          png_bytep data = png_ptr->zbuffer_list->output;
          uInt size = png_ptr->zbuffer_size - png_ptr->zstream.avail_out;
 
@@ -1152,7 +1152,7 @@ png_write_iCCP(png_structrp png_ptr, png_const_charp name,
 
    /* These are all internal problems: the profile should have been checked
     * before when it was stored.
-    */
+ */
    if (profile == NULL)
       png_error(png_ptr, "No profile for iCCP chunk"); /* internal error */
 
@@ -1621,7 +1621,7 @@ png_write_tEXt(png_structrp png_ptr, png_const_charp key, png_const_charp text,
     * contents of the text.  PNG-1.0 through PNG-1.2 discourage the use of
     * any non-Latin-1 characters except for NEWLINE.  ISO PNG will forbid them.
     * The NUL character is forbidden by PNG-1.0 through PNG-1.2 and ISO PNG.
-    */
+ */
    png_write_chunk_data(png_ptr, new_key, key_len + 1);
 
    if (text_len != 0)
@@ -1729,7 +1729,7 @@ png_write_iTXt(png_structrp png_ptr, int compression, png_const_charp key,
     * The NUL character is forbidden by PNG-1.0 through PNG-1.2 and ISO PNG.
     *
     * TODO: validate the language tag correctly (see the spec.)
-    */
+ */
    if (lang == NULL) lang = ""; /* empty language is valid */
    lang_len = strlen(lang)+1;
    if (lang_key == NULL) lang_key = ""; /* may be empty */
@@ -1838,7 +1838,7 @@ png_write_pCAL(png_structrp png_ptr, png_charp purpose, png_int_32 X0,
 
    /* Find the length of each parameter, making sure we don't count the
     * null terminator for the last parameter.
-    */
+ */
    for (i = 0; i < nparams; i++)
    {
       params_len[i] = strlen(params[i]) + (i == nparams - 1 ? 0 : 1);
@@ -2103,7 +2103,7 @@ png_write_start_row(png_structrp png_ptr)
 
    /* We only need to keep the previous row if we are using one of the following
     * filters.
-    */
+ */
    if ((filters & (PNG_FILTER_AVG | PNG_FILTER_UP | PNG_FILTER_PAETH)) != 0)
       if (png_ptr->prev_row == NULL)
          png_ptr->prev_row = png_voidcast(png_bytep,
@@ -2706,19 +2706,19 @@ png_write_find_filter(png_structrp png_ptr, png_row_infop row_info)
     *
     *   (2) minimum sum of squared differences from zero or running average
     *       (i.e., ~ root-mean-square approach)
-    */
+ */
 
 
    /* We don't need to test the 'no filter' case if this is the only filter
     * that has been chosen, as it doesn't actually do anything to the data.
-    */
+ */
    best_row = png_ptr->row_buf;
 
    if (PNG_SIZE_MAX/128 <= row_bytes)
    {
       /* Overflow can occur in the calculation, just select the lowest set
        * filter.
-       */
+ */
       filter_to_do &= 0U-filter_to_do;
    }
    else if ((filter_to_do & PNG_FILTER_NONE) != 0 &&
@@ -2726,7 +2726,7 @@ png_write_find_filter(png_structrp png_ptr, png_row_infop row_info)
    {
       /* Overflow not possible and multiple filters in the list, including the
        * 'none' filter.
-       */
+ */
       png_bytep rp;
       size_t sum = 0;
       size_t i;

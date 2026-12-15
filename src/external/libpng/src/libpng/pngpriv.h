@@ -134,7 +134,7 @@
     * To disable ARM_NEON optimizations entirely, and skip compiling the
     * associated assembler code, pass --enable-arm-neon=no to configure
     * or put -DPNG_ARM_NEON_OPT=0 in CPPFLAGS.
-    */
+ */
 #  if (defined(__ARM_NEON__) || defined(__ARM_NEON)) && \
    defined(PNG_ALIGNED_MEMORY_SUPPORTED)
 #     define PNG_ARM_NEON_OPT 2
@@ -152,7 +152,7 @@
     * To enable RISCV_RVV optimizations unconditionally, and compile the
     * associated code, pass --enable-riscv-rvv=yes or --enable-riscv-rvv=on
     * to configure or put -DPNG_RISCV_RVV_OPT=2 in CPPFLAGS.
-    */
+ */
 
 #  define PNG_RISCV_RVV_OPT 0
 #endif
@@ -160,7 +160,7 @@
 #if PNG_ARM_NEON_OPT > 0
    /* NEON optimizations are to be at least considered by libpng, so enable the
     * callbacks to do this.
-    */
+ */
 #  define PNG_FILTER_OPTIMIZATIONS png_init_filter_functions_neon
 #  ifndef PNG_ARM_NEON_IMPLEMENTATION
       /* Use the intrinsics code by default. */
@@ -213,7 +213,7 @@
       /* Only check for SSE if the build configuration has been modified to
        * enable SSE optimizations.  This means that these optimizations will
        * be off by default.  See contrib/intel for more details.
-       */
+ */
 #      if defined(__SSE4_1__) || defined(__AVX__) || defined(__SSSE3__) || \
        defined(__SSE2__) || defined(_M_X64) || defined(_M_AMD64) || \
        (defined(_M_IX86_FP) && _M_IX86_FP >= 2)
@@ -231,7 +231,7 @@
 #      if defined(__SSE4_1__) || defined(__AVX__)
           /* We are not actually using AVX, but checking for AVX is the best
              way we can detect SSE4.1 and SSSE3 on MSVC.
-          */
+ */
 #         define PNG_INTEL_SSE_IMPLEMENTATION 3
 #      elif defined(__SSSE3__)
 #         define PNG_INTEL_SSE_IMPLEMENTATION 2
@@ -325,7 +325,7 @@
       /* This is set by libtool when files are compiled for a DLL; libtool
        * always compiles twice, even on systems where it isn't necessary.  Set
        * PNG_BUILD_DLL in case it is necessary:
-       */
+ */
 #     define PNG_BUILD_DLL
 #  else
 #     ifdef _WINDLL
@@ -334,13 +334,13 @@
           * isn't visible in the Visual Studio UI) so it is a fairly reliable
           * indication that PNG_IMPEXP needs to be set to the DLL export
           * attributes.
-          */
+ */
 #        define PNG_BUILD_DLL
 #     else
 #        ifdef __DLL__
             /* This is set by the Borland C system when compiling for a DLL
              * (as above.)
-             */
+ */
 #           define PNG_BUILD_DLL
 #        else
             /* Add additional compiler cases here. */
@@ -363,7 +363,7 @@
 #  else
       /* Not building a DLL, or the DLL doesn't require specific export
        * definitions.
-       */
+ */
 #     define PNG_IMPEXP
 #  endif
 #endif
@@ -546,7 +546,7 @@
     *  DBL_DIG  Maximum number of decimal digits (can be set to any constant)
     *  DBL_MIN  Smallest normalized fp number (can be set to an arbitrary value)
     *  DBL_MAX  Maximum floating point number (can be set to an arbitrary value)
-    */
+ */
 #  include <float.h>
 
 #  include <math.h>
@@ -554,7 +554,7 @@
 #  if defined(_AMIGA) && defined(__SASC) && defined(_M68881)
    /* Amiga SAS/C: We must include builtin FPU functions when compiling using
     * MATH=68881
-    */
+ */
 #    include <m68881.h>
 #  endif
 #endif
@@ -594,7 +594,7 @@
    /* Default to using aligned access optimizations and requiring alignment to a
     * multiple of the data type size.  Override in a compiler specific fashion
     * if necessary by inserting tests here:
-    */
+ */
 #  define PNG_ALIGN_TYPE PNG_ALIGN_SIZE
 #endif
 
@@ -604,7 +604,7 @@
     * Set PNG_ALIGN_SIZE=0 for compiler combinations where unaligned access
     * is good for performance.  Do not do this unless you have tested the
     * result and understand it.
-    */
+ */
 #  define png_alignof(type) (sizeof(type))
 #else
 #  if PNG_ALIGN_TYPE == PNG_ALIGN_OFFSET
@@ -1044,7 +1044,7 @@
     * A possible cause of this mismatch is that you passed an -I option in
     * CFLAGS, which is unlikely to work.  All the preprocessor options, and all
     * the -I options in particular, should be in CPPFLAGS.
-    */
+ */
 #endif
 
 /* This is used for 16-bit gamma tables -- only the top level pointers are
@@ -1059,7 +1059,7 @@ typedef const png_uint_16p * png_const_uint_16pp;
 PNG_INTERNAL_DATA(const png_uint_16, png_sRGB_table, [256]);
    /* Convert from an sRGB encoded value 0..255 to a 16-bit linear value,
     * 0..65535.  This table gives the closest 16-bit answers (no errors).
-    */
+ */
 #endif
 
 PNG_INTERNAL_DATA(const png_uint_16, png_sRGB_base, [512]);
@@ -1091,7 +1091,7 @@ PNG_INTERNAL_FUNCTION(void, png_zstream_error,
    PNG_EMPTY);
    /* Used by the zlib handling functions to ensure that z_stream::msg is always
     * set before they return.
-    */
+ */
 
 #ifdef PNG_WRITE_SUPPORTED
 PNG_INTERNAL_FUNCTION(void, png_free_buffer_list,
@@ -1371,7 +1371,7 @@ PNG_INTERNAL_FUNCTION(void, png_write_iCCP,
    PNG_EMPTY);
    /* Writes a previously 'set' profile.  The profile argument is **not**
     * compressed.
-    */
+ */
 #endif
 
 #ifdef PNG_WRITE_sPLT_SUPPORTED
@@ -1714,13 +1714,13 @@ PNG_INTERNAL_FUNCTION(void, png_read_IDAT_data,
     * is NULL the function checks, instead, for the end of the stream.  In this
     * case a benign error will be issued if the stream end is not found or if
     * extra data has to be consumed.
-    */
+ */
 PNG_INTERNAL_FUNCTION(void, png_read_finish_IDAT,
    (png_structrp png_ptr),
    PNG_EMPTY);
    /* This cleans up when the IDAT LZ stream does not end when the last image
     * byte is read; there is still some pending input.
-    */
+ */
 
 PNG_INTERNAL_FUNCTION(void, png_read_finish_row,
    (png_structrp png_ptr),
@@ -1795,7 +1795,7 @@ typedef enum
     *
     * NOTE: order is important internally.  handled_saved and above are regarded
     * as handling the chunk.
-    */
+ */
    handled_error = 0,  /* bad crc or known and bad format or too long */
    handled_discarded,  /* not saved in the unknown chunk list */
    handled_saved,      /* saved in the unknown chunk list */
@@ -1809,14 +1809,14 @@ PNG_INTERNAL_FUNCTION(png_handle_result_code, png_handle_unknown,
     * argument is either non-zero for a known chunk that has been set to be
     * handled as unknown or zero for an unknown chunk.  By default the function
     * just skips the chunk or errors out if it is critical.
-    */
+ */
 
 PNG_INTERNAL_FUNCTION(png_handle_result_code, png_handle_chunk,
    (png_structrp png_ptr, png_inforp info_ptr, png_uint_32 length),
    PNG_EMPTY);
    /* This handles the current chunk png_ptr->chunk_name with unread
     * data[length] and returns one of the above result codes.
-    */
+ */
 
 #if defined(PNG_READ_UNKNOWN_CHUNKS_SUPPORTED) ||\
     defined(PNG_HANDLE_AS_UNKNOWN_SUPPORTED)
@@ -1825,7 +1825,7 @@ PNG_INTERNAL_FUNCTION(int, png_chunk_unknown_handling,
    PNG_EMPTY);
    /* Exactly as the API png_handle_as_unknown() except that the argument is a
     * 32-bit chunk name, not a string.
-    */
+ */
 #endif /* READ_UNKNOWN_CHUNKS || HANDLE_AS_UNKNOWN */
 
 /* Handle the transformations for reading and writing */
@@ -2057,13 +2057,13 @@ PNG_INTERNAL_FUNCTION(void, png_warning_parameter,
    PNG_EMPTY);
    /* Parameters are limited in size to PNG_WARNING_PARAMETER_SIZE characters,
     * including the trailing '\0'.
-    */
+ */
 PNG_INTERNAL_FUNCTION(void, png_warning_parameter_unsigned,
    (png_warning_parameters p, int number, int format, png_alloc_size_t value),
    PNG_EMPTY);
    /* Use png_alloc_size_t because it is an unsigned type as big as any we
     * need to output.  Use the following for a signed value.
-    */
+ */
 PNG_INTERNAL_FUNCTION(void, png_warning_parameter_signed,
    (png_warning_parameters p, int number, int format, png_int_32 value),
    PNG_EMPTY);
@@ -2075,7 +2075,7 @@ PNG_INTERNAL_FUNCTION(void, png_formatted_warning,
    /* 'message' follows the X/Open approach of using @1, @2 to insert
     * parameters previously supplied using the above functions.  Errors in
     * specifying the parameters will simply result in garbage substitutions.
-    */
+ */
 #endif
 
 #ifdef PNG_BENIGN_ERRORS_SUPPORTED
@@ -2098,14 +2098,14 @@ PNG_INTERNAL_FUNCTION(void, png_app_warning,
    PNG_EMPTY);
    /* The application provided invalid parameters to an API function or called
     * an API function at the wrong time, libpng can completely recover.
-    */
+ */
 
 PNG_INTERNAL_FUNCTION(void, png_app_error,
    (png_const_structrp png_ptr, png_const_charp message),
    PNG_EMPTY);
    /* As above but libpng will ignore the call, or attempt some other partial
     * recovery from the error.
-    */
+ */
 #else
 #  define png_app_warning(pp,s) png_warning(pp,s)
 #  define png_app_error(pp,s) png_error(pp,s)
@@ -2122,7 +2122,7 @@ PNG_INTERNAL_FUNCTION(void, png_chunk_report,
     * png_app_warning is used as appropriate.
     *
     * The 'error' parameter must have one of the following values:
-    */
+ */
 #define PNG_CHUNK_WARNING     0 /* never an error */
 #define PNG_CHUNK_WRITE_ERROR 1 /* an error only on write */
 #define PNG_CHUNK_ERROR       2 /* always an error */
@@ -2425,7 +2425,7 @@ PNG_INTERNAL_FUNCTION(void, PNG_FILTER_OPTIMIZATIONS,
    /* List *all* the possible optimizations here - this branch is required if
     * the builder of libpng passes the definition of PNG_FILTER_OPTIMIZATIONS in
     * CFLAGS in place of CPPFLAGS *and* uses symbol prefixing.
-    */
+ */
 #  if PNG_ARM_NEON_OPT > 0
 PNG_INTERNAL_FUNCTION(void, png_init_filter_functions_neon,
    (png_structp png_ptr, unsigned int bpp),

@@ -55,7 +55,7 @@ png_default_read_data(png_structp png_ptr, png_bytep data, size_t length)
 
    /* fread() returns 0 on error, so it is OK to store this in a size_t
     * instead of an int, which is what fread() actually returns.
-    */
+ */
    check = fread(data, 1, length, png_voidcast(FILE *, png_ptr->io_ptr));
 
    if (check != length)

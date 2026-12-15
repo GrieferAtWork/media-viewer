@@ -109,7 +109,7 @@ typedef enum
    /* The flag corresponding to the given png_index enum value.  This is defined
     * for png_unknown as well (until it reaches the value 32) but this should
     * not be relied on.
-    */
+ */
 
 #define png_file_has_chunk(png_ptr, i)\
    (((png_ptr)->chunks & png_chunk_flag_from_index(i)) != 0)
@@ -206,12 +206,12 @@ struct png_struct_def
                                * While reading this is a pointer into
                                * big_prev_row; while writing it is separately
                                * allocated if needed.
-                               */
+ */
    png_bytep row_buf;         /* buffer to save current (unfiltered) row.
                                * While reading, this is a pointer into
                                * big_row_buf; while writing it is separately
                                * allocated.
-                               */
+ */
 #ifdef PNG_WRITE_FILTER_SUPPORTED
    png_bytep try_row;    /* buffer to save trial row when filtering */
    png_bytep tst_row;    /* buffer to save best trial row when filtering */
@@ -442,12 +442,12 @@ struct png_struct_def
 
    /* Added in libpng-1.4.0: Total number of sPLT, text, and unknown
     * chunks that can be stored (0 means unlimited).
-    */
+ */
    png_uint_32 user_chunk_cache_max;
 
    /* Total memory that a zTXt, sPLT, iTXt, iCCP, or unknown chunk
     * can occupy when decompressed.  0 means unlimited.
-    */
+ */
    png_alloc_size_t user_chunk_malloc_max;
 #endif
 
@@ -455,7 +455,7 @@ struct png_struct_def
 #ifdef PNG_READ_UNKNOWN_CHUNKS_SUPPORTED
    /* Temporary storage for unknown chunk that the library doesn't recognize,
     * used while reading the chunk.
-    */
+ */
    png_unknown_chunk unknown_chunk;
 #endif
 

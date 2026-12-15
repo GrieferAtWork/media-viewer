@@ -36,7 +36,7 @@ write_unknown_chunks(png_structrp png_ptr, png_const_inforp info_ptr,
       {
          /* If per-chunk unknown chunk handling is enabled use it, otherwise
           * just write the chunks the application has set.
-          */
+ */
 #ifdef PNG_SET_UNKNOWN_CHUNKS_SUPPORTED
          int keep = png_handle_as_unknown(png_ptr, up->name);
 
@@ -51,7 +51,7 @@ write_unknown_chunks(png_structrp png_ptr, png_const_inforp info_ptr,
           * stop the writing of all unsafe-to-copy chunks!
           *
           * TODO: REVIEW: this would seem to be a bug.
-          */
+ */
          if (keep != PNG_HANDLE_CHUNK_NEVER &&
              ((up->name[3] & 0x20) /* safe-to-copy overrides everything */ ||
               keep == PNG_HANDLE_CHUNK_ALWAYS ||
@@ -126,7 +126,7 @@ png_write_info_before_PLTE(png_structrp png_ptr, png_const_inforp info_ptr)
        * an error and calls png_error while the color space is being set, yet
        * the application continues writing the PNG.  So check the 'invalid'
        * flag here too.
-       */
+ */
 #ifdef PNG_WRITE_APNG_SUPPORTED
          if ((info_ptr->valid & PNG_INFO_acTL) != 0)
             png_write_acTL(png_ptr, info_ptr->num_frames, info_ptr->num_plays);
@@ -141,7 +141,7 @@ png_write_info_before_PLTE(png_structrp png_ptr, png_const_inforp info_ptr)
           *
           * FUTURE: maybe write chunks in the order the app calls png_set_chnk
           * to give the app control.
-          */
+ */
          write_unknown_chunks(png_ptr, info_ptr, PNG_HAVE_IHDR);
 #endif
 
@@ -153,7 +153,7 @@ png_write_info_before_PLTE(png_structrp png_ptr, png_const_inforp info_ptr)
           * The app shouldn't care about the order ideally, but it might have
           * no choice.  In PNG v3, apps are allowed to reject PNGs where the
           * APNG chunks are out of order so it behooves libpng to be nice here.
-          */
+ */
          if ((info_ptr->valid & PNG_INFO_sBIT) != 0)
             png_write_sBIT(png_ptr, &(info_ptr->sig_bit), info_ptr->color_type);
 #endif
@@ -167,7 +167,7 @@ png_write_info_before_PLTE(png_structrp png_ptr, png_const_inforp info_ptr)
     * interpretation of the colourspace chunks but do not require support for
     * those chunks so are outside the "COLORSPACE" check but before the write of
     * the colourspace chunks themselves.
-    */
+ */
 #ifdef PNG_WRITE_cLLI_SUPPORTED
    if ((info_ptr->valid & PNG_INFO_cLLI) != 0)
    {
@@ -505,7 +505,7 @@ png_write_end(png_structrp png_ptr, png_inforp info_ptr)
     * experiences a problem, please try building libpng with
     * PNG_WRITE_FLUSH_AFTER_IEND_SUPPORTED defined, and report the event to
     * png-mng-implement at lists.sf.net .
-    */
+ */
 #ifdef PNG_WRITE_FLUSH_SUPPORTED
 #  ifdef PNG_WRITE_FLUSH_AFTER_IEND_SUPPORTED
    png_flush(png_ptr);
@@ -540,7 +540,7 @@ png_convert_from_time_t(png_timep ptime, time_t ttime)
       /* TODO: add a safe function which takes a png_ptr argument and raises
        * a png_error if the ttime argument is invalid and the call to gmtime
        * fails as a consequence.
-       */
+ */
       memset(ptime, 0, sizeof(*ptime));
       return;
    }
@@ -577,13 +577,13 @@ png_create_write_struct_2,(png_const_charp user_png_ver, png_voidp error_ptr,
    {
       /* Set the zlib control values to defaults; they can be overridden by the
        * application after the struct has been created.
-       */
+ */
       png_ptr->zbuffer_size = PNG_ZBUF_SIZE;
 
       /* The 'zlib_strategy' setting is irrelevant because png_default_claim in
        * pngwutil.c defaults it according to whether or not filters will be
        * used, and ignores this setting.
-       */
+ */
       png_ptr->zlib_strategy = PNG_Z_DEFAULT_STRATEGY;
       png_ptr->zlib_level = PNG_Z_DEFAULT_COMPRESSION;
       png_ptr->zlib_mem_level = 8;
@@ -602,17 +602,17 @@ png_create_write_struct_2,(png_const_charp user_png_ver, png_voidp error_ptr,
        * but it may be appropriate for private builds that are testing
        * extensions not conformant to the current specification, or of
        * applications that must not fail to write at all costs!
-       */
+ */
 #ifdef PNG_BENIGN_WRITE_ERRORS_SUPPORTED
       /* In stable builds only warn if an application error can be completely
        * handled.
-       */
+ */
       png_ptr->flags |= PNG_FLAG_BENIGN_ERRORS_WARN;
 #endif
 
       /* App warnings are warnings in release (or release candidate) builds but
        * are errors during development.
-       */
+ */
 #if PNG_RELEASE_BUILD
       png_ptr->flags |= PNG_FLAG_APP_WARNINGS_WARN;
 #endif
@@ -620,7 +620,7 @@ png_create_write_struct_2,(png_const_charp user_png_ver, png_voidp error_ptr,
       /* TODO: delay this, it can be done in png_init_io() (if the app doesn't
        * do it itself) avoiding setting the default function if it is not
        * required.
-       */
+ */
       png_set_write_fn(png_ptr, NULL, NULL, NULL);
    }
 
@@ -670,7 +670,7 @@ png_write_image(png_structrp png_ptr, png_bytepp image)
 #ifdef PNG_WRITE_INTERLACING_SUPPORTED
    /* Initialize interlace handling.  If image is not interlaced,
     * this will set pass to 1
-    */
+ */
    num_pass = png_set_interlace_handling(png_ptr);
 #else
    num_pass = 1;
@@ -687,7 +687,7 @@ png_write_image(png_structrp png_ptr, png_bytepp image)
 }
 
 #ifdef PNG_MNG_FEATURES_SUPPORTED
-/* Performs intrapixel differencing  */
+/* Performs intrapixel differencing */
 static void
 png_do_write_intrapixel(png_row_infop row_info, png_bytep row)
 {
@@ -922,7 +922,7 @@ png_write_row(png_structrp png_ptr, png_const_bytep row)
 
    /* At this point the row_info pixel depth must match the 'transformed' depth,
     * which is also the output depth.
-    */
+ */
    if (row_info.pixel_depth != png_ptr->pixel_depth ||
        row_info.pixel_depth != png_ptr->transformed_pixel_depth)
       png_error(png_ptr, "internal write transform logic error");
@@ -936,7 +936,7 @@ png_write_row(png_structrp png_ptr, png_const_bytep row)
     *    included PNG_FLAG_MNG_FILTER_64 and
     * 4. The filter_method is 64 and
     * 5. The color_type is RGB or RGBA
-    */
+ */
    if ((png_ptr->mng_features_permitted & PNG_FLAG_MNG_FILTER_64) != 0 &&
        (png_ptr->filter_type == PNG_INTRAPIXEL_DIFFERENCING))
    {
@@ -1034,7 +1034,7 @@ png_write_destroy(png_structrp png_ptr)
    /* The error handling and memory handling information is left intact at this
     * point: the jmp_buf may still have to be freed.  See png_destroy_png_struct
     * for how this happens.
-    */
+ */
 }
 
 /* Free all memory used by the write.
@@ -1126,7 +1126,7 @@ png_set_filter(png_structrp png_ptr, int method, int filters)
        * NOTE: this is a nasty constraint on the code, because it means that the
        * prev_row buffer must be maintained even if there are currently no
        * 'prev_row' requiring filters active.
-       */
+ */
       if (png_ptr->row_buf != NULL)
       {
          int num_filters;
@@ -1135,7 +1135,7 @@ png_set_filter(png_structrp png_ptr, int method, int filters)
          /* Repeat the checks in png_write_start_row; 1 pixel high or wide
           * images cannot benefit from certain filters.  If this isn't done here
           * the check below will fire on 1 pixel high images.
-          */
+ */
          if (png_ptr->height == 1)
             filters &= ~(PNG_FILTER_UP|PNG_FILTER_AVG|PNG_FILTER_PAETH);
 
@@ -1147,7 +1147,7 @@ png_set_filter(png_structrp png_ptr, int method, int filters)
          {
             /* This is the error case, however it is benign - the previous row
              * is not available so the filter can't be used.  Just warn here.
-             */
+ */
             png_app_warning(png_ptr,
                 "png_set_filter: UP/AVG/PAETH cannot be added after start");
             filters &= ~(PNG_FILTER_UP|PNG_FILTER_AVG|PNG_FILTER_PAETH);
@@ -1169,7 +1169,7 @@ png_set_filter(png_structrp png_ptr, int method, int filters)
 
          /* Allocate needed row buffers if they have not already been
           * allocated.
-          */
+ */
          buf_size = PNG_ROWBYTES(png_ptr->usr_channels * png_ptr->usr_bit_depth,
              png_ptr->width) + 1;
 
@@ -1254,7 +1254,7 @@ png_set_compression_strategy(png_structrp png_ptr, int strategy)
       return;
 
    /* The flag setting here prevents the libpng dynamic selection of strategy.
-    */
+ */
    png_ptr->flags |= PNG_FLAG_ZLIB_CUSTOM_STRATEGY;
    png_ptr->zlib_strategy = strategy;
 }
@@ -1275,7 +1275,7 @@ png_set_compression_window_bits(png_structrp png_ptr, int window_bits)
     * libpng to write a non-standard PNG file with raw deflate or gzip
     * compressed IDAT or ancillary chunks.  Such files can be read and there is
     * no warning on read, so this seems like a very bad idea.
-    */
+ */
    if (window_bits > 15)
    {
       png_warning(png_ptr, "Only compression windows <= 32k supported by PNG");
@@ -1301,7 +1301,7 @@ png_set_compression_method(png_structrp png_ptr, int method)
 
    /* This would produce an invalid PNG file if it worked, but it doesn't and
     * deflate will fault it, so it is harmless to just warn here.
-    */
+ */
    if (method != 8)
       png_warning(png_ptr, "Only compression method 8 is supported by PNG");
 
@@ -1444,7 +1444,7 @@ png_write_png(png_structrp png_ptr, png_inforp info_ptr,
 
    /* Shift the pixels up to a legal bit depth and fill in
     * as appropriate to correctly scale the image.
-    */
+ */
    if ((transforms & PNG_TRANSFORM_SHIFT) != 0)
 #ifdef PNG_WRITE_SHIFT_SUPPORTED
       if ((info_ptr->valid & PNG_INFO_sBIT) != 0)
@@ -1472,7 +1472,7 @@ png_write_png(png_structrp png_ptr, png_inforp info_ptr,
    /* Remove a filler (X) from XRGB/RGBX/AG/GA into to convert it into
     * RGB, note that the code expects the input color type to be G or RGB; no
     * alpha channel.
-    */
+ */
    if ((transforms & (PNG_TRANSFORM_STRIP_FILLER_AFTER|
        PNG_TRANSFORM_STRIP_FILLER_BEFORE)) != 0)
    {
@@ -1551,7 +1551,7 @@ png_write_frame_head(png_structp png_ptr, png_infop info_ptr,
 
    /* There is a chance this has been set after png_write_info was called,
     * so it would be set but not written. Is there a way to be sure?
-    */
+ */
    if (!(info_ptr->valid & PNG_INFO_acTL))
       png_error(png_ptr, "Cannot write APNG frame: missing acTL");
 
@@ -1681,7 +1681,7 @@ png_write_image_16bit(png_voidp argument)
    /* Work out the output row end and count over this, note that the increment
     * above to 'row' means that row_end can actually be beyond the end of the
     * row; this is correct.
-    */
+ */
    row_end = output_row + image->width * (channels+1);
 
    for (; y > 0; --y)
@@ -1701,7 +1701,7 @@ png_write_image_16bit(png_voidp argument)
           * component/alpha*65535 << 15. (I.e. 15 bits of precision); this
           * allows correct rounding by adding .5 before the shift.  'reciprocal'
           * is only initialized when required.
-          */
+ */
          if (alpha > 0 && alpha < 65535)
             reciprocal = ((0xffff<<15)+(alpha>>1))/alpha;
 
@@ -1716,13 +1716,13 @@ png_write_image_16bit(png_voidp argument)
              * compression when moving from a fully transparent area to a
              * nearly transparent one.  (The assumption here is that opaque
              * areas tend not to be 0 intensity.)
-             */
+ */
             if (component >= alpha)
                component = 65535;
 
             /* component<alpha, so component/alpha is less than one and
              * component*reciprocal is less than 2^31.
-             */
+ */
             else if (component > 0 && alpha < 65535)
             {
                png_uint_32 calc = component * reciprocal;
@@ -1769,20 +1769,20 @@ png_unpremultiply(png_uint_32 component, png_uint_32 alpha,
     * There is a rounding problem here; if alpha is less than 128 it will end up
     * as 0 when scaled to 8 bits.  To avoid introducing spurious colors into the
     * output change for this too.
-    */
+ */
    if (component >= alpha || alpha < 128)
       return 255;
 
    /* component<alpha, so component/alpha is less than one and
     * component*reciprocal is less than 2^31.
-    */
+ */
    else if (component > 0)
    {
       /* The test is that alpha/257 (rounded) is less than 255, the first value
        * that becomes 255 is 65407.
        * NOTE: this must agree with the PNG_DIV257 macro (which must, therefore,
        * be exact!)  [Could also test reciprocal != 0]
-       */
+ */
       if (alpha < 65407)
       {
          component *= reciprocal;
@@ -1874,7 +1874,7 @@ png_write_image_8bit(png_voidp argument)
    {
       /* No alpha channel, so the row_end really is the end of the row and it
        * is sufficient to loop over the components one by one.
-       */
+ */
       png_bytep row_end = output_row + image->width * channels;
 
       for (; y > 0; --y)
@@ -1935,7 +1935,7 @@ png_image_set_PLTE(png_image_write_control *display)
    {
       /* This gets automatically converted to sRGB with reversal of the
        * pre-multiplication if the color-map has an alpha channel.
-       */
+ */
       if ((format & PNG_FORMAT_FLAG_LINEAR) != 0)
       {
          png_const_uint_16p entry = png_voidcast(png_const_uint_16p, cmap);
@@ -1968,7 +1968,7 @@ png_image_set_PLTE(png_image_write_control *display)
             /* Calculate a reciprocal, as in the png_write_image_8bit code above
              * this is designed to produce a value scaled to 255*65535 when
              * divided by 128 (i.e. asr 7).
-             */
+ */
             if (alphabyte > 0 && alphabyte < 255)
                reciprocal = (((0xffff*0xff)<<7)+(alpha>>1))/alpha;
 
@@ -2067,7 +2067,7 @@ png_image_write_main(png_voidp argument)
 
    /* Default the 'row_stride' parameter if required, also check the row stride
     * and total image size to ensure that they are within the system limits.
-    */
+ */
    {
       unsigned int channels = PNG_IMAGE_PIXEL_CHANNELS(image->format);
 
@@ -2090,7 +2090,7 @@ png_image_write_main(png_voidp argument)
             /* Now check for overflow of the image buffer calculation; this
              * limits the whole image size to 32 bits for API compatibility with
              * the current, 32-bit, PNG_IMAGE_BUFFER_SIZE macro.
-             */
+ */
             if (image->height > 0xffffffffU/png_row_stride)
                png_error(image->opaque->png_ptr, "memory image too large");
          }
@@ -2134,7 +2134,7 @@ png_image_write_main(png_voidp argument)
     * png_write_info, not before as in the read code, but the 'set' functions
     * must still be called before.  Just set the color space information, never
     * write an interlaced image.
-    */
+ */
 
    if (write_16bit != 0)
    {
@@ -2145,9 +2145,9 @@ png_image_write_main(png_voidp argument)
          png_set_cHRM_fixed(png_ptr, info_ptr,
              /* color      x       y */
              /* white */ 31270, 32900,
-             /* red   */ 64000, 33000,
+             /* red */ 64000, 33000,
              /* green */ 30000, 60000,
-             /* blue  */ 15000,  6000
+             /* blue */ 15000,  6000
          );
    }
 
@@ -2156,7 +2156,7 @@ png_image_write_main(png_voidp argument)
 
    /* Else writing an 8-bit file and the *colors* aren't sRGB, but the 8-bit
     * space must still be gamma encoded.
-    */
+ */
    else
       png_set_gAMA_fixed(png_ptr, info_ptr, PNG_GAMMA_sRGB_INVERSE);
 
@@ -2167,7 +2167,7 @@ png_image_write_main(png_voidp argument)
     * remove the handled transformations from the 'format' flags for checking.
     *
     * First check for a little endian system if writing 16-bit files.
-    */
+ */
    if (write_16bit != 0)
    {
       png_uint_16 le = 0x0001;
@@ -2196,7 +2196,7 @@ png_image_write_main(png_voidp argument)
 
    /* If there are 16 or fewer color-map entries we wrote a lower bit depth
     * above, but the application data is still byte packed.
-    */
+ */
    if (colormap != 0 && image->colormap_entries <= 16)
       png_set_packing(png_ptr);
 
@@ -2227,7 +2227,7 @@ png_image_write_main(png_voidp argument)
        * balance between the time to write the image once and the time to read
        * it about 50 times.  The speed-up in pngstest was about 10-20% of the
        * total (user) time on a heavily loaded system.
-       */
+ */
 #   ifdef PNG_WRITE_CUSTOMIZE_COMPRESSION_SUPPORTED
       png_set_compression_level(png_ptr, 3);
 #   endif
@@ -2236,7 +2236,7 @@ png_image_write_main(png_voidp argument)
    /* Check for the cases that currently require a pre-transform on the row
     * before it is written.  This only applies when the input is 16-bit and
     * either there is an alpha channel or it is converted to 8-bit.
-    */
+ */
    if (linear != 0 && (alpha != 0 || display->convert_to_8bit != 0))
    {
       png_bytep row = png_voidcast(png_bytep, png_malloc(png_ptr,
@@ -2259,7 +2259,7 @@ png_image_write_main(png_voidp argument)
 
    /* Otherwise this is the case where the input is in a format currently
     * supported by the rest of the libpng write code; call it directly.
-    */
+ */
    else
    {
       png_const_bytep row = png_voidcast(png_const_bytep, display->first_row);
@@ -2318,7 +2318,7 @@ png_image_write_memory(png_voidp argument)
    /* The rest of the memory-specific init and write_main in an error protected
     * environment.  This case needs to use callbacks for the write operations
     * since libpng has no built in support for writing to memory.
-    */
+ */
    png_set_write_fn(display->image->opaque->png_ptr, display/*io_ptr*/,
        image_memory_write, image_memory_flush);
 
@@ -2337,7 +2337,7 @@ png_image_write_to_memory(png_imagep image, void *memory,
       {
          /* This is to give the caller an easier error detection in the NULL
           * case and guard against uninitialized variable problems:
-          */
+ */
          if (memory == NULL)
             *memory_bytes = 0;
 
@@ -2364,7 +2364,7 @@ png_image_write_to_memory(png_imagep image, void *memory,
             {
                /* On out-of-buffer this function returns '0' but still updates
                 * memory_bytes:
-                */
+ */
                if (memory != NULL && display.output_bytes > *memory_bytes)
                   result = 0;
 
@@ -2409,7 +2409,7 @@ png_image_write_to_stdio(png_imagep image, FILE *file, int convert_to_8bit,
             /* This is slightly evil, but png_init_io doesn't do anything other
              * than this and we haven't changed the standard IO functions so
              * this saves a 'safe' function.
-             */
+ */
             image->opaque->png_ptr->io_ptr = file;
 
             memset(&display, 0, (sizeof display));
@@ -2478,7 +2478,7 @@ png_image_write_to_file(png_imagep image, const char *file_name,
                (void)remove(file_name);
                /* The image has already been cleaned up; this is just used to
                 * set the error (because the original write succeeded).
-                */
+ */
                return png_image_error(image, strerror(error));
             }
 

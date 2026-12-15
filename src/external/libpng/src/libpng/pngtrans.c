@@ -154,7 +154,7 @@ png_set_filler(png_structrp png_ptr, png_uint_32 filler, int filler_loc)
 
    /* In libpng 1.6 it is possible to determine whether this is a read or write
     * operation and therefore to do more checking here for a valid call.
-    */
+ */
    if ((png_ptr->mode & PNG_IS_READ_STRUCT) != 0)
    {
 #     ifdef PNG_READ_FILLER_SUPPORTED
@@ -165,7 +165,7 @@ png_set_filler(png_structrp png_ptr, png_uint_32 filler, int filler_loc)
           *
           * NOTE: usr_channels is not used by the read code!  (This has led to
           * confusion in the past.)  The filler is only used in the read code.
-          */
+ */
          png_ptr->filler = (png_uint_16)filler;
 #     else
          png_app_error(png_ptr, "png_set_filler not supported on read");
@@ -179,7 +179,7 @@ png_set_filler(png_structrp png_ptr, png_uint_32 filler, int filler_loc)
 #     ifdef PNG_WRITE_FILLER_SUPPORTED
          /* On write the usr_channels parameter must be set correctly at the
           * start to record the number of channels in the app-supplied data.
-          */
+ */
          switch (png_ptr->color_type)
          {
             case PNG_COLOR_TYPE_RGB:
@@ -198,7 +198,7 @@ png_set_filler(png_structrp png_ptr, png_uint_32 filler, int filler_loc)
                   /* There simply isn't any code in libpng to strip out bits
                    * from bytes when the components are less than a byte in
                    * size!
-                   */
+ */
                   png_app_error(png_ptr,
                       "png_set_filler is invalid for"
                       " low bit depth gray output");
@@ -218,7 +218,7 @@ png_set_filler(png_structrp png_ptr, png_uint_32 filler, int filler_loc)
 
    /* Here on success - libpng supports the operation, set the transformation
     * and the flag to say where the filler channel is.
-    */
+ */
    png_ptr->transformations |= PNG_FILLER;
 
    if (filler_loc == PNG_FILLER_AFTER)
@@ -293,7 +293,7 @@ png_do_invert(png_row_infop row_info, png_bytep row)
 
   /* This test removed from libpng version 1.0.13 and 1.2.0:
    *   if (row_info->bit_depth == 1 &&
-   */
+ */
    if (row_info->color_type == PNG_COLOR_TYPE_GRAY)
    {
       png_bytep rp = row;
@@ -359,7 +359,7 @@ png_do_swap(png_row_infop row_info, png_bytep row)
 #ifdef PNG_BUILTIN_BSWAP16_SUPPORTED
          /* Feature added to libpng-1.6.11 for testing purposes, not
           * enabled by default.
-          */
+ */
          *(png_uint_16*)rp = __builtin_bswap16(*(png_uint_16*)rp);
 #else
          png_byte t = *rp;
@@ -533,7 +533,7 @@ png_do_strip_channel(png_row_infop row_info, png_bytep row, int at_start)
     *
     * at_start:        0 -- convert AG, XG, ARGB, XRGB, AAGG, XXGG, etc.
     *            nonzero -- convert GA, GX, RGBA, RGBX, GGAA, RRGGBBXX, etc.
-    */
+ */
 
    /* GA, GX, XG cases */
    if (row_info->channels == 2)
@@ -737,7 +737,7 @@ png_do_check_palette_indexes(png_structrp png_ptr, png_row_infop row_info)
        * an 'int' because pixel_depth becomes an 'int' in the expression below,
        * and this calculation is used because it avoids warnings that other
        * forms produced on either GCC or MSVC.
-       */
+ */
       int padding = PNG_PADBITS(row_info->pixel_depth, row_info->width);
       png_bytep rp = png_ptr->row_buf + row_info->rowbytes;
 
@@ -747,7 +747,7 @@ png_do_check_palette_indexes(png_structrp png_ptr, png_row_infop row_info)
          {
             /* in this case, all bytes must be 0 so we don't need
              * to unpack the pixels except for the rightmost one.
-             */
+ */
             for (; rp > png_ptr->row_buf; rp--)
             {
               if ((*rp >> padding) != 0)
@@ -876,7 +876,7 @@ png_get_current_row_number(png_const_structrp png_ptr)
 {
    /* See the comments in png.h - this is the sub-image row when reading an
     * interlaced image.
-    */
+ */
    if (png_ptr != NULL)
       return png_ptr->row_number;
 
