@@ -9,7 +9,7 @@ import os
 import subprocess
 import sys
 
-EXTS = (".c", ".h", ".md")
+EXTS = (".c", ".h", ".md", ".bat")
 BOM = b"\xef\xbb\xbf"
 
 

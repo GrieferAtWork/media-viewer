@@ -36,6 +36,7 @@
    tiff_lzw.tif     32x24 RGB, LZW, seed 27.
    tiff_lzma.tif    40x32 RGB, LZMA2, seed 31.
    tiff_zstd.tif    40x32 RGB, Zstd, seed 32.
+    tiff_lerc.tif    40x32 RGB, LERC, seed 33.
    tiff_strips.tif  16x12 RGB in strips of 2 rows, seed 28.
    tiff_tiles.tif   64x64 RGB in 32x32 tiles, seed 29.
    tiff_two.tif     two pages: 20x16 RGB (seed 101), 12x8 gray (seed 102).
@@ -308,7 +309,7 @@ static void t22_6_alpha_page(void)
     l->close(ctx);
 }
 
-/* ------------------ T22.7 PackBits, LZW, JBIG, LZMA and Zstd pages decode whole */
+/* ------------------ T22.7 PackBits, LZW, JBIG, LZMA, Zstd and LERC pages decode whole */
 
 static void t22_7_compressed_pages_decode(void)
 {
@@ -319,12 +320,14 @@ static void t22_7_compressed_pages_decode(void)
         { "tiff_jbig.tif",     30, 1, 1 },
         { "tiff_lzma.tif",     31, 3, 8 },
         { "tiff_zstd.tif",     32, 3, 8 },
+        { "tiff_lerc.tif",     33, 3, 8 },
     };
 
     for (int i = 0; i < (int)countof(cases); ++i) {
         LoaderCtx* ctx;
         LoaderInfo info;
-        if (tiff_open(cases[i].name, true, NULL, NULL, &ctx, &info) != LOAD_OK) continue;
+        expect(tiff_open(cases[i].name, true, NULL, NULL, &ctx, &info) == LOAD_OK,
+               "%s could not be opened: %s", cases[i].name, util_last_error());
 
         Image out;
         image_init(&out, test_app());
@@ -675,7 +678,7 @@ const Test phase22_tiff_tests[] = {
     UNIT_TEST("T22.4",  "gray and bilevel pages decode",                t22_4_gray_and_bilevel_pages),
     UNIT_TEST("T22.5",  "a palette page indexes its Colormap",          t22_5_palette_page_indexes_its_colormap),
     UNIT_TEST("T22.6",  "a fourth sample is alpha",                     t22_6_alpha_page),
-    UNIT_TEST("T22.7",  "PackBits, LZW, JBIG, LZMA and Zstd pages decode whole", t22_7_compressed_pages_decode),
+    UNIT_TEST("T22.7",  "PackBits, LZW, JBIG, LZMA, Zstd and LERC pages decode whole", t22_7_compressed_pages_decode),
     UNIT_TEST("T22.8",  "a tiled page decodes",                         t22_8_tiled_page_decodes),
     UNIT_TEST("T22.9",  "pages come in order and are held forever",     t22_9_pages_in_order_held_forever),
     UNIT_TEST("T22.10", "every page keeps its own size",                t22_10_pages_keep_their_own_size),

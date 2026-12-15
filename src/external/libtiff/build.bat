@@ -14,9 +14,10 @@ rem (tif_jbig.c through libjbig, the same library src\app\decoder\dec_jbig.c
 rem uses), LZMA (tif_lzma.c through liblzma, the .xz codec built by
 rem src\external\liblzma\build.bat) and Zstd (tif_zstd.c through libzstd, built
 rem by src\external\libzstd\build.bat).
-rem Units for LERC are not compiled - that library is not in src\external - and
-rem neither is the C++ stream API (tif_stream.cxx) nor the Unix file IO
-rem (tif_unix.c): Windows uses tif_win32.c.
+rem LERC (tif_lerc.c) runs on the Lerc codec built by
+rem src\external\liblerc\build.bat. Not built at all: the C++ stream API
+rem (tif_stream.cxx) and the Unix file IO (tif_unix.c); Windows uses
+rem tif_win32.c.
 rem
 rem tif_webp.c also calls the libwebp encoder. libwebp.lib is decode-only, so
 rem tif_webp_stub.c defines the encoder entry points as failing stubs: writing
@@ -38,8 +39,8 @@ rem in. The two files written here are the MSVC x64 equivalents: little-endian,
 rem 64-bit size_t, Win32 file IO.
 rem
 rem Linking libtiff.lib needs: kernel32.lib, jpeg-static.lib, zlib.lib,
-rem libjbig.lib, liblzma.lib and libzstd.lib (all already linked for the JPEG,
-rem PNG, JBIG, LZMA and Zstd decoders), plus the CRT.
+rem libjbig.lib, liblzma.lib, libzstd.lib and liblerc.lib (all already linked
+rem for the JPEG, PNG, JBIG, LZMA, Zstd and LERC decoders), plus the CRT.
 rem ---------------------------------------------------------------------------
 
 setlocal enabledelayedexpansion
@@ -64,6 +65,9 @@ set LZMAINC=%ROOT%\src\external\liblzma\include
 rem tif_zstd.c calls the Zstandard codec; its public header sits flat in
 rem src\external\libzstd\include (zstd.h plus the zstd_errors.h it includes).
 set ZSTDINC=%ROOT%\src\external\libzstd\include
+rem tif_lerc.c calls the Lerc codec; its public header sits flat in
+rem src\external\liblerc\include (Lerc_c_api.h).
+set LERCINC=%ROOT%\src\external\liblerc\include
 set LBDIR=%ROOT%\src\external\libtiff\lib
 set OBJ=%ROOT%\build\external\libtiff
 set DIR=%ROOT%\src\external\libtiff
@@ -115,6 +119,7 @@ for %%F in (tiffio.hxx tiffconf.h.in tiffconf.h.cmake.in tif_config.h.in tif_con
     echo #define CCITT_SUPPORT 1
     echo #define JBIG_SUPPORT 1
     echo #define JPEG_SUPPORT 1
+    echo #define LERC_SUPPORT 1
     echo #define LOGLUV_SUPPORT 1
     echo #define LZMA_SUPPORT 1
     echo #define LZW_SUPPORT 1
@@ -214,6 +219,7 @@ set SRCLIST=%OBJ%\sources.txt
     echo "%SRC%\tif_jbig.c"
     echo "%SRC%\tif_jpeg.c"
     echo "%SRC%\tif_jpeg_12.c"
+    echo "%SRC%\tif_lerc.c"
     echo "%SRC%\tif_luv.c"
     echo "%SRC%\tif_lzma.c"
     echo "%SRC%\tif_lzw.c"
@@ -256,8 +262,9 @@ for /f "usebackq delims=" %%A in ("%STALELIST%") do set /a STALECOUNT+=1
 rem _LIB keeps jbig.h's prototypes plain: libjbig.lib is linked statically.
 rem LZMA_API_STATIC does the same for lzma.h: liblzma.lib is linked statically.
 rem libzstd.lib is linked statically too, so ZSTD_DLL_IMPORT stays undefined and
-rem zstd.h declares the API as ordinary functions.
-set CFLAGS=/nologo /W3 /TC /MP /O2 /Zi /c /D_CRT_SECURE_NO_WARNINGS /DWIN32 /D_LIB /DLZMA_API_STATIC /I"%INC%" /I"%SRC%" /I"%JINC%" /I"%ZINC%" /I"%WINC%" /I"%JBIGINC%" /I"%LZMAINC%" /I"%ZSTDINC%"
+rem zstd.h declares the API as ordinary functions. LERC_STATIC does the same for
+rem Lerc_c_api.h: liblerc.lib is linked statically.
+set CFLAGS=/nologo /W3 /TC /MP /O2 /Zi /c /D_CRT_SECURE_NO_WARNINGS /DWIN32 /D_LIB /DLZMA_API_STATIC /DLERC_STATIC /I"%INC%" /I"%SRC%" /I"%JINC%" /I"%ZINC%" /I"%WINC%" /I"%JBIGINC%" /I"%LZMAINC%" /I"%ZSTDINC%" /I"%LERCINC%"
 
 if %STALECOUNT% equ 0 (
     echo [skip] all %SRCCOUNT% libtiff translation units up to date
