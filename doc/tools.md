@@ -51,9 +51,11 @@ include-relativizer.exe [-I<include-dir>]... [-f<file>]... [--dry-run] [--verbos
 
 For every `#include <...>` / `#include "..."` in the given files, each `-I`
 directory is tried as `<dir>/<token>`. The first existing match is rewritten to a
-path relative to the file containing the directive: `#include "rel/path.h"`.
-Paths are compared as text — separators unified to `/`, `.` and `..` resolved, no
-filesystem canonicalization. `src\external\libjxl\build.bat` runs it over
-`src\external\libjxl\include\jxl\*.h` after copying the public headers, so those
+path relative to the file containing the directive: `#include "rel/path.h"`. An
+angle-bracket directive whose target sits in the same directory as the file that
+contains it becomes `"token"`; system headers, which match no `-I` directory, are
+left alone. Paths are compared as text — separators unified to `/`, `.` and `..`
+resolved, no filesystem canonicalization. `src\external\libjxl\build.bat` and
+`src\external\libjxr\build.bat` run it over their copied public headers so those
 headers can be included without putting the include root on the compiler's search
 path.

@@ -194,7 +194,9 @@ static int process_file(const char *path, const char **dirs, size_t dir_count,
 
                                 if (strcmp(target.data, file.data) != 0) {
                                     char *rel = relative_path(file.data, target.data);
-                                    if (strcmp(rel, token) != 0) {
+                                    /* An angle-bracket include needs the quoted
+                                       form even when the path text is unchanged. */
+                                    if (strcmp(rel, token) != 0 || src.data[k] == '<') {
                                         if (verbose) {
                                             printf("  %s: %s -> \"%s\"\n", path, token, rel);
                                         }
