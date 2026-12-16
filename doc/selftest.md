@@ -38,7 +38,7 @@ tests the optimized build).
 | 25 | T25.1 – T25.16 | JPEG 2000 codestreams through libopenjpeg: routing, container and codestream headers, geometry, RGB/gray/alpha pictures, multi-tile and bare codestreams, a codestream behind other boxes (including a 64-bit box size), truncated and non-JPEG 2000 files, cancellation, on-screen still media |
 | 26 | T26.1 – T26.18 | JPEG XL codestreams through libjxl: routing, codestream and container headers, geometry, RGB/gray/alpha pictures, a codestream in a container, truncated and non-JPEG XL files, cancellation, embedded previews, animations and frame seeking, on-screen still and animated media |
 | 27 | T27.1 – T27.14 | farbfeld pictures: routing, the `farbfeld` magic, geometry, RGBA and alpha pixels, 16-bit sample scaling, a header without pixel data, a cut last row, a zero-sized header, non-farbfeld files, cancellation, frame handover, on-screen still media |
-| 28 | T28.1 – T28.19 | JPEG XR pictures through libjxr: routing and the `.jxr`/`.hdp`/`.wdp` names, the `II` + `BC` container marker, geometry, RGB/gray/planar-alpha/16-bit/16-bit-alpha pictures, YUV 4:2:2, YUV 4:2:0 and CMYK tile data, a container without tile data, cut tile data, non-JPEG XR files, a container behind a text extension, cancellation, frame handover, on-screen still media |
+| 29 | T29.1 – T29.19 | AVIF pictures through libavif: routing and the `.avif`/`.avifs` names, the `ftyp` + `avif`/`avis` brand rule, geometry and loop counts, RGB/alpha-plane/monochrome/4:4:4/10-bit pictures, an image sequence with frame delays and seeking, a container without a picture, a cut AV1 payload, non-AVIF files, a container behind a text extension, cancellation, frame handover, on-screen still and animated media |
 
 ## Waiting for asynchronous work
 

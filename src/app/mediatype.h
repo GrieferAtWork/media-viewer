@@ -58,6 +58,7 @@ typedef enum MediaFormat {
     FMT_JXL,   /* JPEG XL: a codestream, or a container carrying one */
     FMT_FF,    /* farbfeld: raw big-endian 16-bit RGBA */
     FMT_JXR,   /* JPEG XR: .jxr, .hdp, .wdp */
+    FMT_AVIF,  /* AVIF: .avif, .avifs; still or animated, alpha optional */
     FMT_COUNT  /* number of entries + 1; used by the registry consistency check */
 } MediaFormat;
 

@@ -10,7 +10,7 @@ rule pre-reads it to 128 bytes, the size of a PCX header.
 
 | Kind | Formats |
 |---|---|
-| `KIND_IMAGE` | bmp, jpg/jpeg/jpe/jif/jfif/jfi, png/apng, webp, gif, svg, psd, tga, ppm, pgm, ico, cur, ani, raw, pcx/pcc/dcx, tif/tiff, jbg/jbig, lerc1/lerc2, jp2/j2c/j2k/jpf/jpm/jpg2/jpc/jpx/jpt, jxl, ff, jxr/hdp/wdp |
+| `KIND_IMAGE` | bmp, jpg/jpeg/jpe/jif/jfif/jfi, png/apng, webp, gif, svg, psd, tga, ppm, pgm, ico, cur, ani, raw, pcx/pcc/dcx, tif/tiff, jbg/jbig, lerc1/lerc2, jp2/j2c/j2k/jpf/jpm/jpg2/jpc/jpx/jpt, jxl, ff, jxr/hdp/wdp, avif/avifs |
 | `KIND_TEXT`  | txt, md |
 | `KIND_VIDEO` | mp4/mov/m4v/3gp/3g2, mkv/webm/mk3d, avi, flv, asf/wmv, mpeg, mpegts, ogv |
 | `KIND_UNKNOWN` | anything else |
@@ -50,6 +50,7 @@ exempt — an SVG file is text.
 | `GIF87a` / `GIF89a` | gif | |
 | `8BPS` | psd | |
 | `1A 45 DF A3` | mkv | EBML top-level tag, so `.webm` and `.mk3d` land here too; 16 bytes minimum |
+| `ftyp` at offset 4 with brand `avif`/`avis` at offset 8 | avif | checked before the generic MP4 rule; 12 bytes minimum |
 | `ftyp` at offset 4 | mp4 | also `.mov`, `.m4v`, `.3gp`, `.3g2` |
 | `RIFF` + `AVI ` at offset 8 | avi | |
 | `FLV` | flv | |
@@ -168,5 +169,8 @@ extension; `T27.1`/`T27.2`/`T27.11` (`src/app/tests/test_phase27.c`) the
 `farbfeld` magic, the `.ff` extension and a farbfeld header beating a text
 extension; `T28.1`/`T28.2`/`T28.11`/`T28.12`
 (`src/app/tests/test_phase28.c`) the `II` + `BC` container marker, the
-`.jxr`/`.hdp`/`.wdp` extensions and a JPEG XR header beating a text extension.
+`.jxr`/`.hdp`/`.wdp` extensions and a JPEG XR header beating a text extension;
+`T29.1`/`T29.2`/`T29.13`/`T29.14` (`src/app/tests/test_phase29.c`) the `ftyp` +
+`avif`/`avis` brand rule, the `.avif`/`.avifs` extensions, bytes that name an AVIF
+but are none, and an AVIF header beating a text extension.
 See `doc/selftest.md`.

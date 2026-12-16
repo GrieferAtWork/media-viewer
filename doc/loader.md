@@ -117,6 +117,7 @@ vector region it shows (`sub_x, sub_y`): raster pixel `(x, y)` samples
 | `libjxl` | image | jxl (bare codestreams and JXL containers, incl. animations) | open, load, first, next, seek, close |
 | `farbfeld reader` | image | ff | open, first, close |
 | `libjxr` | image | jxr, hdp, wdp | open, first, close |
+| `libavif` | image | avif, avifs (stills and image sequences) | open, first, next, seek, close |
 
 From that table: animated = `next != NULL` (`loader_is_animated`), index-addressable =
 `seek != NULL`, rasterized per paint = `raster != NULL`, text = `text != NULL`

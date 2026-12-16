@@ -49,6 +49,7 @@
 #include "test_phase26.h"
 #include "test_phase27.h"
 #include "test_phase28.h"
+#include "test_phase29.h"
 
 #include <intrin.h>
 #include <stdio.h>
@@ -123,6 +124,7 @@ static const struct { int phase; const Test* tests; } g_tables[] = {
     { 26, phase26_jxl_tests },
     { 27, phase27_ff_tests },
     { 28, phase28_jxr_tests },
+    { 29, phase29_avif_tests },
 };
 
 

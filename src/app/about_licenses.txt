@@ -100,6 +100,18 @@ libjxr - jxrlib, the JPEG XR Porting Kit (v2019.10.9)
   2-clause BSD licence: redistribution and use in source and binary forms, with or without modification, are permitted provided the copyright notice and this list of conditions appear in all copies; the full text is in src\external\libjxr\src\LICENSE.
 
 
+libavif - AVIF reader and writer (1.4.2)
+  Used for: AVIF decoding (.avif, .avifs) in src\app\decoder\dec_avif.c. src\external\libavif\build.bat compiles the container/box parser, the item and image-sequence readers, the YUV/RGB reformatting and the dav1d codec shim to libavif.lib, which is linked into the executable together with libdav1d.lib; the writer units and the encoders for aom, avm, gav1, rav1e and svt are not built. Vendored under src\external\libavif\src\third_party: libyuv (the SIMD scaling and reformatting rows, BSD-style licence, src\external\libavif\src\third_party\libyuv).
+  Copyright 2019 Joe Drago
+  2-clause BSD licence: redistribution and use in source and binary forms, with or without modification, are permitted provided the copyright notice, this list of conditions and the disclaimer appear in all source redistributions and are reproduced in the documentation or other materials provided with the distribution; the full text is in src\external\libavif\src\LICENSE.
+
+
+libdav1d - the AV1 decoder (1.5.5)
+  Used for: the AV1 decoding behind AVIF; src\external\libavif\build.bat compiles nothing here, it runs src\external\libdav1d\build.bat, which produces libdav1d.lib that libavif.lib links against.
+  Copyright (c) 2018-2025, VideoLAN and dav1d authors
+  2-clause BSD licence: redistribution and use in source and binary forms, with or without modification, are permitted provided the copyright notice, this list of conditions and the disclaimer appear in all source redistributions and are reproduced in the documentation or other materials provided with the distribution; the full text is in src\external\libdav1d\src\COPYING.
+
+
 stb_image (v2.32)
   Used for: BMP, TGA, PSD, PPM and PGM decoding (src\app\decoder\dec_stb.c), EXIF and PSD thumbnail previews, and - in the self-test suite - writing the fixture files back out and reading them for comparison.
   Copyright (c) 2017 Sean Barrett

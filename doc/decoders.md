@@ -1,4 +1,4 @@
-# Decoders (`src/app/image.c`, plus `src/app/decoder/`: `dec_stb.c`, `dec_png.c`, `dec_webp.c`, `dec_jpeg.c`, `dec_gif.c`, `dec_ico.c`, `dec_ani.c`, `dec_svg.c`, `dec_txt.c`, `dec_raw.c`, `dec_pcx.c`, `dec_tiff.c`, `dec_jbig.c`, `dec_lerc.c`, `dec_j2k.c`, `dec_jxl.c`, `dec_ff.c`, `dec_jxr.c`)
+# Decoders (`src/app/image.c`, plus `src/app/decoder/`: `dec_stb.c`, `dec_png.c`, `dec_webp.c`, `dec_jpeg.c`, `dec_gif.c`, `dec_ico.c`, `dec_ani.c`, `dec_svg.c`, `dec_txt.c`, `dec_raw.c`, `dec_pcx.c`, `dec_tiff.c`, `dec_jbig.c`, `dec_lerc.c`, `dec_j2k.c`, `dec_jxl.c`, `dec_ff.c`, `dec_jxr.c`, `dec_avif.c`)
 
 Every decoder ends in the same shape, so nothing downstream cares which format the
 pixels came from.
@@ -701,6 +701,46 @@ samples to 8-bit gray, RGB or RGBA and the reader turns those into BGRA.
 - Frame 0 is kept in the context and handed over with `loader_hand_over_frame`;
   `close` releases the decoder, the converter, the stream object, the buffers,
   the handle and the context.
+
+## `dec_avif.c` — AVIF (`.avif`, `.avifs`)
+
+libavif (`src\external\libavif`, built by `src\external\libavif\build.bat`, which
+also builds the AV1 decoder libdav1d in `src\external\libdav1d`) reads the ISOBMFF
+container and the AV1 payload of its items. The file is read whole into memory in
+4096-byte blocks, so any frame of a sequence can be addressed by index; the frames
+are decoded one at a time on demand. `avifImageYUVToRGB` converts every frame to
+8-bit BGRA, including the alpha plane, so 10- and 12-bit samples are scaled down.
+
+| part | contents |
+|---|---|
+| container | the boxes libavif parses: `ftyp` brand, `meta`/`ihdr` with the item list, the `aviC`/`aopc` colour configuration |
+| items | one AV1 colour stream, plus a second single-plane AV1 stream when the picture carries alpha |
+| frames | `imageCount` items of the sequence, each with its own timing on the container's timescale |
+
+- `open` parses the container and reports `width`, `height`, `frames`, `loops`,
+  `can_seek = true`. `imageDimensionLimit` and `imageCountLimit` are set to 0 (no
+  limit); libavif's own pixel-count cap stays. `maxThreads = 1`.
+- `repetitionCount` counts the repeats after the first pass, so `loops` is
+  `repetitionCount + 1`; `AVIF_REPETITION_COUNT_INFINITE` becomes 0 (forever),
+  `AVIF_REPETITION_COUNT_UNKNOWN` becomes 1. A still has `frames = 1` and `loops = 1`.
+- `first` decodes frame 0, keeps it in the context and hands it over with
+  `loader_hand_over_frame`; `next` returns `LOAD_END` for a still and after the last
+  frame of a sequence. `seek` decodes any index; an index outside the sequence is a
+  `LOAD_ERROR`.
+- `delay_ms` comes from `avifDecoderNthImageTiming`: the frame duration rounded to
+  the nearest millisecond, never zero; a still reports `FRAME_DELAY_FOREVER`.
+- Alpha is reported by scanning the raster of the delivered frame for a sample below
+  255 (`image_set_alpha`), so an alpha plane that is entirely opaque is `ALPHA_NO`.
+- Cancellation is checked before the container read, on every read block and before
+  each frame decode; a cancelled decode returns `LOAD_CANCELLED`.
+- Failures name the libavif call and its result: `libavif could not read the AVIF
+  container: <libavif message> (<reason>, code N)`, `libavif could not decode AVIF
+  frame N: ...`, `libavif could not convert AVIF frame N to BGRA: ...`,
+  `libavif decoded AVIF frame N with no pixels`, `the AVIF file is empty`,
+  `the AVIF file is too large to hold in memory`, `AVIF frame N is outside the M
+  frames of the sequence`.
+- `close` destroys the decoder, closes the handle, releases the held frame 0, the
+  container bytes and the context.
 
 ## Embedded previews
 

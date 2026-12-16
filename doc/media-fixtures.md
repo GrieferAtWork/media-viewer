@@ -470,6 +470,33 @@ may differ from the encoded one by up to `fixture_jxr_tolerance(spec)`.
 | `jxr_as_wdp.wdp` | the bytes of `jxr_rgb.jxr` under a `.wdp` name | T28.12 |
 | `jxr_as_hdp.hdp` | the bytes of `jxr_rgb.jxr` under a `.hdp` name | T28.12 |
 
+## AVIF fixtures (`src/app/tests/fixtures_avif.c`)
+
+Encoded by FFmpeg with `libaom-av1` at `crf 0` (libavif here is decode-only). A
+fixture is a flat colour, or a grid of flat 8x8 blocks; the colour of frame N adds
+53 per frame to the seed. `fixture_avif_pixel(spec, frame, x, y, ...)` is what the
+decoder reads back, and a decoded sample never differs from it by more than
+`AVIF_TOLERANCE` (2). Pictures with 4:2:0 chroma are one flat colour: chroma
+interpolation between two neighbouring block colours shifts samples by tens.
+`repetitionCount` of the container is the number of extra passes, so a sequence
+written with `-loop 2` reports 2 passes.
+
+| name | shape | used by |
+|---|---|---|
+| `avif_rgb.avif` | 32x24 flat 4:2:0 colour, seed 110 | T29.2, T29.3, T29.4 |
+| `avif_alpha.avif` | 24x16 flat colour plus a second AV1 stream as the alpha plane, 8x8 blocks, seed 111 | T29.3, T29.5, T29.18 |
+| `avif_gray.avif` | 24x24 monochrome, 8x8 blocks, seed 112 | T29.3, T29.6 |
+| `avif_444.avif` | 32x16 4:4:4, 8x8 blocks, seed 113 | T29.3, T29.7 |
+| `avif_10bit.avif` | 24x16 flat colour with 10-bit samples, seed 114 | T29.3, T29.8 |
+| `avif_anim.avif` | 16x12, 4 frames at 2 fps, no `loop` box, seed 115 | T29.3, T29.9, T29.10, T29.19 |
+| `avif_anim_loop.avif` | the same with `-loop 2`, seed 116 | T29.3 |
+| `avif_head_only.avif` | the first 12 bytes of `avif_rgb.avif` | T29.11 |
+| `avif_cut.avif` | `avif_rgb.avif` cut in the middle of its payload | T29.12 |
+| `avif_avis_head.avif` | 12 bytes: `ftyp` with the `avis` brand, no picture | T29.2 |
+| `not_avif.avif` | 16 bytes matching no container rule | T29.13 |
+| `avif_as_txt.txt` | the bytes of `avif_rgb.avif` under a `.txt` name | T29.14 |
+| `avif_as_avifs.avifs` | the bytes of `avif_rgb.avif` under the `.avifs` name | T29.15 |
+
 
 
 ## Video fixtures (`src/app/tests/fixtures_video.c`)

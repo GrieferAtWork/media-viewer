@@ -18,6 +18,7 @@
 #include "fixtures_jxl.h"
 #include "fixtures_ff.h"
 #include "fixtures_jxr.h"
+#include "fixtures_avif.h"
 #include "test_core.h"
 
 #include <stdio.h>
@@ -1076,4 +1077,9 @@ void fixtures_prepare(void)
     /* JPEG XR fixtures for the libjxr reader (fixtures_jxr.c): they are encoded
        by the vendored libjxr encoder with all subbands kept. */
     fixtures_prepare_jxr();
+
+    /* AVIF fixtures for the libavif reader (fixtures_avif.c): ffmpeg.exe encodes
+       them with libaom-av1 at crf 0, so a decoded block sample is within
+       AVIF_TOLERANCE of the value the fixture declares. */
+    fixtures_prepare_avif();
 }
