@@ -37,6 +37,7 @@ tests the optimized build).
 | 24 | T24.1–T24.16 | Lerc blobs through liblerc: routing, geometry, interleaved and planar bands, alpha, blob masks, value-range scaling, older codec versions, the Lerc 1.0 blob, truncated and non-Lerc files, cancellation, on-screen still media |
 | 25 | T25.1 – T25.16 | JPEG 2000 codestreams through libopenjpeg: routing, container and codestream headers, geometry, RGB/gray/alpha pictures, multi-tile and bare codestreams, a codestream behind other boxes (including a 64-bit box size), truncated and non-JPEG 2000 files, cancellation, on-screen still media |
 | 26 | T26.1 – T26.18 | JPEG XL codestreams through libjxl: routing, codestream and container headers, geometry, RGB/gray/alpha pictures, a codestream in a container, truncated and non-JPEG XL files, cancellation, embedded previews, animations and frame seeking, on-screen still and animated media |
+| 27 | T27.1 – T27.14 | farbfeld pictures: routing, the `farbfeld` magic, geometry, RGBA and alpha pixels, 16-bit sample scaling, a header without pixel data, a cut last row, a zero-sized header, non-farbfeld files, cancellation, frame handover, on-screen still media |
 
 ## Waiting for asynchronous work
 

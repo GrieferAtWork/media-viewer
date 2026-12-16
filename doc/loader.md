@@ -115,6 +115,7 @@ vector region it shows (`sub_x, sub_y`): raster pixel `(x, y)` samples
 | `liblerc` | image | lerc1, lerc2 | open, first, close |
 | `libopenjpeg` | image | jp2 (JP2/JPF/JPM/MJ2 containers and bare J2K codestreams) | open, first, close |
 | `libjxl` | image | jxl (bare codestreams and JXL containers, incl. animations) | open, load, first, next, seek, close |
+| `farbfeld reader` | image | ff | open, first, close |
 
 From that table: animated = `next != NULL` (`loader_is_animated`), index-addressable =
 `seek != NULL`, rasterized per paint = `raster != NULL`, text = `text != NULL`

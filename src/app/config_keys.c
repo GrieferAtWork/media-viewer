@@ -43,6 +43,7 @@
     "*.lerc1;*.lerc2;" \
     "*.jp2;*.j2c;*.j2k;*.jpf;*.jpm;*.jpg2;*.jpc;*.jpx;*.jpt;" \
     "*.jxl;" \
+    "*.ff;" \
     RAW_IMAGE_FORMAT_EXTENSIONS
 
 /* name, label, kind, default, field, min, max, has_range, clamp, enums,

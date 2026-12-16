@@ -78,6 +78,7 @@ static int min_header_bytes(MediaFormat fmt)
         case FMT_JBIG: return 20;
         case FMT_LERC: return 10;
         case FMT_JP2:  return 12;
+        case FMT_FF:   return 16;
         case FMT_TXT:  return 1;
         default:      return 0;
     }
@@ -352,6 +353,10 @@ static HeaderProbe mediatype_probe_header(MediaProbe* p, FILE* stream)
                                              "\x0D\x0A\x87\x0A", 12))
             return probe_result(FMT_JXL, "JXL container signature box");
 
+        /* farbfeld: the magic is plain ascii, so the binary gate applies. */
+        if (head_has(head, head_len, 0, "farbfeld"))
+            return probe_result(FMT_FF, "farbfeld magic 'farbfeld'");
+
         if (head_has(head, head_len, 0, "GIF89a") || head_has(head, head_len, 0, "GIF87a"))
             return probe_result(FMT_GIF, "magic 'GIF89a'/'GIF87a'");
 
@@ -505,7 +510,8 @@ static HeaderProbe mediatype_probe_header(MediaProbe* p, FILE* stream)
 static const char* g_format_names[] = {
     "unknown", "bmp", "jpg", "png", "gif", "svg", "psd", "tga", "ppm", "pgm",
     "ico", "cur", "ani", "txt", "mp4", "mkv", "avi", "flv", "asf", "mpeg",
-    "mpegts", "ogg", "webp", "raw", "pcx", "tiff", "jbig", "lerc", "jp2", "jxl"
+    "mpegts", "ogg", "webp", "raw", "pcx", "tiff", "jbig", "lerc", "jp2", "jxl",
+    "farbfeld"
 };
 
 static const MediaKind g_format_kinds[] = {
@@ -513,7 +519,8 @@ static const MediaKind g_format_kinds[] = {
     KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE,
     KIND_IMAGE, KIND_TEXT, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO,
     KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_IMAGE, KIND_IMAGE,
-    KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE
+    KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE,
+    KIND_IMAGE
 };
 
 /* Supported extensions. The header beats the extension. Every container here is
@@ -533,6 +540,7 @@ static const struct { const char* ext; MediaFormat fmt; } g_ext_table[] = {
     {"jpm",  FMT_JP2}, {"jpg2", FMT_JP2}, {"jpc",  FMT_JP2}, {"jpx",  FMT_JP2},
     {"jpt",  FMT_JP2},
     {"jxl",  FMT_JXL},
+    {"ff",   FMT_FF},
     {"txt",  FMT_TXT}, {"md",   FMT_TXT},
     {"mp4",  FMT_MP4}, {"mov",  FMT_MP4}, {"m4v",  FMT_MP4}, {"3gp",  FMT_MP4},
     {"3g2",  FMT_MP4},

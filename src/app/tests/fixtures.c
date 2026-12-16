@@ -16,6 +16,7 @@
 #include "fixtures_jbig.h"
 #include "fixtures_j2k.h"
 #include "fixtures_jxl.h"
+#include "fixtures_ff.h"
 #include "test_core.h"
 
 #include <stdio.h>
@@ -1066,4 +1067,8 @@ void fixtures_prepare(void)
     /* JPEG XL fixtures for the libjxl decoder (fixtures_jxl.c): they are
        encoded losslessly, so the seeded pixels are exact. */
     fixtures_prepare_jxl();
+
+    /* Farbfeld fixtures for the farbfeld reader (fixtures_ff.c): the pixel
+       samples are written by hand. */
+    fixtures_prepare_ff();
 }

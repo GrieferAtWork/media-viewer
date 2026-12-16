@@ -1,4 +1,4 @@
-# Decoders (`src/app/image.c`, plus `src/app/decoder/`: `dec_stb.c`, `dec_png.c`, `dec_webp.c`, `dec_jpeg.c`, `dec_gif.c`, `dec_ico.c`, `dec_ani.c`, `dec_svg.c`, `dec_txt.c`, `dec_raw.c`, `dec_pcx.c`, `dec_tiff.c`, `dec_jbig.c`, `dec_lerc.c`, `dec_j2k.c`)
+# Decoders (`src/app/image.c`, plus `src/app/decoder/`: `dec_stb.c`, `dec_png.c`, `dec_webp.c`, `dec_jpeg.c`, `dec_gif.c`, `dec_ico.c`, `dec_ani.c`, `dec_svg.c`, `dec_txt.c`, `dec_raw.c`, `dec_pcx.c`, `dec_tiff.c`, `dec_jbig.c`, `dec_lerc.c`, `dec_j2k.c`, `dec_jxl.c`, `dec_ff.c`)
 
 Every decoder ends in the same shape, so nothing downstream cares which format the
 pixels came from.
@@ -630,6 +630,31 @@ tail of the block for the next turn.
   appended to the text when there is one. Its `<file>:<line>: ` prefix is kept,
   reduced to the basename of the libjxl unit.
 
+## `dec_ff.c` — farbfeld (`.ff`)
+
+A farbfeld picture is raw pixels: 8 bytes of magic `farbfeld`, the width and the
+height as big-endian 32-bit unsigned integers, then `w*h` big-endian 16-bit RGBA
+samples, row-major.
+
+| part | contents |
+|---|---|
+| header | `farbfeld` + two big-endian 32-bit dimensions; 16 bytes |
+| pixels | 8 bytes per pixel: R, G, B, A, each big-endian 16-bit |
+
+- `open` reads the header and reports `width`, `height`, `frames = 1`,
+  `loops = 1`, `can_seek` from the handle, then decodes the whole picture.
+- A sample becomes `sample / 257`, so `65535` is `255`. The rows are read one at
+  a time into a row buffer, so the file never sits in memory whole; the alpha
+  state is `ALPHA_YES` as soon as a row carries a sample below 255.
+- Every frame reports `FRAME_DELAY_FOREVER`; there is no `next` and no `seek`.
+- Cancellation is checked before the header read and before every row.
+- Failures: `the farbfeld header is shorter than 16 bytes`,
+  `the farbfeld magic "farbfeld" is missing`,
+  `farbfeld read the image as WxH` (a zero or oversized dimension),
+  `the farbfeld file ends after N of its M rows`.
+- Frame 0 is kept in the context and handed over with `loader_hand_over_frame`;
+  `close` closes the handle, frees the frame and the context.
+
 ## Embedded previews
 
 `load` takes a `ThumbnailSinkFn` (`doc/loader.md`). A decoder that finds an embedded
@@ -665,5 +690,5 @@ cancellation, frame-0 ownership), T5.1/T5.9/T5.10 (previews), T8.20–T8.38 (GIF
 T8.40–T8.58 (APNG), T19.1–T19.13 (WebP), T8.60–T8.78 (icons), T9.1–T9.5 (SVG),
 T17.1–T17.25 (cursors and animated cursors), T20.1–T20.9 (camera raw), T21.1–T21.17
 (PCX and DCX), T22.1–T22.21 (TIFF), T23.1–T23.13 (JBIG), T24.1-T24.16 (Lerc), T25.1–T25.16 (JPEG 2000),
-T26.1–T26.14 (JPEG XL). Fixture shapes:
+T26.1–T26.18 (JPEG XL), T27.1–T27.14 (farbfeld). Fixture shapes:
 `doc/media-fixtures.md`; full catalogue: `doc/selftest.md`.

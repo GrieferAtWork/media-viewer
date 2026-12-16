@@ -10,7 +10,7 @@ rule pre-reads it to 128 bytes, the size of a PCX header.
 
 | Kind | Formats |
 |---|---|
-| `KIND_IMAGE` | bmp, jpg/jpeg/jpe/jif/jfif/jfi, png/apng, webp, gif, svg, psd, tga, ppm, pgm, ico, cur, ani, raw, pcx/pcc/dcx, tif/tiff, jbg/jbig, lerc1/lerc2, jp2/j2c/j2k/jpf/jpm/jpg2/jpc/jpx/jpt, jxl |
+| `KIND_IMAGE` | bmp, jpg/jpeg/jpe/jif/jfif/jfi, png/apng, webp, gif, svg, psd, tga, ppm, pgm, ico, cur, ani, raw, pcx/pcc/dcx, tif/tiff, jbg/jbig, lerc1/lerc2, jp2/j2c/j2k/jpf/jpm/jpg2/jpc/jpx/jpt, jxl, ff |
 | `KIND_TEXT`  | txt, md |
 | `KIND_VIDEO` | mp4/mov/m4v/3gp/3g2, mkv/webm/mk3d, avi, flv, asf/wmv, mpeg, mpegts, ogv |
 | `KIND_UNKNOWN` | anything else |
@@ -76,6 +76,7 @@ exempt — an SVG file is text.
 | `FF 4F` at offset 0 | jp2 | the SOC marker of a JPEG 2000 codestream |
 | `FF 0A` at offset 0 | jxl | the codestream marker of a JPEG XL codestream |
 | `00 00 00 0C 'J' 'X' 'L' ' ' 0D 0A 87 0A` at offset 0 | jxl | the JXL container signature box |
+| `farbfeld` at offset 0 | ff | a farbfeld picture; 16 bytes minimum |
 | `<svg` after optional BOM/whitespace | svg | |
 | `<?xml` + `svg` element | svg | XML without `svg` ⇒ unknown |
 | printable bytes, or NULs shaped like UTF-16/UTF-32 | txt | weak rule |
@@ -162,4 +163,6 @@ extensions and a Lerc blob key beating a text extension; `T25.1`/`T25.2`/`T25.10
 marker, the JPEG 2000 extensions and a header beating the extension; `T26.1`/
 `T26.2`/`T26.10` (`src/app/tests/test_phase26.c`) the JXL signature box, the
 `FF 0A` codestream marker, the `.jxl` extension and a header beating the
+extension; `T27.1`/`T27.2`/`T27.11` (`src/app/tests/test_phase27.c`) the
+`farbfeld` magic, the `.ff` extension and a farbfeld header beating a text
 extension. See `doc/selftest.md`.

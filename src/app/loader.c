@@ -20,6 +20,7 @@
 #include "decoder/dec_lerc.h"
 #include "decoder/dec_j2k.h"
 #include "decoder/dec_jxl.h"
+#include "decoder/dec_ff.h"
 #include "decoder/dec_svg.h"
 #include "decoder/dec_txt.h"
 
@@ -95,7 +96,10 @@ static const Loader g_loaders[] = {
 
     { "libjxl",      KIND_IMAGE, { FMT_JXL, FMT_UNKNOWN },
       dec_jxl_open, dec_jxl_load, dec_jxl_first, dec_jxl_next, dec_jxl_seek,
-      NULL, NULL, dec_jxl_close }
+      NULL, NULL, dec_jxl_close },
+
+    { "farbfeld reader", KIND_IMAGE, { FMT_FF, FMT_UNKNOWN },
+      dec_ff_open, NULL, dec_ff_first, NULL, NULL, NULL, NULL, dec_ff_close }
 };
 
 static const int g_loader_count = (int)countof(g_loaders);

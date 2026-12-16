@@ -420,6 +420,27 @@ existing codestream in a JXL container.
 | `not_jxl.jxl` | 16 bytes matching no JPEG XL rule | T26.9 |
 | `jxl_as_txt.txt` | the bytes of `jxl_gray.jxl` under a `.txt` name | T26.10 |
 
+## Farbfeld fixtures (`src/app/tests/fixtures_ff.c`)
+
+`fixture_write_ff(spec)` writes the header and the samples by hand. A seeded
+sample is the 8-bit channel value times 257; `spec->alpha` puts
+`fixture_alpha_at` in the fourth channel; `spec->raw16` writes
+`mod(x*1000 + y*333 + channel*111 + seed*7, 65536)`, values 257 does not divide.
+`fixture_ff_sample(spec, x, y, channel)` is the sample in the file and
+`fixture_ff_pixel(spec, x, y, ...)` the byte the decoder reads back from it.
+
+| name | shape | used by |
+|---|---|---|
+| `ff_rgb.ff` | 40x30 RGBA, seed 80, alpha 255 | T27.2, T27.3, T27.4, T27.12, T27.13 |
+| `ff_alpha.ff` | 20x16 RGBA, seed 81, per-pixel alpha | T27.2, T27.3, T27.5, T27.14 |
+| `ff_16bit.ff` | 8x8, samples 257 does not divide, seed 82 | T27.2, T27.3, T27.6 |
+| `ff_header_only.ff` | a 4x4 header and no pixel data | T27.7 |
+| `ff_zero_size.ff` | a header declaring a width of 0, 16 pixel bytes | T27.9 |
+| `ff_cut.ff` | `ff_rgb.ff` cut 20 bytes into its last row | T27.8 |
+| `not_ff.ff` | 16 bytes matching no farbfeld rule | T27.10 |
+| `ff_as_txt.txt` | the bytes of `ff_rgb.ff` under a `.txt` name | T27.11 |
+
+
 
 ## Video fixtures (`src/app/tests/fixtures_video.c`)
 
