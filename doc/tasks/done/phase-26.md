@@ -39,9 +39,16 @@
 - `T26.13` — the preview pass runs on a codestream carrying no preview: no thumbnail
   is handed over, the image still decodes.
 - `T26.14` — a `.jxl` file on screen renders as a still image (no play controls).
+- `T26.15` — a codestream carrying a preview hands that preview over as a thumbnail;
+  the full frame still decodes afterwards.
+- `T26.16` — an animation delivers its frames in file order with the delay from the
+  frame header, ends with `LOAD_END`, and replays identically through `first`.
+- `T26.17` — `seek` lands on the requested frame, walking on from a seek continues
+  where the seek stopped, and an index past the last frame reports an error.
+- `T26.18` — an animated `.jxl` file on screen is multi-frame media and shows the
+  Play/Pause control.
 
-Animated JPEG XL and embedded previews are decoded by the handler but have no fixture:
-FFmpeg's `libjxl` encoder writes neither an animation nor a preview, so those paths are
-covered by a later task.
+The fixtures are encoded by the vendored libjxl encoder (`libjxlenc.lib`), so
+animations and embedded previews have fixtures too.
 
 **Commit.**

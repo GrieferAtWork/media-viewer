@@ -4,8 +4,8 @@
 #include "../definc.h"
 
 /* --------------------------------------------------------------------------
-   fixtures_jxl.h - JPEG XL fixtures. ffmpeg.exe's libjxl encoder writes them
-   with -distance 0, so every decoded pixel is exactly the seeded one.
+   fixtures_jxl.h - JPEG XL fixtures. The vendored libjxl encoder writes them
+   losslessly, so every decoded pixel is exactly the seeded one.
    doc/media-fixtures.md.
    -------------------------------------------------------------------------- */
 
@@ -13,8 +13,11 @@ typedef struct JxlSpec {
     const char*  name;
     int          w, h;
     unsigned int seed;
-    int          channels;    /* 1 gray, 3 RGB, 4 RGBA */
-    int          effort;      /* 0: the encoder default (7) */
+    int          channels;        /* 1 gray, 3 RGB, 4 RGBA */
+    int          thumb_w, thumb_h;/* the preview size; 0 = no preview */
+    unsigned int thumb_seed;      /* seed of the preview picture */
+    int          frames;          /* 0 or 1: a still; >1: that many frames */
+    int          frame_delay_ms;  /* how long each frame of an animation shows */
 } JxlSpec;
 
 bool fixture_write_jxl(const JxlSpec* spec);

@@ -616,9 +616,9 @@ tail of the block for the next turn.
   `the frames of a JPEG XL animation read from a one-pass stream cannot be
   addressed by index`.
 - The preview frame a codestream carries (`have_preview`, `preview.xsize/ysize`)
-  is decoded by `load` into a local `Image` handed to the thumbnail sink and then
-  released; the context keeps no copy of it. A codestream with no preview hands
-  over nothing.
+  is decoded by `load` into a local `Image` handed to the thumbnail sink, which
+  owns it afterwards; the context keeps no copy of it. A codestream with no
+  preview hands over nothing.
 - Cancellation is checked before every decoder turn and before every frame of a
   `seek` walk: `LOAD_CANCELLED` with no error text.
 - Failures: `libjxl could not read the JPEG XL codestream: <libjxl message>`,

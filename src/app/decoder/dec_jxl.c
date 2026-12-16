@@ -460,8 +460,9 @@ LoadStatus dec_jxl_load(LoaderCtx* ctx_, ThumbnailSinkFn sink, void* sink_cookie
         JxlStep st = jxl_read_preview(c, &thumb);
         if (st == JXL_STEP_PREVIEW) {
             sink(sink_cookie, &thumb);   /* the sink owns the buffer afterwards */
+        } else {
+            image_fini(&thumb);          /* nothing was handed over */
         }
-        image_fini(&thumb);
         if (st == JXL_STEP_CANCELLED) return LOAD_CANCELLED;
         if (st == JXL_STEP_ERROR)     return LOAD_ERROR;
     }

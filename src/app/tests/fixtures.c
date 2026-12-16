@@ -1063,7 +1063,7 @@ void fixtures_prepare(void)
        reversible DWT keeps the seeded pixels exact. */
     fixtures_prepare_j2k();
 
-    /* JPEG XL fixtures for the libjxl decoder (fixtures_jxl.c): -distance 0
-       keeps the seeded pixels exact. */
+    /* JPEG XL fixtures for the libjxl decoder (fixtures_jxl.c): they are
+       encoded losslessly, so the seeded pixels are exact. */
     fixtures_prepare_jxl();
 }

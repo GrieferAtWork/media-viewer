@@ -1,26 +1,29 @@
 @echo off
 rem ---------------------------------------------------------------------------
-rem build.bat - build a static libjxl.lib (JPEG XL decoder) for the MSVC x64
-rem toolchain
+rem build.bat - build the static libjxl.lib (JPEG XL decoder) and the
+rem libjxlenc.lib (the encoding units on top of it) for the MSVC x64 toolchain
 rem
 rem   Usage:  src\external\libjxl\build.bat
 rem           src\external\libjxl\build.bat --clean
 rem
-rem libjxl is C++17. The viewer only reads JPEG XL, so the library holds the
+rem libjxl is C++17. The viewer only reads JPEG XL, so libjxl.lib holds the
 rem decoder (src\lib\jxl, its cms / modular / render_pipeline units) plus the
-rem thread parallel runner. Encoding units (enc_*, encode.cc, butteraugli, the
-rem modular/jpeg encoders, extras/) are not compiled.
+rem thread parallel runner. libjxlenc.lib holds the units the encoder needs that
+rem the decoder does not (enc_*, encode.cc, butteraugli, the modular/jpeg
+rem encoders); it is linked next to libjxl.lib, which provides every unit both
+rem of them share. extras/ is not compiled.
 rem
 rem Boxes ("brob"/Exif/XMP/JUMBF) and JPEG reconstruction are compiled in;
 rem they pull in the brotli decoder units from third_party\brotli\c.
 rem
 rem Layout produced (per the project structure):
-rem   src\external\libjxl\include\jxl\   decode.h, decode_cxx.h, types.h, ...
-rem                                        plus the generated version.h,
-rem                                        jxl_export.h, jxl_cms_export.h,
-rem                                        jxl_threads_export.h
-rem   src\external\libjxl\lib\           libjxl.lib    (static, x64)
+rem   src\external\libjxl\include\jxl\   decode.h, decode_cxx.h, encode.h,
+rem                                        types.h, ... plus the generated
+rem                                        version.h, jxl_export.h,
+rem                                        jxl_cms_export.h, jxl_threads_export.h
+rem   src\external\libjxl\lib\           libjxl.lib, libjxlenc.lib (static, x64)
 rem   build\external\libjxl\             object files + libjxl.pdb
+rem   build\external\libjxl\enc\         encoder object files + libjxlenc.pdb
 rem
 rem Vendored dependencies (under src\external\libjxl\src\third_party):
 rem   highway   SIMD dispatch library
@@ -66,13 +69,15 @@ if "%1"=="--clean" (
 )
 
 rem ---------------------------------------------------------------------------
-rem Public headers: the decoder API and the runner. They sit in include\jxl\
-rem because the code includes them as "jxl/decode.h". encode.h/encode_cxx.h
-rem describe the encoder, which is not built, so they are not copied and any
-rem leftover copy from an earlier run is removed.
+rem Public headers: the decoder API, the encoder API and the runner. They sit in
+rem include\jxl\ because the code includes them as "jxl/decode.h". The viewer
+rem calls the C encoder API only from the self-test fixtures, so encode_cxx.h,
+rem the C++ wrapper, is not copied and any leftover copy from an earlier run is
+rem removed.
 rem ---------------------------------------------------------------------------
 copy /y "%LIB%\include\jxl\decode.h"                    "%INC%\jxl\decode.h"                    >nul
 copy /y "%LIB%\include\jxl\decode_cxx.h"                "%INC%\jxl\decode_cxx.h"                >nul
+copy /y "%LIB%\include\jxl\encode.h"                    "%INC%\jxl\encode.h"                    >nul
 copy /y "%LIB%\include\jxl\cms.h"                       "%INC%\jxl\cms.h"                       >nul
 copy /y "%LIB%\include\jxl\cms_interface.h"             "%INC%\jxl\cms_interface.h"             >nul
 copy /y "%LIB%\include\jxl\codestream_header.h"         "%INC%\jxl\codestream_header.h"         >nul
@@ -85,7 +90,7 @@ copy /y "%LIB%\include\jxl\thread_parallel_runner_cxx.h" "%INC%\jxl\thread_paral
 copy /y "%LIB%\include\jxl\gain_map.h"                  "%INC%\jxl\gain_map.h"                  >nul
 copy /y "%LIB%\include\jxl\stats.h"                     "%INC%\jxl\stats.h"                     >nul
 copy /y "%LIB%\include\jxl\types.h"                     "%INC%\jxl\types.h"                     >nul
-for %%F in (encode.h encode_cxx.h resizable_parallel_runner.h resizable_parallel_runner_cxx.h) do (
+for %%F in (encode_cxx.h resizable_parallel_runner.h resizable_parallel_runner_cxx.h) do (
     if exist "%INC%\jxl\%%F" del "%INC%\jxl\%%F" >nul
 )
 
@@ -263,6 +268,105 @@ if not exist "%BROOBJ%" mkdir "%BROOBJ%"
     echo "%BRO%\dec\static_init.c"
 ) > "%BROCLIST%"
 
+rem ---------------------------------------------------------------------------
+rem Encoder units: the encoding half of the library. Every unit here is one the
+rem decoder does not compile; the ones both halves need (fields.cc,
+rem frame_header.cc, image.cc, the render pipeline, ...) stay in libjxl.lib, so
+rem libjxlenc.lib is linked together with it and never on its own.
+rem ---------------------------------------------------------------------------
+set ENCLIST=%OBJ%\encoder_sources.txt
+set ENCOBJ=%OBJ%\enc
+if not exist "%ENCOBJ%" mkdir "%ENCOBJ%"
+(
+    echo "%DEC%\butteraugli\butteraugli.cc"
+    echo "%DEC%\enc_ac_strategy.cc"
+    echo "%DEC%\enc_adaptive_quantization.cc"
+    echo "%DEC%\enc_ans.cc"
+    echo "%DEC%\enc_ans_simd.cc"
+    echo "%DEC%\enc_aux_out.cc"
+    echo "%DEC%\enc_bit_writer.cc"
+    echo "%DEC%\enc_butteraugli_comparator.cc"
+    echo "%DEC%\enc_cache.cc"
+    echo "%DEC%\enc_chroma_from_luma.cc"
+    echo "%DEC%\enc_cluster.cc"
+    echo "%DEC%\enc_coeff_order.cc"
+    echo "%DEC%\enc_comparator.cc"
+    echo "%DEC%\enc_context_map.cc"
+    echo "%DEC%\enc_convolve_separable5.cc"
+    echo "%DEC%\enc_debug_image.cc"
+    echo "%DEC%\enc_detect_dots.cc"
+    echo "%DEC%\enc_dot_dictionary.cc"
+    echo "%DEC%\enc_entropy_coder.cc"
+    echo "%DEC%\enc_external_image.cc"
+    echo "%DEC%\enc_fast_lossless.cc"
+    echo "%DEC%\enc_fields.cc"
+    echo "%DEC%\enc_frame.cc"
+    echo "%DEC%\enc_gaborish.cc"
+    echo "%DEC%\enc_group.cc"
+    echo "%DEC%\enc_heuristics.cc"
+    echo "%DEC%\enc_huffman.cc"
+    echo "%DEC%\enc_huffman_tree.cc"
+    echo "%DEC%\enc_icc_codec.cc"
+    echo "%DEC%\enc_image_bundle.cc"
+    echo "%DEC%\enc_linalg.cc"
+    echo "%DEC%\enc_lz77.cc"
+    echo "%DEC%\enc_modular.cc"
+    echo "%DEC%\enc_modular_simd.cc"
+    echo "%DEC%\enc_noise.cc"
+    echo "%DEC%\enc_patch_dictionary.cc"
+    echo "%DEC%\enc_photon_noise.cc"
+    echo "%DEC%\enc_progressive_split.cc"
+    echo "%DEC%\enc_quant_weights.cc"
+    echo "%DEC%\enc_splines.cc"
+    echo "%DEC%\enc_toc.cc"
+    echo "%DEC%\enc_transforms.cc"
+    echo "%DEC%\enc_xyb.cc"
+    echo "%DEC%\encode.cc"
+    echo "%DEC%\jpeg\enc_jpeg_data.cc"
+    echo "%DEC%\jpeg\enc_jpeg_data_reader.cc"
+    echo "%DEC%\jpeg\enc_jpeg_huffman_decode.cc"
+    echo "%MOD%\encoding\enc_debug_tree.cc"
+    echo "%MOD%\encoding\enc_encoding.cc"
+    echo "%MOD%\encoding\enc_ma.cc"
+    echo "%MOD%\transform\enc_palette.cc"
+    echo "%MOD%\transform\enc_rct.cc"
+    echo "%MOD%\transform\enc_squeeze.cc"
+    echo "%MOD%\transform\enc_transform.cc"
+) > "%ENCLIST%"
+
+rem Brotli's encoder is part of the encoder half too: boxes and JPEG
+rem reconstruction data are compressed on the way out. These units are plain C,
+rem so they are compiled with the C flags; their objects land in the encoder
+rem object directory and end up in libjxlenc.lib.
+set BROELIST=%OBJ%\brotli_enc_sources.txt
+set BROEOBJ=%ENCOBJ%\brotli
+if not exist "%BROEOBJ%" mkdir "%BROEOBJ%"
+(
+    echo "%BRO%\enc\backward_references.c"
+    echo "%BRO%\enc\backward_references_hq.c"
+    echo "%BRO%\enc\bit_cost.c"
+    echo "%BRO%\enc\block_splitter.c"
+    echo "%BRO%\enc\brotli_bit_stream.c"
+    echo "%BRO%\enc\cluster.c"
+    echo "%BRO%\enc\command.c"
+    echo "%BRO%\enc\compound_dictionary.c"
+    echo "%BRO%\enc\compress_fragment.c"
+    echo "%BRO%\enc\compress_fragment_two_pass.c"
+    echo "%BRO%\enc\dictionary_hash.c"
+    echo "%BRO%\enc\encode.c"
+    echo "%BRO%\enc\encoder_dict.c"
+    echo "%BRO%\enc\entropy_encode.c"
+    echo "%BRO%\enc\fast_log.c"
+    echo "%BRO%\enc\histogram.c"
+    echo "%BRO%\enc\literal_cost.c"
+    echo "%BRO%\enc\memory.c"
+    echo "%BRO%\enc\metablock.c"
+    echo "%BRO%\enc\static_dict.c"
+    echo "%BRO%\enc\static_dict_lut.c"
+    echo "%BRO%\enc\static_init.c"
+    echo "%BRO%\enc\utf8_util.c"
+) > "%BROELIST%"
+
 rem Highway units: every library .cc under hwy\ (tests, contrib, examples
 rem excluded).
 powershell -NoProfile -Command "$q=[char]34; foreach ($f in Get-ChildItem -Path '%HWY%\hwy' -Recurse -Filter '*.cc') { if ($f.FullName -notmatch '\\(tests|contrib|examples)\\' -and $f.BaseName -notmatch '_test$|gbench') { Write-Output ($q + $f.FullName + $q) } }" >> "%SRCLIST%"
@@ -275,6 +379,8 @@ rem Keep only the units whose .obj is missing or older than its source or the
 rem newest header anywhere in the library.
 set STALELIST=%OBJ%\stale_sources.txt
 set STALEBRO=%OBJ%\stale_brotli.txt
+set STALEENC=%OBJ%\stale_encoder.txt
+set STALEBROENC=%OBJ%\stale_brotli_enc.txt
 call :scan "%SRCLIST%" "%OBJ%" "%STALELIST%"
 if errorlevel 1 (
     echo [error] staleness scan failed
@@ -283,6 +389,16 @@ if errorlevel 1 (
 call :scan "%BROCLIST%" "%BROOBJ%" "%STALEBRO%"
 if errorlevel 1 (
     echo [error] brotli staleness scan failed
+    exit /b 1
+)
+call :scan "%ENCLIST%" "%ENCOBJ%" "%STALEENC%"
+if errorlevel 1 (
+    echo [error] encoder staleness scan failed
+    exit /b 1
+)
+call :scan "%BROELIST%" "%BROEOBJ%" "%STALEBROENC%"
+if errorlevel 1 (
+    echo [error] brotli encoder staleness scan failed
     exit /b 1
 )
 
@@ -294,6 +410,14 @@ set BROCCOUNT=0
 for /f "usebackq delims=" %%A in ("%BROCLIST%") do set /a BROCCOUNT+=1
 set BROSTALE=0
 for /f "usebackq delims=" %%A in ("%STALEBRO%") do set /a BROSTALE+=1
+set ENCCOUNT=0
+for /f "usebackq delims=" %%A in ("%ENCLIST%") do set /a ENCCOUNT+=1
+set ENCSTALE=0
+for /f "usebackq delims=" %%A in ("%STALEENC%") do set /a ENCSTALE+=1
+set BROECCOUNT=0
+for /f "usebackq delims=" %%A in ("%BROELIST%") do set /a BROECCOUNT+=1
+set BROESTALE2=0
+for /f "usebackq delims=" %%A in ("%STALEBROENC%") do set /a BROESTALE2+=1
 
 if %SRCCOUNT% equ 0 (
     echo [error] no libjxl translation units found
@@ -336,20 +460,56 @@ if %BROSTALE% equ 0 (
     )
 )
 
+if %ENCSTALE% equ 0 (
+    echo [skip] all %ENCCOUNT% encoder translation units up to date
+) else (
+    echo [compile] %ENCSTALE% of %ENCCOUNT% encoder translation units
+    cd /d "%ENCOBJ%"
+    cl %CFLAGS% /Fd"%ENCOBJ%\libjxlenc.pdb" @"%STALEENC%"
+    set CLERR=!errorlevel!
+    cd /d "%ROOT%"
+    if !CLERR! neq 0 (
+        echo [error] libjxl encoder compile failed
+        exit /b 1
+    )
+)
+
+if %BROESTALE2% equ 0 (
+    echo [skip] all %BROECCOUNT% brotli encoder translation units up to date
+) else (
+    echo [compile] %BROESTALE2% of %BROECCOUNT% brotli encoder translation units
+    cd /d "%BROEOBJ%"
+    cl %BROFLAGS% /Fd"%BROEOBJ%\brotlienc.pdb" @"%STALEBROENC%"
+    set CLERR=!errorlevel!
+    cd /d "%ROOT%"
+    if !CLERR! neq 0 (
+        echo [error] brotli encoder compile failed
+        exit /b 1
+    )
+)
+
 rem ---------------------------------------------------------------------------
 rem bundle
 rem ---------------------------------------------------------------------------
 rem A response file feeds every object to lib: the command line would exceed the
-rem 8191 character limit of cmd once all of them are inline.
+rem 8191 character limit of cmd once all of them are inline. libjxl.lib gets the
+rem decoder objects, which sit in %OBJ% itself and in its brotli subdirectory;
+rem libjxlenc.lib gets the encoder objects from %ENCOBJ%.
 set OBJLIST=%OBJ%\libjxl_objs.rsp
-set OBJCOUNT=0
+set ENCOBJLIST=%OBJ%\libjxlenc_objs.rsp
+powershell -NoProfile -Command "$q=[char]34; foreach ($f in @(Get-ChildItem -Path '%OBJ%' -Filter '*.obj'; Get-ChildItem -Path '%BROOBJ%' -Filter '*.obj')) { Write-Output ($q + $f.FullName + $q) }" > "%OBJLIST%.body"
+powershell -NoProfile -Command "$q=[char]34; foreach ($f in @(Get-ChildItem -Path '%ENCOBJ%' -Filter '*.obj'; Get-ChildItem -Path '%BROEOBJ%' -Filter '*.obj')) { Write-Output ($q + $f.FullName + $q) }" > "%ENCOBJLIST%.body"
 > "%OBJLIST%" echo /OUT:"%LBDIR%\libjxl.lib"
-for /r "%OBJ%" %%F in (*.obj) do (
-    set /a OBJCOUNT+=1
-    echo "%%F" >> "%OBJLIST%"
-)
+type "%OBJLIST%.body" >> "%OBJLIST%"
+del "%OBJLIST%.body" >nul
+> "%ENCOBJLIST%" echo /OUT:"%LBDIR%\libjxlenc.lib"
+type "%ENCOBJLIST%.body" >> "%ENCOBJLIST%"
+del "%ENCOBJLIST%.body" >nul
+
+set OBJCOUNT=0
+for /f "usebackq skip=1 delims=" %%A in ("%OBJLIST%") do set /a OBJCOUNT+=1
 if %OBJCOUNT% equ 0 (
-    echo [error] no object files in %OBJ%
+    echo [error] no decoder object files in %OBJ%
     exit /b 1
 )
 
@@ -358,7 +518,21 @@ if errorlevel 1 (
     echo [error] libjxl.lib bundling failed
     exit /b 1
 )
-echo [ok] %LBDIR%\libjxl.lib
+echo [ok] %LBDIR%\libjxl.lib (%OBJCOUNT% objects)
+
+set ENCOBJCOUNT=0
+for /f "usebackq skip=1 delims=" %%A in ("%ENCOBJLIST%") do set /a ENCOBJCOUNT+=1
+if %ENCOBJCOUNT% equ 0 (
+    echo [error] no encoder object files in %ENCOBJ%
+    exit /b 1
+)
+
+lib /nologo @"%ENCOBJLIST%"
+if errorlevel 1 (
+    echo [error] libjxlenc.lib bundling failed
+    exit /b 1
+)
+echo [ok] %LBDIR%\libjxlenc.lib (%ENCOBJCOUNT% objects)
 
 echo [done] static libjxl built for MSVC x64
 exit /b 0

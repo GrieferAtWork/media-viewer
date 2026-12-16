@@ -859,7 +859,7 @@ jxl::Status JxlEncoder::ProcessOneEnqueuedInput() {
   if (!wrote_bytes) {
     jxl::JxlEncoderQueuedFrame* first_frame = nullptr;
     for (auto& qi : input_queue) {
-      if (qi.frame) {
+      if (qi.frame && !qi.frame->is_preview) {
         first_frame = qi.frame.get();
         break;
       }
@@ -1255,6 +1255,7 @@ jxl::Status JxlEncoder::ProcessOneEnqueuedInput() {
           input_frame->option_values.header.layer_info.blend_info.blendmode !=
           JXL_BLEND_REPLACE;
       frame_info.image_bit_depth = input_frame->option_values.image_bit_depth;
+      frame_info.is_preview = input_frame->is_preview;
       frame_info.duration = duration;
       frame_info.timecode = timecode;
       frame_info.name = input_frame->option_values.frame_name;
@@ -1578,6 +1579,14 @@ JxlEncoderStatus JxlEncoderSetBasicInfo(JxlEncoder* enc,
   }
 
   enc->metadata.m.xyb_encoded = !FROM_JXL_BOOL(info->uses_original_profile);
+  if (info->have_preview) {
+    if (!enc->metadata.m.preview_size.Set(info->preview.xsize,
+                                         info->preview.ysize)) {
+      return JXL_API_ERROR(enc, JXL_ENC_ERR_API_USAGE,
+                           "Invalid preview dimensions");
+    }
+    enc->metadata.m.have_preview = true;
+  }
   if (info->orientation > 0 && info->orientation <= 8) {
     enc->metadata.m.orientation = info->orientation;
   } else {
@@ -2757,6 +2766,41 @@ JxlEncoderStatus JxlEncoderAddImageFrame(
   return JxlEncoderAddImageFrameInternal(frame_settings, xsize, ysize,
                                          /*streaming=*/false,
                                          std::move(frame_data));
+}
+
+JxlEncoderStatus JxlEncoderAddPreviewFrame(
+    const JxlEncoderFrameSettings* frame_settings,
+    const JxlPixelFormat* pixel_format, const void* buffer, size_t size) {
+  JxlEncoder* enc = frame_settings->enc;
+  if (!enc->basic_info_set) {
+    return JXL_API_ERROR(enc, JXL_ENC_ERR_API_USAGE,
+                         "Basic info or color encoding not set yet");
+  }
+  if (!enc->metadata.m.have_preview) {
+    return JXL_API_ERROR(enc, JXL_ENC_ERR_API_USAGE,
+                         "The basic info declares no preview dimensions");
+  }
+  if (enc->wrote_bytes) {
+    return JXL_API_ERROR(enc, JXL_ENC_ERR_API_USAGE,
+                         "The preview frame has to come before the first image "
+                         "frame");
+  }
+  size_t xsize = enc->metadata.m.preview_size.xsize();
+  size_t ysize = enc->metadata.m.preview_size.ysize();
+  jxl::JxlEncoderChunkedFrameAdapter frame_data(
+      xsize, ysize, enc->metadata.m.num_extra_channels);
+  if (!frame_data.SetFromBuffer(0, reinterpret_cast<const uint8_t*>(buffer),
+                                size, *pixel_format)) {
+    return JXL_API_ERROR(enc, JXL_ENC_ERR_API_USAGE,
+                         "provided preview image buffer too small");
+  }
+  JxlEncoderStatus status = JxlEncoderAddImageFrameInternal(
+      frame_settings, xsize, ysize, /*streaming=*/false, std::move(frame_data));
+  if (status != JXL_ENC_SUCCESS) return status;
+
+  auto& queued_input = enc->input_queue.back();
+  if (queued_input.frame) queued_input.frame->is_preview = true;
+  return JxlErrorOrStatus::Success();
 }
 
 JxlEncoderStatus JxlEncoderAddChunkedFrame(

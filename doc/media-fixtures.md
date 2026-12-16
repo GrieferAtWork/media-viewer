@@ -399,15 +399,21 @@ codestream; without it FFmpeg writes the JP2 container.
 
 ## JPEG XL fixtures (`src/app/tests/fixtures_jxl.c`)
 
-`fixture_write_jxl(spec)` encodes a seeded raw picture with FFmpeg's `libjxl`
-encoder at `-distance 0`, the lossless setting, so a fixture reproduces the
-seeded pixels bit for bit. FFmpeg writes a bare codestream, never a container.
+`fixture_write_jxl(spec)` encodes a seeded raw picture with the vendored libjxl
+encoder (`libjxlenc.lib`, built by `src\external\libjxl\build.bat`) in lossless
+mode, so a fixture reproduces the seeded pixels bit for bit. A bare codestream
+is written; `spec->thumb_w/thumb_h/thumb_seed` add an embedded preview frame and
+`spec->frames/frame_delay_ms` make it an animation. `write_container` wraps an
+existing codestream in a JXL container.
 
 | name | shape | used by |
 |---|---|---|
 | `jxl_rgb.jxl` | 40x30 RGB, seed 70 | T26.1, T26.2, T26.3, T26.4, T26.12, T26.13, T26.14 |
 | `jxl_gray.jxl` | 24x18 gray, seed 71 | T26.2, T26.3, T26.5 |
 | `jxl_rgba.jxl` | 20x16 RGBA, seed 72 | T26.3, T26.6 |
+| `jxl_thumb.jxl` | 40x30 RGB (seed 70) with a 10x8 preview (seed 73) | T26.15 |
+| `jxl_anim.jxl` | 20x16 RGB, 3 frames seeded 74, 75, 76, 100 ms each, loops forever | T26.16 |
+| `jxl_anim_thumb.jxl` | that animation plus a 5x4 preview (seed 75) | T26.17, T26.18 |
 | `jxl_container.jxl` | `jxl_rgb.jxl`'s codestream in a container: signature box, `ftyp` box, `jxlc` box | T26.3, T26.7 |
 | `jxl_head_only.jxl` | the first 2 bytes of `jxl_rgb.jxl`, the codestream marker only | T26.8 |
 | `jxl_cut.jxl` | the first 40 bytes of `jxl_rgb.jxl` | T26.8 |

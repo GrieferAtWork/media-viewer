@@ -59,6 +59,7 @@
     <LercLib>$(ProjectRoot)src\external\liblerc\lib\liblerc.lib</LercLib>
     <OpenJpegLib>$(ProjectRoot)src\external\libopenjpeg\lib\libopenjp2.lib</OpenJpegLib>
     <JxlLib>$(ProjectRoot)src\external\libjxl\lib\libjxl.lib</JxlLib>
+    <JxlEncLib>$(ProjectRoot)src\external\libjxl\lib\libjxlenc.lib</JxlEncLib>
     <SystemLibs>user32.lib;gdi32.lib;kernel32.lib;shell32.lib;ole32.lib;comdlg32.lib;comctl32.lib;imm32.lib;oleaut32.lib;advapi32.lib;uuid.lib</SystemLibs>
   </PropertyGroup>
 
@@ -110,6 +111,14 @@
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <AdditionalDependencies>$(SystemLibs);$(PngLibs);$(JpegLib);$(WebpLib);$(ScintillaLib);$(SqliteLib);$(LibrawLib);$(TiffLib);$(JbigLib);$(LzmaLib);$(ZstdLib);$(LercLib);$(OpenJpegLib);$(JxlLib)</AdditionalDependencies>
       <AdditionalOptions>$(LinkFlags) %(AdditionalOptions)</AdditionalOptions>
+    </Link>
+  </ItemDefinitionGroup>
+
+  <!-- The self-test fixtures encode JPEG XL pictures with the vendored libjxl
+     encoder, so libjxlenc.lib is linked only where the tests are compiled. -->
+  <ItemDefinitionGroup Condition="'$(Configuration)'!='Dist'">
+    <Link>
+      <AdditionalDependencies>$(JxlEncLib);%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
 

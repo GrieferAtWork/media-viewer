@@ -123,9 +123,10 @@ struct ColorEncoding : public Fields {
   ColorEncoding();
   JXL_FIELDS_NAME(ColorEncoding)
 
-  // Returns ready-to-use color encodings (initialized on-demand).
-  static const ColorEncoding& SRGB(bool is_gray = false);
-  static const ColorEncoding& LinearSRGB(bool is_gray = false);
+  // sRGB / linear sRGB encodings, built on each call. Upstream caches them in a
+  // function-local static, whose ICC buffers outlive the process.
+  static ColorEncoding SRGB(bool is_gray = false);
+  static ColorEncoding LinearSRGB(bool is_gray = false);
 
   // Returns true if an ICC profile was successfully created from fields.
   // Must be called after modifying fields. Defined in color_management.cc.

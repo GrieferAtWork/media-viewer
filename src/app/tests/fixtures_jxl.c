@@ -1,49 +1,61 @@
 #include "../definc.h"
 
 #include "fixtures.h"
-#include "fixtures_video.h"
 #include "fixtures_jxl.h"
 
 #include <stdio.h>
 #include <string.h>
 
 #include "../util.h"
+#include "../../external/libjxl/include/jxl/encode.h"
 
 /* --------------------------------------------------------------------------
    fixtures_jxl.c - JPEG XL fixtures for the libjxl decoder.
 
-   ffmpeg.exe's libjxl encoder writes them with -distance 0, so the codestream
-   reproduces the seeded pixels bit for bit. The encoder emits the bare
-   codestream; the container is built by hand around it. doc/media-fixtures.md.
+   They are encoded by the vendored libjxl encoder (libjxlenc.lib) in lossless
+   mode, so the decoded pixels are exactly the seeded ones. Frame i of an
+   animation is seeded with seed + i; the preview is seeded with thumb_seed.
+   doc/media-fixtures.md.
    -------------------------------------------------------------------------- */
 
-static const char* pix_fmt_of(int channels)
+/* The seeded RGB(A) (or gray) bytes of a `channels`-component picture. */
+static void fill_pixels(unsigned int seed, int w, int h, int channels,
+                        unsigned char* px)
 {
-    switch (channels) {
-        case 1: return "gray";
-        case 4: return "rgba";
-        default: return "rgb24";
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            unsigned char* p = px + ((size_t)y * (size_t)w + (size_t)x) *
+                               (size_t)channels;
+            if (channels == 1) {
+                p[0] = (unsigned char)fixture_gray_at(seed, x, y);
+                continue;
+            }
+            int r, g, b, a;
+            fixture_expected_pixel(seed, x, y, &r, &g, &b, &a);
+            p[0] = (unsigned char)r; p[1] = (unsigned char)g; p[2] = (unsigned char)b;
+            if (channels == 4)
+                p[3] = (unsigned char)fixture_alpha_at(seed, x, y);
+        }
     }
 }
 
-/* The seeded RGB(A) (or gray) bytes of the picture `spec` describes. */
-static void fill_pixels(const JxlSpec* spec, unsigned char* px)
+static bool add_frame(JxlEncoderFrameSettings* fs, const unsigned char* px,
+                      int w, int h, int channels, bool preview)
 {
-    for (int y = 0; y < spec->h; ++y) {
-        for (int x = 0; x < spec->w; ++x) {
-            int r, g, b, a;
-            fixture_expected_pixel(spec->seed, x, y, &r, &g, &b, &a);
-            unsigned char* p = px + ((size_t)y * (size_t)spec->w + (size_t)x) *
-                               (size_t)spec->channels;
-            if (spec->channels == 1) {
-                p[0] = (unsigned char)fixture_gray_at(spec->seed, x, y);
-                continue;
-            }
-            p[0] = (unsigned char)r; p[1] = (unsigned char)g; p[2] = (unsigned char)b;
-            if (spec->channels == 4)
-                p[3] = (unsigned char)fixture_alpha_at(spec->seed, x, y);
-        }
+    JxlPixelFormat fmt;
+    fmt.num_channels = (size_t)channels;
+    fmt.data_type    = JXL_TYPE_UINT8;
+    fmt.endianness   = JXL_NATIVE_ENDIAN;
+    fmt.align        = 0;
+
+    size_t size = (size_t)w * (size_t)h * (size_t)channels;
+    JxlEncoderStatus st = preview ? JxlEncoderAddPreviewFrame(fs, &fmt, px, size)
+                                  : JxlEncoderAddImageFrame(fs, &fmt, px, size);
+    if (st != JXL_ENC_SUCCESS) {
+        util_set_error("the JPEG XL encoder rejected a %dx%d frame", w, h);
+        return false;
     }
+    return true;
 }
 
 bool fixture_write_jxl(const JxlSpec* spec)
@@ -51,41 +63,114 @@ bool fixture_write_jxl(const JxlSpec* spec)
     app_assert(spec != NULL);
     if (spec->w <= 0 || spec->h <= 0 || spec->channels < 1) return false;
 
-    char* raw_name  = heap_format("jxl-raw-%dx%d-%u.raw", spec->w, spec->h, spec->seed);
-    char* raw_path  = raw_name ? fixture_path(raw_name) : NULL;
-    char* out_path  = fixture_path(spec->name);
-    if (!raw_path || !out_path) { free(raw_name); free(raw_path); free(out_path); return false; }
-
-    unsigned char* px = (unsigned char*)heap_alloc((size_t)spec->w * (size_t)spec->h *
-                                                   (size_t)spec->channels);
-    if (!px) { free(raw_path); free(out_path); free(raw_name); return false; }
-    fill_pixels(spec, px);
-
-    bool ok = fixture_write_raw(raw_name, px,
-                                (size_t)spec->w * (size_t)spec->h * (size_t)spec->channels);
-    free(px);
-
-    if (ok) {
-        char* args;
-        if (spec->effort > 0) {
-            args = heap_format("-f rawvideo -pix_fmt %s -s %dx%d -i \"%s\" "
-                               "-frames:v 1 -c:v libjxl -distance 0 -effort %d \"%s\"",
-                               pix_fmt_of(spec->channels), spec->w, spec->h, raw_path,
-                               spec->effort, out_path);
-        } else {
-            args = heap_format("-f rawvideo -pix_fmt %s -s %dx%d -i \"%s\" "
-                               "-frames:v 1 -c:v libjxl -distance 0 \"%s\"",
-                               pix_fmt_of(spec->channels), spec->w, spec->h, raw_path,
-                               out_path);
-        }
-        ok = args && fixture_run_ffmpeg(args);
-        free(args);
+    JxlEncoder* enc = JxlEncoderCreate(NULL);
+    if (!enc) {
+        util_set_error("out of memory for the JPEG XL encoder");
+        return false;
     }
 
-    free(raw_path);
-    free(out_path);
-    free(raw_name);
-    return ok;
+    JxlBasicInfo info;
+    JxlEncoderInitBasicInfo(&info);
+    info.xsize    = (unsigned int)spec->w;
+    info.ysize    = (unsigned int)spec->h;
+    info.bits_per_sample = 8;
+    info.exponent_bits_per_sample = 0;
+    info.uses_original_profile = JXL_TRUE;
+    info.num_color_channels = (spec->channels == 1) ? 1 : 3;
+    if (spec->channels == 4) {
+        info.num_extra_channels   = 1;
+        info.alpha_bits           = 8;
+        info.alpha_exponent_bits  = 0;
+    }
+    if (spec->thumb_w > 0 && spec->thumb_h > 0) {
+        info.have_preview  = JXL_TRUE;
+        info.preview.xsize = (unsigned int)spec->thumb_w;
+        info.preview.ysize = (unsigned int)spec->thumb_h;
+    }
+    if (spec->frames > 1) {
+        info.have_animation = JXL_TRUE;
+        info.animation.tps_numerator   = 1000;   /* a tick is a millisecond */
+        info.animation.tps_denominator = 1;
+        info.animation.num_loops       = 0;      /* play forever */
+        info.animation.have_timecodes  = JXL_FALSE;
+    }
+
+    bool ok = JxlEncoderSetBasicInfo(enc, &info) == JXL_ENC_SUCCESS;
+    if (ok) {
+        JxlColorEncoding color;
+        JxlColorEncodingSetToSRGB(&color, (spec->channels == 1) ? JXL_TRUE : JXL_FALSE);
+        ok = JxlEncoderSetColorEncoding(enc, &color) == JXL_ENC_SUCCESS;
+    }
+
+    JxlEncoderFrameSettings* fs = ok ? JxlEncoderFrameSettingsCreate(enc, NULL) : NULL;
+    if (!fs) {
+        util_set_error("out of memory for the JPEG XL frame settings");
+        ok = false;
+    } else {
+        JxlEncoderSetFrameLossless(fs, JXL_TRUE);
+        if (spec->frames > 1) {
+            JxlFrameHeader header;
+            memset(&header, 0, sizeof header);
+            header.duration = (unsigned int)(spec->frame_delay_ms > 0 ?
+                                            spec->frame_delay_ms : 100);
+            ok = JxlEncoderSetFrameHeader(fs, &header) == JXL_ENC_SUCCESS;
+        }
+    }
+
+    unsigned char* px = NULL;
+    if (ok) {
+        size_t image_bytes  = (size_t)spec->w * (size_t)spec->h * (size_t)spec->channels;
+        size_t thumb_bytes  = (size_t)spec->thumb_w * (size_t)spec->thumb_h *
+                              (size_t)spec->channels;
+        px = (unsigned char*)heap_alloc(image_bytes > thumb_bytes ? image_bytes
+                                                                   : thumb_bytes);
+        if (!px) {
+            util_set_error("out of memory for the JPEG XL fixture pixels");
+            ok = false;
+        }
+    }
+
+    if (ok && spec->thumb_w > 0 && spec->thumb_h > 0) {
+        fill_pixels(spec->thumb_seed, spec->thumb_w, spec->thumb_h,
+                    spec->channels, px);
+        ok = add_frame(fs, px, spec->thumb_w, spec->thumb_h, spec->channels, true);
+    }
+
+    int frames = spec->frames > 1 ? spec->frames : 1;
+    for (int i = 0; ok && i < frames; ++i) {
+        fill_pixels(spec->seed + (unsigned int)i, spec->w, spec->h,
+                    spec->channels, px);
+        ok = add_frame(fs, px, spec->w, spec->h, spec->channels, false);
+    }
+    free(px);
+
+    Buf out; buf_init(&out);
+    if (ok) {
+        JxlEncoderCloseInput(enc);
+        unsigned char block[8192];
+        JxlEncoderStatus st = JXL_ENC_NEED_MORE_OUTPUT;
+        while (st == JXL_ENC_NEED_MORE_OUTPUT) {
+            uint8_t* next  = block;
+            size_t   avail = sizeof block;
+            st = JxlEncoderProcessOutput(enc, &next, &avail);
+            buf_append(&out, block, sizeof block - avail);
+            if (st == JXL_ENC_ERROR) {
+                util_set_error("the JPEG XL encoder could not finish %s", spec->name);
+                ok = false;
+            }
+        }
+    }
+    JxlEncoderDestroy(enc);
+
+    size_t n = out.len;
+    char* bytes = buf_take(&out);
+    if (!bytes) {
+        util_set_error("out of memory for %s", spec->name);
+        return false;
+    }
+    bool written = fixture_write_raw(spec->name, bytes, n);
+    free(bytes);
+    return written;
 }
 
 /* The first `keep` bytes of a prepared fixture, written under `name`; keep 0
@@ -184,9 +269,12 @@ static bool write_container(const char* name, const char* source)
 void fixtures_prepare_jxl(void)
 {
     static const JxlSpec specs[] = {
-        { "jxl_rgb.jxl",   40, 30, 70, 3, 0 },
-        { "jxl_gray.jxl",  24, 18, 71, 1, 0 },
-        { "jxl_rgba.jxl",  20, 16, 72, 4, 0 },
+        { "jxl_rgb.jxl",       40, 30, 70, 3, 0,  0,  0,  1, 0 },
+        { "jxl_gray.jxl",      24, 18, 71, 1, 0,  0,  0,  1, 0 },
+        { "jxl_rgba.jxl",      20, 16, 72, 4, 0,  0,  0,  1, 0 },
+        { "jxl_thumb.jxl",     40, 30, 70, 3, 10, 8,  73, 1, 0 },
+        { "jxl_anim.jxl",      20, 16, 74, 3, 0,  0,  0,  3,  100 },
+        { "jxl_anim_thumb.jxl",20, 16, 74, 3, 5,  4,  75, 3,  100 },
     };
 
     for (size_t i = 0; i < countof(specs); ++i) {

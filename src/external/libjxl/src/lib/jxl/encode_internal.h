@@ -389,6 +389,9 @@ struct JxlEncoderQueuedFrame {
   JxlEncoderFrameSettingsValues option_values;
   JxlEncoderChunkedFrameAdapter frame_data;
   std::vector<uint8_t> ec_initialized;
+  // The frame is the preview (thumbnail) of the codestream, written before the
+  // first image frame and sized by metadata.m.preview_size.
+  bool is_preview = false;
 };
 
 struct JxlEncoderQueuedBox {
