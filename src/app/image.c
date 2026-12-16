@@ -143,7 +143,10 @@ bool image_set(Image* im, int w, int h, unsigned char* bgra, alpha_state alpha)
 bool image_alloc(Image* im, int w, int h, alpha_state alpha)
 {
     app_assert(im != NULL);
-    if (w <= 0 || h <= 0) return false;
+    if (w <= 0 || h <= 0) {
+        util_set_error("cannot allocate an image of %dx%d", w, h);
+        return false;
+    }
 
     unsigned char* px = (unsigned char*)heap_alloc_zero((size_t)w * (size_t)h * 4);
     if (!px) {
@@ -168,6 +171,7 @@ bool image_copy(Image* dst, const Image* src)
     app_assert(dst != NULL);
     if (!image_is_valid(src)) {
         image_clear(dst);
+        util_set_error("the source image is empty");
         return false;
     }
     if (!image_reuse(dst, src->w, src->h, src->_alpha)) return false;

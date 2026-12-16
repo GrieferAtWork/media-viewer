@@ -103,10 +103,8 @@ static int webp_fetch(WebpCtx* c, Image* into)
 
     if (!WebPAnimDecoderGetNext(c->anim, &canvas, &timestamp)) return 0;
 
-    if (!image_reuse(into, c->w, c->h, c->opaque ? ALPHA_NO : ALPHA_UNKNOWN)) {
-        util_set_error("out of memory for a WebP frame");
+    if (!image_reuse(into, c->w, c->h, c->opaque ? ALPHA_NO : ALPHA_UNKNOWN))
         return -1;
-    }
     memcpy(into->bgra, canvas, (size_t)c->w * (size_t)c->h * 4);
 
     c->delay_ms  = timestamp - c->timestamp;

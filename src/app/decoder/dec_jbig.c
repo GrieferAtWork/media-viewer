@@ -132,10 +132,7 @@ static LoadStatus jbig_raster(JbigCtx* c, Image* out)
         }
     }
 
-    if (!image_set(out, w, h, raster, ALPHA_NO)) {
-        util_set_error("out of memory for the JBIG image %dx%d", w, h);
-        return LOAD_ERROR;
-    }
+    if (!image_set(out, w, h, raster, ALPHA_NO)) return LOAD_ERROR;
     return LOAD_OK;
 }
 

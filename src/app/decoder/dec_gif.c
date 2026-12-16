@@ -351,10 +351,7 @@ static bool gif_read_header(GifCtx* c, LoaderInfo* info)
     }
 
     /* A zeroed canvas has alpha 0 in every pixel. */
-    if (!image_alloc(&c->canvas, c->w, c->h, ALPHA_YES)) {
-        util_set_error("out of memory for the %dx%d canvas", c->w, c->h);
-        return false;
-    }
+    if (!image_alloc(&c->canvas, c->w, c->h, ALPHA_YES)) return false;
 
     info->width  = c->w;
     info->height = c->h;

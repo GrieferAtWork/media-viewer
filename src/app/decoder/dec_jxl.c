@@ -297,11 +297,8 @@ static JxlStep jxl_step(JxlCtx* c, Image* into)
             c->out      = NULL;
             c->out_size = 0;
 
-            if (!image_set(into, c->preview_w, c->preview_h, bgra, ALPHA_UNKNOWN)) {
-                util_set_error("out of memory for the JPEG XL preview %dx%d",
-                               c->preview_w, c->preview_h);
+            if (!image_set(into, c->preview_w, c->preview_h, bgra, ALPHA_UNKNOWN))
                 return JXL_STEP_ERROR;
-            }
             return JXL_STEP_PREVIEW;
         }
 
@@ -346,10 +343,8 @@ static JxlStep jxl_step(JxlCtx* c, Image* into)
             c->out_size = 0;
 
             if (!image_set(into, c->w, c->h, bgra,
-                           c->opaque ? ALPHA_NO : ALPHA_UNKNOWN)) {
-                util_set_error("out of memory for a JPEG XL frame %dx%d", c->w, c->h);
+                           c->opaque ? ALPHA_NO : ALPHA_UNKNOWN))
                 return JXL_STEP_ERROR;
-            }
             ++c->cursor;
             return JXL_STEP_FRAME;
         }

@@ -344,10 +344,8 @@ static int png_paint(PngCtx* c, int index)
                   fh == (png_uint_32)c->h && blend == PNG_BLEND_OP_SOURCE);
 
     if (!image_reuse(picture, c->w, c->h,
-                     whole && c->opaque_rows ? ALPHA_NO : ALPHA_UNKNOWN)) {
-        util_set_error("out of memory for the canvas");
+                     whole && c->opaque_rows ? ALPHA_NO : ALPHA_UNKNOWN))
         return 0;
-    }
     if (!c->rows) {
         c->rows = (png_bytep*)heap_alloc((size_t)c->h * sizeof(png_bytep));
         if (!c->rows) {
@@ -364,10 +362,8 @@ static int png_paint(PngCtx* c, int index)
 
     if (!whole) {
         if (!image_reuse(&c->scratch, (int)fw, (int)fh,
-                         c->opaque_rows ? ALPHA_NO : ALPHA_UNKNOWN)) {
-            util_set_error("out of memory for frame %d", index - c->first_visible);
+                         c->opaque_rows ? ALPHA_NO : ALPHA_UNKNOWN))
             return 0;
-        }
         frame = &c->scratch;
     }
 
@@ -517,10 +513,7 @@ LoadStatus dec_png_first(LoaderCtx* ctx_, Image* out, bool last_call, FrameInfo*
     if (!png_composite_frames(c, c->first_visible))
         return c->cancelled ? LOAD_CANCELLED : LOAD_ERROR;
 
-    if (c->frames > 1 && !image_copy(&c->frame0, &c->canvas)) {
-        util_set_error("out of memory for the first frame");
-        return LOAD_ERROR;
-    }
+    if (c->frames > 1 && !image_copy(&c->frame0, &c->canvas)) return LOAD_ERROR;
 
     if (!loader_hand_over_frame(out, &c->frame0, last_call, c->streaming)) {
         util_set_error("out of memory for the first frame");

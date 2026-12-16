@@ -234,9 +234,13 @@ LoadStatus dec_raw_load(LoaderCtx* ctx_, ThumbnailSinkFn sink, void* sink_cookie
         unsigned char* bgra = rgb_to_bgra(thumb->data, (size_t)w * (size_t)h);
         Image im;
         image_init(&im, c->app);
-        if (!bgra || !image_set(&im, w, h, bgra, ALPHA_NO)) {
+        if (!bgra) {
             libraw_dcraw_clear_mem(thumb);
             util_set_error("out of memory for the raw preview");
+            return LOAD_ERROR;
+        }
+        if (!image_set(&im, w, h, bgra, ALPHA_NO)) {
+            libraw_dcraw_clear_mem(thumb);
             return LOAD_ERROR;
         }
         sink(sink_cookie, &im);
@@ -294,10 +298,7 @@ LoadStatus dec_raw_first(LoaderCtx* ctx_, Image* out, bool last_call, FrameInfo*
         return LOAD_ERROR;
     }
 
-    if (!image_set(&c->frame0, w, h, bgra, ALPHA_NO)) {
-        util_set_error("out of memory for the raw image");
-        return LOAD_ERROR;
-    }
+    if (!image_set(&c->frame0, w, h, bgra, ALPHA_NO)) return LOAD_ERROR;
 
     if (!loader_hand_over_frame(out, &c->frame0, last_call, c->streaming)) {
         util_set_error("out of memory for the first frame");

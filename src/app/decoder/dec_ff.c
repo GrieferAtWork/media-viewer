@@ -104,10 +104,7 @@ static LoadStatus ff_decode(FfCtx* c, CancelCheckFn cancel, void* cancel_cookie)
 
     free(row);
 
-    if (!image_set(&c->frame0, c->w, c->h, raster, state)) {
-        util_set_error("out of memory for the farbfeld image %dx%d", c->w, c->h);
-        return LOAD_ERROR;
-    }
+    if (!image_set(&c->frame0, c->w, c->h, raster, state)) return LOAD_ERROR;
     return LOAD_OK;
 }
 

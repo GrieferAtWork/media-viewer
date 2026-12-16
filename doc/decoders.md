@@ -41,8 +41,10 @@ so a decoder that knows the answer passes it on; `image_set_alpha()` records it 
 pixels written elsewhere. `pixels_to_bgra()` swaps R and B in place.
 `image_alloc()` gives an empty image a zeroed buffer; `image_reuse()` refills an
 owned image, keeping the buffer when the dimensions are unchanged; `image_copy()`
-duplicates pixels into the caller's buffer, releasing what it held; `image_take()`
-moves pixels from one image to another and leaves the source empty.
+duplicates pixels into the caller's buffer, releasing what it held (an empty source
+empties the destination); `image_take()` moves pixels from one image to another and
+leaves the source empty. Every false return from `set`, `alloc`, `reuse` or `copy`
+already names the reason in the thread's last-error slot: callers do not set one.
 `test_image_px()` reads one pixel, `image_is_valid()` means a non-empty buffer,
 `image_byte_count()` is `w*h*4`.
 

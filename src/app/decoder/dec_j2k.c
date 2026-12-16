@@ -246,10 +246,7 @@ static LoadStatus j2k_decode(J2kCtx* c, opj_codec_t* codec, opj_stream_t* stream
         }
     }
 
-    if (!image_set(&c->frame0, w, h, raster, state)) {
-        util_set_error("out of memory for the JPEG 2000 image %dx%d", w, h);
-        return LOAD_ERROR;
-    }
+    if (!image_set(&c->frame0, w, h, raster, state)) return LOAD_ERROR;
     return LOAD_OK;
 }
 

@@ -53,7 +53,9 @@ void   image_set_alpha(Image* im, alpha_state alpha);
 /* Adopt a decoder's buffer. Takes ownership of bgra; on failure bgra is freed
    and the image stays empty. There is no channel argument: a decoder that
    cannot deliver 4 bytes per pixel has to expand it before calling this. `alpha`
-   is the decoder's own answer; pass ALPHA_UNKNOWN when it is not known. */
+   is the decoder's own answer; pass ALPHA_UNKNOWN when it is not known.
+   `set`, `alloc`, `reuse` and `copy` record the reason for a false return in
+   util_last_error(); callers do not add one. */
 bool   image_set(Image* im, int w, int h, unsigned char* bgra, alpha_state alpha);
 
 /* Give an empty image a zeroed BGRA buffer of w x h. An image that already has
@@ -66,7 +68,8 @@ bool   image_alloc(Image* im, int w, int h, alpha_state alpha);
    caller, so `alpha` describes what it is about to contain. */
 bool   image_reuse(Image* im, int w, int h, alpha_state alpha);
 
-/* dst takes a copy of src's pixels (the old buffer is released). */
+/* dst takes a copy of src's pixels (the old buffer is released). An empty src
+   empties dst. */
 bool   image_copy(Image* dst, const Image* src);
 
 /* dst ends up holding src's pixels; src is left empty. */

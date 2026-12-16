@@ -400,10 +400,7 @@ static LoadStatus pcx_page_decode(PcxCtx* c, int index, Image* out,
     free(row);
 
     alpha_state state = (p->planes == 4) ? (any_alpha ? ALPHA_YES : ALPHA_NO) : ALPHA_NO;
-    if (!image_set(out, p->w, p->h, px, state)) {
-        util_set_error("out of memory for the PCX page");
-        return LOAD_ERROR;
-    }
+    if (!image_set(out, p->w, p->h, px, state)) return LOAD_ERROR;
     return LOAD_OK;
 }
 

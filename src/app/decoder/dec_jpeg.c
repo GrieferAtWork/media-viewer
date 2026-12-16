@@ -478,11 +478,12 @@ static int jpeg_preview_from_exif(JpegCtx* c, Image* out,
 
 static void jpeg_report_failure(const JpegCtx* c)
 {
-    util_set_error("libjpeg could not decode the image: %s",
-                   c->message ? c->message : "unknown error");
+    /* A failed callee already recorded its own error. */
+    if (!c->message) return;
+    util_set_error("libjpeg could not decode the image: %s", c->message);
 }
 
-/* -1: cancelled. 0: failed (reason in c->message). 1: frame 0 is available. */
+/* -1: cancelled. 0: failed (reason in c->message, or already recorded). 1: frame 0 is available. */
 static int jpeg_frame0(JpegCtx* c, CancelCheckFn cancel, void* cancel_cookie)
 {
     if (image_is_valid(&c->frame0)) return 1;
@@ -523,7 +524,6 @@ static int jpeg_frame0(JpegCtx* c, CancelCheckFn cancel, void* cancel_cookie)
     }
 
     if (!image_reuse(&c->frame0, out_w, out_h, ALPHA_NO)) {
-        error_set(&c->message, "out of memory for a %dx%d JPEG", out_w, out_h);
         jpeg_end_stream(c);
         return 0;
     }

@@ -347,10 +347,7 @@ static LoadStatus lerc_raster(const unsigned char* blob, size_t blob_size,
     free(raw);
     free(valid);
 
-    if (!image_set(out, cols, rows, raster, alpha)) {
-        util_set_error("out of memory for the Lerc image %dx%d", cols, rows);
-        return LOAD_ERROR;
-    }
+    if (!image_set(out, cols, rows, raster, alpha)) return LOAD_ERROR;
     return LOAD_OK;
 }
 

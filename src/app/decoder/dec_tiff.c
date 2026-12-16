@@ -244,10 +244,7 @@ static LoadStatus tiff_page_decode(TiffCtx* c, int page, Image* out)
         }
     }
 
-    if (!image_set(out, w, h, (unsigned char*)raster, opaque)) {
-        util_set_error("out of memory for the TIFF page %dx%d", w, h);
-        return LOAD_ERROR;
-    }
+    if (!image_set(out, w, h, (unsigned char*)raster, opaque)) return LOAD_ERROR;
     return LOAD_OK;
 }
 
