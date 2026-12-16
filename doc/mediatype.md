@@ -10,7 +10,7 @@ rule pre-reads it to 128 bytes, the size of a PCX header.
 
 | Kind | Formats |
 |---|---|
-| `KIND_IMAGE` | bmp, jpg/jpeg/jpe/jif/jfif/jfi, png/apng, webp, gif, svg, psd, tga, ppm, pgm, ico, cur, ani, raw, pcx/pcc/dcx, tif/tiff, jbg/jbig, lerc1/lerc2, jp2/j2c/j2k/jpf/jpm/jpg2/jpc/jpx/jpt, jxl, ff |
+| `KIND_IMAGE` | bmp, jpg/jpeg/jpe/jif/jfif/jfi, png/apng, webp, gif, svg, psd, tga, ppm, pgm, ico, cur, ani, raw, pcx/pcc/dcx, tif/tiff, jbg/jbig, lerc1/lerc2, jp2/j2c/j2k/jpf/jpm/jpg2/jpc/jpx/jpt, jxl, ff, jxr/hdp/wdp |
 | `KIND_TEXT`  | txt, md |
 | `KIND_VIDEO` | mp4/mov/m4v/3gp/3g2, mkv/webm/mk3d, avi, flv, asf/wmv, mpeg, mpegts, ogv |
 | `KIND_UNKNOWN` | anything else |
@@ -68,6 +68,7 @@ exempt — an SVG file is text.
 | `P1`/`P4` | — | PBM: unsupported, decisive header |
 | structural 18-byte TGA header | tga | as `stbi__tga_info` accepts: colour-map flag 0/1; paletted ⇒ type 1/9, palette bits 8/15/16/24/32, non-empty palette, bpp 8/16; unpaletted ⇒ type 2/3/10/11, bpp 8/15/16/24/32; non-zero w/h |
 | LibRaw's `identify()` picks a decoder for the head | raw | camera raw: before the check the head is pre-read to 2048 bytes through the probe's handle. The head is handed to `is_raw_image_header()` (`src/external/libraw/src/src/utils/raw_header_probe.cpp`), which runs it through a buffer datastream; a set decoder means the head is a raw format LibRaw knows. The extension table maps every extension a known raw format uses (`.3fr`, `.arw`, `.dng`, `.nef`, `.raw`, ...) to `raw`; without a matching header the extension alone identifies it (`from_header` false) |
+| `II` + `BC` at offset 2 | jxr | the HD Photo container marker; 4 bytes minimum; libjxr rejects a big-endian head |
 | `II`/`MM` + version 42 (classic) or 43 (BigTIFF), version read in the file's own byte order | tiff | 8 bytes minimum; raw formats are TIFF containers too, so LibRaw's verdict wins only when the extension does not already say `tif`/`tiff` or `txt` |
 | BIH: `DL <= D`, non-zero planes, reserved 0, non-zero xd/yd/L0, `MX <= 127`, legal SDE order, options below 0x80 | jbig | a JBIG picture header; the head is pre-read to 20 bytes to check it |
 | `Lerc2 ` at offset 0 | lerc | a Lerc 2.x blob key |
@@ -165,4 +166,7 @@ marker, the JPEG 2000 extensions and a header beating the extension; `T26.1`/
 `FF 0A` codestream marker, the `.jxl` extension and a header beating the
 extension; `T27.1`/`T27.2`/`T27.11` (`src/app/tests/test_phase27.c`) the
 `farbfeld` magic, the `.ff` extension and a farbfeld header beating a text
-extension. See `doc/selftest.md`.
+extension; `T28.1`/`T28.2`/`T28.11`/`T28.12`
+(`src/app/tests/test_phase28.c`) the `II` + `BC` container marker, the
+`.jxr`/`.hdp`/`.wdp` extensions and a JPEG XR header beating a text extension.
+See `doc/selftest.md`.

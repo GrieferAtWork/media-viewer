@@ -17,6 +17,7 @@
 #include "fixtures_j2k.h"
 #include "fixtures_jxl.h"
 #include "fixtures_ff.h"
+#include "fixtures_jxr.h"
 #include "test_core.h"
 
 #include <stdio.h>
@@ -1071,4 +1072,8 @@ void fixtures_prepare(void)
     /* Farbfeld fixtures for the farbfeld reader (fixtures_ff.c): the pixel
        samples are written by hand. */
     fixtures_prepare_ff();
+
+    /* JPEG XR fixtures for the libjxr reader (fixtures_jxr.c): they are encoded
+       by the vendored libjxr encoder with all subbands kept. */
+    fixtures_prepare_jxr();
 }

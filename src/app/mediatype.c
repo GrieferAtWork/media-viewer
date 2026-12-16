@@ -79,6 +79,7 @@ static int min_header_bytes(MediaFormat fmt)
         case FMT_LERC: return 10;
         case FMT_JP2:  return 12;
         case FMT_FF:   return 16;
+        case FMT_JXR:  return 4;
         case FMT_TXT:  return 1;
         default:      return 0;
     }
@@ -451,6 +452,11 @@ static HeaderProbe mediatype_probe_header(MediaProbe* p, FILE* stream)
             ext_format != FMT_TIFF && ext_format != FMT_TXT)
             return probe_result(FMT_RAW, "header identified by LibRaw as camera raw");
 
+        /* JPEG XR: the HD Photo container starts with its little-endian byte
+           order mark 'II' and the compression marker BC. */
+        if (head_len >= 3 && head[0] == 'I' && head[1] == 'I' && head[2] == 0xBC)
+            return probe_result(FMT_JXR, "JPEG XR header 'II' with marker BC at offset 2");
+
         /* TIFF: the byte-order mark 'II'/'MM' followed by the version - 42 for
            classic TIFF, 43 for BigTIFF - in the file's own byte order. */
         if (head_len >= 4 && head[0] == head[1] && (head[0] == 'I' || head[0] == 'M')) {
@@ -511,7 +517,7 @@ static const char* g_format_names[] = {
     "unknown", "bmp", "jpg", "png", "gif", "svg", "psd", "tga", "ppm", "pgm",
     "ico", "cur", "ani", "txt", "mp4", "mkv", "avi", "flv", "asf", "mpeg",
     "mpegts", "ogg", "webp", "raw", "pcx", "tiff", "jbig", "lerc", "jp2", "jxl",
-    "farbfeld"
+    "farbfeld", "jxr"
 };
 
 static const MediaKind g_format_kinds[] = {
@@ -520,7 +526,7 @@ static const MediaKind g_format_kinds[] = {
     KIND_IMAGE, KIND_TEXT, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO,
     KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_IMAGE, KIND_IMAGE,
     KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE,
-    KIND_IMAGE
+    KIND_IMAGE, KIND_IMAGE
 };
 
 /* Supported extensions. The header beats the extension. Every container here is
@@ -541,6 +547,7 @@ static const struct { const char* ext; MediaFormat fmt; } g_ext_table[] = {
     {"jpt",  FMT_JP2},
     {"jxl",  FMT_JXL},
     {"ff",   FMT_FF},
+    {"jxr",  FMT_JXR}, {"hdp", FMT_JXR}, {"wdp", FMT_JXR},
     {"txt",  FMT_TXT}, {"md",   FMT_TXT},
     {"mp4",  FMT_MP4}, {"mov",  FMT_MP4}, {"m4v",  FMT_MP4}, {"3gp",  FMT_MP4},
     {"3g2",  FMT_MP4},

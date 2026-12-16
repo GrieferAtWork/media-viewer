@@ -441,6 +441,36 @@ sample is the 8-bit channel value times 257; `spec->alpha` puts
 | `ff_as_txt.txt` | the bytes of `ff_rgb.ff` under a `.txt` name | T27.11 |
 
 
+## JPEG XR fixtures (`src/app/tests/fixtures_jxr.c`)
+
+Encoded with the vendored libjxr encoder (`PKImageEncode_Create_WMP`), all
+subbands kept and no flex bits trimmed, so the decoded samples are the seeded
+ones. The samples come from `fixture_expected_pixel(seed, x, y, ...)`; a 16-bit
+fixture stores `value * 257`, so the 8-bit raster reads back the same value.
+`fixture_jxr_sample(spec, x, y, channel)` is the sample in the file and
+`fixture_jxr_pixel(spec, x, y, ...)` the byte the decoder reads back from it.
+Subsampled and CMYK pictures are a single flat colour; a decoded pixel of those
+may differ from the encoded one by up to `fixture_jxr_tolerance(spec)`.
+
+| name | shape | used by |
+|---|---|---|
+| `jxr_rgb.jxr` | 40x30 RGB, seed 90 | T28.2, T28.3, T28.4, T28.13, T28.14 |
+| `jxr_alpha.jxr` | 20x16 RGBA with planar alpha, seed 91 | T28.2, T28.3, T28.5, T28.15 |
+| `jxr_gray.jxr` | 24x18 gray, seed 92 | T28.2, T28.3, T28.6 |
+| `jxr_16bit.jxr` | 8x8 RGB with 16-bit samples, seed 93 | T28.2, T28.3, T28.7 |
+| `jxr_gray16.jxr` | 12x10 gray with 16-bit samples, seed 94 | T28.3, T28.16 |
+| `jxr_rgba16.jxr` | 10x8 RGBA with 16-bit samples and planar alpha, seed 95 | T28.3, T28.17 |
+| `jxr_yuv422.jxr` | 32x24 one colour encoded as YUV 4:2:2, seed 96 | T28.3, T28.18 |
+| `jxr_yuv420.jxr` | 32x24 one colour encoded as YUV 4:2:0, seed 97 | T28.3, T28.18 |
+| `jxr_cmyk.jxr` | 16x12 one colour encoded as CMYK, seed 98 | T28.3, T28.19 |
+| `jxr_head_only.jxr` | the first 20 bytes of `jxr_rgb.jxr` | T28.8 |
+| `jxr_cut.jxr` | `jxr_rgb.jxr` cut to 40 bytes | T28.9 |
+| `not_jxr.jxr` | 16 bytes matching no container rule | T28.10 |
+| `jxr_as_txt.txt` | the bytes of `jxr_rgb.jxr` under a `.txt` name | T28.11 |
+| `jxr_as_wdp.wdp` | the bytes of `jxr_rgb.jxr` under a `.wdp` name | T28.12 |
+| `jxr_as_hdp.hdp` | the bytes of `jxr_rgb.jxr` under a `.hdp` name | T28.12 |
+
+
 
 ## Video fixtures (`src/app/tests/fixtures_video.c`)
 

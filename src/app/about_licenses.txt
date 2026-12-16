@@ -94,6 +94,12 @@ libjxl - JPEG XL (0.13.0)
   Vendored under src\external\libjxl\src\third_party: highway (the SIMD dispatch library, Apache License 2.0, src\external\libjxl\src\third_party/highway/LICENSE), skcms (colour management, 3-clause BSD licence, src\external\libjxl\src\third_party/skcms/LICENSE) and brotli (the "brob" box and JPEG metadata decompressor, MIT licence, src\external\libjxl\src\third_party/brotli/LICENSE).
 
 
+libjxr - jxrlib, the JPEG XR Porting Kit (v2019.10.9)
+  Used for: JPEG XR decoding (.jxr, .hdp, .wdp) in src\app\decoder\dec_jxr.c, and - in the self-test suite - encoding the JPEG XR fixtures in src\app\tests\fixtures_jxr.c. src\external\libjxr\build.bat compiles the glue layer, the container and pixel-format readers, the decode chain and the shared bit/transform/prediction code to libjxr.lib, which is linked into the executable; the encoder units are compiled as well, because PKCodecFactory_CreateCodec() references PKImageEncode_Create_WMP().
+  Copyright (c) Microsoft Corp.
+  2-clause BSD licence: redistribution and use in source and binary forms, with or without modification, are permitted provided the copyright notice and this list of conditions appear in all copies; the full text is in src\external\libjxr\src\LICENSE.
+
+
 stb_image (v2.32)
   Used for: BMP, TGA, PSD, PPM and PGM decoding (src\app\decoder\dec_stb.c), EXIF and PSD thumbnail previews, and - in the self-test suite - writing the fixture files back out and reading them for comparison.
   Copyright (c) 2017 Sean Barrett

@@ -14,8 +14,8 @@ rem
 rem The compilation itself is done by msbuild on .vs\media-viewer.sln
 rem (.vs\media-viewer.vcxproj): Debug / Release / Dist configurations.
 rem This script prepares the inputs (the Scintilla, SQLite, libwebp, libpng/zlib,
-rem libraw, libtiff, libjbig, liblzma, libzstd, liblerc and libopenjpeg static libs,
-rem the generated icons) and
+rem libraw, libtiff, libjbig, liblzma, libzstd, liblerc, libopenjpeg and libjxr
+rem static libs, the generated icons) and
 rem copies the runtime dlls afterwards.
 rem ===========================================================================
 
@@ -61,6 +61,7 @@ set LERCLIB=%ROOT%\src\external\liblerc\lib\liblerc.lib
 set OPENJPLIB=%ROOT%\src\external\libopenjpeg\lib\libopenjp2.lib
 set JXLLIB=%ROOT%\src\external\libjxl\lib\libjxl.lib
 set JXLENCLIB=%ROOT%\src\external\libjxl\lib\libjxlenc.lib
+set JXRLIB=%ROOT%\src\external\libjxr\lib\libjxr.lib
 
 rem The text pane needs Scintilla: build the static library if it is not there.
 if not exist "%SCILIB%" call "%ROOT%\src\external\scintilla\build.bat"
@@ -104,6 +105,10 @@ rem not there. The encoder lib is only linked by the self-test fixtures.
 if not exist "%JXLLIB%" call "%ROOT%\src\external\libjxl\build.bat"
 if not exist "%JXLENCLIB%" call "%ROOT%\src\external\libjxl\build.bat"
 
+rem JPEG XR pictures are read by libjxr: build the static library if it is not
+rem there.
+if not exist "%JXRLIB%" call "%ROOT%\src\external\libjxr\build.bat"
+
 rem TIFF pictures are read by libtiff: build the static library if it is not
 rem there.
 if not exist "%TIFFLIB%" call "%ROOT%\src\external\libtiff\build.bat"
@@ -140,6 +145,8 @@ if "%1"=="--clean" (
     if errorlevel 1 (echo [error] libopenjpeg build failed & exit /b 1)
     call "%ROOT%\src\external\libjxl\build.bat" --clean
     if errorlevel 1 (echo [error] libjxl build failed & exit /b 1)
+    call "%ROOT%\src\external\libjxr\build.bat" --clean
+    if errorlevel 1 (echo [error] libjxr build failed & exit /b 1)
     call "%ROOT%\src\external\libtiff\build.bat" --clean
     if errorlevel 1 (echo [error] libtiff build failed & exit /b 1)
     echo [clean] removing %OBJROOT%
