@@ -522,6 +522,53 @@ black as 0,0,0, both opaque.
 | `wbmp_as_ico.ico` | the bytes of `wbmp_odd.wbmp` under the `.ico` name | T30.11 |
 | `icon_as_wbmp.wbmp` | the bytes of `icon1.ico` under the `.wbmp` name | T30.11 |
 
+## Sun Raster fixtures (`src/app/tests/fixtures_rast.c`)
+
+`put_picture(spec)` writes a 32-byte big-endian header, an optional map and the pixel
+data by hand. `fixture_rast_index(spec, x, y)` is the index or component stored at
+(x,y): seeded gray for a seeded picture, `flat` everywhere except pixel 0,0 (which
+stores 128 - the escape value - for run-length fixtures); `fixture_rast_pixel()` is
+the colour the decoder shows. A 32-bit picture's alpha bytes come from `alpha_flat`
+(all equal), `alpha_clear` (the last `alpha_clear` pixels are 0, the rest 255) or the
+seed.
+
+| name | shape | used by |
+|---|---|---|
+| `rast_mono.ras` | 24x16, 1 bit, no map, seed 140 | T31.2, T31.3, T31.5, T31.6, T31.12, T31.20, T31.21 |
+| `rast_4bit.ras` | 13x7, 4 bits, rows end in a padding byte, seed 141 | T31.2, T31.5, T31.6, T31.12 |
+| `rast_8bit.ras` | 10x8, 8 bits, seed 142 | T31.2, T31.5, T31.12 |
+| `rast_map_rgb.ras` | 12x9, 8 bits, 768-byte RGB map, seed 143 | T31.3, T31.7, T31.12, T31.19 |
+| `rast_map_raw.ras` | 12x9, 4 bits, 16-byte raw map, seed 144 | T31.7, T31.12 |
+| `rast_map_1bit.ras` | 8x6, 1 bit, 6-byte RGB map, seed 145 | T31.7, T31.12 |
+| `rast_map_long.ras` | 8x6, 1 bit, 768-byte RGB map: two usable entries | T31.7 |
+| `rast_map24.ras` | 6x5, 24 bits with a map the reader skips | T31.7 |
+| `rast_rgb24.ras` | 16x12, 24 bits, type 3 (red first), seed 147 | T31.8, T31.12 |
+| `rast_bgr24.ras` | 16x12, 24 bits, type 1 (blue first), seed 147 | T31.8, T31.12 |
+| `rast_rgba.ras` | 8x6, 32 bits, type 3, alpha per pixel, seed 148 | T31.2, T31.9, T31.12 |
+| `rast_bgra32.ras` | 8x6, 32 bits, type 1, alpha per pixel, seed 149 | T31.9, T31.12 |
+| `rast_alpha0.ras` | 6x4, 32 bits, every alpha byte 0 | T31.9 |
+| `rast_alpha_diff.ras` | 6x4, 32 bits, last 3 pixels alpha 0, colours differ | T31.9 |
+| `rast_alpha_flat.ras` | 6x4, 32 bits, last 3 pixels alpha 0, all one colour | T31.9 |
+| `rast_rle8.ras` | 9x4, 8 bits, run-length, flat 200 with a 128 pixel, 4 junk bytes after | T31.3, T31.10, T31.11, T31.12 |
+| `rast_rle1.ras` | 24x16, 1 bit, run-length | T31.10, T31.11, T31.12 |
+| `rast_rle4.ras` | 13x7, 4 bits, run-length | T31.10, T31.11, T31.12 |
+| `rast_rle24.ras` | 6x4, 24 bits, run-length, type 3 | T31.11, T31.12 |
+| `rast_rle32.ras` | 6x4, 32 bits, run-length | T31.11, T31.12 |
+| `rast_rle_long.ras` | 20x16, 8 bits, run-length: the longest run `128 255 value` | T31.10 |
+| `rast_wronglen.ras` | 10x8, 8 bits, length field 0 | T31.3, T31.13 |
+| `rast_biglen.ras` | 10x8, 8 bits, length field 99999 | T31.13, T31.19 |
+| `rast_two.ras` | two pictures: 24x16 1-bit and 10x8 8-bit, junk between them | T31.3, T31.14, T31.22 |
+| `rast_zero_w.ras`, `rast_zero_h.ras`, `rast_bad_depth.ras`, `rast_bad_type.ras`, `rast_bad_maplen.ras`, `rast_map_big.ras`, `rast_map_no_type.ras`, `rast_huge_field.ras` | headers that refuse themselves | T31.15 |
+| `rast_type4.ras`, `rast_type5.ras`, `rast_type65535.ras` | valid headers, pixel data no decoder reads | T31.18 |
+| `rast_le.ras` | the magic written little-endian | T31.4 |
+| `rast_truncated.ras` | the first 20 bytes of `rast_mono.ras` | T31.16 |
+| `rast_cut.ras` | a picture whose pixel data stops after 3 of 16 rows | T31.17 |
+| `rast_rle_cut.ras` | a run-length stream cut inside a run | T31.17 |
+| `rast_odd.bin` | raster bytes under an unknown extension | T31.2 |
+| `rast_as_txt.txt` | raster bytes under a `.txt` name | T31.2 |
+| `png_as_rast.ras` | the bytes of `truncated.png` under a `.ras` name | T31.16 |
+| `not_rast.ras` | 8 bytes that are no raster | T31.16 |
+
 
 
 ## Video fixtures (`src/app/tests/fixtures_video.c`)

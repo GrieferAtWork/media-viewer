@@ -83,6 +83,7 @@ static int min_header_bytes(MediaFormat fmt)
         case FMT_JXR:  return 4;
         case FMT_AVIF: return 12;
         case FMT_WBMP: return 4;
+        case FMT_RAST: return 32;
         case FMT_TXT:  return 1;
         default:      return 0;
     }
@@ -410,6 +411,10 @@ static HeaderProbe mediatype_probe_header(MediaProbe* p, FILE* stream)
         if (head_has(head, head_len, 0, "GIF89a") || head_has(head, head_len, 0, "GIF87a"))
             return probe_result(FMT_GIF, "magic 'GIF89a'/'GIF87a'");
 
+        /* Sun Raster: the magic is big-endian; a little-endian head is none. */
+        if (head_has_n(head, head_len, 0, (const unsigned char*)"\x59\xA6\x6A\x95", 4))
+            return probe_result(FMT_RAST, "Sun Raster magic 59 A6 6A 95");
+
         if (head_has(head, head_len, 0, "8BPS"))
             return probe_result(FMT_PSD, "magic '8BPS'");
 
@@ -578,7 +583,7 @@ static const char* g_format_names[] = {
     "unknown", "bmp", "jpg", "png", "gif", "svg", "psd", "tga", "ppm", "pgm",
     "ico", "cur", "ani", "txt", "mp4", "mkv", "avi", "flv", "asf", "mpeg",
     "mpegts", "ogg", "webp", "raw", "pcx", "tiff", "jbig", "lerc", "jp2", "jxl",
-    "farbfeld", "jxr", "avif", "wbmp"
+    "farbfeld", "jxr", "avif", "wbmp", "sun raster"
 };
 
 static const MediaKind g_format_kinds[] = {
@@ -587,7 +592,7 @@ static const MediaKind g_format_kinds[] = {
     KIND_IMAGE, KIND_TEXT, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO,
     KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_IMAGE, KIND_IMAGE,
     KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE,
-    KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE
+    KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE
 };
 
 /* Supported extensions. The header beats the extension. Every container here is
@@ -611,6 +616,8 @@ static const struct { const char* ext; MediaFormat fmt; } g_ext_table[] = {
     {"jxr",  FMT_JXR}, {"hdp", FMT_JXR}, {"wdp", FMT_JXR},
     {"avif", FMT_AVIF}, {"avifs", FMT_AVIF},
     {"wbmp", FMT_WBMP},
+    {"ras",  FMT_RAST}, {"sun",   FMT_RAST}, {"sunras", FMT_RAST},
+    {"im1",  FMT_RAST}, {"im8",   FMT_RAST}, {"im24",   FMT_RAST}, {"im32", FMT_RAST},
     {"txt",  FMT_TXT}, {"md",   FMT_TXT},
     {"mp4",  FMT_MP4}, {"mov",  FMT_MP4}, {"m4v",  FMT_MP4}, {"3gp",  FMT_MP4},
     {"3g2",  FMT_MP4},

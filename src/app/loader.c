@@ -24,6 +24,7 @@
 #include "decoder/dec_jxr.h"
 #include "decoder/dec_avif.h"
 #include "decoder/dec_wbmp.h"
+#include "decoder/dec_rast.h"
 #include "decoder/dec_svg.h"
 #include "decoder/dec_txt.h"
 
@@ -112,7 +113,12 @@ static const Loader g_loaders[] = {
       NULL, NULL, dec_avif_close },
 
     { "wbmp reader", KIND_IMAGE, { FMT_WBMP, FMT_UNKNOWN },
-      dec_wbmp_open, NULL, dec_wbmp_first, NULL, NULL, NULL, NULL, dec_wbmp_close }
+      dec_wbmp_open, NULL, dec_wbmp_first, NULL, NULL, NULL, NULL, dec_wbmp_close },
+
+    { "sun raster reader", KIND_IMAGE,
+      { FMT_RAST, FMT_UNKNOWN },
+      dec_rast_open, NULL, dec_rast_first, dec_rast_next, dec_rast_seek,
+      NULL, NULL, dec_rast_close }
 };
 
 static const int g_loader_count = (int)countof(g_loaders);

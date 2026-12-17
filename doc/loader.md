@@ -119,6 +119,7 @@ vector region it shows (`sub_x, sub_y`): raster pixel `(x, y)` samples
 | `libjxr` | image | jxr, hdp, wdp | open, first, close |
 | `libavif` | image | avif, avifs (stills and image sequences) | open, first, next, seek, close |
 | `wbmp reader` | image | wbmp | open, first, close |
+| `sun raster reader` | image | ras, sun, sunras, im1, im8, im24, im32 | open, first, next, seek, close |
 
 From that table: animated = `next != NULL` (`loader_is_animated`), index-addressable =
 `seek != NULL`, rasterized per paint = `raster != NULL`, text = `text != NULL`
@@ -127,7 +128,7 @@ From that table: animated = `next != NULL` (`loader_is_animated`), index-address
 points; the media engine reports "no decoder yet" and the composite draws the technical
 message instead of pixels.
 
-GIF, APNG, WebP, icons/cursors, animated cursors, PCX/DCX and JPEG XL are the
+GIF, APNG, WebP, icons/cursors, animated cursors, PCX/DCX, JPEG XL and Sun Raster are the
 animated decoders: `open`
 already knows `frames` and `loops` (GIF from a header-only walk of the block chain,
 APNG from `acTL`, WebP from the animation decoder's own info, icons and cursors from

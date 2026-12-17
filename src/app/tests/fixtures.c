@@ -20,6 +20,7 @@
 #include "fixtures_jxr.h"
 #include "fixtures_avif.h"
 #include "fixtures_wbmp.h"
+#include "fixtures_rast.h"
 #include "test_core.h"
 
 #include <stdio.h>
@@ -1087,4 +1088,8 @@ void fixtures_prepare(void)
     /* WBMP fixtures for the wbmp reader (fixtures_wbmp.c): the bitmap bits are
        written by hand. */
     fixtures_prepare_wbmp();
+
+    /* Sun Raster fixtures for the sun raster reader (fixtures_rast.c): header,
+       map and pixels are written by hand. */
+    fixtures_prepare_rast();
 }

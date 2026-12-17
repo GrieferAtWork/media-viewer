@@ -1,4 +1,4 @@
-# Decoders (`src/app/image.c`, plus `src/app/decoder/`: `dec_stb.c`, `dec_png.c`, `dec_webp.c`, `dec_jpeg.c`, `dec_gif.c`, `dec_ico.c`, `dec_ani.c`, `dec_svg.c`, `dec_txt.c`, `dec_raw.c`, `dec_pcx.c`, `dec_tiff.c`, `dec_jbig.c`, `dec_lerc.c`, `dec_j2k.c`, `dec_jxl.c`, `dec_ff.c`, `dec_jxr.c`, `dec_avif.c`, `dec_wbmp.c`)
+# Decoders (`src/app/image.c`, plus `src/app/decoder/`: `dec_stb.c`, `dec_png.c`, `dec_webp.c`, `dec_jpeg.c`, `dec_gif.c`, `dec_ico.c`, `dec_ani.c`, `dec_svg.c`, `dec_txt.c`, `dec_raw.c`, `dec_pcx.c`, `dec_tiff.c`, `dec_jbig.c`, `dec_lerc.c`, `dec_j2k.c`, `dec_jxl.c`, `dec_ff.c`, `dec_jxr.c`, `dec_avif.c`, `dec_wbmp.c`, `dec_rast.c`)
 
 Every decoder ends in the same shape, so nothing downstream cares which format the
 pixels came from.
@@ -774,6 +774,56 @@ septet follows, and the most significant septet comes first.
 - Frame 0 is kept in the context and handed over with `loader_hand_over_frame`;
   `close` closes the handle, frees the frame and the context.
 
+## `dec_rast.c` — Sun Raster (`.ras`, `.sun`, `.sunras`, `.im1`, `.im8`, `.im24`, `.im32`)
+
+A Sun Raster (Sun bitmap) is a 32-byte header of eight big-endian 32-bit fields, an
+optional colour map, then the pixel data of one picture. A file can hold several
+pictures one after another; each is a frame of the same item.
+
+| part | contents |
+|---|---|
+| header | magic `59 A6 6A 95`, width, height, depth (`1/4/8/24/32`), length (hint), type (`0/1/2/3/4/5/65535`), map type (`0/1/2`), map length |
+| map | type 1: three planes of `length/3` (red, green, blue); type 2: one gray per index |
+| pixels | rows top to bottom, each `((width * depth + 15) / 16) * 2` bytes; the trailing padding byte holds no pixels |
+
+- `open` reads the whole file into memory and walks it into a list of pictures: a
+  magic, its header, its map, its pixel data (for type 2 the run-length stream is
+  scanned to find its end), then the next magic if one follows. Bytes between one
+  picture's data and the next magic are skipped. It reports the widest/tallest
+  picture, `frames` = picture count, `loops = 1`, `can_seek = true`.
+- Every header field must fit in a positive signed 32-bit value; width, height,
+  depth, type, map type, map length and the map-type/length combination are checked
+  before anything is trusted. Types 4, 5 and 65535 pass the header walk and are
+  reported when their pixels are decoded.
+- A map type 1 on a 24- or 32-bit picture is read and skipped; map type 1 with length
+  0 behaves as no map. Indices the depth cannot address use the last map entry.
+- Run-length (type 2): any byte other than `128` is literal; `128` is an escape whose
+  following byte is the run length minus one (`128 0` is a literal `128`), and for a
+  run of more than one byte the byte after that is the value. The stream covers the
+  row padding bytes, so a run spans row boundaries.
+- A 32-bit picture reports alpha only when its pixels carry different alpha bytes
+  and the pixels those bytes hide all have the same colour; otherwise every pixel
+  is drawn fully opaque.
+- Cancellation is checked before the read, before every read block, before every
+  picture decode and every row of the pixel expansion.
+- Failures: `the media stream is closed`, `the sun raster file is empty`, `the sun
+  raster file is too large to hold in memory`, `the sun raster file holds no picture:
+  its header is shorter than 32 bytes` / `no magic 59 A6 6A 95 at its start (the
+  first bytes are ...)`, `the sun raster width/height/pixel length is N`, `the sun
+  raster depth is N; 1, 4, 8, 24 and 32 bits are read`, `the sun raster type is N;
+  0, 1, 2, 3, 4, 5 and 65535 are read`, `the sun raster colour map type is N; 0, 1
+  and 2 are read`, `the sun raster colour map is N bytes; at most 768 are read`,
+  `the sun raster RGB colour map is N bytes; it is stored as three planes, so its
+  length is a multiple of 3`, `the sun raster declares a colour map of N bytes with
+  map type 0`, `the colour map of sun raster picture N runs past the end of the
+  file`, `the sun raster picture is WxH: too many pixels to hold`, `the sun raster
+  picture ends after N of its M rows`, `the sun raster run-length stream ends after
+  N of its M bytes`, `the sun raster picture N is type M (name); that raster type is
+  not decoded`, `picture N is out of range: the sun raster has M pictures`.
+- Frame 0 is kept in the context and handed over with `loader_hand_over_frame`;
+  `close` closes the handle, frees the frame, the picture list, the file bytes and
+  the context.
+
 ## Embedded previews
 
 `load` takes a `ThumbnailSinkFn` (`doc/loader.md`). A decoder that finds an embedded
@@ -810,5 +860,5 @@ T8.40–T8.58 (APNG), T19.1–T19.13 (WebP), T8.60–T8.78 (icons), T9.1–T9.5 
 T17.1–T17.25 (cursors and animated cursors), T20.1–T20.9 (camera raw), T21.1–T21.17
 (PCX and DCX), T22.1–T22.21 (TIFF), T23.1–T23.13 (JBIG), T24.1-T24.16 (Lerc), T25.1–T25.16 (JPEG 2000),
 T26.1–T26.18 (JPEG XL), T27.1–T27.14 (farbfeld), T28.1–T28.19 (JPEG XR), T29.1–T29.19
-(AVIF), T30.1–T30.15 (WBMP). Fixture shapes:
+(AVIF), T30.1–T30.15 (WBMP), T31.1–T31.22 (Sun Raster). Fixture shapes:
 `doc/media-fixtures.md`; full catalogue: `doc/selftest.md`.

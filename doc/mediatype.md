@@ -10,7 +10,7 @@ rule pre-reads it to 128 bytes, the size of a PCX header.
 
 | Kind | Formats |
 |---|---|
-| `KIND_IMAGE` | bmp, jpg/jpeg/jpe/jif/jfif/jfi, png/apng, webp, gif, svg, psd, tga, ppm, pgm, ico, cur, ani, raw, pcx/pcc/dcx, tif/tiff, jbg/jbig, lerc1/lerc2, jp2/j2c/j2k/jpf/jpm/jpg2/jpc/jpx/jpt, jxl, ff, jxr/hdp/wdp, avif/avifs, wbmp |
+| `KIND_IMAGE` | bmp, jpg/jpeg/jpe/jif/jfif/jfi, png/apng, webp, gif, svg, psd, tga, ppm, pgm, ico, cur, ani, raw, pcx/pcc/dcx, tif/tiff, jbg/jbig, lerc1/lerc2, jp2/j2c/j2k/jpf/jpm/jpg2/jpc/jpx/jpt, jxl, ff, jxr/hdp/wdp, avif/avifs, wbmp, ras/sun/sunras/im1/im8/im24/im32 |
 | `KIND_TEXT`  | txt, md |
 | `KIND_VIDEO` | mp4/mov/m4v/3gp/3g2, mkv/webm/mk3d, avi, flv, asf/wmv, mpeg, mpegts, ogv |
 | `KIND_UNKNOWN` | anything else |
@@ -50,6 +50,7 @@ exempt — an SVG file is text.
 | `89 50 4E 47 0D 0A 1A 0A` | png | |
 | `FF D8 FF` | jpg | `.jpe`, `.jif`, `.jfif` and `.jfi` are the same container |
 | `GIF87a` / `GIF89a` | gif | |
+| `59 A6 6A 95` at offset 0 | sun raster | the big-endian Sun Raster magic; a little-endian head is none. `min_header_bytes` is 32, so the whole header must be readable before the format is trusted |
 | `8BPS` | psd | |
 | `1A 45 DF A3` | mkv | EBML top-level tag, so `.webm` and `.mk3d` land here too; 16 bytes minimum |
 | `ftyp` at offset 4 with brand `avif`/`avis` at offset 8 | avif | checked before the generic MP4 rule; 12 bytes minimum |
@@ -178,5 +179,8 @@ extension; `T28.1`/`T28.2`/`T28.11`/`T28.12`
 but are none, and an AVIF header beating a text extension; `T30.2`/`T30.9`/
 `T30.10`/`T30.11`/`T30.12` (`src/app/tests/test_phase30.c`) the WBMP septet rule,
 a header the rule refuses, bytes named `.wbmp` that are none, the `.wbmp` name
-beating another format's header and WBMP bytes behind a text extension.
+beating another format's header and WBMP bytes behind a text extension; `T31.2`/
+`T31.4`/`T31.16` (`src/app/tests/test_phase31.c`) the `59 A6 6A 95` magic, a
+little-endian head that is none, raster bytes under an unknown or text extension and
+a real signature under a `.ras` name.
 See `doc/selftest.md`.
