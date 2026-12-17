@@ -39,6 +39,7 @@ tests the optimized build).
 | 26 | T26.1 – T26.18 | JPEG XL codestreams through libjxl: routing, codestream and container headers, geometry, RGB/gray/alpha pictures, a codestream in a container, truncated and non-JPEG XL files, cancellation, embedded previews, animations and frame seeking, on-screen still and animated media |
 | 27 | T27.1 – T27.14 | farbfeld pictures: routing, the `farbfeld` magic, geometry, RGBA and alpha pixels, 16-bit sample scaling, a header without pixel data, a cut last row, a zero-sized header, non-farbfeld files, cancellation, frame handover, on-screen still media |
 | 29 | T29.1 – T29.19 | AVIF pictures through libavif: routing and the `.avif`/`.avifs` names, the `ftyp` + `avif`/`avis` brand rule, geometry and loop counts, RGB/alpha-plane/monochrome/4:4:4/10-bit pictures, an image sequence with frame delays and seeking, a container without a picture, a cut AV1 payload, non-AVIF files, a container behind a text extension, cancellation, frame handover, on-screen still and animated media |
+| 30 | T30.1 – T30.15 | WBMP pictures: routing and the `.wbmp` name, the septet header rule, geometry, black/white pixels, rows padded to a byte, multi-septet dimensions, a missing or cut bitmap, a bad type byte and an oversized septet count, bytes named `.wbmp` that are none, the `.wbmp` name beating another header, WBMP behind a text extension, cancellation, frame handover, on-screen still media |
 
 ## Waiting for asynchronous work
 

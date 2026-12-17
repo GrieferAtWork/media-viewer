@@ -23,6 +23,7 @@
 #include "decoder/dec_ff.h"
 #include "decoder/dec_jxr.h"
 #include "decoder/dec_avif.h"
+#include "decoder/dec_wbmp.h"
 #include "decoder/dec_svg.h"
 #include "decoder/dec_txt.h"
 
@@ -108,7 +109,10 @@ static const Loader g_loaders[] = {
 
     { "libavif",     KIND_IMAGE, { FMT_AVIF, FMT_UNKNOWN },
       dec_avif_open, NULL, dec_avif_first, dec_avif_next, dec_avif_seek,
-      NULL, NULL, dec_avif_close }
+      NULL, NULL, dec_avif_close },
+
+    { "wbmp reader", KIND_IMAGE, { FMT_WBMP, FMT_UNKNOWN },
+      dec_wbmp_open, NULL, dec_wbmp_first, NULL, NULL, NULL, NULL, dec_wbmp_close }
 };
 
 static const int g_loader_count = (int)countof(g_loaders);

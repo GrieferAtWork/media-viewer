@@ -1,4 +1,4 @@
-# Decoders (`src/app/image.c`, plus `src/app/decoder/`: `dec_stb.c`, `dec_png.c`, `dec_webp.c`, `dec_jpeg.c`, `dec_gif.c`, `dec_ico.c`, `dec_ani.c`, `dec_svg.c`, `dec_txt.c`, `dec_raw.c`, `dec_pcx.c`, `dec_tiff.c`, `dec_jbig.c`, `dec_lerc.c`, `dec_j2k.c`, `dec_jxl.c`, `dec_ff.c`, `dec_jxr.c`, `dec_avif.c`)
+# Decoders (`src/app/image.c`, plus `src/app/decoder/`: `dec_stb.c`, `dec_png.c`, `dec_webp.c`, `dec_jpeg.c`, `dec_gif.c`, `dec_ico.c`, `dec_ani.c`, `dec_svg.c`, `dec_txt.c`, `dec_raw.c`, `dec_pcx.c`, `dec_tiff.c`, `dec_jbig.c`, `dec_lerc.c`, `dec_j2k.c`, `dec_jxl.c`, `dec_ff.c`, `dec_jxr.c`, `dec_avif.c`, `dec_wbmp.c`)
 
 Every decoder ends in the same shape, so nothing downstream cares which format the
 pixels came from.
@@ -742,6 +742,38 @@ are decoded one at a time on demand. `avifImageYUVToRGB` converts every frame to
 - `close` destroys the decoder, closes the handle, releases the held frame 0, the
   container bytes and the context.
 
+## `dec_wbmp.c` — WBMP (`.wbmp`)
+
+A WBMP (the WAP wireless bitmap) is monochrome: the type field `0`, an extended
+header of septets, the width and the height as septets, then
+`ceil(width/8) * height` bitmap bytes - 1 bit per pixel, MSB first, each row
+padded to a byte boundary, `0` black and `1` white.
+
+| part | contents |
+|---|---|
+| header | type byte `0`, extended header (usually the single byte `00`), width and height septets |
+| pixels | one bit per pixel, rows padded to whole bytes; the padding bits are ignored |
+
+A septet ("MBI" integer) carries 7 data bits per byte; bit 7 set means another
+septet follows, and the most significant septet comes first.
+
+- `open` reads the header field by field and reports `width`, `height`,
+  `frames = 1`, `loops = 1`, `can_seek` from the handle, then decodes the whole
+  picture.
+- Width and height are accepted in at most five septets each and must be
+  non-zero. A row is read into a row buffer, so the file never sits in memory
+  whole; every pixel is opaque (`ALPHA_NO`).
+- Every frame reports `FRAME_DELAY_FOREVER`; there is no `next` and no `seek`.
+- Cancellation is checked before the header read and before every row.
+- Failures: `the media stream is closed`, `the wbmp header is empty`,
+  `the wbmp type byte is N, not 0`, `the wbmp extended header runs past the end
+  of the file`, `the wbmp width/height runs past the end of the file`,
+  `the wbmp width/height is encoded in more than 5 septets`, `the wbmp
+  width/height has a leading zero septet`, `wbmp read the image as WxH`,
+  `the wbmp file ends after N of its M rows`.
+- Frame 0 is kept in the context and handed over with `loader_hand_over_frame`;
+  `close` closes the handle, frees the frame and the context.
+
 ## Embedded previews
 
 `load` takes a `ThumbnailSinkFn` (`doc/loader.md`). A decoder that finds an embedded
@@ -777,5 +809,6 @@ cancellation, frame-0 ownership), T5.1/T5.9/T5.10 (previews), T8.20–T8.38 (GIF
 T8.40–T8.58 (APNG), T19.1–T19.13 (WebP), T8.60–T8.78 (icons), T9.1–T9.5 (SVG),
 T17.1–T17.25 (cursors and animated cursors), T20.1–T20.9 (camera raw), T21.1–T21.17
 (PCX and DCX), T22.1–T22.21 (TIFF), T23.1–T23.13 (JBIG), T24.1-T24.16 (Lerc), T25.1–T25.16 (JPEG 2000),
-T26.1–T26.18 (JPEG XL), T27.1–T27.14 (farbfeld), T28.1–T28.19 (JPEG XR). Fixture shapes:
+T26.1–T26.18 (JPEG XL), T27.1–T27.14 (farbfeld), T28.1–T28.19 (JPEG XR), T29.1–T29.19
+(AVIF), T30.1–T30.15 (WBMP). Fixture shapes:
 `doc/media-fixtures.md`; full catalogue: `doc/selftest.md`.

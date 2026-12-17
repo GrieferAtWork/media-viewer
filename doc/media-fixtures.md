@@ -497,6 +497,31 @@ written with `-loop 2` reports 2 passes.
 | `avif_as_txt.txt` | the bytes of `avif_rgb.avif` under a `.txt` name | T29.14 |
 | `avif_as_avifs.avifs` | the bytes of `avif_rgb.avif` under the `.avifs` name | T29.15 |
 
+## WBMP fixtures (`src/app/tests/fixtures_wbmp.c`)
+
+`fixture_write_wbmp(spec)` writes the header and the bitmap by hand. A pixel's
+bit is `fixture_wbmp_bit(spec, x, y)`: white when `fixture_gray_at(seed, x, y)`
+is 128 or more, black otherwise; the decoder reads white as 255,255,255 and
+black as 0,0,0, both opaque.
+
+| name | shape | used by |
+|---|---|---|
+| `wbmp_plain.wbmp` | 24x16, seed 130 | T30.2, T30.3, T30.4, T30.13, T30.14, T30.15 |
+| `wbmp_odd.wbmp` | 13x7, seed 131: rows end in padding bits | T30.2, T30.3, T30.5 |
+| `wbmp_big.wbmp` | 200x130, seed 132: both dimensions take two septets | T30.2, T30.3, T30.6, T30.13 |
+| `wbmp_ext_header.wbmp` | 16x8, seed 133: a two-septet extended header | T30.2, T30.3, T30.6 |
+| `wbmp_header_only.wbmp` | a 4x4 header and no bitmap | T30.7 |
+| `wbmp_cut.wbmp` | 20x10 whose bitmap stops after 7 rows | T30.8 |
+| `wbmp_zero_width.wbmp` | a width of 0 | T30.9 |
+| `wbmp_zero_width.bin` | the same bytes, no `.wbmp` name | T30.9 |
+| `wbmp_six_septets.bin` | a width encoded in six septets | T30.9 |
+| `wbmp_bad_type.wbmp` | type byte 1 over a well-formed picture | T30.9 |
+| `not_wbmp.wbmp` | 8 bytes matching no WBMP rule | T30.10 |
+| `wbmp_odd.bin` | the bytes of `wbmp_odd.wbmp` under an unknown extension | T30.2 |
+| `wbmp_as_txt.txt` | the bytes of `wbmp_odd.wbmp` under a `.txt` name | T30.12 |
+| `wbmp_as_ico.ico` | the bytes of `wbmp_odd.wbmp` under the `.ico` name | T30.11 |
+| `icon_as_wbmp.wbmp` | the bytes of `icon1.ico` under the `.wbmp` name | T30.11 |
+
 
 
 ## Video fixtures (`src/app/tests/fixtures_video.c`)

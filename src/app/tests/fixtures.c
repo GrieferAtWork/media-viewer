@@ -19,6 +19,7 @@
 #include "fixtures_ff.h"
 #include "fixtures_jxr.h"
 #include "fixtures_avif.h"
+#include "fixtures_wbmp.h"
 #include "test_core.h"
 
 #include <stdio.h>
@@ -1082,4 +1083,8 @@ void fixtures_prepare(void)
        them with libaom-av1 at crf 0, so a decoded block sample is within
        AVIF_TOLERANCE of the value the fixture declares. */
     fixtures_prepare_avif();
+
+    /* WBMP fixtures for the wbmp reader (fixtures_wbmp.c): the bitmap bits are
+       written by hand. */
+    fixtures_prepare_wbmp();
 }

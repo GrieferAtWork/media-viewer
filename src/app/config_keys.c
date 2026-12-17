@@ -46,6 +46,7 @@
     "*.ff;" \
     "*.jxr;*.hdp;*.wdp;" \
     "*.avif;*.avifs;" \
+    "*.wbmp;" \
     RAW_IMAGE_FORMAT_EXTENSIONS
 
 /* name, label, kind, default, field, min, max, has_range, clamp, enums,

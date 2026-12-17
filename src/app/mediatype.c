@@ -3,6 +3,7 @@
 #include <windows.h>
 #include <stddef.h>
 #include <stdlib.h>
+#include <limits.h>
 #include <string.h>
 
 #include "mediatype.h"
@@ -81,6 +82,7 @@ static int min_header_bytes(MediaFormat fmt)
         case FMT_FF:   return 16;
         case FMT_JXR:  return 4;
         case FMT_AVIF: return 12;
+        case FMT_WBMP: return 4;
         case FMT_TXT:  return 1;
         default:      return 0;
     }
@@ -218,6 +220,46 @@ static bool looks_like_jbig(const unsigned char* h, size_t len)
     return true;
 }
 
+/* Read one septet number ("MBI" integer) out of the head: 7 data bits per
+   byte, bit 7 set when another septet follows, most significant first. Fails
+   when the head ends inside the number, when it runs past `max_septets`, or
+   when it starts with a zero septet. */
+static bool head_septet(const unsigned char* h, size_t len, size_t* at,
+                       unsigned int* out, int max_septets)
+{
+    unsigned int value = 0;
+    int count = 0;
+
+    while (*at < len) {
+        unsigned char b = h[*at];
+        ++*at;
+        if (++count > max_septets) return false;
+        if (count == 1 && b == 0) return false;
+        value = (value << 7) | (unsigned int)(b & 0x7Fu);
+        if (!(b & 0x80u)) { *out = value; return true; }
+    }
+    return false;   /* the number runs past the head */
+}
+
+/* WBMP (the WAP wireless bitmap): no magic, so the structure decides - the type
+   field 0, the extended header (WBMP type 0 carries the single zero byte), then
+   the width and the height as septets ("MBI" integers), all of them inside the
+   head. Septets are 7 data bits per byte with bit 7 set on all but the last,
+   so a rule that accepted any septet would claim almost any binary head. */
+static bool looks_like_wbmp(const unsigned char* h, size_t len)
+{
+    if (len < 4 || h[0] != 0 || h[1] != 0) return false;   /* type 0, empty extended header */
+
+    size_t at = 2;
+    unsigned int w, ht;
+    if (!head_septet(h, len, &at, &w,  5)) return false;
+    if (!head_septet(h, len, &at, &ht, 5)) return false;
+
+    if (w == 0 || ht == 0) return false;
+    if (w > (unsigned int)INT_MAX || ht > (unsigned int)INT_MAX) return false;
+    return true;
+}
+
 /* A Lerc blob carries its codec key: 'Lerc2 ' for the Lerc 2.x stream,
    'CntZImage ' for the Lerc 1.0 one. */
 static bool looks_like_lerc(const unsigned char* h, size_t len, const char** out_key)
@@ -327,6 +369,12 @@ static HeaderProbe mediatype_probe_header(MediaProbe* p, FILE* stream)
     if (head_len == 0) return probe_result(FMT_UNKNOWN, "the file is empty");
 
     if (head_is_binary(head, head_len)) {
+        /* WBMP has no magic. A .wbmp name decides as soon as the type field is
+           0; without the name the septet structure does, and only after every
+           rule whose head also starts with a zero byte. */
+        if (head[0] == 0 && mediatype_format_from_extension(p->path) == FMT_WBMP)
+            return probe_result(FMT_WBMP, "the WBMP type byte 0 and the '.wbmp' extension");
+
         if (head_has(head, head_len, 0, "BM"))
             return probe_result(FMT_BMP, "magic 'BM'");
 
@@ -483,6 +531,12 @@ static HeaderProbe mediatype_probe_header(MediaProbe* p, FILE* stream)
         if (looks_like_jbig(head, head_len))
             return probe_result(FMT_JBIG, "JBIG picture header (BIH) with picture geometry");
 
+        /* WBMP: no magic, so the type byte plus the septets decide. */
+        if (looks_like_wbmp(head, head_len))
+            return probe_result(FMT_WBMP,
+                                "WBMP header: type 0, extended header, width and "
+                                "height septets");
+
         /* Lerc: the blob key at offset 0 says which codec the stream is. */
         {
             const char* key = NULL;
@@ -524,7 +578,7 @@ static const char* g_format_names[] = {
     "unknown", "bmp", "jpg", "png", "gif", "svg", "psd", "tga", "ppm", "pgm",
     "ico", "cur", "ani", "txt", "mp4", "mkv", "avi", "flv", "asf", "mpeg",
     "mpegts", "ogg", "webp", "raw", "pcx", "tiff", "jbig", "lerc", "jp2", "jxl",
-    "farbfeld", "jxr", "avif"
+    "farbfeld", "jxr", "avif", "wbmp"
 };
 
 static const MediaKind g_format_kinds[] = {
@@ -533,7 +587,7 @@ static const MediaKind g_format_kinds[] = {
     KIND_IMAGE, KIND_TEXT, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO,
     KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_IMAGE, KIND_IMAGE,
     KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE,
-    KIND_IMAGE, KIND_IMAGE, KIND_IMAGE
+    KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE
 };
 
 /* Supported extensions. The header beats the extension. Every container here is
@@ -556,6 +610,7 @@ static const struct { const char* ext; MediaFormat fmt; } g_ext_table[] = {
     {"ff",   FMT_FF},
     {"jxr",  FMT_JXR}, {"hdp", FMT_JXR}, {"wdp", FMT_JXR},
     {"avif", FMT_AVIF}, {"avifs", FMT_AVIF},
+    {"wbmp", FMT_WBMP},
     {"txt",  FMT_TXT}, {"md",   FMT_TXT},
     {"mp4",  FMT_MP4}, {"mov",  FMT_MP4}, {"m4v",  FMT_MP4}, {"3gp",  FMT_MP4},
     {"3g2",  FMT_MP4},

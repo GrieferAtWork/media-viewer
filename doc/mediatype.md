@@ -10,7 +10,7 @@ rule pre-reads it to 128 bytes, the size of a PCX header.
 
 | Kind | Formats |
 |---|---|
-| `KIND_IMAGE` | bmp, jpg/jpeg/jpe/jif/jfif/jfi, png/apng, webp, gif, svg, psd, tga, ppm, pgm, ico, cur, ani, raw, pcx/pcc/dcx, tif/tiff, jbg/jbig, lerc1/lerc2, jp2/j2c/j2k/jpf/jpm/jpg2/jpc/jpx/jpt, jxl, ff, jxr/hdp/wdp, avif/avifs |
+| `KIND_IMAGE` | bmp, jpg/jpeg/jpe/jif/jfif/jfi, png/apng, webp, gif, svg, psd, tga, ppm, pgm, ico, cur, ani, raw, pcx/pcc/dcx, tif/tiff, jbg/jbig, lerc1/lerc2, jp2/j2c/j2k/jpf/jpm/jpg2/jpc/jpx/jpt, jxl, ff, jxr/hdp/wdp, avif/avifs, wbmp |
 | `KIND_TEXT`  | txt, md |
 | `KIND_VIDEO` | mp4/mov/m4v/3gp/3g2, mkv/webm/mk3d, avi, flv, asf/wmv, mpeg, mpegts, ogv |
 | `KIND_UNKNOWN` | anything else |
@@ -26,7 +26,9 @@ kind is handed to FFmpeg by name.
 
 1. **A conclusive header** (`header.conclusive`) — wins over the extension. A
    magic signature is conclusive, and so is a header identifying a family with no
-   decoder: `P4` stays unknown even when named `bitmap.ppm`.
+   decoder: `P4` stays unknown even when named `bitmap.ppm`. WBMP is the one
+   extension that decides on its own: a `.wbmp` file whose first byte is the type
+   field `0` is WBMP whatever the rest of the head looks like.
 2. **The extension** — when no signature matched. The one exception: MPEG-TS has
    no magic the head can show (its sync byte sits 188 bytes in), so a `.ts`/`.mts`/
    `.m2ts` file whose bytes are plain text is treated as text.
@@ -72,6 +74,7 @@ exempt — an SVG file is text.
 | `II` + `BC` at offset 2 | jxr | the HD Photo container marker; 4 bytes minimum; libjxr rejects a big-endian head |
 | `II`/`MM` + version 42 (classic) or 43 (BigTIFF), version read in the file's own byte order | tiff | 8 bytes minimum; raw formats are TIFF containers too, so LibRaw's verdict wins only when the extension does not already say `tif`/`tiff` or `txt` |
 | BIH: `DL <= D`, non-zero planes, reserved 0, non-zero xd/yd/L0, `MX <= 127`, legal SDE order, options below 0x80 | jbig | a JBIG picture header; the head is pre-read to 20 bytes to check it |
+| type byte `0`, extended header `00`, then non-zero width and height septets inside the head | wbmp | WBMP has no magic; septets carry 7 bits per byte (bit 7 = "another follows"), so the header is checked byte by byte instead of matched. Width and height take at most five septets each and have no leading zero septet. Tried after every rule whose head starts with a zero byte, so ico, cur, mpeg, jbig and tga win |
 | `Lerc2 ` at offset 0 | lerc | a Lerc 2.x blob key |
 | `CntZImage ` at offset 0 | lerc | a Lerc 1.0 blob key |
 | `jP  ` at offset 4 + `0D 0A 87 0A` at offset 8 | jp2 | the JP2 signature box |
@@ -172,5 +175,8 @@ extension; `T28.1`/`T28.2`/`T28.11`/`T28.12`
 `.jxr`/`.hdp`/`.wdp` extensions and a JPEG XR header beating a text extension;
 `T29.1`/`T29.2`/`T29.13`/`T29.14` (`src/app/tests/test_phase29.c`) the `ftyp` +
 `avif`/`avis` brand rule, the `.avif`/`.avifs` extensions, bytes that name an AVIF
-but are none, and an AVIF header beating a text extension.
+but are none, and an AVIF header beating a text extension; `T30.2`/`T30.9`/
+`T30.10`/`T30.11`/`T30.12` (`src/app/tests/test_phase30.c`) the WBMP septet rule,
+a header the rule refuses, bytes named `.wbmp` that are none, the `.wbmp` name
+beating another format's header and WBMP bytes behind a text extension.
 See `doc/selftest.md`.
