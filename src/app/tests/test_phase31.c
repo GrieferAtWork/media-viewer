@@ -431,16 +431,16 @@ static void t31_9_a_32_bit_pixel_carries_alpha(void)
         image_fini(&im);
     }
 
-    /* The leading byte holds no colour: it is the alpha of the pixel. */
+    /* The byte after the colour holds no colour: it is the alpha of the pixel. */
     Image im;
     image_init(&im, test_app());
     if (rast_decode("rast_rgba.ras", 0, &im)) {
         int r, g, b, a;
         pixel_of(&im, 0, 0, &r, &g, &b, &a);
         expect(a == (int)fixture_alpha_at(RAST_RGBA.seed, 0, 0),
-              "pixel 0,0 has alpha %d; the leading byte says %u",
+              "pixel 0,0 has alpha %d; the byte after the colour says %u",
               a, fixture_alpha_at(RAST_RGBA.seed, 0, 0));
-        expect(r >= 16 && g >= 16 && b >= 16, "the leading byte landed in the colour: %d,%d,%d",
+        expect(r >= 16 && g >= 16 && b >= 16, "the unused byte landed in the colour: %d,%d,%d",
               r, g, b);
     }
     image_fini(&im);

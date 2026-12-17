@@ -54,11 +54,12 @@ producing a "no decoder" message.
   - depth 8: one byte per pixel.
   - depth 24: type `3` stores red, green, blue; every other supported type stores
     blue, green, red.
-  - depth 32: a leading transparency byte, then type `3` red, green, blue or every
-    other supported type blue, green, red. The leading byte is the pixel's alpha
-    (`0` transparent, `255` opaque) and holds no colour. The picture reports alpha
-    only when its pixels carry different alpha bytes and the pixels those bytes hide
-    share one colour; otherwise all pixels are drawn fully opaque.
+  - depth 32: the colour bytes come first and the fourth byte of the pixel carries no
+    colour: type `3` red, green, blue; every other supported type blue, green, red.
+    Pictures written by the format itself put the pixel's alpha in that fourth byte
+    (`0` transparent, `255` opaque). The picture reports alpha only when its pixels
+    carry different alpha bytes and the pixels those bytes hide share one colour;
+    otherwise all pixels are drawn fully opaque.
   - a pixel of every other kind (1, 4, 8 or 24 bits) has alpha 255.
 - **Run-length encoding** (type `2`): the escape works on bytes, so a run covers whole
   pixels of any depth. The pixel data is one continuous stream that includes every row's
@@ -94,8 +95,9 @@ producing a "no decoder" message.
   reach, and a map on a 24-bit picture that is read and skipped.
 - `T31.8` — the channel order follows the type: `rast_rgb24.ras` (type 3, red first) and
   `rast_bgr24.ras` (type 1, blue first) of the same colour decode identically.
-- `T31.9` — a 32-bit pixel carries its alpha: type 3 and type 1 pictures report alpha with
-  the leading byte as the alpha; `rast_alpha0.ras` (all alpha bytes zero), and
+- `T31.9` — a 32-bit pixel carries its alpha in the byte after its colour: type 3 and
+  type 1 pictures report alpha with that byte as the alpha; `rast_alpha0.ras` (all alpha
+  bytes zero), and
   `rast_alpha_diff.ras` (alpha 0 on pixels of different colours) are drawn fully opaque
   and report no alpha; `rast_alpha_flat.ras` (alpha 0 on pixels of one colour) keeps its
   alpha.

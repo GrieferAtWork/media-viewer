@@ -414,12 +414,16 @@ static LoadStatus rast_picture_decode(RastCtx* c, int index, Image* out,
             if (p->depth >= 24) {
                 size_t at = (size_t)x * (size_t)p->depth / 8;
                 if (p->depth == 32) {
-                    a = row[at++];
+                    if (p->type == 3) { r = row[at + 0]; g = row[at + 1]; b = row[at + 2]; }
+                    else              { b = row[at + 0]; g = row[at + 1]; r = row[at + 2]; }
+                    a = row[at + 3];
                     if (y == 0 && x == 0) first_alpha = a;
                     else if (a != first_alpha) uniform = false;
+                    ++at;
+                } else {
+                    if (p->type == 3) { r = row[at]; g = row[at + 1]; b = row[at + 2]; }
+                    else              { b = row[at]; g = row[at + 1]; r = row[at + 2]; }
                 }
-                if (p->type == 3) { r = row[at]; g = row[at + 1]; b = row[at + 2]; }
-                else              { b = row[at]; g = row[at + 1]; r = row[at + 2]; }
 
                 if (p->depth == 32 && a == 0) {
                     if (!hidden_set) {
@@ -443,10 +447,10 @@ static LoadStatus rast_picture_decode(RastCtx* c, int index, Image* out,
 
     free(px);
 
-    /* A 32-bit picture's leading byte is unused by the formats that write it, so
-       its alpha is read as fully opaque when every pixel carries the same alpha
-       or when the pixels the alpha hides differ in colour - colours that would be
-       lost are meant to be seen. */
+    /* A 32-bit picture's colour is followed by a byte the formats that write it use
+       as the pixel's alpha, so its alpha is read as fully opaque when every pixel
+       carries the same alpha or when the pixels the alpha hides differ in colour -
+       colours that would be lost are meant to be seen. */
     alpha_state state = ALPHA_NO;
     if (p->depth == 32 && !uniform && !hidden_diff) {
         state = ALPHA_YES;

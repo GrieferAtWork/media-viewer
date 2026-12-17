@@ -190,9 +190,9 @@ static void fill_pixels(const RastSpec* s, unsigned char* px)
                     unsigned int v = fixture_rast_index(s, x, y);
                     r = g = bl = (int)v;
                 }
-                if (s->depth == 32) *p++ = (unsigned char)fixture_rast_alpha(s, x, y);
                 if (s->type == 3) { *p++ = (unsigned char)r; *p++ = (unsigned char)g; *p++ = (unsigned char)bl; }
                 else              { *p++ = (unsigned char)bl; *p++ = (unsigned char)g; *p++ = (unsigned char)r; }
+                if (s->depth == 32) *p++ = (unsigned char)fixture_rast_alpha(s, x, y);
             }
         } else {
             for (int x = 0; x < s->w; ++x) {

@@ -801,9 +801,14 @@ pictures one after another; each is a frame of the same item.
   following byte is the run length minus one (`128 0` is a literal `128`), and for a
   run of more than one byte the byte after that is the value. The stream covers the
   row padding bytes, so a run spans row boundaries.
-- A 32-bit picture reports alpha only when its pixels carry different alpha bytes
-  and the pixels those bytes hide all have the same colour; otherwise every pixel
-  is drawn fully opaque.
+- A 32-bit pixel is the colour first - red, green, blue for type 3, blue, green, red
+  for every other type - followed by a byte that carries no colour. Pictures written
+  by the format put the pixel's alpha in that byte (`0` transparent, `255` opaque); it
+  reports alpha only when its pixels carry different alpha bytes and the pixels those
+  bytes hide all have the same colour, otherwise every pixel is drawn fully opaque.
+  - Decoders that take the uncoloured byte first put every channel one byte off.
+    Pictures made while the format was in use decode correctly with the colour-first
+    order.
 - Cancellation is checked before the read, before every read block, before every
   picture decode and every row of the pixel expansion.
 - Failures: `the media stream is closed`, `the sun raster file is empty`, `the sun
