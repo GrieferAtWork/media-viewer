@@ -329,9 +329,8 @@ static void t2_5_dpi_scaling(Window* win)
                "the button spans rows %d..%d but the band is rows %d..%d",
                by, by + h - 1, band_top, client_h - 1);
 
-        /* bar-height is normalized to button-height + 2*bar-pad, so the band
-           always fits its controls; only a client area smaller than the band
-           can clamp it away. */
+        /* Only the client area clamps the band: a client area smaller than the
+           band leaves a band that is too short for its controls. */
         window_set_size(win, 600, 20);
         ui_invalidate(window_render(win));
         test_input_pump(win);

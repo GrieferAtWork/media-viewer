@@ -528,12 +528,11 @@ static void t1_7_clamps(void)
     expect(test_config_warning_count(cfg) == 7, "7 clamps produced %d warnings",
            test_config_warning_count(cfg));
 
-    /* A band too short for its own padding is grown, never rejected. */
+    /* A band shorter than a padded row of buttons is kept as written. */
     config_set_int(cfg, "bar-height", 1);
-    int min_bar = cfg->button_h + 2 * cfg->bar_pad;
-    expect(cfg->bar_height == min_bar,
-           "bar-height 1 became %d, expected %d (button %d + 2 x pad %d)",
-           cfg->bar_height, min_bar, cfg->button_h, cfg->bar_pad);
+    expect(cfg->bar_height == 1,
+           "bar-height 1 became %d (button %d + 2 x pad %d)",
+           cfg->bar_height, cfg->button_h, cfg->bar_pad);
 
     /* The clamped value is what gets written out. */
     expect_value_text("split-separator", "1");
@@ -810,7 +809,6 @@ static DWORD WINAPI config_reader_thread(void* arg)
         config_rlock(cfg);
 
         /* normalize() guarantees both; a torn read could break either. */
-        if (cfg->bar_height < cfg->button_h + 2 * cfg->bar_pad) ++g_lock_inconsist;
         if (cfg->media_bg_alias && memcmp(cfg->media_bg, cfg->display_bg, 3) != 0) ++g_lock_inconsist;
 
         /* Font names are heap strings that a setter frees and replaces, so a
@@ -915,25 +913,24 @@ static void t1_17_lock_serializes_reads_and_writes(void)
     expect(g_lock_inconsist == 0, "%d of %d locked reads saw a half-applied config",
            g_lock_inconsist, g_lock_reads);
 
-    /* The state left behind is the last write. normalize() only ever grows
-       bar-height, so the peak (60 + 2*40) survives. */
+    /* The state left behind is the last write. bar-height is never written here,
+       so it keeps the value it started with. */
     expect(cfg->bar_pad == 40 && cfg->button_h == 2 &&
-           cfg->bar_height == 140,
+           cfg->bar_height == 40,
            "the final geometry is %d/%d/%d",
            cfg->bar_pad, cfg->button_h, cfg->bar_height);
 }
 
 /* --------------------------------------------------------------- T1.18 */
 
-/* Derived rules run after the whole file is read, so a key is never clamped
-   against a default that a later line of the same file overrides. */
-static void t1_18_derived_rules_after_the_whole_file(void)
+/* Derived rules run after the whole file is read, so they see the final value
+   of every key they depend on. */
+static void t1_18_key_order_and_short_bar_height(void)
 {
     Config* cfg = app_config(test_app());
     test_config_here("t1-18.ini");
 
-    /* bar-height is the first line: at that point bar-pad and button-height
-       are still the defaults, and the band rule must not fire yet. */
+    /* Geometry keys are read in the order they appear in the file. */
     write_ini(config_path(cfg),
              "bar-height=24\n"
              "bar-pad=0\n"
@@ -946,9 +943,7 @@ static void t1_18_derived_rules_after_the_whole_file(void)
 
     expect(cfg->bar_pad == 0, "bar-pad is %d", cfg->bar_pad);
     expect(cfg->button_h == 24, "button-height is %d", cfg->button_h);
-    expect(cfg->bar_height == 24,
-           "bar-height became %d, expected the written 24 (button %d + 2 x pad %d)",
-           cfg->bar_height, cfg->button_h, cfg->bar_pad);
+    expect(cfg->bar_height == 24, "bar-height became %d", cfg->bar_height);
 
     /* Reordering the same three lines gives the same result. */
     write_ini(config_path(cfg),
@@ -959,14 +954,13 @@ static void t1_18_derived_rules_after_the_whole_file(void)
     expect(cfg->bar_height == 24, "the reordered file gave a bar height of %d",
            cfg->bar_height);
 
-    /* The rule still grows a band that is genuinely too short. */
+    /* A band shorter than a padded row of buttons is kept as written. */
     write_ini(config_path(cfg),
              "bar-height=1\n"
              "button-height=20\n"
              "bar-pad=3\n");
     expect(config_load_file(cfg, config_path(cfg)), "the short-band file did not load");
-    expect(cfg->bar_height == 26, "bar-height 1 grew to %d, expected 26",
-           cfg->bar_height);
+    expect(cfg->bar_height == 1, "bar-height 1 became %d", cfg->bar_height);
 }
 
 /* --------------------------------------------------------------- T1.19 */
@@ -1030,7 +1024,7 @@ const Test phase1_tests[] = {
     UNIT_TEST("T1.14", "BOM and comment lines are parsed", t1_14_comments_and_bom),
     UNIT_TEST("T1.15", "values that do not fit are rejected", t1_15_values_that_do_not_fit),
     UNIT_TEST("T1.17", "loader threads read the config through the lock", t1_17_lock_serializes_reads_and_writes),
-    UNIT_TEST("T1.18", "derived rules see the whole file, not just the lines read so far", t1_18_derived_rules_after_the_whole_file),
+    UNIT_TEST("T1.18", "keys apply in file order and a short bar height is kept", t1_18_key_order_and_short_bar_height),
     UNIT_TEST("T1.19", "the default .ini name follows the exe name", t1_19_default_ini_is_named_after_the_exe),
     TEST_TABLE_END,
 };

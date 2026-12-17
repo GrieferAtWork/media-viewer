@@ -265,12 +265,6 @@ bool config_normalize(Config* cfg)
         }
     }
 
-    int need = cfg->button_h + 2 * cfg->bar_pad;
-    if (cfg->bar_height < need) {
-        cfg->bar_height = need;
-        changed = true;
-    }
-
     /* Turning geometry-remembering off discards the stored placement at once.
        (window-width/window-height simply stop being recorded.) */
     if (!cfg->remember_position && cfg->window_placement_known) {

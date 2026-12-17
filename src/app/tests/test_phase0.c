@@ -256,11 +256,10 @@ static void t0_3_config_seam(Window* win)
         test_frame_free(f);
     }
 
-    /* The band can never be smaller than a padded row of buttons. */
+    /* A band shorter than a padded row of buttons is kept as configured. */
     config_set_int(cfg, "bar-height", 1);
-    expect(cfg->bar_height == cfg->button_h + 2 * cfg->bar_pad,
-           "a bar height of 1 logical px was not clamped to %d",
-           cfg->button_h + 2 * cfg->bar_pad);
+    expect(cfg->bar_height == 1, "a bar height of 1 logical px became %d",
+           cfg->bar_height);
 
     /* Invalid values are ignored, not applied. */
     config_set_int(cfg, "bar-height", -5);

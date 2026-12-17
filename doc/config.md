@@ -301,7 +301,6 @@ committing, unless the user changed them in the dialog.
 
 - `media-background` set to the literal `display-background` records an alias: the
   media colour tracks the display background and is written back as the alias.
-- `bar-height` is grown to at least `button-height + 2 * bar-pad`.
 - `remember-position = false` clears `window-x`/`window-y` to -1 and
   `window-maximized` to false.
 

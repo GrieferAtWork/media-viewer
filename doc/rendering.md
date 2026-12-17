@@ -262,8 +262,9 @@ Zoom-, Zoom+, Zoom, Time, Seek, Play/Pause, Fullscreen, Next, Prev — keeping n
 `test_ui_bar_control_geometry(id, ...)` reports the box
 the last layout gave a control, false when it isn't in the band. Track bars share the
 width left after the buttons; the volume bar is capped at `volume-slider-max-width`
-logical px and the seek bar takes the width that frees up. `normalize()` guarantees
-`bar-height >= button-height + 2*bar-pad`, so only the window can clamp a band.
+logical px and the seek bar takes the width that frees up. `bar-height` is used as
+written, even when it is smaller than `button-height + 2*bar-pad`; the window still
+clamps the band to the client area.
 
 The bar also holds the play state: `ui_bar_restart_play_state()` (called when the file
 on screen changes) sets it from `autoplay`, `ui_bar_toggle_play_pause()` flips it (a
