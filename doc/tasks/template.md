@@ -15,7 +15,7 @@ tests pass and the commit is made.
 
 **Tests**
 
-- `T<N>.1 <name>` — <observable assertion>. <!-- TODO: Implementer must fill -->
+- `T<N>.1 <name>` — <observable assertion>. <!-- TODO: Implementer must fill; don't fill when writing tasks -->
 - ...
 
 **Commit.**
