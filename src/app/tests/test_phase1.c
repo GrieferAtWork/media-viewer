@@ -70,7 +70,9 @@ static const struct { const char* key; const char* def; } g_documented[] = {
 
     {"window-width",          "800"},
     {"window-height",         "600"},
-    {"bar-height",            "40"},
+    {"bar-position",          "bottom"},
+    {"bar-align",             "start"},
+    {"bar-thickness",         "40"},
     {"bar-pad",               "8"},
     {"button-width",          "36"},
     {"button-height",         "24"},
@@ -213,9 +215,9 @@ static void t1_1_defaults(void)
     }
 
     /* Defaults must be self-consistent: the bar fits a padded row of buttons. */
-    expect(cfg->bar_height >= cfg->button_h + 2 * cfg->bar_pad,
-           "the default bar height (%d) does not fit button %d + 2 x pad %d",
-           cfg->bar_height, cfg->button_h, cfg->bar_pad);
+    expect(cfg->bar_thickness >= cfg->button_h + 2 * cfg->bar_pad,
+           "the default bar thickness (%d) does not fit button %d + 2 x pad %d",
+           cfg->bar_thickness, cfg->button_h, cfg->bar_pad);
 
     /* Nothing was changed, so nothing needs writing. */
     expect(!test_config_dirty(cfg), "config_reset() left the config dirty");
@@ -240,7 +242,7 @@ static void t1_2_load_real_ini(Window* win)
         "checker-tile=32\n"
         "window-width=1024\n"
         "window-height=768\n"
-        "bar-height=60\n"
+        "bar-thickness=60\n"
         "font-size=24\n"
         "font=Courier New\n"
         "default-zoom-image=100\n"
@@ -275,7 +277,7 @@ static void t1_2_load_real_ini(Window* win)
     expect(cfg->checker_tile == 32, "checker-tile is %d", cfg->checker_tile);
     expect(cfg->logical_w == 1024 && cfg->logical_h == 768, "window size is %dx%d",
            cfg->logical_w, cfg->logical_h);
-    expect(cfg->bar_height == 60, "bar-height is %d", cfg->bar_height);
+    expect(cfg->bar_thickness == 60, "bar-thickness is %d", cfg->bar_thickness);
     expect(cfg->font_size == 24, "font-size is %d", cfg->font_size);
     expect(cfg->font_name && strcmp(cfg->font_name, "Courier New") == 0,
            "font is '%s'", cfg->font_name ? cfg->font_name : "");
@@ -321,7 +323,7 @@ static void t1_3_garbage_values(void)
         "zoom-step=banana\n"
         "autoplay=maybe\n"
         "split-layout=diagonal\n"
-        "bar-height=twelve\n"
+        "bar-thickness=twelve\n"
         "bind-prev=qwerty\n"
         "checker-tile=\n"
         "this line is not a pair\n";
@@ -341,7 +343,7 @@ static void t1_3_garbage_values(void)
     expect(cfg->autoplay, "autoplay is off");
     expect(cfg->split_layout == SPLIT_LEFT_RIGHT, "split-layout became %d",
            cfg->split_layout);
-    expect(cfg->bar_height == 40, "bar-height became %d", cfg->bar_height);
+    expect(cfg->bar_thickness == 40, "bar-thickness became %d", cfg->bar_thickness);
     expect(key_is_bound_to(CMD_PREV, VK_LEFT, 0), "the rejected bind-prev changed the default");
     expect(test_config_binding_count(cfg, CMD_PREV) == 3,
            "the rejected bind-prev left %d triggers, expected the 3 defaults",
@@ -402,8 +404,8 @@ static void t1_5_dirty_only_writes(void)
     expect(!test_config_dirty(cfg), "a fresh config is dirty before anything changes");
     expect(!config_save(cfg), "config_save() wrote a file although nothing changed");
 
-    config_set_int(cfg, "bar-height", 64);
-    expect(test_config_dirty(cfg), "changing bar-height did not mark the config dirty");
+    config_set_int(cfg, "bar-thickness", 64);
+    expect(test_config_dirty(cfg), "changing bar-thickness did not mark the config dirty");
 
     expect(config_save(cfg), "the first real change was not written");
 
@@ -411,11 +413,11 @@ static void t1_5_dirty_only_writes(void)
     expect(!config_save(cfg), "a second save with no change wrote again");
 
     /* Setting a key to the value it already has is not a change. */
-    config_set_int(cfg, "bar-height", 64);
+    config_set_int(cfg, "bar-thickness", 64);
     expect(!test_config_dirty(cfg), "setting a key to its current value marked it dirty");
     expect(!config_save(cfg), "a no-op change still wrote the file");
 
-    config_set_int(cfg, "bar-height", 72);
+    config_set_int(cfg, "bar-thickness", 72);
     expect(config_save(cfg), "the second real change was not written");
 
     /* What landed on disk is exactly the canonical text. */
@@ -529,10 +531,10 @@ static void t1_7_clamps(void)
            test_config_warning_count(cfg));
 
     /* A band shorter than a padded row of buttons is kept as written. */
-    config_set_int(cfg, "bar-height", 1);
-    expect(cfg->bar_height == 1,
-           "bar-height 1 became %d (button %d + 2 x pad %d)",
-           cfg->bar_height, cfg->button_h, cfg->bar_pad);
+    config_set_int(cfg, "bar-thickness", 1);
+    expect(cfg->bar_thickness == 1,
+           "bar-thickness 1 became %d (button %d + 2 x pad %d)",
+           cfg->bar_thickness, cfg->button_h, cfg->bar_pad);
 
     /* The clamped value is what gets written out. */
     expect_value_text("split-separator", "1");
@@ -663,7 +665,7 @@ static void t1_11_invalid_input_changes_nothing(void)
 
     expect(!config_set_int(cfg, "window-width", -100), "window-width -100 was accepted");
     expect(!config_set_int(cfg, "button-height", 0), "button-height 0 was accepted");
-    expect(!config_set_int(cfg, "bar-height", -5), "bar-height -5 was accepted");
+    expect(!config_set_int(cfg, "bar-thickness", -5), "bar-thickness -5 was accepted");
     expect(!config_set_int(cfg, "font-size", -3), "font-size -3 was accepted");
     expect(!test_config_set_colour(cfg, "text-color", 256, -1, 0),
            "the colour 256,-1,0 was accepted");
@@ -677,7 +679,7 @@ static void t1_11_invalid_input_changes_nothing(void)
     expect(cfg->logical_w == 800 && cfg->logical_h == 600,
            "the window size became %dx%d", cfg->logical_w, cfg->logical_h);
     expect(cfg->button_h == 24, "button-height became %d", cfg->button_h);
-    expect(cfg->bar_height == 40, "bar-height became %d", cfg->bar_height);
+    expect(cfg->bar_thickness == 40, "bar-thickness became %d", cfg->bar_thickness);
     expect(cfg->text_fg[0] == 0xFF && cfg->text_fg[1] == 0xFF &&
            cfg->text_fg[2] == 0xFF,
            "text colour became %02x%02x%02x",
@@ -913,26 +915,26 @@ static void t1_17_lock_serializes_reads_and_writes(void)
     expect(g_lock_inconsist == 0, "%d of %d locked reads saw a half-applied config",
            g_lock_inconsist, g_lock_reads);
 
-    /* The state left behind is the last write. bar-height is never written here,
+    /* The state left behind is the last write. bar-thickness is never written here,
        so it keeps the value it started with. */
     expect(cfg->bar_pad == 40 && cfg->button_h == 2 &&
-           cfg->bar_height == 40,
+           cfg->bar_thickness == 40,
            "the final geometry is %d/%d/%d",
-           cfg->bar_pad, cfg->button_h, cfg->bar_height);
+           cfg->bar_pad, cfg->button_h, cfg->bar_thickness);
 }
 
 /* --------------------------------------------------------------- T1.18 */
 
 /* Derived rules run after the whole file is read, so they see the final value
    of every key they depend on. */
-static void t1_18_key_order_and_short_bar_height(void)
+static void t1_18_key_order_and_short_bar_thickness(void)
 {
     Config* cfg = app_config(test_app());
     test_config_here("t1-18.ini");
 
     /* Geometry keys are read in the order they appear in the file. */
     write_ini(config_path(cfg),
-             "bar-height=24\n"
+             "bar-thickness=24\n"
              "bar-pad=0\n"
              "button-height=24\n");
 
@@ -943,24 +945,24 @@ static void t1_18_key_order_and_short_bar_height(void)
 
     expect(cfg->bar_pad == 0, "bar-pad is %d", cfg->bar_pad);
     expect(cfg->button_h == 24, "button-height is %d", cfg->button_h);
-    expect(cfg->bar_height == 24, "bar-height became %d", cfg->bar_height);
+    expect(cfg->bar_thickness == 24, "bar-thickness became %d", cfg->bar_thickness);
 
     /* Reordering the same three lines gives the same result. */
     write_ini(config_path(cfg),
              "button-height=24\n"
-             "bar-height=24\n"
+             "bar-thickness=24\n"
              "bar-pad=0\n");
     expect(config_load_file(cfg, config_path(cfg)), "the reordered file did not load");
-    expect(cfg->bar_height == 24, "the reordered file gave a bar height of %d",
-           cfg->bar_height);
+    expect(cfg->bar_thickness == 24, "the reordered file gave a bar thickness of %d",
+           cfg->bar_thickness);
 
     /* A band shorter than a padded row of buttons is kept as written. */
     write_ini(config_path(cfg),
-             "bar-height=1\n"
+             "bar-thickness=1\n"
              "button-height=20\n"
              "bar-pad=3\n");
     expect(config_load_file(cfg, config_path(cfg)), "the short-band file did not load");
-    expect(cfg->bar_height == 1, "bar-height 1 became %d", cfg->bar_height);
+    expect(cfg->bar_thickness == 1, "bar-thickness 1 became %d", cfg->bar_thickness);
 }
 
 /* --------------------------------------------------------------- T1.19 */
@@ -1024,7 +1026,7 @@ const Test phase1_tests[] = {
     UNIT_TEST("T1.14", "BOM and comment lines are parsed", t1_14_comments_and_bom),
     UNIT_TEST("T1.15", "values that do not fit are rejected", t1_15_values_that_do_not_fit),
     UNIT_TEST("T1.17", "loader threads read the config through the lock", t1_17_lock_serializes_reads_and_writes),
-    UNIT_TEST("T1.18", "keys apply in file order and a short bar height is kept", t1_18_key_order_and_short_bar_height),
+    UNIT_TEST("T1.18", "keys apply in file order and a short bar height is kept", t1_18_key_order_and_short_bar_thickness),
     UNIT_TEST("T1.19", "the default .ini name follows the exe name", t1_19_default_ini_is_named_after_the_exe),
     TEST_TABLE_END,
 };

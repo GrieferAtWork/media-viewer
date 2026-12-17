@@ -130,7 +130,7 @@ static void t7_17_controls_fit_the_band(Window* win)
 
     int cw = 0, ch = 0;
     window_get_client_size(win, &cw, &ch);
-    int band_top = ui_bar_band_top(window_bar(win), ch);
+    int band_top = test_band_top(win);
     expect(band_top >= 0, "the bar is visible but has no band");
 
     int prev_right = -1;
@@ -475,7 +475,7 @@ static void t7_24_band_click_is_not_a_media_click(Window* win)
 
     int cw = 0, ch = 0;
     window_get_client_size(win, &cw, &ch);
-    int band_top = ui_bar_band_top(window_bar(win), ch);
+    int band_top = test_band_top(win);
     expect(band_top > 0, "the bar is visible but has no band");
 
     int before = test_input_command_exec_count(win, CMD_PLAY_PAUSE);
@@ -735,7 +735,7 @@ static void t7_52_middle_zoom_pointer(Window* win)
 
     int cw = 0, ch = 0;
     window_get_client_size(win, &cw, &ch);
-    int band_top = ui_bar_band_top(window_bar(win), ch);
+    int band_top = test_band_top(win);
     expect(band_top > 0, "the bar is visible but has no band");
 
     HCURSOR arrow = LoadCursor(NULL, IDC_ARROW);

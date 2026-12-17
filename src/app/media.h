@@ -11,6 +11,7 @@
 #include "video.h"
 #include "textview.h"
 #include "transform.h"
+#include "ui_bar.h"      /* BarAreas: the control band and the media area */
 #include "media_overlay.h"
 #include "media_refine.h"
 
@@ -145,7 +146,7 @@ void          media_natural_size(Media* media, int* w, int* h);
    false means the render fallback (status text) applies. */
 bool media_composite(Media* media, HDC dc, unsigned char* dst, int world_w, int world_h,
                      int* view_x, int* view_y, int client_w, int client_h,
-                     int media_bottom, const PaneRect* pane);
+                     const BarAreas* areas, const PaneRect* pane);
 
 /* Forgets the composited scene: a new composite buffer holds none. */
 void media_scene_reset(Media* media);

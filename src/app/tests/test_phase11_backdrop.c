@@ -26,12 +26,12 @@
    while a side of the new unit is still decoding.
    -------------------------------------------------------------------------- */
 
-/* The media area: everything under the control bar. */
-static void media_area(Window* win, int* w, int* bottom)
+/* The media area: the client area beside the control bar. */
+static void media_area(Window* win, BarAreas* areas, int* w, int* bottom)
 {
-    int h;
-    window_get_client_size(win, w, &h);
-    *bottom = h - ui_bar_height(window_bar(win));
+    test_client_areas(win, areas);
+    *w = areas->media.right - areas->media.left;
+    *bottom = areas->media.bottom;
 }
 
 /* Pixels in the rectangle (x0,y0)-(x1,y1) that are not the display background:
@@ -145,10 +145,11 @@ static void t11_33_a_decoding_side_keeps_the_media_pane(Window* win)
     expect(render_textview(window_render(win)) == media_textview(split_side_b(render_split(window_render(win)))),
            "the pane on screen is not the new description");
 
+    BarAreas areas;
     int w, bottom;
-    media_area(win, &w, &bottom);
+    media_area(win, &areas, &w, &bottom);
     PaneRect pane, text;
-    expect(split_rects(render_split(window_render(win)), w, bottom, &pane, &text), "the unit produced no panes");
+    expect(split_rects(render_split(window_render(win)), &areas, &pane, &text), "the unit produced no panes");
 
     int tx, ty, tw, th;
     expect(loading_box(win, pane.w, pane.h, &tx, &ty, &tw, &th), "the loading text cannot be measured");
@@ -196,10 +197,11 @@ static void t11_34_the_loading_text_survives_a_pan(Window* win)
     expect(test_loader_wait_overlay(slow, 2000), "the held decode never armed the overlay");
     test_loader_release(media_loader(split_side_b(render_split(window_render(win)))));
 
+    BarAreas areas;
     int w, bottom;
-    media_area(win, &w, &bottom);
+    media_area(win, &areas, &w, &bottom);
     PaneRect pane, text;
-    split_rects(render_split(window_render(win)), w, bottom, &pane, &text);
+    split_rects(render_split(window_render(win)), &areas, &pane, &text);
 
     int tx, ty, tw, th;
     expect(loading_box(win, pane.w, pane.h, &tx, &ty, &tw, &th), "the loading text cannot be measured");
@@ -266,10 +268,11 @@ static void t11_35_a_unit_without_side_b_has_no_text_pane(Window* win)
     expect(strcmp(media_current_path(held), fast_media) == 0,
            "the media pane shows \"%s\"", media_current_path(held));
 
+    BarAreas areas;
     int w, bottom;
-    media_area(win, &w, &bottom);
+    media_area(win, &areas, &w, &bottom);
     PaneRect pane, text;
-    split_rects(render_split(window_render(win)), w, bottom, &pane, &text);
+    split_rects(render_split(window_render(win)), &areas, &pane, &text);
     expect(pane.w == w && pane.h == bottom, "the media pane is (%d,%d) %dx%d, not the whole area",
            pane.x, pane.y, pane.w, pane.h);
 

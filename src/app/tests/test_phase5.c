@@ -56,12 +56,12 @@ static const char* shown_path(Window* win)
     return p ? p : "";
 }
 
-/* Bottom edge of the media area: the client height minus the control bar. */
+/* Bottom edge of the media area: the client area beside the control bar. */
 static int media_area_bottom(Window* win)
 {
-    int w, h;
-    window_get_client_size(win, &w, &h);
-    return h - ui_bar_height(window_bar(win));
+    BarAreas areas;
+    test_client_areas(win, &areas);
+    return areas.media.bottom;
 }
 
 /* Where the media on screen sits and which pixels it is drawn from. A preview

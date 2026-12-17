@@ -45,9 +45,7 @@ static int gesture_area(Window* win, int x, int y)
 
     int w = 0, h = 0;
     window_get_client_size(win, &w, &h);
-    (void)w;
-    int band_top = ui_bar_band_top(window_bar(win), h);
-    return (band_top < 0 || y < band_top) ? AREA_MEDIA : AREA_ANY;
+    return ui_bar_band_contains(window_bar(win), x, y, w, h) ? AREA_ANY : AREA_MEDIA;
 }
 
 static int run_key_bindings(Window* win, int vk, int mods)

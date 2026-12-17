@@ -178,10 +178,10 @@ static void t0_2_window_and_capture(Window* win)
     expect_region_is(f, 0, 0, 0, 0, cfg->display_bg[0], cfg->display_bg[1],
                      cfg->display_bg[2], 255, "display background");
 
-    int bar_h = ui_bar_height(window_bar(win));
-    expect(bar_h == dpi_scale(cfg->bar_height, (UINT)dpi),
-          "the bar is %d device pixels tall; config says %d logical at %d dpi",
-          bar_h, cfg->bar_height, dpi);
+    int bar_h = ui_bar_thickness(window_bar(win));
+    expect(bar_h == dpi_scale(cfg->bar_thickness, (UINT)dpi),
+          "the bar is %d device pixels thick; config says %d logical at %d dpi",
+          bar_h, cfg->bar_thickness, dpi);
     expect(bar_h == dpi_scale(cfg->button_h + 2 * cfg->bar_pad, (UINT)dpi),
           "the bar (%d px) does not fit a padded row of buttons "
           "(button %d + 2 x pad %d logical)", bar_h, cfg->button_h, cfg->bar_pad);
@@ -189,7 +189,7 @@ static void t0_2_window_and_capture(Window* win)
     int bar_top = h - bar_h;
     expect(bar_top > 0, "the control bar fills the whole client area");
 
-    /* The band boundary is exactly ui_bar_height(): bar colour below,
+    /* The band boundary is exactly ui_bar_thickness(): bar colour below,
        display background above. */
     expect_region_is(f, w - 40, bar_top, w - 10, h - 1,
                      cfg->bar_bg[0], cfg->bar_bg[1], cfg->bar_bg[2], 255,
@@ -233,36 +233,36 @@ static void t0_3_config_seam(Window* win)
     if (f) {
         expect_region_is(f, 0, 0, 0, 0, 0x12, 0x34, 0x56, 255,
                          "display background after a config change");
-        int bar_top = h - ui_bar_height(window_bar(win));
+        int bar_top = h - ui_bar_thickness(window_bar(win));
         expect_region_is(f, w - 40, bar_top + 2, w - 10, h - 1,
                          0xFE, 0xDC, 0xBA, 255, "bar colour after a config change");
         test_frame_free(f);
     }
 
-    /* A taller band moves the boundary; the window is not recreated. */
-    config_set_int(cfg, "bar-height", 80);
+    /* A thicker band moves the boundary; the window is not recreated. */
+    config_set_int(cfg, "bar-thickness", 80);
     ui_invalidate(window_render(win));
     f = test_frame_capture(win, window_render(win));
     if (f) {
-        int bar_h = ui_bar_height(window_bar(win));
+        int bar_h = ui_bar_thickness(window_bar(win));
         expect(bar_h == dpi_scale(80, dpi),
-               "bar height did not follow the config (%d px, expected %d)",
+               "bar thickness did not follow the config (%d px, expected %d)",
                bar_h, dpi_scale(80, dpi));
         int bar_top = f->h - bar_h;
         expect_region_is(f, 0, bar_top, f->w - 1, f->h - 1,
-                         0xFE, 0xDC, 0xBA, 255, "the taller bar band");
+                         0xFE, 0xDC, 0xBA, 255, "the thicker bar band");
         expect_region_is(f, 0, bar_top - 1, f->w - 1, bar_top - 1,
-                         0x12, 0x34, 0x56, 255, "background above the taller bar");
+                         0x12, 0x34, 0x56, 255, "background above the thicker bar");
         test_frame_free(f);
     }
 
-    /* A band shorter than a padded row of buttons is kept as configured. */
-    config_set_int(cfg, "bar-height", 1);
-    expect(cfg->bar_height == 1, "a bar height of 1 logical px became %d",
-           cfg->bar_height);
+    /* A band thinner than a padded row of buttons is kept as configured. */
+    config_set_int(cfg, "bar-thickness", 1);
+    expect(cfg->bar_thickness == 1, "a bar thickness of 1 logical px became %d",
+           cfg->bar_thickness);
 
     /* Invalid values are ignored, not applied. */
-    config_set_int(cfg, "bar-height", -5);
+    config_set_int(cfg, "bar-thickness", -5);
     config_set_int(cfg, "window-width", 0);
     config_set_int(cfg, "window-height", 0);
     config_set_int(cfg, "font-size", 0);
@@ -274,7 +274,7 @@ static void t0_3_config_seam(Window* win)
     config_reset(cfg);
     expect(cfg->display_bg[0] == 0x00 &&
            cfg->bar_bg[0] == 0x33 &&
-           cfg->bar_height == 40 &&
+           cfg->bar_thickness == 40 &&
            cfg->fullscreen_bar_visibility == BAR_NEVER,
            "config_reset() did not restore the defaults");
 

@@ -100,15 +100,16 @@ struct Media {
     int                 _vec_w, _vec_h;   /* [valid_if(_vec_ctx)] natural size of the drawing */
     Image               _vec_raster;      /* [owned] the window-sized scratch one paint fills */
 
-    /* The backdrop this item last painted: the control-bar band plus the display
-       background around its media rect. It needs repainting only when that rect,
-       the area it sits in, the viewport, or one of the two colours differ from these. */
+    /* The backdrop this item last painted: the display background around its media
+       rect. It needs repainting only when that rect, the area it sits in, the
+       viewport or the display colour differ from these; the band is painted whole by
+       every composite. */
     bool            _bg_valid;                          /* true when the fields below describe a painted area */
-    int             _bg_w, _bg_h, _bg_bottom;           /* [valid_if(_bg_valid)] client size and band position */
+    int             _bg_w, _bg_h;                       /* [valid_if(_bg_valid)] media area size */
+    RECT            _bg_band;                           /* [valid_if(_bg_valid)] the control bar's box */
     int             _bg_vx, _bg_vy;                     /* [valid_if(_bg_valid)] viewport origin it was painted at */
     int             _bg_x0, _bg_y0, _bg_x1, _bg_y1;     /* [valid_if(_bg_valid)] media rect left unpainted */
     unsigned char   _bg_rgb[3];                         /* [valid_if(_bg_valid)] display colour used */
-    unsigned char   _bg_bar[3];                         /* [valid_if(_bg_valid)] control-bar colour used */
 
     /* The composited scene, reusable when a view only slides the media rect by whole
        device pixels: the composite buffer is a world DIB, the client area a viewport,
@@ -120,10 +121,11 @@ struct Media {
     long long           _scene_gen;       /* [valid_if(_scene_valid)] content generation of those pixels */
     int                 _scene_dw, _scene_dh;      /* [valid_if(_scene_valid)] displayed media size */
     ScaleKernel         _scene_kernel;    /* [valid_if(_scene_valid)] kernel the scene was scaled with */
-    int                 _scene_w, _scene_h, _scene_bottom;   /* [valid_if(_scene_valid)] window geometry */
+    int                 _scene_w, _scene_h;                   /* [valid_if(_scene_valid)] window geometry */
+    RECT                _scene_band;                          /* [valid_if(_scene_valid)] the control bar's box */
     int                 _scene_mx, _scene_my, _scene_mw, _scene_mh;  /* [valid_if(_scene_valid)] media rect */
     int                 _scene_bg_mode, _scene_tile;         /* [valid_if(_scene_valid)] media background */
-    unsigned char       _scene_bg[3], _scene_bar[3];         /* [valid_if(_scene_valid)] colours used */
+    unsigned char       _scene_bg[3];                       /* [valid_if(_scene_valid)] media background colour used */
     long long           _scene_anchor_x, _scene_anchor_y;    /* [valid_if(_scene_valid)] world origin of the scene */
 };
 
@@ -654,9 +656,9 @@ bool media_overlay_wanted(Media* m)
    exception: the tiles are anchored to the client origin, so a slid viewport
    would move them with the media. */
 static bool scene_matches(const Media* m, const MediaRect* view, const Image* im,
-                          const MediaBg* bg, const Config* c, ScaleKernel kernel,
+                          const MediaBg* bg, ScaleKernel kernel,
                           bool refine, bool loading,
-                          int client_w, int client_h, int media_bottom,
+                          int client_w, int client_h, const RECT* band,
                           const PaneRect* pane)
 {
     app_assert(m != NULL);
@@ -664,12 +666,14 @@ static bool scene_matches(const Media* m, const MediaRect* view, const Image* im
     if (m->_scene_px != im->bgra || m->_scene_gen != m->_content_gen) return false;
     if (m->_scene_dw != view->dw || m->_scene_dh != view->dh) return false;
     if (m->_scene_kernel != kernel) return false;
-    if (m->_scene_w != client_w || m->_scene_h != client_h || m->_scene_bottom != media_bottom)
+    if (m->_scene_w != client_w || m->_scene_h != client_h) return false;
+    if (m->_scene_band.left  != band->left  || m->_scene_band.right  != band->right ||
+        m->_scene_band.top   != band->top   || m->_scene_band.bottom != band->bottom)
         return false;
     if (m->_scene_mx != pane->x || m->_scene_my != pane->y ||
         m->_scene_mw != pane->w || m->_scene_mh != pane->h) return false;
     if (m->_scene_bg_mode != bg->mode || m->_scene_tile != bg->tile) return false;
-    if (memcmp(m->_scene_bg, bg->rgb, 3) != 0 || memcmp(m->_scene_bar, c->bar_bg, 3) != 0)
+    if (memcmp(m->_scene_bg, bg->rgb, 3) != 0)
         return false;
     if (image_has_alpha(im) && bg->mode != MEDIA_BG_SOLID) return false;
     return true;
@@ -685,55 +689,69 @@ static void pane_background(const Config* c, Window* window, MediaBg* bg)
     bg->tile   = dpi_scale(c->checker_tile, window_dpi(window));
 }
 
+/* The top-left pixel of a client-space rect inside the viewport buffer. */
+static unsigned char* rect_bits(unsigned char* vb, int stride, const RECT* r)
+{
+    return vb + (size_t)r->top * (size_t)stride * 4 + (size_t)r->left * 4;
+}
+
+static int rect_w(const RECT* r) { return r->right - r->left; }
+static int rect_h(const RECT* r) { return r->bottom - r->top; }
+
 /* The backdrop of the media area - the control-bar band and the display background
    around the media rect - as this item last painted it. A composite that paints the
    area records what it painted; one that paints nothing hands the area to the render
    fallback, so the record goes. */
-static void record_media_background(Media* m, int vx, int vy, int area_w, int area_h, int client_h,
+static void record_media_background(Media* m, int vx, int vy, const BarAreas* areas,
                                     int rect_x0, int rect_y0, int rect_x1, int rect_y1,
                                     const Config* c)
 {
     m->_bg_valid  = true;
     m->_bg_vx = vx; m->_bg_vy = vy;
-    m->_bg_w  = area_w; m->_bg_h = client_h; m->_bg_bottom = area_h;
+    m->_bg_w  = rect_w(&areas->media); m->_bg_h = rect_h(&areas->media);
+    m->_bg_band = areas->band;
     m->_bg_x0 = rect_x0; m->_bg_y0 = rect_y0; m->_bg_x1 = rect_x1; m->_bg_y1 = rect_y1;
     memcpy(m->_bg_rgb, c->display_bg, 3);
-    memcpy(m->_bg_bar, c->bar_bg, 3);
 }
 
 /* Does the record describe the area this composite is about to paint? */
-static bool media_background_matches(const Media* m, int vx, int vy, int area_w, int area_h,
-                                     int client_h, int rect_x0, int rect_y0, int rect_x1, int rect_y1,
+static bool media_background_matches(const Media* m, int vx, int vy, const BarAreas* areas,
+                                     int rect_x0, int rect_y0, int rect_x1, int rect_y1,
                                      const Config* c)
 {
     return m->_bg_valid &&
            m->_bg_vx     == vx    && m->_bg_vy     == vy    &&
-           m->_bg_w      == area_w && m->_bg_h     == client_h &&
-           m->_bg_bottom == area_h &&
+           m->_bg_w      == rect_w(&areas->media) && m->_bg_h == rect_h(&areas->media) &&
+           m->_bg_band.left  == areas->band.left  &&
+           m->_bg_band.right == areas->band.right &&
+           m->_bg_band.top   == areas->band.top   &&
+           m->_bg_band.bottom == areas->band.bottom &&
            m->_bg_x0     == rect_x0 && m->_bg_y0   == rect_y0 &&
            m->_bg_x1     == rect_x1 && m->_bg_y1   == rect_y1 &&
            m->_bg_rgb[0] == c->display_bg[0] &&
            m->_bg_rgb[1] == c->display_bg[1] &&
-           m->_bg_rgb[2] == c->display_bg[2] &&
-           m->_bg_bar[0] == c->bar_bg[0] &&
-           m->_bg_bar[1] == c->bar_bg[1] &&
-           m->_bg_bar[2] == c->bar_bg[2];
+           m->_bg_rgb[2] == c->display_bg[2];
 }
 
-/* Band plus display background, painted only when the rect, the area, the viewport,
-   the display colour or the bar colour changed since this item last painted them:
-   a new frame of a playing item writes inside the media rect and nothing else. */
+/* The band every composite, the display background only when the rect, the area, the
+   viewport or the display colour changed since this item last painted it: a new frame
+   of a playing item writes inside the media rect and nothing else. */
 static void paint_media_backdrop(Media* m, unsigned char* vb, int stride,
-                                 int vx, int vy, int area_w, int area_h, int client_h,
+                                 int vx, int vy, const BarAreas* areas,
                                  int rect_x0, int rect_y0, int rect_x1, int rect_y1,
                                  const Config* c)
 {
-    if (media_background_matches(m, vx, vy, area_w, area_h, client_h,
+    paint_band(rect_bits(vb, stride, &areas->band), stride,
+               rect_w(&areas->band), rect_h(&areas->band), c);
+
+    if (media_background_matches(m, vx, vy, areas,
                                  rect_x0, rect_y0, rect_x1, rect_y1, c)) return;
 
-    paint_band(vb, stride, area_w, area_h, client_h, c);
-    paint_area_background(vb, stride, area_w, area_h, rect_x0, rect_y0, rect_x1, rect_y1, c);
-    record_media_background(m, vx, vy, area_w, area_h, client_h,
+    paint_area_background(rect_bits(vb, stride, &areas->media), stride,
+                         rect_w(&areas->media), rect_h(&areas->media),
+                         rect_x0 - areas->media.left, rect_y0 - areas->media.top,
+                         rect_x1 - areas->media.left, rect_y1 - areas->media.top, c);
+    record_media_background(m, vx, vy, areas,
                            rect_x0, rect_y0, rect_x1, rect_y1, c);
 }
 
@@ -742,7 +760,7 @@ static void paint_media_backdrop(Media* m, unsigned char* vb, int stride,
    puts into it. Pixels outside the media rect stay the display background. */
 static bool composite_vector(Media* m, HDC dc, unsigned char* dst, int world_w, int world_h,
                              int* view_x, int* view_y, int client_w, int client_h,
-                             int media_bottom, const Config* c, bool loading,
+                             const BarAreas* areas, const Config* c, bool loading,
                              const PaneRect* pane)
 {
     app_assert(m != NULL);
@@ -759,14 +777,13 @@ static bool composite_vector(Media* m, HDC dc, unsigned char* dst, int world_w, 
     /* view is pane-local; the composite works in client coordinates. */
     int ox = view.x0 + pane->x;
     int oy = view.y0 + pane->y;
-    int x0 = ox > 0 ? ox : 0;
-    int y0 = oy > 0 ? oy : 0;
+    int x0 = ox > areas->media.left ? ox : areas->media.left;
+    int y0 = oy > areas->media.top ? oy : areas->media.top;
     int rx1 = view.x1 + pane->x, ry1 = view.y1 + pane->y;
-    int x1 = rx1 < client_w ? rx1 : client_w;
-    int y1 = ry1 < media_bottom ? ry1 : media_bottom;
+    int x1 = rx1 < areas->media.right ? rx1 : areas->media.right;
+    int y1 = ry1 < areas->media.bottom ? ry1 : areas->media.bottom;
 
-    paint_media_backdrop(m, vb, world_w, vx, vy, client_w, media_bottom, client_h,
-                         x0, y0, x1, y1, c);
+    paint_media_backdrop(m, vb, world_w, vx, vy, areas, x0, y0, x1, y1, c);
 
     /* The pane has no area: there is nothing to rasterize. */
     if (pane->w <= 0 || pane->h <= 0) {
@@ -916,7 +933,7 @@ static void composite_ffmpeg_frame(Media* m, const AVFrame* fr, unsigned char* v
 
 bool media_composite(Media* m, HDC dc, unsigned char* dst, int world_w, int world_h,
                      int* view_x, int* view_y, int client_w, int client_h,
-                     int media_bottom, const PaneRect* pane)
+                     const BarAreas* areas, const PaneRect* pane)
 {
     app_assert(m != NULL);
 
@@ -931,16 +948,15 @@ bool media_composite(Media* m, HDC dc, unsigned char* dst, int world_w, int worl
 
     if (!dc || !dst || client_w <= 0 || client_h <= 0 ||
         world_w < client_w || world_h < client_h) return false;
-    if (media_bottom < 0) media_bottom = 0;
+    app_assert(areas != NULL);
     app_assert(pane != NULL);
     const Config* c = window_config(m->_owner_window);
     bool loading = media_overlay_wanted(m);
-    int area_h = media_bottom;
 
     if (m->_vec_ctx) {
         media_scene_reset(m);
         return composite_vector(m, dc, dst, world_w, world_h, view_x, view_y,
-                                client_w, client_h, media_bottom, c, loading, pane);
+                                client_w, client_h, areas, c, loading, pane);
     }
 
     /* A text media is the pane: the composite fills the area it sits on and the
@@ -951,8 +967,7 @@ bool media_composite(Media* m, HDC dc, unsigned char* dst, int world_w, int worl
         *view_x = vx; *view_y = vy;
         unsigned char* vb = dst + (size_t)vy * (size_t)world_w * 4 + (size_t)vx * 4;
 
-        paint_media_backdrop(m, vb, world_w, vx, vy, client_w, area_h, client_h,
-                            0, 0, 0, 0, c);
+        paint_media_backdrop(m, vb, world_w, vx, vy, areas, 0, 0, 0, 0, c);
         media_place_pane(m, pane);
 
         if (loading) media_draw_loading(m, dc, pane, vx, vy);
@@ -968,8 +983,7 @@ bool media_composite(Media* m, HDC dc, unsigned char* dst, int world_w, int worl
         *view_x = vx; *view_y = vy;
         unsigned char* vb = dst + (size_t)vy * (size_t)world_w * 4 + (size_t)vx * 4;
 
-        paint_media_backdrop(m, vb, world_w, vx, vy, client_w, area_h, client_h,
-                            0, 0, 0, 0, c);
+        paint_media_backdrop(m, vb, world_w, vx, vy, areas, 0, 0, 0, 0, c);
 
         if (loading) {
             /* No pixels yet: the overlay covers the pane. */
@@ -1016,10 +1030,10 @@ bool media_composite(Media* m, HDC dc, unsigned char* dst, int world_w, int worl
     view.x1  = view.x0 + dw;
     view.y1  = view.y0 + dh;
 
-    int x0 = view.x0 > 0 ? view.x0 : 0;
-    int y0 = view.y0 > 0 ? view.y0 : 0;
-    int x1 = view.x1 < client_w ? view.x1 : client_w;
-    int y1 = view.y1 < media_bottom ? view.y1 : media_bottom;
+    int x0 = view.x0 > areas->media.left ? view.x0 : areas->media.left;
+    int y0 = view.y0 > areas->media.top ? view.y0 : areas->media.top;
+    int x1 = view.x1 < areas->media.right ? view.x1 : areas->media.right;
+    int y1 = view.y1 < areas->media.bottom ? view.y1 : areas->media.bottom;
 
     MediaBg bg;
     pane_background(c, m->_owner_window, &bg);
@@ -1043,8 +1057,7 @@ bool media_composite(Media* m, HDC dc, unsigned char* dst, int world_w, int worl
         unsigned char* vb = dst + (size_t)vy * (size_t)world_w * 4 + (size_t)vx * 4;
         /* The frame writes inside the media rect and nowhere else: the band and the
            display background around it keep what this view last painted. */
-        paint_media_backdrop(m, vb, world_w, vx, vy, client_w, area_h, client_h,
-                            x0, y0, x1, y1, c);
+        paint_media_backdrop(m, vb, world_w, vx, vy, areas, x0, y0, x1, y1, c);
         if (x1 > x0 && y1 > y0)
             composite_ffmpeg_frame(m, fr, vb, world_w, &view, x0, y0, x1, y1, kernel);
     } else {
@@ -1060,8 +1073,8 @@ bool media_composite(Media* m, HDC dc, unsigned char* dst, int world_w, int worl
            part of the scene already drawn. */
         int shx = 0, shy = 0;
         bool slid = false;
-        if (scene_matches(m, &view, im, &bg, c, kernel, refine, loading, client_w, client_h,
-                         media_bottom, pane)) {
+        if (scene_matches(m, &view, im, &bg, kernel, refine, loading, client_w, client_h,
+                          &areas->band, pane)) {
             long long nx = m->_scene_anchor_x - (long long)view.x0;
             long long ny = m->_scene_anchor_y - (long long)view.y0;
             if (nx >= 0 && nx + client_w <= world_w &&
@@ -1088,7 +1101,7 @@ bool media_composite(Media* m, HDC dc, unsigned char* dst, int world_w, int worl
         m->_scene_kernel    = refine ? KERNEL_NEAREST : kernel;
         m->_scene_w         = client_w;
         m->_scene_h         = client_h;
-        m->_scene_bottom    = media_bottom;
+        m->_scene_band      = areas->band;
         m->_scene_mx        = pane->x;
         m->_scene_my        = pane->y;
         m->_scene_mw        = pane->w;
@@ -1096,23 +1109,27 @@ bool media_composite(Media* m, HDC dc, unsigned char* dst, int world_w, int worl
         m->_scene_bg_mode   = bg.mode;
         m->_scene_tile      = bg.tile;
         memcpy(m->_scene_bg, bg.rgb, 3);
-        memcpy(m->_scene_bar, c->bar_bg, 3);
         m->_scene_anchor_x = (long long)view.x0 + vx;
         m->_scene_anchor_y = (long long)view.y0 + vy;
 
         unsigned char* vb = dst + (size_t)vy * (size_t)world_w * 4 + (size_t)vx * 4;
 
         if (slid) {
-            /* paint_exposed walks every viewport row: the shifted control band is
-               part of the region it repaints. Everything the viewport holds after
-               it matches this rect, so the background record moves with it. */
-            paint_exposed(vb, world_w, client_w, client_h, media_bottom, shx, shy,
-                          c, im, &view, kernel, &bg, x0, y0, x1, y1);
-            record_media_background(m, vx, vy, client_w, area_h, client_h,
-                                    x0, y0, x1, y1, c);
+            /* paint_exposed walks the media area, in area-local coordinates: the
+               media rect keeps its world position, the area slides with the
+               viewport. The band is not part of the area, so it is painted whole. */
+            int ax = areas->media.left, ay = areas->media.top;
+            view.x0 -= ax; view.y0 -= ay;
+
+            paint_exposed(rect_bits(vb, world_w, &areas->media), world_w,
+                          rect_w(&areas->media), rect_h(&areas->media), shx, shy,
+                          c, im, &view, kernel, &bg,
+                          x0 - ax, y0 - ay, x1 - ax, y1 - ay);
+            paint_band(rect_bits(vb, world_w, &areas->band), world_w,
+                       rect_w(&areas->band), rect_h(&areas->band), c);
+            record_media_background(m, vx, vy, areas, x0, y0, x1, y1, c);
         } else {
-            paint_media_backdrop(m, vb, world_w, vx, vy, client_w, area_h, client_h,
-                                 x0, y0, x1, y1, c);
+            paint_media_backdrop(m, vb, world_w, vx, vy, areas, x0, y0, x1, y1, c);
 
             if (x1 > x0 && y1 > y0) {
                 long long zn, zd;

@@ -77,7 +77,9 @@ An enum whose first value is `none` also accepts `false/0/no/off` for `none` and
 | `media-background` | `display-background` | colour or the alias | reject |
 | `checker-tile` | 16 | 1..10000 | clamp |
 | `window-width` / `window-height` | 800 / 600 | 1..100000 | reject |
-| `bar-height` | 40 | 1..100000 | reject |
+| `bar-position` | `bottom` | top, left, right, bottom | reject |
+| `bar-align` | `start` | start, end | reject |
+| `bar-thickness` | 40 | 1..100000 | reject |
 | `bar-pad` | 8 | 0..10000 | clamp |
 | `button-width` / `button-height` | 90 / 24 | 1..100000 | reject |
 | `volume-slider-max-width` | 150 | 1..100000 | reject |
@@ -148,7 +150,10 @@ side-to-side pad sweep pans (`touchpad_motion.c` multiplies by `dpi / 96`).
 Behaviour details live in the consuming module: `control-bar-visibility` and
 `fullscreen-bar-visibility` in `ui_bar.c` — the first applies outside fullscreen, the
 second inside it; `video+animation` shows the bar only for animated media, but always
-before any media is loaded — `doc/rendering.md`; `window-title` picks the title-bar
+before any media is loaded — `doc/rendering.md`; `bar-position` puts the band on a
+client edge and `bar-thickness` measures it across that edge, `bar-align` decides which
+end of the band the controls fill from and, for sliders, which end reads as zero —
+`ui_bar_band_rect`, `ui_bar_is_vertical`; `window-title` picks the title-bar
 text in `render.c`: the basename of the item on the pipeline (`basename`, the default),
 its whole path (`full-path`), or the app name `Media Viewer` whatever is on screen
 (`fixed`); with no item the first two show the message the empty media area carries —

@@ -250,12 +250,13 @@ static void t13_18_step_pauses_playing(Window* win)
 
 /* ------------- T13.19 a decoding video keeps the picture it replaced --------- */
 
-/* The media area: the client rect above the control band. */
+/* The media area: the client rect beside the control band. */
 static void video_media_area(Window* win, int* w, int* bottom)
 {
-    int h;
-    window_get_client_size(win, w, &h);
-    *bottom = h - ui_bar_height(window_bar(win));
+    BarAreas areas;
+    test_client_areas(win, &areas);
+    *w = areas.media.right - areas.media.left;
+    *bottom = areas.media.bottom;
 }
 
 /* The cell the centred "Loading..." text occupies in that area. */

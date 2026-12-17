@@ -30,11 +30,11 @@
    composite - its geometry comes from its HWND, the media half from pixels.
    -------------------------------------------------------------------------- */
 
-static void media_area(Window* win, int* w, int* bottom)
+static void media_area(Window* win, BarAreas* areas, int* w, int* bottom)
 {
-    int h;
-    window_get_client_size(win, w, &h);
-    *bottom = h - ui_bar_height(window_bar(win));
+    test_client_areas(win, areas);
+    *w = areas->media.right - areas->media.left;
+    *bottom = areas->media.bottom;
 }
 
 /* The text pane's rect in client coordinates. false when there is no pane. */
@@ -127,11 +127,12 @@ static void t11_13_a_pair_is_one_unit(Window* win)
            "the unit holds the wrong files");
 
     int w, bottom;
-    media_area(win, &w, &bottom);
+    BarAreas areas;
+    media_area(win, &areas, &w, &bottom);
     int half = w / 2;
 
     PaneRect pane, tp;
-    expect(split_rects(render_split(window_render(win)), w, bottom, &pane, &tp), "the unit produced no panes");
+    expect(split_rects(render_split(window_render(win)), &areas, &pane, &tp), "the unit produced no panes");
     expect(pane.x == 0 && pane.y == 0 && pane.w == half && pane.h == bottom,
            "the media pane is (%d,%d) %dx%d, not (0,0) %dx%d",
            pane.x, pane.y, pane.w, pane.h, half, bottom);
@@ -248,9 +249,10 @@ static void t11_16_the_five_layouts(Window* win)
         Frame* f = load_unit(win, "pair.png", "pair.txt");
 
         int w, bottom;
-        media_area(win, &w, &bottom);
+        BarAreas areas;
+        media_area(win, &areas, &w, &bottom);
         PaneRect pane, tp;
-        bool split = split_rects(render_split(window_render(win)), w, bottom, &pane, &tp);
+        bool split = split_rects(render_split(window_render(win)), &areas, &pane, &tp);
 
         if (strcmp(layouts[i], "none") == 0) {
             expect(!split, "%s produced panes anyway", layouts[i]);
@@ -307,7 +309,8 @@ static void t11_17_the_separator_is_draggable(Window* win)
     Frame* f = load_unit(win, "pair.png", "pair.txt");
 
     int w, bottom;
-    media_area(win, &w, &bottom);
+    BarAreas areas;
+    media_area(win, &areas, &w, &bottom);
     int b = w / 2;
 
     input_handle_mouse_down(win, b + 100, bottom / 2);
@@ -325,7 +328,7 @@ static void t11_17_the_separator_is_draggable(Window* win)
            cfg->split_separator);
 
     PaneRect pane, tp;
-    split_rects(render_split(window_render(win)), w, bottom, &pane, &tp);
+    split_rects(render_split(window_render(win)), &areas, &pane, &tp);
     expect(tp.x == 600 && tp.w == 200, "the text pane is (%d, %dx%d), not (600, 200x%d)",
            tp.x, tp.w, tp.h, bottom);
 
@@ -528,9 +531,10 @@ static void t11_24_zoom_stays_in_the_media_pane(Window* win)
     input_handle_mouse_wheel(win, 700, 300, WHEEL_DELTA);
 
     int w, bottom;
-    media_area(win, &w, &bottom);
+    BarAreas areas;
+    media_area(win, &areas, &w, &bottom);
     PaneRect pane, tp;
-    split_rects(render_split(window_render(win)), w, bottom, &pane, &tp);
+    split_rects(render_split(window_render(win)), &areas, &pane, &tp);
 
     ui_invalidate(window_render(win));
     f = test_frame_capture(win, window_render(win));
@@ -562,9 +566,10 @@ static void t11_25_a_media_click_clears_the_pane_focus(Window* win)
     expect(textview_is_focused(render_textview(window_render(win))), "the pane could not be given focus");
 
     int w, bottom;
-    media_area(win, &w, &bottom);
+    BarAreas areas;
+    media_area(win, &areas, &w, &bottom);
     PaneRect pane, tp;
-    expect(split_rects(render_split(window_render(win)), w, bottom, &pane, &tp), "the unit produced no panes");
+    expect(split_rects(render_split(window_render(win)), &areas, &pane, &tp), "the unit produced no panes");
 
     int cx = pane.x + pane.w / 2, cy = pane.y + pane.h / 2;
     test_ui_mouse_down(win, cx, cy);
@@ -593,7 +598,8 @@ static void t11_26_the_separator_shows_the_resize_cursor(Window* win)
     Frame* f = load_unit(win, "pair.png", "pair.txt");
 
     int w, bottom;
-    media_area(win, &w, &bottom);
+    BarAreas areas;
+    media_area(win, &areas, &w, &bottom);
     int b = w / 2;
 
     expect(input_cursor_at(win, b, bottom / 2) == LoadCursor(NULL, IDC_SIZEWE),
@@ -658,9 +664,10 @@ static void t11_27_none_layout_keeps_the_files_apart(Window* win)
     expect(!split_item_in_unit(render_split(window_render(win)), text), "the .txt belongs to a unit");
 
     int w, bottom;
-    media_area(win, &w, &bottom);
+    BarAreas areas;
+    media_area(win, &areas, &w, &bottom);
     PaneRect pane, tp;
-    expect(!split_rects(render_split(window_render(win)), w, bottom, &pane, &tp), "layout none still divided the area");
+    expect(!split_rects(render_split(window_render(win)), &areas, &pane, &tp), "layout none still divided the area");
     expect(pane.x == 0 && pane.y == 0 && pane.w == w && pane.h == bottom,
            "the media pane is (%d,%d) %dx%d, not the whole area %dx%d",
            pane.x, pane.y, pane.w, pane.h, w, bottom);
@@ -801,7 +808,8 @@ static void t11_37_a_double_click_on_the_separator_positions_it(Window* win)
     Frame* f = load_unit(win, "tallpair.png", "tallpair.txt");
 
     int w, bottom;
-    media_area(win, &w, &bottom);
+    BarAreas areas;
+    media_area(win, &areas, &w, &bottom);
     int b = (int)(0.5 * w + 0.5);
 
     int auto_before = test_input_command_exec_count(win, CMD_AUTO_SEPARATOR);
@@ -818,7 +826,7 @@ static void t11_37_a_double_click_on_the_separator_positions_it(Window* win)
        wide. */
     int want = (int)((double)bottom * 900 / 1200 + 0.5);
     PaneRect pane, tp;
-    expect(split_rects(render_split(window_render(win)), w, bottom, &pane, &tp),
+    expect(split_rects(render_split(window_render(win)), &areas, &pane, &tp),
            "the unit produced no panes");
     expect(pane.w == want && pane.h == bottom, "the media pane is %dx%d, not %dx%d",
            pane.w, pane.h, want, bottom);
@@ -868,9 +876,10 @@ static void t11_38_auto_positioning_follows_the_layout(Window* win)
                cases[i].layout, cfg->split_separator, cases[i].want);
 
         int w, bottom;
-        media_area(win, &w, &bottom);
+        BarAreas areas;
+        media_area(win, &areas, &w, &bottom);
         PaneRect pane, tp;
-        expect(split_rects(render_split(window_render(win)), w, bottom, &pane, &tp),
+        expect(split_rects(render_split(window_render(win)), &areas, &pane, &tp),
                "%s produced no panes", cases[i].layout);
 
         int mw, mh;
@@ -899,7 +908,8 @@ static void t11_39_the_limits_hold_the_separator_back(Window* win)
     /* pair.png is 4:3 in an area that is 4:3: the ideal ratio is 1.0. */
     Frame* f = load_unit(win, "pair.png", "pair.txt");
     int w, bottom;
-    media_area(win, &w, &bottom);
+    BarAreas areas;
+    media_area(win, &areas, &w, &bottom);
 
     config_set(cfg, "split-separator", "0.5");
     split_separator_auto(render_split(window_render(win)));
@@ -939,13 +949,13 @@ static void t11_39_the_limits_hold_the_separator_back(Window* win)
 
     PaneRect pane, tp;
     config_set(cfg, "split-separator", "1.0");
-    split_rects(render_split(window_render(win)), w, bottom, &pane, &tp);
+    split_rects(render_split(window_render(win)), &areas, &pane, &tp);
     expect(pane.w == w - 1 && tp.w == 1, "ratio 1.0 gives panes %d and %d px", pane.w, tp.w);
     expect(split_separator_grab(render_split(window_render(win)), w - 1, bottom / 2),
            "the separator cannot be grabbed at the right edge of the area");
 
     config_set(cfg, "split-separator", "0.0");
-    split_rects(render_split(window_render(win)), w, bottom, &pane, &tp);
+    split_rects(render_split(window_render(win)), &areas, &pane, &tp);
     expect(pane.w == 1 && tp.w == w - 1, "ratio 0.0 gives panes %d and %d px", pane.w, tp.w);
     expect(split_separator_grab(render_split(window_render(win)), 0, bottom / 2),
            "the separator cannot be grabbed at the left edge of the area");

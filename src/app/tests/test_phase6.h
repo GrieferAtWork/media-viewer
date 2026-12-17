@@ -13,7 +13,7 @@
    -------------------------------------------------------------------------- */
 
 extern const Test phase6_tests[];         /* T6.1 - T6.7, T6.12 - T6.19, T6.23, T6.26 - T6.31, T6.34, T6.40 */
-extern const Test phase6_render_tests[];  /* T6.8 - T6.11, T6.35, T6.36, T6.41 */
+extern const Test phase6_render_tests[];  /* T6.8 - T6.11, T6.35, T6.36, T6.41, T6.44 */
 extern const Test phase6_refine_tests[];  /* T6.20 - T6.22, T6.24, T6.25, T6.32, T6.33 */
 
 #endif

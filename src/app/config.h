@@ -70,6 +70,22 @@ typedef enum BarVisibility {
     BAR_ALWAYS = 2
 } BarVisibility;
 
+/* Which edge of the client area the control bar runs along. */
+typedef enum BarPosition {
+    BAR_POS_TOP    = 0,
+    BAR_POS_LEFT   = 1,
+    BAR_POS_RIGHT  = 2,
+    BAR_POS_BOTTOM = 3    /* default */
+} BarPosition;
+
+/* Which end of the bar the controls are placed at. It is also the end a slider
+   counts from: `start` is left for a top/bottom bar and top for a side bar,
+   `end` is right and bottom. */
+typedef enum BarAlign {
+    BAR_ALIGN_START = 0,   /* default */
+    BAR_ALIGN_END   = 1
+} BarAlign;
+
 /* What the bar's time label reads first: the time already played, or the time
    left of the run. The total is the same either way. */
 typedef enum TimeLabelMode {
@@ -127,11 +143,15 @@ typedef struct Config {
 
     int logical_w;                    /* default client width */
     int logical_h;                    /* default client height */
-    int bar_height;                   /* never smaller than button_h + 2*pad */
+    BarPosition bar_position;         /* the edge the control bar runs along */
+    BarAlign    bar_align;            /* the end of the bar the controls start at */
+    int bar_thickness;                /* across the bar: height for a top/bottom bar,
+                                         width for a side bar; kept as written */
     int bar_pad;
     int button_w;
     int button_h;
-    int volume_slider_max_w;          /* the volume track bar never grows past this (logical px) */
+    int volume_slider_max_w;          /* the volume track bar never grows past this
+                                         many logical px along the bar */
     int font_size;                    /* status / text-view font */
     int ui_font_size;                 /* context-menu text font */
     char* font_name;                  /* [0..1] [owned] heap string */

@@ -465,10 +465,11 @@ static void t13_11_backdrop_tracks_view(Window* win)
     test_config_set_colour(cfg, "display-background", 0x11, 0x22, 0x33);
     test_video_settle(win);
     Frame* a = test_frame_capture(win, window_render(win));
-    int band_top = ui_bar_composite_band(window_bar(win), a->w, a->h);
-    if (band_top < 0) band_top = a->h;
+    BarAreas areas;
+    ui_bar_composite_band(window_bar(win), a->w, a->h, &areas);
+    int area_bottom = areas.media.bottom;
 
-    int off = area_pixels_off_colour(a, band_top, x0, y0, x1, y1, 0x11, 0x22, 0x33);
+    int off = area_pixels_off_colour(a, area_bottom, x0, y0, x1, y1, 0x11, 0x22, 0x33);
     expect(off == 0, "%d area pixels are not the display background", off);
 
     /* Nothing changed: the area keeps the backdrop it already has. */
@@ -483,7 +484,8 @@ static void t13_11_backdrop_tracks_view(Window* win)
     test_config_set_colour(cfg, "bar-background", 0x77, 0x88, 0x99);
     test_video_settle(win);
     Frame* band = test_frame_capture(win, window_render(win));
-    expect_region_is(band, 0, band_top, band->w - 1, band->h - 1, 0x77, 0x88, 0x99, 255,
+    expect_region_is(band, areas.band.left, areas.band.top, band->w - 1, band->h - 1,
+                     0x77, 0x88, 0x99, 255,
                      "the band did not take the changed bar colour");
     test_frame_free(band);
 
@@ -491,7 +493,7 @@ static void t13_11_backdrop_tracks_view(Window* win)
     test_config_set_colour(cfg, "display-background", 0x44, 0x55, 0x66);
     test_video_settle(win);
     Frame* c = test_frame_capture(win, window_render(win));
-    off = area_pixels_off_colour(c, band_top, x0, y0, x1, y1, 0x44, 0x55, 0x66);
+    off = area_pixels_off_colour(c, area_bottom, x0, y0, x1, y1, 0x44, 0x55, 0x66);
     expect(off == 0, "the display-background change left %d area pixels on the old colour", off);
 
     /* A pan moves the rect: the area it vacated comes back to the background. */
@@ -500,7 +502,7 @@ static void t13_11_backdrop_tracks_view(Window* win)
     test_video_settle(win);
     test_media_display_rect(item, &x0, &y0, &x1, &y1);
     Frame* d = test_frame_capture(win, window_render(win));
-    off = area_pixels_off_colour(d, band_top, x0, y0, x1, y1, 0x44, 0x55, 0x66);
+    off = area_pixels_off_colour(d, area_bottom, x0, y0, x1, y1, 0x44, 0x55, 0x66);
     expect(off == 0, "the panned view left %d area pixels of the previous frame", off);
     test_frame_free(d);
 

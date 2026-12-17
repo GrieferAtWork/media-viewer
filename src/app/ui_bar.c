@@ -38,6 +38,19 @@
 /* Sliders are track bars driven by their own TBM_* messages. The bar's model
    holds range and thumb at all times - the control may not exist yet - and is
    pushed into the control whenever the two disagree. */
+
+/* A bar aligned to its far end counts a slider from that end: the control's
+   thumb sits at the near end when the model's value is at the far one. */
+static int slider_display(const UIBarControl* c, int pos)
+{
+    return c->_mirrored ? c->_min + (c->_max - pos) : pos;
+}
+
+static int slider_model(const UIBarControl* c, int shown_pos)
+{
+    return c->_mirrored ? c->_min + (c->_max - shown_pos) : shown_pos;
+}
+
 static void slider_set(UIBarControl* c, int min, int max, int pos)
 {
     app_assert(c != NULL);
@@ -61,7 +74,7 @@ static void slider_set(UIBarControl* c, int min, int max, int pos)
         if (max > old_max) SendMessageW(c->_hwnd, TBM_SETRANGEMAX, TRUE, (LPARAM)max);
         if (min > old_min) SendMessageW(c->_hwnd, TBM_SETRANGEMIN, TRUE, (LPARAM)min);
         if (max < old_max) SendMessageW(c->_hwnd, TBM_SETRANGEMAX, TRUE, (LPARAM)max);
-        SendMessageW(c->_hwnd, TBM_SETPOS,   TRUE, (LPARAM)pos);
+        SendMessageW(c->_hwnd, TBM_SETPOS,   TRUE, (LPARAM)slider_display(c, pos));
     }
 
     c->_configured = true;
@@ -118,26 +131,67 @@ void ui_bar_restart_play_state(UIBar* bar)
     bar->_controls[SLOT_SEEK]._pos = 0;
 }
 
-int ui_bar_height(UIBar* bar)
+int ui_bar_thickness(UIBar* bar)
 {
     if (!ui_bar_is_visible(bar)) return 0;
-    return dpi_scale(window_config(bar->_owner_window)->bar_height, window_dpi(bar->_owner_window));
+    return dpi_scale(window_config(bar->_owner_window)->bar_thickness,
+                     window_dpi(bar->_owner_window));
 }
 
-/* A window smaller than the band still renders: the band is clamped instead
-   of drawn outside the client area. */
-int ui_bar_band_height(UIBar* bar, int client_h)
+bool ui_bar_is_vertical(UIBar* bar)
 {
-    int h = ui_bar_height(bar);
-    if (h > client_h) h = client_h;
-    return h < 0 ? 0 : h;
+    app_assert(bar != NULL);
+    BarPosition p = window_config(bar->_owner_window)->bar_position;
+    return p == BAR_POS_LEFT || p == BAR_POS_RIGHT;
 }
 
-int ui_bar_band_top(UIBar* bar, int client_h)
+/* The band clamped to the client area, and the client area left for the media. */
+void ui_bar_band_rect(UIBar* bar, int client_w, int client_h, RECT* band, RECT* media)
 {
-    int band = ui_bar_band_height(bar, client_h);
-    if (band <= 0) return -1;
-    return client_h - band;
+    app_assert(bar != NULL);
+    app_assert(band != NULL);
+    app_assert(media != NULL);
+
+    int cw = client_w > 0 ? client_w : 0;
+    int ch = client_h > 0 ? client_h : 0;
+    int thick = ui_bar_thickness(bar);
+
+    if (thick <= 0 || cw <= 0 || ch <= 0) {
+        *band = (RECT){0, 0, 0, 0};
+        *media = (RECT){0, 0, cw, ch};
+        return;
+    }
+
+    switch (window_config(bar->_owner_window)->bar_position) {
+        case BAR_POS_TOP:
+            if (thick > ch) thick = ch;
+            *band  = (RECT){0, 0, cw, thick};
+            *media = (RECT){0, thick, cw, ch};
+            break;
+        case BAR_POS_LEFT:
+            if (thick > cw) thick = cw;
+            *band  = (RECT){0, 0, thick, ch};
+            *media = (RECT){thick, 0, cw, ch};
+            break;
+        case BAR_POS_RIGHT:
+            if (thick > cw) thick = cw;
+            *band  = (RECT){cw - thick, 0, cw, ch};
+            *media = (RECT){0, 0, cw - thick, ch};
+            break;
+        default:   /* BAR_POS_BOTTOM */
+            if (thick > ch) thick = ch;
+            *band  = (RECT){0, ch - thick, cw, ch};
+            *media = (RECT){0, 0, cw, ch - thick};
+            break;
+    }
+}
+
+bool ui_bar_band_contains(UIBar* bar, int x, int y, int client_w, int client_h)
+{
+    RECT band, media;
+    ui_bar_band_rect(bar, client_w, client_h, &band, &media);
+    return band.right > band.left && band.bottom > band.top &&
+           x >= band.left && x < band.right && y >= band.top && y < band.bottom;
 }
 
 /* The play state is the media's own: playback owns it, everything else has
@@ -403,6 +457,50 @@ static void update_labels(UIBar* bar)
 static LRESULT CALLBACK bar_button_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
 static LRESULT CALLBACK bar_slider_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
 
+/* Create (or recreate) a slot's track bar: horizontal along a top/bottom bar,
+   vertical along a side bar. The old control is destroyed when its orientation
+   no longer matches the bar. */
+static void create_band_slider(UIBar* bar, UIBarControl* c, HWND parent,
+                               int w, int h, bool vertical)
+{
+    const DWORD style = WS_CHILD | WS_VISIBLE |
+                        (vertical ? TBS_VERT : TBS_HORZ) | TBS_NOTICKS;
+
+    c->_hwnd = CreateWindowExW(0, TRACKBAR_CLASSW, NULL, style,
+                               0, 0, w, h, parent,
+                               (HMENU)(UINT_PTR)c->_control_id, NULL, NULL);
+    if (!c->_hwnd) {
+        char* why = win_error_text(GetLastError());
+        util_set_error("could not create a band control (error %s)", why);
+        free(why);
+        return;
+    }
+    /* The press of a click is retargeted onto the thumb (see
+       slider_start_drag); everything else stays with the stock proc. */
+    if (!bar->_stock_slider_proc)
+        bar->_stock_slider_proc = (WNDPROC)GetWindowLongPtrW(c->_hwnd, GWLP_WNDPROC);
+    gle_warnif(!SetWindowLongPtrW(c->_hwnd, GWLP_USERDATA, (LONG_PTR)bar));
+    if (bar->_stock_slider_proc)
+        gle_warnif(!SetWindowLongPtrW(c->_hwnd, GWLP_WNDPROC, (LONG_PTR)bar_slider_proc));
+
+    c->_vertical = vertical;
+    c->_configured = false;
+
+    /* Arrow keys step the volume by the same amount as the menu. */
+    if (c->_control_id == UI_BAR_CONTROL_ID(SLOT_VOLUME))
+        SendMessageW(c->_hwnd, TBM_SETLINESIZE, (WPARAM)UI_BAR_VOLUME_STEP, 0);
+
+    /* A video seek counts milliseconds: a line is a tenth of a second, a page a
+       whole one. */
+    if (c->_control_id == UI_BAR_CONTROL_ID(SLOT_SEEK) && bar_video(bar)) {
+        SendMessageW(c->_hwnd, TBM_SETLINESIZE, TRUE, 100);
+        SendMessageW(c->_hwnd, TBM_SETPAGESIZE, TRUE, 1000);
+    }
+
+    /* Whatever the media decided before the control existed is pushed into it. */
+    slider_set(c, c->_min, c->_max, c->_pos);
+}
+
 void ui_bar_init(UIBar* bar, Window* owner_window)
 {
     app_assert(bar != NULL);
@@ -441,32 +539,10 @@ void ui_bar_init(UIBar* bar, Window* owner_window)
             /* Both sliders are track bars: pressing anywhere on the track pulls
                the thumb to that spot and the control's own drag follows the
                pointer. */
-            const DWORD style = WS_CHILD | WS_VISIBLE | TBS_HORZ | TBS_NOTICKS;
-
-            c->_hwnd = CreateWindowExW(0, TRACKBAR_CLASSW, NULL, style,
-                                       0, 0, w, h, parent,
-                                       (HMENU)(UINT_PTR)c->_control_id, NULL, NULL);
-            if (!c->_hwnd) {
-                char* why = win_error_text(GetLastError());
-                util_set_error("could not create a band control (error %s)", why);
-                free(why);
-                continue;
-            }
-            /* The press of a click is retargeted onto the thumb (see
-               slider_start_drag); everything else stays with the stock proc. */
-            if (!bar->_stock_slider_proc)
-                bar->_stock_slider_proc = (WNDPROC)GetWindowLongPtrW(c->_hwnd, GWLP_WNDPROC);
-            gle_warnif(!SetWindowLongPtrW(c->_hwnd, GWLP_USERDATA, (LONG_PTR)bar));
-            if (bar->_stock_slider_proc)
-                gle_warnif(!SetWindowLongPtrW(c->_hwnd, GWLP_WNDPROC, (LONG_PTR)bar_slider_proc));
-
-            /* Arrow keys step the volume by the same amount as the menu. */
-            if (i == SLOT_VOLUME)
-                SendMessageW(c->_hwnd, TBM_SETLINESIZE, (WPARAM)UI_BAR_VOLUME_STEP, 0);
-
-            /* Whatever the media decided before the control existed is pushed
-               into it now. */
-            slider_set(c, c->_min, c->_max, c->_pos);
+            create_band_slider(bar, c, parent, w, h,
+                               window_config(bar->_owner_window)->bar_position == BAR_POS_LEFT ||
+                               window_config(bar->_owner_window)->bar_position == BAR_POS_RIGHT);
+            if (!c->_hwnd) continue;
         } else {
             switch (i) {
                 case SLOT_PREV:       c->_command = CMD_PREV;         break;
@@ -628,6 +704,7 @@ bool ui_bar_seek_scroll(UIBar* bar, int request)
     if (!video && !anim) return false;
 
     int position = s->_hwnd ? (int)SendMessageW(s->_hwnd, TBM_GETPOS, 0, 0) : 0;
+    position = slider_model(s, position);
 
     switch (request) {
         /* The pointer dragged the thumb: the control already holds its position. */
@@ -672,10 +749,12 @@ bool ui_bar_seek_scroll(UIBar* bar, int request)
 /* The volume bar: the same notifications, no play state to hold. */
 bool ui_bar_volume_scroll(UIBar* bar, int request, int position)
 {
+    UIBarControl* v = &bar->_controls[SLOT_VOLUME];
+
     switch (request) {
         case TB_THUMBTRACK:
         case TB_THUMBPOSITION:
-            ui_bar_set_volume(bar, position);
+            ui_bar_set_volume(bar, slider_model(v, position));
             return true;
 
         case TB_LINEUP:
@@ -684,7 +763,7 @@ bool ui_bar_volume_scroll(UIBar* bar, int request, int position)
         case TB_PAGEDOWN:
         case TB_TOP:
         case TB_BOTTOM:
-            ui_bar_set_volume(bar, (int)SendMessageW(bar->_controls[SLOT_VOLUME]._hwnd, TBM_GETPOS, 0, 0));
+            ui_bar_set_volume(bar, slider_model(v, (int)SendMessageW(v->_hwnd, TBM_GETPOS, 0, 0)));
             return true;
 
         default:
@@ -701,15 +780,27 @@ static void hide_all_controls(UIBar* bar)
 
 /* Laid out by the composite, so controls always match the band currently
    painted in the client area. */
-int ui_bar_composite_band(UIBar* bar, int client_w, int client_h)
+void ui_bar_composite_band(UIBar* bar, int client_w, int client_h, BarAreas* areas)
 {
-    int band_h   = ui_bar_band_height(bar, client_h);
-    int band_top = band_h > 0 ? client_h - band_h : -1;
+    app_assert(bar != NULL);
+    app_assert(areas != NULL);
 
-    if (band_top < 0) { hide_all_controls(bar); return -1; }
+    ui_bar_band_rect(bar, client_w, client_h, &areas->band, &areas->media);
+    areas->client_w = client_w;
+    areas->client_h = client_h;
+
+    if (areas->band.right <= areas->band.left || areas->band.bottom <= areas->band.top) {
+        hide_all_controls(bar);
+        return;
+    }
 
     int dpi = (int)window_dpi(bar->_owner_window);
     const Config* cfg = window_config(bar->_owner_window);
+    BarPosition pos = cfg->bar_position;
+    bool vertical = (pos == BAR_POS_LEFT || pos == BAR_POS_RIGHT);
+    bool from_end = (cfg->bar_align == BAR_ALIGN_END);
+
+    /* The button box is always width x height, whichever way the bar runs. */
     int bw  = dpi_scale(cfg->button_w, dpi);
     int bh  = dpi_scale(cfg->button_h, dpi);
     int pad = dpi_scale(cfg->bar_pad, dpi);
@@ -717,19 +808,44 @@ int ui_bar_composite_band(UIBar* bar, int client_w, int client_h)
     if (bw < 1) bw = 1;
     if (bh < 1) bh = 1;
 
+    int along  = vertical ? bh : bw;   /* a control's extent along the bar */
+    int across = vertical ? bw : bh;   /* its extent across the bar */
+
     int min_bw = dpi_scale(BUTTON_MIN_LOGICAL, dpi);
     int min_slider = dpi_scale(SEEK_MIN_LOGICAL, dpi);
     if (min_bw < 1) min_bw = 1;
     if (min_slider < 1) min_slider = 1;
 
-    int inner = client_w - 2 * pad;
+    int axis  = vertical ? client_h : client_w;
+    int thick = vertical ? areas->band.right - areas->band.left
+                         : areas->band.bottom - areas->band.top;
+
+    int inner = axis - 2 * pad;
     if (inner < 1) inner = 1;
-    if (bw > inner) bw = inner;
+    if (along > inner) along = inner;
+
+    /* A bar filled from its far end counts its sliders from that end too, and a
+       side bar's track bars run along the bar. */
+    for (BarSlot i = 0; i < SLOT_COUNT; ++i) {
+        UIBarControl* c = &bar->_controls[i];
+        if (!c->_is_slider) continue;
+        if (c->_mirrored != from_end) {
+            c->_mirrored = from_end;
+            if (c->_hwnd)
+                SendMessageW(c->_hwnd, TBM_SETPOS, TRUE, (LPARAM)slider_display(c, c->_pos));
+        }
+        if (!c->_hwnd || c->_vertical == vertical) continue;
+        gle_warnif(!DestroyWindow(c->_hwnd));
+        c->_hwnd = NULL;
+        c->_configured = false;
+        create_band_slider(bar, c, window_handle(bar->_owner_window), bw, bh, vertical);
+    }
 
     bool shown[SLOT_COUNT];
     for (BarSlot i = 0; i < SLOT_COUNT; ++i) shown[i] = slot_wants(bar, i);
 
-    /* The time label keeps its lettered width; the buttons share the rest. */
+    /* The time label keeps the length of its lettering; the buttons share the
+       rest. Rotated for a side bar, that length is still the width of the text. */
     char   label_text[64];
     int    label_w = 0;
     if (shown[SLOT_TIME]) {
@@ -740,7 +856,7 @@ int ui_bar_composite_band(UIBar* bar, int client_w, int client_h)
         if (label_w < min_bw) label_w = min_bw;
     }
 
-    /* Narrow windows shrink buttons first; when even the minimum width cannot
+    /* Narrow windows shrink buttons first; when even the minimum length cannot
        hold every control, the ones at the end of the band are dropped. */
     for (;;) {
         int buttons = 0, slots = 0, sliders = 0;
@@ -756,8 +872,8 @@ int ui_bar_composite_band(UIBar* bar, int client_w, int client_h)
         int taken = pads + label_w;
         if (buttons > 0) {
             int fit = (inner - taken - min_slider * sliders) / buttons;
-            if (fit >= bw) break;          /* everything fits as configured */
-            if (fit >= min_bw) { bw = fit; break; }
+            if (fit >= along) break;          /* everything fits as configured */
+            if (fit >= min_bw) { along = fit; break; }
         } else if (inner - taken >= min_slider * sliders) {
             break;
         }
@@ -778,40 +894,43 @@ int ui_bar_composite_band(UIBar* bar, int client_w, int client_h)
         else if (i != SLOT_TIME)          ++buttons;
     }
 
-    int fixed = buttons * bw + label_w + (slots > 0 ? pad * (slots - 1) : 0);
+    int fixed = buttons * along + label_w + (slots > 0 ? pad * (slots - 1) : 0);
     int leftover = inner - fixed;
     if (leftover < 0) leftover = 0;
 
-    int slider_widths[SLOT_COUNT];
-    memset(slider_widths, 0, sizeof(slider_widths));
+    int slider_lens[SLOT_COUNT];
+    memset(slider_lens, 0, sizeof(slider_lens));
     if (slider_total > 0) {
         int each = leftover / slider_total;
         int extra = leftover - each * slider_total;
         for (int i = 0; i < SLOT_COUNT; ++i) {
             if (!shown[i] || !bar->_controls[i]._is_slider) continue;
-            slider_widths[i] = each;
-            if (extra > 0) { slider_widths[i] += 1; --extra; }
+            slider_lens[i] = each;
+            if (extra > 0) { slider_lens[i] += 1; --extra; }
         }
 
-        /* The volume bar has a configured ceiling; the width it gives back goes
-           to the seek bar. */
+        /* The volume bar has a configured ceiling along the bar; the length it
+           gives back goes to the seek bar. */
         if (shown[SLOT_VOLUME]) {
-            int cap = dpi_scale(window_config(bar->_owner_window)->volume_slider_max_w, dpi);
+            int cap = dpi_scale(cfg->volume_slider_max_w, dpi);
             if (cap < 1) cap = 1;
-            if (slider_widths[SLOT_VOLUME] > cap) {
-                int freed = slider_widths[SLOT_VOLUME] - cap;
-                slider_widths[SLOT_VOLUME] = cap;
-                if (shown[SLOT_SEEK]) slider_widths[SLOT_SEEK] += freed;
+            if (slider_lens[SLOT_VOLUME] > cap) {
+                int freed = slider_lens[SLOT_VOLUME] - cap;
+                slider_lens[SLOT_VOLUME] = cap;
+                if (shown[SLOT_SEEK]) slider_lens[SLOT_SEEK] += freed;
             }
         }
     }
 
-    /* Controls are centred in the band; one taller than the band is held to the
-       bottom edge of the window and hangs above the band. */
-    int band_y = band_top + (band_h - bh) / 2;
-    if (band_y + bh > client_h) band_y = client_h - bh;
+    /* Controls are centred across the band; one wider than the band is kept and
+       held to the edge the bar sits on, hanging into the media area. */
+    int perp_edge = (pos == BAR_POS_BOTTOM) ? areas->band.top : areas->band.left;
+    int perp = perp_edge + (thick - across) / 2;
+    if (perp < 0) perp = 0;
+    if (pos == BAR_POS_BOTTOM && perp + across > client_h) perp = client_h - across;
+    if (pos == BAR_POS_RIGHT  && perp + across > client_w) perp = client_w - across;
 
-    int x = pad;
+    int cursor = from_end ? axis - pad : pad;
     for (BarSlot i = 0; i < SLOT_COUNT; ++i) {
         UIBarControl* c = &bar->_controls[i];
         if (!c->_hwnd) continue;
@@ -821,21 +940,27 @@ int ui_bar_composite_band(UIBar* bar, int client_w, int client_h)
             continue;
         }
 
-        int w = c->_is_slider ? slider_widths[i]
-              : (i == SLOT_TIME ? label_w : bw);
-        if (w < 1) w = 1;
+        int len = c->_is_slider ? slider_lens[i]
+                : (i == SLOT_TIME ? label_w : along);
+        if (len < 1) len = 1;
         bool en = c->_is_slider ? true : slot_enabled(bar, i);
 
+        int along_pos = from_end ? cursor - len : cursor;
+        cursor += from_end ? -(len + pad) : (len + pad);
+
+        int x = vertical ? perp : along_pos;
+        int y = vertical ? along_pos : perp;
+        int w = vertical ? across : len;
+        int h = vertical ? len : across;
+
         /* Controls are moved or resized only when the geometry differs. */
-        if (c->_x != x || c->_y != band_y || c->_w != w || c->_h != bh) {
-            gle_warnif(!SetWindowPos(c->_hwnd, NULL, x, band_y, w, bh, SWP_NOZORDER));
-            c->_x = x; c->_y = band_y; c->_w = w; c->_h = bh;
+        if (c->_x != x || c->_y != y || c->_w != w || c->_h != h) {
+            gle_warnif(!SetWindowPos(c->_hwnd, NULL, x, y, w, h, SWP_NOZORDER));
+            c->_x = x; c->_y = y; c->_w = w; c->_h = h;
         }
 
         if (!control_is_shown(c->_hwnd)) ShowWindow(c->_hwnd, SW_SHOW);
         if (IsWindowEnabled(c->_hwnd) != en) EnableWindow(c->_hwnd, en);
-
-        x += w + pad;
     }
 
     update_labels(bar);
@@ -843,8 +968,6 @@ int ui_bar_composite_band(UIBar* bar, int client_w, int client_h)
                                  bar->_controls[SLOT_SEEK]._max,
                                  bar->_controls[SLOT_SEEK]._pos);
     slider_set(&bar->_controls[SLOT_VOLUME], 0, 100, bar->_controls[SLOT_VOLUME]._pos);
-
-    return band_top;
 }
 
 HWND ui_bar_control(UIBar* bar, BarSlot slot)

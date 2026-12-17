@@ -328,48 +328,58 @@ void render_stage(Render* r)
             util_set_error("could not decode the status text \"%s\"", r->_status_text);
     }
 
-    /* Control-bar band: clamped to the client area, so a degenerate window
-       (1x1) still renders instead of drawing outside its buffer. */
+    /* Control-bar band and media area: clamped to the client area, so a
+       degenerate window (1x1) still renders instead of drawing outside its
+       buffer. */
+    BarAreas areas;
+    ui_bar_composite_band(window_bar(r->_owner_window), w, h, &areas);
 
-    int bar_top = ui_bar_composite_band(window_bar(r->_owner_window), w, h);
-
-    /* The area above the band is the media pane: its pixels over the media
+    /* The area beside the band is the media pane: its pixels over the media
        background, or the display background with the error/placeholder text on
        top. The pipeline painting it also paints the band. A unit divides the
        area into the media pane and the description pane. */
-    int media_bottom = (bar_top >= 0) ? bar_top : h;
     bool media_painted = split_composite(&r->_pipeline, r->_scene_dc, r->_scene_bits,
-                                          r->_world_width, r->_world_height,
-                                          &r->_viewport_x, &r->_viewport_y, w, h, media_bottom);
+                                         r->_world_width, r->_world_height,
+                                         &r->_viewport_x, &r->_viewport_y, &areas);
 
     if (!media_painted) {
         /* No pipeline paints the area: it is the display background, with the
-           control-bar band below it. */
+           control-bar band beside it. */
         unsigned char* vb = view_bits(r);
-        paint_band(vb, r->_world_width, w, media_bottom, h, c);
-        paint_area_background(vb, r->_world_width, w, media_bottom, 0, 0, 0, 0, c);
+        paint_band(vb + (size_t)areas.band.top * (size_t)r->_world_width * 4 +
+                   (size_t)areas.band.left * 4, r->_world_width,
+                   areas.band.right - areas.band.left,
+                   areas.band.bottom - areas.band.top, c);
+        paint_area_background(vb + (size_t)areas.media.top * (size_t)r->_world_width * 4 +
+                              (size_t)areas.media.left * 4, r->_world_width,
+                              areas.media.right - areas.media.left,
+                              areas.media.bottom - areas.media.top, 0, 0, 0, 0, c);
     }
 
-    if (!media_painted && wide && media_bottom > 0) {
+    int area_w = areas.media.right - areas.media.left;
+    int area_h = areas.media.bottom - areas.media.top;
+    if (!media_painted && wide && area_w > 0 && area_h > 0) {
         HDC dc = r->_scene_dc;
         gle_warnif(SelectObject(dc, ensure_font(r)) == HGDI_ERROR);
         gle_warnif(SetTextColor(dc, RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2])) == CLR_INVALID);
         gle_warnif(!SetBkMode(dc, TRANSPARENT));
 
-        /* The media area is a hard boundary: when the window is shorter than
-           the font the text is clipped at the band instead of painting over it.
-           The buffer is the world DIB, so the area is offset by the viewport. */
+        /* The media area is a hard boundary: when it is smaller than the font
+           the text is clipped to it instead of painting over the band. The
+           buffer is the world DIB, so the area is offset by the viewport. */
         gle_warnif(!SelectClipRgn(dc, NULL));
-        gle_warnif(!IntersectClipRect(dc, r->_viewport_x, r->_viewport_y,
-                                     r->_viewport_x + w, r->_viewport_y + media_bottom));
+        gle_warnif(!IntersectClipRect(dc, r->_viewport_x + areas.media.left,
+                                     r->_viewport_y + areas.media.top,
+                                     r->_viewport_x + areas.media.right,
+                                     r->_viewport_y + areas.media.bottom));
 
         int len = (int)wcslen(wide);
         SIZE sz;
         gle_warnif(!GetTextExtentPoint32W(dc, wide, len, &sz));
-        int cx = r->_viewport_x + (w - sz.cx) / 2;
-        int cy = r->_viewport_y + (media_bottom - sz.cy) / 2;
-        if (cx < r->_viewport_x) cx = r->_viewport_x;
-        if (cy < r->_viewport_y) cy = r->_viewport_y;
+        int cx = r->_viewport_x + areas.media.left + (area_w - sz.cx) / 2;
+        int cy = r->_viewport_y + areas.media.top + (area_h - sz.cy) / 2;
+        if (cx < r->_viewport_x + areas.media.left) cx = r->_viewport_x + areas.media.left;
+        if (cy < r->_viewport_y + areas.media.top) cy = r->_viewport_y + areas.media.top;
         gle_warnif(!TextOutW(dc, cx, cy, wide, len));
 
         gle_warnif(!SelectClipRgn(dc, NULL));

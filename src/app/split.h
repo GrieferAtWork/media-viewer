@@ -115,10 +115,10 @@ void split_preload_sync(MediaSplit* split);
    true when a slot held it. */
 bool split_cache_drop(MediaSplit* split, const char* path);
 
-/* Divides the media area (client_w x media_bottom) into the media pane and the
-   pane of side B. false when the unit is not shown side by side: then `media` is
-   the whole area. A pane can be empty (a separator ratio of 0.0 or 1.0). */
-bool split_rects(const MediaSplit* split, int client_w, int media_bottom,
+/* Divides the media area of `areas` into the media pane and the pane of side B.
+   false when the unit is not shown side by side: then `media` is the whole area.
+   A pane can be empty (a separator ratio of 0.0 or 1.0). */
+bool split_rects(const MediaSplit* split, const BarAreas* areas,
                  PaneRect* media, PaneRect* text);
 
 /* The separator: a pointer on it starts a drag; a drag moves it and writes the
@@ -150,7 +150,7 @@ void split_reset_buffers(MediaSplit* split);
    when the media area holds something - pixels, a raster, an error view or the
    loading text - and false when it is empty. */
 bool split_composite(MediaSplit* split, HDC dc, unsigned char* dst, int world_w, int world_h,
-                     int* view_x, int* view_y, int client_w, int client_h, int media_bottom);
+                     int* view_x, int* view_y, const BarAreas* areas);
 
 
 #ifndef WITHOUT_TESTS

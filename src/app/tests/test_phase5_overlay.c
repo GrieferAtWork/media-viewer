@@ -47,9 +47,9 @@ static const char* shown_path(Window* win)
 }
 static int media_area_bottom(Window* win)
 {
-    int w, h;
-    window_get_client_size(win, &w, &h);
-    return h - ui_bar_height(window_bar(win));
+    BarAreas areas;
+    test_client_areas(win, &areas);
+    return areas.media.bottom;
 }
 static void media_origin(Window* win, int* ox, int* oy)
 {

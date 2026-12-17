@@ -454,15 +454,15 @@ static void t9_8_an_svg_with_no_media_area_paints_no_error(Window* win)
     config_set(cfg, "control-bar-visibility", "always");
     test_config_set_colour(cfg, "bar-background", 0xF0, 0xAB, 0x11);
 
-    int band_px = dpi_scale(cfg->bar_height, window_dpi(win));
+    int band_px = dpi_scale(cfg->bar_thickness, window_dpi(win));
     if (band_px < 1) return;
 
     Frame* f = test_scene(win, "shapes100.svg", 400, band_px);
     if (!f) return;
 
-    expect(ui_bar_band_top(window_bar(win), f->h) == 0,
+    expect(test_band_top(win) == 0,
            "the band starts at row %d of a %d row client area",
-           ui_bar_band_top(window_bar(win), f->h), f->h);
+           test_band_top(win), f->h);
     expect(media_is_vector(render_media(window_render(win))), "the svg is not on screen: %s", media_error_text(render_media(window_render(win))));
     expect(media_error_text(render_media(window_render(win)))[0] == 0,
            "an svg with no media area reports \"%s\"", media_error_text(render_media(window_render(win))));

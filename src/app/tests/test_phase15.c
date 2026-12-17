@@ -268,8 +268,8 @@ static void t15_7_out_of_range_is_clamped(void)
 
 /* -------------------------------------------------------------- T15.8 */
 
-/* A bar height smaller than a padded row of buttons is stored as typed. */
-static void t15_8_short_bar_height(void)
+/* A bar thickness smaller than a padded row of buttons is stored as typed. */
+static void t15_8_short_bar_thickness(void)
 {
     Config* cfg = app_config(test_app());
     SettingsWindow* s = test_settings_open();
@@ -278,17 +278,17 @@ static void t15_8_short_bar_height(void)
     test_settings_tab(s, "layout");
     expect(test_settings_set_text(s, "button-height", "24"), "button-height rejected");
     expect(test_settings_set_text(s, "bar-pad", "8"), "bar-pad rejected");
-    expect(test_settings_set_text(s, "bar-height", "30"), "bar-height rejected");
+    expect(test_settings_set_text(s, "bar-thickness", "30"), "bar-thickness rejected");
 
-    char* staged = test_settings_stage_text(s, "bar-height");
+    char* staged = test_settings_stage_text(s, "bar-thickness");
     expect(staged && strcmp(staged, "30") == 0,
-           "the bar height stayed at '%s' instead of the typed 30", staged ? staged : "");
+           "the bar thickness stayed at '%s' instead of the typed 30", staged ? staged : "");
     free(staged);
 
     test_settings_click(s, "apply");
-    char* live = test_config_value_text(cfg, "bar-height");
+    char* live = test_config_value_text(cfg, "bar-thickness");
     expect(live && strcmp(live, "30") == 0,
-           "after Apply the bar height is '%s'", live ? live : "");
+           "after Apply the bar thickness is '%s'", live ? live : "");
     free(live);
     settings_window_close(s);
 }
@@ -905,7 +905,7 @@ const Test phase15_settings_tests[] = {
     UNIT_TEST("T15.5", "Cancel discards the staged edits",                               t15_5_cancel_discards_edits),
     UNIT_TEST("T15.6", "invalid input is rejected and reported",                         t15_6_invalid_input_is_rejected),
     UNIT_TEST("T15.7", "out-of-range numbers are clamped with a warning",                t15_7_out_of_range_is_clamped),
-    UNIT_TEST("T15.8", "a short bar height is kept as typed",   t15_8_short_bar_height),
+    UNIT_TEST("T15.8", "a short bar thickness is kept as typed",  t15_8_short_bar_thickness),
     UNIT_TEST("T15.9", "Apply then Save writes the values to the .ini",                  t15_9_apply_save_persists),
     UNIT_TEST("T15.10", "the remembered window position is written to the .ini",         t15_10_window_position_saved),
     UNIT_TEST("T15.11", "remember-position off drops the remembered placement",          t15_11_position_remembered_off),

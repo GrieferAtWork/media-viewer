@@ -39,27 +39,21 @@ void paint_area_background(unsigned char* dst, int stride, int area_w, int area_
     }
 }
 
-void paint_band(unsigned char* dst, int stride, int client_w,
-                int media_bottom, int client_h, const Config* c)
+void paint_band(unsigned char* dst, int stride, int band_w, int band_h, const Config* c)
 {
-    for (int y = media_bottom; y < client_h; ++y)
-        fill_bgra(dst + (size_t)y * (size_t)stride * 4, client_w,
+    for (int y = 0; y < band_h; ++y)
+        fill_bgra(dst + (size_t)y * (size_t)stride * 4, band_w,
                   c->bar_bg[0], c->bar_bg[1], c->bar_bg[2], 255);
 }
 
 void paint_span(unsigned char* dst, int stride, int y, int x0, int x1,
-                int media_bottom, const Config* c, const Image* im,
+                const Config* c, const Image* im,
                 const MediaRect* view, ScaleKernel kernel,
                 const MediaBg* bg, int rx0, int ry0, int rx1, int ry1)
 {
     if (x1 <= x0) return;
     unsigned char* row = dst + (size_t)y * (size_t)stride * 4;
 
-    if (y >= media_bottom) {
-        fill_bgra(row + (size_t)x0 * 4, x1 - x0,
-                  c->bar_bg[0], c->bar_bg[1], c->bar_bg[2], 255);
-        return;
-    }
     if (y < ry0 || y >= ry1 || rx1 <= rx0) {
         fill_bgra(row + (size_t)x0 * 4, x1 - x0,
                   c->display_bg[0], c->display_bg[1], c->display_bg[2], 255);
@@ -79,26 +73,27 @@ void paint_span(unsigned char* dst, int stride, int y, int x0, int x1,
                   c->display_bg[0], c->display_bg[1], c->display_bg[2], 255);
 }
 
-void paint_exposed(unsigned char* dst, int stride, int client_w, int client_h,
-                   int media_bottom, int dx, int dy, const Config* c,
+/* The area's rows and columns the slid viewport newly covers; everything else
+   keeps the pixels the previous composite painted. The band is not part of the
+   area, so it needs no special case here. */
+void paint_exposed(unsigned char* dst, int stride, int area_w, int area_h,
+                   int dx, int dy, const Config* c,
                    const Image* im, const MediaRect* view, ScaleKernel kernel,
                    const MediaBg* bg, int rx0, int ry0, int rx1, int ry1)
 {
     int oy0 = dy > 0 ? dy : 0;
-    int oy1 = dy + client_h < client_h ? dy + client_h : client_h;
+    int oy1 = dy + area_h < area_h ? dy + area_h : area_h;
 
-    for (int y = 0; y < client_h; ++y) {
-        int x0 = 0, x1 = client_w;
+    for (int y = 0; y < area_h; ++y) {
+        int x0 = 0, x1 = area_w;
 
-        /* World row ny+y was viewport row y - dy in the previous composite. */
-        bool band_moved = (y >= media_bottom) != (y - dy >= media_bottom);
-
-        if (!band_moved && y >= oy0 && y < oy1) {
-            if (dx > 0)      x1 = dx < client_w ? dx : client_w;
-            else if (dx < 0) { x0 = dx + client_w; if (x0 < 0) x0 = 0; }
+        /* Area row y was area row y - dy in the previous composite. */
+        if (y >= oy0 && y < oy1) {
+            if (dx > 0)      x1 = dx < area_w ? dx : area_w;
+            else if (dx < 0) { x0 = dx + area_w; if (x0 < 0) x0 = 0; }
             else continue;                 /* nothing moved: nothing to paint */
         }
-        paint_span(dst, stride, y, x0, x1, media_bottom, c, im, view, kernel,
-                   bg, rx0, ry0, rx1, ry1);
+        paint_span(dst, stride, y, x0, x1, c, im, view, kernel, bg,
+                   rx0, ry0, rx1, ry1);
     }
 }

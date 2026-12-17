@@ -105,7 +105,7 @@ static void t2_13_hidden_controls_are_not_clickable(Window* win)
     window_set_size(win, 600, 20);
     ui_invalidate(window_render(win));
     test_input_pump(win);
-    int band_h = ui_bar_band_height(window_bar(win), 20);
+    int band_h = test_band_height(win);
     int gx, gy, gw, gh;
     expect(test_ui_bar_control_geometry(window_bar(win), SLOT_FULLSCREEN, &gx, &gy, &gw, &gh),
            "a %d-row band hid its control", band_h);
@@ -141,7 +141,7 @@ static void t2_14_status_text_clipped_at_the_band(Window* win)
     config_set_int(cfg, "font-size", 28);
 
     UINT dpi = window_dpi(win);
-    int band_px  = dpi_scale(cfg->bar_height, dpi);
+    int band_px  = dpi_scale(cfg->bar_thickness, dpi);
     int media_px = dpi_scale(20, dpi);      /* less than one line of text */
     if (band_px < 1 || media_px < 1) { test_close_scene(win, NULL); return; }
 
@@ -153,7 +153,7 @@ static void t2_14_status_text_clipped_at_the_band(Window* win)
     Frame* f = test_frame_capture(win, window_render(win));
     if (!f) { test_close_scene(win, NULL); return; }
 
-    int band_top = ui_bar_band_top(window_bar(win), f->h);
+    int band_top = test_band_top(win);
     expect(band_top == media_px,
            "the band starts at row %d in a %d-row window, expected %d",
            band_top, f->h, media_px);
@@ -183,7 +183,7 @@ static void t2_15_band_covers_the_whole_window(Window* win)
     test_config_set_colour(cfg, "bar-background", 0xF0, 0xAB, 0x11);
 
     UINT dpi = window_dpi(win);
-    int band_px = dpi_scale(cfg->bar_height, dpi);
+    int band_px = dpi_scale(cfg->bar_thickness, dpi);
     if (band_px < 1) { test_close_scene(win, NULL); return; }
 
     window_set_size(win, 400, band_px);
@@ -199,7 +199,7 @@ static void t2_15_band_covers_the_whole_window(Window* win)
     Frame* f = test_frame_capture(win, window_render(win));
     if (!f) { test_close_scene(win, NULL); return; }
 
-    expect(ui_bar_band_top(window_bar(win), f->h) == 0,
+    expect(test_band_top(win) == 0,
            "the band does not cover the %d-row client area", f->h);
     expect_region_is(f, 0, 0, f->w - 1, f->h - 1,
                      cfg->bar_bg[0], cfg->bar_bg[1], cfg->bar_bg[2], 255,

@@ -3,6 +3,7 @@
 #include "ui_bar.h"
 
 #include <string.h>
+#include <stdlib.h>
 #include <vsstyle.h>
 #include "dynlib/uxtheme.h"
 #include "window.h"
@@ -318,7 +319,70 @@ int ui_bar_zoom_mode_boxes(UIBar* bar, int w, int h,
     return glyph;
 }
 
-/* The time label: its text centred on the face. */
+/* The lettering of a label turned 90 degrees: the text is rendered upright into
+   a buffer of its own extent, rotated and inked pixel by pixel onto the face.
+   On the left bar it turns counter-clockwise, on the right clockwise, so the
+   bottom edge of the text faces the media. */
+static void paint_rotated_label(UIBar* bar, HDC dc, const wchar_t* text, COLORREF ink,
+                                int tw, int th, int w, int h, bool ccw)
+{
+    if (tw <= 0 || th <= 0) return;
+
+    BITMAPINFO bmi;
+    memset(&bmi, 0, sizeof(bmi));
+    bmi.bmiHeader.biSize        = sizeof(BITMAPINFOHEADER);
+    bmi.bmiHeader.biWidth       = tw;
+    bmi.bmiHeader.biHeight      = -th;          /* top-down */
+    bmi.bmiHeader.biPlanes      = 1;
+    bmi.bmiHeader.biBitCount    = 32;
+    bmi.bmiHeader.biSizeImage   = (DWORD)((size_t)tw * (size_t)th * 4u);
+
+    HDC text_dc = CreateCompatibleDC(dc);
+    if (!text_dc) return;
+
+    /* The upright text is rendered on its own DC: CreateDIBSection selects the
+       new bitmap into the DC it is handed, so it must not be the face's. */
+    unsigned char* bits = NULL;
+    HBITMAP bmp = CreateDIBSection(text_dc, &bmi, DIB_RGB_COLORS, (void**)&bits, NULL, 0);
+    if (!bmp || !bits) { gle_warnif(!DeleteDC(text_dc)); return; }
+    if (SelectObject(text_dc, bmp) == HGDI_ERROR) {
+        gle_warnif(!DeleteObject(bmp));
+        gle_warnif(!DeleteDC(text_dc));
+        return;
+    }
+
+    HFONT stock = SelectObject(text_dc, ui_bar_label_font(bar));
+    (void)stock;
+
+    HBRUSH white = CreateSolidBrush(RGB(255, 255, 255));
+    RECT full = {0, 0, tw, th};
+    gle_warnif(!FillRect(text_dc, &full, white));
+    gle_warnif(!DeleteObject(white));
+    gle_warnif(SetTextColor(text_dc, RGB(0, 0, 0)) == CLR_INVALID);
+    gle_warnif(!SetBkMode(text_dc, OPAQUE));
+    gle_warnif(!TextOutW(text_dc, 0, 0, text, (int)wcslen(text)));
+    gle_warnif(!GdiFlush());   /* the bit pointer is only valid once drawing has settled */
+
+    int dw = th, dh = tw;                       /* the box the turned text needs */
+    int x0 = (w - dw) / 2; if (x0 < 0) x0 = 0;
+    int y0 = (h - dh) / 2; if (y0 < 0) y0 = 0;
+
+    for (int dy = 0; dy < dh; ++dy) {
+        for (int dx = 0; dx < dw; ++dx) {
+            int sx, sy;
+            if (ccw) { sx = tw - 1 - dy; sy = dx;          }   /* left:  counter-clockwise */
+            else     { sx = dy;          sy = th - 1 - dx; }   /* right: clockwise */
+            if (bits[(size_t)sy * (size_t)tw * 4 + (size_t)sx * 4 + 2] < 128)
+                gle_warnif(!SetPixel(dc, x0 + dx, y0 + dy, ink));
+        }
+    }
+
+    gle_warnif(!DeleteDC(text_dc));
+    gle_warnif(!DeleteObject(bmp));
+}
+
+/* The time label: its text centred on the face, turned along the bar for a
+   left or right bar. */
 static void paint_label_text(UIBar* bar, HDC dc, int w, int h,
                              const UIBarControl* c, int state)
 {
@@ -334,13 +398,19 @@ static void paint_label_text(UIBar* bar, HDC dc, int w, int h,
     gle_warnif(old == HGDI_ERROR);
     SIZE sz;
     if (GetTextExtentPoint32W(dc, wide, (int)wcslen(wide), &sz)) {
-        int x = (w - sz.cx) / 2; if (x < 0) x = 0;
-        int y = (h - sz.cy) / 2; if (y < 0) y = 0;
-        gle_warnif(!SetBkMode(dc, TRANSPARENT));
         COLORREF ink = face_ink(window_config(bar->_owner_window), dc, w, h,
                                    state == PBS_DISABLED ? DISABLED_INK_DIM : 0);
-        gle_warnif(SetTextColor(dc, ink) == CLR_INVALID);
-        gle_warnif(!TextOutW(dc, x, y, wide, (int)wcslen(wide)));
+        BarPosition pos = window_config(bar->_owner_window)->bar_position;
+
+        if (pos == BAR_POS_LEFT || pos == BAR_POS_RIGHT) {
+            paint_rotated_label(bar, dc, wide, ink, sz.cx, sz.cy, w, h, pos == BAR_POS_LEFT);
+        } else {
+            int x = (w - sz.cx) / 2; if (x < 0) x = 0;
+            int y = (h - sz.cy) / 2; if (y < 0) y = 0;
+            gle_warnif(!SetBkMode(dc, TRANSPARENT));
+            gle_warnif(SetTextColor(dc, ink) == CLR_INVALID);
+            gle_warnif(!TextOutW(dc, x, y, wide, (int)wcslen(wide)));
+        }
     }
     if (old) gle_warnif(SelectObject(dc, old) == HGDI_ERROR);
     free(wide);

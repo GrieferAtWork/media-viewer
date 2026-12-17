@@ -74,7 +74,11 @@ static const ConfigKey g_keys[] = {
     {"remember-text-position","Remember the caret line of a text file", CFG_BOOL, "true", OFF(remember_text_position), 0, 0, false, false, {NULL}, 0, 0, "general", "Behaviour", NULL},
     {"loading-overlay-ms",    "Loading overlay delay",     CFG_INT,     "10",      OFF(loading_overlay_ms),      0,      60000, true,  true,  {NULL}, 0, 0, "general", "Behaviour", NULL},
 
-    {"bar-height",            "Control-bar height",        CFG_INT,     "40",      OFF(bar_height),            1,      100000, true, false, {NULL}, 0, 0, "layout", "Bar", NULL},
+    {"bar-position",          "Control bar position",      CFG_ENUM,    "bottom",  OFF(bar_position),          0,      3,     true, false,
+        {"top", "left", "right", "bottom"}, 4, 0, "layout", "Bar", NULL},
+    {"bar-align",             "Control bar fills from",    CFG_ENUM,    "start",   OFF(bar_align),            0,      1,     true, false,
+        {"start", "end"}, 2, 0, "layout", "Bar", NULL},
+    {"bar-thickness",         "Control-bar thickness",     CFG_INT,     "40",      OFF(bar_thickness),         1,      100000, true, false, {NULL}, 0, 0, "layout", "Bar", NULL},
     {"bar-pad",               "Bar padding",               CFG_INT,     "8",       OFF(bar_pad),               0,      10000, true,  true,  {NULL}, 0, 0, "layout", "Bar", NULL},
     {"button-width",          "Button width",              CFG_INT,     "36",      OFF(button_w),              1,      100000, true, false, {NULL}, 0, 0, "layout", "Bar", NULL},
     {"button-height",         "Button height",             CFG_INT,     "24",      OFF(button_h),              1,      100000, true, false, {NULL}, 0, 0, "layout", "Bar", NULL},

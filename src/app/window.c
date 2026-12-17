@@ -621,6 +621,7 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             return 0;
 
         case WM_HSCROLL:
+        case WM_VSCROLL:
             /* A band scroll bar: LOWORD is the request, HIWORD the thumb
                position, lParam the control's handle. */
             input_handle_scroll(w, (int)LOWORD(wp), (int)HIWORD(wp), (HWND)lp);

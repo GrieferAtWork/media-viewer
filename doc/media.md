@@ -165,12 +165,14 @@ file keeps both.
 client_h, media_bottom, &pane)` is called by `render_stage()`, `pane` being the part of
 the media area this item fills. `dst` is the world buffer (`doc/rendering.md`); the
 function chooses where the client-sized viewport sits in it and reports the origin
-through `view_x`/`view_y`. The band and display background come from `paint_band()`,
-`paint_area_background()`, `paint_span()` and `paint_exposed()` (`media_paint.c`). Each
-item records the backdrop it last painted - viewport origin, area size, media rect,
-display colour, bar colour - and paints it again only when one of those changes; a
-composite that paints nothing hands the area to the render fallback and drops the
-record. A new composite buffer holds none of it (`split_reset_buffers()`).
+through `view_x`/`view_y`. Every composite paints the band with `paint_band()`; the
+display background around the media rect comes from `paint_area_background()`,
+`paint_span()` and `paint_exposed()` (`media_paint.c`), each of which takes a rect as a
+base pointer, a stride and a width/height. Each item records the background it last
+painted - viewport origin, area size, band rect, media rect, display colour - and paints
+it again only when one of those changes; a composite that paints nothing hands the area
+to the render fallback and drops the record. A new composite buffer holds none of it
+(`split_reset_buffers()`).
 
 `split_rects(...)` divides the media area (`doc/split.md`); without a unit `pane` is the
 whole area. The transform is told the pane's size (`transform_note_area`), so the rect
@@ -201,8 +203,8 @@ invalidates it.
   buffer pixel. `_rect_*` records the visible rect, or all-zero when nothing of the image
   fits. Error-view controls are hidden.
 - **Video frame:** when `_video_frame` is set there are no pixels of the item's own.
-  Band and display background are painted only when the rect, the area, the viewport,
-  the display colour or the bar colour changed; `sws_scale` writes the frame straight
+  The band is painted and the display background only when the rect, the area, the
+  viewport or the display colour changed; `sws_scale` writes the frame straight
   into the clipped media rect:
   the cached `_sws` context is built for the source crop lying
   behind that rect and the rect's size, output `AV_PIX_FMT_RGB32`, `SWS_POINT` for a
@@ -213,13 +215,12 @@ half the row and column offset. The
   refinement runs, so every paint of a video frame scales the visible rect.
 - **Sliding the viewport:** the media rect keeps its world position, so a pure pan moves
   only the viewport. When the last composite is still valid — same pixels, same
-  `dw x dh`, same scaling kernel, same client size and band, same media background and
-  bar colour, nothing
-  queued for refinement — and the new viewport still fits in the world, only the region
-  the old viewport doesn't already hold is painted: the rows/columns it never covered plus
-  the rows the bottom-anchored band moved across. An item with alpha over a checkerboard
-  never slides: the tiles are anchored to the client origin, so the media background would
-  move with the media.
+  `dw x dh`, same scaling kernel, same client size and band, same media background,
+  nothing queued for refinement — and the new viewport still fits in the world, only the
+  part of the media area the old viewport doesn't already hold is painted: the rows or
+  columns it never covered. The band is painted whole, separately from that area. An
+  item with alpha over a checkerboard never slides: the tiles are anchored to the client
+  origin, so the media background would move with the media.
 
 With a **linear downsample** kernel the composite fills a cached grid of destination cells
 with nearest samples and leaves the exact averages to the item's `MediaRefine` object:

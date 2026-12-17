@@ -497,6 +497,74 @@ static void t6_36_pan_reuses_the_composited_scene(Window* win)
     test_close_scene(win, f);
 }
 
+/* -------------- T6.44 a side band keeps its colour while the view slides */
+
+/* A left band travels with the viewport: the columns it leaves behind become
+   media again, and the recomposite must match a scene painted from scratch. */
+static void t6_44_a_side_band_survives_a_slide(Window* win)
+{
+    Config* cfg = app_config(test_app());
+    config_set(cfg, "control-bar-visibility", "always");
+    config_set(cfg, "bar-position", "left");
+    test_config_set_colour(cfg, "display-background", 0x10, 0x20, 0x30);
+    test_config_set_colour(cfg, "bar-background", 0xF0, 0xAB, 0x11);
+
+    Frame* f = test_scene(win, "media100x50.ppm", 640, 480);
+    transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
+    ui_invalidate(window_render(win));
+
+    BarAreas areas;
+    test_client_areas(win, &areas);
+
+    transform_pan(media_view(render_media(window_render(win))), 20, 0);
+    ui_invalidate(window_render(win));
+    Frame* slid = test_frame_capture(win, window_render(win));
+
+    media_scene_reset(render_media(window_render(win)));
+    ui_invalidate(window_render(win));
+    Frame* fresh = test_frame_capture(win, window_render(win));
+
+    int diff = frame_diff(slid, fresh);
+    expect(diff == 0, "the slid side-band view differs from a full recomposite in %d pixels",
+           diff);
+
+    expect_region_is(slid, areas.band.left, areas.band.top,
+                     areas.band.right - 1, areas.band.bottom - 1,
+                     cfg->bar_bg[0], cfg->bar_bg[1], cfg->bar_bg[2], 255,
+                     "the side band is not the bar colour after the pan");
+
+    /* The band did not travel into the media area beside it. */
+    expect_region_is(slid, areas.media.left, areas.media.top,
+                     areas.media.left, areas.media.bottom - 1,
+                     cfg->display_bg[0], cfg->display_bg[1], cfg->display_bg[2], 255,
+                     "bar colour sits in the media area next to the side band");
+
+    /* Sliding back the other way moves the band over columns the world buffer
+        still holds as media. */
+    transform_pan(media_view(render_media(window_render(win))), -40, 0);
+    ui_invalidate(window_render(win));
+    Frame* back = test_frame_capture(win, window_render(win));
+
+    media_scene_reset(render_media(window_render(win)));
+    ui_invalidate(window_render(win));
+    Frame* fresh2 = test_frame_capture(win, window_render(win));
+
+    int diff2 = frame_diff(back, fresh2);
+    expect(diff2 == 0, "the slid-back side-band view differs from a full recomposite in %d pixels",
+           diff2);
+    expect_region_is(back, areas.band.left, areas.band.top,
+                     areas.band.right - 1, areas.band.bottom - 1,
+                     cfg->bar_bg[0], cfg->bar_bg[1], cfg->bar_bg[2], 255,
+                     "the side band is not the bar colour after sliding back");
+
+    test_frame_free(slid);
+    test_frame_free(fresh);
+    test_frame_free(back);
+    test_frame_free(fresh2);
+    config_reset(cfg);
+    test_close_scene(win, f);
+}
+
 /* -------------- T6.37 a pan past the world margin recomposites the scene */
 
 static void t6_37_pan_past_the_world_margin(Window* win)
@@ -751,6 +819,8 @@ const Test phase6_render_tests[] = {
       t6_36_pan_reuses_the_composited_scene),
     INTEGRATION_TEST("T6.37", "a pan past the world margin recomposites the scene",
       t6_37_pan_past_the_world_margin),
+    INTEGRATION_TEST("T6.44", "a side band keeps its colour while the view slides",
+      t6_44_a_side_band_survives_a_slide),
     INTEGRATION_TEST("T6.38", "a panned alpha media keeps the tiles anchored to the client",
       t6_38_alpha_pan_keeps_the_tiles_anchored),
     UNIT_TEST("T6.39", "a composite row matches the linear and area kernels",

@@ -99,12 +99,12 @@ elapsed between two of them are fed to that item as elapsed time, and the part o
 shorter than a millisecond is carried to the next boundary in ticks (`doc/anim.md`,
 `doc/video.md`).
 
-A stage writes the viewport pixels it needs: band and area around the media rect keep
-what the item last painted unless the rect, the area, the viewport, the display colour
-or the bar colour changed (`doc/media.md`), `split_composite()` or
-`media_composite()` paints the media above it (`doc/split.md`), and the status text
-overwrites the band. Nothing is painted under the media — media and media background
-blend in the same write.
+A stage writes the viewport pixels it needs: the band is painted whole by every
+composite, the area around the media rect keeps what the item last painted unless the
+rect, the area, the viewport or the display colour changed (`doc/media.md`),
+`split_composite()` or `media_composite()` paints the media above it (`doc/split.md`),
+and the status text overwrites the band. Nothing is painted under the media — media and
+media background blend in the same write.
 
 Each instance owns one `MediaSplit`, prepared by `render_init()` for its window and that
 window's `ViewOrder`. `render_show(path)` puts a unit on it and writes the title bar and
@@ -123,8 +123,8 @@ registration when the object goes (`doc/watch.md`).
 
 A pan that only shifts the view slides the viewport inside the world instead of
 repainting the client area: the media rect keeps its world position and only the rows
-and columns the previous viewport never covered are painted, plus the rows the
-bottom-anchored band moves across. The viewport is re-centred whenever a composite
+and columns the previous viewport never covered are painted; the band is painted whole.
+The viewport is re-centred whenever a composite
 starts from scratch, and a pan that would push it past the margin is a full composite.
 
 The UI loop calls `render_refine()` after every dispatched message, so an interrupted
@@ -249,23 +249,28 @@ Prev/Next are enabled only when a view-order neighbour exists (`vo_has_prev()` /
 is viewable media (`media_can_display()`). A disabled button is `EnableWindow(hwnd, FALSE)`,
 and `ui_bar_command_for_id()` answers `CMD_NONE` for a hidden or disabled slot.
 
-`ui_bar_height() = dpi_scale(bar-height, window_dpi(win))`, 0 when hidden.
-`ui_bar_band_height(client_h)` clamps it to the client area (a 1-row client gets a
-1-row band). The band occupies rows `client_h - band .. client_h - 1`;
-`ui_bar_band_top()` returns -1 when there is no band. Controls sit at
-`x = dpi_scale(bar-pad)`, spaced by the same pad, vertically centred. A control taller
-than the band is kept: it is clamped to the bottom edge of the client area and hangs
-above the band. The Time label takes the width of its text plus
-`LABEL_PAD_LOGICAL` = 6 logical px on each side (never less than `BUTTON_MIN_LOGICAL`);
-a window too narrow **shrinks the buttons** (down to `BUTTON_MIN_LOGICAL` = 24 logical px)
-and, when even that doesn't fit, drops controls from the end of the band — Volume,
-Zoom-, Zoom+, Zoom, Time, Seek, Play/Pause, Fullscreen, Next, Prev — keeping navigation.
-`test_ui_bar_control_geometry(id, ...)` reports the box
-the last layout gave a control, false when it isn't in the band. Track bars share the
-width left after the buttons; the volume bar is capped at `volume-slider-max-width`
-logical px and the seek bar takes the width that frees up. `bar-height` is used as
-written, even when it is smaller than `button-height + 2*bar-pad`; the window still
-clamps the band to the client area.
+`ui_bar_thickness() = dpi_scale(bar-thickness, window_dpi(win))`, 0 when hidden.
+`ui_bar_band_rect(bar, client_w, client_h, &band, &media)` puts the band on the edge
+`bar-position` names and returns the rest of the client area as the media area; the
+thickness is measured across the edge, so it is a width for a left or right band.
+`ui_bar_band_contains(x, y, ...)` tests a client point against it. Controls sit at
+`x = dpi_scale(bar-pad)` along the edge, spaced by the same pad, centred across the
+band. `bar-align` decides which end the controls fill from: `start` fills from the
+top/left end, `end` from the bottom/right one, and for sliders `end` puts the zero
+position at that far end. A control thicker than the band is kept: it is clamped to
+the client edge and hangs into the media area. The Time label takes the width of its
+text plus `LABEL_PAD_LOGICAL` = 6 logical px on each side (never less than
+`BUTTON_MIN_LOGICAL`); a bar too short **shrinks the buttons** (down to
+`BUTTON_MIN_LOGICAL` = 24 logical px) and, when even that doesn't fit, drops controls
+from the end of the band — Volume, Zoom-, Zoom+, Zoom, Time, Seek, Play/Pause,
+Fullscreen, Next, Prev — keeping navigation. Track bars share the length left after
+the buttons; the volume bar is capped at `volume-slider-max-width` logical px and the
+seek bar takes the length that frees up. `button-width`/`button-height` stay width and
+height whatever the orientation; a vertical band gives the sliders a vertical track
+(`TBS_VERT`). Only the Time label is turned: counter-clockwise on a left band,
+clockwise on a right one, so its baseline faces the media area; glyphs and the zoom
+number stay upright. `test_ui_bar_control_geometry(id, ...)` reports the box
+the last layout gave a control, false when it isn't in the band.
 
 The bar also holds the play state: `ui_bar_restart_play_state()` (called when the file
 on screen changes) sets it from `autoplay`, `ui_bar_toggle_play_pause()` flips it (a

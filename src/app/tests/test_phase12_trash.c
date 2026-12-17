@@ -228,7 +228,7 @@ static void t12_19_order_empty(Window* win)
     ui_invalidate(r);
     test_input_pump(win);
     Frame* g = test_frame_capture(win, r);
-    int band_top = ui_bar_band_top(window_bar(win), g->h);
+    int band_top = test_band_top(win);
     int left = 0, right = 0;
     expect(test_ink_extent(g, 0, band_top, &left, &right) > 0,
            "the media area is blank where the message belongs");

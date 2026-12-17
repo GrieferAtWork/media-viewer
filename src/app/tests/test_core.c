@@ -58,6 +58,53 @@
 #include <windows.h>
 #include <ole2.h>
 
+#include "../ui_bar.h"
+
+/* The control band and the media area of a window's client area. */
+void test_client_areas(Window* win, BarAreas* areas)
+{
+    app_assert(win != NULL);
+    app_assert(areas != NULL);
+    int w = 0, h = 0;
+    window_get_client_size(win, &w, &h);
+    ui_bar_composite_band(window_bar(win), w, h, areas);
+}
+
+int test_band_top(Window* win)
+{
+    BarAreas areas;
+    test_client_areas(win, &areas);
+    return (areas.band.bottom > areas.band.top) ? areas.band.top : -1;
+}
+
+int test_band_left(Window* win)
+{
+    BarAreas areas;
+    test_client_areas(win, &areas);
+    return (areas.band.right > areas.band.left) ? areas.band.left : -1;
+}
+
+int test_band_height(Window* win)
+{
+    BarAreas areas;
+    test_client_areas(win, &areas);
+    return areas.band.bottom - areas.band.top;
+}
+
+int test_band_width(Window* win)
+{
+    BarAreas areas;
+    test_client_areas(win, &areas);
+    return areas.band.right - areas.band.left;
+}
+
+void test_composite_band(Window* win)
+{
+    BarAreas areas;
+    test_client_areas(win, &areas);
+}
+
+
 /* --------------------------------------------------------------------------
    The suite is fixed at build time: every phase file exports its own table of
    tests, terminated by a NULL entry. This lists them in run order.
@@ -70,6 +117,7 @@ static const struct { int phase; const Test* tests; } g_tables[] = {
     { 1, phase1_window_tests },
     { 2, phase2_tests },
     { 2, phase2_bar_tests },
+    { 2, phase2_bar_position_tests },
     { 2, phase2_drop_tests },
     { 3, phase3_tests },
     { 4, phase4_tests },

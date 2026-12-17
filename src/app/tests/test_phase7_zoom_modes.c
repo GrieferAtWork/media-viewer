@@ -155,7 +155,7 @@ static void t7_88_mode_commands_set_the_rule(Window* win)
 
     int cw = 0, ch = 0;
     window_get_client_size(win, &cw, &ch);
-    int area_h = ui_bar_band_top(window_bar(win), ch);
+    int area_h = test_band_top(win);
 
     static const struct { Command cmd; ZoomMode mode; const char* name; } modes[] = {
         { CMD_ZOOM_FIT,     ZOOM_FIT,     "Fit"     },
@@ -166,7 +166,7 @@ static void t7_88_mode_commands_set_the_rule(Window* win)
 
     for (size_t i = 0; i < countof(modes); ++i) {
         input_execute_command(win, modes[i].cmd);
-        ui_bar_composite_band(window_bar(win), cw, ch);
+        test_composite_band(win);
 
         const Transform* view = media_view(render_media(window_render(win)));
         MediaRect r;
@@ -222,7 +222,7 @@ static void t7_88_mode_commands_set_the_rule(Window* win)
     /* A media bigger than the area is fitted, not shrunk below Fit. */
     f = test_scene(win, "media1200x600.ppm", 600, 400);
     window_get_client_size(win, &cw, &ch);
-    area_h = ui_bar_band_top(window_bar(win), ch);
+    area_h = test_band_top(win);
     input_execute_command(win, CMD_ZOOM_FIT);
     transform_zoom_rational(media_view(render_media(window_render(win))), &fit_n, &fit_d);
     input_execute_command(win, CMD_ZOOM_AUTO);
@@ -271,7 +271,7 @@ static void t7_89_the_button_shows_the_rule(Window* win)
 
     for (size_t i = 0; i < countof(cmds); ++i) {
         input_execute_command(win, cmds[i]);
-        ui_bar_composite_band(window_bar(win), cw, ch);
+        test_composite_band(win);
         draw_zoom_button(win, &s);
 
         int gx = 0, gy = 0, gs = 0, tx = 0, ty = 0, tw = 0, th = 0;
@@ -343,7 +343,7 @@ static void t7_90_custom_level_shows_its_percent(Window* win)
     window_get_client_size(win, &cw, &ch);
 
     input_execute_command(win, CMD_ZOOM_IN);
-    ui_bar_composite_band(window_bar(win), cw, ch);
+    test_composite_band(win);
 
     int w = 0, h = 0;
     expect(test_ui_bar_control_geometry(window_bar(win), SLOT_ZOOMFIT, NULL, NULL, &w, &h),

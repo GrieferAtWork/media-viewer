@@ -36,6 +36,15 @@ typedef enum BarSlot {
 
 #define UI_BAR_CONTROL_ID(slot) ((slot) + 1)
 
+/* The client area as the control bar divides it. Both boxes are client
+   coordinates; an empty band means no bar. `band` is flush with the edge the
+   bar sits on, `media` is the client area left over for the media. */
+typedef struct BarAreas {
+    int client_w, client_h;   /* the client area the bar sits in */
+    RECT band;                /* the control bar; empty when there is none */
+    RECT media;               /* the client area left for the media */
+} BarAreas;
+
 /* Shown = the WS_VISIBLE style bit. IsWindowVisible() also checks ancestors. */
 static inline bool control_is_shown(HWND h)
 {
@@ -56,6 +65,9 @@ typedef struct UIBarControl {
     unsigned int _label_hash;   /* changes whenever _label does: repaints a lettered face */
     int     _min, _max, _pos;   /* sliders: range and thumb, kept normalised
                                    so _min <= _pos <= _max */
+    bool    _mirrored;          /* sliders: the thumb counts from the far end of
+                                   the bar, so the control holds max - pos */
+    bool    _vertical;          /* sliders: a vertical track bar */
     bool    _configured;        /* _min/_max/_pos were pushed into the control */
     HDC     _face_dc;           /* [0..1] [owned] the button's face, painted whole off-screen */
     HBITMAP _face_bmp;          /* [0..1] [owned] the bitmap _face_dc selects */
@@ -120,13 +132,23 @@ void ui_bar_fini(UIBar* bar);
    kind. */
 bool  ui_bar_is_visible(UIBar* bar);
 
-int ui_bar_height(UIBar* bar);                       /* device px of the band; 0 when hidden */
-int ui_bar_band_height(UIBar* bar, int client_h);    /* same, clamped to fit the client area */
-int ui_bar_band_top(UIBar* bar, int client_h);       /* y where the band starts; -1 if none */
+/* true when the bar runs along a side edge (left/right) rather than top/bottom. */
+bool  ui_bar_is_vertical(UIBar* bar);
+
+/* Device px across the bar - the height of a top/bottom bar, the width of a
+   side bar; 0 when the bar is hidden. */
+int   ui_bar_thickness(UIBar* bar);
+
+/* The band's box clamped to the client area, and the media area left of it.
+   `band` is empty when there is no bar. */
+void  ui_bar_band_rect(UIBar* bar, int client_w, int client_h, RECT* band, RECT* media);
+
+/* true when (x, y) lands on the band. */
+bool  ui_bar_band_contains(UIBar* bar, int x, int y, int client_w, int client_h);
 
 /* Called from the composite: decides which controls are shown, positions them
-   inside the band, and returns the band's top coordinate (-1 when hidden). */
-int ui_bar_composite_band(UIBar* bar, int client_w, int client_h);
+   inside the band, and reports the band's box and the media area. */
+void  ui_bar_composite_band(UIBar* bar, int client_w, int client_h, BarAreas* areas);
 
 void ui_bar_repaint(UIBar* bar);               /* force controls to redraw */
 

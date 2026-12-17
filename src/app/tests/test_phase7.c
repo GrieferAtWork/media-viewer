@@ -311,7 +311,7 @@ static void t7_6_zoom_cycle(Window* win)
     Frame* f = test_scene(win, "media100x50.ppm", 600, 400);
     int cw = 0, ch = 0;
     window_get_client_size(win, &cw, &ch);
-    int area_h = ui_bar_band_top(window_bar(win), ch);
+    int area_h = test_band_top(win);
 
     expect(transform_mode(media_view(render_media(window_render(win)))) == ZOOM_HUNDRED,
            "the harness pins the zoom to 100%%, the model says %d", transform_mode(media_view(render_media(window_render(win)))));
@@ -419,7 +419,7 @@ static void t7_8_bar_visibility_modes(Window* win)
 {
     Config* cfg = app_config(test_app());
     Frame* f = test_scene(win, "seed8.png", 400, 300);
-    int band = ui_bar_band_top(window_bar(win), f->h);
+    int band = test_band_top(win);
 
     /* Default "video+animation": a still image gets no bar at all. */
     expect(cfg->bar_visibility == BAR_VIDEO_ANIMATION,
@@ -437,7 +437,7 @@ static void t7_8_bar_visibility_modes(Window* win)
     config_set(cfg, "control-bar-visibility", "always");
     ui_invalidate(window_render(win));
     Frame* g = test_frame_capture(win, window_render(win));
-    band = ui_bar_band_top(window_bar(win), g->h);
+    band = test_band_top(win);
     expect(band > 0, "'always' paints no control-bar band");
     expect_region_is(g, 0, band, g->w - 1, g->h - 1,
                      cfg->bar_bg[0], cfg->bar_bg[1], cfg->bar_bg[2], 255,

@@ -51,6 +51,26 @@ typedef struct Test {
 #define TEST_TABLE_END                 { NULL, NULL, NULL, TEST_KIND_UNIT, false }
 
 
+/* The control band and the media area of a window's client area, exactly as the
+   composite computes them. */
+void test_client_areas(Window* win, BarAreas* areas);
+
+/* The first row the control band covers, or -1 when there is no band. */
+int test_band_top(Window* win);
+
+/* The first column the control band covers, or -1 when there is no band. */
+int test_band_left(Window* win);
+
+/* The number of rows the control band covers: 0 when there is no band. */
+int test_band_height(Window* win);
+
+/* The number of columns the control band covers: 0 when there is no band. */
+int test_band_width(Window* win);
+
+/* Lays out the band and its controls for the window's current client area. */
+void test_composite_band(Window* win);
+
+
 #define TEST_BUDGET_MS 1000
 #define TEST_BUDGET_ATTEMPTS 3   /* one run plus at most two re-runs */
 

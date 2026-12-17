@@ -86,7 +86,7 @@ static void t2_2_background_colour(Window* win)
     Frame* f = test_open_scene(win, 512, 384);
     if (!f) { test_close_scene(win, NULL); return; }
 
-    int band_top = ui_bar_band_top(window_bar(win), f->h);
+    int band_top = test_band_top(win);
     expect(band_top > 0, "the control bar covers no rows of a 384-row client area");
 
     int mid = f->w / 2;
@@ -156,7 +156,7 @@ static void t2_3_no_flicker(Window* win)
     Frame* published = test_frame_capture(win, window_render(win));
     if (published) {
         expect_region_is(published, 0, 0, published->w - 1,
-                         ui_bar_band_top(window_bar(win), published->h) - 1, 0xFF, 0x00, 0x00, 255,
+                         test_band_top(win) - 1, 0xFF, 0x00, 0x00, 255,
                          "the committed scene did not appear on screen");
         test_frame_free(published);
     }
@@ -179,7 +179,7 @@ static void t2_4_fullscreen_hides_bar(Window* win)
 
     int cw, ch;
     window_get_client_size(win, &cw, &ch);
-    int band_top = ui_bar_band_top(window_bar(win), ch);
+    int band_top = test_band_top(win);
     expect(band_top > 0 && ui_bar_is_visible(window_bar(win)), "the bar is not visible before fullscreen");
 
     expect_region_is(normal, 0, ch - 1, cw - 1, ch - 1,
@@ -201,8 +201,8 @@ static void t2_4_fullscreen_hides_bar(Window* win)
            cw, ch, mw, mh);
 
     expect(!ui_bar_is_visible(window_bar(win)), "the control bar survived fullscreen");
-    expect(ui_bar_height(window_bar(win)) == 0, "the bar reports a height of %d in fullscreen",
-           ui_bar_height(window_bar(win)));
+    expect(ui_bar_thickness(window_bar(win)) == 0, "the bar reports a height of %d in fullscreen",
+           ui_bar_thickness(window_bar(win)));
     expect(btn && !test_control_shown(btn), "the fullscreen button is still shown in fullscreen");
 
     Frame* fs = test_frame_capture(win, window_render(win));
@@ -224,7 +224,7 @@ static void t2_4_fullscreen_hides_bar(Window* win)
 
     Frame* back = test_frame_capture(win, window_render(win));
     if (back) {
-        int back_band = ui_bar_band_top(window_bar(win), back->h);
+        int back_band = test_band_top(win);
         expect(back_band > 0, "the bar band is missing after leaving fullscreen");
         expect_region_is(back, 0, back_band, back->w - 1, back->h - 1,
                          cfg->bar_bg[0], cfg->bar_bg[1],
@@ -273,18 +273,18 @@ static void t2_5_dpi_scaling(Window* win)
     ui_invalidate(window_render(win));
     test_input_pump(win);
 
-    int want_bar = dpi_scale(cfg->bar_height, dpi);
-    expect(ui_bar_height(window_bar(win)) == want_bar,
-           "the bar is %d device px, config bar-height %d scaled by DPI %u is %d",
-           ui_bar_height(window_bar(win)), cfg->bar_height, (unsigned)dpi, want_bar);
+    int want_bar = dpi_scale(cfg->bar_thickness, dpi);
+    expect(ui_bar_thickness(window_bar(win)) == want_bar,
+           "the bar is %d device px, config bar-thickness %d scaled by DPI %u is %d",
+           ui_bar_thickness(window_bar(win)), cfg->bar_thickness, (unsigned)dpi, want_bar);
 
     /* Doubling the logical value doubles the device geometry exactly. */
-    int doubled = cfg->bar_height * 2;
-    config_set_int(cfg, "bar-height", doubled);
+    int doubled = cfg->bar_thickness * 2;
+    config_set_int(cfg, "bar-thickness", doubled);
     ui_invalidate(window_render(win));
-    expect(ui_bar_height(window_bar(win)) == dpi_scale(doubled, dpi),
-           "bar-height %d gives %d device px at DPI %u",
-           doubled, ui_bar_height(window_bar(win)), (unsigned)dpi);
+    expect(ui_bar_thickness(window_bar(win)) == dpi_scale(doubled, dpi),
+           "bar-thickness %d gives %d device px at DPI %u",
+           doubled, ui_bar_thickness(window_bar(win)), (unsigned)dpi);
     config_reset(cfg);
 
     /* The leftmost control of the band carries the geometry: it sits at the
@@ -306,8 +306,8 @@ static void t2_5_dpi_scaling(Window* win)
         RECT cl;
         gle_warnif(!GetClientRect(window_handle(win), &cl));
         int client_h = cl.bottom - cl.top;
-        int band_top = ui_bar_band_top(window_bar(win), client_h);
-        int band_h   = ui_bar_band_height(window_bar(win), client_h);
+        int band_top = test_band_top(win);
+        int band_h   = test_band_height(win);
         int bw = dpi_scale(cfg->button_w, dpi);
         int bh = dpi_scale(cfg->button_h, dpi);
         int pad = dpi_scale(cfg->bar_pad, dpi);
@@ -335,7 +335,7 @@ static void t2_5_dpi_scaling(Window* win)
         window_set_size(win, 600, 20);
         ui_invalidate(window_render(win));
         test_input_pump(win);
-        int clamp_band = ui_bar_band_height(window_bar(win), 20);
+        int clamp_band = test_band_height(win);
         expect(clamp_band == 20, "a 20-row client area leaves a %d-row band", clamp_band);
         expect(test_control_shown(btn), "a %d-row band hid a %d px control",
                clamp_band, bh);
@@ -346,7 +346,7 @@ static void t2_5_dpi_scaling(Window* win)
         expect(cy + chh == 20, "the control spans rows %d..%d, expected its bottom at row 19",
                cy, cy + chh - 1);
         if (bh > clamp_band) {
-            int short_band_top = ui_bar_band_top(window_bar(win), 20);
+            int short_band_top = test_band_top(win);
             expect(cy < short_band_top, "the control stays inside the band that starts at row %d",
                    short_band_top);
         }
@@ -391,8 +391,8 @@ static void t2_6_resize_reactivity(Window* win)
 
     Frame* f = test_frame_capture(win, window_render(win));
     if (f) {
-        int band_top = ui_bar_band_top(window_bar(win), f->h);
-        expect(band_top == f->h - ui_bar_height(window_bar(win)),
+        int band_top = test_band_top(win);
+        expect(band_top == f->h - ui_bar_thickness(window_bar(win)),
                "the bar band starts at row %d in a %d-row window", band_top, f->h);
         expect_region_is(f, 0, 0, f->w - 1, band_top - 1,
                          cfg->display_bg[0], cfg->display_bg[1],
@@ -437,13 +437,13 @@ static void t2_7_degenerate_sizes(Window* win)
     expect(bw == cw && bh == ch,
            "the composite buffers are %dx%d for a %dx%d client area", bw, bh, cw, ch);
 
-    int band = ui_bar_band_height(window_bar(win), ch);
-    int want_band = ui_bar_height(window_bar(win));
+    int band = test_band_height(win);
+    int want_band = ui_bar_thickness(window_bar(win));
     if (want_band > ch) want_band = ch;
     expect(band == want_band, "the band is %d rows in a %d-row client area", band, ch);
-    expect(ui_bar_band_top(window_bar(win), ch) == ch - band,
+    expect(test_band_top(win) == ch - band,
            "the clamped band starts at row %d, expected %d",
-           ui_bar_band_top(window_bar(win), ch), ch - band);
+           test_band_top(win), ch - band);
 
     Frame* tiny = test_frame_capture(win, window_render(win));
     expect(tiny != NULL, "capturing the smallest window failed: %s", util_last_error());
@@ -487,7 +487,7 @@ static void t2_7_degenerate_sizes(Window* win)
     Frame* big = test_frame_capture(win, window_render(win));
     expect(big != NULL, "capturing the oversized window failed: %s", util_last_error());
     if (big) {
-        int big_band = ui_bar_band_top(window_bar(win), big->h);
+        int big_band = test_band_top(win);
         expect(big_band > 0, "the oversized window has no control-bar band");
         expect_region_is(big, 0, 0, big->w - 1, big_band - 1,
                          cfg->display_bg[0], cfg->display_bg[1],
@@ -527,7 +527,7 @@ static void t2_8_bar_visibility_modes(Window* win)
     expect(config_set(cfg, "control-bar-visibility", "never"),
            "the visibility mode could not be set to never");
     ui_invalidate(window_render(win));
-    expect(ui_bar_height(window_bar(win)) == 0, "'never' leaves a bar height of %d", ui_bar_height(window_bar(win)));
+    expect(ui_bar_thickness(window_bar(win)) == 0, "'never' leaves a bar thickness of %d", ui_bar_thickness(window_bar(win)));
 
     Frame* none = test_frame_capture(win, window_render(win));
     if (none) {
@@ -544,12 +544,12 @@ static void t2_8_bar_visibility_modes(Window* win)
 
     config_set(cfg, "control-bar-visibility", "always");
     ui_invalidate(window_render(win));
-    expect(ui_bar_height(window_bar(win)) == dpi_scale(cfg->bar_height, window_dpi(win)),
+    expect(ui_bar_thickness(window_bar(win)) == dpi_scale(cfg->bar_thickness, window_dpi(win)),
            "'always' hides the bar even though nothing else asks for it");
 
     Frame* yes = test_frame_capture(win, window_render(win));
     if (yes) {
-        int band = ui_bar_band_top(window_bar(win), yes->h);
+        int band = test_band_top(win);
         expect(band > 0, "'always' paints no control-bar band");
         expect_region_is(yes, 0, band, yes->w - 1, yes->h - 1,
                          cfg->bar_bg[0], cfg->bar_bg[1],
@@ -566,18 +566,18 @@ static void t2_8_bar_visibility_modes(Window* win)
     Frame* still = test_scene(win, "seed8.png", 400, 300);
     expect(media_item_present(render_media(window_render(win))), "the still image is not on screen");
     expect(!media_is_animated(render_media(window_render(win))), "a still image is treated as animated");
-    expect(ui_bar_height(window_bar(win)) == 0, "a still image still gets a control bar");
+    expect(ui_bar_thickness(window_bar(win)) == 0, "a still image still gets a control bar");
     test_frame_free(still);
 
     Frame* anim = test_scene(win, "anim4.gif", 400, 300);
     expect(media_is_animated(render_media(window_render(win))), "anim4.gif is not treated as animated");
-    expect(ui_bar_height(window_bar(win)) > 0, "an animation has no control bar");
+    expect(ui_bar_thickness(window_bar(win)) > 0, "an animation has no control bar");
     test_frame_free(anim);
 
     test_media_clear(render_media(window_render(win)));
     ui_invalidate(window_render(win));
     expect(!media_item_present(render_media(window_render(win))), "clearing the item left it on screen");
-    expect(ui_bar_height(window_bar(win)) > 0, "with no media the bar disappeared");
+    expect(ui_bar_thickness(window_bar(win)) > 0, "with no media the bar disappeared");
 
     test_close_scene(win, NULL);
 }
@@ -606,7 +606,7 @@ static void t2_9_status_text_in_media_area(Window* win)
     Frame* f = test_frame_capture(win, window_render(win));
     if (!f) { test_close_scene(win, NULL); return; }
 
-    int band_top = ui_bar_band_top(window_bar(win), f->h);
+    int band_top = test_band_top(win);
     expect(band_top > 0, "the control bar is not painted in a 600x400 window");
 
     int left = 0, right = 0;
@@ -629,7 +629,7 @@ static void t2_9_status_text_in_media_area(Window* win)
     test_input_pump(win);
     f = test_frame_capture(win, window_render(win));
     if (f) {
-        expect(ui_bar_band_top(window_bar(win), f->h) < 0, "'never' still reserves a control-bar band");
+        expect(test_band_top(win) < 0, "'never' still reserves a control-bar band");
         ink = test_ink_extent(f, 0, f->h, &left, &right);
         expect(ink > 0, "the status text vanishes when the control bar is hidden");
         if (ink > 0)
@@ -646,7 +646,7 @@ static void t2_9_status_text_in_media_area(Window* win)
     test_input_pump(win);
     f = test_frame_capture(win, window_render(win));
     if (f) {
-        expect(ui_bar_band_top(window_bar(win), f->h) < 0, "fullscreen still paints a control-bar band");
+        expect(test_band_top(win) < 0, "fullscreen still paints a control-bar band");
         /* Scan only the middle rows: the text is centred vertically. */
         int mid = f->h / 2;
         ink = test_ink_extent(f, mid / 2, mid + f->h / 2, &left, &right);
@@ -662,7 +662,7 @@ static void t2_9_status_text_in_media_area(Window* win)
     test_input_pump(win);
     f = test_frame_capture(win, window_render(win));
     if (f) {
-        band_top = ui_bar_band_top(window_bar(win), f->h);
+        band_top = test_band_top(win);
         expect(band_top > 0, "the control bar disappeared after leaving fullscreen");
         expect(test_ink_extent(f, 0, band_top, &left, &right) == 0,
                "rows of the media area are painted with no status text set");
@@ -810,7 +810,7 @@ static void t2_16_dpi_change_refits(Window* win)
     if (f) {
         expect(f->w == cw && f->h == ch, "the capture is %dx%d for a %dx%d client area",
                f->w, f->h, cw, ch);
-        int band_top = ui_bar_band_top(window_bar(win), f->h);
+        int band_top = test_band_top(win);
         expect(band_top > 0, "the control bar disappeared after the DPI change");
         expect_region_is(f, 0, band_top, f->w - 1, f->h - 1,
                          cfg->bar_bg[0], cfg->bar_bg[1], cfg->bar_bg[2], 255,
