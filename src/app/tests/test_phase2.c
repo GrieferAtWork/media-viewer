@@ -330,18 +330,31 @@ static void t2_5_dpi_scaling(Window* win)
                by, by + h - 1, band_top, client_h - 1);
 
         /* Only the client area clamps the band: a client area smaller than the
-           band leaves a band that is too short for its controls. */
+           band leaves a band too short for its controls, which are then held to
+           the window's bottom edge and reach above the band. */
         window_set_size(win, 600, 20);
         ui_invalidate(window_render(win));
         test_input_pump(win);
         int clamp_band = ui_bar_band_height(window_bar(win), 20);
         expect(clamp_band == 20, "a 20-row client area leaves a %d-row band", clamp_band);
-        expect(!test_control_shown(btn), "a %d-row band still shows a %d px control",
+        expect(test_control_shown(btn), "a %d-row band hid a %d px control",
                clamp_band, bh);
+
+        RECT cr;
+        gle_warnif(!GetWindowRect(btn, &cr));
+        int cy = cr.top - o.y, chh = cr.bottom - cr.top;
+        expect(cy + chh == 20, "the control spans rows %d..%d, expected its bottom at row 19",
+               cy, cy + chh - 1);
+        if (bh > clamp_band) {
+            int short_band_top = ui_bar_band_top(window_bar(win), 20);
+            expect(cy < short_band_top, "the control stays inside the band that starts at row %d",
+                   short_band_top);
+        }
 
         window_set_size(win, 600, 400);
         ui_invalidate(window_render(win));
-        expect(test_control_shown(btn), "the control stayed hidden after the window grew back");
+        test_input_pump(win);
+        expect(test_control_shown(btn), "the control vanished after the window grew back");
     }
 
     test_close_scene(win, NULL);
@@ -452,8 +465,13 @@ static void t2_7_degenerate_sizes(Window* win)
     }
 
     HWND btn = ui_bar_control(window_bar(win), SLOT_FULLSCREEN);
-    expect(!test_control_shown(btn),
-          "a control that cannot fit inside a %d-row band is still shown", band);
+    expect(test_control_shown(btn),
+          "a control that cannot fit inside a %d-row band is not shown", band);
+    int gx, gy, gw, gh;
+    expect(test_ui_bar_control_geometry(window_bar(win), SLOT_FULLSCREEN, &gx, &gy, &gw, &gh),
+          "the control has no geometry");
+    expect(gy + gh == ch, "the control ends at row %d, expected the client bottom (row %d)",
+           gy + gh - 1, ch - 1);
 
     /* ---- a window far larger than the monitor ---------------------------- */
     window_set_size(win, 3000, 3000);

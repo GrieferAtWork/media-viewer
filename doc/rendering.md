@@ -254,7 +254,8 @@ and `ui_bar_command_for_id()` answers `CMD_NONE` for a hidden or disabled slot.
 1-row band). The band occupies rows `client_h - band .. client_h - 1`;
 `ui_bar_band_top()` returns -1 when there is no band. Controls sit at
 `x = dpi_scale(bar-pad)`, spaced by the same pad, vertically centred. A control taller
-than the band is not drawn. The Time label takes the width of its text plus
+than the band is kept: it is clamped to the bottom edge of the client area and hangs
+above the band. The Time label takes the width of its text plus
 `LABEL_PAD_LOGICAL` = 6 logical px on each side (never less than `BUTTON_MIN_LOGICAL`);
 a window too narrow **shrinks the buttons** (down to `BUTTON_MIN_LOGICAL` = 24 logical px)
 and, when even that doesn't fit, drops controls from the end of the band — Volume,

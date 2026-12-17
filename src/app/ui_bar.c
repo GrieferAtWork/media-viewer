@@ -714,8 +714,6 @@ int ui_bar_composite_band(UIBar* bar, int client_w, int client_h)
     int bh  = dpi_scale(cfg->button_h, dpi);
     int pad = dpi_scale(cfg->bar_pad, dpi);
 
-    /* A control taller than the band cannot sit inside it: the band stays empty. */
-    if (bh > band_h) { hide_all_controls(bar); return band_top; }
     if (bw < 1) bw = 1;
     if (bh < 1) bh = 1;
 
@@ -808,7 +806,10 @@ int ui_bar_composite_band(UIBar* bar, int client_w, int client_h)
         }
     }
 
+    /* Controls are centred in the band; one taller than the band is held to the
+       bottom edge of the window and hangs above the band. */
     int band_y = band_top + (band_h - bh) / 2;
+    if (band_y + bh > client_h) band_y = client_h - bh;
 
     int x = pad;
     for (BarSlot i = 0; i < SLOT_COUNT; ++i) {

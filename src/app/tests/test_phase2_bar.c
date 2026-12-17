@@ -75,8 +75,9 @@ static void t2_12_fullscreen_toggles(Window* win)
 /* --------------------------------------------------------------- T2.13 */
 
 /* A control the user cannot see cannot be clicked: hidden by the visibility
-   rule, or hidden when the band is too short for it. The composite blits the
-   whole client area; WS_CLIPCHILDREN keeps the controls out of it. */
+   rule. A control taller than the band is kept, clamped to the client bottom.
+   The composite blits the whole client area; WS_CLIPCHILDREN keeps the controls
+   out of it. */
 static void t2_13_hidden_controls_are_not_clickable(Window* win)
 {
     Config* cfg = app_config(test_app());
@@ -98,15 +99,20 @@ static void t2_13_hidden_controls_are_not_clickable(Window* win)
            "clicking a hidden control still ran its command");
     expect(!window_is_fullscreen(win), "a hidden control entered fullscreen");
 
-    /* The same when the band cannot hold the button. */
+    /* A band shorter than the controls keeps them: they are held to the bottom
+       edge of the client area and hang above the band. */
     config_reset(cfg);
     window_set_size(win, 600, 20);
     ui_invalidate(window_render(win));
     test_input_pump(win);
-    expect(!test_ui_bar_control_shown(window_bar(win), SLOT_FULLSCREEN),
-           "a %d-row band still shows a control", ui_bar_band_height(window_bar(win), 20));
-    expect(!test_ui_click_button(win, ui_bar_control(window_bar(win), SLOT_FULLSCREEN)),
-           "the control that does not fit is still clickable");
+    int band_h = ui_bar_band_height(window_bar(win), 20);
+    int gx, gy, gw, gh;
+    expect(test_ui_bar_control_geometry(window_bar(win), SLOT_FULLSCREEN, &gx, &gy, &gw, &gh),
+           "a %d-row band hid its control", band_h);
+    expect(gy + gh == 20, "the control ends at row %d instead of the client bottom (row 19)",
+           gy + gh - 1);
+    expect(gy < 20 - band_h, "the control that does not fit stays below the band top (row %d)",
+           20 - band_h);
 
     window_set_size(win, 600, 400);
     ui_invalidate(window_render(win));
