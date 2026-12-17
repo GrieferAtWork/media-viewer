@@ -65,7 +65,7 @@ static void show_order(Window* win, const char** paths, int count, const char* i
    dimensions, "Retry" to the right of "Open Externally". */
 static void t12_22_retry_beside_open_externally(Window* win)
 {
-    const Config* cfg = app_config(test_app());
+    const Config* cfg = window_config(win);
     Frame* f = test_scene(win, "truncated.png", 600, 400);
 
     Media* item = render_media(window_render(win));
@@ -267,7 +267,7 @@ static void t12_26_reload_menu_entry_and_glyph(Window* win)
    works. */
 static void t12_27_reload_key(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     Frame* f = test_scene(win, "seed64.png", 600, 400);
 
     expect(test_config_binding_count(cfg, CMD_RELOAD) == 2,

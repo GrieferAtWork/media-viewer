@@ -72,7 +72,7 @@ static void t2_1_client_size(Window* win)
    configured display background, pixel for pixel. */
 static void t2_2_background_colour(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
 
     const int dr = 0x12, dg = 0x34, db = 0x56;
     const int br = 0xF0, bg = 0xAB, bb = 0x11;
@@ -112,7 +112,7 @@ static void t2_2_background_colour(Window* win)
    reaches the window when render_commit() blits it. */
 static void t2_3_no_flicker(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
 
     Frame* before = test_open_scene(win, 600, 400);
     if (!before) return;
@@ -170,7 +170,7 @@ static void t2_3_no_flicker(Window* win)
    says fullscreen may keep the bar. */
 static void t2_4_fullscreen_hides_bar(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
 
     Frame* normal = test_open_scene(win, 700, 500);
     if (!normal) return;
@@ -250,7 +250,7 @@ static void t2_4_fullscreen_hides_bar(Window* win)
    window's actual DPI, and the real child-window geometry matches it. */
 static void t2_5_dpi_scaling(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
 
     UINT dpi = window_dpi(win);
     expect(dpi >= 96, "the window reports a DPI of %u", (unsigned)dpi);
@@ -362,7 +362,7 @@ static void t2_5_dpi_scaling(Window* win)
    the control bar at the bottom of the new geometry. */
 static void t2_6_resize_reactivity(Window* win)
 {
-    const Config* cfg = app_config(test_app());
+    const Config* cfg = window_config(win);
     render_set_status_text(window_render(win), NULL);
 
     window_set_size(win, 640, 480);
@@ -416,7 +416,7 @@ static void t2_6_resize_reactivity(Window* win)
    must clamp instead of spilling outside the client area. */
 static void t2_7_degenerate_sizes(Window* win)
 {
-    const Config* cfg = app_config(test_app());
+    const Config* cfg = window_config(win);
     render_set_status_text(window_render(win), NULL);
 
     /* ---- the minimum geometry the OS accepts ---------------------------- */
@@ -513,7 +513,7 @@ static void t2_7_degenerate_sizes(Window* win)
    "video+animation" mode keys on. */
 static void t2_8_bar_visibility_modes(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
 
     Frame* f = test_open_scene(win, 400, 300);
     if (!f) return;
@@ -582,7 +582,7 @@ static void t2_8_bar_visibility_modes(Window* win)
    nowhere when there is no status text. */
 static void t2_9_status_text_in_media_area(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     const int dr = 0x10, dg = 0x20, db = 0x30;
     expect(test_config_set_colour(cfg, "display-background", dr, dg, db),
            "the display background could not be set");
@@ -670,7 +670,7 @@ static void t2_9_status_text_in_media_area(Window* win)
    one, so the bar is never latched off. */
 static void t2_10_fullscreen_visibility_rule(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     config_set(cfg, "control-bar-visibility", "video+animation");
     config_set(cfg, "fullscreen-bar-visibility", "always");
 
@@ -765,7 +765,7 @@ static void t2_11_closed_window_controls(void)
    composite buffers and the capture in step with the client area. */
 static void t2_16_dpi_change_refits(Window* win)
 {
-    const Config* cfg = app_config(test_app());
+    const Config* cfg = window_config(win);
     window_set_size(win, 600, 400);
     ui_invalidate(window_render(win));
     test_input_pump(win);
@@ -932,7 +932,7 @@ static void t2_27_title_mode_selects_the_text(void)
         return;
     }
 
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     char* before = test_config_value_text(cfg, "window-title");
     char* path   = fixture_path("seed64.png");
     Frame* f = test_open_scene(win, 600, 400);

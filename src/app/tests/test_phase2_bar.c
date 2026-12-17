@@ -26,7 +26,7 @@
    entry, not the config's logical size. */
 static void t2_12_fullscreen_toggles(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     window_set_size(win, 640, 480);
     ui_invalidate(window_render(win));
     test_input_pump(win);
@@ -79,7 +79,7 @@ static void t2_12_fullscreen_toggles(Window* win)
    out of it. */
 static void t2_13_hidden_controls_are_not_clickable(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     window_set_size(win, 600, 400);
     ui_invalidate(window_render(win));
     test_input_pump(win);
@@ -132,7 +132,7 @@ static void t2_13_hidden_controls_are_not_clickable(Window* win)
    clipped at the band instead of painting over it. */
 static void t2_14_status_text_clipped_at_the_band(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     test_config_set_colour(cfg, "display-background", 0x10, 0x20, 0x30);
     test_config_set_colour(cfg, "bar-background", 0xF0, 0xAB, 0x11);
     test_config_set_colour(cfg, "text-color", 0xFF, 0xFF, 0xFF);
@@ -175,7 +175,7 @@ static void t2_14_status_text_clipped_at_the_band(Window* win)
    published instead of being left blank. */
 static void t2_15_band_covers_the_whole_window(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     test_config_set_colour(cfg, "display-background", 0x10, 0x20, 0x30);
     test_config_set_colour(cfg, "bar-background", 0xF0, 0xAB, 0x11);
 

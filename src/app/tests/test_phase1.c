@@ -228,7 +228,7 @@ static void t1_1_defaults(void)
 
 static void t1_2_load_real_ini(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     test_config_here("t1-2.ini");
 
     const char* text =
@@ -591,7 +591,7 @@ static void t1_8_colour_aliases(void)
 
 static void t1_9_bindings_remap(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     test_config_here("t1-9.ini");
 
     int prev_before = test_input_command_exec_count(win, CMD_PREV);

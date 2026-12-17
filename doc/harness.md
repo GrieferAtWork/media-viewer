@@ -90,6 +90,10 @@ the runtime state the harness keeps lives in the `TestContext` object
 app a file of its own with `app_set_seed_file()`; without one the process temp
 seed file is used.
 
+Settings are read through the window the test drives: `window_config(win)`.
+`app_config(test_app())` appears only where the test has no `Window` in scope
+(config-file parsing, the decode interface, the posstore, the settings dialog).
+
 ## Modules
 
 | File | Role |

@@ -84,7 +84,7 @@ static int capture_difference(Window* win, const Frame* a, const Frame* b)
    colour, or the checkerboard tile that position falls in. */
 static void expect_media_bg(Window* win, int screen_x, int screen_y, int* r, int* g, int* b)
 {
-    const Config* cfg = app_config(test_app());
+    const Config* cfg = window_config(win);
     int base[3] = { cfg->media_bg[0], cfg->media_bg[1], cfg->media_bg[2] };
 
     int tile = dpi_scale(cfg->checker_tile, window_dpi(win));
@@ -214,7 +214,7 @@ static void t8_3_pause_stops_the_frames(Window* win)
 
 static void t8_4_loop_and_no_loop(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     /* anim_once.gif: two frames, 250 ms each, no Netscape extension. */
     test_config_set_bool(cfg, "loop_animations", false);
     Frame* f = test_scene(win, "anim_once.gif", 400, 300);
@@ -266,7 +266,7 @@ static void t8_4_loop_and_no_loop(Window* win)
 
 static void t8_5_streaming_residency(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     long long baseline;
 
     test_media_clear(render_media(window_render(win)));
@@ -316,7 +316,7 @@ static void t8_5_streaming_residency(Window* win)
 
 static void t8_6_first_frame_early(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     /* Frame 1's compressed data stops after 8 pixels: the file cannot be read
        to the end, yet frame 0 is decodable. */
     static const GifFrameSpec frames[2] = {
@@ -433,7 +433,7 @@ static void t8_7_seek_bar_selects_the_frame(Window* win)
 
 static void t8_8_gif_transparency(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     /* transparent.gif: rows 0 and 4 carry the frame's transparent index. */
     config_set(cfg, "media-background-mode", "solid");
     test_config_set_colour(cfg, "media-background", 12, 34, 56);
@@ -481,7 +481,7 @@ static void t8_8_gif_transparency(Window* win)
 
 static void t8_10_autoplay_config(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     test_config_set_bool(cfg, "autoplay", false);
     Frame* f = test_scene(win, "anim4.gif", 400, 300);
 
@@ -557,7 +557,7 @@ static void t8_11b_animated_gif_vs_still_gif(Window* win)
 
 static void t8_12_play_pause_only_for_animation(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     /* The band is up regardless of the media, so the missing controls are the
        media's doing, not the bar's visibility rule. */
     config_set(cfg, "control-bar-visibility", "always");
@@ -938,7 +938,7 @@ static void t8_78_repaint_takes_no_frame(Window* win)
 
 static void t8_79_a_frame_leaves_the_backdrop(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     Frame*  f    = test_scene(win, "anim4.gif", 400, 300);
     Render* r    = window_render(win);
     Media*  item = render_media(r);

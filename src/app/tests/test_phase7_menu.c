@@ -69,7 +69,7 @@ static const char* menu_label(Window* win, Command cmd)
    Every command has a name and a label, so a layout can list any of them. */
 static void t7_11_menu_items(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     UIMenu* m = window_menu(win);
 
     static const char* top_labels[] = {
@@ -244,7 +244,7 @@ static void t7_27_menu_volume_actions(Window* win)
    nothing. */
 static void t7_45_unusable_menu_entries_are_greyed(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     p7_bar_always();
 
     char* a = fixture_path("seed8.png");
@@ -653,7 +653,7 @@ static void t7_65_menu_instances_are_independent(Window* win)
    effect: exactly one of the four is marked, and a custom level marks none. */
 static void t7_92_zoom_rule_entries_set_and_mark_the_rule(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     p7_bar_always();
     Frame* f = test_scene(win, "media100x50.ppm", 600, 400);
 
@@ -712,7 +712,7 @@ static void t7_92_zoom_rule_entries_set_and_mark_the_rule(Window* win)
    rejected with a warning while the old one stays. */
 static void t7_94_menu_layout_config(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     p7_bar_always();
     Frame* f = test_scene(win, "seed8.png", 600, 400);
     ui_invalidate(window_render(win));
@@ -849,7 +849,7 @@ static int menu_width(Window* win, Command cmd)
 
 static void t7_95_menu_entries_show_their_bindings(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     p7_bar_always();
     Frame* f = test_scene(win, "seed8.png", 600, 400);
     ui_invalidate(window_render(win));
@@ -928,7 +928,7 @@ static void t7_95_menu_entries_show_their_bindings(Window* win)
    so it can be rebound or taken away. */
 static void t7_96_menu_key_opens_the_menu(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     p7_bar_always();
     Frame* f = test_scene(win, "seed8.png", 600, 400);
     ui_invalidate(window_render(win));
@@ -975,7 +975,7 @@ static void t7_96_menu_key_opens_the_menu(Window* win)
    label-only header has no command to repeat. */
 static void t7_97_a_header_runs_its_command_as_the_first_sub_entry(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     p7_bar_always();
     Frame* f = test_scene(win, "media100x50.ppm", 600, 400);
     ui_invalidate(window_render(win));

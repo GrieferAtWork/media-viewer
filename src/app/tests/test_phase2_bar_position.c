@@ -25,7 +25,7 @@
 
 static void bar_on(Window* win)
 {
-    config_set(app_config(test_app()), "control-bar-visibility", "always");
+    config_set(window_config(win), "control-bar-visibility", "always");
     ui_invalidate(window_render(win));
     test_input_pump(win);
 }
@@ -36,7 +36,7 @@ static void bar_on(Window* win)
    over: a bottom/top band costs rows, a left/right band costs columns. */
 static void t2_28_the_band_sits_on_the_configured_edge(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     test_config_set_colour(cfg, "display-background", 0x10, 0x20, 0x30);
     test_config_set_colour(cfg, "bar-background", 0xF0, 0xAB, 0x11);
     bar_on(win);
@@ -117,7 +117,7 @@ static void t2_28_the_band_sits_on_the_configured_edge(Window* win)
    and a thickness bigger than the client leaves no media area at all. */
 static void t2_29_thickness_is_measured_across_the_bar(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     bar_on(win);
 
     config_set(cfg, "bar-position", "left");
@@ -158,7 +158,7 @@ static void t2_29_thickness_is_measured_across_the_bar(Window* win)
    left/top end, `end` the right/bottom one, in the same slot order either way. */
 static void t2_30_controls_fill_from_the_configured_end(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     bar_on(win);
     window_set_size(win, 800, 400);
 
@@ -212,7 +212,7 @@ static void t2_30_controls_fill_from_the_configured_end(Window* win)
    is taller than wide, and their notifications arrive as WM_VSCROLL. */
 static void t2_31_a_side_bar_seeks_vertically(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     Frame* f = test_scene(win, "anim4.gif", 800, 800);
     bar_on(win);
 
@@ -276,7 +276,7 @@ static void t2_31_a_side_bar_seeks_vertically(Window* win)
    of the control is position 0, so the control holds the mirror of the model. */
 static void t2_32_an_end_aligned_bar_seeks_from_that_end(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     Frame* f = test_scene(win, "anim4.gif", 800, 400);
     bar_on(win);
     config_set(cfg, "bar-align", "end");
@@ -454,7 +454,7 @@ static int mask_rotate_diff(const unsigned char* src, int sw, int sh,
 
 static void t2_33_the_time_label_turns_with_the_bar(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     Frame* f = test_scene(win, "anim4.gif", 800, 400);
     bar_on(win);
 

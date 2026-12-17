@@ -40,7 +40,7 @@
    carries both the media and the background around it. */
 static void t16_31_navigation_paints_the_cached_item(Window* win)
 {
-    const Config* cfg = app_config(test_app());
+    const Config* cfg = window_config(win);
     counts(0, 1, 2);
     char* a = still("p16_paint_a.png", 301);
     char* b = still("p16_paint_b.png", 302);
@@ -156,7 +156,7 @@ static void t16_33_cached_video_plays_after_the_step(Window* win)
    media of the unit it left does not survive behind it. */
 static void t16_34_rotation_back_repaints_the_whole_pane(Window* win)
 {
-    const Config* cfg = app_config(test_app());
+    const Config* cfg = window_config(win);
     counts(1, 1, 2);
     char* little = still("p16_back_little.png", 331);
     char* big    = fixture_path("media1200x600.ppm");
@@ -273,7 +273,7 @@ static void t16_36_cached_video_survives_a_round_trip(Window* win)
    on starts at its own default zoom, not at the zoom of the item left behind. */
 static void t16_37_navigation_resets_zoom_and_pan(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     counts(1, 1, 2);
     char* first  = still("p16_zoom_first.png", 371);
     char* second = still("p16_zoom_second.png", 372);

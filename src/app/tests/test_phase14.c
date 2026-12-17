@@ -455,7 +455,7 @@ static void t14_10_no_media_no_popup(Window* win)
    when enabled and the bar face when disabled. */
 static void t14_11_popup_painted(Window* win)
 {
-    const Config* cfg = app_config(test_app());
+    const Config* cfg = window_config(win);
     char* a = test_private_path("paint_a.png");
     test_write_png("paint_a.png", 8, 8, 36);
 
@@ -532,7 +532,7 @@ static int face_ink_columns(const Frame* f, int x, int y, int w, int h,
    paints: Confirm on the left face, Cancel on the right one. */
 static void t14_12_each_button_names_itself(Window* win)
 {
-    const Config* cfg = app_config(test_app());
+    const Config* cfg = window_config(win);
     char* a = test_private_path("label_a.png");
     test_write_png("label_a.png", 8, 8, 36);
 

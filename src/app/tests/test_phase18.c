@@ -237,7 +237,7 @@ static void t18_3_none_walks_nothing(void)
    entry at a time into an order the walk does not close. */
 static void t18_4_alpha_asc_streams(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     config_set(cfg, "view-order-fallback", "alpha-asc");
     config_set(cfg, "view-order-pattern", "*.png");
 
@@ -491,7 +491,7 @@ static void t18_11_directories_skipped(void)
    decides the order instead. */
 static void t18_12_explorer_off(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     config_set(cfg, "view-order-fallback", "version-asc");
     config_set(cfg, "view-order-pattern", "*.png");
     config_set(cfg, "view-order-explorer", "false");
@@ -528,7 +528,7 @@ static void t18_12_explorer_off(Window* win)
    file and navigates in the sorted order. */
 static void t18_13_walk_navigation(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     config_set(cfg, "view-order-fallback", "modified-asc");
     config_set(cfg, "view-order-pattern", "*.png");
     config_set(cfg, "control-bar-visibility", "always");

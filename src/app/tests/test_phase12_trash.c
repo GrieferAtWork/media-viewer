@@ -116,7 +116,7 @@ static void t12_16_refused_move(Window* win)
    neighbour, and the cursor lands on the next live entry. */
 static void t12_17_single_file(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     char* a = fixture_path("seed8.png");
     char* b = fixture_path("seed64.png");
     const char* order[2] = { a, b };
@@ -158,7 +158,7 @@ static void t12_17_single_file(Window* win)
 /* A media file and its description are one unit and go to the Bin together. */
 static void t12_18_media_pair(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     char* media = fixture_path("pair.png");
     char* text  = fixture_path("pair.txt");
     char* other = fixture_path("seed8.png");
@@ -203,7 +203,7 @@ static void t12_18_media_pair(Window* win)
 /* With no live unit left the media area carries the placeholder message. */
 static void t12_19_order_empty(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     char* media = fixture_path("pair.png");
     char* text  = fixture_path("pair.txt");
     const char* order[2] = { media, text };
@@ -253,7 +253,7 @@ static void t12_19_order_empty(Window* win)
 /* Marking entries deleted is what makes navigation skip them. */
 static void t12_20_skipping_entries(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     char* a = fixture_path("seed8.png");
     char* b = fixture_path("seed64.png");
     char* c = fixture_path("anim4.gif");
@@ -288,7 +288,7 @@ static void t12_20_skipping_entries(Window* win)
 /* The menu entry, its glyph and the delete key. */
 static void t12_21_menu_glyph_and_key(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     Frame* f = test_scene(win, "seed8.png", 400, 300);
 
     int at = menu_index_of(win, CMD_MOVE_TO_TRASH);

@@ -29,7 +29,7 @@
 /* A 100x50 media at 4/5 zoom is an 80x40 downsample in a 640x480 area. */
 static Frame* downsample_scene(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     Frame* f = test_scene(win, "media100x50.ppm", 640, 480);
     config_set(cfg, "zoom-step", "1");
     transform_set_mode(media_view(render_media(window_render(win))), ZOOM_FIT);          /* 32/5 */
@@ -42,7 +42,7 @@ static Frame* downsample_scene(Window* win)
 
 static void t6_20_refine_after_nearest(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     /* The counters are cumulative over the run, so every check is a delta. */
     int rows0 = test_render_refine_rows(window_render(win)), cells0 = test_render_refine_cells(window_render(win));
     int aborts0 = test_render_refine_aborts(window_render(win));
@@ -263,7 +263,7 @@ static void t6_22_large_downsample_refines(Window* win)
 
 static void t6_24_pan_reuses_cells(Window* win)
 {
-    const Config* cfg = app_config(test_app());
+    const Config* cfg = window_config(win);
     int cells0 = test_render_refine_cells(window_render(win));
 
     Frame* f = test_scene(win, "media1200x600.ppm", 640, 480);
@@ -417,7 +417,7 @@ static void t6_25_cache_follows_visible_rect(Window* win)
 
 static void t6_32_empty_area_cancels_refinement(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     config_set(cfg, "control-bar-visibility", "always");
 
     Frame* f = test_scene(win, "media1200x600.ppm", 640, 480);

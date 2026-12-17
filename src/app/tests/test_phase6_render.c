@@ -167,7 +167,7 @@ static Frame* recapture(Window* win)
 
 static void t6_41_each_kind_uses_its_own_configs(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     /* A half-size view of a 100x100 media: every screen cell covers more than
        one source pixel, so nearest and area-average disagree. */
     Frame* f = test_scene(win, "noisy.gif", 200, 200);
@@ -439,7 +439,7 @@ static int frame_diff(const Frame* a, const Frame* b)
 
 static void t6_36_pan_reuses_the_composited_scene(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     config_set(cfg, "control-bar-visibility", "always");
 
     Frame* f = test_scene(win, "media100x50.ppm", 640, 480);
@@ -503,7 +503,7 @@ static void t6_36_pan_reuses_the_composited_scene(Window* win)
    media again, and the recomposite must match a scene painted from scratch. */
 static void t6_44_a_side_band_survives_a_slide(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     config_set(cfg, "control-bar-visibility", "always");
     config_set(cfg, "bar-position", "left");
     test_config_set_colour(cfg, "display-background", 0x10, 0x20, 0x30);
@@ -598,7 +598,7 @@ static void t6_37_pan_past_the_world_margin(Window* win)
 
 static void t6_38_alpha_pan_keeps_the_tiles_anchored(Window* win)
 {
-    const Config* cfg = app_config(test_app());
+    const Config* cfg = window_config(win);
     Frame* f = test_scene(win, "alpha8.png", 640, 480);   /* per-pixel alpha, checkerboard bg */
     transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     ui_invalidate(window_render(win));
@@ -759,7 +759,7 @@ static void t6_43_nearest_samples_the_cell_centre(void)
 
 static void t6_42_view_objects_are_independent(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     /* Two views the test allocates and initializes itself. Both see the same
        media and the same area, and each keeps its own zoom and pan. */
     Transform a, b;

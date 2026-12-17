@@ -186,7 +186,7 @@ static bool frames_equal(const Frame* a, const Frame* b)
    "Loading..." text appears and disappears through the loader's nudge. */
 static void t5_11_overlay_comes_and_goes_by_nudge(Window* win)
 {
-    const Config* cfg = app_config(test_app());
+    const Config* cfg = window_config(win);
     char* path = fixture_path("media1200x600.ppm");   /* held: the decode stays in flight */
     Frame* scene = empty_scene(win, 800, 600);
 
@@ -386,7 +386,7 @@ static void t5_13_abandoned_pipelines_are_freed(Window* win)
    shadow - one pixel down and right of the text box. */
 static void t5_14_overlay_shadow(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     test_config_set_colour(cfg, "text-color", 120, 120, 120);
     test_config_set_colour(cfg, "display-background", 120, 120, 120);
 

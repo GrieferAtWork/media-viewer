@@ -297,7 +297,7 @@ static void t11_35_a_unit_without_side_b_has_no_text_pane(Window* win)
    one takes the pane. */
 static void t11_36_a_decoding_video_is_paced_by_its_own_clock(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     Render* r = window_render(win);
     config_set(cfg, "video-decode-ahead", "60000");   /* the whole fixture decodes at once */
 

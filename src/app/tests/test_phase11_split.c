@@ -104,7 +104,7 @@ static void expect_media_corners(Window* win, const Frame* f, unsigned int seed)
    pane filling the right one. */
 static void t11_13_a_pair_is_one_unit(Window* win)
 {
-    const Config* cfg = app_config(test_app());
+    const Config* cfg = window_config(win);
     char* media = fixture_path("pair.png");
     char* text  = fixture_path("pair.txt");
     char* other = fixture_path("seed8.bmp");
@@ -157,7 +157,7 @@ static void t11_13_a_pair_is_one_unit(Window* win)
    name, or a layout of none leaves the media alone. */
 static void t11_14_names_that_do_not_pair(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     /* The .txt is beside the media but has a different name. */
     Frame* f = load_unit(win, "lonely.png", "other.txt");
     expect(!split_active(render_split(window_render(win))), "lonely.png and other.txt were paired");
@@ -239,7 +239,7 @@ static void t11_15_split_waits_for_the_neighbour(Window* win)
    pixels stay inside the media pane. */
 static void t11_16_the_five_layouts(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     static const char* layouts[] = { "left-right", "right-left", "top-bottom",
                                      "bottom-top", "none" };
 
@@ -304,7 +304,7 @@ static void t11_16_the_five_layouts(Window* win)
    panes move with it. A press that is not on the separator pans instead. */
 static void t11_17_the_separator_is_draggable(Window* win)
 {
-    const Config* cfg = app_config(test_app());
+    const Config* cfg = window_config(win);
     window_set_size(win, 800, 600);
     Frame* f = load_unit(win, "pair.png", "pair.txt");
 
@@ -393,7 +393,7 @@ static void t11_18_the_pair_is_one_step(Window* win)
    lines, so the numbers stay 1..N. */
 static void t11_19_a_long_line_wraps(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     window_set_size(win, 800, 600);
     config_set(cfg, "split-separator", "0.25");
     Frame* f = load_unit(win, "wrappair.png", "wrappair.txt");
@@ -430,7 +430,7 @@ static void t11_19_a_long_line_wraps(Window* win)
    when it is not. */
 static void t11_20_scrolling_a_long_document(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     window_set_size(win, 800, 600);
     config_set(cfg, "split-layout", "top-bottom");
     Frame* f = load_unit(win, "scrollpair.png", "scrollpair.txt");
@@ -517,7 +517,7 @@ static void t11_22_the_current_line_is_highlighted(Window* win)
    to the media pane, and the media never crosses the separator. */
 static void t11_24_zoom_stays_in_the_media_pane(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     window_set_size(win, 800, 600);
     config_set(cfg, "split-layout", "left-right");
     config_set(cfg, "split-separator", "0.5");
@@ -591,7 +591,7 @@ static void t11_25_a_media_click_clears_the_pane_focus(Window* win)
    window's arrow everywhere else. */
 static void t11_26_the_separator_shows_the_resize_cursor(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     window_set_size(win, 800, 600);
     config_set(cfg, "split-layout", "left-right");
     config_set(cfg, "split-separator", "0.5");
@@ -645,7 +645,7 @@ static void t11_26_the_separator_shows_the_resize_cursor(Window* win)
    the media, and the arrows step through the files one by one. */
 static void t11_27_none_layout_keeps_the_files_apart(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     window_set_size(win, 800, 600);
     expect(config_set(cfg, "split-layout", "none"), "the layout none was rejected");
 
@@ -741,7 +741,7 @@ static void t11_28_the_description_is_read_first(Window* win)
 /* split-text-pattern decides which neighbour counts as the description. */
 static void t11_29_the_pattern_decides_the_description(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     window_set_size(win, 800, 600);
 
     /* .md matches the default pattern. */
@@ -800,7 +800,7 @@ static double dabs(double v) { return v < 0 ? -v : v; }
    as it was. */
 static void t11_37_a_double_click_on_the_separator_positions_it(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     window_set_size(win, 800, 600);
     config_set(cfg, "split-layout", "left-right");
     config_set(cfg, "split-separator", "0.5");
@@ -855,7 +855,7 @@ static void t11_37_a_double_click_on_the_separator_positions_it(Window* win)
    ends up with the media's aspect ratio. */
 static void t11_38_auto_positioning_follows_the_layout(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     window_set_size(win, 800, 600);
 
     static const struct { const char* layout, *media, *text; double want; } cases[] = {
@@ -901,7 +901,7 @@ static void t11_38_auto_positioning_follows_the_layout(Window* win)
    ever takes it past `split-separator-limit`. */
 static void t11_39_the_limits_hold_the_separator_back(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     window_set_size(win, 800, 600);
     config_set(cfg, "split-layout", "left-right");
 

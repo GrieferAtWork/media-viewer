@@ -81,7 +81,7 @@ static void t7_15_click_and_right_click(Window* win)
 /* A menu item performs the same command as the key bound to it. */
 static void t7_16_menu_equals_key(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     config_set(cfg, "control-bar-visibility", "never");
     Frame* f = test_scene(win, "seed16.png", 300, 300);
 
@@ -163,7 +163,7 @@ static void t7_17_controls_fit_the_band(Window* win)
    smallest button will not fit, drops the controls at the end of the band. */
 static void t7_18_narrow_window(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     p7_bar_always();
     /* Logical sizes: the band and its controls scale with the DPI together, so
        which controls fit is the same on every display. 130 logical px leave
@@ -298,7 +298,7 @@ static void t7_19_seek_and_volume(Window* win)
    that state. */
 static void t7_20_play_pause_button(Window* win)
 {
-    const Config* cfg = app_config(test_app());
+    const Config* cfg = window_config(win);
     p7_bar_always();
     Frame* f = test_scene(win, "anim4.gif", 800, 300);
     ui_invalidate(window_render(win));
@@ -334,7 +334,7 @@ static void t7_20_play_pause_button(Window* win)
    from the start, and the play state comes from the autoplay config again. */
 static void t7_21_reload_of_the_same_entry_restarts_playback(Window* win)
 {
-    const Config* cfg = app_config(test_app());
+    const Config* cfg = window_config(win);
     p7_bar_always();
     test_window_set_size_logical(win, 800, 600);
     char* path = fixture_path("anim4.gif");
@@ -381,7 +381,7 @@ static void t7_21_reload_of_the_same_entry_restarts_playback(Window* win)
    not a command, so even the WM_COMMAND its button would send has no effect. */
 static void t7_22_unusable_controls_dispatch_nothing(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     p7_bar_always();
     Frame* f = test_scene(win, "seed8.png", 800, 600);
 
@@ -561,7 +561,7 @@ static void t7_26_focus_returns_to_the_window_after_a_bar_click(Window* win)
    view in that direction. */
 static void t7_29_pan_invert(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     p7_bar_always();
     Frame* f = test_scene(win, "seed8.png", 640, 480);
     config_set(cfg, "zoom-step", "0.5");    /* one press = 4 px of an 8 px media */
@@ -606,7 +606,7 @@ static void t7_29_pan_invert(Window* win)
    twice, on the two releases. */
 static void t7_50_bar_button_double_click_runs_twice(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     p7_bar_always();
     window_set_fullscreen(win, false);
     Frame* f = test_scene(win, "seed8.png", 800, 600);
@@ -663,7 +663,7 @@ static void t7_50_bar_button_double_click_runs_twice(Window* win)
    and the release ends the mode. */
 static void t7_51_middle_button_zoom(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     config_set(cfg, "control-bar-visibility", "never");
     Frame* f = test_scene(win, "media100x50.ppm", 200, 200);
     config_set(cfg, "middle-zoom-step", "0.04");   /* 25 px of travel doubles the zoom */

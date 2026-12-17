@@ -164,7 +164,7 @@ static void t15_3_apply_commits_the_stage(void)
 /* Applying repaints the main window with the new values. */
 static void t15_4_apply_repaints(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     SettingsWindow* s = test_settings_open();
     if (!s) return;
 

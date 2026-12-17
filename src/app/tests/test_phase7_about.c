@@ -79,7 +79,7 @@ static void t7_69_about_notice_control(Window* win)
    is only the display background. */
 static void t7_72_about_header_icon(Window* win)
 {
-    const Config* cfg = app_config(test_app());
+    const Config* cfg = window_config(win);
     test_press(win, CMD_ABOUT, 1);
     AboutWindow* about = window_about(win);
     expect(about != NULL, "F1 did not open the About window: %s", util_last_error());
@@ -195,7 +195,7 @@ static void t7_76_about_has_no_menu_entry(Window* win)
    colour, the notice area uses the media font. */
 static void t7_77_about_follows_config(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     config_set(cfg, "display-background", "#101010");
     config_set(cfg, "text-color", "#00ff00");
 

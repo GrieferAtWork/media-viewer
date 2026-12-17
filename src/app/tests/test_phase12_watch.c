@@ -224,7 +224,7 @@ static void t12_3_split_unit_watches_both_directories(Window* win)
    produces no reload. Switching monitoring on registers it again. */
 static void t12_4_monitoring_off(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     char* name = test_private_name("watch_off.png");
     const unsigned int seed_before = 3, seed_after = 41;
 

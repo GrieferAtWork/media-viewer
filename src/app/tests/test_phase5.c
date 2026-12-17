@@ -222,7 +222,7 @@ static int colour_box(const Frame* f, int area_w, int area_h, int r, int g, int 
    thumbnail while its picture is still being decoded. */
 static void t5_1_thumbnail_first(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     char* path = fixture_path("exif_preview.jpg");
     Frame* scene = empty_scene(win, 800, 600);
     int w = 0, h = 0;
@@ -300,7 +300,7 @@ static void t5_1_thumbnail_first(Window* win)
    on how fast the fixture decodes. */
 static void t5_2_loading_overlay(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     expect(test_config_set_int(cfg, "loading-overlay-ms", 0),
            "the overlay delay cannot be set to 0");
 
@@ -787,7 +787,7 @@ static void t5_10_no_stage_from_abandoned_pipeline(Window* win)
    exactly 200x200 - the preview shown one pixel per media pixel. */
 static void t5_19_preview_at_media_size(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     char* path = fixture_path("exif_preview_4x.jpg");
     Frame* scene = empty_scene(win, 800, 600);
     int w = 0, h = 0, rx0, ry0, rx1, ry1;
@@ -866,7 +866,7 @@ static void t5_19_preview_at_media_size(Window* win)
    picture itself arrives. */
 static void t5_20_loading_text_over_preview(Window* win)
 {
-    const Config* cfg = app_config(test_app());
+    const Config* cfg = window_config(win);
     char* path = fixture_path("exif_preview.jpg");
     Frame* scene = empty_scene(win, 800, 600);
 

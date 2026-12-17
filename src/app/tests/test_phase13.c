@@ -172,7 +172,7 @@ static void t13_3_seek_accuracy(Window* win)
 
 static void t13_4_audio_samples(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     /* Without looping the sink sees exactly one pass of the audio track. */
     test_config_set_bool(cfg, "loop-videos", false);
 
@@ -242,7 +242,7 @@ static void t13_4_audio_samples(Window* win)
 
 static void t13_5_loop_video(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     expect(cfg->loop_videos, "loop-videos is off by default");
 
     Video* video = test_video_scene(win, "video_noaudio.mkv");
@@ -345,7 +345,7 @@ static void t13_7_unsupported_codec(Window* win)
 
 static void t13_8_video_without_audio(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     long before = test_audio_sample_count();
     test_config_set_bool(cfg, "loop-videos", false);   /* so the run has an end */
 
@@ -451,7 +451,7 @@ static int area_pixels_off_colour(const Frame* f, int band_top, int x0, int y0, 
 
 static void t13_11_backdrop_tracks_view(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     Video* video = test_video_scene(win, "video_noaudio.mkv");
     if (!video) return;
     video_set_playing(video, false);
@@ -604,7 +604,7 @@ enum { kTintR = 0xFF, kTintG = 0x00, kTintB = 0xFF };
 
 static void t13_13_a_frame_leaves_the_backdrop(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     Video* video = test_video_scene_dry(win, "video_noaudio.mkv");
     if (!video) return;
 
@@ -646,7 +646,7 @@ static void t13_13_a_frame_leaves_the_backdrop(Window* win)
 
 static void t13_22_audio_sync(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     test_config_set_bool(cfg, "loop-videos", false);
 
     Video* video = test_video_scene(win, "video_av.mkv");
@@ -694,7 +694,7 @@ static void t13_22_audio_sync(Window* win)
 
 static void t13_23_sync_after_seek(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     test_config_set_bool(cfg, "loop-videos", false);
 
     Video* video = test_video_scene(win, "video_av.mkv");
@@ -778,7 +778,7 @@ static void t13_24_split_video_keeps_its_audio(Window* win)
 
 static void t13_26_soft_loop(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     test_config_set_bool(cfg, "loop-videos", true);
     long before = test_audio_sample_count();
 

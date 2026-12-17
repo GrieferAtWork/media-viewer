@@ -65,7 +65,7 @@ static void t10_1_pattern_filter(void)
    and an end only wraps once the order is complete. */
 static void t10_2_lazy_growth(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     p10_write_order_files();
     config_set(cfg, "view-order-pattern", "*.png;*.txt");
     config_set(cfg, "control-bar-visibility", "always");
@@ -108,7 +108,7 @@ static void t10_2_lazy_growth(Window* win)
    is complete the order is closed. */
 static void t10_3_closed_order(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     p10_write_order_files();
     config_set(cfg, "view-order-pattern", "*.png;*.txt");
 
@@ -149,7 +149,7 @@ static void t10_3_closed_order(Window* win)
    order, at the position its view holds. */
 static void t10_8_filtered_initial_file(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     p10_write_order_files();
     config_set(cfg, "view-order-pattern", "*.png");
 
@@ -211,7 +211,7 @@ static void t10_4_gone_sibling(Window* win)
 /* With looping off the ends have no neighbour; with looping on they wrap. */
 static void t10_5_loop_config(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     char* a = test_private_path("loop-a.png");
     char* b = test_private_path("loop-b.png");
     char* c = test_private_path("loop-c.png");
@@ -310,7 +310,7 @@ static void t10_7_thread_exits(Window* win)
    enough for Prev/Next, and only the wrapped ends wait for the whole order. */
 static void t10_9_neighbours_while_growing(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     char* a = test_private_path("grow-a.png");
     char* b = test_private_path("grow-b.png");   /* the launched file */
     char* c = test_private_path("grow-c.png");
@@ -601,7 +601,7 @@ static void t10_15_cli_arguments(void)
    registered. */
 static void t10_16_query_end_session(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     test_config_here("t10-16.ini");
     char* seed = test_private_path("end-seed.txt");   /* this app's own seed file */
     app_set_seed_file(window_app(win), seed);
@@ -700,7 +700,7 @@ static void t10_17_empty_order_seeds_nothing(Window* win)
 /* A changed configuration is written to its file when the session ends. */
 static void t10_18_config_saved_at_session_end(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     test_config_here("t10-18.ini");
 
     config_set(cfg, "autoplay", "false");

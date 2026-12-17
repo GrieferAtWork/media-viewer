@@ -25,7 +25,7 @@
 
 static void bar_always(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     config_set(cfg, "control-bar-visibility", "always");
     ui_invalidate(window_render(win));
 }
@@ -56,7 +56,7 @@ static bool bound_gesture(Command cmd, int gesture, int area)
    binds them to, exactly like any other key. */
 static void t7_54_multimedia_keys(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     bar_always(win);
     Frame* f = test_scene(win, "anim4.gif", 600, 400);
     ui_invalidate(window_render(win));
@@ -135,7 +135,7 @@ static void t7_55_mouse_back_and_forward(Window* win)
    gesture without the suffix fires everywhere. */
 static void t7_56_gesture_area(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     bar_always(win);
     Frame* f = test_scene(win, "seed8.png", 600, 400);
     ui_invalidate(window_render(win));
@@ -173,7 +173,7 @@ static void t7_56_gesture_area(Window* win)
    a command takes the gesture, the menu stays closed. */
 static void t7_57_bound_gesture_replaces_the_menu(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     Frame* f = test_scene(win, "seed8.png", 600, 400);
     ui_invalidate(window_render(win));
 
@@ -207,7 +207,7 @@ static void t7_57_bound_gesture_replaces_the_menu(Window* win)
    Ctrl+w does not. */
 static void t7_58_modifier_bindings(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     bar_always(win);
     Frame* f = test_scene(win, "anim4.gif", 600, 400);
     ui_invalidate(window_render(win));
@@ -254,7 +254,7 @@ static void t7_58_modifier_bindings(Window* win)
    sends for those characters. */
 static void t7_59_frame_step_keys(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     bar_always(win);
     Frame* f = test_scene(win, "anim4.gif", 600, 400);
     ui_invalidate(window_render(win));
@@ -307,7 +307,7 @@ static void t7_59_frame_step_keys(Window* win)
 /* The middle mouse button is a gesture like the others: it can be bound. */
 static void t7_60_middle_click(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     bar_always(win);
     Frame* f = test_scene(win, "seed8.png", 600, 400);
     ui_invalidate(window_render(win));
@@ -453,7 +453,7 @@ static void t7_85_explorer_and_seek_keys(Window* win)
    the frame that covers that time, and a jump past either end stays at it. */
 static void t7_86_seek_keys_step_an_animation(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     bar_always(win);
     Frame* f = test_scene(win, "slow75.gif", 600, 400);
     ui_invalidate(window_render(win));

@@ -280,7 +280,7 @@ static void t4_7_grayscale_png_expands(Window* win)
 
 static void t4_8_alpha_survives_decode(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     Frame* f = test_scene(win, "alpha8.png", 640, 480);
     const Image* im = test_media_image(render_media(window_render(win)));
     expect_decoded(win, "alpha8.png");
@@ -612,7 +612,7 @@ static void t4_14_stills_decode_without_a_dll(void)
 
 static void t4_15_error_text_stays_inside_the_media_area(Window* win)
 {
-    const Config* cfg = app_config(test_app());
+    const Config* cfg = window_config(win);
     /* Narrow frames force both wrapping and a cut inside a long path token. */
     static const int widths[] = { 200, 120 };
     const int overhang = 2;      /* ink may run a pixel or two past a glyph's advance */

@@ -88,7 +88,7 @@ static void t6_2_zoom_100(Window* win)
 
 static void t6_3_plus_minus_step(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     Frame* f = test_scene(win, "seed8.png", 640, 480);
     long long n, d;
 
@@ -121,7 +121,7 @@ static void t6_3_plus_minus_step(Window* win)
 
 static void t6_4_wheel_anchor(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     Frame* f = test_scene(win, "seed8.png", 640, 480);
     config_set(cfg, "zoom-step", "1");          /* every wheel notch doubles the zoom */
 
@@ -222,7 +222,7 @@ static void t6_6_resize_100pct(Window* win)
 
 static void t6_7_pan_clamp(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
 
     /* Clamping on: the media is never pushed out of the media area. */
     config_set(cfg, "pan-beyond-edges", "false");
@@ -299,7 +299,7 @@ static void expect_checker_pixel(const Frame* f, int x, int y, int tile, const c
 
 static void t6_12_checkerboard_invariant(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     config_set(cfg, "checker-tile", "8");
     config_set(cfg, "media-background-mode", "checkerboard");
     test_config_set_colour(cfg, "media-background", 64, 64, 64);
@@ -349,7 +349,7 @@ static void t6_12_checkerboard_invariant(Window* win)
 
 static void t6_13_fit_bars_visible(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     config_set(cfg, "pan-beyond-edges", "false");
     Frame* f = test_scene(win, "media100x50.ppm", 200, 200);
 
@@ -373,7 +373,7 @@ static void t6_13_fit_bars_visible(Window* win)
 
 static void t6_14_zoom_out_clamped_at_fit(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     config_set(cfg, "pan-beyond-edges", "false");
     Frame* f = test_scene(win, "media100x50.ppm", 200, 200);
 
@@ -398,7 +398,7 @@ static void t6_14_zoom_out_clamped_at_fit(Window* win)
 
 static void t6_15_zoom_floor_one_pixel(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     config_set(cfg, "pan-beyond-edges", "true");
     config_set(cfg, "zoom-step", "1");
     Frame* f = test_scene(win, "media100x50.ppm", 200, 200);
@@ -474,7 +474,7 @@ static void rail_expected(long long dx, long long dy, long long D, int out[3])
 
 static void t6_16_zoom_rails(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     const long long MAG = 1LL << 30;
     long long n, d;
 
@@ -528,7 +528,7 @@ static void t6_16_zoom_rails(Window* win)
 
 static void t6_17_pan_step_follows_zoom(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     Frame* f = test_scene(win, "seed8.png", 640, 480);
     config_set(cfg, "zoom-step", "0.5");
     transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
@@ -561,7 +561,7 @@ static void t6_17_pan_step_follows_zoom(Window* win)
 
 static void t6_18_solid_media_background(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     config_set(cfg, "media-background-mode", "solid");
     test_config_set_colour(cfg, "media-background", 250, 100, 20);
 
@@ -579,7 +579,7 @@ static void t6_18_solid_media_background(Window* win)
 
 static void t6_19_pan_directions(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     Frame* f = test_scene(win, "seed8.png", 640, 480);
     config_set(cfg, "zoom-step", "0.5");      /* one press = 4 px of an 8 px media */
     transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
@@ -632,7 +632,7 @@ static void t6_19_pan_directions(Window* win)
 
 static void t6_23_wheel_notches(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     Frame* f = test_scene(win, "media100x50.ppm", 640, 480);
     config_set(cfg, "zoom-step", "1");
     transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
@@ -666,7 +666,7 @@ static void t6_23_wheel_notches(Window* win)
 
 static void t6_26_drag_past_the_window_edge(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     config_set(cfg, "pan-beyond-edges", "true");     /* unclamped: the pan is measurable */
     Frame* f = test_scene(win, "media100x50.ppm", 640, 480);
     transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
@@ -703,7 +703,7 @@ static void t6_26_drag_past_the_window_edge(Window* win)
 
 static void t6_27_capture_lost_ends_drag(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     config_set(cfg, "pan-beyond-edges", "true");
     Frame* f = test_scene(win, "media100x50.ppm", 640, 480);
     transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
@@ -738,7 +738,7 @@ static void t6_27_capture_lost_ends_drag(Window* win)
 
 static void t6_28_drag_is_clamped(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     config_set(cfg, "pan-beyond-edges", "false");
     Frame* f = test_scene(win, "media1200x600.ppm", 640, 480);
     transform_set_mode(media_view(render_media(window_render(win))), ZOOM_FIT);               /* 640x320 in a 640x480 area */
@@ -767,7 +767,7 @@ static void t6_28_drag_is_clamped(Window* win)
 
 static void t6_29_zoom_keeps_media_inside(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     config_set(cfg, "pan-beyond-edges", "false");
     config_set(cfg, "zoom-step", "1");
     Frame* f = test_scene(win, "media100x50.ppm", 200, 200);
@@ -788,7 +788,7 @@ static void t6_29_zoom_keeps_media_inside(Window* win)
 
 static void t6_30_pan_step_at_the_rails(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     Frame* f = test_scene(win, "seed8.png", 640, 480);
     config_set(cfg, "zoom-step", "10");
     transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
@@ -906,7 +906,7 @@ static void t6_34_zoom_ratio(void)
 
 static void t6_40_auto_fit(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     config_set(cfg, "default-zoom-image", "auto-fit");
     long long n, d, fn, fd;
 
@@ -971,7 +971,7 @@ static void t6_40_auto_fit(Window* win)
 
 static void t6_44_default_zoom_per_class(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     /* Three classes, three rules: the key belonging to the class the loader
        identified is the one a fresh view starts from. */
     config_set(cfg, "default-zoom-image",     "fit");

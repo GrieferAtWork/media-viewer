@@ -573,7 +573,7 @@ static void t7_82_time_label_is_lettered(Window* win)
    glyph dimmed towards that face, the way a greyed menu entry is. */
 static void t7_33_disabled_button_keeps_its_glyph(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     window_set_fullscreen(win, false);
     p7_bar_always();
     Frame* f = test_scene(win, "seed8.png", 1200, 600);
@@ -739,7 +739,7 @@ static void t7_34_menu_entries(Window* win)
    ui-font-size makes the entry wider, the glyph size stays the same. */
 static void t7_35_menu_font_size(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     int index = p7_menu_index_of(win, CMD_SHOW_IN_EXPLORER);
     expect(index >= 0, "the menu has no \"Show in Explorer\" entry");
 

@@ -902,7 +902,7 @@ static void t17_13_ani_on_screen(Window* win)
 
 static void t17_14_loop_off_and_on(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     Anim* anim;
 
     /* The second pass resumes at the frame the finished first pass left, so the
@@ -1000,7 +1000,7 @@ static void t17_15_cursor_on_screen(Window* win)
 
 static void t17_21_streaming_residency(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     long long baseline;
 
     test_media_clear(render_media(window_render(win)));

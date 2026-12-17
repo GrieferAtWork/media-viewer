@@ -147,7 +147,7 @@ static void t0_1_negative_probe(Window* win)
 
 static void t0_2_window_and_capture(Window* win)
 {
-    const Config* cfg = app_config(test_app());
+    const Config* cfg = window_config(win);
     HWND hwnd = window_handle(win);
     expect(hwnd != NULL, "the window was not created");
     if (!hwnd) return;
@@ -218,7 +218,7 @@ static void t0_2_window_and_capture(Window* win)
 
 static void t0_3_config_seam(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     int w = 0, h = 0;
     window_get_client_size(win, &w, &h);
     UINT dpi = window_dpi(win);
@@ -453,7 +453,7 @@ static void t0_6_time_budget(void)
 
 static void t0_7_input_injection(Window* win)
 {
-    const Config* cfg = app_config(test_app());
+    const Config* cfg = window_config(win);
     expect(ui_bar_control(window_bar(win), SLOT_FULLSCREEN) != NULL,
            "the 'fullscreen' control is not registered with the input layer");
     expect(!test_ui_click_button(win, NULL),

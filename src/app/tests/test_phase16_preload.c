@@ -255,7 +255,7 @@ static void t16_7_step_back_reuses_the_object(Window* win)
    side the cursor left. */
 static void t16_8_view_does_not_survive_navigation(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     counts(1, 1, 2);
     char* a = still("p16_1.png", 41);
     char* b = still("p16_2.png", 42);
@@ -386,7 +386,7 @@ static void t16_11_a_video_claim_meets_the_cap(Window* win)
    the nudge it posts starts the slot behind it. */
 static void t16_12_an_animation_claim_ends_and_the_next_starts(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     counts(0, 2, 1);
     config_set(cfg, "stream-animations", "false");
     char* shown = still("p16_1.png", 81);
@@ -759,7 +759,7 @@ static void t16_23_promotion_shows_the_full_media(Window* win)
    sync rebuilds it from the file on disk. */
 static void t16_24_cached_file_change_rebuilds_the_slot(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     counts(0, 1, 2);
     config_set(cfg, "watch-changes", "true");
     char* shown  = still("p16_img.png", 202);
@@ -829,7 +829,7 @@ static void t16_25_cached_delete_skips_the_slot(Window* win)
    forward count fills two slots, lowering it to 0 frees them. */
 static void t16_26_settings_counts_take_effect_at_once(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     counts(0, 0, 2);
     char* files[4];
     const char* order[4];
@@ -908,7 +908,7 @@ static void t16_27_growing_order_widens_the_window(Window* win)
    ones. An order still being walked does not. */
 static void t16_28_wrapping_forward_window(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     counts(0, 2, 2);
     config_set(cfg, "loop-vieworder", "true");
     char* files[4];

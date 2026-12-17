@@ -166,7 +166,7 @@ static void show_media(Window* win, const char* fixture)
    control with it, and a later item with sound brings it back. */
 static void t13_16_volume_follows_the_media(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     config_set(cfg, "control-bar-visibility", "always");
 
     show_media(win, "video_av.mkv");
@@ -296,7 +296,7 @@ static int text_ink(const Frame* f, int x0, int y0, int x1, int y1)
    decoded frame takes the pane. */
 static void t13_19_a_decoding_video_keeps_the_picture(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     Render* r = window_render(win);
     config_set(cfg, "video-decode-ahead", "60000");   /* the whole fixture decodes */
 
@@ -362,7 +362,7 @@ static void t13_19_a_decoding_video_keeps_the_picture(Window* win)
    run stops at that end. The step is a config value, not a constant. */
 static void t13_20_seek_keys_jump(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     Video* video = test_video_scene(win, "video_100s.mkv");
     if (!video) return;
 

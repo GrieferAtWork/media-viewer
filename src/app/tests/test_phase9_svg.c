@@ -262,7 +262,7 @@ static void t9_2_the_shape_moves_exactly_with_the_zoom(void)
 
 static void t9_3_fifty_zoom_changes_allocate_one_buffer(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     const Loader* l = svg_handler();
     if (!l) return;
 
@@ -320,7 +320,7 @@ static void t9_3_fifty_zoom_changes_allocate_one_buffer(Window* win)
 
 static void t9_4_a_viewbox_only_svg_fits_the_window(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     config_set(cfg, "default-zoom-image", "fit");
 
     Frame* f = test_scene(win, "viewbox64x32.svg", 300, 200);
@@ -394,7 +394,7 @@ static void t9_6_an_svg_keeps_no_full_resolution_pixels(Window* win)
 
 static void t9_7_the_wheel_zooms_an_svg(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     config_set(cfg, "zoom-step", "1");            /* every notch doubles the zoom */
     config_set(cfg, "media-background-mode", "solid");
     test_config_set_colour(cfg, "media-background", 250, 100, 20);
@@ -450,7 +450,7 @@ static void t9_7_the_wheel_zooms_an_svg(Window* win)
    controls stay live. */
 static void t9_8_an_svg_with_no_media_area_paints_no_error(Window* win)
 {
-    Config* cfg = app_config(test_app());
+    Config* cfg = window_config(win);
     config_set(cfg, "control-bar-visibility", "always");
     test_config_set_colour(cfg, "bar-background", 0xF0, 0xAB, 0x11);
 
