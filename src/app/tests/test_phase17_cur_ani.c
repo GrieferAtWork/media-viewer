@@ -868,7 +868,7 @@ static void t17_13_ani_on_screen(Window* win)
 
     expect(media_is_animated(m), "an animated cursor is not treated as animated");
     expect(anim, "the animation did not open");
-    if (!anim) { test_close_scene(win, f); return; }
+    if (!anim) { test_frame_free(f); return; }
 
     expect(test_ui_bar_control_shown(window_bar(win), SLOT_PLAYPAUSE), "Play/Pause is missing for an .ani");
     expect(ui_bar_playable(window_bar(win)), "the band says an .ani cannot be played");
@@ -895,7 +895,7 @@ static void t17_13_ani_on_screen(Window* win)
     test_frame_free(a);
     test_frame_free(b);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ------------------------------------ T17.14 looping a forever animation */
@@ -926,7 +926,7 @@ static void t17_14_loop_off_and_on(Window* win)
         expect(test_anim_frame_index(anim) == 2, "the finished run moved to step %d",
                test_anim_frame_index(anim));
     }
-    test_close_scene(win, f);
+    test_frame_free(f);
 
     test_config_set_bool(cfg, "loop-animations", true);
     f = test_scene(win, "ani_spin.ani", 400, 300);
@@ -940,7 +940,7 @@ static void t17_14_loop_off_and_on(Window* win)
                test_anim_frame_index(anim));
         expect(anim_playing(anim), "a forever loop stopped");
     }
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ------------------------------------- T17.15 a .cur behaves like an icon */
@@ -993,7 +993,7 @@ static void t17_15_cursor_on_screen(Window* win)
         }
     }
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ------------------------------------- T17.21 streamed vs. cached frames */
@@ -1019,7 +1019,7 @@ static void t17_21_streaming_residency(Window* win)
 
     long long held = test_image_live_buffers() - baseline;
     expect(held == 2, "a streamed .ani holds %d pixel buffers", (int)held);
-    test_close_scene(win, f);
+    test_frame_free(f);
 
     test_config_set_bool(cfg, "stream-animations", false);
     test_media_clear(render_media(window_render(win)));
@@ -1040,7 +1040,7 @@ static void t17_21_streaming_residency(Window* win)
     test_anim_wait_quiet(anim, 2000);
     expect(test_image_live_buffers() - baseline == 3,
            "a second pass holds %d pixel buffers", (int)(test_image_live_buffers() - baseline));
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* --------------------------- T17.22 a .cur and an .ani in the same order */
@@ -1110,7 +1110,7 @@ static void t17_22_cursors_in_the_view_order(Window* win)
            vo_index(window_view_order(win)));
 
     vo_shutdown(window_view_order(win));
-    test_close_scene(win, f);
+    test_frame_free(f);
     free(a);
     free(b);
 }

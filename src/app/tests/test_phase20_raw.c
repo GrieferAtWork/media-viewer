@@ -416,7 +416,7 @@ static void t20_9_a_raw_file_shows_in_the_window(Window* win)
     expect(w == 64 && h == 48, "the window sees raw_bands.dng as %dx%d", w, h);
     expect(!test_ui_bar_control_shown(window_bar(win), SLOT_PLAYPAUSE),
            "Play/Pause is shown for a raw file");
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 const Test phase20_raw_tests[] = {

@@ -560,12 +560,6 @@ void test_reset_view_zoom(Media* item)
                     config_default_zoom(cfg, media_kind(item), media_is_animated(item)));
 }
 
-void test_close_scene(Window* win, Frame* f)
-{
-    (void)win;
-    test_frame_free(f);
-}
-
 bool test_control_shown(HWND h)
 {
     if (!h) return false;

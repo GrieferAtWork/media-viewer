@@ -680,7 +680,7 @@ static void t26_14_a_jxl_on_screen_is_a_still(Window* win)
     expect(!test_ui_bar_control_shown(window_bar(win), SLOT_PLAYPAUSE),
            "Play/Pause is shown for a JPEG XL still");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ------------------- T26.18 a JPEG XL animation on screen is animated */
@@ -701,7 +701,7 @@ static void t26_18_a_jxl_animation_on_screen_is_animated(Window* win)
     expect(test_ui_bar_control_shown(window_bar(win), SLOT_PLAYPAUSE),
            "Play/Pause is hidden for a JPEG XL animation");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 const Test phase26_jxl_tests[] = {

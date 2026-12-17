@@ -174,7 +174,6 @@ static void t7_11_menu_items(Window* win)
     expect(menu_present(win, CMD_SETTINGS), "an unbound action left the menu");
     config_set(cfg, "bind-settings", "ctrl+p");
 
-    test_close_scene(win, NULL);
 }
 
 /* -------------------------------------------------------------- T7.27 */
@@ -235,7 +234,7 @@ static void t7_27_menu_volume_actions(Window* win)
            "the volume control reports a thumb at %d",
            (int)SendMessageW(vol, TBM_GETPOS, 0, 0));
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.45 */
@@ -342,7 +341,7 @@ static void t7_45_unusable_menu_entries_are_greyed(Window* win)
 
     free(a); free(b); free(c);
     window_set_fullscreen(win, false);
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.47 */
@@ -453,7 +452,7 @@ static void t7_47_menu_entries_need_viewable_media(Window* win)
 
     free(bad);
     free(a);
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.51 */
@@ -507,7 +506,7 @@ static void t7_51_menu_frame_entries(Window* win)
            "the Next frame entry ran %d commands",
            test_input_command_exec_count(win, CMD_NEXT_FRAME) - next_before);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.52 */
@@ -556,7 +555,7 @@ static void t7_52_menu_copy_filename(Window* win)
     expect(!menu_invoke(win, CMD_COPY_FILENAME), "the greyed entry was invoked");
 
     free(a);
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.53 */
@@ -601,7 +600,7 @@ static void t7_53_mute_is_a_soft_override(Window* win)
     expect(ui_bar_effective_volume(window_bar(win)) == 70, "unmuting gave %d",
            ui_bar_effective_volume(window_bar(win)));
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.65 */
@@ -634,7 +633,7 @@ static void t7_65_menu_instances_are_independent(Window* win)
     expect(with_media == test_ui_menu_item_count(&b), "the two menus hold %d and %d entries",
            with_media, test_ui_menu_item_count(&b));
     expect(with_media > empty, "a video with audio did not change the entry count");
-    test_close_scene(win, f);
+    test_frame_free(f);
 
     int owned = test_ui_menu_item_count(window_menu(win));
     ui_menu_fini(&a);
@@ -702,7 +701,7 @@ static void t7_92_zoom_rule_entries_set_and_mark_the_rule(Window* win)
     }
     config_set(cfg, "zoom-step", "0.1");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.94 */
@@ -810,7 +809,7 @@ static void t7_94_menu_layout_config(Window* win)
     expect(test_ui_menu_item_count(m) == 17, "the default layout gives %d entries",
            test_ui_menu_item_count(m));
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.95 */
@@ -920,7 +919,7 @@ static void t7_95_menu_entries_show_their_bindings(Window* win)
     config_set(cfg, "menu-items", test_config_default_text("menu-items"));
     config_set(cfg, "bind-next", "right");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.96 */
@@ -966,7 +965,7 @@ static void t7_96_menu_key_opens_the_menu(Window* win)
            "the right click stopped opening the menu");
 
     config_set(cfg, "bind-open-menu", test_config_default_text("bind-open-menu"));
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.97 */
@@ -1018,7 +1017,7 @@ static void t7_97_a_header_runs_its_command_as_the_first_sub_entry(Window* win)
            test_ui_menu_submenu_count(m, pan));
 
     config_set(cfg, "menu-items", test_config_default_text("menu-items"));
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ------------------------------------------------------ registration */

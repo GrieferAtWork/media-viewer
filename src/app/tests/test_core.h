@@ -118,7 +118,6 @@ int         test_failure_count(void);
    test_scene(): a fixture loaded through media_load, then test_open_scene.
    test_scene_logical(): the same with a logical window size, so band and
    control geometry can be asserted in logical pixels at any DPI.
-   test_close_scene(): free the captured frame.
 
    test_press(): execute a command `times` times.
    test_reset_view_zoom(item): put the item's view back at the default zoom of
@@ -132,7 +131,6 @@ int         test_failure_count(void);
 Frame*    test_open_scene(Window* win, int w, int h);
 Frame*    test_scene(Window* win, const char* fixture, int w, int h);
 Frame*    test_scene_logical(Window* win, const char* fixture, int logical_w, int logical_h);
-void      test_close_scene(Window* win, Frame* f);
 void      test_reset_view_zoom(Media* item);   /* view back to the configured
                                                   default zoom for its media class */
 void      test_press(Window* win, Command cmd, int times);

@@ -67,7 +67,7 @@ static void t7_37_two_finger_pan(Window* win)
     expect(after.y0 == before.y0 + want_y,
           "the media slid %d pixels down, expected %d", after.y0 - before.y0, want_y);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.38 */
@@ -107,7 +107,7 @@ static void t7_38_pan_accumulates_below_a_pixel(Window* win)
     expect(before.x0 + (2 * step * 10) / 2000 > before.x0,
            "ten frames of sub-pixel motion never moved the media");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.39 */
@@ -143,7 +143,7 @@ static void t7_39_spread_and_pinch_zoom(Window* win)
     MediaRect r = test_display_rect(win);
     expect(r.dw == 8 && r.dh == 8, "the round trip left the media at %dx%d", r.dw, r.dh);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.40 */
@@ -179,7 +179,7 @@ static void t7_40_motion_needs_exactly_two_contacts(Window* win)
     transform_zoom_rational(media_view(render_media(window_render(win))), &zn, &zd);
     expect(zn == 1 && zd == 1, "motion without exactly two fingers zoomed to %lld/%lld", zn, zd);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.41 */
@@ -227,7 +227,7 @@ static void t7_41_wheel_is_ignored_during_a_gesture(Window* win)
     transform_zoom_rational(media_view(render_media(window_render(win))), &zn_after, &zd_after);
     expect(!(zn_after == zn && zd_after == zd), "the wheel did not zoom after the fingers lifted");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.42 */
@@ -273,7 +273,7 @@ static void t7_42_pinch_zooms_about_the_finger_midpoint(Window* win)
           "the finger point is %d pixels from the media edge, expected %g",
           anchor.x - after.x0, want_dx);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.43 */
@@ -313,7 +313,7 @@ static void t7_43_zoom_anchor_follows_the_fingers(Window* win)
     expect(a.x0 > b.x0, "zooming at the left edge put the media at %d, the right edge at %d",
           a.x0, b.x0);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.44 */
@@ -367,7 +367,7 @@ static void t7_44_repaint_waits_for_the_last_packet(Window* win)
     touchpad_motion_apply(window_touchpad(win), 2, frame, pad_w, pad_h);
     expect(test_render_composite_count(window_render(win)) == paints + 1, "an idle packet repainted the view");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.66 */
@@ -413,7 +413,7 @@ static void t7_66_pad_sessions_are_independent(Window* win)
     touchpad_motion_fini(&a);   /* each session frees its own pad */
     touchpad_motion_fini(&b);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.48 */
@@ -439,7 +439,7 @@ static void t7_48_touchpad_hook_follows_the_pointer(Window* win)
     test_input_pump(win);
     expect(!test_touchpad_hook_is_open(window_touchpad(win)), "the hook is open at the end of the test");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ------------------------------------------------------ registration */

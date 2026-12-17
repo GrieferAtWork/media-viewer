@@ -69,7 +69,6 @@ static void t2_12_fullscreen_toggles(Window* win)
     test_ui_send_key(win, VK_ESCAPE);
     expect(!window_is_fullscreen(win), "ESC did not leave fullscreen");
 
-    test_close_scene(win, NULL);
 }
 
 /* --------------------------------------------------------------- T2.13 */
@@ -124,7 +123,6 @@ static void t2_13_hidden_controls_are_not_clickable(Window* win)
     window_set_fullscreen(win, false);
     test_input_pump(win);
 
-    test_close_scene(win, NULL);
 }
 
 /* --------------------------------------------------------------- T2.14 */
@@ -143,7 +141,7 @@ static void t2_14_status_text_clipped_at_the_band(Window* win)
     UINT dpi = window_dpi(win);
     int band_px  = dpi_scale(cfg->bar_thickness, dpi);
     int media_px = dpi_scale(20, dpi);      /* less than one line of text */
-    if (band_px < 1 || media_px < 1) { test_close_scene(win, NULL); return; }
+    if (band_px < 1 || media_px < 1) return;
 
     window_set_size(win, 400, band_px + media_px);
     render_set_status_text(window_render(win), "no media loaded");
@@ -151,7 +149,7 @@ static void t2_14_status_text_clipped_at_the_band(Window* win)
     test_input_pump(win);
 
     Frame* f = test_frame_capture(win, window_render(win));
-    if (!f) { test_close_scene(win, NULL); return; }
+    if (!f) return;
 
     int band_top = test_band_top(win);
     expect(band_top == media_px,
@@ -168,7 +166,6 @@ static void t2_14_status_text_clipped_at_the_band(Window* win)
     expect(ink > 0, "the status text vanished from the %d-row media area", band_top);
 
     test_frame_free(f);
-    test_close_scene(win, NULL);
 }
 
 /* --------------------------------------------------------------- T2.15 */
@@ -184,7 +181,7 @@ static void t2_15_band_covers_the_whole_window(Window* win)
 
     UINT dpi = window_dpi(win);
     int band_px = dpi_scale(cfg->bar_thickness, dpi);
-    if (band_px < 1) { test_close_scene(win, NULL); return; }
+    if (band_px < 1) return;
 
     window_set_size(win, 400, band_px);
     render_set_status_text(window_render(win), "no media loaded");
@@ -197,7 +194,7 @@ static void t2_15_band_covers_the_whole_window(Window* win)
     test_input_pump(win);
 
     Frame* f = test_frame_capture(win, window_render(win));
-    if (!f) { test_close_scene(win, NULL); return; }
+    if (!f) return;
 
     expect(test_band_top(win) == 0,
            "the band does not cover the %d-row client area", f->h);
@@ -212,7 +209,6 @@ static void t2_15_band_covers_the_whole_window(Window* win)
            test_render_commit_count(window_render(win)) - commits_before);
 
     test_frame_free(f);
-    test_close_scene(win, NULL);
 }
 
 /* ------------------------------------------------------------ registration */

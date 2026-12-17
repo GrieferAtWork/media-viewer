@@ -98,7 +98,7 @@ seed file is used.
 | `cli.c` | argument parsing |
 | `definc.h` | CRT debug config, `LEAK_DBG_*`, `countof()`, `app_assert()` (first include everywhere) |
 | `test_context.c` | the `TestContext` singleton: the suite's `Application`, its pending output `Buf`, the harness counters |
-| `test_core.c` | phase tables, `expect()`, failure dumps, report, `test_reset_state()`, shared scene helpers (`test_open_scene`, `test_scene`, `test_close_scene`, `test_press`, `test_display_rect`, `test_control_shown`, `test_window_title`, …) |
+| `test_core.c` | phase tables, `expect()`, failure dumps, report, `test_reset_state()`, shared scene helpers (`test_open_scene`, `test_scene`, `test_press`, `test_display_rect`, `test_control_shown`, `test_window_title`, …) |
 | `test_frame.c` | captured frame: `test_frame_capture()`, `test_frame_px()`, `test_frame_free()` |
 | `test_phase*.c` | one file per phase, named after the subsystem it covers (config, window/bar, media type, decoders, decode interface, async loading, zoom/scale, bar/input/menu/icons/bindings, GIF/APNG/ICO, SVG, view-order, text pane/split, watch/reference/trash/reload) |
 | `fixtures*.c` | seed-derived media writers: text in every encoding, GIF, APNG, SVG, icons (`doc/media-fixtures.md`) |
@@ -155,7 +155,7 @@ database is never opened unless a test switches those back on with
 `test_posstore_on()`. `test_posstore_path()` is that test's own `positions.db`, in
 `build\selftest\media\private-<test id>-<thread id>`, so separate tests never share one.
 A test that changes the config does not restore it: the next attempt starts from the
-defaults again. `test_close_scene()` frees the captured frame.
+defaults again. `test_frame_free()` frees the captured frame.
 
 Every test function is `static`; helpers shared between files are the exceptions:
 general ones in `test_core.c` (`test_`), fixtures in `fixtures.c` (`fixture_`),

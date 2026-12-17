@@ -236,7 +236,7 @@ static void t5_1_thumbnail_first(Window* win)
     render_show(window_render(win), path);
     LoaderThread* loader = media_loader(render_media(window_render(win)));
     expect(loader != NULL, "no pipeline for exif_preview.jpg: %s", util_last_error());
-    if (!loader) { test_close_scene(win, scene); free(path); return; }
+    if (!loader) { test_frame_free(scene); free(path); return; }
 
     /* The embedded strip is handed over while the header is read; the decode is
        stepped through that pass and stops at its next boundary. */
@@ -290,7 +290,7 @@ static void t5_1_thumbnail_first(Window* win)
     expect_screen_matches(win, f, 4, 8, 1, 1);
 
     test_frame_free(f);
-    test_close_scene(win, scene);
+    test_frame_free(scene);
     free(path);
 }
 
@@ -366,7 +366,7 @@ static void t5_2_loading_overlay(Window* win)
     test_frame_free(f);
 
     test_loader_hold_upcoming(false);
-    test_close_scene(win, scene);
+    test_frame_free(scene);
     free(path);
 }
 
@@ -398,7 +398,7 @@ static void t5_3_no_overlay_for_fast(Window* win)
     expect_screen_matches(win, f, 11, 0, 0, 1);
 
     test_frame_free(f);
-    test_close_scene(win, scene);
+    test_frame_free(scene);
     free(path);
 }
 
@@ -450,7 +450,7 @@ static void t5_4_previous_stays(Window* win)
     expect(strcmp(shown_path(win), coming) == 0, "the screen still shows %s", shown_path(win));
 
     test_frame_free(f);
-    test_close_scene(win, scene);
+    test_frame_free(scene);
     free(shown);
     free(coming);
 }
@@ -506,7 +506,7 @@ static void t5_5_cancel_on_navigate(Window* win)
            (int)test_image_live_buffers());
 
     test_frame_free(f);
-    test_close_scene(win, scene);
+    test_frame_free(scene);
     free(a);
     free(b);
 }
@@ -561,7 +561,7 @@ static void t5_6_zoom_survives_promotion(Window* win)
     expect(rx0 == bx0 && ry0 == by0 && rx1 == bx1 && ry1 == by1, "the display rect is not the media rect");
 
     test_frame_free(f);
-    test_close_scene(win, scene);
+    test_frame_free(scene);
     free(path);
 }
 
@@ -617,7 +617,7 @@ static void t5_7_main_thread_never_blocks(Window* win)
     expect_screen_matches(win, f, 9, 0, 0, 1);
     test_frame_free(f);
 
-    test_close_scene(win, scene);
+    test_frame_free(scene);
     free(path);
 }
 
@@ -688,7 +688,7 @@ static void t5_8_loader_is_reentrant(Window* win)
     expect(test_image_live_bytes() == 0, "%zu bytes of pixels are still held", test_image_live_bytes());
 
     for (int i = 0; i < 61; ++i) free(paths[i]);
-    test_close_scene(win, scene);
+    test_frame_free(scene);
 }
 
 /* A PSD's flattened preview plane is handed over before its channel planes are
@@ -730,7 +730,7 @@ static void t5_9_psd_preview_first(Window* win)
     expect_screen_matches(win, f, 7, 0, 0, 1);
     test_frame_free(f);
 
-    test_close_scene(win, scene);
+    test_frame_free(scene);
     free(path);
 }
 
@@ -777,7 +777,7 @@ static void t5_10_no_stage_from_abandoned_pipeline(Window* win)
            (int)test_image_live_buffers());
     test_frame_free(f);
 
-    test_close_scene(win, scene);
+    test_frame_free(scene);
     free(a);
     free(b);
 }
@@ -857,7 +857,7 @@ static void t5_19_preview_at_media_size(Window* win)
     expect_screen_matches(win, f, 3, 8, 1, 1);
 
     test_frame_free(f);
-    test_close_scene(win, scene);
+    test_frame_free(scene);
     free(path);
 }
 
@@ -874,7 +874,7 @@ static void t5_20_loading_text_over_preview(Window* win)
     render_show(window_render(win), path);
     LoaderThread* loader = media_loader(render_media(window_render(win)));
     expect(loader != NULL, "no pipeline for exif_preview.jpg: %s", util_last_error());
-    if (!loader) { test_close_scene(win, scene); free(path); return; }
+    if (!loader) { test_frame_free(scene); free(path); return; }
 
     /* The embedded strip is handed over while the header is read: step the held
        decode through that pass until the preview is on the pipeline. */
@@ -936,7 +936,7 @@ static void t5_20_loading_text_over_preview(Window* win)
     expect_screen_matches(win, f, 4, 8, 1, 1);
 
     test_frame_free(f);
-    test_close_scene(win, scene);
+    test_frame_free(scene);
     free(path);
 }
 

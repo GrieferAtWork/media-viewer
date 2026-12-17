@@ -95,7 +95,7 @@ static void t12_22_retry_beside_open_externally(Window* win)
     expect(rr.left > ro.right, "the Retry control is not to the right of the other control");
     expect(rr.left - ro.right >= dpi_scale(1, dpi), "the two controls touch");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T12.23 */
@@ -129,7 +129,7 @@ static void t12_23_retry_click_reloads_the_failed_file(Window* win)
     expect(retry2 && IsWindow(retry2), "the reloaded error view has no Retry control");
     expect(retry2 != retry, "the reload kept the retired item's control");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T12.24 */
@@ -170,7 +170,7 @@ static void t12_24_reload_of_media_that_decoded(Window* win)
     MediaRect shown = test_display_rect(win);
     expect(shown.x1 > shown.x0 && shown.y1 > shown.y0, "the reload left nothing displayed");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T12.25 */
@@ -211,7 +211,7 @@ static void t12_25_reload_picks_up_a_replaced_file(Window* win)
 
     free(path);
     free(name);
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T12.26 */
@@ -258,7 +258,7 @@ static void t12_26_reload_menu_entry_and_glyph(Window* win)
            "the greyed Reload entry ran %d commands",
            test_input_command_exec_count(win, CMD_RELOAD) - ran);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T12.27 */
@@ -308,7 +308,7 @@ static void t12_27_reload_key(Window* win)
            "the unbound Reload entry ran %d commands",
            test_input_command_exec_count(win, CMD_RELOAD) - ran);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T12.28 */
@@ -344,7 +344,7 @@ static void t12_28_reload_keeps_a_split_unit(Window* win)
 
     free(media);
     free(text);
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T12.31 */
@@ -403,7 +403,7 @@ static void t12_31_reload_during_a_load_keeps_the_picture(Window* win)
     expect(render_media(window_render(win)) == own, "the reloaded media does not paint its pane");
 
     test_loader_hold_upcoming(false);
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T12.32 */
@@ -556,7 +556,7 @@ static void t12_32_error_view_controls_show_their_glyphs(Window* win)
     control_face_close(&bare);
     control_face_close(&painted);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 const Test phase12_reload_tests[] = {

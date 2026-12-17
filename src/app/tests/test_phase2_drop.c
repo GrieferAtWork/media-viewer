@@ -500,7 +500,6 @@ static void t2_19_ole_drop_shows_file(Window* win)
     free(title);
 
     free(bytes);
-    test_close_scene(win, NULL);
 }
 
 /* --------------------------------------------------------------- T2.20 */
@@ -552,7 +551,6 @@ static void t2_20_drop_reinitializes_view_order(Window* win)
 
     free(first); free(second); free(third);
     free(bytes);
-    test_close_scene(win, NULL);
 }
 
 /* --------------------------------------------------------------- T2.21 */
@@ -584,7 +582,6 @@ static void t2_21_drop_contents_as_stream(Window* win)
            (unsigned long)feed_written(win), (unsigned long)size);
 
     free(bytes);
-    test_close_scene(win, NULL);
 }
 
 /* --------------------------------------------------------------- T2.22 */
@@ -609,7 +606,6 @@ static void t2_22_dropped_directory_is_ignored(Window* win)
            "the screen was rebuilt for a refused drop");
 
     test_frame_free(before);
-    test_close_scene(win, NULL);
 }
 
 /* --------------------------------------------------------------- T2.23 */
@@ -629,7 +625,6 @@ static void t2_23_drop_without_contents(Window* win)
            "the screen changed for a drop that carried nothing");
 
     test_frame_free(before);
-    test_close_scene(win, NULL);
 }
 
 /* --------------------------------------------------------------- T2.24 */
@@ -684,7 +679,6 @@ static void t2_24_shell_drop_files(Window* win)
     free(dir_w);
     free(seed_w);
     free(copy_w);
-    test_close_scene(win, NULL);
 }
 
 /* --------------------------------------------------------------- T2.25 */
@@ -742,7 +736,6 @@ static void t2_25_ole_hdrop_keeps_original_path(Window* win)
     free(dir_w);
     free(file_w);
     free(temp);
-    test_close_scene(win, NULL);
 }
 
 /* --------------------------------------------------------------- T2.26 */
@@ -786,7 +779,6 @@ static void t2_26_second_drop_replaces_the_feed(Window* win)
 
     free(first_bytes);
     free(second_bytes);
-    test_close_scene(win, NULL);
 }
 
 const Test phase2_drop_tests[] = {

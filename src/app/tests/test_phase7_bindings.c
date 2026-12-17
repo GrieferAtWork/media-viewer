@@ -90,7 +90,7 @@ static void t7_54_multimedia_keys(Window* win)
            "media_play_pause still ran play/pause after being unbound");
     config_set(cfg, "bind-play-pause", "space, left_click_on_media, media_play_pause");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.55 */
@@ -126,7 +126,7 @@ static void t7_55_mouse_back_and_forward(Window* win)
            test_input_command_exec_count(win, CMD_NEXT) == next_before + 2,
            "the arrows stopped running prev/next");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.56 */
@@ -164,7 +164,7 @@ static void t7_56_gesture_area(Window* win)
            "the unrestricted forward click ignored the band");
 
     config_set(cfg, "bind-explorer", "u");
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.57 */
@@ -198,7 +198,7 @@ static void t7_57_bound_gesture_replaces_the_menu(Window* win)
     expect(test_ui_menu_show_count(window_menu(win)) == menus_before + 1,
            "the menu did not come back after the gesture was unbound");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.58 */
@@ -245,7 +245,7 @@ static void t7_58_modifier_bindings(Window* win)
            "the two mute triggers ran %d commands",
            test_input_command_exec_count(win, CMD_VOLUME_MUTE) - mute_before);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.59 */
@@ -299,7 +299,7 @@ static void t7_59_frame_step_keys(Window* win)
     expect(test_input_command_exec_count(win, CMD_NEXT_FRAME) == next_before,
            "period still stepped after the binding was removed");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.60 */
@@ -332,7 +332,7 @@ static void t7_60_middle_click(Window* win)
            "the middle-click binding displaced the 'o' key");
 
     config_set(cfg, "bind-zoom-cycle", "o");
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.61 */
@@ -373,7 +373,7 @@ static void t7_61_close_app(void)
            util_last_error());
     bar_always(win);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
     window_destroy(win);
 }
 
@@ -444,7 +444,7 @@ static void t7_85_explorer_and_seek_keys(Window* win)
     expect(test_input_command_exec_count(win, CMD_SEEK_FORWARD) == seek_before + 1,
            "'l' did not run the seek-forward command");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.86 */
@@ -460,7 +460,7 @@ static void t7_86_seek_keys_step_an_animation(Window* win)
 
     Anim* anim = media_anim(render_media(window_render(win)));
     expect(anim != NULL, "slow75.gif carries no playback object");
-    if (!anim) { test_close_scene(win, f); return; }
+    if (!anim) { test_frame_free(f); return; }
 
     anim_set_playing(anim, false);
     expect(test_anim_wait_quiet(anim, 2000), "the animation did not come to rest");
@@ -510,7 +510,7 @@ static void t7_86_seek_keys_step_an_animation(Window* win)
            test_input_command_exec_count(win, CMD_SEEK_FORWARD) - forward_before);
 
     config_set(cfg, "seek-step-seconds", "10");
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.87 */

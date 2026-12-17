@@ -668,7 +668,7 @@ static void t8_75_a_multi_resolution_icon_never_plays(Window* win)
     /* Stepping frames leaves the media paused. */
     expect(!anim_playing(media_anim(render_media(window_render(win)))) && !anim_playing(media_anim(render_media(window_render(win)))), "stepping frames started playback");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ---------------------------------------- T8.76 the seek bar picks an entry */
@@ -678,7 +678,7 @@ static void t8_76_seek_bar_spans_the_entries(Window* win)
     Frame* f = test_scene(win, "icon3.ico", 400, 300);
     HWND bar = ui_bar_control(window_bar(win), SLOT_SEEK);
     expect(bar, "there is no seek control for a multi-entry icon");
-    if (!bar) { test_close_scene(win, f); return; }
+    if (!bar) { test_frame_free(f); return; }
 
     int lo = (int)SendMessageW(bar, TBM_GETRANGEMIN, 0, 0);
     int hi = (int)SendMessageW(bar, TBM_GETRANGEMAX, 0, 0);
@@ -719,7 +719,7 @@ static void t8_76_seek_bar_spans_the_entries(Window* win)
     expect(test_anim_frame_index(media_anim(render_media(window_render(win)))) == 1, "the drag left frame %d on screen", test_anim_frame_index(media_anim(render_media(window_render(win)))));
     expect(!anim_playing(media_anim(render_media(window_render(win)))) && !anim_playing(media_anim(render_media(window_render(win)))), "the drag released a play state");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ----------------------------------------- T8.77 a single entry is a still */
@@ -734,7 +734,7 @@ static void t8_77_a_single_entry_icon_is_a_still_image(Window* win)
     expect(!test_ui_bar_control_shown(window_bar(win), SLOT_SEEK), "the seek bar is shown for a single-entry icon");
     expect(icon_menu_index(win, CMD_NEXT_FRAME) < 0, "a single-entry icon has a Next frame entry");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ------------------ T8.78 every entry is zoomed at its own resolution */
@@ -745,7 +745,7 @@ static void t8_78_each_entry_zooms_at_its_own_size(Window* win)
     Frame* f = test_scene(win, "icon3.ico", 400, 300);
     HWND bar = ui_bar_control(window_bar(win), SLOT_SEEK);
     expect(bar, "a multi-entry icon has no seek control");
-    if (!bar) { test_close_scene(win, f); return; }
+    if (!bar) { test_frame_free(f); return; }
 
     Media* m = render_media(window_render(win));
     for (int i = 0; i < 3; ++i) {
@@ -770,7 +770,7 @@ static void t8_78_each_entry_zooms_at_its_own_size(Window* win)
                "entry %d reads %d%% zoom", i, transform_zoom_percent(media_view(m)));
     }
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 const Test phase8_ico_tests[] = {

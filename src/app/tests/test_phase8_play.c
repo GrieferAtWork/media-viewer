@@ -126,13 +126,13 @@ static void t8_1_frame_count(Window* win)
     expect(test_media_frame_count(render_media(window_render(win))) == 6, "the media model counts %d frames", test_media_frame_count(render_media(window_render(win))));
     expect(test_anim_frame_index(media_anim(render_media(window_render(win)))) == 0, "frame %d is on screen at the start", test_anim_frame_index(media_anim(render_media(window_render(win)))));
     expect(test_ui_bar_seek_position(window_bar(win)) == 0, "the seek bar starts at %d", test_ui_bar_seek_position(window_bar(win)));
-    test_close_scene(win, f);
+    test_frame_free(f);
 
     /* A streamed GIF: the count comes from walking the file at open. */
     f = test_scene(win, "anim4.gif", 400, 300);
     expect(test_anim_frame_count(media_anim(render_media(window_render(win)))) == 4, "the streamed GIF counts %d frames", test_anim_frame_count(media_anim(render_media(window_render(win)))));
     expect(test_anim_streaming(media_anim(render_media(window_render(win)))), "a seekable GIF is not streamed");
-    test_close_scene(win, f);
+    test_frame_free(f);
     free(play6);
 }
 
@@ -172,7 +172,7 @@ static void t8_2_frame_boundaries(Window* win)
     expect(test_anim_frame_index(media_anim(render_media(window_render(win)))) == 1, "the two accumulated ticks landed on frame %d",
            test_anim_frame_index(media_anim(render_media(window_render(win)))));
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ----------------------------------------- T8.3 pause stops the frames */
@@ -207,7 +207,7 @@ static void t8_3_pause_stops_the_frames(Window* win)
     play_settle(win);
     expect(test_anim_frame_index(media_anim(render_media(window_render(win)))) == 1, "the restarted run is at frame %d", test_anim_frame_index(media_anim(render_media(window_render(win)))));
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* --------------------------------------------- T8.4 looping and its end */
@@ -240,7 +240,7 @@ static void t8_4_loop_and_no_loop(Window* win)
            "Play could not be clicked after the run ended");
     expect(anim_playing(media_anim(render_media(window_render(win)))), "Play did not restart playback");
     expect(test_anim_frame_index(media_anim(render_media(window_render(win)))) == 0, "Play restarted at frame %d", test_anim_frame_index(media_anim(render_media(window_render(win)))));
-    test_close_scene(win, f);
+    test_frame_free(f);
 
     /* A declared number of passes plays exactly that many and stops. */
     test_config_set_bool(cfg, "loop_animations", true);
@@ -251,7 +251,7 @@ static void t8_4_loop_and_no_loop(Window* win)
     expect(test_anim_frame_index(media_anim(render_media(window_render(win)))) == 2, "three passes of three frames end on frame %d",
            test_anim_frame_index(media_anim(render_media(window_render(win)))));
     expect(!anim_playing(media_anim(render_media(window_render(win)))) && !anim_playing(media_anim(render_media(window_render(win)))), "the third pass did not stop playback");
-    test_close_scene(win, f);
+    test_frame_free(f);
 
     /* A file with no loop limit never finishes. */
     f = test_scene(win, "anim4.gif", 400, 300);
@@ -259,7 +259,7 @@ static void t8_4_loop_and_no_loop(Window* win)
     play_settle(win);
     expect(anim_playing(media_anim(render_media(window_render(win)))), "a forever loop stopped after 4 seconds");
     expect(test_anim_frame_index(media_anim(render_media(window_render(win)))) == 0, "4000 ms of anim4.gif is frame %d", test_anim_frame_index(media_anim(render_media(window_render(win)))));
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ------------------------------------------ T8.5 streamed frames in memory */
@@ -284,7 +284,7 @@ static void t8_5_streaming_residency(Window* win)
                       "the frame on screen and the pump's slot", (int)held);
     expect(test_anim_playback_buffers(media_anim(render_media(window_render(win)))) == 2, "playback accounts for %d resident frames",
            test_anim_playback_buffers(media_anim(render_media(window_render(win)))));
-    test_close_scene(win, f);
+    test_frame_free(f);
 
     /* Full mode: every frame is its own buffer, and the count is the file's. */
     test_config_set_bool(cfg, "stream-animations", false);
@@ -308,7 +308,7 @@ static void t8_5_streaming_residency(Window* win)
     expect(test_image_live_buffers() - baseline == 4,
            "100 advances of a full load hold %d pixel buffers",
            (int)(test_image_live_buffers() - baseline));
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ---------------------------------------- T8.6 playback starts before the file
@@ -364,7 +364,7 @@ static void t8_6_first_frame_early(Window* win)
     expect_flat_on_screen(win, g, 17, "the frame left on screen when the run stopped");
     test_frame_free(g);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
     free(late);
 }
 
@@ -375,7 +375,7 @@ static void t8_7_seek_bar_selects_the_frame(Window* win)
     Frame* f = test_scene(win, "anim4.gif", 400, 300);
     HWND bar = ui_bar_control(window_bar(win), SLOT_SEEK);
     expect(bar, "there is no seek control for an animation");
-    if (!bar) { test_close_scene(win, f); return; }
+    if (!bar) { test_frame_free(f); return; }
     expect(test_ui_bar_control_shown(window_bar(win), SLOT_SEEK), "the seek control is hidden for an animation");
 
     int lo = (int)SendMessageW(bar, TBM_GETRANGEMIN, 0, 0);
@@ -426,7 +426,7 @@ static void t8_7_seek_bar_selects_the_frame(Window* win)
     expect(test_anim_frame_index(media_anim(render_media(window_render(win)))) == 2, "a left step from the last frame went to frame %d",
            test_anim_frame_index(media_anim(render_media(window_render(win)))));
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ----------------------------------------- T8.8 transparent GIF pixels */
@@ -452,7 +452,7 @@ static void t8_8_gif_transparency(Window* win)
     fixture_gif_color(1, &er, &eg, &eb);
     expect_region_is(f, r.x0, r.y0 + 1, r.x1 - 1, r.y0 + 1, er, eg, eb, 255,
                      "a painted row shows the frame colour");
-    test_close_scene(win, f);
+    test_frame_free(f);
 
     /* The default checkerboard: every transparent pixel takes the colour of the
        tile its screen position falls in. */
@@ -474,7 +474,7 @@ static void t8_8_gif_transparency(Window* win)
                    r.x0 + x, r.y0 + y, sr, sg, sb, cr, cg, cb);
         }
     }
-    test_close_scene(win, g);
+    test_frame_free(g);
 }
 
 /* --------------------------------------------- T8.10 autoplay */
@@ -502,7 +502,7 @@ static void t8_10_autoplay_config(Window* win)
     anim_tick(media_anim(render_media(window_render(win))), 100);
     play_settle(win);
     expect(test_anim_frame_index(media_anim(render_media(window_render(win)))) == 1, "the restarted run started at frame %d", test_anim_frame_index(media_anim(render_media(window_render(win)))));
-    test_close_scene(win, f);
+    test_frame_free(f);
     config_reset(cfg);
 
     /* The default: autoplay on. */
@@ -510,7 +510,7 @@ static void t8_10_autoplay_config(Window* win)
     Frame* g = test_scene(win, "anim4.gif", 400, 300);
     expect(anim_playing(media_anim(render_media(window_render(win)))), "autoplay=true did not start playback");
     expect(ui_bar_playing(window_bar(win)), "the band does not say Pause for a playing animation");
-    test_close_scene(win, g);
+    test_frame_free(g);
 }
 
 /* ------------------------------------- T8.11a APNG versus a still PNG */
@@ -522,7 +522,7 @@ static void t8_11a_apng_vs_still_png(Window* win)
     expect(anim_active(media_anim(render_media(window_render(win)))) && test_anim_frame_count(media_anim(render_media(window_render(win)))) == 4, "playback sees %d frames",
            test_anim_frame_count(media_anim(render_media(window_render(win)))));
     expect(anim_playing(media_anim(render_media(window_render(win)))), "a playing APNG is not playing");
-    test_close_scene(win, f);
+    test_frame_free(f);
 
     /* The same container without acTL: no playback, no play controls. */
     Frame* g = test_scene(win, "png_interlaced.png", 400, 300);
@@ -530,7 +530,7 @@ static void t8_11a_apng_vs_still_png(Window* win)
     expect(media_anim(render_media(window_render(win))) == NULL, "playback opened for a still PNG");
     expect(!test_ui_bar_control_shown(window_bar(win), SLOT_PLAYPAUSE), "Play/Pause is shown for a still PNG");
     expect(!test_ui_bar_control_shown(window_bar(win), SLOT_SEEK), "the seek bar is shown for a still PNG");
-    test_close_scene(win, g);
+    test_frame_free(g);
 }
 
 /* ------------------------------------ T8.11b animated GIF versus a still GIF */
@@ -542,7 +542,7 @@ static void t8_11b_animated_gif_vs_still_gif(Window* win)
     expect(anim_active(media_anim(render_media(window_render(win)))) && test_anim_frame_count(media_anim(render_media(window_render(win)))) == 4, "playback sees %d frames",
            test_anim_frame_count(media_anim(render_media(window_render(win)))));
     expect(anim_playing(media_anim(render_media(window_render(win)))), "a playing GIF is not playing");
-    test_close_scene(win, f);
+    test_frame_free(f);
 
     /* interlaced.gif has one frame: it is a still image. */
     Frame* g = test_scene(win, "interlaced.gif", 400, 300);
@@ -550,7 +550,7 @@ static void t8_11b_animated_gif_vs_still_gif(Window* win)
     expect(media_anim(render_media(window_render(win))) == NULL, "playback opened for a one-frame GIF");
     expect(!test_ui_bar_control_shown(window_bar(win), SLOT_PLAYPAUSE), "Play/Pause is shown for a one-frame GIF");
     expect(!test_ui_bar_control_shown(window_bar(win), SLOT_SEEK), "the seek bar is shown for a one-frame GIF");
-    test_close_scene(win, g);
+    test_frame_free(g);
 }
 
 /* ------------------------------- T8.12 Play/Pause and seek only for animation */
@@ -569,18 +569,18 @@ static void t8_12_play_pause_only_for_animation(Window* win)
     expect(!test_ui_bar_control_shown(window_bar(win), SLOT_SEEK), "the seek bar exists for a still image");
     expect(!test_ui_click_button(win, ui_bar_control(window_bar(win), SLOT_PLAYPAUSE)),
            "a hidden Play/Pause control answered a click");
-    test_close_scene(win, f);
+    test_frame_free(f);
 
     Frame* g = test_scene(win, "notes.txt", 400, 300);
     expect(media_kind(render_media(window_render(win))) == KIND_TEXT, "notes.txt is kind %d, not text", (int)media_kind(render_media(window_render(win))));
     expect(!test_ui_bar_control_shown(window_bar(win), SLOT_PLAYPAUSE), "Play/Pause exists for a text file");
     expect(!test_ui_bar_control_shown(window_bar(win), SLOT_SEEK), "the seek bar exists for a text file");
-    test_close_scene(win, g);
+    test_frame_free(g);
 
     Frame* h = test_scene(win, "apng4.png", 400, 300);
     expect(test_ui_bar_control_shown(window_bar(win), SLOT_PLAYPAUSE), "an APNG has no Play/Pause button");
     expect(test_ui_bar_control_shown(window_bar(win), SLOT_SEEK), "an APNG has no seek bar");
-    test_close_scene(win, h);
+    test_frame_free(h);
 }
 
 /* --------------------------------------------------------------------------
@@ -723,7 +723,7 @@ static void t8_9_non_seekable_fallback(Window* win)
     expect(test_anim_frame_index(media_anim(render_media(window_render(win)))) == 2, "the run is at frame %d", test_anim_frame_index(media_anim(render_media(window_render(win)))));
     test_frame_free(g);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* --------------------------- T8.13 streaming is off when the file cannot seek */
@@ -774,7 +774,7 @@ static void t8_14_drag_holds_and_restores(Window* win)
     Frame* f = test_scene(win, "anim4.gif", 800, 300);
     HWND   bar = ui_bar_control(window_bar(win), SLOT_SEEK);
     expect(bar, "there is no seek control for an animation");
-    if (!bar) { test_close_scene(win, f); return; }
+    if (!bar) { test_frame_free(f); return; }
 
     /* The bar spans every frame the moment the animation is open. */
     int lo = (int)SendMessageW(bar, TBM_GETRANGEMIN, 0, 0);
@@ -853,7 +853,7 @@ static void t8_14_drag_holds_and_restores(Window* win)
            xs[0], xs[1], xs[2], landed[0], landed[1], landed[2]);
     expect(anim_playing(media_anim(render_media(window_render(win)))), "the release after a press left the animation paused");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ---------------- T8.15 a handle that cannot be re-wound: the stb formats */
@@ -931,7 +931,7 @@ static void t8_78_repaint_takes_no_frame(Window* win)
     expect_flat_on_screen(win, b, kAnim4Color[1], "the frame the boundary took");
     test_frame_free(b);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ---------------- T8.79 a frame leaves the backdrop beside the media rect */
@@ -972,7 +972,7 @@ static void t8_79_a_frame_leaves_the_backdrop(Window* win)
                      "the pan did not repaint the backdrop beside the media rect");
     test_frame_free(b);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ------------------ T8.16 a frame step of a paused animation lands on screen */
@@ -1010,7 +1010,7 @@ static void t8_16_paused_step_lands(Window* win)
     expect_flat_on_screen(win, g, kAnim4Color[0], "the frame the step back showed");
     test_frame_free(g);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ------------------ T8.17 a frame step pauses a playing animation */
@@ -1054,7 +1054,7 @@ static void t8_17_step_pauses_playing(Window* win)
     expect(test_anim_frame_index(anim) == 0, "Play restarted at frame %d",
            test_anim_frame_index(anim));
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 const Test phase8_play_tests[] = {

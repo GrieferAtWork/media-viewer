@@ -152,7 +152,7 @@ static void t4_1_bmp_decodes_pixel_exact(Window* win)
     expect(!ui_bar_is_visible(window_bar(win)), "the control bar is shown for a still image");
     expect_display_background(f, 0, 0, 31, 31);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 static void t4_2_jpeg_macroblocks_survive(Window* win)
@@ -168,7 +168,7 @@ static void t4_2_jpeg_macroblocks_survive(Window* win)
     expect_flat_blocks(im, 8);
     expect_screen_matches_image(win, f, im);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 static void t4_3_png_decodes_pixel_exact(Window* win)
@@ -181,7 +181,7 @@ static void t4_3_png_decodes_pixel_exact(Window* win)
     expect_golden_pixels(win, "seed64.png", 7, 64, 64, 0, 0);
     expect_screen_matches_image(win, f, im);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 static void t4_4_tga_decodes_pixel_exact(Window* win)
@@ -194,7 +194,7 @@ static void t4_4_tga_decodes_pixel_exact(Window* win)
     expect_golden_pixels(win, "seed8.tga", 1, 8, 8, 0, 0);
     expect_screen_matches_image(win, f, im);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 static void t4_5_ppm_decodes_pixel_exact(Window* win)
@@ -207,7 +207,7 @@ static void t4_5_ppm_decodes_pixel_exact(Window* win)
     expect_golden_pixels(win, "seed8.ppm", 1, 8, 8, 0, 0);
     expect_screen_matches_image(win, f, im);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* PGM carries one channel; the decoder turns it into R=G=B. */
@@ -219,7 +219,7 @@ static void t4_6_pgm_decodes_as_gray(Window* win)
     expect(test_media_format(render_media(window_render(win))) == FMT_PGM, "the pgm fixture was identified as %s",
            mediatype_format_name(test_media_format(render_media(window_render(win)))));
     expect_decoded(win, "seed8.pgm");
-    if (!media_has_pixels(render_media(window_render(win)))) { test_close_scene(win, f); return; }
+    if (!media_has_pixels(render_media(window_render(win)))) { test_frame_free(f); return; }
 
     expect(im->w == 8 && im->h == 8, "decoded %dx%d, the fixture is 8x8", im->w, im->h);
     expect(image_byte_count(im) == 8 * 8 * 4,
@@ -241,7 +241,7 @@ static void t4_6_pgm_decodes_as_gray(Window* win)
 
     expect_screen_matches_image(win, f, im);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ------------------------------------------------- T4.7 grayscale png expands */
@@ -273,7 +273,7 @@ static void t4_7_grayscale_png_expands(Window* win)
         expect_screen_matches_image(win, f, im);
     }
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ------------------------------------------------ T4.8 the alpha channel lives */
@@ -340,7 +340,7 @@ static void t4_8_alpha_survives_decode(Window* win)
         }
     }
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* --------------------------------------------------- T4.9 16-bit samples round */
@@ -381,7 +381,7 @@ static void t4_9_16bit_samples_round(Window* win)
         expect_screen_matches_image(win, f, im);
     }
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ----------------------------------------------- T4.10 the three-plane psd */
@@ -409,7 +409,7 @@ static void t4_10_psd_three_planes(Window* win)
         expect_screen_matches_image(win, f, im);
     }
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ---------------------------------------------- T4.11 a corrupt file reports */
@@ -441,7 +441,7 @@ static void t4_11_corrupt_file_reports_library_message(Window* win)
     expect(test_media_open_button(media_overlay(render_media(window_render(win)))) != NULL, "the error view has no Open Externally control");
     expect(test_ui_control_is_shown(test_media_open_button(media_overlay(render_media(window_render(win))))), "the Open Externally control is hidden for a failed load");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 
     /* The same path carries stb's reason for a file it cannot parse. */
     {
@@ -514,7 +514,7 @@ static void t4_12_extreme_sizes_decode(Window* win)
                r, g, b, a, er, eg, eb, ea);
         expect_screen_matches_image(win, f, im);
     }
-    test_close_scene(win, f);
+    test_frame_free(f);
 
     /* A media bigger than the window is not a limit anywhere: the buffer is
        w*h*4 bytes on the heap, and only the part that fits on screen is
@@ -548,7 +548,7 @@ static void t4_12_extreme_sizes_decode(Window* win)
                sx, sy, r, g, b, ix, iy, er, eg, eb);
     }
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ----------------------------------------------- T4.13 the Open Externally */
@@ -576,8 +576,8 @@ static void t4_13_open_externally_control(Window* win)
     expect(strcmp(test_last_open(), path) == 0, "clicking a hidden control opened something");
 
     free(path);
-    test_close_scene(win, f);
-    test_close_scene(win, good);
+    test_frame_free(f);
+    test_frame_free(good);
 }
 
 /* --------------------------------------------- T4.14 stills need no DLLs */
@@ -630,7 +630,7 @@ static void t4_15_error_text_stays_inside_the_media_area(Window* win)
         expect(right <= f->w - pad - 1 + overhang, "error text ends at column %d in a %d px frame with %d px padding",
                right, f->w, pad);
 
-        test_close_scene(win, f);
+        test_frame_free(f);
     }
 }
 

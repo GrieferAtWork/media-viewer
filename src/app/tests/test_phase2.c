@@ -17,7 +17,7 @@
 #include "../vieworder.h"
 #include "../util.h"
 
-/* Scene setup and the ink probes (test_open_scene, test_close_scene,
+/* Scene setup and the ink probes (test_open_scene, test_frame_free,
    test_control_shown, test_ink_extent) live in test_core.c and are shared with
    test_phase2_bar.c. */
 
@@ -64,7 +64,6 @@ static void t2_1_client_size(Window* win)
     window_get_client_size(win, &cw, &ch);
     expect(cw >= 1 && ch >= 1, "a 0x-8 request gave %dx%d", cw, ch);
 
-    test_close_scene(win, NULL);
 }
 
 /* --------------------------------------------------------------- T2.2 */
@@ -84,7 +83,7 @@ static void t2_2_background_colour(Window* win)
            "the control bar colour could not be set");
 
     Frame* f = test_open_scene(win, 512, 384);
-    if (!f) { test_close_scene(win, NULL); return; }
+    if (!f) return;
 
     int band_top = test_band_top(win);
     expect(band_top > 0, "the control bar covers no rows of a 384-row client area");
@@ -104,7 +103,7 @@ static void t2_2_background_colour(Window* win)
     expect_region_is(f, mid, band_top, mid, band_top, br, bg, bb, 255,
                      "the first row of the band is not the bar colour");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* --------------------------------------------------------------- T2.3 */
@@ -116,7 +115,7 @@ static void t2_3_no_flicker(Window* win)
     Config* cfg = app_config(test_app());
 
     Frame* before = test_open_scene(win, 600, 400);
-    if (!before) { test_close_scene(win, NULL); return; }
+    if (!before) return;
 
     int passes_before = test_render_composite_count(window_render(win));
     int commits_before = test_render_commit_count(window_render(win));
@@ -162,7 +161,6 @@ static void t2_3_no_flicker(Window* win)
     }
 
     test_frame_free(before);
-    test_close_scene(win, NULL);
 }
 
 /* --------------------------------------------------------------- T2.4 */
@@ -175,7 +173,7 @@ static void t2_4_fullscreen_hides_bar(Window* win)
     Config* cfg = app_config(test_app());
 
     Frame* normal = test_open_scene(win, 700, 500);
-    if (!normal) { test_close_scene(win, NULL); return; }
+    if (!normal) return;
 
     int cw, ch;
     window_get_client_size(win, &cw, &ch);
@@ -244,7 +242,6 @@ static void t2_4_fullscreen_hides_bar(Window* win)
     test_input_pump(win);
     expect(!window_is_fullscreen(win), "the window did not return from fullscreen");
 
-    test_close_scene(win, NULL);
 }
 
 /* --------------------------------------------------------------- T5 (T2.5) */
@@ -357,7 +354,6 @@ static void t2_5_dpi_scaling(Window* win)
         expect(test_control_shown(btn), "the control vanished after the window grew back");
     }
 
-    test_close_scene(win, NULL);
 }
 
 /* --------------------------------------------------------------- T2.6 */
@@ -411,7 +407,6 @@ static void t2_6_resize_reactivity(Window* win)
     expect(test_render_composite_count(window_render(win)) == passes_before + 1,
            "resizing to the same size added render passes");
 
-    test_close_scene(win, NULL);
 }
 
 /* --------------------------------------------------------------- T2.7 */
@@ -510,7 +505,6 @@ static void t2_7_degenerate_sizes(Window* win)
            bw, bh);
 
     ui_invalidate(window_render(win));   /* back to the real client size */
-    test_close_scene(win, NULL);
 }
 
 /* --------------------------------------------------------------- T2.8 */
@@ -522,7 +516,7 @@ static void t2_8_bar_visibility_modes(Window* win)
     Config* cfg = app_config(test_app());
 
     Frame* f = test_open_scene(win, 400, 300);
-    if (!f) { test_close_scene(win, NULL); return; }
+    if (!f) return;
 
     expect(config_set(cfg, "control-bar-visibility", "never"),
            "the visibility mode could not be set to never");
@@ -579,7 +573,6 @@ static void t2_8_bar_visibility_modes(Window* win)
     expect(!media_item_present(render_media(window_render(win))), "clearing the item left it on screen");
     expect(ui_bar_thickness(window_bar(win)) > 0, "with no media the bar disappeared");
 
-    test_close_scene(win, NULL);
 }
 
 /* --------------------------------------------------------------- T2.9 */
@@ -604,7 +597,7 @@ static void t2_9_status_text_in_media_area(Window* win)
     test_input_pump(win);
 
     Frame* f = test_frame_capture(win, window_render(win));
-    if (!f) { test_close_scene(win, NULL); return; }
+    if (!f) return;
 
     int band_top = test_band_top(win);
     expect(band_top > 0, "the control bar is not painted in a 600x400 window");
@@ -669,7 +662,6 @@ static void t2_9_status_text_in_media_area(Window* win)
         test_frame_free(f);
     }
 
-    test_close_scene(win, NULL);
 }
 
 /* --------------------------------------------------------------- T2.10 */
@@ -713,13 +705,12 @@ static void t2_10_fullscreen_visibility_rule(Window* win)
     window_set_fullscreen(win, true);
     test_input_pump(win);
     expect(ui_bar_is_visible(window_bar(win)), "fullscreen hid the bar for an animation");
-    test_close_scene(win, test_scene(win, "seed8.png", 600, 400));
+    test_frame_free(test_scene(win, "seed8.png", 600, 400));
     ui_invalidate(window_render(win));
     expect(!ui_bar_is_visible(window_bar(win)), "fullscreen showed the bar for a still image");
     window_set_fullscreen(win, false);
     test_input_pump(win);
 
-    test_close_scene(win, NULL);
 }
 
 /* --------------------------------------------------------------- T2.11 */
@@ -765,7 +756,6 @@ static void t2_11_closed_window_controls(void)
     window_set_fullscreen(win, false);
     test_input_pump(win);
 
-    test_close_scene(win, NULL);
     window_destroy(win);
 }
 
@@ -818,7 +808,6 @@ static void t2_16_dpi_change_refits(Window* win)
         test_frame_free(f);
     }
 
-    test_close_scene(win, NULL);
 }
 
 /* --------------------------------------------------------------- T2.17 */
@@ -879,7 +868,7 @@ static void t2_17_title_names_the_item(void)
 
     free(path);
     free(broken);
-    test_close_scene(win, f);
+    test_frame_free(f);
     window_destroy(win);
 }
 
@@ -926,7 +915,7 @@ static void t2_18_title_follows_a_view_order_step(Window* win)
     free(title);
 
     free(first); free(second); free(pair); free(pair_b); free(last);
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------- T2.27 the title mode picks what the title bar shows */
@@ -977,7 +966,7 @@ static void t2_27_title_mode_selects_the_text(void)
     config_set(cfg, "window-title", before);
     free(before);
     free(path);
-    test_close_scene(win, f);
+    test_frame_free(f);
     window_destroy(win);
 }
 

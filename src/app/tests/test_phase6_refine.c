@@ -144,7 +144,7 @@ static void t6_20_refine_after_nearest(Window* win)
            "a nearest downsample scheduled %d refinement rows",
            test_render_refine_rows(window_render(win)) - rows0);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ---------------------- T6.21 input during refinement restarts the render */
@@ -188,7 +188,7 @@ static void t6_21_refine_restart_on_pan(Window* win)
     gle_warnif(!PostMessageW(hwnd, WM_LBUTTONUP, 0, MAKELONG(310, 230)));
     test_input_pump(win);
     test_frame_free(g);
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ---------------------- T6.22 a large downsample: nearest, then the average */
@@ -256,7 +256,7 @@ static void t6_22_large_downsample_refines(Window* win)
                      "the refined pixel is the exact area average");
 
     test_frame_free(g);
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ------------------------------- T6.24 panning reuses the sampled cells */
@@ -346,7 +346,7 @@ static void t6_24_pan_reuses_cells(Window* win)
 
     test_frame_free(g0);
     test_frame_free(g1);
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ---------------------- T6.25 the cache follows the visible rect, not the media */
@@ -410,7 +410,7 @@ static void t6_25_cache_follows_visible_rect(Window* win)
 
     test_frame_free(g);
     test_frame_free(g2);
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ------------- T6.32 an empty media area drops the outstanding refinement */
@@ -453,7 +453,7 @@ static void t6_32_empty_area_cancels_refinement(Window* win)
            ry0, ry1, band);
 
     config_set(cfg, "control-bar-visibility", "video+animation");
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ------------- T6.33 a shrink clips the outstanding refinement rows */
@@ -478,7 +478,7 @@ static void t6_33_refine_clipped_to_the_buffer(Window* win)
     int narrow = 300;
     size_t bytes = (size_t)y1 * (size_t)narrow * 4 + 1024;
     unsigned char* bits = (unsigned char*)heap_alloc(bytes);
-    if (!bits) { test_close_scene(win, f); return; }
+    if (!bits) { test_frame_free(f); return; }
     memset(bits, 0x5A, bytes);
 
     int cells = media_refine_row(refine, y0, bits, narrow, narrow);
@@ -493,7 +493,7 @@ static void t6_33_refine_clipped_to_the_buffer(Window* win)
            y0, y0);
 
     free(bits);
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 const Test phase6_refine_tests[] = {

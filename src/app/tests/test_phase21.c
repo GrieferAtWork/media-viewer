@@ -629,7 +629,7 @@ static void t21_16_a_single_page_shows_as_a_still(Window* win)
     expect(!test_ui_bar_control_shown(window_bar(win), SLOT_PLAYPAUSE),
            "Play/Pause is shown for a single-page PCX");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------- T21.17 a multi-page PCX steps but never plays */
@@ -671,7 +671,7 @@ static void t21_17_pages_step_without_playing(Window* win)
     expect(test_anim_frame_index(anim) == 0, "Previous frame went to page %d",
            test_anim_frame_index(anim));
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 const Test phase21_pcx_tests[] = {

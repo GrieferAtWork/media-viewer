@@ -132,7 +132,6 @@ static void t7_1_prev_next_state(Window* win)
            "a lone file shows a usable Prev/Next pair");
 
     free(a); free(b); free(c);
-    test_close_scene(win, NULL);
 }
 
 /* ----------------------------------------------------------- T7.2 / T7.3 */
@@ -206,7 +205,6 @@ static void t7_2_fullscreen_button(Window* win)
            "leaving fullscreen through the button restored %dx%d, not %dx%d",
            back.client_w, back.client_h, before.client_w, before.client_h);
 
-    test_close_scene(win, NULL);
 }
 
 /* F11 and the bar button produce the identical state change. */
@@ -241,7 +239,6 @@ static void t7_3_F11_equals_button(Window* win)
            via_button.client_w, via_button.client_h, via_key.client_w, via_key.client_h);
 
     test_ui_send_key(win, VK_F11);
-    test_close_scene(win, NULL);
 }
 
 /* A double-click does the same thing. */
@@ -267,7 +264,6 @@ static void t7_4_double_click(Window* win)
            "the double-click changed the client area from %dx%d to %dx%d",
            outside.client_w, outside.client_h, back.client_w, back.client_h);
 
-    test_close_scene(win, NULL);
 }
 
 /* -------------------------------------------------------------- T7.5 */
@@ -299,7 +295,6 @@ static void t7_5_esc_exits_fullscreen(Window* win)
            "ESC restored a %dx%d client area, not the 640x480 it had before", cw, ch);
     expect(ui_bar_is_visible(window_bar(win)), "the bar stayed hidden after leaving fullscreen");
 
-    test_close_scene(win, NULL);
 }
 
 /* -------------------------------------------------------------- T7.6 */
@@ -364,7 +359,7 @@ static void t7_6_zoom_cycle(Window* win)
     transform_zoom_rational(media_view(render_media(window_render(win))), &n, &d);
     expect(n == 1 && d == 1, "the - button returns to %lld/%lld, expected 1/1", n, d);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.7 */
@@ -410,7 +405,7 @@ static void t7_7_WASD_pan(Window* win)
            test_input_command_exec_count(win, CMD_PAN_UP)   + test_input_command_exec_count(win, CMD_PAN_DOWN) >= 4,
            "the WASD keys dispatched fewer than four pan commands");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.8 */
@@ -475,7 +470,7 @@ static void t7_8_bar_visibility_modes(Window* win)
     expect(!window_is_fullscreen(win), "ESC did not leave fullscreen");
     expect(ui_bar_is_visible(window_bar(win)), "the bar is gone after leaving fullscreen");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.9 */
@@ -513,7 +508,7 @@ static void t7_9_wheel_zoom_direction(Window* win)
     test_media_display_rect(render_media(window_render(win)), &x0, &y0, &x1, &y1);
     expect(x1 - x0 == 225, "9/4 of a 100 px media displays as %d px, expected 225", x1 - x0);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.10 */
@@ -547,7 +542,7 @@ static void t7_10_drag_pan(Window* win)
     expect(nx == x0 && ny == y0,
            "the return drag left the media at (%d,%d), expected (%d,%d)", nx, ny, x0, y0);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ------------------------------------------------------ menu helper */
@@ -607,7 +602,7 @@ static void t7_12_bindings_config_live(Window* win)
     expect(test_input_command_exec_count(win, CMD_PAN_LEFT) == pan_before + 1,
            "'a' still pans although the binding moved to 'h'");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.13 */
@@ -632,7 +627,7 @@ static void t7_13_zoom_not_shown_for_text(Window* win)
     ui_invalidate(window_render(win));
     expect(test_ui_bar_control_shown(window_bar(win), SLOT_ZOOMFIT), "an image has no zoom control on the bar");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.14 */
@@ -673,7 +668,7 @@ static void t7_14_media_specific_controls(Window* win)
     expect(!test_ui_bar_control_shown(window_bar(win), SLOT_SEEK), "the seek bar stayed after the media stopped being animated");
     expect(!test_ui_bar_control_shown(window_bar(win), SLOT_VOLUME), "the volume control stayed after the audio went away");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.79 */
@@ -720,7 +715,7 @@ static void t7_79_time_label_follows_playable_media(Window* win)
     expect(!test_ui_bar_control_shown(window_bar(win), SLOT_SEEK), "a text file has a seek bar");
     expect(!test_ui_bar_control_shown(window_bar(win), SLOT_TIME), "a text file shows a time label");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.80 */
@@ -740,7 +735,7 @@ static void t7_80_time_label_mode(Window* win)
 
     HWND seek = ui_bar_control(window_bar(win), SLOT_SEEK);
     expect(seek != NULL, "a video has no seek control");
-    if (!seek) { test_close_scene(win, f); return; }
+    if (!seek) { test_frame_free(f); return; }
 
     SendMessageW(seek, TBM_SETPOS, TRUE, 45000);
     gle_warnif(!PostMessageW(window_handle(win), WM_HSCROLL, MAKEWPARAM(TB_THUMBPOSITION, 0), (LPARAM)seek));
@@ -770,7 +765,7 @@ static void t7_80_time_label_mode(Window* win)
            (int)cfg->time_label_mode);
     free(label);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.81 */
@@ -788,7 +783,7 @@ static void t7_81_time_label_of_an_animation(Window* win)
     Frame* f = test_scene(win, "slow75.gif", 400, 300);
     HWND seek = ui_bar_control(window_bar(win), SLOT_SEEK);
     expect(seek != NULL, "an animation has no seek control");
-    if (!seek) { test_close_scene(win, f); return; }
+    if (!seek) { test_frame_free(f); return; }
 
     char* label = p7_control_text(win, SLOT_TIME);
     expect(strcmp(label, "00:00 / 01:15") == 0, "frame 0 of a 75 s run reads \"%s\"", label);
@@ -811,7 +806,7 @@ static void t7_81_time_label_of_an_animation(Window* win)
     expect(strcmp(label, "-00:45 / 01:15") == 0, "in remaining mode frame 30 reads \"%s\"", label);
     free(label);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.83 */
@@ -854,7 +849,7 @@ static void t7_83_volume_slider_is_capped(Window* win)
     expect(seek_w2 == vol_w2, "with no effective ceiling the bars measure %d and %d px", seek_w2, vol_w2);
 
     config_set(cfg, "volume-slider-max-width", "150");
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.84 */
@@ -887,7 +882,7 @@ static void t7_84_no_volume_control_without_audio(Window* win)
     expect(seek_silent > seek_with_audio, "the seek bar stayed at %d px after the volume control vanished", seek_silent);
 
     config_set(cfg, "volume-slider-max-width", "150");
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.49 */
@@ -921,7 +916,7 @@ static void t7_49_zoom_button_reads_auto_fit(Window* win)
     expect(strcmp(label, "Fit") == 0, "after the cycle the zoom button reads \"%s\"", label);
     free(label);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ------------------------------------------------------ registration */

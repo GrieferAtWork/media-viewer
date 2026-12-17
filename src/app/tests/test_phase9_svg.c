@@ -271,7 +271,7 @@ static void t9_3_fifty_zoom_changes_allocate_one_buffer(Window* win)
 
     const Image* raster = test_media_vector_raster(render_media(window_render(win)));
     expect(raster != NULL, "the svg on screen has no raster scratch");
-    if (!raster) { test_close_scene(win, f); return; }
+    if (!raster) { test_frame_free(f); return; }
 
     const unsigned char* scratch = raster->bgra;
     expect(scratch != NULL, "the raster scratch holds no pixels");
@@ -313,7 +313,7 @@ static void t9_3_fifty_zoom_changes_allocate_one_buffer(Window* win)
         test_frame_free(after);
     }
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------- T9.4 a viewBox-only file */
@@ -343,7 +343,7 @@ static void t9_4_a_viewbox_only_svg_fits_the_window(Window* win)
     int y1 = (r.y1 < f->h ? r.y1 : f->h) - 1;
     expect_region_is(f, x0, y0, x1, y1, 0, 170, 0, 255, "the viewBox drawing");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ---------------------------------------------------- T9.5 a malformed file */
@@ -387,7 +387,7 @@ static void t9_6_an_svg_keeps_no_full_resolution_pixels(Window* win)
     expect(shown > resident, "the media is displayed as %d x %d but only %zu bytes are held",
            r.dw, r.dh, resident);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ------------------------------------------------- T9.7 the wheel zooms it */
@@ -440,7 +440,7 @@ static void t9_7_the_wheel_zooms_an_svg(Window* win)
         test_frame_free(g);
     }
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* --------------------------------- T9.8 the band fills the window */
@@ -473,7 +473,7 @@ static void t9_8_an_svg_with_no_media_area_paints_no_error(Window* win)
                      cfg->bar_bg[0], cfg->bar_bg[1], cfg->bar_bg[2], 255,
                      "the client area the band fills");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------- T9.9 the zoom stops at the rasterizer range */
@@ -509,7 +509,7 @@ static void t9_9_the_zoom_stops_where_the_rasterizer_does(Window* win)
         test_frame_free(g);
     }
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 const Test phase9_svg_tests[] = {

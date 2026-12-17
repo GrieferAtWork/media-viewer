@@ -174,7 +174,7 @@ static void t15_4_apply_repaints(Window* win)
     Frame* f = test_open_scene(win, 500, 300);
     expect_region_is(f, 1, 1, 5, 5, 0, 255, 0, 255, "the display background");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 
     s = test_settings_open();
     if (!s) return;
@@ -186,7 +186,7 @@ static void t15_4_apply_repaints(Window* win)
 
     f = test_open_scene(win, 500, 300);
     expect_region_is(f, 1, 1, 5, 5, 0, 0, 255, 255, "the background after Apply");
-    test_close_scene(win, f);
+    test_frame_free(f);
     settings_window_close(s);
 }
 

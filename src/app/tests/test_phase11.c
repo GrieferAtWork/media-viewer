@@ -81,7 +81,7 @@ static void t11_1_pane_shown(Window* win)
     expect(test_textview_number_margin(render_textview(window_render(win))) > 0, "the line-number margin has no width");
     expect(!textview_is_focused(render_textview(window_render(win))), "the pane took focus without being asked");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* --------------------------------------------------------------- T11.2 */
@@ -107,7 +107,7 @@ static void t11_2_pane_covers_the_media_area(Window* win)
     expect(w == client.right, "the pane is %d px wide, the client is %d px", w, client.right);
     expect(h == client.bottom, "the pane is %d px tall, the client is %d px", h, client.bottom);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* --------------------------------------------------------------- T11.3 */
@@ -154,7 +154,7 @@ static void t11_5_focus_owns_the_keys(Window* win)
 
     test_textview_focus(render_textview(window_render(win)));
     expect(textview_is_focused(render_textview(window_render(win))), "the pane could not be given focus");
-    if (!textview_is_focused(render_textview(window_render(win)))) { test_close_scene(win, f); return; }
+    if (!textview_is_focused(render_textview(window_render(win)))) { test_frame_free(f); return; }
 
     int before = test_input_command_exec_count(win, CMD_NEXT);
     test_ui_send_key(win, VK_RIGHT);
@@ -166,7 +166,7 @@ static void t11_5_focus_owns_the_keys(Window* win)
     expect(test_input_command_exec_count(win, CMD_NEXT) == before + 1,
            "the view did not move once the pane lost focus");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* --------------------------------------------------------------- T11.6 */
@@ -191,7 +191,7 @@ static void t11_6_leaving_and_returning(Window* win)
     ui_invalidate(window_render(win));
     expect(test_textview_is_showing(render_textview(window_render(win))), "the pane was not created again for the text item");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
     free(png);
     free(txt);
 }
@@ -227,7 +227,7 @@ static void t11_7_navigation_over_text(Window* win)
            test_textview_line_count(render_textview(window_render(win))));
     expect(!textview_is_focused(render_textview(window_render(win))), "the pane took focus during navigation");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
     free(png); free(txt); free(bmp);
 }
 
@@ -295,10 +295,10 @@ static void t11_11_keys_the_pane_does_not_consume(Window* win)
     Frame* f = test_scene(win, "notes.txt", 640, 400);
 
     HWND pane = textview_handle(render_textview(window_render(win)));
-    if (!pane) { test_close_scene(win, f); return; }
+    if (!pane) { test_frame_free(f); return; }
 
     test_textview_focus(render_textview(window_render(win)));
-    if (!textview_is_focused(render_textview(window_render(win)))) { test_close_scene(win, f); return; }
+    if (!textview_is_focused(render_textview(window_render(win)))) { test_frame_free(f); return; }
 
     int next_before = test_input_command_exec_count(win, CMD_NEXT);
     int pan_before  = test_input_command_exec_count(win, CMD_PAN_UP);
@@ -312,7 +312,7 @@ static void t11_11_keys_the_pane_does_not_consume(Window* win)
            "a key the pane did not consume never reached the application");
 
     test_textview_clear_focus(render_textview(window_render(win)));
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T11.12 */
@@ -326,7 +326,7 @@ static void t11_12_x_buttons_on_the_pane(Window* win)
     Frame* f = test_scene(win, "notes.txt", 640, 400);
 
     HWND pane = textview_handle(render_textview(window_render(win)));
-    if (!pane) { test_close_scene(win, f); return; }
+    if (!pane) { test_frame_free(f); return; }
 
     int prev_before = test_input_command_exec_count(win, CMD_PREV);
     int next_before = test_input_command_exec_count(win, CMD_NEXT);
@@ -345,7 +345,7 @@ static void t11_12_x_buttons_on_the_pane(Window* win)
     expect(test_input_command_exec_count(win, CMD_NEXT) == next_before + 1,
            "the forward button over the pane did not navigate");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T11.23 */

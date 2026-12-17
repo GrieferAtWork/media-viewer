@@ -98,7 +98,7 @@ static void t12_10_still_image(Window* win)
     expect_clipboard(want);
     free(want);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* --------------------------------------------------------------- T12.11 */
@@ -111,7 +111,7 @@ static void t12_11_animation_frame(Window* win)
     Media* item = render_media(window_render(win));
     Anim*  anim = media_anim(item);
     expect(anim != NULL, "slow75.gif has no playback object");
-    if (!anim) { test_close_scene(win, f); return; }
+    if (!anim) { test_frame_free(f); return; }
 
     anim_set_playing(anim, false);
 
@@ -146,7 +146,7 @@ static void t12_11_animation_frame(Window* win)
     expect_clipboard(want);
     free(want);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* --------------------------------------------------------------- T12.12 */
@@ -157,7 +157,7 @@ static void t12_12_text_caret_line(Window* win)
     Frame* f = test_scene(win, "text_lf.txt", 600, 400);
     TextView* pane = render_textview(window_render(win));
     expect(pane != NULL, "the text item has no pane");
-    if (!pane) { test_close_scene(win, f); return; }
+    if (!pane) { test_frame_free(f); return; }
 
     copy_reference(win);
     char* bare = reference_of("text_lf.txt", NULL);
@@ -183,7 +183,7 @@ static void t12_12_text_caret_line(Window* win)
     expect_clipboard(bare);
 
     free(bare);
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* --------------------------------------------------------------- T12.13 */
@@ -194,7 +194,7 @@ static void t12_13_text_selection(Window* win)
     Frame* f = test_scene(win, "text_lf.txt", 600, 400);
     TextView* pane = render_textview(window_render(win));
     expect(pane != NULL, "the text item has no pane");
-    if (!pane) { test_close_scene(win, f); return; }
+    if (!pane) { test_frame_free(f); return; }
 
     int l1, c1, l2, c2;
     expect(!textview_selection_range(pane, &l1, &c1, &l2, &c2),
@@ -221,7 +221,7 @@ static void t12_13_text_selection(Window* win)
     expect_clipboard(want);
     free(want);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* --------------------------------------------------------------- T12.14 */
@@ -269,7 +269,7 @@ static void t12_14_media_pair(Window* win)
     free(text_ref);
     free(media);
     free(text);
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* --------------------------------------------------------------- T12.15 */
@@ -312,7 +312,7 @@ static void t12_15_menu_and_key(Window* win)
     expect(test_input_command_exec_count(win, CMD_COPY_FILENAME) == names,
            "ctrl+shift+c also ran the plain copy");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* --------------------------------------------------------------- T12.29 */
@@ -326,7 +326,7 @@ static void t12_29_video_position(Window* win)
     Media* item  = render_media(window_render(win));
     Video* video = media_video(item);
     expect(video != NULL, "video_long.mkv has no playback object");
-    if (!video) { test_close_scene(win, f); return; }
+    if (!video) { test_frame_free(f); return; }
 
     video_set_playing(video, false);
 
@@ -352,7 +352,7 @@ static void t12_29_video_position(Window* win)
     expect_clipboard(want);
     free(want);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* --------------------------------------------------------------- T12.30 */
@@ -388,7 +388,7 @@ static void t12_30_video_without_picture(Window* win)
     expect_clipboard(want);
     free(want);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 const Test phase12_reference_tests[] = {

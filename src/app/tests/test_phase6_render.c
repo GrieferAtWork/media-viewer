@@ -196,7 +196,7 @@ static void t6_41_each_kind_uses_its_own_configs(Window* win)
     test_frame_free(nearest);
     test_frame_free(averaged);
     test_frame_free(same);
-    test_close_scene(win, f);
+    test_frame_free(f);
 
     /* A still image: the other way round. */
     f = test_scene(win, "media100x50.ppm", 200, 200);
@@ -220,7 +220,7 @@ static void t6_41_each_kind_uses_its_own_configs(Window* win)
            "downscale-animation changed the pixels of a still image");
     test_frame_free(still_averaged);
     test_frame_free(still_same);
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ------------- T6.35 the composite blends media over background in one pass */
@@ -494,7 +494,7 @@ static void t6_36_pan_reuses_the_composited_scene(Window* win)
     test_frame_free(back);
     test_frame_free(fresh2);
     config_set(cfg, "control-bar-visibility", "video+animation");
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------- T6.44 a side band keeps its colour while the view slides */
@@ -562,7 +562,7 @@ static void t6_44_a_side_band_survives_a_slide(Window* win)
     test_frame_free(back);
     test_frame_free(fresh2);
     config_reset(cfg);
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------- T6.37 a pan past the world margin recomposites the scene */
@@ -591,7 +591,7 @@ static void t6_37_pan_past_the_world_margin(Window* win)
 
     test_frame_free(stepped);
     test_frame_free(fresh);
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------- T6.38 an alpha media keeps the tiles client-anchored */
@@ -646,7 +646,7 @@ static void t6_38_alpha_pan_keeps_the_tiles_anchored(Window* win)
 
     test_frame_free(slid);
     test_frame_free(fresh);
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ------------ T6.39 the composite row equals the plain kernel */

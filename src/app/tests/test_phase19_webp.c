@@ -520,7 +520,7 @@ static void t19_13_a_webp_animation_plays_in_the_window(Window* win)
     expect(test_anim_frame_count(media_anim(m)) == 4, "playback sees %d frames",
            test_anim_frame_count(media_anim(m)));
     expect(anim_playing(media_anim(m)), "a WebP animation is not playing");
-    test_close_scene(win, f);
+    test_frame_free(f);
 
     f = test_scene(win, "webp_still.webp", 400, 300);
     m = render_media(window_render(win));
@@ -530,7 +530,7 @@ static void t19_13_a_webp_animation_plays_in_the_window(Window* win)
            "Play/Pause is shown for a still WebP");
     expect(!test_ui_bar_control_shown(window_bar(win), SLOT_SEEK),
            "the seek bar is shown for a still WebP");
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 const Test phase19_webp_tests[] = {

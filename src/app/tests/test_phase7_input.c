@@ -73,7 +73,7 @@ static void t7_15_click_and_right_click(Window* win)
     test_ui_mouse_right_click(win, 400, 100);
     expect(test_ui_menu_show_count(window_menu(win)) == menus_before + 1, "the right click did not open the menu");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.16 */
@@ -116,7 +116,7 @@ static void t7_16_menu_equals_key(Window* win)
            test_last_open() ? test_last_open() : "",
            media_current_path(render_media(window_render(win))) ? media_current_path(render_media(window_render(win))) : "");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.17 */
@@ -154,7 +154,7 @@ static void t7_17_controls_fit_the_band(Window* win)
     expect(shown == p7_shown_bar_controls(win),
            "%d controls are laid out but %d are flagged visible", shown, p7_shown_bar_controls(win));
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.18 */
@@ -207,7 +207,7 @@ static void t7_18_narrow_window(Window* win)
     expect(window_is_fullscreen(win), "the fullscreen key still works without its button");
     test_ui_send_key(win, VK_ESCAPE);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.19 */
@@ -289,7 +289,7 @@ static void t7_19_seek_and_volume(Window* win)
     expect((int)SendMessageW(seek, TBM_GETPOS, 0, 0) == 30,
            "the wider range moved the thumb to %d", (int)SendMessageW(seek, TBM_GETPOS, 0, 0));
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.20 */
@@ -325,7 +325,7 @@ static void t7_20_play_pause_button(Window* win)
     ui_invalidate(window_render(win));
     expect(ui_bar_playing(window_bar(win)), "clicking Play did not resume");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.21 */
@@ -372,7 +372,7 @@ static void t7_21_reload_of_the_same_entry_restarts_playback(Window* win)
     expect(ui_bar_playing(window_bar(win)) == cfg->autoplay,
            "a new file did not restart play/pause from the autoplay config");
 
-    test_close_scene(win, test_frame_capture(win, window_render(win)));
+    test_frame_free(test_frame_capture(win, window_render(win)));
 }
 
 /* -------------------------------------------------------------- T7.22 */
@@ -423,7 +423,7 @@ static void t7_22_unusable_controls_dispatch_nothing(Window* win)
            "a dropped Zoom-out still carries command %d",
            ui_bar_command_for_id(window_bar(win), UI_BAR_CONTROL_ID(SLOT_ZOOMOUT)));
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.23 */
@@ -460,7 +460,7 @@ static void t7_23_double_click_is_fullscreen_only(Window* win)
     test_ui_send_key(win, VK_ESCAPE);
     expect(window_is_fullscreen(win) == fullscreen_before, "ESC did not restore the window");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.24 */
@@ -488,7 +488,7 @@ static void t7_24_band_click_is_not_a_media_click(Window* win)
     expect(test_input_command_exec_count(win, CMD_PLAY_PAUSE) == before + 1,
            "a click on the media did not play/pause");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.25 */
@@ -521,7 +521,7 @@ static void t7_25_release_without_press(Window* win)
     expect(test_input_command_exec_count(win, CMD_PLAY_PAUSE) == play_pause + 1,
            "press+release did not dispatch play/pause");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.26 */
@@ -551,7 +551,7 @@ static void t7_26_focus_returns_to_the_window_after_a_bar_click(Window* win)
     expect(test_input_command_exec_count(win, CMD_ZOOM_CYCLE) == before + 1,
            "the zoom shortcut did not run after a bar click");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.29 */
@@ -596,7 +596,7 @@ static void t7_29_pan_invert(Window* win)
     }
 
     config_set(cfg, "pan-invert", "false");
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.50 */
@@ -652,7 +652,7 @@ static void t7_50_bar_button_double_click_runs_twice(Window* win)
     expect(test_input_command_exec_count(win, CMD_ZOOM_OUT) == zoom_out_before,
            "a dropped Zoom-out still answered a double-click");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.51 */
@@ -718,7 +718,7 @@ static void t7_51_middle_button_zoom(Window* win)
     expect(n == 26 && d == 25, "the press alone zoomed to %lld/%lld", n, d);
     test_ui_mouse_middle_up(win, 100, 100);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.52 */
@@ -788,7 +788,7 @@ static void t7_52_middle_zoom_pointer(Window* win)
     expect(!test_input_middle_zoom(win), "a lost capture left the zoom mode open");
     expect(input_cursor_at(win, cw / 2, band_top / 2) == arrow, "the lost capture kept the zoom pointer");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ------------------------------------------------------ registration */

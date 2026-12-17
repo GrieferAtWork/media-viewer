@@ -59,7 +59,7 @@ static void t6_1_fit_vs_fill(Window* win)
     test_media_display_rect(render_media(window_render(win)), &x0, &y0, &x1, &y1);
     expect(x1 - x0 == 200 && y1 - y0 == 200, "the clipped Fill rect is %dx%d", x1 - x0, y1 - y0);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T6.2 100% zoom */
@@ -81,7 +81,7 @@ static void t6_2_zoom_100(Window* win)
     fixture_expected_pixel(13, 0, 0, &er, &eg, &eb, &ea);
     expect_region_is(f, x0, y0, x0, y0, er, eg, eb, 255, "100% zoom shows the media pixel for pixel");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ------------------------------------------------------ T6.3 the zoom step is exact */
@@ -114,7 +114,7 @@ static void t6_3_plus_minus_step(Window* win)
     transform_zoom_rational(media_view(render_media(window_render(win))), &n, &d);
     expect(n == 3 && d == 2, "zoom-step 0.5 turns 1/1 into %lld/%lld, expected 3/2", n, d);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ------------------------------------------------------- T6.4 wheel zoom anchor */
@@ -159,7 +159,7 @@ static void t6_4_wheel_anchor(Window* win)
     expect_region_is(f, 308, 228, 309, 229, er, eg, eb, 255,
                      "the anchored media corner stays at the cursor");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------- T6.5 resizing at Fit/Fill */
@@ -186,7 +186,7 @@ static void t6_5_resize_fit(Window* win)
     r = test_display_rect(win);
     expect(r.dw == 600 && r.dh == 300, "Fill displays %dx%d, expected 600x300", r.dw, r.dh);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ------------------------------------------------------- T6.6 resizing at 100% */
@@ -215,7 +215,7 @@ static void t6_6_resize_100pct(Window* win)
     expect((after.x0 + after.x1) / 2 == 300 && (after.y0 + after.y1) / 2 == 200,
            "the media centre stays at the centre of the media area");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ----------------------------------------------------------- T6.7 pan clamping */
@@ -268,7 +268,7 @@ static void t6_7_pan_clamp(Window* win)
                      cfg->display_bg[0], cfg->display_bg[1], cfg->display_bg[2], 255,
                      "everything beyond the panned-out media is display background");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ------------------------------------------------------ T6.12 the checkerboard */
@@ -342,7 +342,7 @@ static void t6_12_checkerboard_invariant(Window* win)
         expect_checker_pixel(g, x, 236, tile, "the same screen pixel at 4x zoom");
 
     test_frame_free(g);
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* --------------------------------------------------------- T6.13 Fit leaves bars */
@@ -366,7 +366,7 @@ static void t6_13_fit_bars_visible(Window* win)
     expect_region_is(f, 100, 100, 100, 100, er, eg, eb, 255,
                      "the Fit-scaled media is still composited where it lives");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ---------------------------------------------------- T6.14 zoom out stops at Fit */
@@ -391,7 +391,7 @@ static void t6_14_zoom_out_clamped_at_fit(Window* win)
     MediaRect r = test_display_rect(win);
     expect(r.dw == 200 && r.dh == 100, "the media is still displayed as %dx%d", r.dw, r.dh);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ------------------------------------------------ T6.15 zoom out to a single pixel */
@@ -436,7 +436,7 @@ static void t6_15_zoom_floor_one_pixel(Window* win)
     transform_zoom_rational(media_view(render_media(window_render(win))), &n, &d);
     expect(n == 1 && d == 100, "zooming out further stays at the floor: %lld/%lld", n, d);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ------------------------------------------------------ T6.16 the integer rails */
@@ -521,7 +521,7 @@ static void t6_16_zoom_rails(Window* win)
     }
     expect(checked > 0, "the rail composite sampled no cells");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ------------------------------------------------- T6.17 pan follows the zoom */
@@ -554,7 +554,7 @@ static void t6_17_pan_step_follows_zoom(Window* win)
     expect(after.y0 - before.y0 == 16,
            "at 4x zoom the same pan press moves 16 px, got %d", after.y0 - before.y0);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ------------------------------------------------- T6.18 solid media background */
@@ -572,7 +572,7 @@ static void t6_18_solid_media_background(Window* win)
                      cfg->display_bg[0], cfg->display_bg[1], cfg->display_bg[2], 255,
                      "the solid background stops at the media edge");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ------------------------------------------------- T6.19 the pan key directions */
@@ -625,7 +625,7 @@ static void t6_19_pan_directions(Window* win)
     expect_region_is(f, 320, 236, 320, 236, er, eg, eb, 255,
                      "A pans the view left, so the media's first column sits at x=320");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ------------------------- T6.23 a wheel message carries many notches */
@@ -659,7 +659,7 @@ static void t6_23_wheel_notches(Window* win)
     expect(test_render_composite_count(window_render(win)) == composites0 + 1,
            "one wheel message repainted %d scenes", test_render_composite_count(window_render(win)) - composites0);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ------------------- T6.26 a drag keeps working outside the window */
@@ -696,7 +696,7 @@ static void t6_26_drag_past_the_window_edge(Window* win)
     test_ui_mouse_move(win, start_x, start_y);            /* pointer back inside, no button held */
     expect(test_display_rect(win).x0 == now.x0, "a move without a held button panned the media");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ------------------- T6.27 losing mouse capture ends the drag */
@@ -731,7 +731,7 @@ static void t6_27_capture_lost_ends_drag(Window* win)
     test_ui_mouse_move(win, 400, 100);                    /* the pointer still travels */
     expect(test_display_rect(win).x0 == before.x0, "the media kept following the pointer without capture");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ------------------- T6.28 a clamped drag stops at the area edge */
@@ -760,7 +760,7 @@ static void t6_28_drag_is_clamped(Window* win)
     r = test_display_rect(win);
     expect(r.y0 == 0 && r.y1 == 320, "dragging up stopped at the top edge: (%d,%d)", r.y0, r.y1);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ------------------- T6.29 an anchored zoom keeps the media inside the area */
@@ -781,7 +781,7 @@ static void t6_29_zoom_keeps_media_inside(Window* win)
     expect(r.x0 >= 0 && r.y0 >= 0 && r.x1 <= 200 && r.y1 <= 200,
            "the anchored zoom put the media at (%d,%d)-(%d,%d)", r.x0, r.y0, r.x1, r.y1);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ----------------------- T6.30 the pan step at the largest zoom */
@@ -817,7 +817,7 @@ static void t6_30_pan_step_at_the_rails(Window* win)
            "the rect left the int range: (%d,%d)-(%d,%d)",
            after.x0, after.y0, after.x1, after.y1);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------- T6.31 the zoom percentage is bounded */
@@ -937,7 +937,7 @@ static void t6_40_auto_fit(Window* win)
     expect_region_is(f, r.x1 - 1, r.y1 - 1, r.x1 - 1, r.y1 - 1, er, eg, eb, 255,
                      "the media's far corner is on screen");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 
     /* A media larger than the area behaves exactly like Fit. */
     config_set(cfg, "default-zoom-image", "auto-fit");
@@ -964,7 +964,7 @@ static void t6_40_auto_fit(Window* win)
     transform_zoom_rational(media_view(render_media(window_render(win))), &n, &d);
     expect(n * bd == d * 2 * bn, "zooming in doubled %lld/%lld to %lld/%lld", bn, bd, n, d);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ----------------------- T6.44 the default zoom is per media class */
@@ -1049,7 +1049,7 @@ static void t6_45_a_drag_shows_the_pan_cursor(Window* win)
     expect(input_cursor_at(win, x + 30, y) == arrow, "the pointer kept the pan arrow after the release");
     expect(GetCapture() == NULL, "the release left mouse capture in place");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 const Test phase6_tests[] = {

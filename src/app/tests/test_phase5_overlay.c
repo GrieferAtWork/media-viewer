@@ -252,7 +252,7 @@ static void t5_11_overlay_comes_and_goes_by_nudge(Window* win)
     test_frame_free(f);
 
     test_frame_free(before);
-    test_close_scene(win, scene);
+    test_frame_free(scene);
     free(path);
 }
 
@@ -339,7 +339,7 @@ static void t5_12_overlay_over_previous_media(Window* win)
     test_frame_free(g);
     test_frame_free(f);
     test_frame_free(before);
-    test_close_scene(win, scene);
+    test_frame_free(scene);
     free(shown);
     free(slow);
     free(tiny);
@@ -375,7 +375,7 @@ static void t5_13_abandoned_pipelines_are_freed(Window* win)
            "%d stages of an abandoned decode are still queued",
            test_loader_pending_stages(media_loader(render_media(window_render(win)))));
 
-    test_close_scene(win, scene);
+    test_frame_free(scene);
     free(a);
     free(b);
 }
@@ -443,7 +443,7 @@ static void t5_14_overlay_shadow(Window* win)
            left, right, top, bottom);
     test_frame_free(f);
 
-    test_close_scene(win, scene);
+    test_frame_free(scene);
     free(path);
 }
 
@@ -506,7 +506,7 @@ static void t5_15_title_names_the_item(Window* win)
            "the title reads \"%s\" with no pipeline at all", title);
     free(title);
 
-    test_close_scene(win, scene);
+    test_frame_free(scene);
     free(shown);
     free(coming);
 }

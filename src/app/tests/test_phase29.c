@@ -589,7 +589,7 @@ static void t29_18_an_avif_on_screen_is_a_still(Window* win)
     expect(!test_ui_bar_control_shown(window_bar(win), SLOT_PLAYPAUSE),
            "Play/Pause is shown for an AVIF still");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ---------------- T29.19 an animated AVIF on screen has a play state */
@@ -610,7 +610,7 @@ static void t29_19_an_animated_avif_on_screen_plays(Window* win)
     expect(test_ui_bar_control_shown(window_bar(win), SLOT_PLAYPAUSE),
            "Play/Pause is hidden for an animated AVIF");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 const Test phase29_avif_tests[] = {

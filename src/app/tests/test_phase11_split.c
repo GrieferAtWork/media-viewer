@@ -147,7 +147,7 @@ static void t11_13_a_pair_is_one_unit(Window* win)
                      cfg->display_bg[2], 255, "the area the text pane covers");
     expect_media_corners(win, f, 31);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
     free(media); free(text); free(other);
 }
 
@@ -162,7 +162,7 @@ static void t11_14_names_that_do_not_pair(Window* win)
     Frame* f = load_unit(win, "lonely.png", "other.txt");
     expect(!split_active(render_split(window_render(win))), "lonely.png and other.txt were paired");
     expect(split_side_b_path(render_split(window_render(win))) == NULL, "a non-pair still has a description side");
-    test_close_scene(win, f);
+    test_frame_free(f);
     /* Same name, one entry in between. */
     char* media = fixture_path("pair.png");
     char* text  = fixture_path("pair.txt");
@@ -178,7 +178,7 @@ static void t11_14_names_that_do_not_pair(Window* win)
     expect(!split_active(render_split(window_render(win))), "a .txt two entries away was paired");
     TextView* pane = render_textview(window_render(win));
     expect(!pane || !test_textview_is_showing(pane), "a pane appeared for an unpaired .txt");
-    test_close_scene(win, f);
+    test_frame_free(f);
 
     /* A real pair with the layout switched off. */
     config_set(cfg, "split-layout", "none");
@@ -186,13 +186,13 @@ static void t11_14_names_that_do_not_pair(Window* win)
     expect(!split_active(render_split(window_render(win))), "a pair split with the layout none");
     pane = render_textview(window_render(win));
     expect(!pane || !test_textview_is_showing(pane), "the pane survived a layout of none");
-    test_close_scene(win, f);
+    test_frame_free(f);
     config_reset(cfg);
 
     /* The stem match is case-insensitive. */
     f = load_unit(win, "PairCaps.PNG", "paircaps.txt");
     expect(split_active(render_split(window_render(win))), "PairCaps.PNG and paircaps.txt are not a unit");
-    test_close_scene(win, f);
+    test_frame_free(f);
 
     free(media); free(text); free(extra);
 }
@@ -228,7 +228,7 @@ static void t11_15_split_waits_for_the_neighbour(Window* win)
            split_side_b_path(render_split(window_render(win))) ? split_side_b_path(render_split(window_render(win))) : "(none)");
     expect(test_textview_is_showing(render_textview(window_render(win))), "the late neighbour produced no pane");
 
-    test_close_scene(win, test_frame_capture(win, window_render(win)));
+    test_frame_free(test_frame_capture(win, window_render(win)));
     free(media);
     free(text);
 }
@@ -294,7 +294,7 @@ static void t11_16_the_five_layouts(Window* win)
             expect_media_corners(win, f, 31);
         }
 
-        test_close_scene(win, f);
+        test_frame_free(f);
     }
 }
 
@@ -336,7 +336,7 @@ static void t11_17_the_separator_is_draggable(Window* win)
     expect(pane_rect(win, &px, &py, &pw, &ph) && px == 600 && pw == 200,
            "the pane is at (%d,%d) %dx%d, not at (600,0) 200x%d", px, py, pw, ph, bottom);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T11.18 */
@@ -383,7 +383,7 @@ static void t11_18_the_pair_is_one_step(Window* win)
     expect(strcmp(media_current_path(render_media(window_render(win))), media) == 0, "the media side is \"%s\"",
            media_current_path(render_media(window_render(win))));
 
-    test_close_scene(win, test_frame_capture(win, window_render(win)));
+    test_frame_free(test_frame_capture(win, window_render(win)));
     free(first); free(media); free(text); free(last);
 }
 
@@ -421,7 +421,7 @@ static void t11_19_a_long_line_wraps(Window* win)
            test_textview_line_count(render_textview(window_render(win))));
 
     config_set(cfg, "split-separator", "0.5");
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T11.20 */
@@ -447,7 +447,7 @@ static void t11_20_scrolling_a_long_document(Window* win)
     test_textview_scroll_to_line(render_textview(window_render(win)), 0);
     expect(test_textview_first_visible_line(render_textview(window_render(win))) == 0, "the pane did not return to the top");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 
     /* A document that fits: the scroll request has nowhere to go. */
     f = load_unit(win, "pair.png", "pair.txt");
@@ -455,7 +455,7 @@ static void t11_20_scrolling_a_long_document(Window* win)
     expect(test_textview_first_visible_line(render_textview(window_render(win))) == 0,
            "a three-line document scrolled to line %d",
            test_textview_first_visible_line(render_textview(window_render(win))));
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T11.21 */
@@ -466,13 +466,13 @@ static void t11_21_the_number_margin_grows(Window* win)
     Frame* f = load_unit(win, "pair.png", "pair.txt");
     int few = test_textview_number_margin(render_textview(window_render(win)));
     expect(few > 0, "the margin for 2 lines has width %d", few);
-    test_close_scene(win, f);
+    test_frame_free(f);
 
     f = load_unit(win, "scrollpair.png", "scrollpair.txt");
     int many = test_textview_number_margin(render_textview(window_render(win)));
     expect(many > few, "the margin for 200 lines is %d px, the one for 2 lines is %d px",
            many, few);
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T11.22 */
@@ -508,7 +508,7 @@ static void t11_22_the_current_line_is_highlighted(Window* win)
     expect(test_textview_caret_column(render_textview(window_render(win))) == 14, "End left the caret in column %d",
            test_textview_caret_column(render_textview(window_render(win))));
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T11.24 */
@@ -551,7 +551,7 @@ static void t11_24_zoom_stays_in_the_media_pane(Window* win)
                      cfg->display_bg[0], cfg->display_bg[1], cfg->display_bg[2], 255,
                      "the far corner of the description pane");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T11.25 */
@@ -582,7 +582,7 @@ static void t11_25_a_media_click_clears_the_pane_focus(Window* win)
     expect(test_input_command_exec_count(win, CMD_NEXT) == before + 1,
            "the arrow key did not reach the application after the press");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T11.26 */
@@ -636,7 +636,7 @@ static void t11_26_the_separator_shows_the_resize_cursor(Window* win)
         expect(GetCursor() == want, "WM_SETCURSOR did not set the cursor for the pointer");
     }
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T11.27 */
@@ -685,7 +685,7 @@ static void t11_27_none_layout_keeps_the_files_apart(Window* win)
     expect(px == 0 && py == 0 && pw == w && ph == bottom,
            "the pane is (%d,%d) %dx%d, not the whole media area", px, py, pw, ph);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
     free(media);
     free(text);
 }
@@ -730,7 +730,7 @@ static void t11_28_the_description_is_read_first(Window* win)
     Frame* f = test_frame_capture(win, window_render(win));
     expect(split_active(render_split(window_render(win))), "the pair did not split");
     expect(test_textview_is_showing(render_textview(window_render(win))), "the description produced no pane");
-    test_close_scene(win, f);
+    test_frame_free(f);
 
     free(media);
     free(text);
@@ -754,25 +754,25 @@ static void t11_29_the_pattern_decides_the_description(Window* win)
     expect(doc.data && doc.len == 15 && memcmp(doc.data, "# heading\nbody\n", 15) == 0,
            "the pane holds \"%s\"", doc.data ? doc.data : "(empty)");
     free(doc.data);
-    test_close_scene(win, f);
+    test_frame_free(f);
 
     /* A pattern naming only .txt leaves the .md as an ordinary neighbour. */
     config_set(cfg, "split-text-pattern", "*.txt");
     f = load_unit(win, "mdpair.png", "mdpair.md");
     expect(!split_active(render_split(window_render(win))), "the .md paired although the pattern names only .txt");
-    test_close_scene(win, f);
+    test_frame_free(f);
 
     /* A list of wildcards; the spacing around each entry is ignored. */
     config_set(cfg, "split-text-pattern", " *.md ;  *.text ");
     f = load_unit(win, "mdpair.png", "mdpair.md");
     expect(split_active(render_split(window_render(win))), "the pattern *.md did not match mdpair.md");
-    test_close_scene(win, f);
+    test_frame_free(f);
 
     /* ? is exactly one character: mdpair.md is longer. */
     config_set(cfg, "split-text-pattern", "?.md");
     f = load_unit(win, "mdpair.png", "mdpair.md");
     expect(!split_active(render_split(window_render(win))), "the pattern ?.md matched the nine-character mdpair.md");
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T11.30 */
@@ -788,7 +788,7 @@ static void t11_30_a_markdown_file_is_text(Window* win)
            "the .md reads as \"%s\"", doc.data ? doc.data : "(empty)");
     free(doc.data);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T11.37 */
@@ -846,7 +846,7 @@ static void t11_37_a_double_click_on_the_separator_positions_it(Window* win)
            "the double click on the media did not toggle fullscreen");
     if (window_is_fullscreen(win)) window_set_fullscreen(win, false);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T11.38 */
@@ -890,7 +890,7 @@ static void t11_38_auto_positioning_follows_the_layout(Window* win)
                cases[i].layout, pane.w, pane.h, mw, mh);
         expect(tp.w > 0 && tp.h > 0, "%s collapsed the description pane", cases[i].layout);
 
-        test_close_scene(win, f);
+        test_frame_free(f);
     }
 }
 
@@ -980,7 +980,7 @@ static void t11_39_the_limits_hold_the_separator_back(Window* win)
     config_set(cfg, "split-separator-limit", "0.1");
     config_set(cfg, "split-separator-auto-limit", "0.2");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 const Test phase11_split_tests[] = {

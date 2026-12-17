@@ -107,7 +107,7 @@ static void t12_16_refused_move(Window* win)
 
     free(a);
     free(b);
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* --------------------------------------------------------------- T12.17 */
@@ -150,7 +150,7 @@ static void t12_17_single_file(Window* win)
     test_stubs_set_confirm_answer(false);
     free(a);
     free(b);
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* --------------------------------------------------------------- T12.18 */
@@ -195,7 +195,7 @@ static void t12_18_media_pair(Window* win)
     free(media);
     free(text);
     free(other);
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* --------------------------------------------------------------- T12.19 */
@@ -245,7 +245,7 @@ static void t12_19_order_empty(Window* win)
     test_stubs_set_confirm_answer(false);
     free(media);
     free(text);
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* --------------------------------------------------------------- T12.20 */
@@ -280,7 +280,7 @@ static void t12_20_skipping_entries(Window* win)
     free(a);
     free(b);
     free(c);
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* --------------------------------------------------------------- T12.21 */
@@ -336,7 +336,7 @@ static void t12_21_menu_glyph_and_key(Window* win)
         expect(!test_ui_menu_invoke(window_menu(win), at), "the greyed entry was invoked");
     }
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 const Test phase12_trash_tests[] = {

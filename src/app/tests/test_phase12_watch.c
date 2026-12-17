@@ -114,7 +114,7 @@ static void t12_1_written_file_reloads(Window* win)
 
     free(path);
     free(name);
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T12.2 */
@@ -142,7 +142,7 @@ static void t12_2_one_watch_per_window(Window* win)
 
     free(parent);
     free(path);
-    test_close_scene(win, test_open_scene(win, 400, 300));
+    test_frame_free(test_open_scene(win, 400, 300));
 }
 
 /* -------------------------------------------------------------- T12.3 */
@@ -215,7 +215,7 @@ static void t12_3_split_unit_watches_both_directories(Window* win)
     free(media_name);
     free(text_name);
     free(priv_dir);
-    test_close_scene(win, test_open_scene(win, 400, 300));
+    test_frame_free(test_open_scene(win, 400, 300));
 }
 
 /* -------------------------------------------------------------- T12.4 */
@@ -258,7 +258,7 @@ static void t12_4_monitoring_off(Window* win)
 
     free(path);
     free(name);
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T12.5 */
@@ -317,7 +317,7 @@ static void t12_5_delete_moves_to_next(Window* win)
     free(other);
     free(gone_name);
     free(other_name);
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T12.6 */
@@ -376,7 +376,7 @@ static void t12_6_reload_keeps_zoom_and_pan(Window* win)
 
     free(path);
     free(name);
-    test_close_scene(win, test_open_scene(win, 400, 300));
+    test_frame_free(test_open_scene(win, 400, 300));
 }
 
 /* -------------------------------------------------------------- T12.7 */
@@ -479,7 +479,7 @@ static void t12_8_same_directory_reuses_the_watch(Window* win)
     free(other_name);
     free(sub_name);
     free(priv_dir);
-    test_close_scene(win, test_open_scene(win, 400, 300));
+    test_frame_free(test_open_scene(win, 400, 300));
 }
 
 /* -------------------------------------------------------------- T12.9 */
@@ -527,7 +527,7 @@ static void t12_9_watch_ends_with_its_last_registration(Window* win)
     free(path);
     free(name);
     free(priv_dir);
-    test_close_scene(win, test_open_scene(win, 400, 300));
+    test_frame_free(test_open_scene(win, 400, 300));
 }
 
 const Test phase12_watch_tests[] = {

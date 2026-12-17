@@ -501,7 +501,7 @@ static void t7_32_bar_button_glyphs(Window* win)
         surface_close(&s);
     }
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* --------------------------------------------------------------- T7.82 */
@@ -564,7 +564,7 @@ static void t7_82_time_label_is_lettered(Window* win)
 
     free(text);
     surface_close(&s);
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* --------------------------------------------------------------- T7.33 */
@@ -644,7 +644,7 @@ static void t7_33_disabled_button_keeps_its_glyph(Window* win)
     surface_close(&off);
     free(path1);
     free(path2);
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* --------------------------------------------------------------- T7.34 */
@@ -822,7 +822,7 @@ static void t7_36_glyph_drawing_leaks_nothing(Window* win)
     size_t after = GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS);
 
     expect(after <= before, "drawing glyphs left %zu GDI objects behind", after - before);
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* --------------------------------------------------------------- T7.46 */
@@ -865,7 +865,7 @@ static void t7_46_greyed_menu_entries_are_dimmed(Window* win)
     expect(greyed > 0, "the greyed entry paints nothing at all");
 
     free(a);
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* --------------------------------------------------------------- T7.93 */
@@ -943,7 +943,7 @@ static void t7_93_the_active_zoom_rule_is_marked(Window* win)
                marked, (int)rules[i]);
     }
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* --------------------------------------------------------------- T7.63 */

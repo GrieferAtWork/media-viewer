@@ -488,7 +488,7 @@ static void t28_15_a_jxr_on_screen_is_a_still(Window* win)
     expect(!test_ui_bar_control_shown(window_bar(win), SLOT_PLAYPAUSE),
            "Play/Pause is shown for a JPEG XR still");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* ---------------- T28.16 a 16-bit gray picture decodes */

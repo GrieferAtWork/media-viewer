@@ -545,7 +545,7 @@ static void t24_16_a_lerc_on_screen_is_a_still(Window* win)
     expect(!test_ui_bar_control_shown(window_bar(win), SLOT_PLAYPAUSE),
            "Play/Pause is shown for a Lerc image");
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 const Test phase24_lerc_tests[] = {

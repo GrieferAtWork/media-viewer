@@ -217,7 +217,7 @@ static void t7_88_mode_commands_set_the_rule(Window* win)
            "auto-fit of a 100x50 media in a %dx%d area zooms %lld/%lld instead of 1/1",
            cw, area_h, auto_n, auto_d);
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 
     /* A media bigger than the area is fitted, not shrunk below Fit. */
     f = test_scene(win, "media1200x600.ppm", 600, 400);
@@ -242,7 +242,7 @@ static void t7_88_mode_commands_set_the_rule(Window* win)
     expect(transform_zoom_percent(view) == 150, "one step of 0.5 from 100%% is %d%%",
            transform_zoom_percent(view));
 
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* --------------------------------------------------------------- T7.89 */
@@ -325,7 +325,7 @@ static void t7_89_the_button_shows_the_rule(Window* win)
                    names[i], names[j], glyph_of[i]);
 
     surface_close(&s);
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* --------------------------------------------------------------- T7.90 */
@@ -410,7 +410,7 @@ static void t7_90_custom_level_shows_its_percent(Window* win)
            "a %d px wide button squeezes %d px of text beside its glyph", narrow_w, n_tw);
 
     surface_close(&s);
-    test_close_scene(win, f);
+    test_frame_free(f);
 }
 
 /* --------------------------------------------------------------- T7.91 */
