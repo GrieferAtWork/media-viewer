@@ -151,7 +151,10 @@ for /f "usebackq delims=" %%A in ("%SRCLIST%") do set /a SRCCOUNT+=1
 set STALECOUNT=0
 for /f "usebackq delims=" %%A in ("%STALELIST%") do set /a STALECOUNT+=1
 
-set CFLAGS=/nologo /W3 /TC /MP %MODEFLAGS% /Zi /c /D_CRT_SECURE_NO_WARNINGS /DWIN32 /DDISABLE_PERF_MEASUREMENT /I"%SRC%" /I"%SYS%" /I"%DEC%" /I"%GLUE%" /I"%COMMON%"
+rem /MTd predefines _DEBUG, which turns on the library's Report() tracing: every
+rem failed Call() inside jxrlib prints "FAILED: <code>=<expression>" plus a source
+rem line to stderr. The app reports decode errors itself, so _DEBUG is removed.
+set CFLAGS=/nologo /W3 /TC /MP %MODEFLAGS% /Zi /c /D_CRT_SECURE_NO_WARNINGS /DWIN32 /DDISABLE_PERF_MEASUREMENT /U_DEBUG /I"%SRC%" /I"%SYS%" /I"%DEC%" /I"%GLUE%" /I"%COMMON%"
 
 if %STALECOUNT% equ 0 (
     echo [skip] all %SRCCOUNT% libjxr translation units up to date
