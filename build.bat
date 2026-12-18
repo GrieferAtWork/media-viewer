@@ -14,8 +14,8 @@ rem
 rem The compilation itself is done by msbuild on .vs\media-viewer.sln
 rem (.vs\media-viewer.vcxproj): Debug / Release / Dist configurations.
 rem This script prepares the inputs (the Scintilla, SQLite, libwebp, zlib, libpng,
-rem libraw, libtiff, libjbig, liblzma, libzstd, liblerc, libopenjpeg, libjxr,
-rem libavif/libdav1d and libjxl
+rem libjpeg-turbo, libraw, libtiff, libjbig, liblzma, libzstd, liblerc, libopenjpeg,
+rem libjxr, libavif/libdav1d and libjxl
 rem static libs, the generated icons) and
 rem copies the runtime dlls afterwards.
 rem ===========================================================================
@@ -53,6 +53,7 @@ set SCILIB=%ROOT%\src\external\scintilla\lib\scintilla.lib
 set SQLLIB=%ROOT%\src\external\sqlite\lib\sqlite.lib
 set WEBPLIB=%ROOT%\src\external\libwebp\lib\libwebp.lib
 set PNGLIB=%ROOT%\src\external\libpng\lib\libpng.lib
+set JPEGLIB=%ROOT%\src\external\libjpeg-turbo\lib\libjpeg.lib
 set ZLIBLIB=%ROOT%\src\external\zlib\lib\zlib.lib
 set RAWLIB=%ROOT%\src\external\libraw\lib\libraw.lib
 set TIFFLIB=%ROOT%\src\external\libtiff\lib\libtiff.lib
@@ -83,6 +84,10 @@ if not exist "%ZLIBLIB%" call "%ROOT%\src\external\zlib\build.bat"
 rem PNG pictures are read by libpng (plus its zlib): build both static
 rem libraries if they are not there.
 if not exist "%PNGLIB%" call "%ROOT%\src\external\libpng\build.bat"
+
+rem JPEG pictures are read by libjpeg-turbo: build the static library if it is
+rem not there.
+if not exist "%JPEGLIB%" call "%ROOT%\src\external\libjpeg-turbo\build.bat"
 
 rem Camera raw headers are sniffed by LibRaw: build the static library if it is
 rem not there.
@@ -133,8 +138,9 @@ echo [build] !EXE! (mode: %MODE%)
 if "%1"=="--clean" (
     rem --clean rebuilds every external static library from scratch: each build.bat
     rem is called with --clean, which wipes its object directory and relinks the
-    rem .lib. libtiff comes after liblzma, libzstd and liblerc, whose headers its
-    rem LZMA/Zstd/LERC units compile against.
+    rem .lib. libjpeg-turbo and zlib come before libtiff, whose JPEG, Zip and
+    rem PixarLog units compile against their headers; liblzma, libzstd and liblerc
+    rem likewise precede libtiff.
     call "%ROOT%\src\external\scintilla\build.bat" --clean
     if errorlevel 1 (echo [error] scintilla build failed & exit /b 1)
     call "%ROOT%\src\external\sqlite\build.bat" --clean
@@ -155,6 +161,8 @@ if "%1"=="--clean" (
     if errorlevel 1 (echo [error] liblerc build failed & exit /b 1)
     call "%ROOT%\src\external\libjbig\build.bat" --clean
     if errorlevel 1 (echo [error] libjbig build failed & exit /b 1)
+    call "%ROOT%\src\external\libjpeg-turbo\build.bat" --clean
+    if errorlevel 1 (echo [error] libjpeg-turbo build failed & exit /b 1)
     call "%ROOT%\src\external\libopenjpeg\build.bat" --clean
     if errorlevel 1 (echo [error] libopenjpeg build failed & exit /b 1)
     call "%ROOT%\src\external\libjxl\build.bat" --clean

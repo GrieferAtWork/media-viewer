@@ -38,7 +38,7 @@ rem libtiff ships tif_config.h.in/tiffconf.h.in as templates that CMake fills
 rem in. The two files written here are the MSVC x64 equivalents: little-endian,
 rem 64-bit size_t, Win32 file IO.
 rem
-rem Linking libtiff.lib needs: kernel32.lib, jpeg-static.lib, zlib.lib,
+rem Linking libtiff.lib needs: kernel32.lib, libjpeg.lib, zlib.lib,
 rem libjbig.lib, liblzma.lib, libzstd.lib and liblerc.lib (all already linked
 rem for the JPEG, PNG, JBIG, LZMA, Zstd and LERC decoders), plus the CRT.
 rem ---------------------------------------------------------------------------

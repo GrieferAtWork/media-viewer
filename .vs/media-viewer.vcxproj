@@ -49,7 +49,7 @@
     <ZlibInclude>$(ProjectRoot)src\external\zlib\include</ZlibInclude>
     <PngLib>$(ProjectRoot)src\external\libpng\lib\libpng.lib</PngLib>
     <ZlibLib>$(ProjectRoot)src\external\zlib\lib\zlib.lib</ZlibLib>
-    <JpegLib>$(ProjectRoot)src\external\libjpeg-turbo\lib\jpeg-static.lib</JpegLib>
+    <JpegLib>$(ProjectRoot)src\external\libjpeg-turbo\lib\libjpeg.lib</JpegLib>
     <WebpLib>$(ProjectRoot)src\external\libwebp\lib\libwebp.lib</WebpLib>
     <ScintillaLib>$(ProjectRoot)src\external\scintilla\lib\scintilla.lib</ScintillaLib>
     <SqliteLib>$(ProjectRoot)src\external\sqlite\lib\sqlite.lib</SqliteLib>
@@ -74,7 +74,7 @@
     <TargetName>media-viewer-d</TargetName>
     <UseDebugLibraries>true</UseDebugLibraries>
     <LinkIncremental>false</LinkIncremental>
-    <!-- The pre-built libpng/zlib/libjpeg-turbo libs name the static release CRT
+    <!-- The libpng/zlib/libjpeg-turbo libs built by their build.bat name the release CRT
        and scintilla.lib the dynamic one; this binary uses the static debug CRT,
        so those defaultlibs are ignored to keep a single CRT (silences LNK4098). -->
     <LinkFlags>/DEBUG /NODEFAULTLIB:LIBCMT /NODEFAULTLIB:MSVCRT</LinkFlags>

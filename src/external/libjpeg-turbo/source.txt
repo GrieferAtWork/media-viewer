@@ -1,1 +1,1 @@
-https://github.com/libjpeg-turbo/libjpeg-turbo/releases/tag/3.2.1
+https://github.com/libjpeg-turbo/libjpeg-turbo/releases/tag/3.2.2
