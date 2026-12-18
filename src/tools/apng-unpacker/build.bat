@@ -17,6 +17,7 @@ for %%i in ("%ROOT%") do set ROOT=%%~fi
 set BIN=%ROOT%\tools\apng-unpacker
 set OBJ=%ROOT%\build\tools\apng-unpacker
 set LBDIR=%ROOT%\src\external\libpng\lib
+set ZLIBLIB=%ROOT%\src\external\zlib\lib\zlib.lib
 
 set SRC=%1
 if "%SRC%"=="" set SRC=%~dp0apng-unpacker.c
@@ -28,6 +29,10 @@ if not exist "%LBDIR%\libpng.lib" (
     echo [error] missing %LBDIR%\libpng.lib - run src\external\libpng\build.bat first
     exit /b 1
 )
+if not exist "%ZLIBLIB%" (
+    echo [error] missing %ZLIBLIB% - run src\external\zlib\build.bat first
+    exit /b 1
+)
 
 call "%ROOT%\vcvars.bat"
 if errorlevel 1 (
@@ -37,7 +42,7 @@ if errorlevel 1 (
 
 cl /nologo /W3 /TC /O2 /Zi /D_CRT_SECURE_NO_WARNINGS ^
    "%SRC%" /Fo"%OBJ%\apng-unpacker.obj" /Fe"%BIN%\apng-unpacker.exe" ^
-   /link /DEBUG "%LBDIR%\libpng.lib" "%LBDIR%\zlib.lib"
+   /link /DEBUG "%LBDIR%\libpng.lib" "%ZLIBLIB%"
 if errorlevel 1 (
     echo [error] compilation failed
     exit /b 1

@@ -1,0 +1,2 @@
+https://sourceforge.net/projects/libpng/
+https://sourceforge.net/projects/libpng-apng/

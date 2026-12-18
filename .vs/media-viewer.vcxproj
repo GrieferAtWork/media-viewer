@@ -46,7 +46,9 @@
 
   <PropertyGroup>
     <FFmpegInclude>$(ProjectRoot)src\external\FFmpeg\include</FFmpegInclude>
-    <PngLibs>$(ProjectRoot)src\external\libpng\lib\libpng.lib;$(ProjectRoot)src\external\libpng\lib\zlib.lib</PngLibs>
+    <ZlibInclude>$(ProjectRoot)src\external\zlib\include</ZlibInclude>
+    <PngLib>$(ProjectRoot)src\external\libpng\lib\libpng.lib</PngLib>
+    <ZlibLib>$(ProjectRoot)src\external\zlib\lib\zlib.lib</ZlibLib>
     <JpegLib>$(ProjectRoot)src\external\libjpeg-turbo\lib\jpeg-static.lib</JpegLib>
     <WebpLib>$(ProjectRoot)src\external\libwebp\lib\libwebp.lib</WebpLib>
     <ScintillaLib>$(ProjectRoot)src\external\scintilla\lib\scintilla.lib</ScintillaLib>
@@ -100,7 +102,7 @@
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
-      <AdditionalIncludeDirectories>$(FFmpegInclude);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(FFmpegInclude);$(ZlibInclude);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>_CRT_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <!-- /Zi, not /ZI: EditAndContinue makes the linker emit /EDITANDCONTINUE,
@@ -112,7 +114,7 @@
       <SubSystem>Windows</SubSystem>
       <EntryPointSymbol>mainCRTStartup</EntryPointSymbol>
       <GenerateDebugInformation>true</GenerateDebugInformation>
-      <AdditionalDependencies>$(SystemLibs);$(PngLibs);$(JpegLib);$(WebpLib);$(ScintillaLib);$(SqliteLib);$(LibrawLib);$(TiffLib);$(JbigLib);$(LzmaLib);$(ZstdLib);$(LercLib);$(OpenJpegLib);$(JxlLib);$(JxrLib);$(AvifLib);$(Dav1dLib)</AdditionalDependencies>
+      <AdditionalDependencies>$(SystemLibs);$(PngLib);$(ZlibLib);$(JpegLib);$(WebpLib);$(ScintillaLib);$(SqliteLib);$(LibrawLib);$(TiffLib);$(JbigLib);$(LzmaLib);$(ZstdLib);$(LercLib);$(OpenJpegLib);$(JxlLib);$(JxrLib);$(AvifLib);$(Dav1dLib)</AdditionalDependencies>
       <AdditionalOptions>$(LinkFlags) %(AdditionalOptions)</AdditionalOptions>
     </Link>
   </ItemDefinitionGroup>

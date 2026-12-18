@@ -10,7 +10,7 @@
 
 #include "../util.h"
 #include "../../external/libpng/include/png.h"
-#include "../../external/libpng/include/zlib.h"
+#include "../../external/zlib/include/zlib.h"
 
 /* --------------------------------------------------------------------------
    APNG fixtures: valid ones from libpng's APNG writer, malformed ones assembled

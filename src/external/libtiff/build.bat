@@ -52,7 +52,10 @@ for %%i in ("%ROOT%") do set ROOT=%%~fi
 set SRC=%ROOT%\src\external\libtiff\src\libtiff
 set INC=%ROOT%\src\external\libtiff\include
 set JINC=%ROOT%\src\external\libjpeg-turbo\include
-set ZINC=%ROOT%\src\external\libpng\include
+rem Zip/PixarLog compression runs on zlib, whose public headers sit flat in
+rem src\external\zlib\include.
+set ZLIBLIB=%ROOT%\src\external\zlib\lib\zlib.lib
+set ZINC=%ROOT%\src\external\zlib\include
 rem libwebp headers are reached as "webp/decode.h": the decoder entry points
 rem live under src\external\libwebp\src\src\webp in the libwebp source tree.
 set WINC=%ROOT%\src\external\libwebp\src\src
@@ -75,6 +78,20 @@ set DIR=%ROOT%\src\external\libtiff
 if not exist "%INC%" mkdir "%INC%"
 if not exist "%LBDIR%" mkdir "%LBDIR%"
 if not exist "%OBJ%" mkdir "%OBJ%"
+
+rem zlib is built by its own script when it is not there: the Zip and PixarLog
+rem units compile against its headers.
+if not exist "%ZLIBLIB%" (
+    call "%ROOT%\src\external\zlib\build.bat"
+    if errorlevel 1 (
+        echo [error] zlib build failed
+        exit /b 1
+    )
+)
+if not exist "%ZINC%\zlib.h" (
+    echo [error] %ZINC%\zlib.h is missing: run src\external\zlib\build.bat
+    exit /b 1
+)
 
 if "%1"=="--clean" (
     echo [clean] removing %OBJ%

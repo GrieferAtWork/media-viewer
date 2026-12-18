@@ -13,7 +13,7 @@ rem                          hand only - test.bat rejects --dist.
 rem
 rem The compilation itself is done by msbuild on .vs\media-viewer.sln
 rem (.vs\media-viewer.vcxproj): Debug / Release / Dist configurations.
-rem This script prepares the inputs (the Scintilla, SQLite, libwebp, libpng/zlib,
+rem This script prepares the inputs (the Scintilla, SQLite, libwebp, zlib, libpng,
 rem libraw, libtiff, libjbig, liblzma, libzstd, liblerc, libopenjpeg, libjxr,
 rem libavif/libdav1d and libjxl
 rem static libs, the generated icons) and
@@ -53,6 +53,7 @@ set SCILIB=%ROOT%\src\external\scintilla\lib\scintilla.lib
 set SQLLIB=%ROOT%\src\external\sqlite\lib\sqlite.lib
 set WEBPLIB=%ROOT%\src\external\libwebp\lib\libwebp.lib
 set PNGLIB=%ROOT%\src\external\libpng\lib\libpng.lib
+set ZLIBLIB=%ROOT%\src\external\zlib\lib\zlib.lib
 set RAWLIB=%ROOT%\src\external\libraw\lib\libraw.lib
 set TIFFLIB=%ROOT%\src\external\libtiff\lib\libtiff.lib
 set JBIGLIB=%ROOT%\src\external\libjbig\lib\libjbig.lib
@@ -74,6 +75,10 @@ if not exist "%SQLLIB%" call "%ROOT%\src\external\sqlite\build.bat"
 
 rem WebP pictures are read by libwebp: build the static library if it is not there.
 if not exist "%WEBPLIB%" call "%ROOT%\src\external\libwebp\build.bat"
+
+rem The zlib codec is linked by libpng, libtiff and libheif: build the static
+rem library if it is not there.
+if not exist "%ZLIBLIB%" call "%ROOT%\src\external\zlib\build.bat"
 
 rem PNG pictures are read by libpng (plus its zlib): build both static
 rem libraries if they are not there.
@@ -136,6 +141,8 @@ if "%1"=="--clean" (
     if errorlevel 1 (echo [error] sqlite build failed & exit /b 1)
     call "%ROOT%\src\external\libwebp\build.bat" --clean
     if errorlevel 1 (echo [error] libwebp build failed & exit /b 1)
+    call "%ROOT%\src\external\zlib\build.bat" --clean
+    if errorlevel 1 (echo [error] zlib build failed & exit /b 1)
     call "%ROOT%\src\external\libpng\build.bat" --clean
     if errorlevel 1 (echo [error] libpng build failed & exit /b 1)
     call "%ROOT%\src\external\libraw\build.bat" --clean
