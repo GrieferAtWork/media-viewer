@@ -418,8 +418,10 @@ static HeaderProbe mediatype_probe_header(MediaProbe* p, FILE* stream)
 
         /* SGI: the magic is big-endian 01 DA; DA 01 is not one. The header is
            512 bytes, so all of it is read before the format is trusted. */
-        if (head_has_n(head, head_len, 0, (const unsigned char*)"\x01\xDA", 2))
+        if (head_has_n(head, head_len, 0, (const unsigned char*)"\x01\xDA", 2)) {
+            head_preload(p, stream, 512);
             return probe_result(FMT_SGI, "SGI magic 01 DA");
+        }
 
         if (head_has(head, head_len, 0, "8BPS"))
             return probe_result(FMT_PSD, "magic '8BPS'");
