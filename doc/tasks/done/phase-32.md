@@ -91,7 +91,63 @@ anything a token refers to, runs past the scanline's `length` or past the end of
 
 ### Tests
 
-- `T<N>.1 <name>` — <observable assertion>. <!-- TODO: Implementer must fill -->
-- ...
+- `T32.1` — `.sgi`, `.rgb`, `.rgba`, `.bw`, `.int` and `.inta` route to the sgi reader:
+  handler kind image, open/close/first present, no `next`, `seek`, `load`, `text` or
+  `raster`; `.sgix` is unknown; the format is named "sgi".
+- `T32.2` — the magic identifies the picture: `sgi_gray.sgi`, `sgi_rgb.sgi`,
+  `sgi_rgba.sgi`, `sgi_rle_rgb.sgi`, `sgi_odd.bin` and `sgi_as_txt.txt` are read as sgi
+  from the header, the matched rule names `01 DA`, and none of them is reported
+  truncated; `png_as_sgi.sgi` stays a PNG.
+- `T32.3` — open reports the geometry: header width/height, `frames = 1`, `loops = 1`,
+  `can_seek` true.
+- `T32.4` — the magic is big-endian only: `sgi_le.sgi` (`DA 01`) is identified only by
+  its extension, its header matches nothing, and opening it fails with "01 DA".
+- `T32.5` — the planes follow one another and the bottom row comes first: every pixel of
+  `sgi_rgb.sgi`, `sgi_rgba.sgi`, `sgi_rgb16.sgi` and `sgi_rgba16.sgi` is the colour the
+  fixture stores, red plane first.
+- `T32.6` — one plane is gray: `sgi_gray.sgi` has red = green = blue at every pixel and
+  reports no alpha.
+- `T32.7` — the fourth plane carries the alpha: `sgi_rgba.sgi` and `sgi_rgba16.sgi`
+  report alpha and show the seeded alpha values; `sgi_rgb.sgi` has alpha 255 at every
+  pixel and reports none.
+- `T32.8` — a 2-byte sample is divided by 257: `sgi_scale16.sgi` stores 65535, 32767 and
+  257 in its bottom scanline and 256, 128 and 0 in its top one, and reads back as 255,
+  127, 1, 0, 0, 0.
+- `T32.9` — dimensions 1 and 2 hold a single plane: `sgi_dim1.sgi` is 5x1 whatever its
+  ysize says, `sgi_dim2.sgi` is 8x4.
+- `T32.10` — a run-length picture matches its plain one: `sgi_rle_gray/rgb/rgba/rgb16/
+  rgba16.sgi` decode to the same pixels as `sgi_gray/rgb/rgba/rgb16/rgba16.sgi`.
+- `T32.11` — a run counts samples and a terminator ends the row: `sgi_rle_maxrun.sgi`
+  (127x1, one token for the whole row), `sgi_rle_term8.sgi` and `sgi_rle_term16.sgi`
+  (terminator `80` / `00 80`) decode correctly, and `sgi_rle_extra.sgi` ignores the
+  bytes after a row that is already full.
+- `T32.12` — the blocks are read at their own offsets: `sgi_rle_unsort.sgi` writes its
+  blocks in reverse table order, with 1-byte gaps, odd offsets and one entry repeating
+  entry 0's offset and length, and still decodes to its plain picture.
+- `T32.13` — a header that refuses itself says why: storage 2, sample size 4, dimension
+  4, pixel kind 1/2/3, zsize 2, zsize 5, zsize 3 with dimension 2, width 0 and height 0
+  all fail with the matching message and leave no context.
+- `T32.14` — a header shorter than 512 bytes is reported: the probe of
+  `sgi_truncated.sgi` says the header is truncated, and opening it fails with "shorter
+  than 512 bytes: 300 are readable".
+- `T32.15` — the pixel data size needs 64 bits: `sgi_huge.sgi` (65535x65535, four planes
+  of 2 bytes, 34358690312 bytes) opens, fails with "ends after 0 of its 262140
+  scanlines" and leaves no buffers behind.
+- `T32.16` — plain pixel data cut short is reported: `sgi_cut.sgi` fails with "ends
+  after 3 of its 8 scanlines".
+- `T32.17` — a bad run-length table is reported: `sgi_rle_lowoffset.sgi` (offset below
+  the data), `sgi_rle_pastend.sgi` (offset past the end), `sgi_rle_biglen.sgi` (length
+  19 over a 2-sample row) and `sgi_rle_tables.sgi` (tables cut at 4 of 8 bytes).
+- `T32.18` — a scanline that ends too early is reported: `sgi_rle_short.sgi` (terminator
+  after 4 of 6 samples), `sgi_rle_over.sgi` (a run of 5 in a row of 4) and
+  `sgi_rle_cut.sgi` (a literal run of 3 whose samples are not all present).
+- `T32.19` — cancellation stops the decode: cancelled at the start returns
+  `LOAD_CANCELLED` before the header is read, and the scanline walk stops at its fifth
+  check with no pixels and no buffers left.
+- `T32.20` — frame 0 is handed over: a non-streaming first call copies the picture, the
+  last call takes it, and closing frees it.
+- `T32.21` — `sgi_rgb.sgi` on screen is kind image, format sgi, natural size 20x12, not
+  animated, with no Play/Pause control.
+- `T32.22` — `sgi_rle_rgb.sgi` on screen shows the run-length picture's pixels.
 
 **Commit.**

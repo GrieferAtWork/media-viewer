@@ -61,6 +61,7 @@ typedef enum MediaFormat {
     FMT_AVIF,  /* AVIF: .avif, .avifs; still or animated, alpha optional */
     FMT_WBMP,  /* WBMP: .wbmp, a monochrome wireless bitmap */
     FMT_RAST,  /* Sun Raster: .ras/.sun/.sunras/.im1/.im8/.im24/.im32, one or more pictures */
+    FMT_SGI,   /* SGI: .sgi/.rgb/.rgba/.bw/.int/.inta, one picture */
     FMT_COUNT  /* number of entries + 1; used by the registry consistency check */
 } MediaFormat;
 

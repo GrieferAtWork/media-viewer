@@ -114,6 +114,7 @@ static const struct { const char* key; const char* def; } g_documented[] = {
         "*.jp2;*.j2c;*.j2k;*.jpf;*.jpm;*.jpg2;*.jpc;*.jpx;*.jpt;"
         "*.jxl;*.ff;*.jxr;*.hdp;*.wdp;*.avif;*.avifs;*.wbmp;"
         "*.ras;*.sun;*.sunras;*.im1;*.im8;*.im24;*.im32;"
+        "*.sgi;*.rgb;*.rgba;*.bw;*.int;*.inta;"
         "*.3fr;*.ari;*.arw;*.bay;*.braw;*.crw;*.cr2;*.cr3;*.cap;*.data;*.dcs;*.dcr;"
         "*.dng;*.drf;*.eip;*.erf;*.fff;*.gpr;*.iiq;*.k25;*.kdc;*.mdc;*.mef;*.mos;"
         "*.mrw;*.nef;*.nrw;*.obm;*.orf;*.pef;*.ptx;*.pxn;*.r3d;*.raf;*.raw;*.rwl;"

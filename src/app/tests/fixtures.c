@@ -21,6 +21,7 @@
 #include "fixtures_avif.h"
 #include "fixtures_wbmp.h"
 #include "fixtures_rast.h"
+#include "fixtures_sgi.h"
 #include "test_core.h"
 
 #include <stdio.h>
@@ -1092,4 +1093,8 @@ void fixtures_prepare(void)
     /* Sun Raster fixtures for the sun raster reader (fixtures_rast.c): header,
        map and pixels are written by hand. */
     fixtures_prepare_rast();
+
+    /* SGI fixtures for the sgi reader (fixtures_sgi.c): the header, the planes
+       and the run-length blocks are written by hand. */
+    fixtures_prepare_sgi();
 }

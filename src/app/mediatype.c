@@ -84,6 +84,7 @@ static int min_header_bytes(MediaFormat fmt)
         case FMT_AVIF: return 12;
         case FMT_WBMP: return 4;
         case FMT_RAST: return 32;
+        case FMT_SGI:  return 512;
         case FMT_TXT:  return 1;
         default:      return 0;
     }
@@ -415,6 +416,11 @@ static HeaderProbe mediatype_probe_header(MediaProbe* p, FILE* stream)
         if (head_has_n(head, head_len, 0, (const unsigned char*)"\x59\xA6\x6A\x95", 4))
             return probe_result(FMT_RAST, "Sun Raster magic 59 A6 6A 95");
 
+        /* SGI: the magic is big-endian 01 DA; DA 01 is not one. The header is
+           512 bytes, so all of it is read before the format is trusted. */
+        if (head_has_n(head, head_len, 0, (const unsigned char*)"\x01\xDA", 2))
+            return probe_result(FMT_SGI, "SGI magic 01 DA");
+
         if (head_has(head, head_len, 0, "8BPS"))
             return probe_result(FMT_PSD, "magic '8BPS'");
 
@@ -530,9 +536,11 @@ static HeaderProbe mediatype_probe_header(MediaProbe* p, FILE* stream)
         }
 
         /* JBIG: no magic, so the 20-byte BIH of the first BIE decides. */
+#if MEDIATYPE_HEAD_PROBE_BYTES < 20
         head_preload(p, stream, 20);
         head     = p->head;
         head_len = p->head_len;
+#endif /* MEDIATYPE_HEAD_PROBE_BYTES < 20 */
         if (looks_like_jbig(head, head_len))
             return probe_result(FMT_JBIG, "JBIG picture header (BIH) with picture geometry");
 
@@ -583,7 +591,7 @@ static const char* g_format_names[] = {
     "unknown", "bmp", "jpg", "png", "gif", "svg", "psd", "tga", "ppm", "pgm",
     "ico", "cur", "ani", "txt", "mp4", "mkv", "avi", "flv", "asf", "mpeg",
     "mpegts", "ogg", "webp", "raw", "pcx", "tiff", "jbig", "lerc", "jp2", "jxl",
-    "farbfeld", "jxr", "avif", "wbmp", "sun raster"
+    "farbfeld", "jxr", "avif", "wbmp", "sun raster", "sgi"
 };
 
 static const MediaKind g_format_kinds[] = {
@@ -592,7 +600,7 @@ static const MediaKind g_format_kinds[] = {
     KIND_IMAGE, KIND_TEXT, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO,
     KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_IMAGE, KIND_IMAGE,
     KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE,
-    KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE
+    KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE
 };
 
 /* Supported extensions. The header beats the extension. Every container here is
@@ -618,6 +626,8 @@ static const struct { const char* ext; MediaFormat fmt; } g_ext_table[] = {
     {"wbmp", FMT_WBMP},
     {"ras",  FMT_RAST}, {"sun",   FMT_RAST}, {"sunras", FMT_RAST},
     {"im1",  FMT_RAST}, {"im8",   FMT_RAST}, {"im24",   FMT_RAST}, {"im32", FMT_RAST},
+    {"sgi",  FMT_SGI}, {"rgb",   FMT_SGI},  {"rgba",   FMT_SGI},
+    {"bw",   FMT_SGI}, {"int",   FMT_SGI},  {"inta",   FMT_SGI},
     {"txt",  FMT_TXT}, {"md",   FMT_TXT},
     {"mp4",  FMT_MP4}, {"mov",  FMT_MP4}, {"m4v",  FMT_MP4}, {"3gp",  FMT_MP4},
     {"3g2",  FMT_MP4},

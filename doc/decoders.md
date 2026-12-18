@@ -1,4 +1,4 @@
-# Decoders (`src/app/image.c`, plus `src/app/decoder/`: `dec_stb.c`, `dec_png.c`, `dec_webp.c`, `dec_jpeg.c`, `dec_gif.c`, `dec_ico.c`, `dec_ani.c`, `dec_svg.c`, `dec_txt.c`, `dec_raw.c`, `dec_pcx.c`, `dec_tiff.c`, `dec_jbig.c`, `dec_lerc.c`, `dec_j2k.c`, `dec_jxl.c`, `dec_ff.c`, `dec_jxr.c`, `dec_avif.c`, `dec_wbmp.c`, `dec_rast.c`)
+# Decoders (`src/app/image.c`, plus `src/app/decoder/dec_*.c`)
 
 Every decoder ends in the same shape, so nothing downstream cares which format the
 pixels came from.
@@ -829,6 +829,59 @@ pictures one after another; each is a frame of the same item.
   `close` closes the handle, frees the frame, the picture list, the file bytes and
   the context.
 
+## `dec_sgi.c` — Silicon Graphics Image (`.sgi`, `.rgb`, `.rgba`, `.bw`, `.int`, `.inta`)
+
+A 512-byte header followed by the pixel data of one picture. Every multi-byte value -
+header fields, samples, run-length tokens - is big endian.
+
+| part | contents |
+|---|---|
+| header | magic `01 DA`, storage (`0` plain, `1` run-length), bytes per sample (`1/2`), dimension (`1/2/3`), xsize, ysize, zsize, pixmin/pixmax, 80-byte name, colormap (`0` plain), 404 unused bytes |
+| plain pixels | plane 0 red, plane 1 green, plane 2 blue, plane 3 alpha, one plane after another; inside a plane the scanlines run bottom row first, samples left to right, `width * bytes per sample` bytes each, no padding |
+| run-length | `height * planes` big-endian offsets, then `height * planes` lengths, then the blocks; entry `y + z * height` is scanline `y` of plane `z` |
+
+- `open` reads the header, checks it field by field and reports `width` = xsize,
+  `height` = ysize (1 when the dimension is 1), `planes` = zsize for dimension 3 and
+  1 for dimensions 1 and 2, `frames = 1`, `loops = 1`, `can_seek` from the handle.
+- Dimension 3 accepts 1, 3 or 4 planes; dimensions 1 and 2 must declare one.
+  `colormap` must be 0, `pixmin`/`pixmax` scale nothing.
+- A 2-byte sample is unsigned and reduced by integer division by 257 (`65535` becomes
+  `255`, `32767` becomes `127`). One plane is gray (red, green and blue get that
+  value); the fourth plane is alpha (`0` transparent, `255` opaque) and makes the
+  image report alpha when any of its values is below 255.
+- Run-length tokens are one byte for 1-byte samples and a big-endian 16-bit value for
+  2-byte samples (the high byte is ignored). `token & 0x7f` is the number of samples,
+  `token & 0x80` means the samples follow the token; a count of 0 ends the scanline.
+  Each scanline is seeked to its own offset and read into a buffer of `4 * width + 10`
+  bytes: blocks may be in any order, overlap, leave gaps and start at odd offsets.
+  The scanline is done when it holds `width` samples; the rest of its bytes are
+  ignored.
+- The plain path reads the first scanline before allocating the raster; the size of
+  the pixel data is computed in 64 bits.
+- Cancellation is checked before the header read, before the decode, before every
+  plain scanline and before every run-length block.
+- Failures: `the media stream is closed`, `the sgi file is empty`, `the sgi header is
+  shorter than 512 bytes: N are readable`, `the sgi magic is XX YY; 01 DA is expected
+  at the start`, `the sgi storage method is N; 0 (uncompressed) and 1 (run-length
+  encoded) are read`, `the sgi sample size is N bytes; 1 and 2 are read`, `the sgi
+  dimension is N; 1, 2 and 3 are read`, `the sgi pixel kind is N; only plain pixel
+  data (0) is read - 1 (dithered packed RGB), 2 (palette indices) and 3 (palette only)
+  are not`, `the sgi picture declares N planes; 1, 3 and 4 are read`, `the sgi picture
+  of dimension N declares M planes; it holds one plane`, `the sgi width/height is 0`,
+  `the sgi picture ends after N of its M scanlines`, `the sgi picture's pixel data at
+  byte 512 cannot be reached`, `the run-length scanlines of an sgi picture sit at
+  offsets that a stream which cannot be re-wound cannot reach`, `the sgi scanline
+  tables are shorter than N bytes`, `the sgi scanline N of plane M starts at offset O,
+  before the compressed data at F` / `past the end of the file` / `and runs past the
+  end of the file`, `the sgi scanline N of plane M is L bytes; a row of W samples uses
+  at most C`, `the sgi scanline ends after N of its M samples: its K bytes are used up`
+  / `its K bytes hold no token left` / `a terminator follows`, `the sgi scanline runs
+  N samples at sample M, past its K samples`, `the sgi scanline's literal run of N
+  samples at sample M runs past its K bytes`, `the sgi scanline's run of N samples at
+  sample M has no value inside its K bytes`.
+- Frame 0 is kept in the context and handed over with `loader_hand_over_frame`;
+  `close` closes the handle, frees the frame, the scanline buffer and the context.
+
 ## Embedded previews
 
 `load` takes a `ThumbnailSinkFn` (`doc/loader.md`). A decoder that finds an embedded
@@ -865,5 +918,5 @@ T8.40–T8.58 (APNG), T19.1–T19.13 (WebP), T8.60–T8.78 (icons), T9.1–T9.5 
 T17.1–T17.25 (cursors and animated cursors), T20.1–T20.9 (camera raw), T21.1–T21.17
 (PCX and DCX), T22.1–T22.21 (TIFF), T23.1–T23.13 (JBIG), T24.1-T24.16 (Lerc), T25.1–T25.16 (JPEG 2000),
 T26.1–T26.18 (JPEG XL), T27.1–T27.14 (farbfeld), T28.1–T28.19 (JPEG XR), T29.1–T29.19
-(AVIF), T30.1–T30.15 (WBMP), T31.1–T31.22 (Sun Raster). Fixture shapes:
+(AVIF), T30.1–T30.15 (WBMP), T31.1–T31.22 (Sun Raster), T32.1–T32.22 (SGI). Fixture shapes:
 `doc/media-fixtures.md`; full catalogue: `doc/selftest.md`.
