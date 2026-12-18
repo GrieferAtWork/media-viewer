@@ -45,6 +45,5 @@ extern const SgiSpec SGI_RLE_UNSORT;/* 10x4, 2 bytes: blocks out of order, with 
 void fixture_sgi_pixel(const SgiSpec* s, int x, int y, int* r, int* g, int* b, int* a);
 int  fixture_sgi_scaled(unsigned int sample);   /* a 2-byte sample as 8 bits */
 
-void fixtures_prepare_sgi(void);
 
 #endif

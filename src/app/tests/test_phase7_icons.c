@@ -434,6 +434,7 @@ static void t7_31_contrast_ink(void)
    covers the cells the glyph fills, inside the box the layout gives it. */
 static void t7_32_bar_button_glyphs(Window* win)
 {
+    require_fixture_media100x50_ppm();
     static const BarSlot slots[] = { SLOT_PREV, SLOT_NEXT, SLOT_FULLSCREEN,
                                      SLOT_ZOOMFIT, SLOT_ZOOMIN, SLOT_ZOOMOUT };
     static const char* names[] = { "Prev", "Next", "Fullscreen", "Zoom", "+", "-" };
@@ -510,6 +511,7 @@ static void t7_32_bar_button_glyphs(Window* win)
    text width the layout gave the control. */
 static void t7_82_time_label_is_lettered(Window* win)
 {
+    require_fixture_video_long_mkv();
     window_set_fullscreen(win, false);
     p7_bar_always();
     Frame* f = test_scene(win, "video_long.mkv", 1200, 600);
@@ -573,6 +575,8 @@ static void t7_82_time_label_is_lettered(Window* win)
    glyph dimmed towards that face, the way a greyed menu entry is. */
 static void t7_33_disabled_button_keeps_its_glyph(Window* win)
 {
+    require_fixture_seed16_png();
+    require_fixture_seed8_png();
     Config* cfg = window_config(win);
     window_set_fullscreen(win, false);
     p7_bar_always();
@@ -801,6 +805,7 @@ static void draw_every_glyph(Window* win, int items, Surface* band, unsigned cha
 
 static void t7_36_glyph_drawing_leaks_nothing(Window* win)
 {
+    require_fixture_media100x50_ppm();
     window_set_fullscreen(win, false);
     p7_bar_always();
     Frame* f = test_scene(win, "media100x50.ppm", 1200, 600);
@@ -831,6 +836,7 @@ static void t7_36_glyph_drawing_leaks_nothing(Window* win)
    stands away from its face less than the enabled one, and is not blank. */
 static void t7_46_greyed_menu_entries_are_dimmed(Window* win)
 {
+    require_fixture_seed8_png();
     window_set_fullscreen(win, false);
     Frame* f = test_scene(win, "seed8.png", 600, 400);
 
@@ -916,6 +922,7 @@ static int menu_entry_mark_ink(Window* win, int parent, int index)
    behind its glyph; the mark moves with the rule. */
 static void t7_93_the_active_zoom_rule_is_marked(Window* win)
 {
+    require_fixture_media100x50_ppm();
     p7_bar_always();
     Frame* f = test_scene(win, "media100x50.ppm", 600, 400);
 

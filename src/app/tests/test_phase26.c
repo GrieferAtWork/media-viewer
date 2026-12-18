@@ -184,6 +184,8 @@ static void t26_1_jxl_is_routed_to_libjxl(void)
 
 static void t26_2_headers_are_recognised(void)
 {
+    require_fixture_jxl_container_jxl();
+    require_fixture_jxl_rgb_jxl();
     MediaProbe p;
     char* path = fixture_path("jxl_rgb.jxl");
     expect(test_mediatype_probe_file(path, &p),
@@ -212,6 +214,10 @@ static void t26_2_headers_are_recognised(void)
 
 static void t26_3_open_reports_geometry(void)
 {
+    require_fixture_jxl_container_jxl();
+    require_fixture_jxl_gray_jxl();
+    require_fixture_jxl_rgb_jxl();
+    require_fixture_jxl_rgba_jxl();
     const Loader* l = jxl_handler();
     static const struct { const char* name; int w, h; } cases[] = {
         { "jxl_rgb.jxl",       40, 30 },
@@ -243,6 +249,7 @@ static void t26_3_open_reports_geometry(void)
 
 static void t26_4_rgb_codestream_decodes(void)
 {
+    require_fixture_jxl_rgb_jxl();
     Image im;
     image_init(&im, test_app());
     if (!jxl_decode_fixture("jxl_rgb.jxl", &im)) return;
@@ -257,6 +264,7 @@ static void t26_4_rgb_codestream_decodes(void)
 
 static void t26_5_single_component_is_gray(void)
 {
+    require_fixture_jxl_gray_jxl();
     Image im;
     image_init(&im, test_app());
     if (!jxl_decode_fixture("jxl_gray.jxl", &im)) return;
@@ -270,6 +278,7 @@ static void t26_5_single_component_is_gray(void)
 
 static void t26_6_fourth_component_is_alpha(void)
 {
+    require_fixture_jxl_rgba_jxl();
     Image im;
     image_init(&im, test_app());
     if (!jxl_decode_fixture("jxl_rgba.jxl", &im)) return;
@@ -283,6 +292,7 @@ static void t26_6_fourth_component_is_alpha(void)
 
 static void t26_7_container_codestream_decodes(void)
 {
+    require_fixture_jxl_container_jxl();
     Image im;
     image_init(&im, test_app());
     if (!jxl_decode_fixture("jxl_container.jxl", &im)) return;
@@ -296,6 +306,8 @@ static void t26_7_container_codestream_decodes(void)
 
 static void t26_8_cut_codestream_reports_it(void)
 {
+    require_fixture_jxl_cut_jxl();
+    require_fixture_jxl_head_only_jxl();
     const Loader* l = jxl_handler();
 
     /* No codestream at all: open itself fails. */
@@ -336,6 +348,7 @@ static void t26_8_cut_codestream_reports_it(void)
 
 static void t26_9_not_a_codestream_says_so(void)
 {
+    require_fixture_not_jxl_jxl();
     char* path = fixture_path("not_jxl.jxl");
     MediaProbe p;
     expect(test_mediatype_probe_file(path, &p),
@@ -362,6 +375,7 @@ static void t26_9_not_a_codestream_says_so(void)
 
 static void t26_10_header_beats_extension(void)
 {
+    require_fixture_jxl_as_txt_txt();
     MediaProbe p;
     char* path = fixture_path("jxl_as_txt.txt");
     expect(test_mediatype_probe_file(path, &p),
@@ -393,6 +407,7 @@ static bool cancel_after(void* cookie)
 
 static void t26_11_cancellation_stops_the_decode(void)
 {
+    require_fixture_jxl_rgb_jxl();
     const Loader* l = jxl_handler();
 
     /* Already cancelled before the first byte is read. */
@@ -438,6 +453,7 @@ static void t26_11_cancellation_stops_the_decode(void)
 
 static void t26_12_a_still_is_held_and_has_no_next(void)
 {
+    require_fixture_jxl_rgb_jxl();
     const Loader* l = jxl_handler();
     long long baseline = test_image_live_buffers();
 
@@ -484,6 +500,7 @@ static void thumb_count(void* cookie, Image* thumb)
 
 static void t26_13_no_preview_offers_no_thumbnail(void)
 {
+    require_fixture_jxl_rgb_jxl();
     const Loader* l = jxl_handler();
     long long baseline = test_image_live_buffers();
 
@@ -533,6 +550,7 @@ static void thumb_check_seed(void* cookie, Image* thumb)
 
 static void t26_15_a_preview_is_a_thumbnail(void)
 {
+    require_fixture_jxl_thumb_jxl();
     const Loader* l = jxl_handler();
     long long baseline = test_image_live_buffers();
 
@@ -569,6 +587,7 @@ static void t26_15_a_preview_is_a_thumbnail(void)
 
 static void t26_16_an_animation_walks_its_frames(void)
 {
+    require_fixture_jxl_anim_jxl();
     const Loader* l = jxl_handler();
     long long baseline = test_image_live_buffers();
 
@@ -619,6 +638,7 @@ static void t26_16_an_animation_walks_its_frames(void)
 
 static void t26_17_seek_lands_on_the_right_frame(void)
 {
+    require_fixture_jxl_anim_thumb_jxl();
     const Loader* l = jxl_handler();
     long long baseline = test_image_live_buffers();
 
@@ -666,6 +686,7 @@ static void t26_17_seek_lands_on_the_right_frame(void)
 
 static void t26_14_a_jxl_on_screen_is_a_still(Window* win)
 {
+    require_fixture_jxl_rgb_jxl();
     Frame* f = test_scene(win, "jxl_rgb.jxl", 400, 300);
     Media* item = render_media(window_render(win));
 
@@ -687,6 +708,7 @@ static void t26_14_a_jxl_on_screen_is_a_still(Window* win)
 
 static void t26_18_a_jxl_animation_on_screen_is_animated(Window* win)
 {
+    require_fixture_jxl_anim_thumb_jxl();
     Frame* f = test_scene(win, "jxl_anim_thumb.jxl", 400, 300);
     Media* item = render_media(window_render(win));
 

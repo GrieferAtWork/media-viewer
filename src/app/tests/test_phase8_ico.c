@@ -141,6 +141,10 @@ static int icon_menu_index(Window* win, Command cmd)
 
 static void t8_60_directory_geometry(void)
 {
+    require_fixture_icon1_ico();
+    require_fixture_icon256_ico();
+    require_fixture_icon3_ico();
+    require_fixture_iconpng_ico();
     static const struct { const char* name; int w, h, frames; } cases[] = {
         { "icon3.ico",   32, 32, 3 },
         { "icon1.ico",   24, 24, 1 },
@@ -173,6 +177,7 @@ static void t8_60_directory_geometry(void)
 
 static void t8_61_frames_in_order_held_forever(void)
 {
+    require_fixture_icon3_ico();
     const Loader* l = ico_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -209,6 +214,7 @@ static void t8_61_frames_in_order_held_forever(void)
 
 static void t8_62_entries_keep_their_own_size(void)
 {
+    require_fixture_icon3_ico();
     const Loader* l = ico_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -243,6 +249,7 @@ static void t8_62_entries_keep_their_own_size(void)
 
 static void t8_63_32_bit_alpha_from_the_channel(void)
 {
+    require_fixture_icon3_ico();
     const Loader* l = ico_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -265,6 +272,7 @@ static void t8_63_32_bit_alpha_from_the_channel(void)
 
 static void t8_64_masks_and_maskless_entries(void)
 {
+    require_fixture_icon3_ico();
     const Loader* l = ico_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -294,6 +302,7 @@ static void t8_64_masks_and_maskless_entries(void)
 
 static void t8_65_png_entries_decode_as_frames(void)
 {
+    require_fixture_iconpng_ico();
     const Loader* l = ico_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -323,6 +332,7 @@ static void t8_65_png_entries_decode_as_frames(void)
 
 static void t8_66_a_directory_size_of_zero_is_256(void)
 {
+    require_fixture_icon256_ico();
     const Loader* l = ico_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -348,6 +358,7 @@ static void t8_66_a_directory_size_of_zero_is_256(void)
 
 static void t8_67_seek_lands_on_any_entry(void)
 {
+    require_fixture_icon3_ico();
     const Loader* l = ico_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -398,6 +409,7 @@ static void t8_67_seek_lands_on_any_entry(void)
 
 static void t8_68_first_rewinds_to_entry_zero(void)
 {
+    require_fixture_icon3_ico();
     const Loader* l = ico_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -427,6 +439,9 @@ static void t8_68_first_rewinds_to_entry_zero(void)
 
 static void t8_70_a_directory_that_does_not_add_up(void)
 {
+    require_fixture_icon_dir_cut_ico();
+    require_fixture_icon_empty_ico();
+    require_fixture_icon_type0_ico();
     LoaderCtx* ctx;
     LoaderInfo info;
 
@@ -453,6 +468,9 @@ static void t8_70_a_directory_that_does_not_add_up(void)
 
 static void t8_71_broken_entries_are_errors(void)
 {
+    require_fixture_icon_far_ico();
+    require_fixture_icon_rle_ico();
+    require_fixture_icon_rows_ico();
     const Loader* l = ico_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -494,6 +512,7 @@ static void t8_71_broken_entries_are_errors(void)
 
 static void t8_72_cancellation_stops_the_decode(void)
 {
+    require_fixture_icon3_ico();
     const Loader* l = ico_handler();
 
     {
@@ -546,6 +565,7 @@ static void t8_72_cancellation_stops_the_decode(void)
 
 static void t8_73_streaming_keeps_two_pixel_buffers(void)
 {
+    require_fixture_icon3_ico();
     const Loader* l = ico_handler();
     long long baseline = test_image_live_buffers();
 
@@ -580,6 +600,7 @@ static void t8_73_streaming_keeps_two_pixel_buffers(void)
 
 static void t8_74_non_streaming_hands_entry_zero_over(void)
 {
+    require_fixture_icon3_ico();
     const Loader* l = ico_handler();
     long long baseline = test_image_live_buffers();
 
@@ -617,6 +638,7 @@ static void t8_74_non_streaming_hands_entry_zero_over(void)
 
 static void t8_75_a_multi_resolution_icon_never_plays(Window* win)
 {
+    require_fixture_icon3_ico();
     Frame* f = test_scene(win, "icon3.ico", 400, 300);
 
     expect(media_is_animated(render_media(window_render(win))), "a three-entry icon is not treated as multi-frame media");
@@ -675,6 +697,7 @@ static void t8_75_a_multi_resolution_icon_never_plays(Window* win)
 
 static void t8_76_seek_bar_spans_the_entries(Window* win)
 {
+    require_fixture_icon3_ico();
     Frame* f = test_scene(win, "icon3.ico", 400, 300);
     HWND bar = ui_bar_control(window_bar(win), SLOT_SEEK);
     expect(bar, "there is no seek control for a multi-entry icon");
@@ -726,6 +749,7 @@ static void t8_76_seek_bar_spans_the_entries(Window* win)
 
 static void t8_77_a_single_entry_icon_is_a_still_image(Window* win)
 {
+    require_fixture_icon1_ico();
     Frame* f = test_scene(win, "icon1.ico", 400, 300);
 
     expect(media_is_animated(render_media(window_render(win))) == false, "a single-entry icon is treated as animated");
@@ -741,6 +765,7 @@ static void t8_77_a_single_entry_icon_is_a_still_image(Window* win)
 
 static void t8_78_each_entry_zooms_at_its_own_size(Window* win)
 {
+    require_fixture_icon3_ico();
     static const int size[3] = { 16, 8, 32 };   /* icon3.ico's entries */
     Frame* f = test_scene(win, "icon3.ico", 400, 300);
     HWND bar = ui_bar_control(window_bar(win), SLOT_SEEK);

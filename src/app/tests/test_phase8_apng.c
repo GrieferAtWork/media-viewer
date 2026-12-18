@@ -164,6 +164,13 @@ static bool cancel_after(void* cookie)
 
 static void t8_40_geometry_frames_and_plays(void)
 {
+    require_fixture_apng4_png();
+    require_fixture_apng_hidden_png();
+    require_fixture_apng_loop3_png();
+    require_fixture_apng_once_png();
+    require_fixture_apng_one_png();
+    require_fixture_apng_partial_png();
+    require_fixture_png_interlaced_png();
     static const struct { const char* name; int w, h, frames, loops; } cases[] = {
         { "apng4.png",         8,  8, 4, 0 },   /* num_plays 0: loop forever */
         { "apng_once.png",     6,  6, 2, 1 },
@@ -199,6 +206,7 @@ static void t8_40_geometry_frames_and_plays(void)
 
 static void t8_41_frame_order_and_delays(void)
 {
+    require_fixture_apng4_png();
     const Loader* l = png_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -243,6 +251,12 @@ static void t8_41_frame_order_and_delays(void)
 
 static void t8_42_still_pngs_stay_single_frame(void)
 {
+    require_fixture_alpha8_png();
+    require_fixture_clear8_png();
+    require_fixture_gray8_png();
+    require_fixture_png_interlaced_png();
+    require_fixture_sample16_png();
+    require_fixture_seed64_png();
     const Loader* l = png_handler();
 
     static const struct { const char* name; int w, h; } cases[] = {
@@ -295,6 +309,7 @@ static void t8_42_still_pngs_stay_single_frame(void)
 
 static void t8_43_an_interlaced_still_is_complete(void)
 {
+    require_fixture_png_interlaced_png();
     const Loader* l = png_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -319,6 +334,7 @@ static void t8_43_an_interlaced_still_is_complete(void)
 
 static void t8_44_partial_frames_composite(void)
 {
+    require_fixture_apng_partial_png();
     const Loader* l = png_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -360,6 +376,7 @@ static void t8_44_partial_frames_composite(void)
 
 static void t8_45_dispose_1_clears_the_frame(void)
 {
+    require_fixture_apng_dispose1_png();
     const Loader* l = png_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -391,6 +408,7 @@ static void t8_45_dispose_1_clears_the_frame(void)
 
 static void t8_46_dispose_2_restores_the_canvas(void)
 {
+    require_fixture_apng_dispose2_png();
     const Loader* l = png_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -423,6 +441,7 @@ static void t8_46_dispose_2_restores_the_canvas(void)
 
 static void t8_47_blend_over_composites_alpha(void)
 {
+    require_fixture_apng_blend_png();
     const Loader* l = png_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -454,6 +473,7 @@ static void t8_47_blend_over_composites_alpha(void)
 
 static void t8_48_blend_source_paints_transparency(void)
 {
+    require_fixture_apng_hole_png();
     const Loader* l = png_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -481,6 +501,7 @@ static void t8_48_blend_source_paints_transparency(void)
 
 static void t8_49_interlaced_frames_are_complete(void)
 {
+    require_fixture_apng_interlaced_png();
     const Loader* l = png_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -508,6 +529,7 @@ static void t8_49_interlaced_frames_are_complete(void)
 
 static void t8_50_a_hidden_first_frame_is_not_delivered(void)
 {
+    require_fixture_apng_hidden_png();
     const Loader* l = png_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -554,6 +576,7 @@ static void t8_50_a_hidden_first_frame_is_not_delivered(void)
 
 static void t8_51_first_rewinds_the_animation(void)
 {
+    require_fixture_apng_partial_png();
     const Loader* l = png_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -594,6 +617,7 @@ static void t8_51_first_rewinds_the_animation(void)
 
 static void t8_52_seek_out_of_range(void)
 {
+    require_fixture_apng4_png();
     const Loader* l = png_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -624,6 +648,9 @@ static void t8_52_seek_out_of_range(void)
 
 static void t8_53_a_broken_fctl_is_an_error(void)
 {
+    require_fixture_apng_bad_dispose_png();
+    require_fixture_apng_bad_offset_png();
+    require_fixture_apng_bad_size_png();
     static const struct { const char* name; const char* reason; } cases[] = {
         { "apng_bad_size.png",    "Invalid frame width"  },
         { "apng_bad_offset.png",  "Oversized frame"      },
@@ -660,6 +687,7 @@ static void t8_53_a_broken_fctl_is_an_error(void)
 
 static void t8_54_truncated_frame_data_is_an_error(void)
 {
+    require_fixture_apng_cut_png();
     const Loader* l = png_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -693,6 +721,7 @@ static void t8_54_truncated_frame_data_is_an_error(void)
 
 static void t8_55_cancellation_stops_the_decode(void)
 {
+    require_fixture_apng_big_png();
     const Loader* l = png_handler();
 
     /* Cancelling before the header is read: open reports it as cancelled. */
@@ -753,6 +782,7 @@ static void t8_55_cancellation_stops_the_decode(void)
 
 static void t8_56_streaming_reuses_one_buffer(void)
 {
+    require_fixture_apng_partial_png();
     const Loader* l = png_handler();
     long long baseline = test_image_live_buffers();
 
@@ -798,6 +828,7 @@ static void t8_56_streaming_reuses_one_buffer(void)
 
 static void t8_57_non_streaming_hands_over_frame_zero(void)
 {
+    require_fixture_apng4_png();
     const Loader* l = png_handler();
     long long baseline = test_image_live_buffers();
 
@@ -833,6 +864,7 @@ static void t8_57_non_streaming_hands_over_frame_zero(void)
 
 static void t8_58_a_single_frame_apng_needs_no_canvas(void)
 {
+    require_fixture_apng_still_dispose_png();
     const Loader* l = png_handler();
     LoaderCtx* ctx;
     LoaderInfo info;

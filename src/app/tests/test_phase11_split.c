@@ -104,6 +104,9 @@ static void expect_media_corners(Window* win, const Frame* f, unsigned int seed)
    pane filling the right one. */
 static void t11_13_a_pair_is_one_unit(Window* win)
 {
+    require_fixture_pair_png();
+    require_fixture_pair_txt();
+    require_fixture_seed8_bmp();
     const Config* cfg = window_config(win);
     char* media = fixture_path("pair.png");
     char* text  = fixture_path("pair.txt");
@@ -157,6 +160,13 @@ static void t11_13_a_pair_is_one_unit(Window* win)
    name, or a layout of none leaves the media alone. */
 static void t11_14_names_that_do_not_pair(Window* win)
 {
+    require_fixture_lonely_png();
+    require_fixture_other_txt();
+    require_fixture_pair_png();
+    require_fixture_pair_txt();
+    require_fixture_paircaps_png();
+    require_fixture_paircaps_txt();
+    require_fixture_seed8_bmp();
     Config* cfg = window_config(win);
     /* The .txt is beside the media but has a different name. */
     Frame* f = load_unit(win, "lonely.png", "other.txt");
@@ -202,6 +212,8 @@ static void t11_14_names_that_do_not_pair(Window* win)
 /* The order fills in lazily: the pair splits only once the .txt is in it. */
 static void t11_15_split_waits_for_the_neighbour(Window* win)
 {
+    require_fixture_pair_png();
+    require_fixture_pair_txt();
     char* media = fixture_path("pair.png");
     char* text  = fixture_path("pair.txt");
 
@@ -239,6 +251,8 @@ static void t11_15_split_waits_for_the_neighbour(Window* win)
    pixels stay inside the media pane. */
 static void t11_16_the_five_layouts(Window* win)
 {
+    require_fixture_pair_png();
+    require_fixture_pair_txt();
     Config* cfg = window_config(win);
     static const char* layouts[] = { "left-right", "right-left", "top-bottom",
                                      "bottom-top", "none" };
@@ -304,6 +318,8 @@ static void t11_16_the_five_layouts(Window* win)
    panes move with it. A press that is not on the separator pans instead. */
 static void t11_17_the_separator_is_draggable(Window* win)
 {
+    require_fixture_pair_png();
+    require_fixture_pair_txt();
     const Config* cfg = window_config(win);
     window_set_size(win, 800, 600);
     Frame* f = load_unit(win, "pair.png", "pair.txt");
@@ -344,6 +360,10 @@ static void t11_17_the_separator_is_draggable(Window* win)
 /* Prev/next step over the pair as one item. */
 static void t11_18_the_pair_is_one_step(Window* win)
 {
+    require_fixture_pair_png();
+    require_fixture_pair_txt();
+    require_fixture_seed8_bmp();
+    require_fixture_seed8_png();
     char* first  = fixture_path("seed8.png");
     char* media  = fixture_path("pair.png");
     char* text   = fixture_path("pair.txt");
@@ -393,6 +413,8 @@ static void t11_18_the_pair_is_one_step(Window* win)
    lines, so the numbers stay 1..N. */
 static void t11_19_a_long_line_wraps(Window* win)
 {
+    require_fixture_wrappair_png();
+    require_fixture_wrappair_txt();
     Config* cfg = window_config(win);
     window_set_size(win, 800, 600);
     config_set(cfg, "split-separator", "0.25");
@@ -430,6 +452,10 @@ static void t11_19_a_long_line_wraps(Window* win)
    when it is not. */
 static void t11_20_scrolling_a_long_document(Window* win)
 {
+    require_fixture_pair_png();
+    require_fixture_pair_txt();
+    require_fixture_scrollpair_png();
+    require_fixture_scrollpair_txt();
     Config* cfg = window_config(win);
     window_set_size(win, 800, 600);
     config_set(cfg, "split-layout", "top-bottom");
@@ -463,6 +489,10 @@ static void t11_20_scrolling_a_long_document(Window* win)
 /* The number margin is as wide as the largest line number. */
 static void t11_21_the_number_margin_grows(Window* win)
 {
+    require_fixture_pair_png();
+    require_fixture_pair_txt();
+    require_fixture_scrollpair_png();
+    require_fixture_scrollpair_txt();
     Frame* f = load_unit(win, "pair.png", "pair.txt");
     int few = test_textview_number_margin(render_textview(window_render(win)));
     expect(few > 0, "the margin for 2 lines has width %d", few);
@@ -481,6 +511,8 @@ static void t11_21_the_number_margin_grows(Window* win)
    and the caret moves through the document. */
 static void t11_22_the_current_line_is_highlighted(Window* win)
 {
+    require_fixture_pair_png();
+    require_fixture_pair_txt();
     Frame* f = load_unit(win, "pair.png", "pair.txt");
 
     expect(test_textview_line_highlight_on(render_textview(window_render(win))), "the caret line is not highlighted");
@@ -517,6 +549,8 @@ static void t11_22_the_current_line_is_highlighted(Window* win)
    to the media pane, and the media never crosses the separator. */
 static void t11_24_zoom_stays_in_the_media_pane(Window* win)
 {
+    require_fixture_pair_png();
+    require_fixture_pair_txt();
     Config* cfg = window_config(win);
     window_set_size(win, 800, 600);
     config_set(cfg, "split-layout", "left-right");
@@ -560,6 +594,8 @@ static void t11_24_zoom_stays_in_the_media_pane(Window* win)
    loses focus and the arrows navigate again. */
 static void t11_25_a_media_click_clears_the_pane_focus(Window* win)
 {
+    require_fixture_pair_png();
+    require_fixture_pair_txt();
     Frame* f = load_unit(win, "pair.png", "pair.txt");
 
     test_textview_focus(render_textview(window_render(win)));
@@ -591,6 +627,8 @@ static void t11_25_a_media_click_clears_the_pane_focus(Window* win)
    window's arrow everywhere else. */
 static void t11_26_the_separator_shows_the_resize_cursor(Window* win)
 {
+    require_fixture_pair_png();
+    require_fixture_pair_txt();
     Config* cfg = window_config(win);
     window_set_size(win, 800, 600);
     config_set(cfg, "split-layout", "left-right");
@@ -645,6 +683,8 @@ static void t11_26_the_separator_shows_the_resize_cursor(Window* win)
    the media, and the arrows step through the files one by one. */
 static void t11_27_none_layout_keeps_the_files_apart(Window* win)
 {
+    require_fixture_pair_png();
+    require_fixture_pair_txt();
     Config* cfg = window_config(win);
     window_set_size(win, 800, 600);
     expect(config_set(cfg, "split-layout", "none"), "the layout none was rejected");
@@ -696,6 +736,8 @@ static void t11_27_none_layout_keeps_the_files_apart(Window* win)
    is still being read. */
 static void t11_28_the_description_is_read_first(Window* win)
 {
+    require_fixture_media1200x600_ppm();
+    require_fixture_media1200x600_txt();
     window_set_size(win, 800, 600);
 
     char* media = fixture_path("media1200x600.ppm");
@@ -741,6 +783,8 @@ static void t11_28_the_description_is_read_first(Window* win)
 /* split-text-pattern decides which neighbour counts as the description. */
 static void t11_29_the_pattern_decides_the_description(Window* win)
 {
+    require_fixture_mdpair_md();
+    require_fixture_mdpair_png();
     Config* cfg = window_config(win);
     window_set_size(win, 800, 600);
 
@@ -780,6 +824,7 @@ static void t11_29_the_pattern_decides_the_description(Window* win)
 /* A .md on its own is read by the text loader: the pane covers the media area. */
 static void t11_30_a_markdown_file_is_text(Window* win)
 {
+    require_fixture_mdpair_md();
     Frame* f = test_scene(win, "mdpair.md", 640, 400);
 
     expect(test_textview_is_showing(render_textview(window_render(win))), "a .md produced no text pane");
@@ -800,6 +845,8 @@ static double dabs(double v) { return v < 0 ? -v : v; }
    as it was. */
 static void t11_37_a_double_click_on_the_separator_positions_it(Window* win)
 {
+    require_fixture_tallpair_png();
+    require_fixture_tallpair_txt();
     Config* cfg = window_config(win);
     window_set_size(win, 800, 600);
     config_set(cfg, "split-layout", "left-right");
@@ -855,6 +902,10 @@ static void t11_37_a_double_click_on_the_separator_positions_it(Window* win)
    ends up with the media's aspect ratio. */
 static void t11_38_auto_positioning_follows_the_layout(Window* win)
 {
+    require_fixture_tallpair_png();
+    require_fixture_tallpair_txt();
+    require_fixture_widepair_png();
+    require_fixture_widepair_txt();
     Config* cfg = window_config(win);
     window_set_size(win, 800, 600);
 
@@ -901,6 +952,8 @@ static void t11_38_auto_positioning_follows_the_layout(Window* win)
    ever takes it past `split-separator-limit`. */
 static void t11_39_the_limits_hold_the_separator_back(Window* win)
 {
+    require_fixture_pair_png();
+    require_fixture_pair_txt();
     Config* cfg = window_config(win);
     window_set_size(win, 800, 600);
     config_set(cfg, "split-layout", "left-right");

@@ -173,6 +173,11 @@ static void t30_1_wbmp_is_routed_to_the_reader(void)
 
 static void t30_2_the_septet_header_is_recognised(void)
 {
+    require_fixture_wbmp_big_wbmp();
+    require_fixture_wbmp_ext_header_wbmp();
+    require_fixture_wbmp_odd_bin();
+    require_fixture_wbmp_odd_wbmp();
+    require_fixture_wbmp_plain_wbmp();
     static const struct { const char* name; int w, h; } cases[] = {
         { "wbmp_plain.wbmp",      24, 16 },
         { "wbmp_odd.wbmp",        13,  7 },
@@ -204,6 +209,10 @@ static void t30_2_the_septet_header_is_recognised(void)
 
 static void t30_3_open_reports_geometry(void)
 {
+    require_fixture_wbmp_big_wbmp();
+    require_fixture_wbmp_ext_header_wbmp();
+    require_fixture_wbmp_odd_wbmp();
+    require_fixture_wbmp_plain_wbmp();
     static const struct { const char* name; const WbmpSpec* spec; } cases[] = {
         { "wbmp_plain.wbmp",      &WBMP_PLAIN },
         { "wbmp_odd.wbmp",        &WBMP_ODD },
@@ -233,6 +242,7 @@ static void t30_3_open_reports_geometry(void)
 
 static void t30_4_a_picture_decodes_to_black_and_white(void)
 {
+    require_fixture_wbmp_plain_wbmp();
     Image im;
     image_init(&im, test_app());
     if (wbmp_decode_fixture("wbmp_plain.wbmp", &im)) {
@@ -246,6 +256,7 @@ static void t30_4_a_picture_decodes_to_black_and_white(void)
 
 static void t30_5_a_row_ends_in_padding_bits(void)
 {
+    require_fixture_wbmp_odd_wbmp();
     Image im;
     image_init(&im, test_app());
     if (wbmp_decode_fixture("wbmp_odd.wbmp", &im)) {
@@ -265,6 +276,8 @@ static void t30_5_a_row_ends_in_padding_bits(void)
 
 static void t30_6_multi_septet_dimensions_are_read(void)
 {
+    require_fixture_wbmp_big_wbmp();
+    require_fixture_wbmp_ext_header_wbmp();
     Image im;
     image_init(&im, test_app());
     if (wbmp_decode_fixture("wbmp_big.wbmp", &im))
@@ -282,6 +295,7 @@ static void t30_6_multi_septet_dimensions_are_read(void)
 
 static void t30_7_a_bitmap_that_never_starts_reports(void)
 {
+    require_fixture_wbmp_header_only_wbmp();
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
     expect(wbmp_open("wbmp_header_only.wbmp", true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
@@ -295,6 +309,7 @@ static void t30_7_a_bitmap_that_never_starts_reports(void)
 
 static void t30_8_a_cut_bitmap_reports(void)
 {
+    require_fixture_wbmp_cut_wbmp();
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
     expect(wbmp_open("wbmp_cut.wbmp", true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
@@ -308,6 +323,10 @@ static void t30_8_a_cut_bitmap_reports(void)
 
 static void t30_9_a_bad_header_reports(void)
 {
+    require_fixture_wbmp_bad_type_wbmp();
+    require_fixture_wbmp_six_septets_bin();
+    require_fixture_wbmp_zero_width_bin();
+    require_fixture_wbmp_zero_width_wbmp();
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
 
@@ -347,6 +366,7 @@ static void t30_9_a_bad_header_reports(void)
 
 static void t30_10_not_a_wbmp_says_so(void)
 {
+    require_fixture_not_wbmp_wbmp();
     char* path = fixture_path("not_wbmp.wbmp");
     MediaProbe p;
     expect(test_mediatype_probe_file(path, &p),
@@ -370,6 +390,8 @@ static void t30_10_not_a_wbmp_says_so(void)
 
 static void t30_11_the_wbmp_name_beats_another_header(void)
 {
+    require_fixture_icon_as_wbmp_wbmp();
+    require_fixture_wbmp_as_ico_ico();
     char* path = fixture_path("icon_as_wbmp.wbmp");
     MediaProbe p;
     expect(test_mediatype_probe_file(path, &p),
@@ -403,6 +425,7 @@ static void t30_11_the_wbmp_name_beats_another_header(void)
 
 static void t30_12_wbmp_bytes_beat_a_text_extension(void)
 {
+    require_fixture_wbmp_as_txt_txt();
     char* path = fixture_path("wbmp_as_txt.txt");
     MediaProbe p;
     expect(test_mediatype_probe_file(path, &p),
@@ -426,6 +449,8 @@ static void t30_12_wbmp_bytes_beat_a_text_extension(void)
 
 static void t30_13_cancellation_stops_the_decode(void)
 {
+    require_fixture_wbmp_big_wbmp();
+    require_fixture_wbmp_plain_wbmp();
     long long baseline = test_image_live_buffers();
 
     /* Already cancelled: open reads no header. */
@@ -464,6 +489,7 @@ static void t30_13_cancellation_stops_the_decode(void)
 
 static void t30_14_a_still_is_held_and_has_no_next(void)
 {
+    require_fixture_wbmp_plain_wbmp();
     const Loader* l = wbmp_handler();
     long long baseline = test_image_live_buffers();
 
@@ -495,6 +521,7 @@ static void t30_14_a_still_is_held_and_has_no_next(void)
 
 static void t30_15_a_wbmp_on_screen_is_a_still(Window* win)
 {
+    require_fixture_wbmp_plain_wbmp();
     Frame* f = test_scene(win, "wbmp_plain.wbmp", 400, 300);
     Media* item = render_media(window_render(win));
 

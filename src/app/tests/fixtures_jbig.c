@@ -87,39 +87,85 @@ bool fixture_write_jbig(const char* name, const JbigSpec* spec)
     return ok;
 }
 
-void fixtures_prepare_jbig(void)
+static const JbigSpec jbg_specs[] = {
+    { 24, 18, 1, 0, 0, JBG_ILEAVE | JBG_SMID, JBG_TPBON | JBG_TPDON | JBG_DPON, 30 },
+    { 13,  9, 1, 0, 0, JBG_ILEAVE | JBG_SMID, JBG_TPBON | JBG_TPDON | JBG_DPON, 31 },
+    { 16, 12, 4, 0, 0, JBG_ILEAVE | JBG_SMID, JBG_TPBON | JBG_TPDON | JBG_DPON, 32 },
+    {  8,  8, 8, 0, 0, JBG_ILEAVE | JBG_SMID, JBG_TPBON | JBG_TPDON | JBG_DPON, 33 },
+    { 32, 24, 1, 2, 0, JBG_ILEAVE | JBG_SMID, JBG_TPBON | JBG_TPDON | JBG_DPON, 34 },
+    { 20, 16, 1, 0, 2, JBG_ILEAVE | JBG_SMID, JBG_TPBON | JBG_TPDON | JBG_DPON, 35 },
+    { 12, 10, 1, 0, 0, 0, 0, 36 },
+};
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_jbg_mono_jbg)
 {
-    static const JbigSpec specs[] = {
-        { 24, 18, 1, 0, 0, JBG_ILEAVE | JBG_SMID, JBG_TPBON | JBG_TPDON | JBG_DPON, 30 },
-        { 13,  9, 1, 0, 0, JBG_ILEAVE | JBG_SMID, JBG_TPBON | JBG_TPDON | JBG_DPON, 31 },
-        { 16, 12, 4, 0, 0, JBG_ILEAVE | JBG_SMID, JBG_TPBON | JBG_TPDON | JBG_DPON, 32 },
-        {  8,  8, 8, 0, 0, JBG_ILEAVE | JBG_SMID, JBG_TPBON | JBG_TPDON | JBG_DPON, 33 },
-        { 32, 24, 1, 2, 0, JBG_ILEAVE | JBG_SMID, JBG_TPBON | JBG_TPDON | JBG_DPON, 34 },
-        { 20, 16, 1, 0, 2, JBG_ILEAVE | JBG_SMID, JBG_TPBON | JBG_TPDON | JBG_DPON, 35 },
-        { 12, 10, 1, 0, 0, 0, 0, 36 },
-    };
-    static const char* names[] = {
-        "jbg_mono.jbg", "jbg_wide.jbg", "jbg_gray.jbg", "jbg_gray8.jbg",
-        "jbg_layers.jbg", "jbg_stripes.jbg", "jbg_plain.jbg"
-    };
+    fixture_write_jbig("jbg_mono.jbg", &jbg_specs[0]);
+}
 
-    for (size_t i = 0; i < countof(specs); ++i)
-        fixture_write_jbig(names[i], &specs[i]);
+DEFINE_REQUIRE_FIXTURE(require_fixture_jbg_wide_jbg)
+{
+    fixture_write_jbig("jbg_wide.jbg", &jbg_specs[1]);
+}
 
-    /* The same bytes under a text name, and a cut-off copy of the first one. */
-    {
-        unsigned char head[2048];
-        char* path = fixture_path("jbg_mono.jbg");
-        FILE* f = fopen(path, "rb");
-        if (f) {
-            size_t n = fread(head, 1, sizeof head, f);
-            fclose(f);
-            fixture_write_raw("jbg_as_txt.txt", head, n);
-            if (n > 40) fixture_write_raw("jbg_cut.jbg", head, n - 40);
-        }
-        free(path);
+DEFINE_REQUIRE_FIXTURE(require_fixture_jbg_gray_jbg)
+{
+    fixture_write_jbig("jbg_gray.jbg", &jbg_specs[2]);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_jbg_gray8_jbg)
+{
+    fixture_write_jbig("jbg_gray8.jbg", &jbg_specs[3]);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_jbg_layers_jbg)
+{
+    fixture_write_jbig("jbg_layers.jbg", &jbg_specs[4]);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_jbg_stripes_jbg)
+{
+    fixture_write_jbig("jbg_stripes.jbg", &jbg_specs[5]);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_jbg_plain_jbg)
+{
+    fixture_write_jbig("jbg_plain.jbg", &jbg_specs[6]);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_jbg_as_txt_txt)
+{
+    /* The same bytes under a text name. */
+    require_fixture_jbg_mono_jbg();
+
+    unsigned char head[2048];
+    char* path = fixture_path("jbg_mono.jbg");
+    FILE* f = fopen(path, "rb");
+    if (f) {
+        size_t n = fread(head, 1, sizeof head, f);
+        fclose(f);
+        fixture_write_raw("jbg_as_txt.txt", head, n);
     }
+    free(path);
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_jbg_cut_jbg)
+{
+    /* A cut-off copy of the mono file. */
+    require_fixture_jbg_mono_jbg();
+
+    unsigned char head[2048];
+    char* path = fixture_path("jbg_mono.jbg");
+    FILE* f = fopen(path, "rb");
+    if (f) {
+        size_t n = fread(head, 1, sizeof head, f);
+        fclose(f);
+        if (n > 40) fixture_write_raw("jbg_cut.jbg", head, n - 40);
+    }
+    free(path);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_not_jbig_jbg)
+{
     /* Bytes no BIH rule matches, carrying a JBIG extension. */
     static const unsigned char junk[16] = {
         0x40, 0x41, 0x42, 0x43, 0x00, 0x01, 0x02, 0x03,

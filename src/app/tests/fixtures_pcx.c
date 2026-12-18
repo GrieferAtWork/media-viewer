@@ -326,55 +326,110 @@ bool fixture_write_dcx_bad_index(const char* name, const PcxPageSpec* page)
     return ok;
 }
 
-void fixtures_prepare_pcx(void)
+static const PcxPageSpec pcx_indexed =  { 40, 30, 1, 8, 3, 2, 12, false, 0 };
+static const PcxPageSpec pcx_ega     =  { 16, 12, 1, 4, 0, 0, 13, false, 0 };
+static const PcxPageSpec pcx_mono    =  { 22,  6, 1, 1, 0, 0, 14, false, 0 };
+static const PcxPageSpec pcx_rgb     =  { 24, 18, 3, 8, 0, 0, 15, false, 0 };
+static const PcxPageSpec pcx_rgba    =  { 12, 10, 4, 8, 0, 0, 16, false, 0 };
+static const PcxPageSpec pcx_rgi     =  { 10,  8, 4, 1, 0, 0, 17, false, 0 };
+static const PcxPageSpec pcx_flat    =  { 200, 4, 1, 8, 0, 0, 18, true,  0 };
+
+static const PcxPageSpec pcx_two_pages[] = {
+    { 10, 10, 1, 8, 0, 0, 111, false, 0 },
+    { 10, 10, 1, 8, 0, 0, 112, false, 0 },
+};
+
+static const PcxPageSpec pcx_dcx_pages[] = {
+    { 20, 16, 1, 8, 0, 0, 101, false, 0 },
+    { 12, 12, 1, 4, 1, 1, 102, false, 0 },
+    {  8,  8, 3, 8, 0, 0, 103, false, 0 },
+};
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_pcx_256_pcx)
 {
-    static const PcxPageSpec indexed =  { 40, 30, 1, 8, 3, 2, 12, false, 0 };
-    static const PcxPageSpec ega      =  { 16, 12, 1, 4, 0, 0, 13, false, 0 };
-    static const PcxPageSpec mono     =  { 22,  6, 1, 1, 0, 0, 14, false, 0 };
-    static const PcxPageSpec rgb      =  { 24, 18, 3, 8, 0, 0, 15, false, 0 };
-    static const PcxPageSpec rgba     =  { 12, 10, 4, 8, 0, 0, 16, false, 0 };
-    static const PcxPageSpec rgi      =  { 10,  8, 4, 1, 0, 0, 17, false, 0 };
-    static const PcxPageSpec flat     =  { 200, 4, 1, 8, 0, 0, 18, true,  0 };
+    fixture_write_pcx("pcx_256.pcx", &pcx_indexed, 1);
+}
 
-    static const PcxPageSpec two_pages[] = {
-        { 10, 10, 1, 8, 0, 0, 111, false, 0 },
-        { 10, 10, 1, 8, 0, 0, 112, false, 0 },
-    };
+DEFINE_REQUIRE_FIXTURE(require_fixture_pcx_ega_pcx)
+{
+    fixture_write_pcx("pcx_ega.pcx", &pcx_ega, 1);
+}
 
-    static const PcxPageSpec dcx_pages[] = {
-        { 20, 16, 1, 8, 0, 0, 101, false, 0 },
-        { 12, 12, 1, 4, 1, 1, 102, false, 0 },
-        {  8,  8, 3, 8, 0, 0, 103, false, 0 },
-    };
+DEFINE_REQUIRE_FIXTURE(require_fixture_pcx_mono_pcx)
+{
+    fixture_write_pcx("pcx_mono.pcx", &pcx_mono, 1);
+}
 
-    fixture_write_pcx("pcx_256.pcx",    &indexed, 1);
-    fixture_write_pcx("pcx_ega.pcx",    &ega,     1);
-    fixture_write_pcx("pcx_mono.pcx",   &mono,    1);
-    fixture_write_pcx("pcx_rgb.pcx",    &rgb,     1);
-    fixture_write_pcx("pcx_rgba.pcx",   &rgba,    1);
-    fixture_write_pcx("pcx_rgi.pcx",    &rgi,     1);
-    fixture_write_pcx("pcx_runs.pcx",   &flat,    1);
-    fixture_write_pcx("pcx_two.pcx",    two_pages, 2);
-    fixture_write_dcx("pcx_pages.dcx",  dcx_pages, 3);
-    fixture_write_pcx("pcx_as_txt.txt", &indexed, 1);
+DEFINE_REQUIRE_FIXTURE(require_fixture_pcx_rgb_pcx)
+{
+    fixture_write_pcx("pcx_rgb.pcx", &pcx_rgb, 1);
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_pcx_rgba_pcx)
+{
+    fixture_write_pcx("pcx_rgba.pcx", &pcx_rgba, 1);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_pcx_rgi_pcx)
+{
+    fixture_write_pcx("pcx_rgi.pcx", &pcx_rgi, 1);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_pcx_runs_pcx)
+{
+    fixture_write_pcx("pcx_runs.pcx", &pcx_flat, 1);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_pcx_two_pcx)
+{
+    fixture_write_pcx("pcx_two.pcx", pcx_two_pages, 2);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_pcx_pages_dcx)
+{
+    fixture_write_dcx("pcx_pages.dcx", pcx_dcx_pages, 3);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_pcx_as_txt_txt)
+{
+    fixture_write_pcx("pcx_as_txt.txt", &pcx_indexed, 1);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_pcx_planes_pcx)
+{
     /* A header the type probe cannot confirm: the extension decides, and the
        decoder reports why the page is unreadable. */
-    fixture_write_pcx_header("pcx_planes.pcx",  &rgb,  5, 1, -1);
-    fixture_write_pcx_header("pcx_no_rle.pcx",  &rgb,  3, 0, -1);
-    fixture_write_pcx_header("pcx_stride.pcx",  &rgb,  1, 1, 10);
-    fixture_write_dcx_bad_index("pcx_index.dcx", &rgb);
+    fixture_write_pcx_header("pcx_planes.pcx", &pcx_rgb, 5, 1, -1);
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_pcx_no_rle_pcx)
+{
+    fixture_write_pcx_header("pcx_no_rle.pcx", &pcx_rgb, 3, 0, -1);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_pcx_stride_pcx)
+{
+    fixture_write_pcx_header("pcx_stride.pcx", &pcx_rgb, 1, 1, 10);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_pcx_index_dcx)
+{
+    fixture_write_dcx_bad_index("pcx_index.dcx", &pcx_rgb);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_pcx_cut_pcx)
+{
     /* A PCX page cut in the middle of its scanline data. */
-    {
-        Buf whole;
-        buf_init(&whole);
-        page_blob(&rgb, &whole);
-        size_t cut = PCX_HEADER_BYTES + 7;
-        fixture_write_raw("pcx_cut.pcx", whole.data, cut);
-        buf_free(&whole);
-    }
+    Buf whole;
+    buf_init(&whole);
+    page_blob(&pcx_rgb, &whole);
+    size_t cut = PCX_HEADER_BYTES + 7;
+    fixture_write_raw("pcx_cut.pcx", whole.data, cut);
+    buf_free(&whole);
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_not_pcx_pcx)
+{
     /* Bytes no PCX rule matches, carrying a PCX extension. */
     static const unsigned char junk[16] = {
         0x40, 0x41, 0x42, 0x43, 0x00, 0x01, 0x02, 0x03,

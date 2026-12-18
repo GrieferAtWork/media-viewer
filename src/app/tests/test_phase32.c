@@ -173,6 +173,13 @@ static void t32_1_sgi_names_route_to_the_reader(void)
 
 static void t32_2_the_magic_identifies_the_picture(void)
 {
+    require_fixture_png_as_sgi_sgi();
+    require_fixture_sgi_as_txt_txt();
+    require_fixture_sgi_gray_sgi();
+    require_fixture_sgi_odd_bin();
+    require_fixture_sgi_rgb_sgi();
+    require_fixture_sgi_rgba_sgi();
+    require_fixture_sgi_rle_rgb_sgi();
     static const struct { const char* name; int w, h; } cases[] = {
         { "sgi_gray.sgi",    24, 16 },
         { "sgi_rgb.sgi",     20, 12 },
@@ -217,6 +224,13 @@ static void t32_2_the_magic_identifies_the_picture(void)
 
 static void t32_3_open_reports_the_geometry(void)
 {
+    require_fixture_sgi_dim1_sgi();
+    require_fixture_sgi_dim2_sgi();
+    require_fixture_sgi_gray_sgi();
+    require_fixture_sgi_rgb_sgi();
+    require_fixture_sgi_rgba16_sgi();
+    require_fixture_sgi_rle_gray_sgi();
+    require_fixture_sgi_rle_unsort_sgi();
     static const struct { const char* name; int w, h; } cases[] = {
         { "sgi_gray.sgi",     24, 16 },
         { "sgi_rgb.sgi",      20, 12 },
@@ -249,6 +263,7 @@ static void t32_3_open_reports_the_geometry(void)
 
 static void t32_4_a_little_endian_magic_is_none(void)
 {
+    require_fixture_sgi_le_sgi();
     char* path = fixture_path("sgi_le.sgi");
     MediaProbe p;
     expect(test_mediatype_probe_file(path, &p),
@@ -275,6 +290,10 @@ static void t32_4_a_little_endian_magic_is_none(void)
 
 static void t32_5_planes_are_separate_and_rows_bottom_first(void)
 {
+    require_fixture_sgi_rgb16_sgi();
+    require_fixture_sgi_rgb_sgi();
+    require_fixture_sgi_rgba16_sgi();
+    require_fixture_sgi_rgba_sgi();
     static const struct { const char* name; const SgiSpec* spec; } cases[] = {
         { "sgi_rgb.sgi",     &SGI_RGB },
         { "sgi_rgba.sgi",    &SGI_RGBA },
@@ -308,6 +327,7 @@ static void t32_5_planes_are_separate_and_rows_bottom_first(void)
 
 static void t32_6_one_plane_is_gray(void)
 {
+    require_fixture_sgi_gray_sgi();
     Image im;
     image_init(&im, test_app());
     if (sgi_decode("sgi_gray.sgi", &im)) {
@@ -329,6 +349,9 @@ static void t32_6_one_plane_is_gray(void)
 
 static void t32_7_the_fourth_plane_carries_alpha(void)
 {
+    require_fixture_sgi_rgb_sgi();
+    require_fixture_sgi_rgba16_sgi();
+    require_fixture_sgi_rgba_sgi();
     Image im;
     image_init(&im, test_app());
     if (sgi_decode("sgi_rgba.sgi", &im)) {
@@ -359,6 +382,7 @@ static void t32_7_the_fourth_plane_carries_alpha(void)
 
 static void t32_8_two_byte_samples_are_scaled(void)
 {
+    require_fixture_sgi_scale16_sgi();
     static const unsigned int stored[6] = { 65535u, 32767u, 257u, 256u, 128u, 0u };
 
     Image im;
@@ -392,6 +416,8 @@ static void t32_8_two_byte_samples_are_scaled(void)
 
 static void t32_9_dimensions_one_and_two_hold_one_plane(void)
 {
+    require_fixture_sgi_dim1_sgi();
+    require_fixture_sgi_dim2_sgi();
     static const struct { const char* name; const SgiSpec* spec; } cases[] = {
         { "sgi_dim1.sgi", &SGI_DIM1 },
         { "sgi_dim2.sgi", &SGI_DIM2 },
@@ -422,6 +448,16 @@ static void t32_9_dimensions_one_and_two_hold_one_plane(void)
 
 static void t32_10_run_length_pictures_match_plain_ones(void)
 {
+    require_fixture_sgi_gray_sgi();
+    require_fixture_sgi_rgb16_sgi();
+    require_fixture_sgi_rgb_sgi();
+    require_fixture_sgi_rgba16_sgi();
+    require_fixture_sgi_rgba_sgi();
+    require_fixture_sgi_rle_gray_sgi();
+    require_fixture_sgi_rle_rgb16_sgi();
+    require_fixture_sgi_rle_rgb_sgi();
+    require_fixture_sgi_rle_rgba16_sgi();
+    require_fixture_sgi_rle_rgba_sgi();
     static const struct { const char* plain; const char* rle; const SgiSpec* spec; } cases[] = {
         { "sgi_gray.sgi",     "sgi_rle_gray.sgi",    &SGI_GRAY },
         { "sgi_rgb.sgi",      "sgi_rle_rgb.sgi",     &SGI_RGB },
@@ -460,6 +496,10 @@ static void t32_10_run_length_pictures_match_plain_ones(void)
 
 static void t32_11_runs_and_terminators(void)
 {
+    require_fixture_sgi_rle_extra_sgi();
+    require_fixture_sgi_rle_maxrun_sgi();
+    require_fixture_sgi_rle_term16_sgi();
+    require_fixture_sgi_rle_term8_sgi();
     /* One token covers all 127 samples of the row. */
     Image im;
     image_init(&im, test_app());
@@ -501,6 +541,7 @@ static void t32_11_runs_and_terminators(void)
 
 static void t32_12_blocks_are_read_at_their_own_offsets(void)
 {
+    require_fixture_sgi_rle_unsort_sgi();
     Image im;
     image_init(&im, test_app());
     if (sgi_decode("sgi_rle_unsort.sgi", &im)) {
@@ -514,6 +555,17 @@ static void t32_12_blocks_are_read_at_their_own_offsets(void)
 
 static void t32_13_a_bad_header_reports(void)
 {
+    require_fixture_sgi_bad_bpc_sgi();
+    require_fixture_sgi_bad_dim_sgi();
+    require_fixture_sgi_bad_storage_sgi();
+    require_fixture_sgi_cmap1_sgi();
+    require_fixture_sgi_cmap2_sgi();
+    require_fixture_sgi_cmap3_sgi();
+    require_fixture_sgi_zero_height_sgi();
+    require_fixture_sgi_zero_width_sgi();
+    require_fixture_sgi_zsize2_sgi();
+    require_fixture_sgi_zsize5_sgi();
+    require_fixture_sgi_zsize_dim2_sgi();
     static const struct { const char* name; const char* why; } cases[] = {
         { "sgi_bad_storage.sgi",    "storage method is 2" },
         { "sgi_bad_bpc.sgi",        "sample size is 4" },
@@ -543,6 +595,7 @@ static void t32_13_a_bad_header_reports(void)
 
 static void t32_14_a_short_header_reports(void)
 {
+    require_fixture_sgi_truncated_sgi();
     char* path = fixture_path("sgi_truncated.sgi");
     MediaProbe p;
     expect(test_mediatype_probe_file(path, &p),
@@ -570,6 +623,7 @@ static void t32_14_a_short_header_reports(void)
 
 static void t32_15_the_data_size_needs_64_bits(void)
 {
+    require_fixture_sgi_huge_sgi();
     long long needed = 512LL + 65535LL * 65535LL * 4LL * 2LL;
     expect(needed == 34358690312LL, "65535x65535 with 4 planes of 2 bytes needs %lld bytes",
            needed);
@@ -606,6 +660,7 @@ static void t32_15_the_data_size_needs_64_bits(void)
 
 static void t32_16_cut_pixel_data_reports(void)
 {
+    require_fixture_sgi_cut_sgi();
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
     expect(sgi_open("sgi_cut.sgi", true, NULL, NULL, &ctx, &info) == LOAD_OK,
@@ -628,6 +683,10 @@ static void t32_16_cut_pixel_data_reports(void)
 
 static void t32_17_a_bad_run_length_table_reports(void)
 {
+    require_fixture_sgi_rle_biglen_sgi();
+    require_fixture_sgi_rle_lowoffset_sgi();
+    require_fixture_sgi_rle_pastend_sgi();
+    require_fixture_sgi_rle_tables_sgi();
     static const struct { const char* name; const char* why; } cases[] = {
         { "sgi_rle_lowoffset.sgi", "before the compressed data at 520" },
         { "sgi_rle_pastend.sgi",   "past the end of the file" },
@@ -659,6 +718,9 @@ static void t32_17_a_bad_run_length_table_reports(void)
 
 static void t32_18_a_short_scanline_reports(void)
 {
+    require_fixture_sgi_rle_cut_sgi();
+    require_fixture_sgi_rle_over_sgi();
+    require_fixture_sgi_rle_short_sgi();
     static const struct { const char* name; const char* why; } cases[] = {
         { "sgi_rle_short.sgi", "ends after 4 of its 6 samples" },
         { "sgi_rle_over.sgi",  "runs 5 samples at sample 0" },
@@ -689,6 +751,7 @@ static void t32_18_a_short_scanline_reports(void)
 
 static void t32_19_cancellation_stops_the_decode(void)
 {
+    require_fixture_sgi_gray_sgi();
     long long baseline = test_image_live_buffers();
 
     /* Already cancelled: the header is never read. */
@@ -730,6 +793,7 @@ static void t32_19_cancellation_stops_the_decode(void)
 
 static void t32_20_frame_zero_is_handed_over(void)
 {
+    require_fixture_sgi_gray_sgi();
     const Loader* l = sgi_handler();
     long long baseline = test_image_live_buffers();
 
@@ -762,6 +826,7 @@ static void t32_20_frame_zero_is_handed_over(void)
 
 static void t32_21_an_sgi_picture_on_screen_is_a_still(Window* win)
 {
+    require_fixture_sgi_rgb_sgi();
     Frame* f = test_scene(win, "sgi_rgb.sgi", 400, 300);
     Media* item = render_media(window_render(win));
 
@@ -785,6 +850,7 @@ static void t32_21_an_sgi_picture_on_screen_is_a_still(Window* win)
 
 static void t32_22_a_run_length_picture_on_screen_shows_pixels(Window* win)
 {
+    require_fixture_sgi_rle_rgb_sgi();
     Frame* f = test_scene(win, "sgi_rle_rgb.sgi", 400, 300);
     Media* item = render_media(window_render(win));
 

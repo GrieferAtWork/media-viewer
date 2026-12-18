@@ -212,6 +212,7 @@ static void t2_30_controls_fill_from_the_configured_end(Window* win)
    is taller than wide, and their notifications arrive as WM_VSCROLL. */
 static void t2_31_a_side_bar_seeks_vertically(Window* win)
 {
+    require_fixture_anim4_gif();
     Config* cfg = window_config(win);
     Frame* f = test_scene(win, "anim4.gif", 800, 800);
     bar_on(win);
@@ -276,6 +277,7 @@ static void t2_31_a_side_bar_seeks_vertically(Window* win)
    of the control is position 0, so the control holds the mirror of the model. */
 static void t2_32_an_end_aligned_bar_seeks_from_that_end(Window* win)
 {
+    require_fixture_anim4_gif();
     Config* cfg = window_config(win);
     Frame* f = test_scene(win, "anim4.gif", 800, 400);
     bar_on(win);
@@ -454,6 +456,7 @@ static int mask_rotate_diff(const unsigned char* src, int sw, int sh,
 
 static void t2_33_the_time_label_turns_with_the_bar(Window* win)
 {
+    require_fixture_anim4_gif();
     Config* cfg = window_config(win);
     Frame* f = test_scene(win, "anim4.gif", 800, 400);
     bar_on(win);

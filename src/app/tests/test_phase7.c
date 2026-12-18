@@ -67,6 +67,9 @@ int p7_shown_bar_controls(Window* win)
    has no next one. A disabled control cannot be clicked and dispatches nothing. */
 static void t7_1_prev_next_state(Window* win)
 {
+    require_fixture_seed16_png();
+    require_fixture_seed64_png();
+    require_fixture_seed8_png();
     Config* cfg = window_config(win);
     p7_bar_always();
 
@@ -301,6 +304,7 @@ static void t7_5_esc_exits_fullscreen(Window* win)
 
 static void t7_6_zoom_cycle(Window* win)
 {
+    require_fixture_media100x50_ppm();
     Config* cfg = window_config(win);
     p7_bar_always();
     Frame* f = test_scene(win, "media100x50.ppm", 600, 400);
@@ -366,6 +370,7 @@ static void t7_6_zoom_cycle(Window* win)
 
 static void t7_7_WASD_pan(Window* win)
 {
+    require_fixture_media100x50_ppm();
     Config* cfg = window_config(win);
     config_set(cfg, "control-bar-visibility", "never");   /* the bar would shrink the media area */
     Frame* f = test_scene(win, "media100x50.ppm", 200, 200);
@@ -412,6 +417,8 @@ static void t7_7_WASD_pan(Window* win)
 
 static void t7_8_bar_visibility_modes(Window* win)
 {
+    require_fixture_anim4_gif();
+    require_fixture_seed8_png();
     Config* cfg = window_config(win);
     Frame* f = test_scene(win, "seed8.png", 400, 300);
     int band = test_band_top(win);
@@ -477,6 +484,7 @@ static void t7_8_bar_visibility_modes(Window* win)
 
 static void t7_9_wheel_zoom_direction(Window* win)
 {
+    require_fixture_media100x50_ppm();
     Config* cfg = window_config(win);
     config_set(cfg, "control-bar-visibility", "never");
     config_set(cfg, "zoom-step", "0.5");
@@ -515,6 +523,7 @@ static void t7_9_wheel_zoom_direction(Window* win)
 
 static void t7_10_drag_pan(Window* win)
 {
+    require_fixture_media100x50_ppm();
     Config* cfg = window_config(win);
     config_set(cfg, "control-bar-visibility", "never");
     Frame* f = test_scene(win, "media100x50.ppm", 200, 200);
@@ -567,6 +576,7 @@ bool p7_menu_spot(Window* win, Command cmd, int* out_parent, int* out_index)
 
 static void t7_12_bindings_config_live(Window* win)
 {
+    require_fixture_seed8_png();
     Config* cfg = window_config(win);
     config_set(cfg, "control-bar-visibility", "never");
     Frame* f = test_scene(win, "seed8.png", 300, 300);
@@ -609,6 +619,8 @@ static void t7_12_bindings_config_live(Window* win)
 
 static void t7_13_zoom_not_shown_for_text(Window* win)
 {
+    require_fixture_notes_txt();
+    require_fixture_seed8_png();
     p7_bar_always();
     Frame* f = test_scene(win, "notes.txt", 400, 300);
 
@@ -635,6 +647,9 @@ static void t7_13_zoom_not_shown_for_text(Window* win)
 /* Controls the current media cannot use are not on the bar. */
 static void t7_14_media_specific_controls(Window* win)
 {
+    require_fixture_anim4_gif();
+    require_fixture_seed8_png();
+    require_fixture_video_av_mkv();
     p7_bar_always();
     Frame* f = test_scene(win, "seed8.png", 800, 300);
 
@@ -678,6 +693,11 @@ static void t7_14_media_specific_controls(Window* win)
    have no run. */
 static void t7_79_time_label_follows_playable_media(Window* win)
 {
+    require_fixture_anim4_gif();
+    require_fixture_icon3_ico();
+    require_fixture_notes_txt();
+    require_fixture_seed8_png();
+    require_fixture_video_av_mkv();
     p7_bar_always();
     Frame* f = test_scene(win, "seed8.png", 800, 300);
 
@@ -724,6 +744,7 @@ static void t7_79_time_label_follows_playable_media(Window* win)
    between the two, and the choice is the config's `time-label-mode`. */
 static void t7_80_time_label_mode(Window* win)
 {
+    require_fixture_video_long_mkv();
     Config* cfg = window_config(win);
     p7_bar_always();
     config_set(cfg, "time-label-mode", "current");
@@ -774,6 +795,7 @@ static void t7_80_time_label_mode(Window* win)
    the part before the slash. */
 static void t7_81_time_label_of_an_animation(Window* win)
 {
+    require_fixture_slow75_gif();
     Config* cfg = window_config(win);
     p7_bar_always();
     config_set(cfg, "autoplay", "false");
@@ -815,6 +837,7 @@ static void t7_81_time_label_of_an_animation(Window* win)
    frees up goes to the seek bar. */
 static void t7_83_volume_slider_is_capped(Window* win)
 {
+    require_fixture_video_av_mkv();
     Config* cfg = window_config(win);
     p7_bar_always();
     config_set(cfg, "volume-slider-max-width", "150");
@@ -858,6 +881,8 @@ static void t7_83_volume_slider_is_capped(Window* win)
    nor counted in its width, so the seek bar keeps the space. */
 static void t7_84_no_volume_control_without_audio(Window* win)
 {
+    require_fixture_video_100s_mkv();
+    require_fixture_video_av_mkv();
     Config* cfg = window_config(win);
     p7_bar_always();
     config_set(cfg, "volume-slider-max-width", "100000");
@@ -889,6 +914,7 @@ static void t7_84_no_volume_control_without_audio(Window* win)
 
 static void t7_49_zoom_button_reads_auto_fit(Window* win)
 {
+    require_fixture_media100x50_ppm();
     Config* cfg = window_config(win);
     p7_bar_always();
     config_set(cfg, "default-zoom-image", "auto-fit");

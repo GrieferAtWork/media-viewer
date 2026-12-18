@@ -136,75 +136,132 @@ bool fixture_write_ani(const char* name, const AniSpec* spec)
     return ok;
 }
 
-void fixtures_prepare_ani(void)
+static const AniFrameSpec ani_spin[3] = {
+    { { 24, 24, 32, 11, true, 0, 0, -1 }, NULL, 0, 0 },
+    { { 24, 24, 32, 12, true, 0, 0, -1 }, NULL, 0, 0 },
+    { { 24, 24, 32, 13, true, 0, 0, -1 }, NULL, 0, 0 }
+};
+static const AniFrameSpec ani_four[4] = {
+    { { 24, 24, 32, 11, true, 0, 0, -1 }, NULL, 0, 0 },
+    { { 24, 24, 32, 12, true, 0, 0, -1 }, NULL, 0, 0 },
+    { { 24, 24, 32, 13, true, 0, 0, -1 }, NULL, 0, 0 },
+    { { 24, 24, 32, 14, true, 0, 0, -1 }, NULL, 0, 0 }
+};
+static const AniFrameSpec ani_pair[2] = {
+    { { 20, 20, 32, 21, true, 0, 0, -1 }, NULL, 0, 0 },
+    { { 20, 20, 32, 22, true, 0, 0, -1 }, NULL, 0, 0 }
+};
+static const AniFrameSpec ani_sizes[2] = {
+    { { 16, 16, 32, 31, false, 0, 0, -1 }, NULL, 0, 0 },
+    { { 40, 40, 24, 32, false, 0, 0, -1 }, NULL, 0, 0 }
+};
+static const AniFrameSpec ani_one[1] = { { { 16, 16, 32, 41, true, 0, 0, -1 }, NULL, 0, 0 } };
+static const AniFrameSpec ani_cut[1] = { { { 16, 16, 32, 42, false, 0, 0, -1 }, NULL, 60, 0 } };
+static const AniFrameSpec ani_bad_fourcc[1] = { { { 16, 16, 32, 43, true, 0, 0, -1 }, "fram", 0, 0 } };
+static const AniFrameSpec ani_bad_type[1] = { { { 16, 16, 32, 44, true, 0, 0, -1 }, NULL, 0, 5 } };
+
+static const int ani_seq_spin[4]   = { 0, 1, 1, 0 };
+static const int ani_rate_four[4]  = { 6, 12, 6, 18 };
+static const int ani_bad_seq[3]    = { 0, 1, 2 };
+static const int ani_short_rate[2] = { 10, 20 };
+
+static int ani_big_seq[65536];
+static int ani_big_rate[65536];
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_ani_spin_ani)
 {
-    static const AniFrameSpec spin[3] = {
-        { { 24, 24, 32, 11, true, 0, 0, -1 }, NULL, 0, 0 },
-        { { 24, 24, 32, 12, true, 0, 0, -1 }, NULL, 0, 0 },
-        { { 24, 24, 32, 13, true, 0, 0, -1 }, NULL, 0, 0 }
-    };
-    static const AniFrameSpec four[4] = {
-        { { 24, 24, 32, 11, true, 0, 0, -1 }, NULL, 0, 0 },
-        { { 24, 24, 32, 12, true, 0, 0, -1 }, NULL, 0, 0 },
-        { { 24, 24, 32, 13, true, 0, 0, -1 }, NULL, 0, 0 },
-        { { 24, 24, 32, 14, true, 0, 0, -1 }, NULL, 0, 0 }
-    };
-    static const AniFrameSpec pair[2] = {
-        { { 20, 20, 32, 21, true, 0, 0, -1 }, NULL, 0, 0 },
-        { { 20, 20, 32, 22, true, 0, 0, -1 }, NULL, 0, 0 }
-    };
-    static const AniFrameSpec sizes[2] = {
-        { { 16, 16, 32, 31, false, 0, 0, -1 }, NULL, 0, 0 },
-        { { 40, 40, 24, 32, false, 0, 0, -1 }, NULL, 0, 0 }
-    };
-    static const AniFrameSpec one[1] = { { { 16, 16, 32, 41, true, 0, 0, -1 }, NULL, 0, 0 } };
-    static const AniFrameSpec cut[1] = { { { 16, 16, 32, 42, false, 0, 0, -1 }, NULL, 60, 0 } };
-    static const AniFrameSpec bad_fourcc[1] = { { { 16, 16, 32, 43, true, 0, 0, -1 }, "fram", 0, 0 } };
-    static const AniFrameSpec bad_type[1] = { { { 16, 16, 32, 44, true, 0, 0, -1 }, NULL, 0, 5 } };
-
-    static const int seq_spin[4]   = { 0, 1, 1, 0 };
-    static const int rate_four[4]  = { 6, 12, 6, 18 };
-    static const int bad_seq[3]    = { 0, 1, 2 };
-    static const int short_rate[2] = { 10, 20 };
-
-    static int big_seq[65536];
-    static int big_rate[65536];
-    for (int i = 0; i < 65536; ++i) { big_seq[i] = 0; big_rate[i] = 3; }
-
     /* 6 jiffies a step: 100 ms. */
-    static const AniSpec spin_spec     = { 3, 3, 6,  0, 1, NULL, 0,       NULL,     0, NULL, false, spin };
-    static const AniSpec seq_spec      = { 2, 4, 30, 0, 1, NULL, 0,       seq_spin, 4, NULL, false, pair };
-    static const AniSpec rate_spec     = { 4, 4, 1,  0, 1, rate_four, 4, NULL,     0, NULL, false, four };
-    static const AniSpec sizes_spec    = { 2, 2, 6,  0, 1, NULL, 0,       NULL,     0, NULL, false, sizes };
-    static const AniSpec big_spec      = { 1, 65536, 6, 0, 1, big_rate, 65536, big_seq, 65536, NULL, false, one };
+    static const AniSpec spin_spec = { 3, 3, 6, 0, 1, NULL, 0, NULL, 0, NULL, false, ani_spin };
+    fixture_write_ani("ani_spin.ani", &spin_spec);
+}
 
-    static const AniSpec head40        = { 1, 1, 6, 40, 1, NULL, 0, NULL, 0, NULL, false, one };
-    static const AniSpec no_frames     = { 2, 2, 6,  0, 1, NULL, 0, NULL, 0, NULL, true,  NULL };
-    static const AniSpec bad_fourcc_sp = { 1, 1, 6,  0, 1, NULL, 0, NULL, 0, NULL, false, bad_fourcc };
-    static const AniSpec bad_type_sp   = { 1, 1, 6,  0, 1, NULL, 0, NULL, 0, NULL, false, bad_type };
-    static const AniSpec bad_seq_spec  = { 2, 3, 6,  0, 1, NULL, 0, bad_seq, 3, NULL, false, pair };
-    static const AniSpec short_rate_sp = { 4, 3, 6,  0, 1, short_rate, 2, NULL, 0, NULL, false, four };
-    static const AniSpec zero_frames   = { 0, 1, 6,  0, 1, NULL, 0, NULL, 0, NULL, false, NULL };
-    static const AniSpec zero_steps    = { 1, 0, 6,  0, 1, NULL, 0, NULL, 0, NULL, false, one };
-    static const AniSpec no_flag       = { 1, 1, 6,  0, 0, NULL, 0, NULL, 0, NULL, false, one };
-    static const AniSpec cut_frame     = { 1, 1, 6,  0, 1, NULL, 0, NULL, 0, NULL, false, cut };
+DEFINE_REQUIRE_FIXTURE(require_fixture_ani_seq_ani)
+{
+    static const AniSpec seq_spec = { 2, 4, 30, 0, 1, NULL, 0, ani_seq_spin, 4, NULL, false, ani_pair };
+    fixture_write_ani("ani_seq.ani", &seq_spec);
+}
 
-    fixture_write_ani("ani_spin.ani",       &spin_spec);
-    fixture_write_ani("ani_seq.ani",        &seq_spec);
-    fixture_write_ani("ani_rate.ani",       &rate_spec);
-    fixture_write_ani("ani_sizes.ani",      &sizes_spec);
-    fixture_write_ani("ani_big.ani",        &big_spec);
-    fixture_write_ani("ani_bad_head.ani",   &head40);
-    fixture_write_ani("ani_no_frames.ani",  &no_frames);
-    fixture_write_ani("ani_no_icon.ani",    &bad_fourcc_sp);
-    fixture_write_ani("ani_bad_cur.ani",    &bad_type_sp);
-    fixture_write_ani("ani_bad_seq.ani",    &bad_seq_spec);
-    fixture_write_ani("ani_bad_rate.ani",   &short_rate_sp);
+DEFINE_REQUIRE_FIXTURE(require_fixture_ani_rate_ani)
+{
+    static const AniSpec rate_spec = { 4, 4, 1, 0, 1, ani_rate_four, 4, NULL, 0, NULL, false, ani_four };
+    fixture_write_ani("ani_rate.ani", &rate_spec);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_ani_sizes_ani)
+{
+    static const AniSpec sizes_spec = { 2, 2, 6, 0, 1, NULL, 0, NULL, 0, NULL, false, ani_sizes };
+    fixture_write_ani("ani_sizes.ani", &sizes_spec);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_ani_big_ani)
+{
+    for (int i = 0; i < 65536; ++i) { ani_big_seq[i] = 0; ani_big_rate[i] = 3; }
+    static const AniSpec big_spec = { 1, 65536, 6, 0, 1, ani_big_rate, 65536, ani_big_seq, 65536, NULL, false, ani_one };
+    fixture_write_ani("ani_big.ani", &big_spec);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_ani_bad_head_ani)
+{
+    static const AniSpec head40 = { 1, 1, 6, 40, 1, NULL, 0, NULL, 0, NULL, false, ani_one };
+    fixture_write_ani("ani_bad_head.ani", &head40);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_ani_no_frames_ani)
+{
+    static const AniSpec no_frames = { 2, 2, 6, 0, 1, NULL, 0, NULL, 0, NULL, true, NULL };
+    fixture_write_ani("ani_no_frames.ani", &no_frames);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_ani_no_icon_ani)
+{
+    static const AniSpec bad_fourcc_sp = { 1, 1, 6, 0, 1, NULL, 0, NULL, 0, NULL, false, ani_bad_fourcc };
+    fixture_write_ani("ani_no_icon.ani", &bad_fourcc_sp);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_ani_bad_cur_ani)
+{
+    static const AniSpec bad_type_sp = { 1, 1, 6, 0, 1, NULL, 0, NULL, 0, NULL, false, ani_bad_type };
+    fixture_write_ani("ani_bad_cur.ani", &bad_type_sp);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_ani_bad_seq_ani)
+{
+    static const AniSpec bad_seq_spec = { 2, 3, 6, 0, 1, NULL, 0, ani_bad_seq, 3, NULL, false, ani_pair };
+    fixture_write_ani("ani_bad_seq.ani", &bad_seq_spec);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_ani_bad_rate_ani)
+{
+    static const AniSpec short_rate_sp = { 4, 3, 6, 0, 1, ani_short_rate, 2, NULL, 0, NULL, false, ani_four };
+    fixture_write_ani("ani_bad_rate.ani", &short_rate_sp);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_ani_zero_frames_ani)
+{
+    static const AniSpec zero_frames = { 0, 1, 6, 0, 1, NULL, 0, NULL, 0, NULL, false, NULL };
     fixture_write_ani("ani_zero_frames.ani", &zero_frames);
-    fixture_write_ani("ani_zero_steps.ani",  &zero_steps);
-    fixture_write_ani("ani_no_flag.ani",    &no_flag);
-    fixture_write_ani("ani_cut_frame.ani",  &cut_frame);
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_ani_zero_steps_ani)
+{
+    static const AniSpec zero_steps = { 1, 0, 6, 0, 1, NULL, 0, NULL, 0, NULL, false, ani_one };
+    fixture_write_ani("ani_zero_steps.ani", &zero_steps);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_ani_no_flag_ani)
+{
+    static const AniSpec no_flag = { 1, 1, 6, 0, 0, NULL, 0, NULL, 0, NULL, false, ani_one };
+    fixture_write_ani("ani_no_flag.ani", &no_flag);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_ani_cut_frame_ani)
+{
+    static const AniSpec cut_frame = { 1, 1, 6, 0, 1, NULL, 0, NULL, 0, NULL, false, ani_cut };
+    fixture_write_ani("ani_cut_frame.ani", &cut_frame);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_ani_cut_head_ani)
+{
     /* A container cut inside its head. */
     static const unsigned char short_head[8] = { 'R','I','F','F', 0x40, 0, 0, 0 };
     fixture_write_raw("ani_cut_head.ani", short_head, sizeof short_head);

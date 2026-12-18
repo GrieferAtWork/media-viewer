@@ -237,6 +237,7 @@ static void t18_3_none_walks_nothing(void)
    entry at a time into an order the walk does not close. */
 static void t18_4_alpha_asc_streams(Window* win)
 {
+    require_fixture_notes_txt();
     Config* cfg = window_config(win);
     config_set(cfg, "view-order-fallback", "alpha-asc");
     config_set(cfg, "view-order-pattern", "*.png");

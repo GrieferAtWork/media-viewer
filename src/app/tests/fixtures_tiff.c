@@ -328,97 +328,169 @@ bool fixture_write_tiff_be(const char* name, const TiffPageSpec* page)
     return ok;
 }
 
-void fixtures_prepare_tiff(void)
+static const TiffPageSpec tiff_rgb      = { 24, 18, 3, 8, COMPRESSION_NONE,     false, false, 0,  0,  0, 21 };
+static const TiffPageSpec tiff_gray     = { 16, 12, 1, 8, COMPRESSION_NONE,     false, false, 0,  0,  0, 22 };
+static const TiffPageSpec tiff_mono     = { 12, 10, 1, 1, COMPRESSION_NONE,     false, false, 0,  0,  0, 23 };
+static const TiffPageSpec tiff_cmap     = { 20, 16, 1, 8, COMPRESSION_NONE,     true,  false, 0,  0,  0, 24 };
+static const TiffPageSpec tiff_rgba     = { 12, 10, 4, 8, COMPRESSION_NONE,     false, true,  0,  0,  0, 25 };
+static const TiffPageSpec tiff_packbits = { 200, 4, 3, 8, COMPRESSION_PACKBITS, false, false, 0,  0,  0, 26 };
+static const TiffPageSpec tiff_lzw      = { 32, 24, 3, 8, COMPRESSION_LZW,      false, false, 0,  0,  0, 27 };
+static const TiffPageSpec tiff_jbig     = { 12, 10, 1, 1, COMPRESSION_JBIG,     false, false, 10, 0,  0, 30 };
+static const TiffPageSpec tiff_lzma     = { 40, 32, 3, 8, COMPRESSION_LZMA,     false, false, 0,  0,  0, 31 };
+static const TiffPageSpec tiff_zstd     = { 40, 32, 3, 8, COMPRESSION_ZSTD,     false, false, 0,  0,  0, 32 };
+static const TiffPageSpec tiff_lerc     = { 40, 32, 3, 8, COMPRESSION_LERC,     false, false, 0,  0,  0, 33 };
+static const TiffPageSpec tiff_strips   = { 16, 12, 3, 8, COMPRESSION_NONE,     false, false, 2,  0,  0, 28 };
+static const TiffPageSpec tiff_tiles    = { 64, 64, 3, 8, COMPRESSION_NONE,     false, false, 0, 32, 32, 29 };
+
+static const TiffPageSpec tiff_pages[2] = {
+    { 20, 16, 3, 8, COMPRESSION_NONE, false, false, 0, 0, 0, 101 },
+    { 12,  8, 1, 8, COMPRESSION_NONE, false, false, 0, 0, 0, 102 },
+};
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_tiff_rgb_tif)
 {
-    static const TiffPageSpec rgb      = { 24, 18, 3, 8, COMPRESSION_NONE,     false, false, 0,  0,  0, 21 };
-    static const TiffPageSpec gray    = { 16, 12, 1, 8, COMPRESSION_NONE,     false, false, 0,  0,  0, 22 };
-    static const TiffPageSpec mono    = { 12, 10, 1, 1, COMPRESSION_NONE,     false, false, 0,  0,  0, 23 };
-    static const TiffPageSpec cmap    = { 20, 16, 1, 8, COMPRESSION_NONE,     true,  false, 0,  0,  0, 24 };
-    static const TiffPageSpec rgba    = { 12, 10, 4, 8, COMPRESSION_NONE,     false, true,  0,  0,  0, 25 };
-    static const TiffPageSpec packbits= { 200, 4, 3, 8, COMPRESSION_PACKBITS, false, false, 0,  0,  0, 26 };
-    static const TiffPageSpec lzw     = { 32, 24, 3, 8, COMPRESSION_LZW,      false, false, 0,  0,  0, 27 };
-    static const TiffPageSpec jbig    = { 12, 10, 1, 1, COMPRESSION_JBIG,     false, false, 10, 0,  0, 30 };
-    static const TiffPageSpec lzma    = { 40, 32, 3, 8, COMPRESSION_LZMA,     false, false, 0,  0,  0, 31 };
-    static const TiffPageSpec zstd    = { 40, 32, 3, 8, COMPRESSION_ZSTD,     false, false, 0,  0,  0, 32 };
-    static const TiffPageSpec lerc    = { 40, 32, 3, 8, COMPRESSION_LERC,     false, false, 0,  0,  0, 33 };
-    static const TiffPageSpec strips  = { 16, 12, 3, 8, COMPRESSION_NONE,     false, false, 2,  0,  0, 28 };
-    static const TiffPageSpec tiles   = { 64, 64, 3, 8, COMPRESSION_NONE,     false, false, 0, 32, 32, 29 };
+    fixture_write_tiff("tiff_rgb.tif", &tiff_rgb, 1);
+}
 
-    static const TiffPageSpec pages[2] = {
-        { 20, 16, 3, 8, COMPRESSION_NONE, false, false, 0, 0, 0, 101 },
-        { 12,  8, 1, 8, COMPRESSION_NONE, false, false, 0, 0, 0, 102 },
-    };
+DEFINE_REQUIRE_FIXTURE(require_fixture_tiff_gray_tif)
+{
+    fixture_write_tiff("tiff_gray.tif", &tiff_gray, 1);
+}
 
-    static const struct { const char* name; const TiffPageSpec* pages; int count; } list[] = {
-        { "tiff_rgb.tif",      &rgb,      1 },
-        { "tiff_gray.tif",     &gray,     1 },
-        { "tiff_mono.tif",     &mono,     1 },
-        { "tiff_cmap.tif",     &cmap,     1 },
-        { "tiff_rgba.tif",     &rgba,     1 },
-        { "tiff_packbits.tif", &packbits, 1 },
-        { "tiff_lzw.tif",      &lzw,      1 },
-        { "tiff_jbig.tif",     &jbig,     1 },
-        { "tiff_lzma.tif",     &lzma,     1 },
-        { "tiff_zstd.tif",     &zstd,     1 },
-        { "tiff_lerc.tif",     &lerc,     1 },
-        { "tiff_strips.tif",   &strips,   1 },
-        { "tiff_tiles.tif",    &tiles,    1 },
-        { "tiff_two.tif",      pages,     2 },
-        { "tiff_as_txt.txt",   &rgb,      1 },
-    };
+DEFINE_REQUIRE_FIXTURE(require_fixture_tiff_mono_tif)
+{
+    fixture_write_tiff("tiff_mono.tif", &tiff_mono, 1);
+}
 
-    for (int i = 0; i < (int)countof(list); ++i)
-        fixture_write_tiff(list[i].name, list[i].pages, list[i].count);
+DEFINE_REQUIRE_FIXTURE(require_fixture_tiff_cmap_tif)
+{
+    fixture_write_tiff("tiff_cmap.tif", &tiff_cmap, 1);
+}
 
-    fixture_write_tiff_big("tiff_big.tiff", &rgb);
-    fixture_write_tiff_be("tiff_be.tif",    &rgb);
+DEFINE_REQUIRE_FIXTURE(require_fixture_tiff_rgba_tif)
+{
+    fixture_write_tiff("tiff_rgba.tif", &tiff_rgba, 1);
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_tiff_packbits_tif)
+{
+    fixture_write_tiff("tiff_packbits.tif", &tiff_packbits, 1);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_tiff_lzw_tif)
+{
+    fixture_write_tiff("tiff_lzw.tif", &tiff_lzw, 1);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_tiff_jbig_tif)
+{
+    fixture_write_tiff("tiff_jbig.tif", &tiff_jbig, 1);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_tiff_lzma_tif)
+{
+    fixture_write_tiff("tiff_lzma.tif", &tiff_lzma, 1);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_tiff_zstd_tif)
+{
+    fixture_write_tiff("tiff_zstd.tif", &tiff_zstd, 1);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_tiff_lerc_tif)
+{
+    fixture_write_tiff("tiff_lerc.tif", &tiff_lerc, 1);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_tiff_strips_tif)
+{
+    fixture_write_tiff("tiff_strips.tif", &tiff_strips, 1);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_tiff_tiles_tif)
+{
+    fixture_write_tiff("tiff_tiles.tif", &tiff_tiles, 1);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_tiff_two_tif)
+{
+    fixture_write_tiff("tiff_two.tif", tiff_pages, 2);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_tiff_as_txt_txt)
+{
+    fixture_write_tiff("tiff_as_txt.txt", &tiff_rgb, 1);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_tiff_big_tiff)
+{
+    fixture_write_tiff_big("tiff_big.tiff", &tiff_rgb);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_tiff_be_tif)
+{
+    fixture_write_tiff_be("tiff_be.tif", &tiff_rgb);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_tiff_12bit_tif)
+{
     /* tiff_gray.tif with BitsPerSample rewritten to 12: libtiff reads the
        directory and then refuses the raster. */
+    require_fixture_tiff_gray_tif();
     fixture_write_tiff_declared_bits("tiff_gray.tif", "tiff_12bit.tif", 12);
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_tiff_dng_tif)
+{
     /* A DNG behind a TIFF extension: libtiff reads its directory but cannot
        rasterise the raw photometric interpretation, so libraw decodes it. */
-    {
-        char*  path  = fixture_path("raw_plain.dng");
-        size_t len   = 0;
-        char*  bytes = heap_read_file(path, &len);
-        free(path);
-        if (bytes && len) fixture_write_raw("tiff_dng.tif", bytes, len);
-        free(bytes);
-    }
+    require_fixture_raw_plain_dng();
 
+    char*  path  = fixture_path("raw_plain.dng");
+    size_t len   = 0;
+    char*  bytes = heap_read_file(path, &len);
+    free(path);
+    if (bytes && len) fixture_write_raw("tiff_dng.tif", bytes, len);
+    free(bytes);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_tiff_cut_tif)
+{
     /* A TIFF cut short at the end: libtiff writes pixel data before the
        directory, so the tail of the file (the last directory) is missing. */
-    {
-        char* path = fixture_path("tiff_rgb.tif");
-        FILE* f = fopen(path, "rb");
-        if (f) {
-            fseek(f, 0, SEEK_END);
-            long long len = ftell(f);
-            fseek(f, 0, SEEK_SET);
-            unsigned char* whole = (unsigned char*)malloc((size_t)len);
-            if (whole && fread(whole, 1, (size_t)len, f) == (size_t)len) {
-                long long cut = len - 300;   /* the last 300 bytes are gone */
-                if (cut > 0) fixture_write_raw("tiff_cut.tif", whole, (size_t)cut);
-            }
-            free(whole);
-            fclose(f);
+    require_fixture_tiff_rgb_tif();
+
+    char* path = fixture_path("tiff_rgb.tif");
+    FILE* f = fopen(path, "rb");
+    if (f) {
+        fseek(f, 0, SEEK_END);
+        long long len = ftell(f);
+        fseek(f, 0, SEEK_SET);
+        unsigned char* whole = (unsigned char*)malloc((size_t)len);
+        if (whole && fread(whole, 1, (size_t)len, f) == (size_t)len) {
+            long long cut = len - 300;   /* the last 300 bytes are gone */
+            if (cut > 0) fixture_write_raw("tiff_cut.tif", whole, (size_t)cut);
         }
-        free(path);
+        free(whole);
+        fclose(f);
     }
+    free(path);
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_tiff_no_dir_tif)
+{
     /* A directory count no TIFF can satisfy, behind a valid header. */
-    {
-        unsigned char head[16];
-        memset(head, 0, sizeof head);
-        head[0] = 'I'; head[1] = 'I';
-        head[2] = 42; head[3] = 0;
-        head[4] = 8; head[5] = 0; head[6] = 0; head[7] = 0;   /* IFD at byte 8 */
-        head[8] = 0xFF; head[9] = 0xFF;                       /* 65535 entries */
-        fixture_write_raw("tiff_no_dir.tif", head, sizeof head);
-    }
+    unsigned char head[16];
+    memset(head, 0, sizeof head);
+    head[0] = 'I'; head[1] = 'I';
+    head[2] = 42; head[3] = 0;
+    head[4] = 8; head[5] = 0; head[6] = 0; head[7] = 0;   /* IFD at byte 8 */
+    head[8] = 0xFF; head[9] = 0xFF;                       /* 65535 entries */
+    fixture_write_raw("tiff_no_dir.tif", head, sizeof head);
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_not_tiff_tif)
+{
     /* Bytes no TIFF header rule matches, carrying a TIFF extension. */
     static const unsigned char junk[16] = {
         0x40, 0x41, 0x42, 0x43, 0x00, 0x01, 0x02, 0x03,

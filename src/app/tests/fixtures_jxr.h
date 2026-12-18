@@ -53,6 +53,5 @@ void fixture_jxr_pixel(const JxrSpec* spec, int x, int y,
    it was encoded from. */
 int fixture_jxr_tolerance(const JxrSpec* spec);
 
-void fixtures_prepare_jxr(void);
 
 #endif

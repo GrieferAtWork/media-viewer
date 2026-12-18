@@ -33,6 +33,5 @@ bool   fixture_write_lerc(const char* name, const LercSpec* spec);
 /* Copy of the Lerc 1.0 blob shipped with liblerc; `keep` 0 copies it whole. */
 bool fixture_copy_lerc1(const char* name, size_t keep);
 
-void fixtures_prepare_lerc(void);
 
 #endif

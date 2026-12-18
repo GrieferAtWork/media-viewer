@@ -28,6 +28,5 @@ unsigned int fixture_wbmp_bit(const WbmpSpec* spec, int x, int y);
 
 bool fixture_write_wbmp(const WbmpSpec* spec);
 
-void fixtures_prepare_wbmp(void);
 
 #endif

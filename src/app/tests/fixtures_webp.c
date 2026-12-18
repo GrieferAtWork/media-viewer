@@ -176,7 +176,7 @@ bool fixture_write_webp_anim(const char* name, int canvas_w, int canvas_h,
 
     bool ok = true;
     for (int i = 0; i < count && ok; ++i) {
-        char* tmp_name = heap_format("webp-frame-%d.webp", i);
+        char* tmp_name = heap_format("webp-frame-%s-%d.webp", name, i);
         ok = tmp_name && encode_picture(tmp_name, frames[i].w, frames[i].h,
                                         frames[i].seed, WEBP_ALPHA_NONE);
 
@@ -238,38 +238,62 @@ bool fixture_write_webp_truncated(const char* name, size_t keep_bytes)
     return ok;
 }
 
-void fixtures_prepare_webp(void)
+static const WebpFrame webp_spin[] = {
+    { 0, 0, 32, 24, 100, 0, 0, 101 },
+    { 0, 0, 32, 24, 200, 0, 0, 102 },
+    { 0, 0, 32, 24,  50, 0, 0, 103 },
+    { 0, 0, 32, 24, 300, 0, 0, 104 },
+};
+static const WebpFrame webp_canvas[] = {
+    { 0,  0, 48, 32, 120, 0, 0, 201 },   /* the whole canvas */
+    { 12, 8, 24, 16, 150, 1, 1, 202 },   /* painted over, then cleared */
+    { 4,  4, 16, 16, 180, 0, 0, 203 },   /* blended onto the canvas */
+};
+static const WebpFrame webp_outside[] = {
+    { 15, 15, 10, 10, 100, 0, 0, 301 },
+};
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_webp_still_webp)
 {
-    if (!fixture_write_webp_still("webp_still.webp",  40, 30, 11, WEBP_ALPHA_NONE))
+    if (!fixture_write_webp_still("webp_still.webp", 40, 30, 11, WEBP_ALPHA_NONE))
         printf("[fixtures] webp_still.webp: %s\n", util_last_error());
-    if (!fixture_write_webp_still("webp_alpha.webp",  36, 24, 7,  WEBP_ALPHA_VARIED))
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_webp_alpha_webp)
+{
+    if (!fixture_write_webp_still("webp_alpha.webp", 36, 24, 7, WEBP_ALPHA_VARIED))
         printf("[fixtures] webp_alpha.webp: %s\n", util_last_error());
-    if (!fixture_write_webp_still("webp_clear.webp",  20, 16, 5,  WEBP_ALPHA_CLEAR))
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_webp_clear_webp)
+{
+    if (!fixture_write_webp_still("webp_clear.webp", 20, 16, 5, WEBP_ALPHA_CLEAR))
         printf("[fixtures] webp_clear.webp: %s\n", util_last_error());
+}
 
-    static const WebpFrame spin[] = {
-        { 0, 0, 32, 24, 100, 0, 0, 101 },
-        { 0, 0, 32, 24, 200, 0, 0, 102 },
-        { 0, 0, 32, 24,  50, 0, 0, 103 },
-        { 0, 0, 32, 24, 300, 0, 0, 104 },
-    };
-    if (!fixture_write_webp_anim("webp_spin.webp", 32, 24, 0, 0, spin, countof(spin)))
+DEFINE_REQUIRE_FIXTURE(require_fixture_webp_spin_webp)
+{
+    if (!fixture_write_webp_anim("webp_spin.webp", 32, 24, 0, 0, webp_spin, countof(webp_spin)))
         printf("[fixtures] webp_spin.webp: %s\n", util_last_error());
+}
 
-    static const WebpFrame canvas[] = {
-        { 0,  0, 48, 32, 120, 0, 0, 201 },   /* the whole canvas */
-        { 12, 8, 24, 16, 150, 1, 1, 202 },   /* painted over, then cleared */
-        { 4,  4, 16, 16, 180, 0, 0, 203 },   /* blended onto the canvas */
-    };
-    if (!fixture_write_webp_anim("webp_canvas.webp", 48, 32, 0x00FFFFFF, 2, canvas, countof(canvas)))
+DEFINE_REQUIRE_FIXTURE(require_fixture_webp_canvas_webp)
+{
+    if (!fixture_write_webp_anim("webp_canvas.webp", 48, 32, 0x00FFFFFF, 2,
+                                 webp_canvas, countof(webp_canvas)))
         printf("[fixtures] webp_canvas.webp: %s\n", util_last_error());
+}
 
-    static const WebpFrame outside[] = {
-        { 15, 15, 10, 10, 100, 0, 0, 301 },
-    };
-    if (!fixture_write_webp_anim("webp_outside.webp", 20, 20, 0, 1, outside, countof(outside)))
+DEFINE_REQUIRE_FIXTURE(require_fixture_webp_outside_webp)
+{
+    if (!fixture_write_webp_anim("webp_outside.webp", 20, 20, 0, 1,
+                                 webp_outside, countof(webp_outside)))
         printf("[fixtures] webp_outside.webp: %s\n", util_last_error());
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_webp_cut_webp)
+{
+    require_fixture_webp_still_webp();
     if (!fixture_write_webp_truncated("webp_cut.webp", 20))
         printf("[fixtures] webp_cut.webp: %s\n", util_last_error());
 }

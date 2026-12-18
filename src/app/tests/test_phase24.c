@@ -169,6 +169,7 @@ static void expect_lerc_ramp(const Image* im, int axis, int steps, const char* w
 
 static void t24_1_lerc_is_routed_to_liblerc(void)
 {
+    require_fixture_lerc_rgb_lerc2();
     const Loader* l = lerc_handler();
     expect(strcmp(l->name, "liblerc") == 0, "the Lerc handler is called %s", l->name);
     expect(l->kind == KIND_IMAGE, "the Lerc handler's kind is %s",
@@ -209,6 +210,14 @@ static void t24_1_lerc_is_routed_to_liblerc(void)
 
 static void t24_2_open_reports_geometry(void)
 {
+    require_fixture_lerc1_world_lerc1();
+    require_fixture_lerc_float_lerc2();
+    require_fixture_lerc_gray_lerc2();
+    require_fixture_lerc_masked_lerc2();
+    require_fixture_lerc_old_lerc2();
+    require_fixture_lerc_planar_lerc2();
+    require_fixture_lerc_rgb_lerc2();
+    require_fixture_lerc_rgba_lerc2();
     const Loader* l = lerc_handler();
     static const struct { const char* name; int w, h; } cases[] = {
         { "lerc_rgb.lerc2",    24, 18 },
@@ -242,6 +251,7 @@ static void t24_2_open_reports_geometry(void)
 
 static void t24_3_interleaved_rgb_decodes(void)
 {
+    require_fixture_lerc_rgb_lerc2();
     Image out;
     image_init(&out, test_app());
     expect(lerc_decode_fixture("lerc_rgb.lerc2", &out),
@@ -255,6 +265,7 @@ static void t24_3_interleaved_rgb_decodes(void)
 
 static void t24_4_gray_sample_decodes(void)
 {
+    require_fixture_lerc_gray_lerc2();
     Image out;
     image_init(&out, test_app());
     expect(lerc_decode_fixture("lerc_gray.lerc2", &out),
@@ -268,6 +279,7 @@ static void t24_4_gray_sample_decodes(void)
 
 static void t24_5_planar_bands_decodes(void)
 {
+    require_fixture_lerc_planar_lerc2();
     Image out;
     image_init(&out, test_app());
     expect(lerc_decode_fixture("lerc_planar.lerc2", &out),
@@ -281,6 +293,7 @@ static void t24_5_planar_bands_decodes(void)
 
 static void t24_6_fourth_value_is_alpha(void)
 {
+    require_fixture_lerc_rgba_lerc2();
     Image out;
     image_init(&out, test_app());
     expect(lerc_decode_fixture("lerc_rgba.lerc2", &out),
@@ -294,6 +307,7 @@ static void t24_6_fourth_value_is_alpha(void)
 
 static void t24_7_masked_pixels_are_transparent(void)
 {
+    require_fixture_lerc_masked_lerc2();
     Image out;
     image_init(&out, test_app());
     expect(lerc_decode_fixture("lerc_masked.lerc2", &out),
@@ -325,6 +339,7 @@ static void t24_7_masked_pixels_are_transparent(void)
 
 static void t24_8_float_values_are_scaled(void)
 {
+    require_fixture_lerc_float_lerc2();
     Image out;
     image_init(&out, test_app());
     expect(lerc_decode_fixture("lerc_float.lerc2", &out),
@@ -338,6 +353,7 @@ static void t24_8_float_values_are_scaled(void)
 
 static void t24_9_older_codec_version_decodes(void)
 {
+    require_fixture_lerc_old_lerc2();
     Image out;
     image_init(&out, test_app());
     expect(lerc_decode_fixture("lerc_old.lerc2", &out),
@@ -351,6 +367,7 @@ static void t24_9_older_codec_version_decodes(void)
 
 static void t24_10_lerc1_blob_decodes(void)
 {
+    require_fixture_lerc1_world_lerc1();
     Image out;
     image_init(&out, test_app());
     expect(lerc_decode_fixture("lerc1_world.lerc1", &out),
@@ -383,6 +400,8 @@ static void t24_10_lerc1_blob_decodes(void)
 
 static void t24_11_a_cut_blob_reports_it(void)
 {
+    require_fixture_lerc1_cut_lerc1();
+    require_fixture_lerc_cut_lerc2();
     static const char* names[] = { "lerc_cut.lerc2", "lerc1_cut.lerc1" };
 
     for (int i = 0; i < (int)countof(names); ++i) {
@@ -400,6 +419,7 @@ static void t24_11_a_cut_blob_reports_it(void)
 
 static void t24_12_not_a_lerc_blob_says_so(void)
 {
+    require_fixture_not_lerc_lerc2();
     MediaProbe p;
     char* path = fixture_path("not_lerc.lerc2");
     expect(test_mediatype_probe_file(path, &p),
@@ -423,6 +443,7 @@ static void t24_12_not_a_lerc_blob_says_so(void)
 
 static void t24_13_header_beats_extension(void)
 {
+    require_fixture_lerc_as_txt_txt();
     MediaProbe p;
     char* path = fixture_path("lerc_as_txt.txt");
     expect(test_mediatype_probe_file(path, &p),
@@ -454,6 +475,7 @@ static bool cancel_after(void* cookie)
 
 static void t24_14_cancellation_stops_the_decode(void)
 {
+    require_fixture_lerc_rgb_lerc2();
     const Loader* l = lerc_handler();
 
     /* Already cancelled before the first byte is read. */
@@ -500,6 +522,7 @@ static void t24_14_cancellation_stops_the_decode(void)
 
 static void t24_15_non_streaming_hands_the_picture_over(void)
 {
+    require_fixture_lerc_rgb_lerc2();
     const Loader* l = lerc_handler();
     long long baseline = test_image_live_buffers();
 
@@ -531,6 +554,7 @@ static void t24_15_non_streaming_hands_the_picture_over(void)
 
 static void t24_16_a_lerc_on_screen_is_a_still(Window* win)
 {
+    require_fixture_lerc_rgb_lerc2();
     Frame* f = test_scene(win, "lerc_rgb.lerc2", 400, 300);
     Media* item = render_media(window_render(win));
 

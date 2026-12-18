@@ -38,6 +38,8 @@
    image. A right click opens the menu. */
 static void t7_15_click_and_right_click(Window* win)
 {
+    require_fixture_anim4_gif();
+    require_fixture_seed8_png();
     p7_bar_always();
     Frame* f = test_scene(win, "seed8.png", 800, 300);
 
@@ -81,6 +83,7 @@ static void t7_15_click_and_right_click(Window* win)
 /* A menu item performs the same command as the key bound to it. */
 static void t7_16_menu_equals_key(Window* win)
 {
+    require_fixture_seed16_png();
     Config* cfg = window_config(win);
     config_set(cfg, "control-bar-visibility", "never");
     Frame* f = test_scene(win, "seed16.png", 300, 300);
@@ -125,6 +128,7 @@ static void t7_16_menu_equals_key(Window* win)
    overlapping its neighbour or spilling out of the client area. */
 static void t7_17_controls_fit_the_band(Window* win)
 {
+    require_fixture_seed64_png();
     p7_bar_always();
     Frame* f = test_scene(win, "seed64.png", 800, 600);
 
@@ -163,6 +167,7 @@ static void t7_17_controls_fit_the_band(Window* win)
    smallest button will not fit, drops the controls at the end of the band. */
 static void t7_18_narrow_window(Window* win)
 {
+    require_fixture_seed8_png();
     Config* cfg = window_config(win);
     p7_bar_always();
     /* Logical sizes: the band and its controls scale with the DPI together, so
@@ -216,6 +221,7 @@ static void t7_18_narrow_window(Window* win)
    set on the control itself, not only in the bar's own state. */
 static void t7_19_seek_and_volume(Window* win)
 {
+    require_fixture_video_av_mkv();
     p7_bar_always();
     Frame* f = test_scene(win, "video_av.mkv", 800, 300);
 
@@ -298,6 +304,7 @@ static void t7_19_seek_and_volume(Window* win)
    that state. */
 static void t7_20_play_pause_button(Window* win)
 {
+    require_fixture_anim4_gif();
     const Config* cfg = window_config(win);
     p7_bar_always();
     Frame* f = test_scene(win, "anim4.gif", 800, 300);
@@ -334,6 +341,8 @@ static void t7_20_play_pause_button(Window* win)
    from the start, and the play state comes from the autoplay config again. */
 static void t7_21_reload_of_the_same_entry_restarts_playback(Window* win)
 {
+    require_fixture_anim4_gif();
+    require_fixture_apng4_png();
     const Config* cfg = window_config(win);
     p7_bar_always();
     test_window_set_size_logical(win, 800, 600);
@@ -381,6 +390,8 @@ static void t7_21_reload_of_the_same_entry_restarts_playback(Window* win)
    not a command, so even the WM_COMMAND its button would send has no effect. */
 static void t7_22_unusable_controls_dispatch_nothing(Window* win)
 {
+    require_fixture_seed16_png();
+    require_fixture_seed8_png();
     Config* cfg = window_config(win);
     p7_bar_always();
     Frame* f = test_scene(win, "seed8.png", 800, 600);
@@ -433,6 +444,7 @@ static void t7_22_unusable_controls_dispatch_nothing(Window* win)
    so a double-click toggles fullscreen and runs the single-click action once. */
 static void t7_23_double_click_is_fullscreen_only(Window* win)
 {
+    require_fixture_anim4_gif();
     p7_bar_always();
     Frame* f = test_scene(win, "anim4.gif", 600, 400);
     ui_invalidate(window_render(win));
@@ -469,6 +481,7 @@ static void t7_23_double_click_is_fullscreen_only(Window* win)
    does not play or pause anything. */
 static void t7_24_band_click_is_not_a_media_click(Window* win)
 {
+    require_fixture_anim4_gif();
     p7_bar_always();
     Frame* f = test_scene(win, "anim4.gif", 600, 400);
     ui_invalidate(window_render(win));
@@ -497,6 +510,7 @@ static void t7_24_band_click_is_not_a_media_click(Window* win)
    dispatches no command. */
 static void t7_25_release_without_press(Window* win)
 {
+    require_fixture_anim4_gif();
     p7_bar_always();
     Frame* f = test_scene(win, "anim4.gif", 600, 400);
     ui_invalidate(window_render(win));
@@ -531,6 +545,7 @@ static void t7_25_release_without_press(Window* win)
    interaction. */
 static void t7_26_focus_returns_to_the_window_after_a_bar_click(Window* win)
 {
+    require_fixture_seed8_png();
     p7_bar_always();
     Frame* f = test_scene(win, "seed8.png", 800, 600);
 
@@ -561,6 +576,7 @@ static void t7_26_focus_returns_to_the_window_after_a_bar_click(Window* win)
    view in that direction. */
 static void t7_29_pan_invert(Window* win)
 {
+    require_fixture_seed8_png();
     Config* cfg = window_config(win);
     p7_bar_always();
     Frame* f = test_scene(win, "seed8.png", 640, 480);
@@ -606,6 +622,7 @@ static void t7_29_pan_invert(Window* win)
    twice, on the two releases. */
 static void t7_50_bar_button_double_click_runs_twice(Window* win)
 {
+    require_fixture_seed8_png();
     Config* cfg = window_config(win);
     p7_bar_always();
     window_set_fullscreen(win, false);
@@ -663,6 +680,7 @@ static void t7_50_bar_button_double_click_runs_twice(Window* win)
    and the release ends the mode. */
 static void t7_51_middle_button_zoom(Window* win)
 {
+    require_fixture_media100x50_ppm();
     Config* cfg = window_config(win);
     config_set(cfg, "control-bar-visibility", "never");
     Frame* f = test_scene(win, "media100x50.ppm", 200, 200);
@@ -730,6 +748,7 @@ static void t7_51_middle_button_zoom(Window* win)
    system takes away ends the mode. */
 static void t7_52_middle_zoom_pointer(Window* win)
 {
+    require_fixture_media100x50_ppm();
     p7_bar_always();
     Frame* f = test_scene(win, "media100x50.ppm", 600, 400);
 

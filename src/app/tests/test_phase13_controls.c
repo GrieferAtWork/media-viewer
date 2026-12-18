@@ -52,6 +52,7 @@ static void seek_bar_click(Window* win, int percent)
 
 static void t13_14_seek_bar_beyond_16_bits(Window* win)
 {
+    require_fixture_video_100s_mkv();
     Video* video = test_video_scene_dry(win, "video_100s.mkv");
     if (!video) return;
 
@@ -109,6 +110,7 @@ static void step_key(Window* win, Video* video, int vk)
 
 static void t13_15_frame_step(Window* win)
 {
+    require_fixture_video10_mkv();
     Video* video = test_video_scene_dry(win, "video10.mkv");
     if (!video) return;
 
@@ -166,6 +168,9 @@ static void show_media(Window* win, const char* fixture)
    control with it, and a later item with sound brings it back. */
 static void t13_16_volume_follows_the_media(Window* win)
 {
+    require_fixture_anim4_gif();
+    require_fixture_seed8_png();
+    require_fixture_video_av_mkv();
     Config* cfg = window_config(win);
     config_set(cfg, "control-bar-visibility", "always");
 
@@ -195,6 +200,13 @@ static void t13_16_volume_follows_the_media(Window* win)
    comes to rest and publishes its geometry. */
 static void t13_17_containers_route_to_ffmpeg(Window* win)
 {
+    require_fixture_container_m2ts();
+    require_fixture_container_m4v();
+    require_fixture_container_mpg();
+    require_fixture_container_ogv();
+    require_fixture_container_ts();
+    require_fixture_container_webm();
+    require_fixture_container_wmv();
     static const struct { const char* name; MediaFormat want; } containers[] = {
         { "container.webm", FMT_MKV },
         { "container.m4v",  FMT_MP4 },
@@ -223,6 +235,7 @@ static void t13_17_containers_route_to_ffmpeg(Window* win)
    is the one the nudge paints and no frame boundary follows. */
 static void t13_18_step_pauses_playing(Window* win)
 {
+    require_fixture_video10_mkv();
     Video* video = test_video_scene_dry(win, "video10.mkv");
     if (!video) return;
 
@@ -296,6 +309,8 @@ static int text_ink(const Frame* f, int x0, int y0, int x1, int y1)
    decoded frame takes the pane. */
 static void t13_19_a_decoding_video_keeps_the_picture(Window* win)
 {
+    require_fixture_seed64_png();
+    require_fixture_video_av_mkv();
     Config* cfg = window_config(win);
     Render* r = window_render(win);
     config_set(cfg, "video-decode-ahead", "60000");   /* the whole fixture decodes */
@@ -362,6 +377,7 @@ static void t13_19_a_decoding_video_keeps_the_picture(Window* win)
    run stops at that end. The step is a config value, not a constant. */
 static void t13_20_seek_keys_jump(Window* win)
 {
+    require_fixture_video_100s_mkv();
     Config* cfg = window_config(win);
     Video* video = test_video_scene(win, "video_100s.mkv");
     if (!video) return;

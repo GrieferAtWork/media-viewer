@@ -136,6 +136,9 @@ static void t19_1_webp_routes_to_libwebp(void)
 
 static void t19_2_a_still_webp_is_one_frame(void)
 {
+    require_fixture_webp_alpha_webp();
+    require_fixture_webp_clear_webp();
+    require_fixture_webp_still_webp();
     static const struct { const char* name; int w, h; unsigned int seed; bool pixels; } cases[] = {
         { "webp_still.webp", 40, 30, 11, true  },
         { "webp_alpha.webp", 36, 24, 7,  false },
@@ -179,6 +182,7 @@ static void t19_2_a_still_webp_is_one_frame(void)
 
 static void t19_3_alpha_channels_survive(void)
 {
+    require_fixture_webp_alpha_webp();
     const Loader* l = webp_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -210,6 +214,7 @@ static void t19_3_alpha_channels_survive(void)
 
 static void t19_4_a_clear_webp_is_transparent(void)
 {
+    require_fixture_webp_clear_webp();
     const Loader* l = webp_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -237,6 +242,7 @@ static void t19_4_a_clear_webp_is_transparent(void)
 
 static void t19_5_frames_come_in_order_with_delays(void)
 {
+    require_fixture_webp_spin_webp();
     const Loader* l = webp_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -282,6 +288,7 @@ static void t19_5_frames_come_in_order_with_delays(void)
    what is left. */
 static void t19_6_partial_frames_composite_on_the_canvas(void)
 {
+    require_fixture_webp_canvas_webp();
     const Loader* l = webp_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -328,6 +335,7 @@ static void t19_6_partial_frames_composite_on_the_canvas(void)
 
 static void t19_7_seek_addresses_any_frame(void)
 {
+    require_fixture_webp_spin_webp();
     const Loader* l = webp_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -372,6 +380,7 @@ static void t19_7_seek_addresses_any_frame(void)
 
 static void t19_8_a_cut_webp_reports_why(void)
 {
+    require_fixture_webp_cut_webp();
     const Loader* l = webp_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -386,6 +395,7 @@ static void t19_8_a_cut_webp_reports_why(void)
 
 static void t19_9_a_frame_outside_the_canvas_fails(void)
 {
+    require_fixture_webp_outside_webp();
     const Loader* l = webp_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -400,6 +410,7 @@ static void t19_9_a_frame_outside_the_canvas_fails(void)
 
 static void t19_10_cancellation_stops_the_decode(void)
 {
+    require_fixture_webp_spin_webp();
     const Loader* l = webp_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -443,6 +454,7 @@ static void t19_10_cancellation_stops_the_decode(void)
 
 static void t19_11_streaming_reuses_the_callers_buffer(void)
 {
+    require_fixture_webp_spin_webp();
     const Loader* l = webp_handler();
     long long baseline = test_image_live_buffers();
 
@@ -477,6 +489,7 @@ static void t19_11_streaming_reuses_the_callers_buffer(void)
 
 static void t19_12_non_streaming_hands_over_frame_zero(void)
 {
+    require_fixture_webp_spin_webp();
     const Loader* l = webp_handler();
     long long baseline = test_image_live_buffers();
 
@@ -512,6 +525,8 @@ static void t19_12_non_streaming_hands_over_frame_zero(void)
 
 static void t19_13_a_webp_animation_plays_in_the_window(Window* win)
 {
+    require_fixture_webp_spin_webp();
+    require_fixture_webp_still_webp();
     Frame* f = test_scene(win, "webp_spin.webp", 400, 300);
     Media* m = render_media(window_render(win));
 

@@ -362,6 +362,7 @@ static void t16_10_cap_two_runs_two(Window* win)
    the cap is met for good and the next slot never starts. */
 static void t16_11_a_video_claim_meets_the_cap(Window* win)
 {
+    require_fixture_video_av_mkv();
     counts(0, 2, 1);
     char* shown  = still("p16_1.png", 71);
     char* video  = fixture_path("video_av.mkv");
@@ -386,6 +387,7 @@ static void t16_11_a_video_claim_meets_the_cap(Window* win)
    the nudge it posts starts the slot behind it. */
 static void t16_12_an_animation_claim_ends_and_the_next_starts(Window* win)
 {
+    require_fixture_anim4_gif();
     Config* cfg = window_config(win);
     counts(0, 2, 1);
     config_set(cfg, "stream-animations", "false");
@@ -473,6 +475,7 @@ static void t16_14_cap_zero_without_prev_count_frees_it(Window* win)
 /* A cached text item holds its document but opens no pane. */
 static void t16_15_text_neighbour_cached_without_pane(Window* win)
 {
+    require_fixture_notes_txt();
     counts(0, 1, 2);
     char* image = still("p16_img.png", 111);
     char* text  = fixture_path("notes.txt");
@@ -503,6 +506,7 @@ static void t16_15_text_neighbour_cached_without_pane(Window* win)
 /* Stepping onto that entry opens the pane holding the document it decoded. */
 static void t16_16_text_neighbour_shows_its_document_when_shown(Window* win)
 {
+    require_fixture_notes_txt();
     counts(0, 1, 2);
     char* image = still("p16_img.png", 121);
     char* text  = fixture_path("notes.txt");
@@ -529,6 +533,7 @@ static void t16_16_text_neighbour_shows_its_document_when_shown(Window* win)
 /* A cached video opens its decoder and produces no frame and no audio. */
 static void t16_17_video_neighbour_cached_silently(Window* win)
 {
+    require_fixture_video_av_mkv();
     counts(0, 1, 2);
     char* image = still("p16_img.png", 131);
     char* video = fixture_path("video_av.mkv");
@@ -558,6 +563,7 @@ static void t16_17_video_neighbour_cached_silently(Window* win)
 /* Stepping onto the cached video shows it with its loader already terminal. */
 static void t16_18_video_shown_without_a_wait(Window* win)
 {
+    require_fixture_video_av_mkv();
     counts(0, 1, 2);
     char* image = still("p16_img.png", 141);
     char* video = fixture_path("video_av.mkv");
@@ -581,6 +587,7 @@ static void t16_18_video_shown_without_a_wait(Window* win)
 /* A cached vector keeps its parsed geometry and no raster until it is shown. */
 static void t16_19_vector_cached_without_raster(Window* win)
 {
+    require_fixture_square_svg();
     counts(0, 1, 2);
     char* image = still("p16_img.png", 151);
     char* svg   = fixture_path("square.svg");
@@ -621,6 +628,7 @@ static void t16_19_vector_cached_without_raster(Window* win)
    lands on it. */
 static void t16_20_cached_error_shown_only_on_navigation(Window* win)
 {
+    require_fixture_truncated_png();
     counts(0, 1, 2);
     char* image     = still("p16_img.png", 161);
     char* broken    = fixture_path("truncated.png");
@@ -656,6 +664,7 @@ static void t16_20_cached_error_shown_only_on_navigation(Window* win)
    the commit counts stay put and the screen is unchanged. */
 static void t16_21_cached_decode_repaints_nothing(Window* win)
 {
+    require_fixture_exif_preview_jpg();
     counts(0, 1, 2);
     char* shown  = still("p16_img.png", 171);
     char* preview = fixture_path("exif_preview.jpg");
@@ -730,6 +739,7 @@ static void t16_22_cached_item_arms_no_overlay(Window* win)
    step, and one composite shows the media, not a preview. */
 static void t16_23_promotion_shows_the_full_media(Window* win)
 {
+    require_fixture_exif_preview_jpg();
     counts(0, 1, 2);
     char* shown   = still("p16_img.png", 191);
     char* preview = fixture_path("exif_preview.jpg");
@@ -1008,6 +1018,7 @@ static void t16_30_cache_array_is_the_config_size(Window* win)
    on it again brings them back. */
 static void t16_46_error_controls_follow_the_item(Window* win)
 {
+    require_fixture_truncated_png();
     counts(1, 1, 2);
     char* broken = fixture_path("truncated.png");
     char* next   = still("p16_after_error.png", 31);

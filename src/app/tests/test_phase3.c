@@ -77,6 +77,7 @@ typedef struct FileCase {
 
 static void t3_1_magic_table(void)
 {
+    require_fixture_notes_txt();
 
     static const unsigned char bmp_head[]  = { 'B','M', 0,0,0,0, 0,0,0,0,0,0,
                                                0,0,0,0,0,0, 0x28,0,0,0,
@@ -480,6 +481,7 @@ static void t3_2_header_beats_extension(void)
 
 static void t3_3_unknown_format(void)
 {
+    require_fixture_mystery_dat();
 
     unsigned char head[MEDIATYPE_HEAD_BYTES];
     size_t len = 0;
@@ -528,6 +530,8 @@ static void t3_3_unknown_format(void)
 
 static void t3_4_truncated_headers(void)
 {
+    require_fixture_empty_png();
+    require_fixture_one_byte_ppm();
 
     unsigned char head[MEDIATYPE_HEAD_BYTES];
     size_t len = 0;
@@ -805,6 +809,27 @@ static void t3_7_handler_capabilities(void)
 
 static void t3_8_real_files_from_disk(void)
 {
+    require_fixture_clip_avi();
+    require_fixture_clip_flv();
+    require_fixture_clip_mkv();
+    require_fixture_clip_mp4();
+    require_fixture_container_m2ts();
+    require_fixture_container_m4v();
+    require_fixture_container_mpg();
+    require_fixture_container_ogv();
+    require_fixture_container_webm();
+    require_fixture_container_wmv();
+    require_fixture_extension_only_mov();
+    require_fixture_icon3_ico();
+    require_fixture_notes_txt();
+    require_fixture_seed8_bmp();
+    require_fixture_seed8_jpg();
+    require_fixture_seed8_pgm();
+    require_fixture_seed8_png();
+    require_fixture_seed8_ppm();
+    require_fixture_seed8_tga();
+    require_fixture_square_svg();
+    require_fixture_webp_still_webp();
 
     static const FileCase cases[] = {
         { "seed8.png",   FMT_PNG, KIND_IMAGE },
@@ -943,6 +968,7 @@ static void t3_9_text_encodings(void)
 
 static void t3_10_unreadable_file(void)
 {
+    require_fixture_empty_png();
 
     MediaProbe p = {0};
     char* missing = heap_join_path(selftest_media_dir(), "does_not_exist.png");
@@ -1049,6 +1075,7 @@ static void t3_11_binary_signature_gate(void)
 
 static void t3_12_non_ascii_file_name(void)
 {
+    require_fixture_seed8_png();
 
     char* name = heap_dup_w(L"\u30AA\u30F3\u25CB.png");   /* unicode name */
     expect(name != NULL, "could not build the unicode fixture name");
@@ -1090,6 +1117,7 @@ static void t3_12_non_ascii_file_name(void)
 
 static void t3_13_head_preload(void)
 {
+    require_fixture_seed8_png();
     /* Binary filler: no magic, so LibRaw's identify() is the rule that gets
        a chance, and the head grows to its probe size first. */
     static const size_t BIG = 3000;

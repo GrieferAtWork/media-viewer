@@ -122,6 +122,7 @@ static void t12_1_written_file_reloads(Window* win)
 /* One directory watch is live and it holds the file on screen. */
 static void t12_2_one_watch_per_window(Window* win)
 {
+    require_fixture_seed64_png();
     expect(test_private_copy("seed64.png"), "the private copy could not be made: %s",
            util_last_error());
     char* path = test_private_path("seed64.png");

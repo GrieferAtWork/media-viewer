@@ -126,6 +126,12 @@ static bool cancel_after(void* cookie)
 
 static void t8_20_geometry_frames_and_loops(void)
 {
+    require_fixture_anim4_gif();
+    require_fixture_anim_loop3_gif();
+    require_fixture_anim_once_gif();
+    require_fixture_delta_gif();
+    require_fixture_gif87a_gif();
+    require_fixture_interlaced_gif();
     static const struct { const char* name; int w, h, frames, loops; } cases[] = {
         { "anim4.gif",       8,  8, 4, 0 },   /* Netscape extension: loop forever */
         { "anim_once.gif",   8,  8, 2, 1 },   /* no extension at all */
@@ -160,6 +166,7 @@ static void t8_20_geometry_frames_and_loops(void)
 
 static void t8_21_frame_order_and_delays(void)
 {
+    require_fixture_anim4_gif();
     const Loader* l = gif_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -204,6 +211,7 @@ static void t8_21_frame_order_and_delays(void)
 
 static void t8_22_first_rewinds_the_animation(void)
 {
+    require_fixture_anim4_gif();
     const Loader* l = gif_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -244,6 +252,7 @@ static void t8_22_first_rewinds_the_animation(void)
 
 static void t8_23_seek_lands_on_any_frame(void)
 {
+    require_fixture_anim4_gif();
     const Loader* l = gif_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -279,6 +288,7 @@ static void t8_23_seek_lands_on_any_frame(void)
 
 static void t8_24_seek_out_of_range(void)
 {
+    require_fixture_anim4_gif();
     const Loader* l = gif_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -309,6 +319,7 @@ static void t8_24_seek_out_of_range(void)
 
 static void t8_25_partial_frames_composite(void)
 {
+    require_fixture_delta_gif();
     const Loader* l = gif_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -339,6 +350,7 @@ static void t8_25_partial_frames_composite(void)
 
 static void t8_26_dispose_2_clears_the_frame(void)
 {
+    require_fixture_dispose2_gif();
     const Loader* l = gif_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -380,6 +392,7 @@ static void t8_26_dispose_2_clears_the_frame(void)
 
 static void t8_27_dispose_3_restores_the_canvas(void)
 {
+    require_fixture_dispose3_gif();
     const Loader* l = gif_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -410,6 +423,7 @@ static void t8_27_dispose_3_restores_the_canvas(void)
 
 static void t8_28_transparency_leaves_the_canvas(void)
 {
+    require_fixture_transparent_gif();
     const Loader* l = gif_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -437,6 +451,7 @@ static void t8_28_transparency_leaves_the_canvas(void)
 
 static void t8_29_interlaced_pass_order(void)
 {
+    require_fixture_interlaced_gif();
     const Loader* l = gif_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -461,6 +476,7 @@ static void t8_29_interlaced_pass_order(void)
 
 static void t8_30_a_frame_palette_overrides_the_global_one(void)
 {
+    require_fixture_local_palette_gif();
     const Loader* l = gif_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -488,6 +504,7 @@ static void t8_30_a_frame_palette_overrides_the_global_one(void)
 
 static void t8_31_gif87a_has_no_delays(void)
 {
+    require_fixture_gif87a_gif();
     const Loader* l = gif_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -515,6 +532,8 @@ static void t8_31_gif87a_has_no_delays(void)
 
 static void t8_32_truncated_files_fail_to_open(void)
 {
+    require_fixture_cut_frame_gif();
+    require_fixture_truncated_gif_gif();
     LoaderCtx* ctx;
     LoaderInfo info;
 
@@ -535,6 +554,7 @@ static void t8_32_truncated_files_fail_to_open(void)
 
 static void t8_33_frame_data_short_of_its_pixels(void)
 {
+    require_fixture_short_frame_gif();
     const Loader* l = gif_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -559,6 +579,7 @@ static void t8_33_frame_data_short_of_its_pixels(void)
 
 static void t8_34_a_zero_sized_frame_is_an_error(void)
 {
+    require_fixture_zero_frame_gif();
     LoaderCtx* ctx;
     LoaderInfo info;
 
@@ -571,6 +592,7 @@ static void t8_34_a_zero_sized_frame_is_an_error(void)
 
 static void t8_38_a_frame_without_a_color_table_is_an_error(void)
 {
+    require_fixture_no_palette_gif();
     LoaderCtx* ctx;
     LoaderInfo info;
 
@@ -585,6 +607,7 @@ static void t8_38_a_frame_without_a_color_table_is_an_error(void)
 
 static void t8_35_cancellation_stops_the_decode(void)
 {
+    require_fixture_noisy_gif();
     const Loader* l = gif_handler();
 
     /* Cancelling before the header is walked: open reports it as cancelled. */
@@ -638,6 +661,7 @@ static void t8_35_cancellation_stops_the_decode(void)
 
 static void t8_36_streaming_reuses_one_buffer(void)
 {
+    require_fixture_anim4_gif();
     const Loader* l = gif_handler();
     long long baseline = test_image_live_buffers();
 
@@ -677,6 +701,7 @@ static void t8_36_streaming_reuses_one_buffer(void)
 
 static void t8_37_non_streaming_hands_over_frame_zero(void)
 {
+    require_fixture_anim4_gif();
     const Loader* l = gif_handler();
     long long baseline = test_image_live_buffers();
 

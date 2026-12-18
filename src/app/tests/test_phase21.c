@@ -120,6 +120,7 @@ static void expect_page_pixels(const Image* im, unsigned int seed, int planes, i
 
 static void t21_1_pcx_is_routed_to_one_handler(void)
 {
+    require_fixture_pcx_256_pcx();
     const Loader* l = loader_find_format(FMT_PCX);
     expect(l != NULL, "no handler is registered for PCX");
     if (!l) return;
@@ -160,6 +161,12 @@ static void t21_1_pcx_is_routed_to_one_handler(void)
 
 static void t21_2_open_reports_geometry(void)
 {
+    require_fixture_pcx_256_pcx();
+    require_fixture_pcx_mono_pcx();
+    require_fixture_pcx_pages_dcx();
+    require_fixture_pcx_rgb_pcx();
+    require_fixture_pcx_runs_pcx();
+    require_fixture_pcx_two_pcx();
     static const struct { const char* name; int w, h, frames; } cases[] = {
         { "pcx_256.pcx",   40, 30, 1 },
         { "pcx_mono.pcx",  22,  6, 1 },
@@ -195,6 +202,7 @@ static void t21_2_open_reports_geometry(void)
 
 static void t21_3_an_indexed_page_reads_its_palette(void)
 {
+    require_fixture_pcx_256_pcx();
     const Loader* l = pcx_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -219,6 +227,8 @@ static void t21_3_an_indexed_page_reads_its_palette(void)
 
 static void t21_4_short_pages_use_the_header_palette(void)
 {
+    require_fixture_pcx_ega_pcx();
+    require_fixture_pcx_mono_pcx();
     static const struct { const char* name; int w, h; unsigned int seed; } cases[] = {
         { "pcx_ega.pcx",  16, 12, 13 },
         { "pcx_mono.pcx", 22,  6, 14 },
@@ -250,6 +260,8 @@ static void t21_4_short_pages_use_the_header_palette(void)
 
 static void t21_5_true_colour_pages_decode(void)
 {
+    require_fixture_pcx_rgb_pcx();
+    require_fixture_pcx_rgba_pcx();
     static const struct { const char* name; int planes; unsigned int seed; bool alpha; } cases[] = {
         { "pcx_rgb.pcx",  3, 15, false },
         { "pcx_rgba.pcx", 4, 16, true  },
@@ -280,6 +292,7 @@ static void t21_5_true_colour_pages_decode(void)
 
 static void t21_6_rgb_planes_of_one_bit_each(void)
 {
+    require_fixture_pcx_rgi_pcx();
     const Loader* l = pcx_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -302,6 +315,7 @@ static void t21_6_rgb_planes_of_one_bit_each(void)
 
 static void t21_7_pages_in_order_held_forever(void)
 {
+    require_fixture_pcx_pages_dcx();
     const Loader* l = pcx_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -346,6 +360,7 @@ static void t21_7_pages_in_order_held_forever(void)
 
 static void t21_8_pages_keep_their_own_size(void)
 {
+    require_fixture_pcx_pages_dcx();
     const Loader* l = pcx_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -378,6 +393,8 @@ static void t21_8_pages_keep_their_own_size(void)
 
 static void t21_9_pages_are_counted_whatever_the_extension(void)
 {
+    require_fixture_pcx_index_dcx();
+    require_fixture_pcx_two_pcx();
     const Loader* l = pcx_handler();
 
     /* A file named .pcx that carries two pages. */
@@ -418,6 +435,7 @@ static void t21_9_pages_are_counted_whatever_the_extension(void)
 
 static void t21_10_long_runs_are_split(void)
 {
+    require_fixture_pcx_runs_pcx();
     const Loader* l = pcx_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -443,6 +461,9 @@ static void t21_10_long_runs_are_split(void)
 
 static void t21_11_a_bad_header_reports_why(void)
 {
+    require_fixture_pcx_no_rle_pcx();
+    require_fixture_pcx_planes_pcx();
+    require_fixture_pcx_stride_pcx();
     static const struct { const char* name; const char* about; } cases[] = {
         { "pcx_planes.pcx",  "color planes" },
         { "pcx_no_rle.pcx",  "method" },
@@ -468,6 +489,7 @@ static void t21_11_a_bad_header_reports_why(void)
 
 static void t21_12_truncated_data_reports_it(void)
 {
+    require_fixture_pcx_cut_pcx();
     const Loader* l = pcx_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -494,6 +516,8 @@ static void t21_12_truncated_data_reports_it(void)
 
 static void t21_13_cancellation_stops_the_decode(void)
 {
+    require_fixture_pcx_pages_dcx();
+    require_fixture_pcx_rgb_pcx();
     const Loader* l = pcx_handler();
 
     /* Cancelled before the file is touched. */
@@ -551,6 +575,7 @@ static void t21_13_cancellation_stops_the_decode(void)
 
 static void t21_14_non_streaming_hands_frame_zero_over(void)
 {
+    require_fixture_pcx_256_pcx();
     const Loader* l = pcx_handler();
     long long baseline = test_image_live_buffers();
 
@@ -583,6 +608,8 @@ static void t21_14_non_streaming_hands_frame_zero_over(void)
 
 static void t21_15_header_beats_extension(void)
 {
+    require_fixture_not_pcx_pcx();
+    require_fixture_pcx_as_txt_txt();
     MediaProbe p;
     char* path = fixture_path("pcx_as_txt.txt");
     expect(test_mediatype_probe_file(path, &p),
@@ -615,6 +642,7 @@ static void t21_15_header_beats_extension(void)
 
 static void t21_16_a_single_page_shows_as_a_still(Window* win)
 {
+    require_fixture_pcx_256_pcx();
     Frame* f = test_scene(win, "pcx_256.pcx", 400, 300);
     Media* item = render_media(window_render(win));
 
@@ -636,6 +664,7 @@ static void t21_16_a_single_page_shows_as_a_still(Window* win)
 
 static void t21_17_pages_step_without_playing(Window* win)
 {
+    require_fixture_pcx_pages_dcx();
     Frame* f = test_scene(win, "pcx_pages.dcx", 400, 300);
     Media* item = render_media(window_render(win));
     Anim* anim = media_anim(item);

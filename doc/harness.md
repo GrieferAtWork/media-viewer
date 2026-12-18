@@ -110,7 +110,7 @@ Settings are read through the window the test drives: `window_config(win)`.
 | `test_core.c` | phase tables, `expect()`, failure dumps, report, `test_reset_state()`, shared scene helpers (`test_open_scene`, `test_scene`, `test_press`, `test_display_rect`, `test_control_shown`, `test_window_title`, …) |
 | `test_frame.c` | captured frame: `test_frame_capture()`, `test_frame_px()`, `test_frame_free()` |
 | `test_phase*.c` | one file per phase, named after the subsystem it covers (config, window/bar, media type, decoders, decode interface, async loading, zoom/scale, bar/input/menu/icons/bindings, GIF/APNG/ICO, SVG, view-order, text pane/split, watch/reference/trash/reload) |
-| `fixtures*.c` | seed-derived media writers: text in every encoding, GIF, APNG, SVG, icons (`doc/media-fixtures.md`) |
+| `fixtures*.c` | seed-derived media writers: text in every encoding, GIF, APNG, SVG, icons. Each fixture is written by its `require_fixture_<name>()` on the first call (`doc/media-fixtures.md`) |
 | `mediatype.c`, `vieworder.c`, `vieworder_explorer.c`, `stream.c`, `anim.c`, `loader.c/.h`, `image.c`, `dec_*.c`, `media.c`, `media_overlay.c`, `media_paint.c`, `media_refine.c`, `split.c`, `split_cache.c`, `textview.c`, `transform.c`, `scale.c`, `config.c`, `util.c`, `window.c`, `render.c`, `ui_bar.c`, `ui_menu.c`, `ui_about.c`, `icons.c`, `input.c`, `reference.c`, `trash.c`, `watch.c`, `stubs.c` | application subsystems — each documented in `doc/` (see the index) |
 
 Artifacts: `build\selftest\` (fixtures in `build\selftest\media\`, failure dumps as
@@ -167,7 +167,8 @@ A test that changes the config does not restore it: the next attempt starts from
 defaults again. `test_frame_free()` frees the captured frame.
 
 Every test function is `static`; helpers shared between files are the exceptions:
-general ones in `test_core.c` (`test_`), fixtures in `fixtures.c` (`fixture_`),
+general ones in `test_core.c` (`test_`), fixtures in `fixtures*.c` (`fixture_`,
+`require_fixture_`),
 phase-specific ones with the phase prefix (`p7_bar_always`, `p7_menu_index_of`).
 
 ## Assertions

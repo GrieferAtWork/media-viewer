@@ -54,6 +54,5 @@ bool fixture_write_gif_no_palette(const char* name, int w, int h);
 bool fixture_write_gif_truncated(const char* name, int w, int h,
                                  const GifFrameSpec* frames, int count);
 
-void fixtures_prepare_gif(void);
 
 #endif

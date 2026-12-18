@@ -58,6 +58,9 @@ static void plant_foreign_migration(const char* path)
 
 static void t13_30_position_round_trip(void)
 {
+    require_fixture_anim4_gif();
+    require_fixture_notes_txt();
+    require_fixture_video10_mkv();
     PosStore* store = probe_store();
     expect(store != NULL, "the position store could not be created: %s", util_last_error());
     if (!store) return;
@@ -194,6 +197,8 @@ static void t13_32_foreign_database_rebuilt(void)
 
 static void t13_33_toggles_gate_the_store(void)
 {
+    require_fixture_notes_txt();
+    require_fixture_video10_mkv();
     Config* cfg = app_config(test_app());
     PosStore* store = probe_store();
     expect(store != NULL, "the position store could not be created: %s", util_last_error());
@@ -226,6 +231,8 @@ static void t13_33_toggles_gate_the_store(void)
 
 static void t13_34_video_resumes(Window* win)
 {
+    require_fixture_seed64_png();
+    require_fixture_video10_mkv();
     test_posstore_on();
     PosStore* store = window_posstore(win);
     expect(store != NULL, "the window owns no position store");
@@ -269,6 +276,8 @@ static void t13_34_video_resumes(Window* win)
 
 static void t13_35_animation_resumes(Window* win)
 {
+    require_fixture_anim4_gif();
+    require_fixture_seed8_png();
     test_posstore_on();
     PosStore* store = window_posstore(win);
     expect(store != NULL, "the window owns no position store");
@@ -313,6 +322,8 @@ static void t13_35_animation_resumes(Window* win)
 
 static void t13_36_text_resumes(Window* win)
 {
+    require_fixture_scrollpair_txt();
+    require_fixture_seed8_png();
     test_posstore_on();
     PosStore* store = window_posstore(win);
     expect(store != NULL, "the window owns no position store");
@@ -365,6 +376,7 @@ static void t13_36_text_resumes(Window* win)
 
 static void t13_37_off_switch_means_no_file(void)
 {
+    require_fixture_video10_mkv();
     Config* cfg = app_config(test_app());
     config_set(cfg, "remember-video-position", "false");
     config_set(cfg, "remember-text-position", "false");

@@ -131,59 +131,114 @@ static bool copy_fixture(const char* name, const char* source)
     return write_buf(name, &b);
 }
 
-void fixtures_prepare_wbmp(void)
+DEFINE_REQUIRE_FIXTURE(require_fixture_wbmp_plain_wbmp)
 {
-    static const WbmpSpec* specs[] = { &WBMP_PLAIN, &WBMP_ODD, &WBMP_BIG, &WBMP_EXT };
-    for (size_t i = 0; i < countof(specs); ++i) {
-        if (!fixture_write_wbmp(specs[i]))
-            printf("[fixtures] %s: %s\n", specs[i]->name, util_last_error());
-    }
+    if (!fixture_write_wbmp(&WBMP_PLAIN))
+        printf("[fixtures] wbmp_plain.wbmp: %s\n", util_last_error());
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_wbmp_odd_wbmp)
+{
+    if (!fixture_write_wbmp(&WBMP_ODD))
+        printf("[fixtures] wbmp_odd.wbmp: %s\n", util_last_error());
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_wbmp_big_wbmp)
+{
+    if (!fixture_write_wbmp(&WBMP_BIG))
+        printf("[fixtures] wbmp_big.wbmp: %s\n", util_last_error());
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_wbmp_ext_header_wbmp)
+{
+    if (!fixture_write_wbmp(&WBMP_EXT))
+        printf("[fixtures] wbmp_ext_header.wbmp: %s\n", util_last_error());
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_wbmp_header_only_wbmp)
+{
     /* A header and no bitmap. */
     if (!write_wbmp_file("wbmp_header_only.wbmp", 4, 4, 0, 134, 0, 0))
         printf("[fixtures] wbmp_header_only.wbmp: %s\n", util_last_error());
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_wbmp_cut_wbmp)
+{
     /* A bitmap cut after 7 of its 10 rows. */
     if (!write_wbmp_file("wbmp_cut.wbmp", 20, 10, 0, 135, 7, 0))
         printf("[fixtures] wbmp_cut.wbmp: %s\n", util_last_error());
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_wbmp_zero_width_wbmp)
+{
     /* A width of 0: the structural rule refuses it, the .wbmp name does not. */
     if (!write_wbmp_file("wbmp_zero_width.wbmp", 0, 8, 0, 136, 8, 0))
         printf("[fixtures] wbmp_zero_width.wbmp: %s\n", util_last_error());
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_wbmp_zero_width_bin)
+{
     if (!write_wbmp_file("wbmp_zero_width.bin", 0, 8, 0, 136, 8, 0))
         printf("[fixtures] wbmp_zero_width.bin: %s\n", util_last_error());
-    {
-        Buf b; buf_init(&b);
-        unsigned char type = 0, ext = 0;
-        buf_append(&b, &type, 1);
-        buf_append(&b, &ext, 1);
-        static const unsigned char six[6] = { 0x81, 0x80, 0x80, 0x80, 0x80, 0x01 };
-        buf_append(&b, six, sizeof six);
-        put_septets(&b, 8);
-        for (int i = 0; i < 8; ++i) {
-            unsigned char row = (unsigned char)(i * 37 + 11);
-            buf_append(&b, &row, 1);
-        }
-        if (!write_buf("wbmp_six_septets.bin", &b))
-            printf("[fixtures] wbmp_six_septets.bin: %s\n", util_last_error());
-    }
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_wbmp_six_septets_bin)
+{
+    Buf b; buf_init(&b);
+    unsigned char type = 0, ext = 0;
+    buf_append(&b, &type, 1);
+    buf_append(&b, &ext, 1);
+    static const unsigned char six[6] = { 0x81, 0x80, 0x80, 0x80, 0x80, 0x01 };
+    buf_append(&b, six, sizeof six);
+    put_septets(&b, 8);
+    for (int i = 0; i < 8; ++i) {
+        unsigned char row = (unsigned char)(i * 37 + 11);
+        buf_append(&b, &row, 1);
+    }
+    if (!write_buf("wbmp_six_septets.bin", &b))
+        printf("[fixtures] wbmp_six_septets.bin: %s\n", util_last_error());
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_not_wbmp_wbmp)
+{
     /* Bytes that are no WBMP at all, under the .wbmp name. */
     static const unsigned char junk[8] = { 0x41, 0x42, 0x43, 0x44, 0x00, 0x00, 0x01, 0x02 };
     if (!fixture_write_raw("not_wbmp.wbmp", junk, sizeof junk))
         printf("[fixtures] not_wbmp.wbmp: %s\n", util_last_error());
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_wbmp_bad_type_wbmp)
+{
     /* A type byte other than 0 over an otherwise well-formed picture. */
     if (!write_wbmp_file("wbmp_bad_type.wbmp", 13, 7, 0, 131, -1, 1))
         printf("[fixtures] wbmp_bad_type.wbmp: %s\n", util_last_error());
+}
 
-    /* The same picture under names of other formats. */
-    if (!copy_fixture("wbmp_odd.bin",      "wbmp_odd.wbmp"))
+DEFINE_REQUIRE_FIXTURE(require_fixture_wbmp_odd_bin)
+{
+    /* The same picture under a name that says something else. */
+    require_fixture_wbmp_odd_wbmp();
+    if (!copy_fixture("wbmp_odd.bin", "wbmp_odd.wbmp"))
         printf("[fixtures] wbmp_odd.bin: %s\n", util_last_error());
-    if (!copy_fixture("wbmp_as_txt.txt",   "wbmp_odd.wbmp"))
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_wbmp_as_txt_txt)
+{
+    require_fixture_wbmp_odd_wbmp();
+    if (!copy_fixture("wbmp_as_txt.txt", "wbmp_odd.wbmp"))
         printf("[fixtures] wbmp_as_txt.txt: %s\n", util_last_error());
-    if (!copy_fixture("wbmp_as_ico.ico",   "wbmp_odd.wbmp"))
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_wbmp_as_ico_ico)
+{
+    require_fixture_wbmp_odd_wbmp();
+    if (!copy_fixture("wbmp_as_ico.ico", "wbmp_odd.wbmp"))
         printf("[fixtures] wbmp_as_ico.ico: %s\n", util_last_error());
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_icon_as_wbmp_wbmp)
+{
+    require_fixture_icon1_ico();
     if (!copy_fixture("icon_as_wbmp.wbmp", "icon1.ico"))
         printf("[fixtures] icon_as_wbmp.wbmp: %s\n", util_last_error());
 }

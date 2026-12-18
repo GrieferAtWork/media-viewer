@@ -45,6 +45,5 @@ void fixture_avif_pixel(const AvifSpec* spec, int frame, int x, int y,
 /* Writes `spec` with ffmpeg.exe. true when the file is there afterwards. */
 bool fixture_write_avif(const AvifSpec* spec);
 
-void fixtures_prepare_avif(void);
 
 #endif

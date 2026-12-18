@@ -246,126 +246,167 @@ bool fixture_write_gif_no_palette(const char* name, int w, int h)
 
 /* --------------------------------------------------------------- the set */
 
-void fixtures_prepare_gif(void)
+/* --------------------------------------------------------------- the set */
+
+static const GifFrameSpec gif_loop3[] = {
+    { 0, 0, 6, 6, 17, 5, 0, -1, 0, 0, 0, 0 },
+    { 0, 0, 6, 6, 33, 5, 0, -1, 0, 0, 0, 0 },
+    { 0, 0, 6, 6, 51, 5, 0, -1, 0, 0, 0, 0 }
+};
+static const GifFrameSpec gif_interlaced[] = {
+    { 0, 0, 8, 8, 41, 10, 0, -1, 0, 1, 1, 0 }
+};
+static const GifFrameSpec gif_dispose2[] = {
+    { 0,  0, 16, 12, 17, 10, 0, -1, 0, 0, 0, 0 },
+    { 3,  4,  5,  7, 33, 10, 2, -1, 0, 0, 0, 0 },
+    { 0,  0,  1,  1, 51, 10, 0, -1, 0, 0, 0, 0 }
+};
+static const GifFrameSpec gif_dispose3[] = {
+    { 0, 0, 8, 8, 17, 10, 0, -1, 0, 0, 0, 0 },
+    { 2, 2, 4, 4, 33, 10, 3, -1, 0, 0, 0, 0 },
+    { 0, 0, 1, 1, 51, 10, 0, -1, 0, 0, 0, 0 }
+};
+static const GifFrameSpec gif_transparent[] = {
+    { 0, 0, 6, 6, 0, 10, 1, 0, 0, 0, 1, 0 }
+};
+static const GifFrameSpec gif_local_palette[] = {
+    { 0, 0, 8, 8, 17, 10, 0, -1,   0, 0, 0, 0 },
+    { 0, 0, 8, 8,  1, 10, 0, -1, 100, 0, 0, 0 }
+};
+static const GifFrameSpec gif87a_frames[] = {
+    { 0, 0, 8, 8, 17, 0, 0, -1, 0, 0, 0, 0 }
+};
+static const GifFrameSpec gif_short_frame[] = {
+    { 0, 0, 8, 8, 17, 10, 0, -1, 0, 0, 0, 16 }
+};
+static const GifFrameSpec gif_zero_frame[] = {
+    { 0, 0, 0, 5, 17, 10, 0, -1, 0, 0, 0, 1 }
+};
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_anim4_gif)
 {
-    static const GifFrameSpec loop3[] = {
-        { 0, 0, 6, 6, 17, 5, 0, -1, 0, 0, 0, 0 },
-        { 0, 0, 6, 6, 33, 5, 0, -1, 0, 0, 0, 0 },
-        { 0, 0, 6, 6, 51, 5, 0, -1, 0, 0, 0, 0 }
-    };
-    static const GifFrameSpec interlaced[] = {
-        { 0, 0, 8, 8, 41, 10, 0, -1, 0, 1, 1, 0 }
-    };
-    static const GifFrameSpec dispose2[] = {
-        { 0,  0, 16, 12, 17, 10, 0, -1, 0, 0, 0, 0 },
-        { 3,  4,  5,  7, 33, 10, 2, -1, 0, 0, 0, 0 },
-        { 0,  0,  1,  1, 51, 10, 0, -1, 0, 0, 0, 0 }
-    };
-    static const GifFrameSpec dispose3[] = {
-        { 0, 0, 8, 8, 17, 10, 0, -1, 0, 0, 0, 0 },
-        { 2, 2, 4, 4, 33, 10, 3, -1, 0, 0, 0, 0 },
-        { 0, 0, 1, 1, 51, 10, 0, -1, 0, 0, 0, 0 }
-    };
-    static const GifFrameSpec transparent[] = {
-        { 0, 0, 6, 6, 0, 10, 1, 0, 0, 0, 1, 0 }
-    };
-    static const GifFrameSpec local_palette[] = {
-        { 0, 0, 8, 8, 17, 10, 0, -1,   0, 0, 0, 0 },
-        { 0, 0, 8, 8,  1, 10, 0, -1, 100, 0, 0, 0 }
-    };
-    static const GifFrameSpec gif87a[] = {
-        { 0, 0, 8, 8, 17, 0, 0, -1, 0, 0, 0, 0 }
-    };
-    static const GifFrameSpec short_frame[] = {
-        { 0, 0, 8, 8, 17, 10, 0, -1, 0, 0, 0, 16 }
-    };
-    static const GifFrameSpec zero_frame[] = {
-        { 0, 0, 0, 5, 17, 10, 0, -1, 0, 0, 0, 1 }
-    };
-
     /* Four flat frames, forever, at 100/200/300/400 ms. */
-    {
-        int w = 8, h = 8, frames = 4;
-        static const int idx[4]   = { 17, 33, 51, 67 };
-        static const int delay[4] = { 10, 20, 30, 40 };
-        int* px = (int*)malloc((size_t)w * h * frames * sizeof(int));
-        if (!px) return;
-        for (int f = 0; f < frames; ++f)
-            for (int i = 0; i < w * h; ++i) px[(size_t)f * w * h + i] = idx[f];
-        fixture_write_gif_pixels("anim4.gif", w, h, 0, px, delay, frames);
-        free(px);
-    }
+    static const int idx[4]   = { 17, 33, 51, 67 };
+    static const int delay[4] = { 10, 20, 30, 40 };
+    int* px = (int*)malloc((size_t)8 * 8 * 4 * sizeof(int));
+    if (!px) return;
+    for (int f = 0; f < 4; ++f)
+        for (int i = 0; i < 8 * 8; ++i) px[(size_t)f * 8 * 8 + i] = idx[f];
+    fixture_write_gif_pixels("anim4.gif", 8, 8, 0, px, delay, 4);
+    free(px);
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_slow75_gif)
+{
     /* Seventy-five frames held one second each: long enough for a frame
        reference to reach minutes. */
-    {
-        int w = 8, h = 8, frames = 75;
-        int* px     = (int*)malloc((size_t)w * h * frames * sizeof(int));
-        int* delay  = (int*)malloc((size_t)frames * sizeof(int));
-        if (px && delay) {
-            for (int f = 0; f < frames; ++f) {
-                delay[f] = 100;                      /* centiseconds: 1 s */
-                for (int i = 0; i < w * h; ++i) px[(size_t)f * w * h + i] = 17 + f;
-            }
-            fixture_write_gif_pixels("slow75.gif", w, h, 0, px, delay, frames);
+    int* px     = (int*)malloc((size_t)8 * 8 * 75 * sizeof(int));
+    int* delay  = (int*)malloc((size_t)75 * sizeof(int));
+    if (px && delay) {
+        for (int f = 0; f < 75; ++f) {
+            delay[f] = 100;                      /* centiseconds: 1 s */
+            for (int i = 0; i < 8 * 8; ++i) px[(size_t)f * 8 * 8 + i] = 17 + f;
         }
-        free(px);
-        free(delay);
+        fixture_write_gif_pixels("slow75.gif", 8, 8, 0, px, delay, 75);
     }
+    free(px);
+    free(delay);
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_anim_once_gif)
+{
     /* No Netscape extension: the file plays once. */
-    {
-        int w = 8, h = 8, frames = 2;
-        static const int idx[2]   = { 17, 33 };
-        static const int delay[2] = { 25, 25 };
-        int* px = (int*)malloc((size_t)w * h * frames * sizeof(int));
-        if (!px) return;
-        for (int f = 0; f < frames; ++f)
-            for (int i = 0; i < w * h; ++i) px[(size_t)f * w * h + i] = idx[f];
-        fixture_write_gif_pixels("anim_once.gif", w, h, -1, px, delay, frames);
-        free(px);
-    }
+    static const int idx[2]   = { 17, 33 };
+    static const int delay[2] = { 25, 25 };
+    int* px = (int*)malloc((size_t)8 * 8 * 2 * sizeof(int));
+    if (!px) return;
+    for (int f = 0; f < 2; ++f)
+        for (int i = 0; i < 8 * 8; ++i) px[(size_t)f * 8 * 8 + i] = idx[f];
+    fixture_write_gif_pixels("anim_once.gif", 8, 8, -1, px, delay, 2);
+    free(px);
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_delta_gif)
+{
     /* Frame 1 redraws only its left half; the unchanged right half arrives as
        gifcap's transparent delta entry and must not erase frame 0. */
-    {
-        int w = 16, h = 16, frames = 2;
-        int* px = (int*)malloc((size_t)w * h * frames * sizeof(int));
-        if (!px) return;
-        for (int f = 0; f < frames; ++f)
-            for (int y = 0; y < h; ++y)
-                for (int x = 0; x < w; ++x)
-                    px[(size_t)f * w * h + (size_t)y * w + x] =
-                        (f == 1 && x < w / 2) ? 33 : 17;
-        fixture_write_gif_pixels("delta.gif", w, h, 0, px, NULL, frames);
-        free(px);
-    }
+    int* px = (int*)malloc((size_t)16 * 16 * 2 * sizeof(int));
+    if (!px) return;
+    for (int f = 0; f < 2; ++f)
+        for (int y = 0; y < 16; ++y)
+            for (int x = 0; x < 16; ++x)
+                px[(size_t)f * 16 * 16 + (size_t)y * 16 + x] =
+                    (f == 1 && x < 8) ? 33 : 17;
+    fixture_write_gif_pixels("delta.gif", 16, 16, 0, px, NULL, 2);
+    free(px);
+}
 
-    fixture_write_gif_frames("anim_loop3.gif",   6, 6, 3, loop3,      3, false);
-    fixture_write_gif_frames("interlaced.gif",   8, 8, 1, interlaced, 1, false);
-    fixture_write_gif_frames("dispose2.gif",    16, 12, 1, dispose2,   3, false);
-    fixture_write_gif_frames("dispose3.gif",     8, 8, 1, dispose3,    3, false);
-    fixture_write_gif_frames("transparent.gif",   6, 6, 1, transparent, 1, false);
-    fixture_write_gif_frames("local_palette.gif", 8, 8, 1, local_palette, 2, false);
-    fixture_write_gif_frames("gif87a.gif",       8, 8, -1, gif87a,     1, true);
-    fixture_write_gif_frames("short_frame.gif",  8, 8, 1, short_frame,  1, false);
-    fixture_write_gif_frames("zero_frame.gif",   8, 8, 1, zero_frame,   1, false);
+DEFINE_REQUIRE_FIXTURE(require_fixture_anim_loop3_gif)
+{
+    fixture_write_gif_frames("anim_loop3.gif", 6, 6, 3, gif_loop3, 3, false);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_interlaced_gif)
+{
+    fixture_write_gif_frames("interlaced.gif", 8, 8, 1, gif_interlaced, 1, false);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_dispose2_gif)
+{
+    fixture_write_gif_frames("dispose2.gif", 16, 12, 1, gif_dispose2, 3, false);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_dispose3_gif)
+{
+    fixture_write_gif_frames("dispose3.gif", 8, 8, 1, gif_dispose3, 3, false);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_transparent_gif)
+{
+    fixture_write_gif_frames("transparent.gif", 6, 6, 1, gif_transparent, 1, false);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_local_palette_gif)
+{
+    fixture_write_gif_frames("local_palette.gif", 8, 8, 1, gif_local_palette, 2, false);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_gif87a_gif)
+{
+    fixture_write_gif_frames("gif87a.gif", 8, 8, -1, gif87a_frames, 1, true);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_short_frame_gif)
+{
+    fixture_write_gif_frames("short_frame.gif", 8, 8, 1, gif_short_frame, 1, false);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_zero_frame_gif)
+{
+    fixture_write_gif_frames("zero_frame.gif", 8, 8, 1, gif_zero_frame, 1, false);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_no_palette_gif)
+{
     fixture_write_gif_no_palette("no_palette.gif", 8, 8);
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_noisy_gif)
+{
     /* A frame big enough for its compressed data to span several sub-blocks:
        cancellation has something to stop in the middle of. */
-    {
-        int w = 100, h = 100, frames = 3;
-        int* px = (int*)malloc((size_t)w * h * frames * sizeof(int));
-        if (!px) return;
-        for (int f = 0; f < frames; ++f)
-            for (int y = 0; y < h; ++y)
-                for (int x = 0; x < w; ++x)
-                    px[(size_t)f * w * h + (size_t)y * w + x] =
-                        1 + (x * 7 + y * 13 + f * 5) % 8;
-        fixture_write_gif_pixels("noisy.gif", w, h, 0, px, NULL, frames);
-        free(px);
-    }
+    int* px = (int*)malloc((size_t)100 * 100 * 3 * sizeof(int));
+    if (!px) return;
+    for (int f = 0; f < 3; ++f)
+        for (int y = 0; y < 100; ++y)
+            for (int x = 0; x < 100; ++x)
+                px[(size_t)f * 100 * 100 + (size_t)y * 100 + x] =
+                    1 + (x * 7 + y * 13 + f * 5) % 8;
+    fixture_write_gif_pixels("noisy.gif", 100, 100, 0, px, NULL, 3);
+    free(px);
+}
 
-    fixture_write_gif_truncated("cut_frame.gif", 8, 8, gif87a, 1);
+DEFINE_REQUIRE_FIXTURE(require_fixture_cut_frame_gif)
+{
+    fixture_write_gif_truncated("cut_frame.gif", 8, 8, gif87a_frames, 1);
 }

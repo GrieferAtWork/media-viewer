@@ -13,7 +13,6 @@
    its duration and its disposal/blend flags. doc/media-fixtures.md.
    -------------------------------------------------------------------------- */
 
-void fixtures_prepare_webp(void);
 
 /* How a still fixture carries alpha: no alpha channel, the fixture_alpha_at
    channel, or alpha 0 in every pixel. */

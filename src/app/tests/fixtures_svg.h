@@ -11,7 +11,6 @@
    (10,10) .. (70,50) and a blue circle is centred at (80,80) with radius 15.
    -------------------------------------------------------------------------- */
 
-void fixtures_prepare_svg(void);
 
 void fixture_svg_shape(int* w, int* h,
                       int* rx, int* ry, int* rw, int* rh,

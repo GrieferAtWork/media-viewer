@@ -266,34 +266,75 @@ static bool write_container(const char* name, const char* source)
     return ok;
 }
 
-void fixtures_prepare_jxl(void)
+static const JxlSpec jxl_rgb        = { "jxl_rgb.jxl",       40, 30, 70, 3, 0,  0,  0,  1, 0 };
+static const JxlSpec jxl_gray       = { "jxl_gray.jxl",      24, 18, 71, 1, 0,  0,  0,  1, 0 };
+static const JxlSpec jxl_rgba       = { "jxl_rgba.jxl",      20, 16, 72, 4, 0,  0,  0,  1, 0 };
+static const JxlSpec jxl_thumb      = { "jxl_thumb.jxl",     40, 30, 70, 3, 10, 8,  73, 1, 0 };
+static const JxlSpec jxl_anim       = { "jxl_anim.jxl",      20, 16, 74, 3, 0,  0,  0,  3,  100 };
+static const JxlSpec jxl_anim_thumb = { "jxl_anim_thumb.jxl",20, 16, 74, 3, 5,  4,  75, 3,  100 };
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_jxl_rgb_jxl)
 {
-    static const JxlSpec specs[] = {
-        { "jxl_rgb.jxl",       40, 30, 70, 3, 0,  0,  0,  1, 0 },
-        { "jxl_gray.jxl",      24, 18, 71, 1, 0,  0,  0,  1, 0 },
-        { "jxl_rgba.jxl",      20, 16, 72, 4, 0,  0,  0,  1, 0 },
-        { "jxl_thumb.jxl",     40, 30, 70, 3, 10, 8,  73, 1, 0 },
-        { "jxl_anim.jxl",      20, 16, 74, 3, 0,  0,  0,  3,  100 },
-        { "jxl_anim_thumb.jxl",20, 16, 74, 3, 5,  4,  75, 3,  100 },
-    };
+    if (!fixture_write_jxl(&jxl_rgb))
+        printf("[fixtures] jxl_rgb.jxl: %s\n", util_last_error());
+}
 
-    for (size_t i = 0; i < countof(specs); ++i) {
-        if (!fixture_write_jxl(&specs[i]))
-            printf("[fixtures] %s: %s\n", specs[i].name, util_last_error());
-    }
+DEFINE_REQUIRE_FIXTURE(require_fixture_jxl_gray_jxl)
+{
+    if (!fixture_write_jxl(&jxl_gray))
+        printf("[fixtures] jxl_gray.jxl: %s\n", util_last_error());
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_jxl_rgba_jxl)
+{
+    if (!fixture_write_jxl(&jxl_rgba))
+        printf("[fixtures] jxl_rgba.jxl: %s\n", util_last_error());
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_jxl_thumb_jxl)
+{
+    if (!fixture_write_jxl(&jxl_thumb))
+        printf("[fixtures] jxl_thumb.jxl: %s\n", util_last_error());
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_jxl_anim_jxl)
+{
+    if (!fixture_write_jxl(&jxl_anim))
+        printf("[fixtures] jxl_anim.jxl: %s\n", util_last_error());
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_jxl_anim_thumb_jxl)
+{
+    if (!fixture_write_jxl(&jxl_anim_thumb))
+        printf("[fixtures] jxl_anim_thumb.jxl: %s\n", util_last_error());
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_jxl_container_jxl)
+{
     /* The codestream of jxl_rgb.jxl, wrapped in a container. */
+    require_fixture_jxl_rgb_jxl();
     if (!write_container("jxl_container.jxl", "jxl_rgb.jxl"))
         printf("[fixtures] jxl_container.jxl: %s\n", util_last_error());
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_jxl_head_only_jxl)
+{
     /* The codestream marker, nothing after it. */
+    require_fixture_jxl_rgb_jxl();
     if (!write_prefix("jxl_head_only.jxl", "jxl_rgb.jxl", 2))
         printf("[fixtures] jxl_head_only.jxl: %s\n", util_last_error());
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_jxl_cut_jxl)
+{
     /* A codestream cut inside the first frame. */
+    require_fixture_jxl_rgb_jxl();
     if (!write_prefix("jxl_cut.jxl", "jxl_rgb.jxl", 40))
         printf("[fixtures] jxl_cut.jxl: %s\n", util_last_error());
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_not_jxl_jxl)
+{
     /* Bytes that name a JPEG XL file by extension and are none. */
     static const unsigned char junk[16] = {
         0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77,
@@ -301,8 +342,12 @@ void fixtures_prepare_jxl(void)
     };
     if (!fixture_write_raw("not_jxl.jxl", junk, sizeof junk))
         printf("[fixtures] not_jxl.jxl: %s\n", util_last_error());
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_jxl_as_txt_txt)
+{
     /* A codestream under a text extension: the header decides. */
+    require_fixture_jxl_gray_jxl();
     if (!write_prefix("jxl_as_txt.txt", "jxl_gray.jxl", 0))
         printf("[fixtures] jxl_as_txt.txt: %s\n", util_last_error());
 }

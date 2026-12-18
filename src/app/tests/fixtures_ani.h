@@ -20,29 +20,28 @@
     -------------------------------------------------------------------------- */
 
 typedef struct AniFrameSpec {
-    IcoFrameSpec body;      /* the CUR resource of the frame        */
-    const char*  fourcc;    /* NULL: 'icon'                         */
-    long long    cut;       /* 0: the whole blob; N: keep N bytes   */
-    int          type;      /* the CUR header's type; 0: 2          */
+    IcoFrameSpec body;      /* the CUR resource of the frame */
+    const char*  fourcc;    /* NULL: 'icon' */
+    long long    cut;       /* 0: the whole blob; N: keep N bytes */
+    int          type;      /* the CUR header's type; 0: 2 */
 } AniFrameSpec;
 
 typedef struct AniSpec {
-    int                frames;      /* cFrames                        */
-    int                steps;       /* cSteps                         */
+    int                frames;      /* cFrames */
+    int                steps;       /* cSteps */
     int                jif_rate;    /* jifRate: a step's default hold */
-    int                head_size;   /* cbSizeof; 0: 36                */
-    int                flags;       /* fl; 0: AF_ICON                 */
-    const int*         rate;        /* NULL: no 'rate' chunk          */
+    int                head_size;   /* cbSizeof; 0: 36 */
+    int                flags;       /* fl; 0: AF_ICON */
+    const int*         rate;        /* NULL: no 'rate' chunk */
     int                rate_count;
-    const int*         seq;         /* NULL: no 'seq' chunk           */
+    const int*         seq;         /* NULL: no 'seq' chunk */
     int                seq_count;
-    const char*        list_type;   /* NULL: 'ICON'                   */
-    bool               no_frames;   /* leave the 'fram' chunk out     */
+    const char*        list_type;   /* NULL: 'ICON' */
+    bool               no_frames;   /* leave the 'fram' chunk out */
     const AniFrameSpec* frame;
 } AniSpec;
 
 bool fixture_write_ani(const char* name, const AniSpec* spec);
 
-void fixtures_prepare_ani(void);
 
 #endif

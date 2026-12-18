@@ -11,6 +11,7 @@
 #include "../media.h"     /* Media: test_reset_view_zoom */
 #include "../posstore.h"  /* PosStore: the position helpers below */
 #include "test_frame.h"   /* Frame, test_frame_capture/free/px */
+#include "fixtures.h"     /* require_fixture_*: the media files a test needs */
 
 /* --------------------------------------------------------------------------
    test_core.c - the self-test harness.

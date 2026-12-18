@@ -274,29 +274,63 @@ bool fixture_write_ico_header(const char* name, int type, int count)
     return ok;
 }
 
-void fixtures_prepare_ico(void)
-{
-    static const IcoFrameSpec three[] = {
-        { 16, 16, 32, 1, true,  0, 0, -1 },   /* alpha in the channel and a mask */
-        {  8,  8, 24, 2, true,  0, 0, -1 },   /* alpha from the mask */
-        { 32, 32, 16, 3, false, 0, 0, -1 }    /* no mask at all */
-    };
-    static const IcoFrameSpec one[]      = { { 24, 24, 32, 4, false, 0, 0, -1 } };
-    static const IcoFrameSpec pngs[]     = { { 10, 10, 0, 5, false, 0, 0, -1 },
+static const IcoFrameSpec ico_three[] = {
+    { 16, 16, 32, 1, true,  0, 0, -1 },   /* alpha in the channel and a mask */
+    {  8,  8, 24, 2, true,  0, 0, -1 },   /* alpha from the mask */
+    { 32, 32, 16, 3, false, 0, 0, -1 }    /* no mask at all */
+};
+static const IcoFrameSpec ico_one[]      = { { 24, 24, 32, 4, false, 0, 0, -1 } };
+static const IcoFrameSpec ico_pngs[]     = { { 10, 10, 0, 5, false, 0, 0, -1 },
                                              { 20, 20, 0, 6, false, 0, 0, -1 } };
-    static const IcoFrameSpec big[]      = { { 0, 0, 8, 7, true, 0, 0, -1 } };  /* 256x256 */
-    static const IcoFrameSpec rle[]      = { { 8, 8, 32, 1, false, 0, 1, -1 } };
-    static const IcoFrameSpec past_end[] = { { 8, 8, 32, 1, false, 0, 0, 100000 } };
-    static const IcoFrameSpec rows[]     = { { 6, 6, 24, 1, true, 18, 0, -1 } };
+static const IcoFrameSpec ico_big[]      = { { 0, 0, 8, 7, true, 0, 0, -1 } };  /* 256x256 */
+static const IcoFrameSpec ico_rle[]      = { { 8, 8, 32, 1, false, 0, 1, -1 } };
+static const IcoFrameSpec ico_past_end[] = { { 8, 8, 32, 1, false, 0, 0, 100000 } };
+static const IcoFrameSpec ico_rows[]     = { { 6, 6, 24, 1, true, 18, 0, -1 } };
 
-    fixture_write_ico("icon3.ico",   three, 3);
-    fixture_write_ico("icon1.ico",   one,   1);
-    fixture_write_ico("iconpng.ico", pngs,  2);
-    fixture_write_ico("icon256.ico", big,   1);
+/* Cursors: type 2, with the hotspot in the record's planes and bit-count
+   bytes. */
+static const IcoFrameSpec cur_three[] = {
+    { 16, 16, 32, 1, true,  0, 0, -1 },
+    {  8,  8, 24, 2, true,  0, 0, -1 },
+    { 24, 24, 32, 3, false, 0, 0, -1 }
+};
+static const IcoFrameSpec cur_pngs[]  = { { 10, 10, 0, 5, false, 0, 0, -1 },
+                                          { 20, 20, 0, 6, false, 0, 0, -1 } };
+static const IcoFrameSpec cur_far[]   = { { 8, 8, 32, 1, false, 0, 0, 100000 } };
+static const IcoFrameSpec cur_mono[]  = { { 32, 32, 1, 7, true, 0, 0, -1 } };
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_icon3_ico)
+{
+    fixture_write_ico("icon3.ico", ico_three, 3);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_icon1_ico)
+{
+    fixture_write_ico("icon1.ico", ico_one, 1);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_iconpng_ico)
+{
+    fixture_write_ico("iconpng.ico", ico_pngs, 2);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_icon256_ico)
+{
+    fixture_write_ico("icon256.ico", ico_big, 1);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_icon_type0_ico)
+{
     fixture_write_ico_header("icon_type0.ico", 0, 1);
-    fixture_write_ico_header("icon_empty.ico", 1, 0);
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_icon_empty_ico)
+{
+    fixture_write_ico_header("icon_empty.ico", 1, 0);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_icon_dir_cut_ico)
+{
     /* Three records promised, two written. */
     static const unsigned char cut_dir[] = {
         0x00, 0x00, 0x01, 0x00, 0x03, 0x00,
@@ -304,29 +338,50 @@ void fixtures_prepare_ico(void)
         0x08, 0x08, 0x00, 0x00, 0x40, 0x00, 0x00, 0x00, 0x26, 0x00, 0x00, 0x00
     };
     fixture_write_raw("icon_dir_cut.ico", cut_dir, sizeof cut_dir);
+}
 
-    fixture_write_ico("icon_rle.ico",   rle,  1);
-    fixture_write_ico("icon_far.ico",   past_end, 1);
-    fixture_write_ico("icon_rows.ico",  rows, 1);
+DEFINE_REQUIRE_FIXTURE(require_fixture_icon_rle_ico)
+{
+    fixture_write_ico("icon_rle.ico", ico_rle, 1);
+}
 
-    /* Cursors: type 2, with the hotspot in the record's planes and bit-count
-       bytes. */
-    static const IcoFrameSpec cur_three[] = {
-        { 16, 16, 32, 1, true,  0, 0, -1 },
-        {  8,  8, 24, 2, true,  0, 0, -1 },
-        { 24, 24, 32, 3, false, 0, 0, -1 }
-    };
-    static const IcoFrameSpec cur_pngs[]  = { { 10, 10, 0, 5, false, 0, 0, -1 },
-                                              { 20, 20, 0, 6, false, 0, 0, -1 } };
-    static const IcoFrameSpec cur_far[]   = { { 8, 8, 32, 1, false, 0, 0, 100000 } };
-    static const IcoFrameSpec cur_mono[]  = { { 32, 32, 1, 7, true, 0, 0, -1 } };
+DEFINE_REQUIRE_FIXTURE(require_fixture_icon_far_ico)
+{
+    fixture_write_ico("icon_far.ico", ico_past_end, 1);
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_icon_rows_ico)
+{
+    fixture_write_ico("icon_rows.ico", ico_rows, 1);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_cursor_arrow_cur)
+{
     fixture_write_cur("cursor_arrow.cur", cur_three, 3, 12, 12);
-    fixture_write_cur("cursor_png.cur",   cur_pngs,  2, 4, 5);
-    fixture_write_cur("cursor_far.cur",   cur_far,   1, 3, 7);
-    fixture_write_cur("cursor_mono.cur",  cur_mono,  1, 5, 5);
-    fixture_write_ico_header("cursor_empty.cur", 2, 0);
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_cursor_png_cur)
+{
+    fixture_write_cur("cursor_png.cur", cur_pngs, 2, 4, 5);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_cursor_far_cur)
+{
+    fixture_write_cur("cursor_far.cur", cur_far, 1, 3, 7);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_cursor_mono_cur)
+{
+    fixture_write_cur("cursor_mono.cur", cur_mono, 1, 5, 5);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_cursor_empty_cur)
+{
+    fixture_write_ico_header("cursor_empty.cur", 2, 0);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_cursor_ico)
+{
     /* A cursor head cut short: the extension decides, the header is incomplete. */
     static const unsigned char cursor[] = {
         0x00, 0x00, 0x02, 0x00, 0x01, 0x00, 0x10, 0x10, 0x00, 0x00,

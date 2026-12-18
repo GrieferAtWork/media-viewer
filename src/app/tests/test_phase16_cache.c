@@ -128,6 +128,7 @@ static void t16_32_cached_text_side_gets_its_pane(Window* win)
    step, with no reload. */
 static void t16_33_cached_video_plays_after_the_step(Window* win)
 {
+    require_fixture_video_av_mkv();
     counts(0, 1, 2);
     char* image = still("p16_vid_a.png", 321);
     char* video = fixture_path("video_av.mkv");
@@ -156,6 +157,7 @@ static void t16_33_cached_video_plays_after_the_step(Window* win)
    media of the unit it left does not survive behind it. */
 static void t16_34_rotation_back_repaints_the_whole_pane(Window* win)
 {
+    require_fixture_media1200x600_ppm();
     const Config* cfg = window_config(win);
     counts(1, 1, 2);
     char* little = still("p16_back_little.png", 331);
@@ -198,6 +200,7 @@ static void t16_34_rotation_back_repaints_the_whole_pane(Window* win)
    onto it shows the whole media, never the thumbnail it had reached. */
 static void t16_35_cached_picture_keeps_decoding(Window* win)
 {
+    require_fixture_exif_preview_jpg();
     counts(1, 1, 2);
     char* away = still("p16_away.png", 351);
     char* big  = fixture_path("exif_preview.jpg");   /* 1200x900, 32x32 preview */
@@ -231,6 +234,7 @@ static void t16_35_cached_picture_keeps_decoding(Window* win)
    produces frames and audio. */
 static void t16_36_cached_video_survives_a_round_trip(Window* win)
 {
+    require_fixture_video_av_mkv();
     counts(1, 1, 2);
     char* away  = still("p16_away.png", 361);
     char* video = fixture_path("video_av.mkv");
@@ -363,6 +367,7 @@ static void t16_38_description_side_loads_every_way(Window* win)
     description the cursor left behind does not take over the media pane. */
 static void t16_39_text_behind_the_cursor_stays_in_its_pane(Window* win)
 {
+    require_fixture_notes_txt();
     counts(1, 0, 2);
     char* prose  = fixture_path("notes.txt");
     char* image  = still("p16_pair.png", 391);

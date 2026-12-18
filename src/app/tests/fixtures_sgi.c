@@ -305,157 +305,238 @@ static void put_hand_rle(const char* name, int w, int h, int planes, int bpc,
     buf_free(&b);
 }
 
-void fixtures_prepare_sgi(void)
+static void write_sgi_picture(const SgiSpec* spec)
 {
-    static const SgiSpec* specs[] = {
-        &SGI_GRAY, &SGI_RGB, &SGI_RGBA, &SGI_RGB16, &SGI_RGBA16,
-        &SGI_RLE_GRAY, &SGI_RLE_RGB, &SGI_RLE_RGBA, &SGI_RLE_RGB16, &SGI_RLE_RGBA16,
-        &SGI_DIM1, &SGI_DIM2, &SGI_RLE_MAXRUN, &SGI_RLE_TERM8, &SGI_RLE_TERM16,
-        &SGI_RLE_UNSORT
-    };
+    Buf b;
+    buf_init(&b);
+    put_picture(&b, spec);
+    if (!write_buf(spec->name, &b))
+        printf("[fixtures] %s: %s\n", spec->name, util_last_error());
+    buf_free(&b);
+}
 
-    for (size_t i = 0; i < countof(specs); ++i) {
-        Buf b;
-        buf_init(&b);
-        put_picture(&b, specs[i]);
-        if (!write_buf(specs[i]->name, &b))
-            printf("[fixtures] %s: %s\n", specs[i]->name, util_last_error());
-        buf_free(&b);
-    }
+/* Headers that refuse themselves. */
+static void write_sgi_bad_header(const char* name, int storage, int bpc, int dim,
+                                 int x, int y, int z, unsigned cmap)
+{
+    Buf b;
+    buf_init(&b);
+    put_header(&b, 0x01DA, storage, bpc, dim, x, y, z, cmap);
+    if (!write_buf(name, &b))
+        printf("[fixtures] %s: %s\n", name, util_last_error());
+    buf_free(&b);
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_sgi_gray_sgi)     { write_sgi_picture(&SGI_GRAY); }
+DEFINE_REQUIRE_FIXTURE(require_fixture_sgi_rgb_sgi)      { write_sgi_picture(&SGI_RGB); }
+DEFINE_REQUIRE_FIXTURE(require_fixture_sgi_rgba_sgi)     { write_sgi_picture(&SGI_RGBA); }
+DEFINE_REQUIRE_FIXTURE(require_fixture_sgi_rgb16_sgi)    { write_sgi_picture(&SGI_RGB16); }
+DEFINE_REQUIRE_FIXTURE(require_fixture_sgi_rgba16_sgi)   { write_sgi_picture(&SGI_RGBA16); }
+DEFINE_REQUIRE_FIXTURE(require_fixture_sgi_rle_gray_sgi) { write_sgi_picture(&SGI_RLE_GRAY); }
+DEFINE_REQUIRE_FIXTURE(require_fixture_sgi_rle_rgb_sgi)  { write_sgi_picture(&SGI_RLE_RGB); }
+DEFINE_REQUIRE_FIXTURE(require_fixture_sgi_rle_rgba_sgi) { write_sgi_picture(&SGI_RLE_RGBA); }
+DEFINE_REQUIRE_FIXTURE(require_fixture_sgi_rle_rgb16_sgi){ write_sgi_picture(&SGI_RLE_RGB16); }
+DEFINE_REQUIRE_FIXTURE(require_fixture_sgi_rle_rgba16_sgi){ write_sgi_picture(&SGI_RLE_RGBA16); }
+DEFINE_REQUIRE_FIXTURE(require_fixture_sgi_dim1_sgi)     { write_sgi_picture(&SGI_DIM1); }
+DEFINE_REQUIRE_FIXTURE(require_fixture_sgi_dim2_sgi)     { write_sgi_picture(&SGI_DIM2); }
+DEFINE_REQUIRE_FIXTURE(require_fixture_sgi_rle_maxrun_sgi){ write_sgi_picture(&SGI_RLE_MAXRUN); }
+DEFINE_REQUIRE_FIXTURE(require_fixture_sgi_rle_term8_sgi){ write_sgi_picture(&SGI_RLE_TERM8); }
+DEFINE_REQUIRE_FIXTURE(require_fixture_sgi_rle_term16_sgi){ write_sgi_picture(&SGI_RLE_TERM16); }
+DEFINE_REQUIRE_FIXTURE(require_fixture_sgi_rle_unsort_sgi){ write_sgi_picture(&SGI_RLE_UNSORT); }
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_sgi_scale16_sgi)
+{
     /* 2-byte samples chosen so the division by 257 shows: 65535 -> 255,
        32767 -> 127, 257 -> 1, 256 -> 0, 128 -> 0, 0 -> 0. */
-    {
-        Buf b;
-        buf_init(&b);
-        put_header(&b, 0x01DA, 0, 2, 3, 3, 2, 1, 0);
-        for (int i = 0; i < 6; ++i) put_be16(&b, g_scale16[i]);
-        if (!write_buf("sgi_scale16.sgi", &b))
-            printf("[fixtures] sgi_scale16.sgi: %s\n", util_last_error());
-        buf_free(&b);
-    }
+    Buf b;
+    buf_init(&b);
+    put_header(&b, 0x01DA, 0, 2, 3, 3, 2, 1, 0);
+    for (int i = 0; i < 6; ++i) put_be16(&b, g_scale16[i]);
+    if (!write_buf("sgi_scale16.sgi", &b))
+        printf("[fixtures] sgi_scale16.sgi: %s\n", util_last_error());
+    buf_free(&b);
+}
 
-    /* Headers that refuse themselves. */
-    static const struct { const char* name; int storage, bpc, dim, x, y, z; unsigned cmap; } bad[] = {
-        { "sgi_bad_storage.sgi",    2, 1, 3, 4, 4, 1, 0 },
-        { "sgi_bad_bpc.sgi",        0, 4, 3, 4, 4, 1, 0 },
-        { "sgi_bad_dim.sgi",        0, 1, 4, 4, 4, 1, 0 },
-        { "sgi_cmap1.sgi",          0, 1, 3, 4, 4, 1, 1 },
-        { "sgi_cmap2.sgi",          0, 1, 3, 4, 4, 1, 2 },
-        { "sgi_cmap3.sgi",          0, 1, 3, 4, 4, 1, 3 },
-        { "sgi_zsize2.sgi",         0, 1, 3, 4, 4, 2, 0 },
-        { "sgi_zsize5.sgi",         0, 1, 3, 4, 4, 5, 0 },
-        { "sgi_zsize_dim2.sgi",     0, 1, 2, 4, 4, 3, 0 },
-        { "sgi_zero_width.sgi",     0, 1, 3, 0, 4, 1, 0 },
-        { "sgi_zero_height.sgi",    0, 1, 3, 4, 0, 1, 0 },
-    };
-    for (size_t i = 0; i < countof(bad); ++i) {
-        Buf b;
-        buf_init(&b);
-        put_header(&b, 0x01DA, bad[i].storage, bad[i].bpc, bad[i].dim,
-                   bad[i].x, bad[i].y, bad[i].z, bad[i].cmap);
-        if (!write_buf(bad[i].name, &b))
-            printf("[fixtures] %s: %s\n", bad[i].name, util_last_error());
-        buf_free(&b);
-    }
+DEFINE_REQUIRE_FIXTURE(require_fixture_sgi_bad_storage_sgi)
+{
+    write_sgi_bad_header("sgi_bad_storage.sgi", 2, 1, 3, 4, 4, 1, 0);
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_sgi_bad_bpc_sgi)
+{
+    write_sgi_bad_header("sgi_bad_bpc.sgi", 0, 4, 3, 4, 4, 1, 0);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_sgi_bad_dim_sgi)
+{
+    write_sgi_bad_header("sgi_bad_dim.sgi", 0, 1, 4, 4, 4, 1, 0);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_sgi_cmap1_sgi)
+{
+    write_sgi_bad_header("sgi_cmap1.sgi", 0, 1, 3, 4, 4, 1, 1);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_sgi_cmap2_sgi)
+{
+    write_sgi_bad_header("sgi_cmap2.sgi", 0, 1, 3, 4, 4, 1, 2);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_sgi_cmap3_sgi)
+{
+    write_sgi_bad_header("sgi_cmap3.sgi", 0, 1, 3, 4, 4, 1, 3);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_sgi_zsize2_sgi)
+{
+    write_sgi_bad_header("sgi_zsize2.sgi", 0, 1, 3, 4, 4, 2, 0);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_sgi_zsize5_sgi)
+{
+    write_sgi_bad_header("sgi_zsize5.sgi", 0, 1, 3, 4, 4, 5, 0);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_sgi_zsize_dim2_sgi)
+{
+    write_sgi_bad_header("sgi_zsize_dim2.sgi", 0, 1, 2, 4, 4, 3, 0);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_sgi_zero_width_sgi)
+{
+    write_sgi_bad_header("sgi_zero_width.sgi", 0, 1, 3, 0, 4, 1, 0);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_sgi_zero_height_sgi)
+{
+    write_sgi_bad_header("sgi_zero_height.sgi", 0, 1, 3, 4, 0, 1, 0);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_sgi_truncated_sgi)
+{
     /* A head shorter than the header: 300 bytes of sgi_gray.sgi. */
+    require_fixture_sgi_gray_sgi();
     if (!copy_fixture("sgi_truncated.sgi", "sgi_gray.sgi", 300))
         printf("[fixtures] sgi_truncated.sgi: %s\n", util_last_error());
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_sgi_le_sgi)
+{
     /* The magic read little endian. */
-    {
-        Buf b;
-        buf_init(&b);
-        put_header(&b, 0xDA01, 0, 1, 3, 4, 4, 1, 0);
-        if (!write_buf("sgi_le.sgi", &b))
-            printf("[fixtures] sgi_le.sgi: %s\n", util_last_error());
-        buf_free(&b);
-    }
+    Buf b;
+    buf_init(&b);
+    put_header(&b, 0xDA01, 0, 1, 3, 4, 4, 1, 0);
+    if (!write_buf("sgi_le.sgi", &b))
+        printf("[fixtures] sgi_le.sgi: %s\n", util_last_error());
+    buf_free(&b);
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_sgi_cut_sgi)
+{
     /* Plain pixel data cut after three of eight scanlines. */
-    {
-        Buf b;
-        buf_init(&b);
-        put_header(&b, 0x01DA, 0, 1, 3, 10, 8, 1, 0);
-        for (int i = 0; i < 3 * 10; ++i) {
-            static const unsigned char v = 120;
-            buf_append(&b, &v, 1);
-        }
-        if (!write_buf("sgi_cut.sgi", &b))
-            printf("[fixtures] sgi_cut.sgi: %s\n", util_last_error());
-        buf_free(&b);
+    Buf b;
+    buf_init(&b);
+    put_header(&b, 0x01DA, 0, 1, 3, 10, 8, 1, 0);
+    for (int i = 0; i < 3 * 10; ++i) {
+        static const unsigned char v = 120;
+        buf_append(&b, &v, 1);
     }
+    if (!write_buf("sgi_cut.sgi", &b))
+        printf("[fixtures] sgi_cut.sgi: %s\n", util_last_error());
+    buf_free(&b);
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_sgi_rle_tables_sgi)
+{
     /* A picture whose tables need 8 bytes but whose file stops at 516. */
-    {
-        Buf b;
-        buf_init(&b);
-        put_header(&b, 0x01DA, 1, 1, 3, 2, 1, 1, 0);
-        static const unsigned char two[4] = { 0x02, 0x04, 0x01, 0x01 };
-        buf_append(&b, two, sizeof two);
-        if (!write_buf("sgi_rle_tables.sgi", &b))
-            printf("[fixtures] sgi_rle_tables.sgi: %s\n", util_last_error());
-        buf_free(&b);
-    }
+    Buf b;
+    buf_init(&b);
+    put_header(&b, 0x01DA, 1, 1, 3, 2, 1, 1, 0);
+    static const unsigned char two[4] = { 0x02, 0x04, 0x01, 0x01 };
+    buf_append(&b, two, sizeof two);
+    if (!write_buf("sgi_rle_tables.sgi", &b))
+        printf("[fixtures] sgi_rle_tables.sgi: %s\n", util_last_error());
+    buf_free(&b);
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_sgi_rle_extra_sgi)
+{
     /* A row finished by a run of 6, followed by bytes that carry nothing. */
-    {
-        static const unsigned char blk[5] = { 0x06, 100, 0x03, 20, 0x00 };
-        put_hand_rle("sgi_rle_extra.sgi", 6, 1, 1, 1, 520, 5, blk, sizeof blk);
-    }
+    static const unsigned char blk[5] = { 0x06, 100, 0x03, 20, 0x00 };
+    put_hand_rle("sgi_rle_extra.sgi", 6, 1, 1, 1, 520, 5, blk, sizeof blk);
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_sgi_rle_short_sgi)
+{
     /* One row of six samples ending with a terminator after four of them. */
-    {
-        static const unsigned char blk[3] = { 0x04, 100, 0x00 };
-        put_hand_rle("sgi_rle_short.sgi", 6, 1, 1, 1, 520, 3, blk, sizeof blk);
-    }
+    static const unsigned char blk[3] = { 0x04, 100, 0x00 };
+    put_hand_rle("sgi_rle_short.sgi", 6, 1, 1, 1, 520, 3, blk, sizeof blk);
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_sgi_rle_over_sgi)
+{
     /* A run that counts more samples than the row has. */
-    {
-        static const unsigned char blk[3] = { 0x05, 90, 0x00 };
-        put_hand_rle("sgi_rle_over.sgi", 4, 1, 1, 1, 520, 3, blk, sizeof blk);
-    }
+    static const unsigned char blk[3] = { 0x05, 90, 0x00 };
+    put_hand_rle("sgi_rle_over.sgi", 4, 1, 1, 1, 520, 3, blk, sizeof blk);
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_sgi_rle_cut_sgi)
+{
     /* A literal run whose samples are not all inside the block. */
-    {
-        static const unsigned char blk[3] = { 0x83, 10, 20 };
-        put_hand_rle("sgi_rle_cut.sgi", 6, 1, 1, 1, 520, 3, blk, sizeof blk);
-    }
+    static const unsigned char blk[3] = { 0x83, 10, 20 };
+    put_hand_rle("sgi_rle_cut.sgi", 6, 1, 1, 1, 520, 3, blk, sizeof blk);
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_sgi_rle_lowoffset_sgi)
+{
     /* An offset below the first compressed byte. */
-    {
-        static const unsigned char blk[3] = { 0x02, 120, 0x00 };
-        put_hand_rle("sgi_rle_lowoffset.sgi", 2, 1, 1, 1, 500, 3, blk, sizeof blk);
-    }
+    static const unsigned char blk[3] = { 0x02, 120, 0x00 };
+    put_hand_rle("sgi_rle_lowoffset.sgi", 2, 1, 1, 1, 500, 3, blk, sizeof blk);
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_sgi_rle_pastend_sgi)
+{
     /* An offset past the end of the file. */
-    {
-        static const unsigned char blk[3] = { 0x02, 120, 0x00 };
-        put_hand_rle("sgi_rle_pastend.sgi", 2, 1, 1, 1, 100000, 3, blk, sizeof blk);
-    }
+    static const unsigned char blk[3] = { 0x02, 120, 0x00 };
+    put_hand_rle("sgi_rle_pastend.sgi", 2, 1, 1, 1, 100000, 3, blk, sizeof blk);
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_sgi_rle_biglen_sgi)
+{
     /* A length above 4 * width + 10. */
-    {
-        static const unsigned char blk[3] = { 0x02, 120, 0x00 };
-        put_hand_rle("sgi_rle_biglen.sgi", 2, 1, 1, 1, 520, 4 * 2 + 11, blk, sizeof blk);
-    }
+    static const unsigned char blk[3] = { 0x02, 120, 0x00 };
+    put_hand_rle("sgi_rle_biglen.sgi", 2, 1, 1, 1, 520, 4 * 2 + 11, blk, sizeof blk);
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_sgi_huge_sgi)
+{
     /* A header declaring more pixel data than a 32-bit count can hold. */
-    {
-        Buf b;
-        buf_init(&b);
-        put_header(&b, 0x01DA, 0, 2, 3, 65535, 65535, 4, 0);
-        if (!write_buf("sgi_huge.sgi", &b))
-            printf("[fixtures] sgi_huge.sgi: %s\n", util_last_error());
-        buf_free(&b);
-    }
+    Buf b;
+    buf_init(&b);
+    put_header(&b, 0x01DA, 0, 2, 3, 65535, 65535, 4, 0);
+    if (!write_buf("sgi_huge.sgi", &b))
+        printf("[fixtures] sgi_huge.sgi: %s\n", util_last_error());
+    buf_free(&b);
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_sgi_odd_bin)
+{
     /* The same bytes under names that say something else. */
+    require_fixture_sgi_rgb_sgi();
     if (!copy_fixture("sgi_odd.bin", "sgi_rgb.sgi", 0))
         printf("[fixtures] sgi_odd.bin: %s\n", util_last_error());
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_sgi_as_txt_txt)
+{
+    require_fixture_sgi_rgb16_sgi();
     if (!copy_fixture("sgi_as_txt.txt", "sgi_rgb16.sgi", 0))
         printf("[fixtures] sgi_as_txt.txt: %s\n", util_last_error());
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_png_as_sgi_sgi)
+{
+    require_fixture_truncated_png();
     if (!copy_fixture("png_as_sgi.sgi", "truncated.png", 0))
         printf("[fixtures] png_as_sgi.sgi: %s\n", util_last_error());
 }

@@ -65,6 +65,7 @@ static void show_order(Window* win, const char** paths, int count, const char* i
    dimensions, "Retry" to the right of "Open Externally". */
 static void t12_22_retry_beside_open_externally(Window* win)
 {
+    require_fixture_truncated_png();
     const Config* cfg = window_config(win);
     Frame* f = test_scene(win, "truncated.png", 600, 400);
 
@@ -104,6 +105,7 @@ static void t12_22_retry_beside_open_externally(Window* win)
    error view - with its own controls - comes back. */
 static void t12_23_retry_click_reloads_the_failed_file(Window* win)
 {
+    require_fixture_truncated_png();
     Frame* f = test_scene(win, "truncated.png", 600, 400);
 
     Media* before = render_media(window_render(win));
@@ -138,6 +140,7 @@ static void t12_23_retry_click_reloads_the_failed_file(Window* win)
    pixels afterwards. */
 static void t12_24_reload_of_media_that_decoded(Window* win)
 {
+    require_fixture_seed64_png();
     Frame* f = test_scene(win, "seed64.png", 600, 400);
 
     Media* item = render_media(window_render(win));
@@ -219,6 +222,7 @@ static void t12_25_reload_picks_up_a_replaced_file(Window* win)
 /* The menu entry, its glyph, and what greys it. */
 static void t12_26_reload_menu_entry_and_glyph(Window* win)
 {
+    require_fixture_seed8_png();
     Frame* f = test_scene(win, "seed8.png", 400, 300);
 
     int at = reload_menu_index(win);
@@ -267,6 +271,7 @@ static void t12_26_reload_menu_entry_and_glyph(Window* win)
    works. */
 static void t12_27_reload_key(Window* win)
 {
+    require_fixture_seed64_png();
     Config* cfg = window_config(win);
     Frame* f = test_scene(win, "seed64.png", 600, 400);
 
@@ -317,6 +322,8 @@ static void t12_27_reload_key(Window* win)
    a pair. */
 static void t12_28_reload_keeps_a_split_unit(Window* win)
 {
+    require_fixture_pair_png();
+    require_fixture_pair_txt();
     char* media = fixture_path("pair.png");
     char* text  = fixture_path("pair.txt");
     const char* order[2] = { media, text };
@@ -354,6 +361,7 @@ static void t12_28_reload_keeps_a_split_unit(Window* win)
    once it has its pixels. */
 static void t12_31_reload_during_a_load_keeps_the_picture(Window* win)
 {
+    require_fixture_seed64_png();
     Frame* f = test_scene(win, "seed64.png", 600, 400);
 
     test_loader_hold_upcoming(true);
@@ -524,6 +532,7 @@ static bool control_glyph_ink(Window* win, MediaOverlay* ov, HWND ctl, Command c
 
 static void t12_32_error_view_controls_show_their_glyphs(Window* win)
 {
+    require_fixture_truncated_png();
     static unsigned char mask[128 * 128];
 
     Frame* f = test_scene(win, "truncated.png", 600, 400);

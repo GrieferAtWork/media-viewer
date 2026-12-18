@@ -11,7 +11,6 @@
    doc/media-fixtures.md.
    -------------------------------------------------------------------------- */
 
-void fixtures_prepare_video(void);
 
 /* ffmpeg.exe with `args`, run from the executable's directory; its output goes
    to build\selftest\ffmpeg.log. false when it could not run or reported an

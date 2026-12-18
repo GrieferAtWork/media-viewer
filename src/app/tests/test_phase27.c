@@ -170,6 +170,9 @@ static void t27_1_ff_is_routed_to_the_farbfeld_reader(void)
 
 static void t27_2_the_farbfeld_magic_is_recognised(void)
 {
+    require_fixture_ff_16bit_ff();
+    require_fixture_ff_alpha_ff();
+    require_fixture_ff_rgb_ff();
     static const struct { const char* name; int w, h; } cases[] = {
         { "ff_rgb.ff",   40, 30 },
         { "ff_alpha.ff", 20, 16 },
@@ -203,6 +206,9 @@ static void t27_2_the_farbfeld_magic_is_recognised(void)
 
 static void t27_3_open_reports_geometry(void)
 {
+    require_fixture_ff_16bit_ff();
+    require_fixture_ff_alpha_ff();
+    require_fixture_ff_rgb_ff();
     const Loader* l = ff_handler();
     static const struct { const char* name; int w, h; } cases[] = {
         { "ff_rgb.ff",   40, 30 },
@@ -233,6 +239,7 @@ static void t27_3_open_reports_geometry(void)
 
 static void t27_4_a_farbfeld_picture_decodes(void)
 {
+    require_fixture_ff_rgb_ff();
     Image im;
     image_init(&im, test_app());
     if (!ff_decode_fixture("ff_rgb.ff", &im)) return;
@@ -247,6 +254,7 @@ static void t27_4_a_farbfeld_picture_decodes(void)
 
 static void t27_5_the_fourth_channel_is_alpha(void)
 {
+    require_fixture_ff_alpha_ff();
     Image im;
     image_init(&im, test_app());
     if (!ff_decode_fixture("ff_alpha.ff", &im)) return;
@@ -264,6 +272,7 @@ static void t27_5_the_fourth_channel_is_alpha(void)
 
 static void t27_6_16_bit_samples_scale_by_257(void)
 {
+    require_fixture_ff_16bit_ff();
     Image im;
     image_init(&im, test_app());
     if (!ff_decode_fixture("ff_16bit.ff", &im)) return;
@@ -291,6 +300,7 @@ static void t27_6_16_bit_samples_scale_by_257(void)
 
 static void t27_7_a_header_without_pixels_reports(void)
 {
+    require_fixture_ff_header_only_ff();
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
     expect(ff_open("ff_header_only.ff", true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
@@ -306,6 +316,7 @@ static void t27_7_a_header_without_pixels_reports(void)
 
 static void t27_8_cut_pixel_data_reports_it(void)
 {
+    require_fixture_ff_cut_ff();
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
     expect(ff_open("ff_cut.ff", true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
@@ -321,6 +332,7 @@ static void t27_8_cut_pixel_data_reports_it(void)
 
 static void t27_9_a_header_of_zero_size_is_rejected(void)
 {
+    require_fixture_ff_zero_size_ff();
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
     expect(ff_open("ff_zero_size.ff", true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
@@ -336,6 +348,7 @@ static void t27_9_a_header_of_zero_size_is_rejected(void)
 
 static void t27_10_not_a_farbfeld_header_says_so(void)
 {
+    require_fixture_not_ff_ff();
     char* path = fixture_path("not_ff.ff");
     MediaProbe p;
     expect(test_mediatype_probe_file(path, &p),
@@ -359,6 +372,7 @@ static void t27_10_not_a_farbfeld_header_says_so(void)
 
 static void t27_11_a_farbfeld_header_beats_the_extension(void)
 {
+    require_fixture_ff_as_txt_txt();
     char* path = fixture_path("ff_as_txt.txt");
     MediaProbe p;
     expect(test_mediatype_probe_file(path, &p),
@@ -384,6 +398,7 @@ static void t27_11_a_farbfeld_header_beats_the_extension(void)
 
 static void t27_12_cancellation_stops_the_decode(void)
 {
+    require_fixture_ff_rgb_ff();
     long long baseline = test_image_live_buffers();
 
     /* Already cancelled: open does not read a byte. */
@@ -409,6 +424,7 @@ static void t27_12_cancellation_stops_the_decode(void)
 
 static void t27_13_a_still_is_held_and_has_no_next(void)
 {
+    require_fixture_ff_rgb_ff();
     const Loader* l = ff_handler();
     long long baseline = test_image_live_buffers();
 
@@ -444,6 +460,7 @@ static void t27_13_a_still_is_held_and_has_no_next(void)
 
 static void t27_14_a_farbfeld_on_screen_is_a_still(Window* win)
 {
+    require_fixture_ff_alpha_ff();
     Frame* f = test_scene(win, "ff_alpha.ff", 400, 300);
     Media* item = render_media(window_render(win));
 

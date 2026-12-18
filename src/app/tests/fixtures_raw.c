@@ -164,3 +164,20 @@ bool fixture_write_dng_short(const char* name, int w, int h, int bands)
     unsigned int full = (unsigned int)w * (unsigned int)h * 6u;
     return write_dng(name, w, h, bands, 0, 0, 0, full, full / 2u);
 }
+
+/* A banded raw plane with a bitmap preview, one without a preview, and one
+   whose raw strip is cut short. */
+DEFINE_REQUIRE_FIXTURE(require_fixture_raw_bands_dng)
+{
+    fixture_write_dng("raw_bands.dng", 64, 48, 4, 16, 12, 301);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_raw_plain_dng)
+{
+    fixture_write_dng("raw_plain.dng", 32, 24, 2, 0, 0, 0);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_raw_short_dng)
+{
+    fixture_write_dng_short("raw_short.dng", 32, 32, 2);
+}

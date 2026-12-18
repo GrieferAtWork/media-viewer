@@ -466,6 +466,8 @@ static size_t feed_written(Window* win)
    pipe under the dropped name, the title names it, and it is loaded. */
 static void t2_19_ole_drop_shows_file(Window* win)
 {
+    require_fixture_seed16_png();
+    require_fixture_seed64_png();
     Frame* scene = test_scene(win, "seed16.png", 640, 480);
     if (!scene) return;
     test_frame_free(scene);
@@ -508,6 +510,9 @@ static void t2_19_ole_drop_shows_file(Window* win)
    the dropped file, the cursor starts at it, the window keeps its size and bar. */
 static void t2_20_drop_reinitializes_view_order(Window* win)
 {
+    require_fixture_seed16_png();
+    require_fixture_seed64_png();
+    require_fixture_seed8_png();
     Config* cfg = window_config(win);
     /* The bar rule hides the band for a still image; the shell itself is what a
        drop must keep. */
@@ -558,6 +563,7 @@ static void t2_20_drop_reinitializes_view_order(Window* win)
 /* Contents handed over as a stream reach the pipe byte for byte. */
 static void t2_21_drop_contents_as_stream(Window* win)
 {
+    require_fixture_seed16_png();
     Frame* scene = test_scene(win, "seed16.png", 640, 480);
     if (!scene) return;
     test_frame_free(scene);
@@ -589,6 +595,7 @@ static void t2_21_drop_contents_as_stream(Window* win)
 /* A dropped directory changes nothing on screen. */
 static void t2_22_dropped_directory_is_ignored(Window* win)
 {
+    require_fixture_seed64_png();
     Frame* before = test_scene(win, "seed64.png", 640, 480);
     if (!before) return;
 
@@ -613,6 +620,8 @@ static void t2_22_dropped_directory_is_ignored(Window* win)
 /* A descriptor without contents leaves the window alone. */
 static void t2_23_drop_without_contents(Window* win)
 {
+    require_fixture_empty_png();
+    require_fixture_seed16_png();
     Frame* before = test_scene(win, "seed16.png", 640, 480);
     if (!before) return;
 
@@ -633,6 +642,8 @@ static void t2_23_drop_without_contents(Window* win)
    is a file; a directory listed first is skipped. */
 static void t2_24_shell_drop_files(Window* win)
 {
+    require_fixture_seed16_png();
+    require_fixture_seed8_png();
     Frame* scene = test_scene(win, "seed16.png", 640, 480);
     if (!scene) return;
     test_frame_free(scene);
@@ -687,6 +698,8 @@ static void t2_24_shell_drop_files(Window* win)
    original path: nothing is staged, the directory listed first is skipped. */
 static void t2_25_ole_hdrop_keeps_original_path(Window* win)
 {
+    require_fixture_seed16_png();
+    require_fixture_seed64_png();
     Frame* scene = test_scene(win, "seed16.png", 640, 480);
     if (!scene) return;
     test_frame_free(scene);
@@ -744,6 +757,9 @@ static void t2_25_ole_hdrop_keeps_original_path(Window* win)
    exactly one of its own. */
 static void t2_26_second_drop_replaces_the_feed(Window* win)
 {
+    require_fixture_seed16_png();
+    require_fixture_seed64_png();
+    require_fixture_seed8_png();
     Frame* scene = test_scene(win, "seed16.png", 640, 480);
     if (!scene) return;
     test_frame_free(scene);

@@ -25,6 +25,5 @@ int  fixture_jbig_value(unsigned int seed, int x, int y, int planes);
 int  fixture_jbig_luma(unsigned int seed, int x, int y, int planes);
 bool fixture_write_jbig(const char* name, const JbigSpec* spec);
 
-void fixtures_prepare_jbig(void);
 
 #endif

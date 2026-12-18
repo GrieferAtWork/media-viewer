@@ -69,6 +69,8 @@ static const char* menu_label(Window* win, Command cmd)
    Every command has a name and a label, so a layout can list any of them. */
 static void t7_11_menu_items(Window* win)
 {
+    require_fixture_seed8_png();
+    require_fixture_video_av_mkv();
     Config* cfg = window_config(win);
     UIMenu* m = window_menu(win);
 
@@ -182,6 +184,7 @@ static void t7_11_menu_items(Window* win)
    silences it, and each entry is dispatched as its own command. */
 static void t7_27_menu_volume_actions(Window* win)
 {
+    require_fixture_video_av_mkv();
     p7_bar_always();
     Frame* f = test_scene(win, "video_av.mkv", 800, 300);
 
@@ -244,6 +247,10 @@ static void t7_27_menu_volume_actions(Window* win)
    nothing. */
 static void t7_45_unusable_menu_entries_are_greyed(Window* win)
 {
+    require_fixture_notes_txt();
+    require_fixture_seed16_png();
+    require_fixture_seed64_png();
+    require_fixture_seed8_png();
     Config* cfg = window_config(win);
     p7_bar_always();
 
@@ -354,6 +361,8 @@ static void t7_45_unusable_menu_entries_are_greyed(Window* win)
    file at all. */
 static void t7_47_menu_entries_need_viewable_media(Window* win)
 {
+    require_fixture_seed8_png();
+    require_fixture_truncated_png();
     p7_bar_always();
 
     char* a = fixture_path("seed8.png");
@@ -461,6 +470,8 @@ static void t7_47_menu_entries_need_viewable_media(Window* win)
    there, carry their own glyphs and dispatch their own commands. */
 static void t7_51_menu_frame_entries(Window* win)
 {
+    require_fixture_anim4_gif();
+    require_fixture_media100x50_ppm();
     p7_bar_always();
     Frame* f = test_scene(win, "media100x50.ppm", 600, 400);
     ui_invalidate(window_render(win));
@@ -516,6 +527,7 @@ static void t7_51_menu_frame_entries(Window* win)
    nothing. */
 static void t7_52_menu_copy_filename(Window* win)
 {
+    require_fixture_seed8_png();
     p7_bar_always();
 
     char* a = fixture_path("seed8.png");
@@ -564,6 +576,7 @@ static void t7_52_menu_copy_filename(Window* win)
    any level change unmutes. Unmuting restores the level that was there before. */
 static void t7_53_mute_is_a_soft_override(Window* win)
 {
+    require_fixture_video_av_mkv();
     p7_bar_always();
     Frame* f = test_scene(win, "video_av.mkv", 800, 300);
     ui_invalidate(window_render(win));
@@ -610,6 +623,7 @@ static void t7_53_mute_is_a_soft_override(Window* win)
    intact. */
 static void t7_65_menu_instances_are_independent(Window* win)
 {
+    require_fixture_video_av_mkv();
     HWND hwnd = window_handle(win);
     expect(hwnd != NULL, "there is no window to own a menu");
 
@@ -653,6 +667,7 @@ static void t7_65_menu_instances_are_independent(Window* win)
    effect: exactly one of the four is marked, and a custom level marks none. */
 static void t7_92_zoom_rule_entries_set_and_mark_the_rule(Window* win)
 {
+    require_fixture_media100x50_ppm();
     Config* cfg = window_config(win);
     p7_bar_always();
     Frame* f = test_scene(win, "media100x50.ppm", 600, 400);

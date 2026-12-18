@@ -177,6 +177,8 @@ static void t29_1_avif_is_routed_to_libavif(void)
 
 static void t29_2_the_container_header_is_recognised(void)
 {
+    require_fixture_avif_avis_head_avif();
+    require_fixture_avif_rgb_avif();
     char* path = fixture_path("avif_rgb.avif");
     MediaProbe p;
     expect(test_mediatype_probe_file(path, &p),
@@ -203,6 +205,13 @@ static void t29_2_the_container_header_is_recognised(void)
 
 static void t29_3_open_reports_geometry(void)
 {
+    require_fixture_avif_10bit_avif();
+    require_fixture_avif_444_avif();
+    require_fixture_avif_alpha_avif();
+    require_fixture_avif_anim_avif();
+    require_fixture_avif_anim_loop_avif();
+    require_fixture_avif_gray_avif();
+    require_fixture_avif_rgb_avif();
     static const struct { const char* name; const AvifSpec* spec; int loops; } cases[] = {
         { "avif_rgb.avif",        &AVIF_RGB,       1 },
         { "avif_alpha.avif",      &AVIF_ALPHA,     1 },
@@ -237,6 +246,7 @@ static void t29_3_open_reports_geometry(void)
 
 static void t29_4_an_avif_picture_decodes(void)
 {
+    require_fixture_avif_rgb_avif();
     Image im;
     image_init(&im, test_app());
     if (avif_decode_fixture("avif_rgb.avif", &im))
@@ -248,6 +258,7 @@ static void t29_4_an_avif_picture_decodes(void)
 
 static void t29_5_a_second_stream_is_the_alpha_channel(void)
 {
+    require_fixture_avif_alpha_avif();
     Image im;
     image_init(&im, test_app());
     if (avif_decode_fixture("avif_alpha.avif", &im)) {
@@ -265,6 +276,7 @@ static void t29_5_a_second_stream_is_the_alpha_channel(void)
 
 static void t29_6_a_monochrome_picture_fills_every_channel(void)
 {
+    require_fixture_avif_gray_avif();
     Image im;
     image_init(&im, test_app());
     if (avif_decode_fixture("avif_gray.avif", &im)) {
@@ -282,6 +294,7 @@ static void t29_6_a_monochrome_picture_fills_every_channel(void)
 
 static void t29_7_a_444_picture_decodes_to_rgb(void)
 {
+    require_fixture_avif_444_avif();
     Image im;
     image_init(&im, test_app());
     if (avif_decode_fixture("avif_444.avif", &im))
@@ -293,6 +306,7 @@ static void t29_7_a_444_picture_decodes_to_rgb(void)
 
 static void t29_8_a_10_bit_picture_decodes(void)
 {
+    require_fixture_avif_10bit_avif();
     Image im;
     image_init(&im, test_app());
     if (avif_decode_fixture("avif_10bit.avif", &im)) {
@@ -310,6 +324,7 @@ static void t29_8_a_10_bit_picture_decodes(void)
 
 static void t29_9_an_animation_walks_its_frames(void)
 {
+    require_fixture_avif_anim_avif();
     const Loader* l = avif_handler();
     long long baseline = test_image_live_buffers();
 
@@ -359,6 +374,7 @@ static void t29_9_an_animation_walks_its_frames(void)
 
 static void t29_10_a_frame_is_addressed_by_index(void)
 {
+    require_fixture_avif_anim_avif();
     const Loader* l = avif_handler();
 
     LoaderCtx* ctx = NULL;
@@ -398,6 +414,8 @@ static void t29_10_a_frame_is_addressed_by_index(void)
 
 static void t29_11_a_container_without_a_picture_reports(void)
 {
+    require_fixture_avif_avis_head_avif();
+    require_fixture_avif_head_only_avif();
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
     expect(avif_open("avif_head_only.avif", true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
@@ -417,6 +435,7 @@ static void t29_11_a_container_without_a_picture_reports(void)
 
 static void t29_12_a_cut_payload_reports(void)
 {
+    require_fixture_avif_cut_avif();
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
     expect(avif_open("avif_cut.avif", true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
@@ -430,6 +449,7 @@ static void t29_12_a_cut_payload_reports(void)
 
 static void t29_13_not_a_container_says_so(void)
 {
+    require_fixture_not_avif_avif();
     char* path = fixture_path("not_avif.avif");
     MediaProbe p;
     expect(test_mediatype_probe_file(path, &p),
@@ -453,6 +473,7 @@ static void t29_13_not_a_container_says_so(void)
 
 static void t29_14_a_container_header_beats_the_extension(void)
 {
+    require_fixture_avif_as_txt_txt();
     char* path = fixture_path("avif_as_txt.txt");
     MediaProbe p;
     expect(test_mediatype_probe_file(path, &p),
@@ -478,6 +499,7 @@ static void t29_14_a_container_header_beats_the_extension(void)
 
 static void t29_15_the_avifs_name_is_read(void)
 {
+    require_fixture_avif_as_avifs_avifs();
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
     expect(avif_open("avif_as_avifs.avifs", true, NULL, NULL, &ctx, &info) == LOAD_OK,
@@ -501,6 +523,8 @@ static void t29_15_the_avifs_name_is_read(void)
 
 static void t29_16_cancellation_stops_the_decode(void)
 {
+    require_fixture_avif_anim_avif();
+    require_fixture_avif_rgb_avif();
     long long baseline = test_image_live_buffers();
 
     /* Already cancelled: open reads no container. */
@@ -538,6 +562,7 @@ static void t29_16_cancellation_stops_the_decode(void)
 
 static void t29_17_a_still_is_held_and_has_no_next(void)
 {
+    require_fixture_avif_rgb_avif();
     const Loader* l = avif_handler();
     long long baseline = test_image_live_buffers();
 
@@ -573,6 +598,7 @@ static void t29_17_a_still_is_held_and_has_no_next(void)
 
 static void t29_18_an_avif_on_screen_is_a_still(Window* win)
 {
+    require_fixture_avif_alpha_avif();
     Frame* f = test_scene(win, "avif_alpha.avif", 400, 300);
     Media* item = render_media(window_render(win));
 
@@ -596,6 +622,7 @@ static void t29_18_an_avif_on_screen_is_a_still(Window* win)
 
 static void t29_19_an_animated_avif_on_screen_plays(Window* win)
 {
+    require_fixture_avif_anim_avif();
     Frame* f = test_scene(win, "avif_anim.avif", 400, 300);
     Media* item = render_media(window_render(win));
 

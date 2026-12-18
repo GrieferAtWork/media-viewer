@@ -196,6 +196,11 @@ static void t31_1_raster_is_routed_to_the_reader(void)
 
 static void t31_2_the_magic_identifies_the_picture(void)
 {
+    require_fixture_rast_4bit_ras();
+    require_fixture_rast_as_txt_txt();
+    require_fixture_rast_mono_ras();
+    require_fixture_rast_odd_bin();
+    require_fixture_rast_rgba_ras();
     static const struct { const char* name; int w, h; } cases[] = {
         { "rast_mono.ras",    24, 16 },
         { "rast_4bit.ras",    13,  7 },
@@ -229,6 +234,12 @@ static void t31_2_the_magic_identifies_the_picture(void)
 
 static void t31_3_open_reports_geometry(void)
 {
+    require_fixture_rast_4bit_ras();
+    require_fixture_rast_map_rgb_ras();
+    require_fixture_rast_mono_ras();
+    require_fixture_rast_rle8_ras();
+    require_fixture_rast_two_ras();
+    require_fixture_rast_wronglen_ras();
     static const struct { const char* name; int w, h, frames; } cases[] = {
         { "rast_mono.ras",     24, 16, 1 },
         { "rast_4bit.ras",     13,  7, 1 },
@@ -261,6 +272,7 @@ static void t31_3_open_reports_geometry(void)
 
 static void t31_4_a_little_endian_head_is_none(void)
 {
+    require_fixture_rast_le_ras();
     char* path = fixture_path("rast_le.ras");
     MediaProbe p;
     expect(test_mediatype_probe_file(path, &p),
@@ -287,6 +299,9 @@ static void t31_4_a_little_endian_head_is_none(void)
 
 static void t31_5_a_mapless_picture_uses_its_ramp(void)
 {
+    require_fixture_rast_4bit_ras();
+    require_fixture_rast_8bit_ras();
+    require_fixture_rast_mono_ras();
     static const struct { const char* name; const RastSpec* spec; } cases[] = {
         { "rast_mono.ras", &RAST_MONO },
         { "rast_4bit.ras", &RAST_4BIT },
@@ -327,6 +342,7 @@ static void t31_5_a_mapless_picture_uses_its_ramp(void)
 
 static void t31_6_a_row_ends_in_padding_bytes(void)
 {
+    require_fixture_rast_4bit_ras();
     /* width * depth bits rounded up to a whole 16-bit word. */
     static const struct { int w, depth; size_t row; } cases[] = {
         { 24,  1, 4 },
@@ -357,6 +373,11 @@ static void t31_6_a_row_ends_in_padding_bytes(void)
 
 static void t31_7_colour_maps_are_read(void)
 {
+    require_fixture_rast_map24_ras();
+    require_fixture_rast_map_1bit_ras();
+    require_fixture_rast_map_long_ras();
+    require_fixture_rast_map_raw_ras();
+    require_fixture_rast_map_rgb_ras();
     static const struct { const char* name; const RastSpec* spec; } cases[] = {
         { "rast_map_rgb.ras",  &RAST_MAP_RGB },  /* 256 RGB entries, three planes */
         { "rast_map_raw.ras",  &RAST_MAP_RAW },  /* 16 gray values, one per index */
@@ -387,6 +408,8 @@ static void t31_7_colour_maps_are_read(void)
 
 static void t31_8_24_bit_channels_follow_the_type(void)
 {
+    require_fixture_rast_bgr24_ras();
+    require_fixture_rast_rgb24_ras();
     Image rgb, bgr;
     image_init(&rgb, test_app());
     image_init(&bgr, test_app());
@@ -416,6 +439,11 @@ static void t31_8_24_bit_channels_follow_the_type(void)
 
 static void t31_9_a_32_bit_pixel_carries_alpha(void)
 {
+    require_fixture_rast_alpha0_ras();
+    require_fixture_rast_alpha_diff_ras();
+    require_fixture_rast_alpha_flat_ras();
+    require_fixture_rast_bgra32_ras();
+    require_fixture_rast_rgba_ras();
     static const struct { const char* name; const RastSpec* spec; } cases[] = {
         { "rast_rgba.ras",  &RAST_RGBA },
         { "rast_bgra32.ras", &RAST_BGRA },
@@ -488,6 +516,10 @@ static void t31_9_a_32_bit_pixel_carries_alpha(void)
 
 static void t31_10_a_run_length_stream_decodes(void)
 {
+    require_fixture_rast_rle1_ras();
+    require_fixture_rast_rle4_ras();
+    require_fixture_rast_rle8_ras();
+    require_fixture_rast_rle_long_ras();
     static const struct { const char* name; const RastSpec* spec; } cases[] = {
         { "rast_rle8.ras", &RAST_RLE8 },
         { "rast_rle1.ras", &RAST_RLE1 },
@@ -528,6 +560,11 @@ static void t31_10_a_run_length_stream_decodes(void)
 
 static void t31_11_runs_work_at_every_depth(void)
 {
+    require_fixture_rast_rle1_ras();
+    require_fixture_rast_rle24_ras();
+    require_fixture_rast_rle32_ras();
+    require_fixture_rast_rle4_ras();
+    require_fixture_rast_rle8_ras();
     static const struct { const char* name; const RastSpec* spec; } cases[] = {
         { "rast_rle1.ras",  &RAST_RLE1 },
         { "rast_rle4.ras",  &RAST_RLE4 },
@@ -552,6 +589,21 @@ static void t31_11_runs_work_at_every_depth(void)
 
 static void t31_12_every_depth_and_encoding_decodes(void)
 {
+    require_fixture_rast_4bit_ras();
+    require_fixture_rast_8bit_ras();
+    require_fixture_rast_bgr24_ras();
+    require_fixture_rast_bgra32_ras();
+    require_fixture_rast_map_1bit_ras();
+    require_fixture_rast_map_raw_ras();
+    require_fixture_rast_map_rgb_ras();
+    require_fixture_rast_mono_ras();
+    require_fixture_rast_rgb24_ras();
+    require_fixture_rast_rgba_ras();
+    require_fixture_rast_rle1_ras();
+    require_fixture_rast_rle24_ras();
+    require_fixture_rast_rle32_ras();
+    require_fixture_rast_rle4_ras();
+    require_fixture_rast_rle8_ras();
     static const struct { const char* name; const RastSpec* spec; } cases[] = {
         { "rast_mono.ras",     &RAST_MONO },    /* 1 bit, uncompressed */
         { "rast_map_1bit.ras", &RAST_MAP_1 },   /* 1 bit, with a map */
@@ -595,6 +647,8 @@ static void t31_12_every_depth_and_encoding_decodes(void)
 
 static void t31_13_the_length_field_is_a_hint(void)
 {
+    require_fixture_rast_biglen_ras();
+    require_fixture_rast_wronglen_ras();
     static const struct { const char* name; const RastSpec* spec; } cases[] = {
         { "rast_wronglen.ras", &RAST_WRONGLEN },  /* length 0: unknown */
         { "rast_biglen.ras",   &RAST_BIGLEN },    /* length far above the picture */
@@ -613,6 +667,7 @@ static void t31_13_the_length_field_is_a_hint(void)
 
 static void t31_14_several_pictures_are_several_frames(void)
 {
+    require_fixture_rast_two_ras();
     const Loader* l = rast_handler();
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
@@ -663,6 +718,14 @@ static void t31_14_several_pictures_are_several_frames(void)
 
 static void t31_15_a_bad_header_reports(void)
 {
+    require_fixture_rast_bad_depth_ras();
+    require_fixture_rast_bad_maplen_ras();
+    require_fixture_rast_bad_type_ras();
+    require_fixture_rast_huge_field_ras();
+    require_fixture_rast_map_big_ras();
+    require_fixture_rast_map_no_type_ras();
+    require_fixture_rast_zero_h_ras();
+    require_fixture_rast_zero_w_ras();
     static const struct { const char* name; const char* about; } cases[] = {
         { "rast_zero_w.ras",      "width is 0" },
         { "rast_zero_h.ras",      "height is 0" },
@@ -689,6 +752,9 @@ static void t31_15_a_bad_header_reports(void)
 
 static void t31_16_a_short_header_reports(void)
 {
+    require_fixture_not_rast_ras();
+    require_fixture_png_as_rast_ras();
+    require_fixture_rast_truncated_ras();
     char* path = fixture_path("rast_truncated.ras");
     MediaProbe p;
     expect(test_mediatype_probe_file(path, &p),
@@ -739,6 +805,8 @@ static void t31_16_a_short_header_reports(void)
 
 static void t31_17_cut_pixel_data_reports(void)
 {
+    require_fixture_rast_cut_ras();
+    require_fixture_rast_rle_cut_ras();
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
 
@@ -778,6 +846,9 @@ static void t31_17_cut_pixel_data_reports(void)
 
 static void t31_18_unsupported_types_say_so(void)
 {
+    require_fixture_rast_type4_ras();
+    require_fixture_rast_type5_ras();
+    require_fixture_rast_type65535_ras();
     static const struct { const char* name; int type; const char* about; } cases[] = {
         { "rast_type4.ras",    4,     "TIFF" },
         { "rast_type5.ras",    5,     "IFF" },
@@ -811,6 +882,9 @@ static void t31_18_unsupported_types_say_so(void)
 
 static void t31_19_cancellation_stops_the_decode(void)
 {
+    require_fixture_rast_biglen_ras();
+    require_fixture_rast_map_rgb_ras();
+    require_fixture_rast_mono_ras();
     long long baseline = test_image_live_buffers();
 
     /* Already cancelled: the file is never read. */
@@ -857,6 +931,7 @@ static void t31_19_cancellation_stops_the_decode(void)
 
 static void t31_20_frame_zero_is_handed_over(void)
 {
+    require_fixture_rast_mono_ras();
     const Loader* l = rast_handler();
     long long baseline = test_image_live_buffers();
 
@@ -889,6 +964,7 @@ static void t31_20_frame_zero_is_handed_over(void)
 
 static void t31_21_a_raster_on_screen_is_a_still(Window* win)
 {
+    require_fixture_rast_mono_ras();
     Frame* f = test_scene(win, "rast_mono.ras", 400, 300);
     Media* item = render_media(window_render(win));
 
@@ -912,6 +988,7 @@ static void t31_21_a_raster_on_screen_is_a_still(Window* win)
 
 static void t31_22_pictures_step_without_playing(Window* win)
 {
+    require_fixture_rast_two_ras();
     Frame* f = test_scene(win, "rast_two.ras", 400, 300);
     Media* item = render_media(window_render(win));
     Anim* anim = media_anim(item);

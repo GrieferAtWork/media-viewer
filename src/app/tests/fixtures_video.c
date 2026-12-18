@@ -74,7 +74,7 @@ bool fixture_run_ffmpeg(const char* args)
 
     char* log = heap_join_path(selftest_dir(), "ffmpeg.log");
     wchar_t* log_w = wide_from_utf8(log);
-    HANDLE out = CreateFileW(log_w, GENERIC_WRITE, FILE_SHARE_READ, NULL,
+    HANDLE out = CreateFileW(log_w, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL,
                              CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
     free(log_w);
 
@@ -258,44 +258,94 @@ bool fixture_write_video_broken(const char* name, int w, int h, int frames, int 
     return ok;
 }
 
-void fixtures_prepare_video(void)
+/* 10 frames at 10 fps: one second of picture and of sound. */
+DEFINE_REQUIRE_FIXTURE(require_fixture_video10_mkv)
 {
-    /* 10 frames at 10 fps: one second of picture and of sound. */
-    if (!fixture_write_video("video10.mkv",  32, 24, 10,  10, 48000))
+    if (!fixture_write_video("video10.mkv", 32, 24, 10, 10, 48000))
         printf("[fixtures] video10.mkv: %s\n", util_last_error());
-    if (!fixture_write_video("video_av.mkv", 32, 24, 10,  10, 48000))
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_video_av_mkv)
+{
+    if (!fixture_write_video("video_av.mkv", 32, 24, 10, 10, 48000))
         printf("[fixtures] video_av.mkv: %s\n", util_last_error());
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_video_noaudio_mkv)
+{
     if (!fixture_write_video("video_noaudio.mkv", 32, 24, 10, 10, 0))
         printf("[fixtures] video_noaudio.mkv: %s\n", util_last_error());
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_video_long_mkv)
+{
     /* 600 frames: far more than the lookahead can ever hold, so decoding it
        proves the pipeline streams instead of buffering the file. */
     if (!fixture_write_video("video_long.mkv", 64, 48, 600, 10, 48000))
         printf("[fixtures] video_long.mkv: %s\n", util_last_error());
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_video_100s_mkv)
+{
     /* 1000 frames at 10 fps: 100 seconds. Its seek bar spans more than 65535,
        the largest thumb position WM_HSCROLL can carry. */
     if (!fixture_write_video("video_100s.mkv", 32, 24, 1000, 10, 0))
         printf("[fixtures] video_100s.mkv: %s\n", util_last_error());
-    /* Subsampled chroma: three eight-row bands, so a view clipped at the top can
-       be checked for the rows it actually read. */
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_video_bands_mkv)
+{
+    /* Subsampled chroma: three eight-row bands, so a view clipped at the top
+       can be checked for the rows it actually read. */
     if (!fixture_write_video_bands("video_bands.mkv", 32, 24, 10, 10, 8))
         printf("[fixtures] video_bands.mkv: %s\n", util_last_error());
-    /* A real file for every container the format table routes to FFmpeg. */
-    static const struct { const char* name; const char* codec; } containers[] = {
-        { "container.webm", NULL },
-        { "container.m4v",  NULL },
-        { "container.wmv",  NULL },
-        { "container.mpg",  "mpeg2video" },
-        { "container.m2ts", NULL },
-        { "container.ts",   NULL },
-        { "container.ts",   NULL },
-        { "container.ogv",  NULL }
-    };
-    for (size_t i = 0; i < countof(containers); ++i) {
-        if (!fixture_write_video_container(containers[i].name, 32, 24, 10, 10,
-                                          containers[i].codec))
-            printf("[fixtures] %s: %s\n", containers[i].name, util_last_error());
-    }
+}
 
+/* A real file for every container the format table routes to FFmpeg. */
+DEFINE_REQUIRE_FIXTURE(require_fixture_container_webm)
+{
+    if (!fixture_write_video_container("container.webm", 32, 24, 10, 10, NULL))
+        printf("[fixtures] container.webm: %s\n", util_last_error());
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_container_m4v)
+{
+    if (!fixture_write_video_container("container.m4v", 32, 24, 10, 10, NULL))
+        printf("[fixtures] container.m4v: %s\n", util_last_error());
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_container_wmv)
+{
+    if (!fixture_write_video_container("container.wmv", 32, 24, 10, 10, NULL))
+        printf("[fixtures] container.wmv: %s\n", util_last_error());
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_container_mpg)
+{
+    if (!fixture_write_video_container("container.mpg", 32, 24, 10, 10, "mpeg2video"))
+        printf("[fixtures] container.mpg: %s\n", util_last_error());
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_container_m2ts)
+{
+    if (!fixture_write_video_container("container.m2ts", 32, 24, 10, 10, NULL))
+        printf("[fixtures] container.m2ts: %s\n", util_last_error());
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_container_ts)
+{
+    if (!fixture_write_video_container("container.ts", 32, 24, 10, 10, NULL))
+        printf("[fixtures] container.ts: %s\n", util_last_error());
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_container_ogv)
+{
+    if (!fixture_write_video_container("container.ogv", 32, 24, 10, 10, NULL))
+        printf("[fixtures] container.ogv: %s\n", util_last_error());
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_broken_mkv)
+{
     /* A real MKV whose container is cut off: FFmpeg reports the failure itself. */
     if (!fixture_write_video_broken("broken.mkv", 32, 24, 10, 10, 256))
         printf("[fixtures] broken.mkv: %s\n", util_last_error());

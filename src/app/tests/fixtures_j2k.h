@@ -19,6 +19,5 @@ typedef struct J2kSpec {
 } J2kSpec;
 
 bool fixture_write_j2k(const J2kSpec* spec);
-void fixtures_prepare_j2k(void);
 
 #endif

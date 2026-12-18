@@ -14,14 +14,14 @@
    -------------------------------------------------------------------------- */
 
 typedef struct IcoFrameSpec {
-    int            w, h;    /* the directory's size; 0 stands for 256        */
-    int            bpp;     /* 32, 24, 16, 8, 4, 1; 0 stores a whole PNG       */
+    int            w, h;    /* the directory's size; 0 stands for 256 */
+    int            bpp;     /* 32, 24, 16, 8, 4, 1; 0 stores a whole PNG */
     unsigned int   seed;
-    bool           mask;    /* a 1-bit AND mask follows the pixels           */
+    bool           mask;    /* a 1-bit AND mask follows the pixels */
     int            rows;    /* 0: the header's height is 2*h with a mask,
                                h without one; any other value is written as-is */
-    int            comp;    /* the header's compression field                */
-    long long      offset;  /* -1: the entry's natural place in the file      */
+    int            comp;    /* the header's compression field */
+    long long      offset;  /* -1: the entry's natural place in the file */
 } IcoFrameSpec;
 
 bool fixture_write_ico(const char* name, const IcoFrameSpec* frames, int count);
@@ -43,6 +43,5 @@ bool fixture_write_ico_header(const char* name, int type, int count);
 void fixture_ico_pixel(unsigned int seed, int x, int y, int bpp, bool mask,
                        int* r, int* g, int* b, int* a);
 
-void fixtures_prepare_ico(void);
 
 #endif

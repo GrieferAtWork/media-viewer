@@ -134,6 +134,7 @@ static int pixel_coverage(int zoom_num, int zoom_den, int x, int y,
 
 static void t9_1_the_raster_matches_the_shapes(void)
 {
+    require_fixture_shapes100_svg();
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
     const Loader* l = svg_handler();
@@ -184,6 +185,7 @@ static void t9_1_the_raster_matches_the_shapes(void)
 
 static void t9_2_the_shape_moves_exactly_with_the_zoom(void)
 {
+    require_fixture_shapes100_svg();
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
     const Loader* l = svg_handler();
@@ -262,6 +264,7 @@ static void t9_2_the_shape_moves_exactly_with_the_zoom(void)
 
 static void t9_3_fifty_zoom_changes_allocate_one_buffer(Window* win)
 {
+    require_fixture_shapes100_svg();
     Config* cfg = window_config(win);
     const Loader* l = svg_handler();
     if (!l) return;
@@ -320,6 +323,7 @@ static void t9_3_fifty_zoom_changes_allocate_one_buffer(Window* win)
 
 static void t9_4_a_viewbox_only_svg_fits_the_window(Window* win)
 {
+    require_fixture_viewbox64x32_svg();
     Config* cfg = window_config(win);
     config_set(cfg, "default-zoom-image", "fit");
 
@@ -350,6 +354,7 @@ static void t9_4_a_viewbox_only_svg_fits_the_window(Window* win)
 
 static void t9_5_an_unterminated_tag_reports_the_parse_error(void)
 {
+    require_fixture_broken_svg();
     Config* cfg = app_config(test_app());
     char* path = fixture_path("broken.svg");
     MediaStage stage;
@@ -366,6 +371,7 @@ static void t9_5_an_unterminated_tag_reports_the_parse_error(void)
 
 static void t9_6_an_svg_keeps_no_full_resolution_pixels(Window* win)
 {
+    require_fixture_shapes100_svg();
     char* path = fixture_path("shapes100.svg");
     expect(test_render_load(window_render(win), path), "shapes100.svg did not load: %s", media_error_text(render_media(window_render(win))));
     free(path);
@@ -394,6 +400,7 @@ static void t9_6_an_svg_keeps_no_full_resolution_pixels(Window* win)
 
 static void t9_7_the_wheel_zooms_an_svg(Window* win)
 {
+    require_fixture_shapes100_svg();
     Config* cfg = window_config(win);
     config_set(cfg, "zoom-step", "1");            /* every notch doubles the zoom */
     config_set(cfg, "media-background-mode", "solid");
@@ -450,6 +457,7 @@ static void t9_7_the_wheel_zooms_an_svg(Window* win)
    controls stay live. */
 static void t9_8_an_svg_with_no_media_area_paints_no_error(Window* win)
 {
+    require_fixture_shapes100_svg();
     Config* cfg = window_config(win);
     config_set(cfg, "control-bar-visibility", "always");
     test_config_set_colour(cfg, "bar-background", 0xF0, 0xAB, 0x11);
@@ -483,6 +491,7 @@ static void t9_8_an_svg_with_no_media_area_paints_no_error(Window* win)
    into a smaller scale. */
 static void t9_9_the_zoom_stops_where_the_rasterizer_does(Window* win)
 {
+    require_fixture_viewbox64x32_svg();
     Frame* f = test_scene(win, "viewbox64x32.svg", 400, 300);
     if (!f) return;
 

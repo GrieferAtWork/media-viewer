@@ -106,6 +106,7 @@ static void expect_media_bg(Window* win, int screen_x, int screen_y, int* r, int
 
 static void t8_1_frame_count(Window* win)
 {
+    require_fixture_anim4_gif();
     static const ApngFrameSpec six[6] = {
         { 0, 0, 6, 6,  1, 255, 20, 0, 0, 0 },
         { 0, 0, 6, 6,  9, 255, 20, 0, 0, 0 },
@@ -140,6 +141,7 @@ static void t8_1_frame_count(Window* win)
 
 static void t8_2_frame_boundaries(Window* win)
 {
+    require_fixture_anim4_gif();
     Frame* f = test_scene(win, "anim4.gif", 400, 300);
     expect(anim_playing(media_anim(render_media(window_render(win)))), "autoplay did not start playback");
     expect(test_anim_frame_index(media_anim(render_media(window_render(win)))) == 0, "frame %d is on screen instead of frame 0",
@@ -179,6 +181,7 @@ static void t8_2_frame_boundaries(Window* win)
 
 static void t8_3_pause_stops_the_frames(Window* win)
 {
+    require_fixture_anim4_gif();
     Frame* f = test_scene(win, "anim4.gif", 400, 300);
     expect(anim_playing(media_anim(render_media(window_render(win)))), "the animation is not running to pause");
 
@@ -214,6 +217,9 @@ static void t8_3_pause_stops_the_frames(Window* win)
 
 static void t8_4_loop_and_no_loop(Window* win)
 {
+    require_fixture_anim4_gif();
+    require_fixture_anim_loop3_gif();
+    require_fixture_anim_once_gif();
     Config* cfg = window_config(win);
     /* anim_once.gif: two frames, 250 ms each, no Netscape extension. */
     test_config_set_bool(cfg, "loop_animations", false);
@@ -266,6 +272,7 @@ static void t8_4_loop_and_no_loop(Window* win)
 
 static void t8_5_streaming_residency(Window* win)
 {
+    require_fixture_anim4_gif();
     Config* cfg = window_config(win);
     long long baseline;
 
@@ -372,6 +379,7 @@ static void t8_6_first_frame_early(Window* win)
 
 static void t8_7_seek_bar_selects_the_frame(Window* win)
 {
+    require_fixture_anim4_gif();
     Frame* f = test_scene(win, "anim4.gif", 400, 300);
     HWND bar = ui_bar_control(window_bar(win), SLOT_SEEK);
     expect(bar, "there is no seek control for an animation");
@@ -433,6 +441,7 @@ static void t8_7_seek_bar_selects_the_frame(Window* win)
 
 static void t8_8_gif_transparency(Window* win)
 {
+    require_fixture_transparent_gif();
     Config* cfg = window_config(win);
     /* transparent.gif: rows 0 and 4 carry the frame's transparent index. */
     config_set(cfg, "media-background-mode", "solid");
@@ -481,6 +490,7 @@ static void t8_8_gif_transparency(Window* win)
 
 static void t8_10_autoplay_config(Window* win)
 {
+    require_fixture_anim4_gif();
     Config* cfg = window_config(win);
     test_config_set_bool(cfg, "autoplay", false);
     Frame* f = test_scene(win, "anim4.gif", 400, 300);
@@ -517,6 +527,8 @@ static void t8_10_autoplay_config(Window* win)
 
 static void t8_11a_apng_vs_still_png(Window* win)
 {
+    require_fixture_apng4_png();
+    require_fixture_png_interlaced_png();
     Frame* f = test_scene(win, "apng4.png", 400, 300);
     expect(media_is_animated(render_media(window_render(win))), "apng4.png is not recognised as animated");
     expect(anim_active(media_anim(render_media(window_render(win)))) && test_anim_frame_count(media_anim(render_media(window_render(win)))) == 4, "playback sees %d frames",
@@ -537,6 +549,8 @@ static void t8_11a_apng_vs_still_png(Window* win)
 
 static void t8_11b_animated_gif_vs_still_gif(Window* win)
 {
+    require_fixture_anim4_gif();
+    require_fixture_interlaced_gif();
     Frame* f = test_scene(win, "anim4.gif", 400, 300);
     expect(media_is_animated(render_media(window_render(win))), "anim4.gif is not recognised as animated");
     expect(anim_active(media_anim(render_media(window_render(win)))) && test_anim_frame_count(media_anim(render_media(window_render(win)))) == 4, "playback sees %d frames",
@@ -557,6 +571,9 @@ static void t8_11b_animated_gif_vs_still_gif(Window* win)
 
 static void t8_12_play_pause_only_for_animation(Window* win)
 {
+    require_fixture_apng4_png();
+    require_fixture_notes_txt();
+    require_fixture_seed8_png();
     Config* cfg = window_config(win);
     /* The band is up regardless of the media, so the missing controls are the
        media's doing, not the bar's visibility rule. */
@@ -679,6 +696,7 @@ static void pipe_feed_finish(PipeFeed* feed, HANDLE thread)
 
 static void t8_9_non_seekable_fallback(Window* win)
 {
+    require_fixture_anim4_gif();
     PipeFeed feed;
     HANDLE feed_thread = NULL;
     char* path = pipe_stream_of("anim4.gif", "mv-seekless", &feed, &feed_thread);
@@ -730,6 +748,7 @@ static void t8_9_non_seekable_fallback(Window* win)
 
 static void t8_13_streaming_disabled_if_not_seekable(void)
 {
+    require_fixture_anim4_gif();
     Config* cfg = app_config(test_app());
     PipeFeed feed;
     HANDLE feed_thread = NULL;
@@ -771,6 +790,7 @@ static void t8_13_streaming_disabled_if_not_seekable(void)
 
 static void t8_14_drag_holds_and_restores(Window* win)
 {
+    require_fixture_anim4_gif();
     Frame* f = test_scene(win, "anim4.gif", 800, 300);
     HWND   bar = ui_bar_control(window_bar(win), SLOT_SEEK);
     expect(bar, "there is no seek control for an animation");
@@ -860,6 +880,9 @@ static void t8_14_drag_holds_and_restores(Window* win)
 
 static void t8_15_pipe_fed_stb_image(void)
 {
+    require_fixture_seed8_bmp();
+    require_fixture_seed8_pgm();
+    require_fixture_seed8_tga();
     Config* cfg = app_config(test_app());
     static const char* fixtures[] = { "seed8.bmp", "seed8.tga", "seed8.pgm" };
 
@@ -910,6 +933,7 @@ static void t8_15_pipe_fed_stb_image(void)
 
 static void t8_78_repaint_takes_no_frame(Window* win)
 {
+    require_fixture_anim4_gif();
     Frame*  f    = test_scene(win, "anim4.gif", 400, 300);
     Render* r    = window_render(win);
     Anim*   anim = media_anim(render_media(r));
@@ -938,6 +962,7 @@ static void t8_78_repaint_takes_no_frame(Window* win)
 
 static void t8_79_a_frame_leaves_the_backdrop(Window* win)
 {
+    require_fixture_anim4_gif();
     Config* cfg = window_config(win);
     Frame*  f    = test_scene(win, "anim4.gif", 400, 300);
     Render* r    = window_render(win);
@@ -981,6 +1006,7 @@ static void t8_79_a_frame_leaves_the_backdrop(Window* win)
    with the frame it produced, so the test never calls render_poll itself. */
 static void t8_16_paused_step_lands(Window* win)
 {
+    require_fixture_anim4_gif();
     Frame* f = test_scene(win, "anim4.gif", 800, 300);
     Anim* anim = media_anim(render_media(window_render(win)));
 
@@ -1019,6 +1045,7 @@ static void t8_16_paused_step_lands(Window* win)
    is the one that stays. */
 static void t8_17_step_pauses_playing(Window* win)
 {
+    require_fixture_anim4_gif();
     Frame* f = test_scene(win, "anim4.gif", 800, 300);
     Anim*  anim = media_anim(render_media(window_render(win)));
 

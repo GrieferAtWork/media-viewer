@@ -331,7 +331,7 @@ bool fixture_write_apng_bad_fcTL(const char* name, int w, int h,
     return true;
 }
 
-void fixtures_prepare_apng(void)
+DEFINE_REQUIRE_FIXTURE(require_fixture_apng4_png)
 {
     /* Four full frames, forever: geometry, frame count and delays. */
     static const ApngFrameSpec four[] = {
@@ -341,26 +341,38 @@ void fixtures_prepare_apng(void)
         { 0, 0, 8, 8, 51, 255, 400, 0, 0, 0 },
     };
     fixture_write_apng("apng4.png", 8, 8, 0, four, 4, false);
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_apng_once_png)
+{
     static const ApngFrameSpec once[] = {
         { 0, 0, 6, 6, 1, 255, 50, 0, 0, 0 },
         { 0, 0, 6, 6, 2, 255, 75, 0, 0, 0 },
     };
     fixture_write_apng("apng_once.png", 6, 6, 1, once, 2, false);
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_apng_loop3_png)
+{
     static const ApngFrameSpec loop3[] = {
         { 0, 0, 6, 6, 3, 255, 40, 0, 0, 0 },
         { 0, 0, 6, 6, 4, 255, 40, 0, 0, 0 },
         { 0, 0, 6, 6, 5, 255, 40, 0, 0, 0 },
     };
     fixture_write_apng("apng_loop3.png", 6, 6, 3, loop3, 3, false);
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_apng_one_png)
+{
     /* acTL with a single frame is still a still image. */
     static const ApngFrameSpec one[] = {
         { 0, 0, 6, 6, 6, 255, 100, 0, 0, 0 },
     };
     fixture_write_apng("apng_one.png", 6, 6, 0, one, 1, false);
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_apng_partial_png)
+{
     /* Frames that cover only part of the canvas. */
     static const ApngFrameSpec partial[] = {
         { 0, 0, 16, 12, 1, 255, 100, 0, 0, 0 },
@@ -368,7 +380,10 @@ void fixtures_prepare_apng(void)
         { 10, 6, 4,  4, 33, 255, 100, 0, 0, 0 },
     };
     fixture_write_apng("apng_partial.png", 16, 12, 0, partial, 3, false);
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_apng_dispose1_png)
+{
     /* Dispose 1: the frame's rectangle is cleared before the next frame. */
     static const ApngFrameSpec dispose1[] = {
         { 0, 0, 16, 12, 1,  255, 100, 0, 0, 0 },
@@ -376,7 +391,10 @@ void fixtures_prepare_apng(void)
         { 10, 6, 4,  4, 33, 255, 100, 0, 0, 0 },
     };
     fixture_write_apng("apng_dispose1.png", 16, 12, 0, dispose1, 3, false);
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_apng_dispose2_png)
+{
     /* Dispose 2: the canvas comes back as it was before the frame. */
     static const ApngFrameSpec dispose2[] = {
         { 0, 0, 16, 12, 1,  255, 100, 0, 0, 0 },
@@ -384,27 +402,39 @@ void fixtures_prepare_apng(void)
         { 0, 0,  4,  4, 33, 255, 100, 0, 0, 0 },
     };
     fixture_write_apng("apng_dispose2.png", 16, 12, 0, dispose2, 3, false);
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_apng_blend_png)
+{
     /* Blend 1 composites the frame's alpha onto the canvas. */
     static const ApngFrameSpec blend[] = {
         { 0, 0, 8, 8,  1, 200, 100, 0, 0, 0 },
         { 2, 2, 4, 4, 63, 128, 100, 0, 1, 0 },
     };
     fixture_write_apng("apng_blend.png", 8, 8, 0, blend, 2, false);
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_apng_hole_png)
+{
     /* Blend 0 with an alpha-zero frame leaves a transparent hole. */
     static const ApngFrameSpec hole[] = {
         { 0, 0, 8, 8,  63, 255, 100, 0, 0, 0 },
         { 2, 2, 4, 4,  17, 0,   100, 0, 0, 0 },
     };
     fixture_write_apng("apng_hole.png", 8, 8, 0, hole, 2, false);
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_apng_interlaced_png)
+{
     static const ApngFrameSpec interlaced[] = {
         { 0, 0, 8, 8,  1, 255, 120, 0, 0, 1 },
         { 0, 0, 8, 8, 17, 255, 120, 0, 0, 1 },
     };
     fixture_write_apng("apng_interlaced.png", 8, 8, 0, interlaced, 2, false);
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_apng_hidden_png)
+{
     /* The leading IDAT carries no fcTL: it is the hidden background frame,
        which is painted but never delivered. */
     static const ApngFrameSpec hidden[] = {
@@ -413,28 +443,57 @@ void fixtures_prepare_apng(void)
         { 2, 2, 4, 4, 41, 255, 100, 0, 0, 0 },
     };
     fixture_write_apng("apng_hidden.png", 8, 8, 0, hidden, 3, true);
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_apng_still_dispose_png)
+{
     /* One frame with an fcTL: dispose "previous" still touches the disposal
        buffer even though there is no canvas to build up. */
     static const ApngFrameSpec still_dispose[] = {
         { 0, 0, 6, 6, 41, 255, 0, 2, 0, 0 }
     };
     fixture_write_apng("apng_still_dispose.png", 6, 6, 1, still_dispose, 1, false);
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_apng_cut_png)
+{
     /* Frame data that ends before the frame does. */
+    static const ApngFrameSpec four[] = {
+        { 0, 0, 8, 8,  1, 255, 100, 0, 0, 0 },
+        { 0, 0, 8, 8, 17, 255, 200, 0, 0, 0 },
+        { 0, 0, 8, 8, 33, 255, 300, 0, 0, 0 },
+        { 0, 0, 8, 8, 51, 255, 400, 0, 0, 0 },
+    };
     fixture_write_apng_truncated("apng_cut.png", 8, 8, 0, four, 4, 40);
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_apng_bad_size_png)
+{
     fixture_write_apng_bad_fcTL("apng_bad_size.png",    8, 8, 0, 8, 0, 0, 0);
-    fixture_write_apng_bad_fcTL("apng_bad_offset.png",  8, 8, 8, 8, 4, 0, 0);
-    fixture_write_apng_bad_fcTL("apng_bad_dispose.png", 8, 8, 8, 8, 0, 0, 5);
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_apng_bad_offset_png)
+{
+    fixture_write_apng_bad_fcTL("apng_bad_offset.png",  8, 8, 8, 8, 4, 0, 0);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_apng_bad_dispose_png)
+{
+    fixture_write_apng_bad_fcTL("apng_bad_dispose.png", 8, 8, 8, 8, 0, 0, 5);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_apng_big_png)
+{
     /* Two large frames: a cancellation lands in the middle of one. */
     static const ApngFrameSpec big[] = {
         { 0, 0, 256, 256, 1,  255, 100, 0, 0, 0 },
         { 0, 0, 256, 256, 17, 255, 100, 0, 0, 0 },
     };
     fixture_write_apng("apng_big.png", 256, 256, 0, big, 2, false);
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_png_interlaced_png)
+{
     /* An Adam7 still: no acTL at all. */
     fixture_write_png_interlaced("png_interlaced.png", 8, 8, 41);
 }

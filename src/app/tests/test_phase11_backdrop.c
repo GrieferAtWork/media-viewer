@@ -103,6 +103,10 @@ static bool loading_box(Window* win, int pane_w, int pane_h, int* x, int* y, int
    before it and carries the loading text of the decoding one. */
 static void t11_33_a_decoding_side_keeps_the_media_pane(Window* win)
 {
+    require_fixture_media1200x600_ppm();
+    require_fixture_media1200x600_txt();
+    require_fixture_pair_png();
+    require_fixture_pair_txt();
     char* fast_media = fixture_path("pair.png");
     char* fast_text  = fixture_path("pair.txt");
     char* slow_media = fixture_path("media1200x600.ppm");
@@ -180,6 +184,10 @@ static void t11_33_a_decoding_side_keeps_the_media_pane(Window* win)
    reached, through a pan, and goes as soon as that media is on screen. */
 static void t11_34_the_loading_text_survives_a_pan(Window* win)
 {
+    require_fixture_media1200x600_ppm();
+    require_fixture_media1200x600_txt();
+    require_fixture_pair_png();
+    require_fixture_pair_txt();
     char* fast_media = fixture_path("pair.png");
     char* fast_text  = fixture_path("pair.txt");
     char* slow_media = fixture_path("media1200x600.ppm");
@@ -242,6 +250,9 @@ static void t11_34_the_loading_text_survives_a_pan(Window* win)
    left behind until the new one is ready. */
 static void t11_35_a_unit_without_side_b_has_no_text_pane(Window* win)
 {
+    require_fixture_media1200x600_ppm();
+    require_fixture_pair_png();
+    require_fixture_pair_txt();
     char* fast_media = fixture_path("pair.png");
     char* fast_text  = fixture_path("pair.txt");
     char* slow_media = fixture_path("media1200x600.ppm");
@@ -297,6 +308,8 @@ static void t11_35_a_unit_without_side_b_has_no_text_pane(Window* win)
    one takes the pane. */
 static void t11_36_a_decoding_video_is_paced_by_its_own_clock(Window* win)
 {
+    require_fixture_pair_png();
+    require_fixture_video_av_mkv();
     Config* cfg = window_config(win);
     Render* r = window_render(win);
     config_set(cfg, "video-decode-ahead", "60000");   /* the whole fixture decodes at once */

@@ -49,6 +49,5 @@ bool fixture_write_apng_bad_fcTL(const char* name, int w, int h,
 /* A single-frame PNG with no acTL at all; interlaced when `interlaced` is set. */
 bool fixture_write_png_interlaced(const char* name, int w, int h, int index);
 
-void fixtures_prepare_apng(void);
 
 #endif

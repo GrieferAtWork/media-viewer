@@ -44,6 +44,7 @@ static void p10_write_order_files(void)
    characters, '?' exactly one, and the match is case-insensitive. */
 static void t10_1_pattern_filter(void)
 {
+    require_fixture_seed8_png();
     Config* cfg = app_config(test_app());
     p10_write_order_files();
     config_set(cfg, "view-order-pattern", "*.png;*.txt");

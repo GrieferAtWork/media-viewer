@@ -69,9 +69,17 @@ bool fixture_write_svg_open_tag(const char* name)
         "<rect x=\"5\" y=\"5\" width=\"20\" height=\"20\" fill=\"#ff0000\"");
 }
 
-void fixtures_prepare_svg(void)
+DEFINE_REQUIRE_FIXTURE(require_fixture_shapes100_svg)
 {
     fixture_write_svg_shapes("shapes100.svg");
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_viewbox64x32_svg)
+{
     fixture_write_svg_viewbox("viewbox64x32.svg", 64, 32);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_broken_svg)
+{
     fixture_write_svg_open_tag("broken.svg");
 }

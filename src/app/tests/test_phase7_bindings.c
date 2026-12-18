@@ -56,6 +56,7 @@ static bool bound_gesture(Command cmd, int gesture, int area)
    binds them to, exactly like any other key. */
 static void t7_54_multimedia_keys(Window* win)
 {
+    require_fixture_anim4_gif();
     Config* cfg = window_config(win);
     bar_always(win);
     Frame* f = test_scene(win, "anim4.gif", 600, 400);
@@ -99,6 +100,7 @@ static void t7_54_multimedia_keys(Window* win)
    the control-bar band: they are bound to the "anywhere" area. */
 static void t7_55_mouse_back_and_forward(Window* win)
 {
+    require_fixture_seed8_png();
     bar_always(win);
     Frame* f = test_scene(win, "seed8.png", 600, 400);
     ui_invalidate(window_render(win));
@@ -135,6 +137,7 @@ static void t7_55_mouse_back_and_forward(Window* win)
    gesture without the suffix fires everywhere. */
 static void t7_56_gesture_area(Window* win)
 {
+    require_fixture_seed8_png();
     Config* cfg = window_config(win);
     bar_always(win);
     Frame* f = test_scene(win, "seed8.png", 600, 400);
@@ -173,6 +176,7 @@ static void t7_56_gesture_area(Window* win)
    a command takes the gesture, the menu stays closed. */
 static void t7_57_bound_gesture_replaces_the_menu(Window* win)
 {
+    require_fixture_seed8_png();
     Config* cfg = window_config(win);
     Frame* f = test_scene(win, "seed8.png", 600, 400);
     ui_invalidate(window_render(win));
@@ -207,6 +211,7 @@ static void t7_57_bound_gesture_replaces_the_menu(Window* win)
    Ctrl+w does not. */
 static void t7_58_modifier_bindings(Window* win)
 {
+    require_fixture_anim4_gif();
     Config* cfg = window_config(win);
     bar_always(win);
     Frame* f = test_scene(win, "anim4.gif", 600, 400);
@@ -254,6 +259,7 @@ static void t7_58_modifier_bindings(Window* win)
    sends for those characters. */
 static void t7_59_frame_step_keys(Window* win)
 {
+    require_fixture_anim4_gif();
     Config* cfg = window_config(win);
     bar_always(win);
     Frame* f = test_scene(win, "anim4.gif", 600, 400);
@@ -307,6 +313,7 @@ static void t7_59_frame_step_keys(Window* win)
 /* The middle mouse button is a gesture like the others: it can be bound. */
 static void t7_60_middle_click(Window* win)
 {
+    require_fixture_seed8_png();
     Config* cfg = window_config(win);
     bar_always(win);
     Frame* f = test_scene(win, "seed8.png", 600, 400);
@@ -341,6 +348,7 @@ static void t7_60_middle_click(Window* win)
    lives until window_destroy(). */
 static void t7_61_close_app(void)
 {
+    require_fixture_seed8_png();
     Window* win = window_create(test_app(), NULL);
     if (!win) {
         expect(false, "the test window could not be created");
@@ -419,6 +427,7 @@ static void t7_62_binding_round_trip(void)
    Explorer. The seek pair and the 'k' alias are bound by default. */
 static void t7_85_explorer_and_seek_keys(Window* win)
 {
+    require_fixture_seed8_png();
     bar_always(win);
     Frame* f = test_scene(win, "seed8.png", 600, 400);
     ui_invalidate(window_render(win));
@@ -453,6 +462,7 @@ static void t7_85_explorer_and_seek_keys(Window* win)
    the frame that covers that time, and a jump past either end stays at it. */
 static void t7_86_seek_keys_step_an_animation(Window* win)
 {
+    require_fixture_slow75_gif();
     Config* cfg = window_config(win);
     bar_always(win);
     Frame* f = test_scene(win, "slow75.gif", 600, 400);

@@ -70,6 +70,7 @@ static void expect_document(TextDoc doc, const char* fixture,
 /* The pane exists, is visible, holds the document and numbers its lines. */
 static void t11_1_pane_shown(Window* win)
 {
+    require_fixture_notes_txt();
     Frame* f = test_scene(win, "notes.txt", 640, 400);
 
     HWND pane = textview_handle(render_textview(window_render(win)));
@@ -90,6 +91,7 @@ static void t11_1_pane_shown(Window* win)
    control bar is hidden for a text media. */
 static void t11_2_pane_covers_the_media_area(Window* win)
 {
+    require_fixture_text_lf_txt();
     HWND hwnd = window_handle(win);
     Frame* f = test_scene(win, "text_lf.txt", 640, 400);
 
@@ -115,6 +117,9 @@ static void t11_2_pane_covers_the_media_area(Window* win)
 /* LF, CRLF and lone CR all end up as LF. */
 static void t11_3_line_endings(void)
 {
+    require_fixture_text_cr_txt();
+    require_fixture_text_crlf_txt();
+    require_fixture_text_lf_txt();
     static const char* names[] = { "text_lf.txt", "text_crlf.txt", "text_cr.txt" };
 
     for (int i = 0; i < (int)countof(names); ++i)
@@ -127,6 +132,13 @@ static void t11_3_line_endings(void)
 /* Every supported encoding yields the same document. */
 static void t11_4_encodings(void)
 {
+    require_fixture_text_cp1252_txt();
+    require_fixture_text_lf_txt();
+    require_fixture_text_utf16be_txt();
+    require_fixture_text_utf16le_txt();
+    require_fixture_text_utf32be_txt();
+    require_fixture_text_utf32le_txt();
+    require_fixture_text_utf8bom_txt();
     static const char* names[] = {
         "text_lf.txt", "text_utf8bom.txt", "text_utf16le.txt", "text_utf16be.txt",
         "text_utf32le.txt", "text_utf32be.txt"
@@ -150,6 +162,7 @@ static void t11_4_encodings(void)
    Without focus the arrows do. */
 static void t11_5_focus_owns_the_keys(Window* win)
 {
+    require_fixture_notes_txt();
     Frame* f = test_scene(win, "notes.txt", 640, 400);
 
     test_textview_focus(render_textview(window_render(win)));
@@ -174,6 +187,8 @@ static void t11_5_focus_owns_the_keys(Window* win)
 /* Leaving the text media unloads the pane; coming back creates it again. */
 static void t11_6_leaving_and_returning(Window* win)
 {
+    require_fixture_seed8_png();
+    require_fixture_text_lf_txt();
     char* png = fixture_path("seed8.png");
     char* txt = fixture_path("text_lf.txt");
 
@@ -202,6 +217,9 @@ static void t11_6_leaving_and_returning(Window* win)
    pane appears, and it never held focus on the way. */
 static void t11_7_navigation_over_text(Window* win)
 {
+    require_fixture_seed8_bmp();
+    require_fixture_seed8_png();
+    require_fixture_text_lf_txt();
     char* png = fixture_path("seed8.png");
     char* txt = fixture_path("text_lf.txt");
     char* bmp = fixture_path("seed8.bmp");
@@ -237,6 +255,7 @@ static void t11_7_navigation_over_text(Window* win)
    out of the way. */
 static void t11_8_txt_that_is_not_text(Window* win)
 {
+    require_fixture_png_named_as_txt_txt();
     char* path = fixture_path("png_named_as_txt.txt");
     bool ok = test_render_load(window_render(win), path);
     free(path);
@@ -276,6 +295,8 @@ static void t11_9_empty_text_and_resize(Window* win)
 /* A NUL byte is text, not an end: the document keeps it and its length. */
 static void t11_10_documents_with_nul_bytes(void)
 {
+    require_fixture_text_utf16le_nul_txt();
+    require_fixture_text_utf8_nul_txt();
     expect_document(open_text("text_utf8_nul.txt"),    "text_utf8_nul.txt",
                     "a\0b\n", 4);
     expect_document(open_text("text_utf16le_nul.txt"), "text_utf16le_nul.txt",
@@ -292,6 +313,7 @@ static void t11_10_documents_with_nul_bytes(void)
    nothing. */
 static void t11_11_keys_the_pane_does_not_consume(Window* win)
 {
+    require_fixture_notes_txt();
     Frame* f = test_scene(win, "notes.txt", 640, 400);
 
     HWND pane = textview_handle(render_textview(window_render(win)));
@@ -323,6 +345,7 @@ static void t11_11_keys_the_pane_does_not_consume(Window* win)
    runs nothing. */
 static void t11_12_x_buttons_on_the_pane(Window* win)
 {
+    require_fixture_notes_txt();
     Frame* f = test_scene(win, "notes.txt", 640, 400);
 
     HWND pane = textview_handle(render_textview(window_render(win)));
@@ -354,6 +377,7 @@ static void t11_12_x_buttons_on_the_pane(Window* win)
    0xE9 and 0xFF come through as code points, and the pane holds them. */
 static void t11_23_invalid_utf8_falls_back_to_cp1252(void)
 {
+    require_fixture_mixed_utf8_txt();
     static const char* expected = "cafÃ© éÿ\n";
     expect_document(open_text("mixed_utf8.txt"), "mixed_utf8.txt",
                     expected, strlen(expected));

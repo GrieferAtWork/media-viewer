@@ -139,6 +139,7 @@ static void expect_display_background(const Frame* f, int x0, int y0, int x1, in
 
 static void t4_1_bmp_decodes_pixel_exact(Window* win)
 {
+    require_fixture_seed8_bmp();
     Frame* f = test_scene(win, "seed8.bmp", 640, 480);
     const Image* im = test_media_image(render_media(window_render(win)));
 
@@ -157,6 +158,7 @@ static void t4_1_bmp_decodes_pixel_exact(Window* win)
 
 static void t4_2_jpeg_macroblocks_survive(Window* win)
 {
+    require_fixture_blocks32_jpg();
     Frame* f = test_scene(win, "blocks32.jpg", 640, 480);
     const Image* im = test_media_image(render_media(window_render(win)));
 
@@ -173,6 +175,7 @@ static void t4_2_jpeg_macroblocks_survive(Window* win)
 
 static void t4_3_png_decodes_pixel_exact(Window* win)
 {
+    require_fixture_seed64_png();
     Frame* f = test_scene(win, "seed64.png", 640, 480);
     const Image* im = test_media_image(render_media(window_render(win)));
 
@@ -186,6 +189,7 @@ static void t4_3_png_decodes_pixel_exact(Window* win)
 
 static void t4_4_tga_decodes_pixel_exact(Window* win)
 {
+    require_fixture_seed8_tga();
     Frame* f = test_scene(win, "seed8.tga", 640, 480);
     const Image* im = test_media_image(render_media(window_render(win)));
 
@@ -199,6 +203,7 @@ static void t4_4_tga_decodes_pixel_exact(Window* win)
 
 static void t4_5_ppm_decodes_pixel_exact(Window* win)
 {
+    require_fixture_seed8_ppm();
     Frame* f = test_scene(win, "seed8.ppm", 640, 480);
     const Image* im = test_media_image(render_media(window_render(win)));
 
@@ -213,6 +218,7 @@ static void t4_5_ppm_decodes_pixel_exact(Window* win)
 /* PGM carries one channel; the decoder turns it into R=G=B. */
 static void t4_6_pgm_decodes_as_gray(Window* win)
 {
+    require_fixture_seed8_pgm();
     Frame* f = test_scene(win, "seed8.pgm", 640, 480);
     const Image* im = test_media_image(render_media(window_render(win)));
 
@@ -248,6 +254,7 @@ static void t4_6_pgm_decodes_as_gray(Window* win)
 
 static void t4_7_grayscale_png_expands(Window* win)
 {
+    require_fixture_gray8_png();
     /* libpng's grayscale PNG: the expand + gray-to-rgb transforms must produce
        three identical channels with a full alpha. */
     Frame* f = test_scene(win, "gray8.png", 640, 480);
@@ -280,6 +287,7 @@ static void t4_7_grayscale_png_expands(Window* win)
 
 static void t4_8_alpha_survives_decode(Window* win)
 {
+    require_fixture_alpha8_png();
     Config* cfg = window_config(win);
     Frame* f = test_scene(win, "alpha8.png", 640, 480);
     const Image* im = test_media_image(render_media(window_render(win)));
@@ -347,6 +355,7 @@ static void t4_8_alpha_survives_decode(Window* win)
 
 static void t4_9_16bit_samples_round(Window* win)
 {
+    require_fixture_sample16_png();
     Frame* f = test_scene(win, "sample16.png", 640, 480);
     const Image* im = test_media_image(render_media(window_render(win)));
     expect_decoded(win, "sample16.png");
@@ -388,6 +397,7 @@ static void t4_9_16bit_samples_round(Window* win)
 
 static void t4_10_psd_three_planes(Window* win)
 {
+    require_fixture_sample_psd();
     /* doc/media-fixtures.md describes this fixture: 12x9, three uncompressed
        8-bit planes (R, G, B), no alpha channel. */
     Frame* f = test_scene(win, "sample.psd", 640, 480);
@@ -416,6 +426,11 @@ static void t4_10_psd_three_planes(Window* win)
 
 static void t4_11_corrupt_file_reports_library_message(Window* win)
 {
+    require_fixture_empty_png();
+    require_fixture_header_only_jpg();
+    require_fixture_truncated_bmp_bmp();
+    require_fixture_truncated_jpg();
+    require_fixture_truncated_png();
     Frame* f = test_scene(win, "truncated.png", 640, 480);
     const char* err = media_error_text(render_media(window_render(win)));
 
@@ -496,6 +511,8 @@ static void t4_11_corrupt_file_reports_library_message(Window* win)
 
 static void t4_12_extreme_sizes_decode(Window* win)
 {
+    require_fixture_dot_png();
+    require_fixture_media1200x600_ppm();
     Frame* f = test_scene(win, "dot.png", 640, 480);
     const Image* im = test_media_image(render_media(window_render(win)));
     expect_decoded(win, "dot.png");
@@ -555,6 +572,8 @@ static void t4_12_extreme_sizes_decode(Window* win)
 
 static void t4_13_open_externally_control(Window* win)
 {
+    require_fixture_seed8_png();
+    require_fixture_truncated_png();
     Frame* f = test_scene(win, "truncated.png", 640, 480);
     char* path = fixture_path("truncated.png");
 
@@ -584,6 +603,13 @@ static void t4_13_open_externally_control(Window* win)
 
 static void t4_14_stills_decode_without_a_dll(void)
 {
+    require_fixture_blocks32_jpg();
+    require_fixture_sample_psd();
+    require_fixture_seed64_png();
+    require_fixture_seed8_bmp();
+    require_fixture_seed8_pgm();
+    require_fixture_seed8_ppm();
+    require_fixture_seed8_tga();
     Config* cfg = app_config(test_app());
     /* Every still format decodes from code linked into the exe, so nothing has
        been loaded from a DLL: FFmpeg is only pulled in when a video is opened. */
@@ -612,6 +638,7 @@ static void t4_14_stills_decode_without_a_dll(void)
 
 static void t4_15_error_text_stays_inside_the_media_area(Window* win)
 {
+    require_fixture_truncated_png();
     const Config* cfg = window_config(win);
     /* Narrow frames force both wrapping and a cut inside a long path token. */
     static const int widths[] = { 200, 120 };
@@ -639,6 +666,7 @@ static void t4_15_error_text_stays_inside_the_media_area(Window* win)
 
 static void t4_25_grayscale_jpeg_expands_to_gray(void)
 {
+    require_fixture_gray_blocks32_jpg();
     Config* cfg = app_config(test_app());
     char* path = fixture_path("gray_blocks32.jpg");
     MediaStage stage;
@@ -675,6 +703,7 @@ static void t4_25_grayscale_jpeg_expands_to_gray(void)
 
 static void t4_26_cmyk_jpeg_applies_its_key(void)
 {
+    require_fixture_cmyk_blocks32_jpg();
     Config* cfg = app_config(test_app());
     char* path = fixture_path("cmyk_blocks32.jpg");
     MediaStage stage;
@@ -714,6 +743,7 @@ static void t4_26_cmyk_jpeg_applies_its_key(void)
 
 static void t4_29_non_ascii_name_decodes(void)
 {
+    require_fixture_seed8_png();
     Config* cfg = app_config(test_app());
     char*  name  = heap_dup_w(L"\u30AA\u30F3\u25CB.png");   /* unicode name */
     char*  path  = test_private_path(name);

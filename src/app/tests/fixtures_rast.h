@@ -61,6 +61,5 @@ unsigned int fixture_rast_index(const RastSpec* s, int x, int y);
 void   fixture_rast_pixel(const RastSpec* s, int x, int y,
                           int* r, int* g, int* b, int* a);
 
-void fixtures_prepare_rast(void);
 
 #endif

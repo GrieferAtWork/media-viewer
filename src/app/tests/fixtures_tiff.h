@@ -38,6 +38,5 @@ void fixture_tiff_pixel(unsigned int seed, int x, int y, int samples, int bits,
 /* The palette index the pixel (x,y) of a palette page carries. */
 int fixture_tiff_index(int x, int y);
 
-void fixtures_prepare_tiff(void);
 
 #endif

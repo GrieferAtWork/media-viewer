@@ -104,6 +104,7 @@ static void expect_jbig_pixels(const Image* im, unsigned int seed, int planes,
 
 static void t23_1_jbig_is_routed_to_libjbig(void)
 {
+    require_fixture_jbg_mono_jbg();
     const Loader* l = jbig_handler();
     expect(strcmp(l->name, "libjbig") == 0, "the JBIG handler is called %s", l->name);
     expect(l->kind == KIND_IMAGE, "the JBIG handler's kind is %s", mediatype_kind_name(l->kind));
@@ -142,6 +143,13 @@ static void t23_1_jbig_is_routed_to_libjbig(void)
 
 static void t23_2_open_reports_geometry(void)
 {
+    require_fixture_jbg_gray8_jbg();
+    require_fixture_jbg_gray_jbg();
+    require_fixture_jbg_layers_jbg();
+    require_fixture_jbg_mono_jbg();
+    require_fixture_jbg_plain_jbg();
+    require_fixture_jbg_stripes_jbg();
+    require_fixture_jbg_wide_jbg();
     const Loader* l = jbig_handler();
     static const struct { const char* name; int w, h; } cases[] = {
         { "jbg_mono.jbg",    24, 18 },
@@ -174,6 +182,7 @@ static void t23_2_open_reports_geometry(void)
 
 static void t23_3_bi_level_picture_decodes(void)
 {
+    require_fixture_jbg_mono_jbg();
     const Loader* l = jbig_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -199,6 +208,7 @@ static void t23_3_bi_level_picture_decodes(void)
 
 static void t23_4_padded_planes_decode(void)
 {
+    require_fixture_jbg_wide_jbg();
     const Loader* l = jbig_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -222,6 +232,8 @@ static void t23_4_padded_planes_decode(void)
 
 static void t23_5_multi_plane_picture_decodes(void)
 {
+    require_fixture_jbg_gray8_jbg();
+    require_fixture_jbg_gray_jbg();
     const Loader* l = jbig_handler();
     static const struct { const char* name; int w, h, planes; unsigned int seed; } cases[] = {
         { "jbg_gray.jbg",  16, 12, 4, 32 },
@@ -252,6 +264,7 @@ static void t23_5_multi_plane_picture_decodes(void)
 
 static void t23_6_progressive_layers_decode(void)
 {
+    require_fixture_jbg_layers_jbg();
     const Loader* l = jbig_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -275,6 +288,8 @@ static void t23_6_progressive_layers_decode(void)
 
 static void t23_7_stripes_and_plain_order_decode(void)
 {
+    require_fixture_jbg_plain_jbg();
+    require_fixture_jbg_stripes_jbg();
     const Loader* l = jbig_handler();
     static const struct { const char* name; int w, h; unsigned int seed; } cases[] = {
         { "jbg_stripes.jbg", 20, 16, 35 },
@@ -305,6 +320,7 @@ static void t23_7_stripes_and_plain_order_decode(void)
 
 static void t23_8_a_cut_picture_reports_it(void)
 {
+    require_fixture_jbg_cut_jbg();
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
 
@@ -319,6 +335,7 @@ static void t23_8_a_cut_picture_reports_it(void)
 
 static void t23_9_not_a_jbig_picture_says_so(void)
 {
+    require_fixture_not_jbig_jbg();
     MediaProbe p;
     char* path = fixture_path("not_jbig.jbg");
     expect(test_mediatype_probe_file(path, &p),
@@ -341,6 +358,7 @@ static void t23_9_not_a_jbig_picture_says_so(void)
 
 static void t23_10_header_beats_extension(void)
 {
+    require_fixture_jbg_as_txt_txt();
     MediaProbe p;
     char* path = fixture_path("jbg_as_txt.txt");
     expect(test_mediatype_probe_file(path, &p),
@@ -371,6 +389,7 @@ static bool cancel_after(void* cookie)
 
 static void t23_11_cancellation_stops_the_decode(void)
 {
+    require_fixture_jbg_mono_jbg();
     const Loader* l = jbig_handler();
 
     /* Already cancelled before the first byte is read. */
@@ -417,6 +436,7 @@ static void t23_11_cancellation_stops_the_decode(void)
 
 static void t23_12_non_streaming_hands_the_picture_over(void)
 {
+    require_fixture_jbg_mono_jbg();
     const Loader* l = jbig_handler();
     long long baseline = test_image_live_buffers();
 
@@ -447,6 +467,7 @@ static void t23_12_non_streaming_hands_the_picture_over(void)
 
 static void t23_13_a_jbig_on_screen_is_a_still(Window* win)
 {
+    require_fixture_jbg_mono_jbg();
     Frame* f = test_scene(win, "jbg_mono.jbg", 400, 300);
     Media* item = render_media(window_render(win));
 

@@ -162,6 +162,8 @@ static bool cancel_after(void* cookie)
 
 static void t17_1_cur_probe(void)
 {
+    require_fixture_cursor_arrow_cur();
+    require_fixture_cursor_ico();
     char* path = fixture_path("cursor_arrow.cur");
     MediaProbe p;
 
@@ -197,6 +199,8 @@ static void t17_1_cur_probe(void)
 
 static void t17_2_ani_probe(void)
 {
+    require_fixture_ani_spin_ani();
+    require_fixture_notes_txt();
     char* path = fixture_path("ani_spin.ani");
     MediaProbe p;
 
@@ -224,6 +228,8 @@ static void t17_2_ani_probe(void)
 
 static void t17_3_extensions_and_pattern(void)
 {
+    require_fixture_ani_spin_ani();
+    require_fixture_cursor_arrow_cur();
     Config* cfg = app_config(test_app());
     int found_cur = 0, found_ani = 0;
     for (int i = 0; i < test_mediatype_supported_extension_count(); ++i) {
@@ -254,6 +260,7 @@ static void t17_3_extensions_and_pattern(void)
 
 static void t17_4_cursor_directory_geometry(void)
 {
+    require_fixture_cursor_arrow_cur();
     const Loader* l = icon_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -293,6 +300,7 @@ static void t17_4_cursor_directory_geometry(void)
 
 static void t17_5_hotspot_is_not_read_as_depth(void)
 {
+    require_fixture_cursor_arrow_cur();
     const Loader* l = icon_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -345,6 +353,7 @@ static void t17_5_hotspot_is_not_read_as_depth(void)
 
 static void t17_6_png_entries_in_a_cursor(void)
 {
+    require_fixture_cursor_png_cur();
     const Loader* l = icon_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -385,6 +394,7 @@ static void t17_6_png_entries_in_a_cursor(void)
 
 static void t17_7_empty_directory_fails(void)
 {
+    require_fixture_cursor_empty_cur();
     const Loader* l = icon_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -400,6 +410,8 @@ static void t17_7_empty_directory_fails(void)
 
 static void t17_8_ani_header_geometry(void)
 {
+    require_fixture_ani_sizes_ani();
+    require_fixture_ani_spin_ani();
     const Loader* l = ani_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -424,6 +436,7 @@ static void t17_8_ani_header_geometry(void)
 
 static void t17_9_jif_rate_holds_each_step(void)
 {
+    require_fixture_ani_spin_ani();
     const Loader* l = ani_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -451,6 +464,7 @@ static void t17_9_jif_rate_holds_each_step(void)
 
 static void t17_10_sequence_maps_steps(void)
 {
+    require_fixture_ani_seq_ani();
     const Loader* l = ani_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -518,6 +532,7 @@ static void t17_10_sequence_maps_steps(void)
 
 static void t17_11_rate_table_per_step(void)
 {
+    require_fixture_ani_rate_ani();
     const Loader* l = ani_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -544,6 +559,7 @@ static void t17_11_rate_table_per_step(void)
 
 static void t17_12_seek_a_step(void)
 {
+    require_fixture_ani_spin_ani();
     const Loader* l = ani_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -590,6 +606,10 @@ static void t17_12_seek_a_step(void)
 
 static void t17_16_bad_header_fields(void)
 {
+    require_fixture_ani_bad_head_ani();
+    require_fixture_ani_no_flag_ani();
+    require_fixture_ani_zero_frames_ani();
+    require_fixture_ani_zero_steps_ani();
     static const struct { const char* fixture; const char* needle; } cases[] = {
         { "ani_bad_head.ani",    "36" },
         { "ani_zero_frames.ani", "frames" },
@@ -613,6 +633,8 @@ static void t17_16_bad_header_fields(void)
 
 static void t17_17_frame_list_failures(void)
 {
+    require_fixture_ani_no_frames_ani();
+    require_fixture_ani_no_icon_ani();
     const Loader* l = ani_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -634,6 +656,8 @@ static void t17_17_frame_list_failures(void)
 
 static void t17_18_bad_tables(void)
 {
+    require_fixture_ani_bad_rate_ani();
+    require_fixture_ani_bad_seq_ani();
     const Loader* l = ani_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -655,6 +679,8 @@ static void t17_18_bad_tables(void)
 
 static void t17_19_broken_frame_blobs(void)
 {
+    require_fixture_ani_bad_cur_ani();
+    require_fixture_ani_cut_frame_ani();
     const Loader* l = ani_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -687,6 +713,8 @@ static void t17_19_broken_frame_blobs(void)
 
 static void t17_20_cancellation_stops_the_walk(void)
 {
+    require_fixture_ani_seq_ani();
+    require_fixture_ani_spin_ani();
     const Loader* l = ani_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -730,6 +758,8 @@ static void t17_20_cancellation_stops_the_walk(void)
 
 static void t17_23_step_tables_are_heap_allocated(void)
 {
+    require_fixture_ani_big_ani();
+    require_fixture_ani_cut_head_ani();
     const Loader* l = ani_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -795,6 +825,7 @@ static void t17_24_the_reference_hourglass(void)
 
 static void t17_25_monochrome_cursor_entry(void)
 {
+    require_fixture_cursor_mono_cur();
     const Loader* l = icon_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -862,6 +893,7 @@ static void t17_25_monochrome_cursor_entry(void)
 
 static void t17_13_ani_on_screen(Window* win)
 {
+    require_fixture_ani_spin_ani();
     Frame* f = test_scene(win, "ani_spin.ani", 400, 300);
     Media* m = render_media(window_render(win));
     Anim* anim = media_anim(m);
@@ -902,6 +934,7 @@ static void t17_13_ani_on_screen(Window* win)
 
 static void t17_14_loop_off_and_on(Window* win)
 {
+    require_fixture_ani_spin_ani();
     Config* cfg = window_config(win);
     Anim* anim;
 
@@ -947,6 +980,7 @@ static void t17_14_loop_off_and_on(Window* win)
 
 static void t17_15_cursor_on_screen(Window* win)
 {
+    require_fixture_cursor_arrow_cur();
     Frame* f = test_scene(win, "cursor_arrow.cur", 400, 300);
     Media* m = render_media(window_render(win));
 
@@ -1000,6 +1034,7 @@ static void t17_15_cursor_on_screen(Window* win)
 
 static void t17_21_streaming_residency(Window* win)
 {
+    require_fixture_ani_spin_ani();
     Config* cfg = window_config(win);
     long long baseline;
 
@@ -1047,6 +1082,8 @@ static void t17_21_streaming_residency(Window* win)
 
 static void t17_22_cursors_in_the_view_order(Window* win)
 {
+    require_fixture_ani_spin_ani();
+    require_fixture_cursor_arrow_cur();
     char* a = fixture_path("cursor_arrow.cur");
     char* b = fixture_path("ani_spin.ani");
     const char* order[2] = { a, b };

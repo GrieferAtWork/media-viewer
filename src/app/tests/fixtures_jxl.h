@@ -21,6 +21,5 @@ typedef struct JxlSpec {
 } JxlSpec;
 
 bool fixture_write_jxl(const JxlSpec* spec);
-void fixtures_prepare_jxl(void);
 
 #endif

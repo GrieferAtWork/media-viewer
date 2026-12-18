@@ -33,6 +33,7 @@
    media slides with the fingers. */
 static void t7_37_two_finger_pan(Window* win)
 {
+    require_fixture_seed8_png();
     Config* cfg = window_config(win);
     Frame* f = test_scene(win, "seed8.png", 800, 600);
     config_set(cfg, "touchpad-scale-x", "900");
@@ -76,6 +77,7 @@ static void t7_37_two_finger_pan(Window* win)
    so a slow slide keeps moving the media. */
 static void t7_38_pan_accumulates_below_a_pixel(Window* win)
 {
+    require_fixture_seed8_png();
     Config* cfg = window_config(win);
     Frame* f = test_scene(win, "seed8.png", 800, 600);
     config_set(cfg, "touchpad-scale-x", "2");
@@ -116,6 +118,7 @@ static void t7_38_pan_accumulates_below_a_pixel(Window* win)
    ratio of the two distances, not a zoom step. */
 static void t7_39_spread_and_pinch_zoom(Window* win)
 {
+    require_fixture_seed8_png();
     Config* cfg = window_config(win);
     Frame* f = test_scene(win, "seed8.png", 640, 480);
     config_set(cfg, "zoom-step", "50");          /* a factor never consults the step */
@@ -152,6 +155,7 @@ static void t7_39_spread_and_pinch_zoom(Window* win)
    lifted contact all do nothing. */
 static void t7_40_motion_needs_exactly_two_contacts(Window* win)
 {
+    require_fixture_seed8_png();
     Config* cfg = window_config(win);
     Frame* f = test_scene(win, "seed8.png", 800, 600);
     config_set(cfg, "touchpad-scale-x", "1000");
@@ -188,6 +192,7 @@ static void t7_40_motion_needs_exactly_two_contacts(Window* win)
    is on and works again when a finger lifts. */
 static void t7_41_wheel_is_ignored_during_a_gesture(Window* win)
 {
+    require_fixture_seed8_png();
     Config* cfg = window_config(win);
     Frame* f = test_scene(win, "seed8.png", 800, 600);
     config_set(cfg, "zoom-step", "10");
@@ -237,6 +242,7 @@ static void t7_41_wheel_is_ignored_during_a_gesture(Window* win)
    point under it stays under it. */
 static void t7_42_pinch_zooms_about_the_finger_midpoint(Window* win)
 {
+    require_fixture_seed8_png();
     Config* cfg = window_config(win);
     Frame* f = test_scene(win, "seed8.png", 800, 600);
     config_set(cfg, "touchpad-scale-x", "1000");
@@ -282,6 +288,7 @@ static void t7_42_pinch_zooms_about_the_finger_midpoint(Window* win)
    at the left edge of the pad pans the media differently than at the right. */
 static void t7_43_zoom_anchor_follows_the_fingers(Window* win)
 {
+    require_fixture_seed8_png();
     Config* cfg = window_config(win);
     Frame* f = test_scene(win, "seed8.png", 800, 600);
     config_set(cfg, "zoom-step", "50");
@@ -322,6 +329,7 @@ static void t7_43_zoom_anchor_follows_the_fingers(Window* win)
    repaint waits while another WM_INPUT is still in the queue. */
 static void t7_44_repaint_waits_for_the_last_packet(Window* win)
 {
+    require_fixture_seed8_png();
     Config* cfg = window_config(win);
     Frame* f = test_scene(win, "seed8.png", 800, 600);
     config_set(cfg, "touchpad-scale-x", "900");
@@ -377,6 +385,7 @@ static void t7_44_repaint_waits_for_the_last_packet(Window* win)
    motion at all for the other. */
 static void t7_66_pad_sessions_are_independent(Window* win)
 {
+    require_fixture_seed8_png();
     Config* cfg = window_config(win);
     Frame* f = test_scene(win, "seed8.png", 800, 600);
     config_set(cfg, "touchpad-scale-x", "900");
@@ -422,6 +431,7 @@ static void t7_66_pad_sessions_are_independent(Window* win)
    the window opens it again. */
 static void t7_48_touchpad_hook_follows_the_pointer(Window* win)
 {
+    require_fixture_seed8_png();
     Frame* f = test_scene(win, "seed8.png", 800, 600);
     HWND hwnd = window_handle(win);
 

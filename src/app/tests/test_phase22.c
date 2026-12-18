@@ -147,6 +147,7 @@ static void expect_page_pixels(const Image* im, unsigned int seed, int samples, 
 
 static void t22_1_tiff_is_routed_to_libtiff(void)
 {
+    require_fixture_tiff_rgb_tif();
     const Loader* l = tiff_handler();
     expect(strcmp(l->name, "libtiff") == 0, "the TIFF handler is called %s", l->name);
     expect(l->kind == KIND_IMAGE, "the TIFF handler's kind is %s", mediatype_kind_name(l->kind));
@@ -183,6 +184,17 @@ static void t22_1_tiff_is_routed_to_libtiff(void)
 
 static void t22_2_open_reports_geometry(void)
 {
+    require_fixture_tiff_be_tif();
+    require_fixture_tiff_big_tiff();
+    require_fixture_tiff_cmap_tif();
+    require_fixture_tiff_gray_tif();
+    require_fixture_tiff_lzw_tif();
+    require_fixture_tiff_mono_tif();
+    require_fixture_tiff_packbits_tif();
+    require_fixture_tiff_rgb_tif();
+    require_fixture_tiff_rgba_tif();
+    require_fixture_tiff_tiles_tif();
+    require_fixture_tiff_two_tif();
     const Loader* l = tiff_handler();
     static const struct { const char* name; int w, h, frames; } cases[] = {
         { "tiff_rgb.tif",      24, 18, 1 },
@@ -218,6 +230,7 @@ static void t22_2_open_reports_geometry(void)
 
 static void t22_3_rgb_page_decodes(void)
 {
+    require_fixture_tiff_rgb_tif();
     const Loader* l = tiff_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -241,6 +254,8 @@ static void t22_3_rgb_page_decodes(void)
 
 static void t22_4_gray_and_bilevel_pages(void)
 {
+    require_fixture_tiff_gray_tif();
+    require_fixture_tiff_mono_tif();
     const Loader* l = tiff_handler();
     static const struct { const char* name; int samples; int bits; unsigned int seed; } cases[] = {
         { "tiff_gray.tif", 1, 8, 22 },
@@ -271,6 +286,7 @@ static void t22_4_gray_and_bilevel_pages(void)
 
 static void t22_5_palette_page_indexes_its_colormap(void)
 {
+    require_fixture_tiff_cmap_tif();
     const Loader* l = tiff_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -293,6 +309,7 @@ static void t22_5_palette_page_indexes_its_colormap(void)
 
 static void t22_6_alpha_page(void)
 {
+    require_fixture_tiff_rgba_tif();
     const Loader* l = tiff_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -315,6 +332,12 @@ static void t22_6_alpha_page(void)
 
 static void t22_7_compressed_pages_decode(void)
 {
+    require_fixture_tiff_jbig_tif();
+    require_fixture_tiff_lerc_tif();
+    require_fixture_tiff_lzma_tif();
+    require_fixture_tiff_lzw_tif();
+    require_fixture_tiff_packbits_tif();
+    require_fixture_tiff_zstd_tif();
     const Loader* l = tiff_handler();
     static const struct { const char* name; unsigned int seed; int samples; int bits; } cases[] = {
         { "tiff_packbits.tif", 26, 3, 8 },
@@ -349,6 +372,7 @@ static void t22_7_compressed_pages_decode(void)
 
 static void t22_8_tiled_page_decodes(void)
 {
+    require_fixture_tiff_tiles_tif();
     const Loader* l = tiff_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -371,6 +395,7 @@ static void t22_8_tiled_page_decodes(void)
 
 static void t22_9_pages_in_order_held_forever(void)
 {
+    require_fixture_tiff_two_tif();
     const Loader* l = tiff_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -414,6 +439,7 @@ static void t22_9_pages_in_order_held_forever(void)
 
 static void t22_10_pages_keep_their_own_size(void)
 {
+    require_fixture_tiff_two_tif();
     const Loader* l = tiff_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -440,6 +466,8 @@ static void t22_10_pages_keep_their_own_size(void)
 
 static void t22_11_bigtiff_and_big_endian(void)
 {
+    require_fixture_tiff_be_tif();
+    require_fixture_tiff_big_tiff();
     const Loader* l = tiff_handler();
     static const struct { const char* name; const char* rule; } cases[] = {
         { "tiff_big.tiff", "43" },
@@ -481,6 +509,7 @@ static void t22_11_bigtiff_and_big_endian(void)
 
 static void t22_12_a_cut_file_reports_it(void)
 {
+    require_fixture_tiff_cut_tif();
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
 
@@ -496,6 +525,7 @@ static void t22_12_a_cut_file_reports_it(void)
 
 static void t22_13_a_bad_directory_reports_why(void)
 {
+    require_fixture_tiff_no_dir_tif();
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
 
@@ -510,6 +540,8 @@ static void t22_13_a_bad_directory_reports_why(void)
 
 static void t22_14_cancellation_stops_the_decode(void)
 {
+    require_fixture_tiff_rgb_tif();
+    require_fixture_tiff_strips_tif();
     const Loader* l = tiff_handler();
 
     /* Before anything is read. */
@@ -551,6 +583,7 @@ static void t22_14_cancellation_stops_the_decode(void)
 
 static void t22_15_non_streaming_hands_frame_zero_over(void)
 {
+    require_fixture_tiff_rgb_tif();
     const Loader* l = tiff_handler();
     long long baseline = test_image_live_buffers();
 
@@ -583,6 +616,8 @@ static void t22_15_non_streaming_hands_frame_zero_over(void)
 
 static void t22_16_header_beats_extension(void)
 {
+    require_fixture_not_tiff_tif();
+    require_fixture_tiff_as_txt_txt();
     MediaProbe p;
     char* path = fixture_path("tiff_as_txt.txt");
     expect(test_mediatype_probe_file(path, &p),
@@ -615,6 +650,7 @@ static void t22_16_header_beats_extension(void)
 
 static void t22_19_libraw_covers_what_libtiff_refuses(void)
 {
+    require_fixture_tiff_12bit_tif();
     const Loader* l = tiff_handler();
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
@@ -655,6 +691,7 @@ static void t22_19_libraw_covers_what_libtiff_refuses(void)
 
 static void t22_20_a_rejected_tiff_keeps_its_error(void)
 {
+    require_fixture_not_tiff_tif();
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
 
@@ -671,6 +708,7 @@ static void t22_20_a_rejected_tiff_keeps_its_error(void)
 
 static void t22_21_libraw_takes_over_a_page_libtiff_cannot_read(void)
 {
+    require_fixture_tiff_dng_tif();
     const Loader* l = tiff_handler();
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
@@ -702,6 +740,7 @@ static void t22_21_libraw_takes_over_a_page_libtiff_cannot_read(void)
 
 static void t22_17_a_single_page_shows_as_a_still(Window* win)
 {
+    require_fixture_tiff_rgb_tif();
     Frame* f = test_scene(win, "tiff_rgb.tif", 400, 300);
     Media* item = render_media(window_render(win));
 
@@ -723,6 +762,7 @@ static void t22_17_a_single_page_shows_as_a_still(Window* win)
 
 static void t22_18_pages_step_without_playing(Window* win)
 {
+    require_fixture_tiff_two_tif();
     Frame* f = test_scene(win, "tiff_two.tif", 400, 300);
     Media* item = render_media(window_render(win));
     Anim* anim = media_anim(item);

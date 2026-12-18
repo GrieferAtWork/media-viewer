@@ -186,6 +186,7 @@ static bool frames_equal(const Frame* a, const Frame* b)
    "Loading..." text appears and disappears through the loader's nudge. */
 static void t5_11_overlay_comes_and_goes_by_nudge(Window* win)
 {
+    require_fixture_media1200x600_ppm();
     const Config* cfg = window_config(win);
     char* path = fixture_path("media1200x600.ppm");   /* held: the decode stays in flight */
     Frame* scene = empty_scene(win, 800, 600);
@@ -262,6 +263,9 @@ static void t5_11_overlay_comes_and_goes_by_nudge(Window* win)
    overlay has to go away again without any further input. */
 static void t5_12_overlay_over_previous_media(Window* win)
 {
+    require_fixture_media1200x600_ppm();
+    require_fixture_seed64_png();
+    require_fixture_seed8_png();
     char* shown  = fixture_path("seed64.png");
     char* slow   = fixture_path("media1200x600.ppm");
     char* tiny   = fixture_path("seed8.png");
@@ -349,6 +353,8 @@ static void t5_12_overlay_over_previous_media(Window* win)
    its decode stopped, its pixel buffers released, its worker back in the pool. */
 static void t5_13_abandoned_pipelines_are_freed(Window* win)
 {
+    require_fixture_media1200x600_ppm();
+    require_fixture_seed64_png();
     char* a = fixture_path("media1200x600.ppm");
     char* b = fixture_path("seed64.png");
     const char* order[2] = { a, b };
@@ -386,6 +392,7 @@ static void t5_13_abandoned_pipelines_are_freed(Window* win)
    shadow - one pixel down and right of the text box. */
 static void t5_14_overlay_shadow(Window* win)
 {
+    require_fixture_media1200x600_ppm();
     Config* cfg = window_config(win);
     test_config_set_colour(cfg, "text-color", 120, 120, 120);
     test_config_set_colour(cfg, "display-background", 120, 120, 120);
@@ -451,6 +458,8 @@ static void t5_14_overlay_shadow(Window* win)
    started, long before its pixels reach the screen. */
 static void t5_15_title_names_the_item(Window* win)
 {
+    require_fixture_media1200x600_ppm();
+    require_fixture_seed64_png();
     char* shown  = fixture_path("seed64.png");
     char* coming = fixture_path("media1200x600.ppm");
     Frame* scene = empty_scene(win, 800, 600);
@@ -515,6 +524,8 @@ static void t5_15_title_names_the_item(Window* win)
    stages. Two of them run side by side and know nothing about each other. */
 static void t5_16_two_loader_objects_are_independent(Window* win)
 {
+    require_fixture_seed64_png();
+    require_fixture_seed8_png();
     char* a_path = fixture_path("seed64.png");
     char* b_path = fixture_path("seed8.png");
 

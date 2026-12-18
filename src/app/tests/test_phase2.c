@@ -513,6 +513,8 @@ static void t2_7_degenerate_sizes(Window* win)
    "video+animation" mode keys on. */
 static void t2_8_bar_visibility_modes(Window* win)
 {
+    require_fixture_anim4_gif();
+    require_fixture_seed8_png();
     Config* cfg = window_config(win);
 
     Frame* f = test_open_scene(win, 400, 300);
@@ -670,6 +672,8 @@ static void t2_9_status_text_in_media_area(Window* win)
    one, so the bar is never latched off. */
 static void t2_10_fullscreen_visibility_rule(Window* win)
 {
+    require_fixture_anim4_gif();
+    require_fixture_seed8_png();
     Config* cfg = window_config(win);
     config_set(cfg, "control-bar-visibility", "video+animation");
     config_set(cfg, "fullscreen-bar-visibility", "always");
@@ -817,6 +821,8 @@ static void t2_16_dpi_change_refits(Window* win)
    displayed. */
 static void t2_17_title_names_the_item(void)
 {
+    require_fixture_empty_png();
+    require_fixture_seed64_png();
     /* The window is built here: the assertion needs a title given at creation,
        which the harness's plain test window never has. */
     Window* win = window_create(test_app(), "holiday.jpg");
@@ -880,6 +886,11 @@ static void t2_17_title_names_the_item(void)
    media the pipeline is on - the media of a split unit, never the .txt beside it. */
 static void t2_18_title_follows_a_view_order_step(Window* win)
 {
+    require_fixture_media100x50_ppm();
+    require_fixture_pair_png();
+    require_fixture_pair_txt();
+    require_fixture_seed64_png();
+    require_fixture_seed8_png();
     char* first  = fixture_path("seed64.png");
     char* second = fixture_path("media100x50.ppm");
     char* pair   = fixture_path("pair.png");
@@ -926,6 +937,7 @@ static void t2_18_title_follows_a_view_order_step(Window* win)
    its own name. */
 static void t2_27_title_mode_selects_the_text(void)
 {
+    require_fixture_seed64_png();
     Window* win = window_create(test_app(), "holiday.jpg");
     if (!win) {
         expect(false, "the test window could not be created: %s", util_last_error());

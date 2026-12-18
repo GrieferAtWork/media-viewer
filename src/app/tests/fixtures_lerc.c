@@ -138,45 +138,98 @@ bool fixture_copy_lerc1(const char* name, size_t keep)
     return ok;
 }
 
-void fixtures_prepare_lerc(void)
+static const LercSpec lerc_specs[] = {
+    /* w,  h, depth, bands, dtype, version, mask, min, span, axis, seed */
+    { 24, 18, 3, 1, 1, 0, 0, 0.0,   0.0, 0, 40 },   /* interleaved RGB */
+    { 16, 12, 1, 1, 1, 0, 0, 0.0,   0.0, 0, 41 },   /* 8-bit gray */
+    { 20, 16, 1, 3, 1, 0, 0, 0.0,   0.0, 0, 42 },   /* planar RGB */
+    { 14, 10, 4, 1, 1, 0, 0, 0.0,   0.0, 0, 43 },   /* RGBA */
+    { 18, 14, 1, 1, 1, 0, 3, 0.0,   0.0, 0, 44 },   /* gray with a mask */
+    { 12, 10, 1, 1, 6, 0, 0, 0.0, 255.0, 1, 45 },   /* float ramp over x */
+    { 10, 11, 1, 1, 1, 4, 0, 0.0,   0.0, 0, 46 },   /* gray encoded by codec v2.4 */
+};
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_lerc_rgb_lerc2)
 {
-    static const LercSpec specs[] = {
-        /* w,  h, depth, bands, dtype, version, mask, min, span, axis, seed */
-        { 24, 18, 3, 1, 1, 0, 0, 0.0,   0.0, 0, 40 },   /* interleaved RGB */
-        { 16, 12, 1, 1, 1, 0, 0, 0.0,   0.0, 0, 41 },   /* 8-bit gray */
-        { 20, 16, 1, 3, 1, 0, 0, 0.0,   0.0, 0, 42 },   /* planar RGB */
-        { 14, 10, 4, 1, 1, 0, 0, 0.0,   0.0, 0, 43 },   /* RGBA */
-        { 18, 14, 1, 1, 1, 0, 3, 0.0,   0.0, 0, 44 },   /* gray with a mask */
-        { 12, 10, 1, 1, 6, 0, 0, 0.0, 255.0, 1, 45 },   /* float ramp over x */
-        { 10, 11, 1, 1, 1, 4, 0, 0.0,   0.0, 0, 46 },   /* gray encoded by codec v2.4 */
-    };
-    static const char* names[] = {
-        "lerc_rgb.lerc2", "lerc_gray.lerc2", "lerc_planar.lerc2", "lerc_rgba.lerc2",
-        "lerc_masked.lerc2", "lerc_float.lerc2", "lerc_old.lerc2"
-    };
+    fixture_write_lerc("lerc_rgb.lerc2", &lerc_specs[0]);
+}
 
-    for (size_t i = 0; i < countof(specs); ++i)
-        fixture_write_lerc(names[i], &specs[i]);
+DEFINE_REQUIRE_FIXTURE(require_fixture_lerc_gray_lerc2)
+{
+    fixture_write_lerc("lerc_gray.lerc2", &lerc_specs[1]);
+}
 
-    /* The Lerc 1.0 blob shipped with liblerc, whole and cut short to its
-       header bytes only. */
+DEFINE_REQUIRE_FIXTURE(require_fixture_lerc_planar_lerc2)
+{
+    fixture_write_lerc("lerc_planar.lerc2", &lerc_specs[2]);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_lerc_rgba_lerc2)
+{
+    fixture_write_lerc("lerc_rgba.lerc2", &lerc_specs[3]);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_lerc_masked_lerc2)
+{
+    fixture_write_lerc("lerc_masked.lerc2", &lerc_specs[4]);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_lerc_float_lerc2)
+{
+    fixture_write_lerc("lerc_float.lerc2", &lerc_specs[5]);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_lerc_old_lerc2)
+{
+    fixture_write_lerc("lerc_old.lerc2", &lerc_specs[6]);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_lerc1_world_lerc1)
+{
+    /* The Lerc 1.0 blob shipped with liblerc. */
     fixture_copy_lerc1("lerc1_world.lerc1", 0);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_lerc1_cut_lerc1)
+{
+    /* The same blob cut short to its header bytes only. */
     fixture_copy_lerc1("lerc1_cut.lerc1", 26);
+}
 
-    /* The same bytes under a text name, and bytes no blob key matches. */
-    {
-        unsigned char head[4096];
-        char* path = fixture_path("lerc_gray.lerc2");
-        FILE* f = fopen(path, "rb");
-        if (f) {
-            size_t n = fread(head, 1, sizeof head, f);
-            fclose(f);
-            fixture_write_raw("lerc_as_txt.txt", head, n);
-            if (n > 20) fixture_write_raw("lerc_cut.lerc2", head, 20);
-        }
-        free(path);
+DEFINE_REQUIRE_FIXTURE(require_fixture_lerc_as_txt_txt)
+{
+    /* The same bytes under a text name. */
+    require_fixture_lerc_gray_lerc2();
+
+    unsigned char head[4096];
+    char* path = fixture_path("lerc_gray.lerc2");
+    FILE* f = fopen(path, "rb");
+    if (f) {
+        size_t n = fread(head, 1, sizeof head, f);
+        fclose(f);
+        fixture_write_raw("lerc_as_txt.txt", head, n);
     }
+    free(path);
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_lerc_cut_lerc2)
+{
+    require_fixture_lerc_gray_lerc2();
+
+    unsigned char head[4096];
+    char* path = fixture_path("lerc_gray.lerc2");
+    FILE* f = fopen(path, "rb");
+    if (f) {
+        size_t n = fread(head, 1, sizeof head, f);
+        fclose(f);
+        if (n > 20) fixture_write_raw("lerc_cut.lerc2", head, 20);
+    }
+    free(path);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_not_lerc_lerc2)
+{
+    /* Bytes no blob key matches. */
     static const unsigned char junk[16] = {
         0x4C, 0x65, 0x72, 0x63, 0x33, 0x20, 0x01, 0x02,
         0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A

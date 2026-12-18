@@ -91,6 +91,7 @@ static void settle(Anim* anim)
 /* A still image carries no position: the quoted path is the whole reference. */
 static void t12_10_still_image(Window* win)
 {
+    require_fixture_seed64_png();
     Frame* f = test_scene(win, "seed64.png", 400, 300);
 
     copy_reference(win);
@@ -107,6 +108,7 @@ static void t12_10_still_image(Window* win)
    minutes plus seconds beyond it. slow75.gif holds one frame per second. */
 static void t12_11_animation_frame(Window* win)
 {
+    require_fixture_slow75_gif();
     Frame* f = test_scene(win, "slow75.gif", 400, 300);
     Media* item = render_media(window_render(win));
     Anim*  anim = media_anim(item);
@@ -154,6 +156,7 @@ static void t12_11_animation_frame(Window* win)
 /* Text: the caret line while the pane is focused, the bare name when it is not. */
 static void t12_12_text_caret_line(Window* win)
 {
+    require_fixture_text_lf_txt();
     Frame* f = test_scene(win, "text_lf.txt", 600, 400);
     TextView* pane = render_textview(window_render(win));
     expect(pane != NULL, "the text item has no pane");
@@ -191,6 +194,7 @@ static void t12_12_text_caret_line(Window* win)
 /* A selection: the two ends as 1-based line/column pairs, earlier end first. */
 static void t12_13_text_selection(Window* win)
 {
+    require_fixture_text_lf_txt();
     Frame* f = test_scene(win, "text_lf.txt", 600, 400);
     TextView* pane = render_textview(window_render(win));
     expect(pane != NULL, "the text item has no pane");
@@ -229,6 +233,8 @@ static void t12_13_text_selection(Window* win)
 /* A split-screen unit: "<media>, <text>". */
 static void t12_14_media_pair(Window* win)
 {
+    require_fixture_pair_png();
+    require_fixture_pair_txt();
     Frame* f = test_scene(win, "pair.png", 700, 400);
 
     char* media = fixture_path("pair.png");
@@ -277,6 +283,7 @@ static void t12_14_media_pair(Window* win)
 /* The entry, its glyph and its key. */
 static void t12_15_menu_and_key(Window* win)
 {
+    require_fixture_seed8_png();
     Frame* f = test_scene(win, "seed8.png", 400, 300);
 
     int at = menu_index_of(win, CMD_COPY_REFERENCE);
@@ -322,6 +329,7 @@ static void t12_15_menu_and_key(Window* win)
    decoded picture. */
 static void t12_29_video_position(Window* win)
 {
+    require_fixture_video_long_mkv();
     Frame* f = test_scene(win, "video_long.mkv", 400, 300);
     Media* item  = render_media(window_render(win));
     Video* video = media_video(item);
@@ -362,6 +370,7 @@ static void t12_29_video_position(Window* win)
    its messages are captured and compared instead of reaching the console. */
 static void t12_30_video_without_picture(Window* win)
 {
+    require_fixture_broken_mkv();
     /* FFmpeg reads the 256-byte header in packets: two packets run past the end
        of the file and one header element is seen twice. */
     static const char* ffmpeg_says =

@@ -54,7 +54,7 @@ both for a navigation.
 
 ## Files a test writes
 
-A test never writes into a prepared fixture: files it creates, rewrites or deletes
+A test never writes into a fixture: files it creates, rewrites or deletes
 live in `build\selftest\media\private-<test id>-<thread id>` (`test_private_*` and
 `test_write_*`, `src/app/tests/test_core.h`). `test_private_clean()` deletes every
 `private-*` directory left by an earlier run before the first test starts. Watch tests keep the watched files

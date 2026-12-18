@@ -200,23 +200,61 @@ static bool write_prefix(const char* name, const char* source, size_t keep)
     return ok;
 }
 
-void fixtures_prepare_avif(void)
+DEFINE_REQUIRE_FIXTURE(require_fixture_avif_rgb_avif)
 {
-    static const AvifSpec* specs[] = {
-        &AVIF_RGB, &AVIF_ALPHA, &AVIF_GRAY, &AVIF_444, &AVIF_10BIT,
-        &AVIF_ANIM, &AVIF_ANIM_LOOP
-    };
+    if (!fixture_write_avif(&AVIF_RGB))
+        printf("[fixtures] avif_rgb.avif: %s\n", util_last_error());
+}
 
-    for (size_t i = 0; i < countof(specs); ++i) {
-        if (!fixture_write_avif(specs[i]))
-            printf("[fixtures] %s: %s\n", specs[i]->name, util_last_error());
-    }
+DEFINE_REQUIRE_FIXTURE(require_fixture_avif_alpha_avif)
+{
+    if (!fixture_write_avif(&AVIF_ALPHA))
+        printf("[fixtures] avif_alpha.avif: %s\n", util_last_error());
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_avif_gray_avif)
+{
+    if (!fixture_write_avif(&AVIF_GRAY))
+        printf("[fixtures] avif_gray.avif: %s\n", util_last_error());
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_avif_444_avif)
+{
+    if (!fixture_write_avif(&AVIF_444))
+        printf("[fixtures] avif_444.avif: %s\n", util_last_error());
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_avif_10bit_avif)
+{
+    if (!fixture_write_avif(&AVIF_10BIT))
+        printf("[fixtures] avif_10bit.avif: %s\n", util_last_error());
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_avif_anim_avif)
+{
+    if (!fixture_write_avif(&AVIF_ANIM))
+        printf("[fixtures] avif_anim.avif: %s\n", util_last_error());
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_avif_anim_loop_avif)
+{
+    if (!fixture_write_avif(&AVIF_ANIM_LOOP))
+        printf("[fixtures] avif_anim_loop.avif: %s\n", util_last_error());
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_avif_head_only_avif)
+{
     /* The container header and nothing after it. */
+    require_fixture_avif_rgb_avif();
     if (!write_prefix("avif_head_only.avif", AVIF_RGB.name, 12))
         printf("[fixtures] avif_head_only.avif: %s\n", util_last_error());
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_avif_cut_avif)
+{
     /* A picture whose AV1 payload is cut in the middle. */
+    require_fixture_avif_rgb_avif();
+
     size_t whole = 0;
     char* probe = fixture_path(AVIF_RGB.name);
     FILE* f = probe ? fopen(probe, "rb") : NULL;
@@ -229,14 +267,20 @@ void fixtures_prepare_avif(void)
     }
     if (whole > 12 && !write_prefix("avif_cut.avif", AVIF_RGB.name, whole / 2))
         printf("[fixtures] avif_cut.avif: %s\n", util_last_error());
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_avif_avis_head_avif)
+{
     /* The image-sequence brand with no picture behind it. */
     static const unsigned char avis_head[12] = {
         0x00, 0x00, 0x00, 0x04, 'f', 't', 'y', 'p', 'a', 'v', 'i', 's'
     };
     if (!fixture_write_raw("avif_avis_head.avif", avis_head, sizeof avis_head))
         printf("[fixtures] avif_avis_head.avif: %s\n", util_last_error());
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_not_avif_avif)
+{
     /* Bytes that name an AVIF file by extension and are none. */
     static const unsigned char junk[16] = {
         0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77,
@@ -244,12 +288,20 @@ void fixtures_prepare_avif(void)
     };
     if (!fixture_write_raw("not_avif.avif", junk, sizeof junk))
         printf("[fixtures] not_avif.avif: %s\n", util_last_error());
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_avif_as_txt_txt)
+{
     /* An AVIF picture under a text extension: the header decides. */
+    require_fixture_avif_rgb_avif();
     if (!write_prefix("avif_as_txt.txt", AVIF_RGB.name, 0))
         printf("[fixtures] avif_as_txt.txt: %s\n", util_last_error());
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_avif_as_avifs_avifs)
+{
     /* The same picture under the sequence extension. */
+    require_fixture_avif_rgb_avif();
     if (!write_prefix("avif_as_avifs.avifs", AVIF_RGB.name, 0))
         printf("[fixtures] avif_as_avifs.avifs: %s\n", util_last_error());
 }

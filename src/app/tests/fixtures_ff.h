@@ -34,6 +34,5 @@ unsigned int fixture_ff_sample(const FfSpec* spec, int x, int y, int channel);
 void fixture_ff_pixel(const FfSpec* spec, int x, int y,
                       int* r, int* g, int* b, int* a);
 
-void fixtures_prepare_ff(void);
 
 #endif

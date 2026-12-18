@@ -181,6 +181,15 @@ static void t28_1_jxr_is_routed_to_libjxr(void)
 
 static void t28_2_the_container_header_is_recognised(void)
 {
+    require_fixture_jxr_16bit_jxr();
+    require_fixture_jxr_alpha_jxr();
+    require_fixture_jxr_cmyk_jxr();
+    require_fixture_jxr_gray16_jxr();
+    require_fixture_jxr_gray_jxr();
+    require_fixture_jxr_rgb_jxr();
+    require_fixture_jxr_rgba16_jxr();
+    require_fixture_jxr_yuv420_jxr();
+    require_fixture_jxr_yuv422_jxr();
     static const struct { const char* name; int w, h; } cases[] = {
         { "jxr_rgb.jxr",   40, 30 },
         { "jxr_alpha.jxr", 20, 16 },
@@ -220,6 +229,15 @@ static void t28_2_the_container_header_is_recognised(void)
 
 static void t28_3_open_reports_geometry(void)
 {
+    require_fixture_jxr_16bit_jxr();
+    require_fixture_jxr_alpha_jxr();
+    require_fixture_jxr_cmyk_jxr();
+    require_fixture_jxr_gray16_jxr();
+    require_fixture_jxr_gray_jxr();
+    require_fixture_jxr_rgb_jxr();
+    require_fixture_jxr_rgba16_jxr();
+    require_fixture_jxr_yuv420_jxr();
+    require_fixture_jxr_yuv422_jxr();
     static const struct { const char* name; int w, h; } cases[] = {
         { "jxr_rgb.jxr",   40, 30 },
         { "jxr_alpha.jxr", 20, 16 },
@@ -253,6 +271,7 @@ static void t28_3_open_reports_geometry(void)
 
 static void t28_4_a_jxr_picture_decodes(void)
 {
+    require_fixture_jxr_rgb_jxr();
     Image im;
     image_init(&im, test_app());
     if (jxr_decode_fixture("jxr_rgb.jxr", &im)) expect_jxr_pixels(&im, &JXR_RGB, "jxr_rgb.jxr");
@@ -263,6 +282,7 @@ static void t28_4_a_jxr_picture_decodes(void)
 
 static void t28_5_a_planar_alpha_component_is_decoded(void)
 {
+    require_fixture_jxr_alpha_jxr();
     Image im;
     image_init(&im, test_app());
     if (jxr_decode_fixture("jxr_alpha.jxr", &im)) {
@@ -276,6 +296,7 @@ static void t28_5_a_planar_alpha_component_is_decoded(void)
 
 static void t28_6_a_gray_picture_fills_every_channel(void)
 {
+    require_fixture_jxr_gray_jxr();
     Image im;
     image_init(&im, test_app());
     if (jxr_decode_fixture("jxr_gray.jxr", &im)) {
@@ -293,6 +314,7 @@ static void t28_6_a_gray_picture_fills_every_channel(void)
 
 static void t28_7_16_bit_samples_scale_by_257(void)
 {
+    require_fixture_jxr_16bit_jxr();
     Image im;
     image_init(&im, test_app());
     if (jxr_decode_fixture("jxr_16bit.jxr", &im)) {
@@ -313,6 +335,7 @@ static void t28_7_16_bit_samples_scale_by_257(void)
 
 static void t28_8_a_container_without_pixels_reports(void)
 {
+    require_fixture_jxr_head_only_jxr();
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
     expect(jxr_open("jxr_head_only.jxr", true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
@@ -326,6 +349,7 @@ static void t28_8_a_container_without_pixels_reports(void)
 
 static void t28_9_cut_tile_data_reports(void)
 {
+    require_fixture_jxr_cut_jxr();
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
     expect(jxr_open("jxr_cut.jxr", true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
@@ -339,6 +363,7 @@ static void t28_9_cut_tile_data_reports(void)
 
 static void t28_10_not_a_container_says_so(void)
 {
+    require_fixture_not_jxr_jxr();
     char* path = fixture_path("not_jxr.jxr");
     MediaProbe p;
     expect(test_mediatype_probe_file(path, &p),
@@ -362,6 +387,7 @@ static void t28_10_not_a_container_says_so(void)
 
 static void t28_11_a_container_header_beats_the_extension(void)
 {
+    require_fixture_jxr_as_txt_txt();
     char* path = fixture_path("jxr_as_txt.txt");
     MediaProbe p;
     expect(test_mediatype_probe_file(path, &p),
@@ -387,6 +413,8 @@ static void t28_11_a_container_header_beats_the_extension(void)
 
 static void t28_12_the_wdp_and_hdp_names_are_read(void)
 {
+    require_fixture_jxr_as_hdp_hdp();
+    require_fixture_jxr_as_wdp_wdp();
     static const char* names[] = { "jxr_as_wdp.wdp", "jxr_as_hdp.hdp" };
 
     for (int i = 0; i < (int)countof(names); ++i) {
@@ -414,6 +442,7 @@ static void t28_12_the_wdp_and_hdp_names_are_read(void)
 
 static void t28_13_cancellation_stops_the_decode(void)
 {
+    require_fixture_jxr_rgb_jxr();
     long long baseline = test_image_live_buffers();
 
     /* Already cancelled: open reads no container. */
@@ -439,6 +468,7 @@ static void t28_13_cancellation_stops_the_decode(void)
 
 static void t28_14_a_still_is_held_and_has_no_next(void)
 {
+    require_fixture_jxr_rgb_jxr();
     const Loader* l = jxr_handler();
     long long baseline = test_image_live_buffers();
 
@@ -474,6 +504,7 @@ static void t28_14_a_still_is_held_and_has_no_next(void)
 
 static void t28_15_a_jxr_on_screen_is_a_still(Window* win)
 {
+    require_fixture_jxr_alpha_jxr();
     Frame* f = test_scene(win, "jxr_alpha.jxr", 400, 300);
     Media* item = render_media(window_render(win));
 
@@ -495,6 +526,7 @@ static void t28_15_a_jxr_on_screen_is_a_still(Window* win)
 
 static void t28_16_a_16_bit_gray_picture_decodes(void)
 {
+    require_fixture_jxr_gray16_jxr();
     Image im;
     image_init(&im, test_app());
     if (jxr_decode_fixture("jxr_gray16.jxr", &im)) {
@@ -511,6 +543,7 @@ static void t28_16_a_16_bit_gray_picture_decodes(void)
 
 static void t28_17_a_16_bit_rgba_picture_decodes(void)
 {
+    require_fixture_jxr_rgba16_jxr();
     Image im;
     image_init(&im, test_app());
     if (jxr_decode_fixture("jxr_rgba16.jxr", &im)) {
@@ -524,6 +557,8 @@ static void t28_17_a_16_bit_rgba_picture_decodes(void)
 
 static void t28_18_subsampled_yuv_decodes_to_rgb(void)
 {
+    require_fixture_jxr_yuv420_jxr();
+    require_fixture_jxr_yuv422_jxr();
     static const struct { const char* name; const JxrSpec* spec; } cases[] = {
         { "jxr_yuv422.jxr", &JXR_YUV422 },
         { "jxr_yuv420.jxr", &JXR_YUV420 },
@@ -542,6 +577,7 @@ static void t28_18_subsampled_yuv_decodes_to_rgb(void)
 
 static void t28_19_a_cmyk_picture_decodes_to_rgb(void)
 {
+    require_fixture_jxr_cmyk_jxr();
     Image im;
     image_init(&im, test_app());
     if (jxr_decode_fixture("jxr_cmyk.jxr", &im)) {

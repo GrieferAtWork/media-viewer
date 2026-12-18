@@ -194,6 +194,8 @@ static void t25_1_j2k_is_routed_to_libopenjpeg(void)
 
 static void t25_2_headers_are_recognised(void)
 {
+    require_fixture_j2k_raw_j2c();
+    require_fixture_jp2_rgb_jp2();
     MediaProbe p;
     char* path = fixture_path("jp2_rgb.jp2");
     expect(test_mediatype_probe_file(path, &p),
@@ -222,6 +224,11 @@ static void t25_2_headers_are_recognised(void)
 
 static void t25_3_open_reports_geometry(void)
 {
+    require_fixture_j2k_raw_j2c();
+    require_fixture_jp2_gray_jp2();
+    require_fixture_jp2_rgb_jp2();
+    require_fixture_jp2_rgba_jp2();
+    require_fixture_jp2_tiles_jp2();
     const Loader* l = j2k_handler();
     static const struct { const char* name; int w, h; } cases[] = {
         { "jp2_rgb.jp2",   40, 30 },
@@ -252,6 +259,7 @@ static void t25_3_open_reports_geometry(void)
 
 static void t25_4_rgb_codestream_decodes(void)
 {
+    require_fixture_jp2_rgb_jp2();
     Image im;
     image_init(&im, test_app());
     if (!j2k_decode_fixture("jp2_rgb.jp2", &im)) return;
@@ -266,6 +274,7 @@ static void t25_4_rgb_codestream_decodes(void)
 
 static void t25_5_single_component_is_gray(void)
 {
+    require_fixture_jp2_gray_jp2();
     Image im;
     image_init(&im, test_app());
     if (!j2k_decode_fixture("jp2_gray.jp2", &im)) return;
@@ -279,6 +288,7 @@ static void t25_5_single_component_is_gray(void)
 
 static void t25_6_fourth_component_is_alpha(void)
 {
+    require_fixture_jp2_rgba_jp2();
     Image im;
     image_init(&im, test_app());
     if (!j2k_decode_fixture("jp2_rgba.jp2", &im)) return;
@@ -292,6 +302,7 @@ static void t25_6_fourth_component_is_alpha(void)
 
 static void t25_7_multi_tile_codestream_decodes(void)
 {
+    require_fixture_jp2_tiles_jp2();
     Image im;
     image_init(&im, test_app());
     if (!j2k_decode_fixture("jp2_tiles.jp2", &im)) return;
@@ -305,6 +316,7 @@ static void t25_7_multi_tile_codestream_decodes(void)
 
 static void t25_8_bare_codestream_decodes(void)
 {
+    require_fixture_j2k_raw_j2c();
     Image im;
     image_init(&im, test_app());
     if (!j2k_decode_fixture("j2k_raw.j2c", &im)) return;
@@ -318,6 +330,8 @@ static void t25_8_bare_codestream_decodes(void)
 
 static void t25_9_cut_codestream_reports_it(void)
 {
+    require_fixture_j2k_cut_j2c();
+    require_fixture_jp2_head_only_jp2();
     static const char* names[] = { "jp2_head_only.jp2", "j2k_cut.j2c" };
     for (int i = 0; i < (int)countof(names); ++i) {
         LoaderCtx* ctx = NULL;
@@ -334,6 +348,7 @@ static void t25_9_cut_codestream_reports_it(void)
 
 static void t25_10_not_a_codestream_says_so(void)
 {
+    require_fixture_not_jp2_jp2();
     char* path = fixture_path("not_jp2.jp2");
     MediaProbe p;
     expect(test_mediatype_probe_file(path, &p),
@@ -357,6 +372,7 @@ static void t25_10_not_a_codestream_says_so(void)
 
 static void t25_11_header_beats_extension(void)
 {
+    require_fixture_jp2_as_txt_txt();
     MediaProbe p;
     char* path = fixture_path("jp2_as_txt.txt");
     expect(test_mediatype_probe_file(path, &p),
@@ -388,6 +404,7 @@ static bool cancel_after(void* cookie)
 
 static void t25_12_cancellation_stops_the_decode(void)
 {
+    require_fixture_jp2_rgb_jp2();
     const Loader* l = j2k_handler();
 
     /* Already cancelled before the first byte is read. */
@@ -433,6 +450,7 @@ static void t25_12_cancellation_stops_the_decode(void)
 
 static void t25_13_non_streaming_hands_the_picture_over(void)
 {
+    require_fixture_jp2_rgb_jp2();
     const Loader* l = j2k_handler();
     long long baseline = test_image_live_buffers();
 
@@ -464,6 +482,7 @@ static void t25_13_non_streaming_hands_the_picture_over(void)
 
 static void t25_15_codestream_behind_other_boxes(void)
 {
+    require_fixture_jpm_wrapped_jpm();
     char* path = fixture_path("jpm_wrapped.jpm");
     MediaProbe p;
     expect(test_mediatype_probe_file(path, &p),
@@ -486,6 +505,7 @@ static void t25_15_codestream_behind_other_boxes(void)
 
 static void t25_16_codestream_box_with_64bit_size(void)
 {
+    require_fixture_jpf_wrapped_jpf();
     char* path = fixture_path("jpf_wrapped.jpf");
     MediaProbe p;
     expect(test_mediatype_probe_file(path, &p),
@@ -508,6 +528,7 @@ static void t25_16_codestream_box_with_64bit_size(void)
 
 static void t25_14_a_j2k_on_screen_is_a_still(Window* win)
 {
+    require_fixture_jp2_rgb_jp2();
     Frame* f = test_scene(win, "jp2_rgb.jp2", 400, 300);
     Media* item = render_media(window_render(win));
 

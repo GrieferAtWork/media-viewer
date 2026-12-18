@@ -132,27 +132,48 @@ static bool write_prefix(const char* name, const char* source, size_t keep)
     return write_buf(name, &b);
 }
 
-void fixtures_prepare_ff(void)
+DEFINE_REQUIRE_FIXTURE(require_fixture_ff_rgb_ff)
 {
-    static const FfSpec* specs[] = { &FF_RGB, &FF_ALPHA, &FF_16BIT };
+    if (!fixture_write_ff(&FF_RGB))
+        printf("[fixtures] ff_rgb.ff: %s\n", util_last_error());
+}
 
-    for (size_t i = 0; i < countof(specs); ++i) {
-        if (!fixture_write_ff(specs[i]))
-            printf("[fixtures] %s: %s\n", specs[i]->name, util_last_error());
-    }
+DEFINE_REQUIRE_FIXTURE(require_fixture_ff_alpha_ff)
+{
+    if (!fixture_write_ff(&FF_ALPHA))
+        printf("[fixtures] ff_alpha.ff: %s\n", util_last_error());
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_ff_16bit_ff)
+{
+    if (!fixture_write_ff(&FF_16BIT))
+        printf("[fixtures] ff_16bit.ff: %s\n", util_last_error());
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_ff_header_only_ff)
+{
     /* A header and no pixel data. */
     if (!write_header_only("ff_header_only.ff", 4, 4, 0))
         printf("[fixtures] ff_header_only.ff: %s\n", util_last_error());
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_ff_zero_size_ff)
+{
     /* A header declaring a width of 0. */
     if (!write_header_only("ff_zero_size.ff", 0, 4, 16))
         printf("[fixtures] ff_zero_size.ff: %s\n", util_last_error());
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_ff_cut_ff)
+{
     /* A picture whose last row is cut in the middle. */
+    require_fixture_ff_rgb_ff();
     if (!write_prefix("ff_cut.ff", FF_RGB.name, 16 + 29 * 40 * 8 + 20))
         printf("[fixtures] ff_cut.ff: %s\n", util_last_error());
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_not_ff_ff)
+{
     /* Bytes that name a farbfeld file by extension and are none. */
     static const unsigned char junk[16] = {
         0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77,
@@ -160,8 +181,12 @@ void fixtures_prepare_ff(void)
     };
     if (!fixture_write_raw("not_ff.ff", junk, sizeof junk))
         printf("[fixtures] not_ff.ff: %s\n", util_last_error());
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_ff_as_txt_txt)
+{
     /* A farbfeld picture under a text extension: the header decides. */
+    require_fixture_ff_rgb_ff();
     if (!write_prefix("ff_as_txt.txt", FF_RGB.name, 0))
         printf("[fixtures] ff_as_txt.txt: %s\n", util_last_error());
 }

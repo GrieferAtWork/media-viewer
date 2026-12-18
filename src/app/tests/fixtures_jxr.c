@@ -218,26 +218,78 @@ static bool write_prefix(const char* name, const char* source, size_t keep)
     return ok;
 }
 
-void fixtures_prepare_jxr(void)
+DEFINE_REQUIRE_FIXTURE(require_fixture_jxr_rgb_jxr)
 {
-    static const JxrSpec* specs[] = {
-        &JXR_RGB, &JXR_ALPHA, &JXR_GRAY, &JXR_16BIT, &JXR_GRAY16, &JXR_RGBA16,
-        &JXR_YUV422, &JXR_YUV420, &JXR_CMYK
-    };
+    if (!fixture_write_jxr(&JXR_RGB))
+        printf("[fixtures] jxr_rgb.jxr: %s\n", util_last_error());
+}
 
-    for (size_t i = 0; i < countof(specs); ++i) {
-        if (!fixture_write_jxr(specs[i]))
-            printf("[fixtures] %s: %s\n", specs[i]->name, util_last_error());
-    }
+DEFINE_REQUIRE_FIXTURE(require_fixture_jxr_alpha_jxr)
+{
+    if (!fixture_write_jxr(&JXR_ALPHA))
+        printf("[fixtures] jxr_alpha.jxr: %s\n", util_last_error());
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_jxr_gray_jxr)
+{
+    if (!fixture_write_jxr(&JXR_GRAY))
+        printf("[fixtures] jxr_gray.jxr: %s\n", util_last_error());
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_jxr_16bit_jxr)
+{
+    if (!fixture_write_jxr(&JXR_16BIT))
+        printf("[fixtures] jxr_16bit.jxr: %s\n", util_last_error());
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_jxr_gray16_jxr)
+{
+    if (!fixture_write_jxr(&JXR_GRAY16))
+        printf("[fixtures] jxr_gray16.jxr: %s\n", util_last_error());
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_jxr_rgba16_jxr)
+{
+    if (!fixture_write_jxr(&JXR_RGBA16))
+        printf("[fixtures] jxr_rgba16.jxr: %s\n", util_last_error());
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_jxr_yuv422_jxr)
+{
+    if (!fixture_write_jxr(&JXR_YUV422))
+        printf("[fixtures] jxr_yuv422.jxr: %s\n", util_last_error());
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_jxr_yuv420_jxr)
+{
+    if (!fixture_write_jxr(&JXR_YUV420))
+        printf("[fixtures] jxr_yuv420.jxr: %s\n", util_last_error());
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_jxr_cmyk_jxr)
+{
+    if (!fixture_write_jxr(&JXR_CMYK))
+        printf("[fixtures] jxr_cmyk.jxr: %s\n", util_last_error());
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_jxr_head_only_jxr)
+{
     /* The container header and nothing else. */
+    require_fixture_jxr_rgb_jxr();
     if (!write_prefix("jxr_head_only.jxr", JXR_RGB.name, 20))
         printf("[fixtures] jxr_head_only.jxr: %s\n", util_last_error());
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_jxr_cut_jxr)
+{
     /* A container whose tile data is cut short. */
+    require_fixture_jxr_rgb_jxr();
     if (!write_prefix("jxr_cut.jxr", JXR_RGB.name, 40))
         printf("[fixtures] jxr_cut.jxr: %s\n", util_last_error());
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_not_jxr_jxr)
+{
     /* Bytes that name a JPEG XR file by extension and are none. */
     static const unsigned char junk[16] = {
         0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77,
@@ -245,12 +297,26 @@ void fixtures_prepare_jxr(void)
     };
     if (!fixture_write_raw("not_jxr.jxr", junk, sizeof junk))
         printf("[fixtures] not_jxr.jxr: %s\n", util_last_error());
+}
 
-    /* The same picture under a text extension and under the HD Photo ones. */
+DEFINE_REQUIRE_FIXTURE(require_fixture_jxr_as_txt_txt)
+{
+    /* The same picture under a text extension. */
+    require_fixture_jxr_rgb_jxr();
     if (!write_prefix("jxr_as_txt.txt", JXR_RGB.name, 0))
         printf("[fixtures] jxr_as_txt.txt: %s\n", util_last_error());
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_jxr_as_wdp_wdp)
+{
+    require_fixture_jxr_rgb_jxr();
     if (!write_prefix("jxr_as_wdp.wdp", JXR_RGB.name, 0))
         printf("[fixtures] jxr_as_wdp.wdp: %s\n", util_last_error());
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_jxr_as_hdp_hdp)
+{
+    require_fixture_jxr_rgb_jxr();
     if (!write_prefix("jxr_as_hdp.hdp", JXR_RGB.name, 0))
         printf("[fixtures] jxr_as_hdp.hdp: %s\n", util_last_error());
 }

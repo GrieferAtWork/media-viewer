@@ -303,107 +303,202 @@ static bool copy_fixture(const char* name, const char* source, size_t cut_at)
     return write_buf(name, &b);
 }
 
-void fixtures_prepare_rast(void)
+static void write_rast_picture(const RastSpec* spec)
 {
-    static const RastSpec* specs[] = {
-        &RAST_MONO, &RAST_4BIT, &RAST_8BIT, &RAST_MAP_RGB, &RAST_MAP_RAW,
-        &RAST_MAP_1, &RAST_MAP_LONG, &RAST_RGB24, &RAST_BGR24, &RAST_RGBA,
-        &RAST_BGRA, &RAST_MAP24, &RAST_RLE8, &RAST_RLE1, &RAST_RLE4,
-        &RAST_RLE24, &RAST_RLE32, &RAST_RLELONG, &RAST_ALPHA0,
-        &RAST_ALPHA_DIFF, &RAST_ALPHA_FLAT, &RAST_WRONGLEN, &RAST_BIGLEN
-    };
+    Buf b;
+    buf_init(&b);
+    put_picture(&b, spec);
+    static const unsigned char junk[4] = { 'S', 'P', 'A', 'C' };
+    for (int i = 0; i < spec->trail_bytes; ++i) buf_append(&b, junk, 1);
+    if (!write_buf(spec->name, &b))
+        printf("[fixtures] %s: %s\n", spec->name, util_last_error());
+}
 
-    for (size_t i = 0; i < countof(specs); ++i) {
-        Buf b;
-        buf_init(&b);
-        put_picture(&b, specs[i]);
-        for (int i2 = 0; i2 < specs[i]->trail_bytes; ++i2) {
-            static const unsigned char junk[4] = { 'S', 'P', 'A', 'C' };
-            buf_append(&b, junk, 1);
-        }
-        if (!write_buf(specs[i]->name, &b))
-            printf("[fixtures] %s: %s\n", specs[i]->name, util_last_error());
-    }
+/* A header that names a type the format knows but the reader does not decode. */
+static void write_rast_unsupported_type(int type)
+{
+    Buf b;
+    buf_init(&b);
+    put_header(&b, 10, 8, 8, 80, (unsigned)type, 0, 0, 0x59A66A95u);
+    unsigned char px[80];
+    for (int k = 0; k < 80; ++k) px[k] = (unsigned char)(k * 7 + 11);
+    buf_append(&b, px, sizeof px);
 
+    char* name = heap_format("rast_type%d.ras", type);
+    if (!write_buf(name, &b))
+        printf("[fixtures] %s: %s\n", name, util_last_error());
+    free(name);
+}
+
+/* Headers that refuse themselves. */
+static void write_rast_bad_header(const char* name, unsigned w, unsigned h,
+                                  unsigned depth, unsigned type,
+                                  unsigned map_type, unsigned map_len)
+{
+    Buf b;
+    buf_init(&b);
+    put_header(&b, w, h, depth, 0, type, map_type, map_len, 0x59A66A95u);
+    if (!write_buf(name, &b))
+        printf("[fixtures] %s: %s\n", name, util_last_error());
+    buf_free(&b);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_rast_mono_ras)   { write_rast_picture(&RAST_MONO); }
+DEFINE_REQUIRE_FIXTURE(require_fixture_rast_4bit_ras)   { write_rast_picture(&RAST_4BIT); }
+DEFINE_REQUIRE_FIXTURE(require_fixture_rast_8bit_ras)   { write_rast_picture(&RAST_8BIT); }
+DEFINE_REQUIRE_FIXTURE(require_fixture_rast_map_rgb_ras){ write_rast_picture(&RAST_MAP_RGB); }
+DEFINE_REQUIRE_FIXTURE(require_fixture_rast_map_raw_ras){ write_rast_picture(&RAST_MAP_RAW); }
+DEFINE_REQUIRE_FIXTURE(require_fixture_rast_map_1bit_ras){ write_rast_picture(&RAST_MAP_1); }
+DEFINE_REQUIRE_FIXTURE(require_fixture_rast_map_long_ras){ write_rast_picture(&RAST_MAP_LONG); }
+DEFINE_REQUIRE_FIXTURE(require_fixture_rast_rgb24_ras)  { write_rast_picture(&RAST_RGB24); }
+DEFINE_REQUIRE_FIXTURE(require_fixture_rast_bgr24_ras)  { write_rast_picture(&RAST_BGR24); }
+DEFINE_REQUIRE_FIXTURE(require_fixture_rast_rgba_ras)   { write_rast_picture(&RAST_RGBA); }
+DEFINE_REQUIRE_FIXTURE(require_fixture_rast_bgra32_ras) { write_rast_picture(&RAST_BGRA); }
+DEFINE_REQUIRE_FIXTURE(require_fixture_rast_map24_ras)  { write_rast_picture(&RAST_MAP24); }
+DEFINE_REQUIRE_FIXTURE(require_fixture_rast_rle8_ras)   { write_rast_picture(&RAST_RLE8); }
+DEFINE_REQUIRE_FIXTURE(require_fixture_rast_rle1_ras)   { write_rast_picture(&RAST_RLE1); }
+DEFINE_REQUIRE_FIXTURE(require_fixture_rast_rle4_ras)   { write_rast_picture(&RAST_RLE4); }
+DEFINE_REQUIRE_FIXTURE(require_fixture_rast_rle24_ras)  { write_rast_picture(&RAST_RLE24); }
+DEFINE_REQUIRE_FIXTURE(require_fixture_rast_rle32_ras)  { write_rast_picture(&RAST_RLE32); }
+DEFINE_REQUIRE_FIXTURE(require_fixture_rast_rle_long_ras){ write_rast_picture(&RAST_RLELONG); }
+DEFINE_REQUIRE_FIXTURE(require_fixture_rast_alpha0_ras) { write_rast_picture(&RAST_ALPHA0); }
+DEFINE_REQUIRE_FIXTURE(require_fixture_rast_alpha_diff_ras){ write_rast_picture(&RAST_ALPHA_DIFF); }
+DEFINE_REQUIRE_FIXTURE(require_fixture_rast_alpha_flat_ras){ write_rast_picture(&RAST_ALPHA_FLAT); }
+DEFINE_REQUIRE_FIXTURE(require_fixture_rast_wronglen_ras){ write_rast_picture(&RAST_WRONGLEN); }
+DEFINE_REQUIRE_FIXTURE(require_fixture_rast_biglen_ras) { write_rast_picture(&RAST_BIGLEN); }
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_rast_two_ras)
+{
     /* Two pictures in one file, with junk between them. */
-    {
-        Buf b;
-        buf_init(&b);
-        put_picture(&b, &RAST_FIRST);
-        buf_append(&b, "GAP", 3);
-        put_picture(&b, &RAST_SECOND);
-        if (!write_buf("rast_two.ras", &b))
-            printf("[fixtures] rast_two.ras: %s\n", util_last_error());
-    }
+    Buf b;
+    buf_init(&b);
+    put_picture(&b, &RAST_FIRST);
+    buf_append(&b, "GAP", 3);
+    put_picture(&b, &RAST_SECOND);
+    if (!write_buf("rast_two.ras", &b))
+        printf("[fixtures] rast_two.ras: %s\n", util_last_error());
+}
 
-    /* Headers that refuse themselves. */
-    static const struct { const char* name; unsigned w, h, depth, type, map_type, map_len; } bad[] = {
-        { "rast_zero_w.ras",     0,  8,  8, 1, 0,  0 },
-        { "rast_zero_h.ras",    10,  0,  8, 1, 0,  0 },
-        { "rast_bad_depth.ras", 10,  8, 16, 1, 0,  0 },
-        { "rast_bad_type.ras",  10,  8,  8, 7, 0,  0 },
-        { "rast_bad_maplen.ras",10,  8,  8, 1, 1,  7 },
-        { "rast_map_big.ras",   10,  8,  8, 1, 1, 771 },
-        { "rast_map_no_type.ras",10, 8,  8, 1, 0, 12 },
-        { "rast_huge_field.ras",0x80000001, 8, 8, 1, 0, 0 },
-    };
-    for (size_t i = 0; i < countof(bad); ++i) {
-        Buf b;
-        buf_init(&b);
-        put_header(&b, bad[i].w, bad[i].h, bad[i].depth, 0, bad[i].type, bad[i].map_type, bad[i].map_len, 0x59A66A95u);
-        if (!write_buf(bad[i].name, &b))
-            printf("[fixtures] %s: %s\n", bad[i].name, util_last_error());
-    }
+DEFINE_REQUIRE_FIXTURE(require_fixture_rast_zero_w_ras)
+{
+    write_rast_bad_header("rast_zero_w.ras", 0, 8, 8, 1, 0, 0);
+}
 
-    /* Types the format names but the reader does not decode. */
-    static const int unsupported[] = { 4, 5, 65535 };
-    for (size_t i = 0; i < countof(unsupported); ++i) {
-        Buf b;
-        buf_init(&b);
-        put_header(&b, 10, 8, 8, 80, unsupported[i], 0, 0, 0x59A66A95u);
-        unsigned char px[80];
-        for (int k = 0; k < 80; ++k) px[k] = (unsigned char)(k * 7 + 11);
-        buf_append(&b, px, sizeof px);
-        char* name = heap_format("rast_type%d.ras", unsupported[i]);
-        if (!write_buf(name, &b))
-            printf("[fixtures] %s: %s\n", name, util_last_error());
-        free(name);
-    }
+DEFINE_REQUIRE_FIXTURE(require_fixture_rast_zero_h_ras)
+{
+    write_rast_bad_header("rast_zero_h.ras", 10, 0, 8, 1, 0, 0);
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_rast_bad_depth_ras)
+{
+    write_rast_bad_header("rast_bad_depth.ras", 10, 8, 16, 1, 0, 0);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_rast_bad_type_ras)
+{
+    write_rast_bad_header("rast_bad_type.ras", 10, 8, 8, 7, 0, 0);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_rast_bad_maplen_ras)
+{
+    write_rast_bad_header("rast_bad_maplen.ras", 10, 8, 8, 1, 1, 7);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_rast_map_big_ras)
+{
+    write_rast_bad_header("rast_map_big.ras", 10, 8, 8, 1, 1, 771);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_rast_map_no_type_ras)
+{
+    write_rast_bad_header("rast_map_no_type.ras", 10, 8, 8, 1, 0, 12);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_rast_huge_field_ras)
+{
+    write_rast_bad_header("rast_huge_field.ras", 0x80000001, 8, 8, 1, 0, 0);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_rast_type4_ras)
+{
+    write_rast_unsupported_type(4);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_rast_type5_ras)
+{
+    write_rast_unsupported_type(5);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_rast_type65535_ras)
+{
+    write_rast_unsupported_type(65535);
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_rast_le_ras)
+{
     /* A little-endian head: the magic read the other way round. */
-    {
-        Buf b;
-        buf_init(&b);
-        put_header(&b, 10, 8, 8, 80, 1, 0, 0, 0x956AA659u);
-        unsigned char px[80];
-        for (int k = 0; k < 80; ++k) px[k] = (unsigned char)(k * 3 + 5);
-        buf_append(&b, px, sizeof px);
-        if (!write_buf("rast_le.ras", &b))
-            printf("[fixtures] rast_le.ras: %s\n", util_last_error());
-    }
+    Buf b;
+    buf_init(&b);
+    put_header(&b, 10, 8, 8, 80, 1, 0, 0, 0x956AA659u);
+    unsigned char px[80];
+    for (int k = 0; k < 80; ++k) px[k] = (unsigned char)(k * 3 + 5);
+    buf_append(&b, px, sizeof px);
+    if (!write_buf("rast_le.ras", &b))
+        printf("[fixtures] rast_le.ras: %s\n", util_last_error());
+}
 
-    /* A head shorter than the header, a picture cut mid-pixel-data, and a
-       run-length stream cut in the middle of a run. */
+DEFINE_REQUIRE_FIXTURE(require_fixture_rast_truncated_ras)
+{
+    /* A head shorter than the header. */
+    require_fixture_rast_mono_ras();
     if (!copy_fixture("rast_truncated.ras", "rast_mono.ras", 20))
         printf("[fixtures] rast_truncated.ras: %s\n", util_last_error());
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_rast_cut_ras)
+{
+    /* A picture cut mid-pixel-data. */
+    require_fixture_rast_mono_ras();
     if (!copy_fixture("rast_cut.ras", "rast_mono.ras", 32 + 4 * 3))
         printf("[fixtures] rast_cut.ras: %s\n", util_last_error());
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_rast_rle_cut_ras)
+{
+    /* A run-length stream cut in the middle of a run. */
+    require_fixture_rast_rle8_ras();
     if (!copy_fixture("rast_rle_cut.ras", "rast_rle8.ras", 32 + 4))
         printf("[fixtures] rast_rle_cut.ras: %s\n", util_last_error());
+}
 
-    /* The same bytes under names that say something else. */
+DEFINE_REQUIRE_FIXTURE(require_fixture_rast_odd_bin)
+{
+    /* The same bytes under a name that says something else. */
+    require_fixture_rast_mono_ras();
     if (!copy_fixture("rast_odd.bin", "rast_mono.ras", 0))
         printf("[fixtures] rast_odd.bin: %s\n", util_last_error());
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_rast_as_txt_txt)
+{
+    require_fixture_rast_8bit_ras();
     if (!copy_fixture("rast_as_txt.txt", "rast_8bit.ras", 0))
         printf("[fixtures] rast_as_txt.txt: %s\n", util_last_error());
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_png_as_rast_ras)
+{
+    require_fixture_truncated_png();
     if (!copy_fixture("png_as_rast.ras", "truncated.png", 0))
         printf("[fixtures] png_as_rast.ras: %s\n", util_last_error());
-    {
-        Buf b;
-        buf_init(&b);
-        static const unsigned char junk[8] = { 0x41, 0x42, 0x43, 0x44, 0x00, 0x00, 0x01, 0x02 };
-        buf_append(&b, junk, sizeof junk);
-        if (!write_buf("not_rast.ras", &b))
-            printf("[fixtures] not_rast.ras: %s\n", util_last_error());
-    }
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_not_rast_ras)
+{
+    Buf b;
+    buf_init(&b);
+    static const unsigned char junk[8] = { 0x41, 0x42, 0x43, 0x44, 0x00, 0x00, 0x01, 0x02 };
+    buf_append(&b, junk, sizeof junk);
+    if (!write_buf("not_rast.ras", &b))
+        printf("[fixtures] not_rast.ras: %s\n", util_last_error());
 }

@@ -117,6 +117,7 @@ static void play_to_end(Video* video, Window* win)
 
 static void t13_2_frame_pixels(Window* win)
 {
+    require_fixture_video_av_mkv();
     Video* video = test_video_scene(win, "video_av.mkv");
     if (!video) return;
 
@@ -140,6 +141,7 @@ static void t13_2_frame_pixels(Window* win)
 
 static void t13_3_seek_accuracy(Window* win)
 {
+    require_fixture_video_av_mkv();
     Video* video = test_video_scene(win, "video_av.mkv");
     if (!video) return;
 
@@ -172,6 +174,7 @@ static void t13_3_seek_accuracy(Window* win)
 
 static void t13_4_audio_samples(Window* win)
 {
+    require_fixture_video_av_mkv();
     Config* cfg = window_config(win);
     /* Without looping the sink sees exactly one pass of the audio track. */
     test_config_set_bool(cfg, "loop-videos", false);
@@ -242,6 +245,7 @@ static void t13_4_audio_samples(Window* win)
 
 static void t13_5_loop_video(Window* win)
 {
+    require_fixture_video_noaudio_mkv();
     Config* cfg = window_config(win);
     expect(cfg->loop_videos, "loop-videos is off by default");
 
@@ -274,6 +278,7 @@ static void t13_5_loop_video(Window* win)
 
 static void t13_6_streaming_bound(Window* win)
 {
+    require_fixture_video_long_mkv();
     Video* video = test_video_scene(win, "video_long.mkv");
     if (!video) return;
 
@@ -318,6 +323,7 @@ static void t13_6_streaming_bound(Window* win)
 
 static void t13_7_unsupported_codec(Window* win)
 {
+    require_fixture_broken_mkv();
     /* FFmpeg's own message is expected here, so it is collected instead of
        printed; everything else keeps printing. */
     test_ffmpeg_capture_logs(true);
@@ -345,6 +351,7 @@ static void t13_7_unsupported_codec(Window* win)
 
 static void t13_8_video_without_audio(Window* win)
 {
+    require_fixture_video_noaudio_mkv();
     Config* cfg = window_config(win);
     long before = test_audio_sample_count();
     test_config_set_bool(cfg, "loop-videos", false);   /* so the run has an end */
@@ -369,6 +376,8 @@ static void t13_8_video_without_audio(Window* win)
 
 static void t13_9_pause_stops_playback(Window* win)
 {
+    require_fixture_seed8_png();
+    require_fixture_video_noaudio_mkv();
     Video* video = test_video_scene(win, "video_noaudio.mkv");
     if (!video) return;
 
@@ -396,6 +405,9 @@ static void t13_9_pause_stops_playback(Window* win)
 
 static void t13_10_volume_only_with_audio(Window* win)
 {
+    require_fixture_seed8_png();
+    require_fixture_video_av_mkv();
+    require_fixture_video_noaudio_mkv();
     /* Wide enough that the whole control band fits. */
     Video* video = test_video_scene_dry(win, "video_av.mkv");
     if (!video) return;
@@ -451,6 +463,7 @@ static int area_pixels_off_colour(const Frame* f, int band_top, int x0, int y0, 
 
 static void t13_11_backdrop_tracks_view(Window* win)
 {
+    require_fixture_video_noaudio_mkv();
     Config* cfg = window_config(win);
     Video* video = test_video_scene(win, "video_noaudio.mkv");
     if (!video) return;
@@ -538,6 +551,7 @@ static int region_off_colour(const Frame* f, int x0, int y0, int x1, int y1,
 
 static void t13_12_pan_above_top_edge(Window* win)
 {
+    require_fixture_video_bands_mkv();
     Video* video = test_video_scene_dry(win, "video_bands.mkv");
     if (!video) return;
     video_set_playing(video, false);
@@ -604,6 +618,7 @@ enum { kTintR = 0xFF, kTintG = 0x00, kTintB = 0xFF };
 
 static void t13_13_a_frame_leaves_the_backdrop(Window* win)
 {
+    require_fixture_video_noaudio_mkv();
     Config* cfg = window_config(win);
     Video* video = test_video_scene_dry(win, "video_noaudio.mkv");
     if (!video) return;
@@ -646,6 +661,8 @@ static void t13_13_a_frame_leaves_the_backdrop(Window* win)
 
 static void t13_22_audio_sync(Window* win)
 {
+    require_fixture_video_av_mkv();
+    require_fixture_video_noaudio_mkv();
     Config* cfg = window_config(win);
     test_config_set_bool(cfg, "loop-videos", false);
 
@@ -694,6 +711,7 @@ static void t13_22_audio_sync(Window* win)
 
 static void t13_23_sync_after_seek(Window* win)
 {
+    require_fixture_video_av_mkv();
     Config* cfg = window_config(win);
     test_config_set_bool(cfg, "loop-videos", false);
 
@@ -751,6 +769,8 @@ static Video* split_video_scene(Window* win, const char* video_name, const char*
 
 static void t13_24_split_video_keeps_its_audio(Window* win)
 {
+    require_fixture_video_av_mkv();
+    require_fixture_video_av_txt();
     long before = test_audio_sample_count();
     Video* video = split_video_scene(win, "video_av.mkv", "video_av.txt");
     if (!video) return;
@@ -778,6 +798,7 @@ static void t13_24_split_video_keeps_its_audio(Window* win)
 
 static void t13_26_soft_loop(Window* win)
 {
+    require_fixture_video_av_mkv();
     Config* cfg = window_config(win);
     test_config_set_bool(cfg, "loop-videos", true);
     long before = test_audio_sample_count();

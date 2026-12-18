@@ -97,6 +97,7 @@ static void thumb_catch(void* cookie, Image* thumb)
 
 static void t20_1_camera_raw_is_routed_to_libraw(void)
 {
+    require_fixture_raw_bands_dng();
     const Loader* l = loader_find_format(FMT_RAW);
     expect(l != NULL, "no handler is registered for camera raw");
     if (!l) return;
@@ -131,6 +132,8 @@ static void t20_1_camera_raw_is_routed_to_libraw(void)
 
 static void t20_2_a_raw_file_open_with_its_geometry(void)
 {
+    require_fixture_raw_bands_dng();
+    require_fixture_raw_plain_dng();
     static const struct { const char* name; int w, h; } cases[] = {
         { "raw_bands.dng", 64, 48 },
         { "raw_plain.dng", 32, 24 },
@@ -175,6 +178,7 @@ static void t20_2_a_raw_file_open_with_its_geometry(void)
 
 static void t20_3_each_band_of_the_raw_plane_is_one_colour(void)
 {
+    require_fixture_raw_bands_dng();
     const int w = 64, h = 48, bands = 4;
     const Loader* l = raw_handler();
 
@@ -234,6 +238,7 @@ static void t20_3_each_band_of_the_raw_plane_is_one_colour(void)
 
 static void t20_4_a_bitmap_preview_is_shown_as_a_thumbnail(void)
 {
+    require_fixture_raw_bands_dng();
     const Loader* l = raw_handler();
 
     LoaderCtx* ctx;
@@ -270,6 +275,7 @@ static void t20_4_a_bitmap_preview_is_shown_as_a_thumbnail(void)
 
 static void t20_5_a_raw_file_without_a_preview_has_no_thumbnail(void)
 {
+    require_fixture_raw_plain_dng();
     const Loader* l = raw_handler();
 
     LoaderCtx* ctx;
@@ -293,6 +299,7 @@ static void t20_5_a_raw_file_without_a_preview_has_no_thumbnail(void)
 
 static void t20_6_cancellation_stops_the_decode(void)
 {
+    require_fixture_raw_bands_dng();
     const Loader* l = raw_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -346,6 +353,7 @@ static void t20_6_cancellation_stops_the_decode(void)
 
 static void t20_7_a_truncated_raw_file_reports_why(void)
 {
+    require_fixture_raw_short_dng();
     const Loader* l = raw_handler();
 
     LoaderCtx* ctx;
@@ -373,6 +381,7 @@ static void t20_7_a_truncated_raw_file_reports_why(void)
 
 static void t20_8_non_streaming_hands_frame_zero_to_the_caller(void)
 {
+    require_fixture_raw_bands_dng();
     const Loader* l = raw_handler();
     long long baseline = test_image_live_buffers();
 
@@ -403,6 +412,7 @@ static void t20_8_non_streaming_hands_frame_zero_to_the_caller(void)
 
 static void t20_9_a_raw_file_shows_in_the_window(Window* win)
 {
+    require_fixture_raw_bands_dng();
     Frame* f = test_scene(win, "raw_bands.dng", 400, 300);
     Media* m = render_media(window_render(win));
 

@@ -222,6 +222,7 @@ static int colour_box(const Frame* f, int area_w, int area_h, int r, int g, int 
    thumbnail while its picture is still being decoded. */
 static void t5_1_thumbnail_first(Window* win)
 {
+    require_fixture_exif_preview_jpg();
     Config* cfg = window_config(win);
     char* path = fixture_path("exif_preview.jpg");
     Frame* scene = empty_scene(win, 800, 600);
@@ -300,6 +301,7 @@ static void t5_1_thumbnail_first(Window* win)
    on how fast the fixture decodes. */
 static void t5_2_loading_overlay(Window* win)
 {
+    require_fixture_media1200x600_ppm();
     Config* cfg = window_config(win);
     expect(test_config_set_int(cfg, "loading-overlay-ms", 0),
            "the overlay delay cannot be set to 0");
@@ -374,6 +376,7 @@ static void t5_2_loading_overlay(Window* win)
    delay never arms the overlay, and nothing but the media itself is drawn. */
 static void t5_3_no_overlay_for_fast(Window* win)
 {
+    require_fixture_seed16_png();
     char* path = fixture_path("seed16.png");
     Frame* scene = empty_scene(win, 800, 600);
     int area = media_area_bottom(win);
@@ -406,6 +409,8 @@ static void t5_3_no_overlay_for_fast(Window* win)
    untouched. */
 static void t5_4_previous_stays(Window* win)
 {
+    require_fixture_media1200x600_ppm();
+    require_fixture_seed64_png();
     char* shown  = fixture_path("seed64.png");
     char* coming = fixture_path("media1200x600.ppm");
     Frame* scene = empty_scene(win, 800, 600);
@@ -459,6 +464,8 @@ static void t5_4_previous_stays(Window* win)
    and loads the neighbour instead. */
 static void t5_5_cancel_on_navigate(Window* win)
 {
+    require_fixture_media1200x600_ppm();
+    require_fixture_seed64_png();
     char* a = fixture_path("media1200x600.ppm");
     char* b = fixture_path("seed64.png");
     const char* order[2] = { a, b };
@@ -516,6 +523,7 @@ static void t5_5_cancel_on_navigate(Window* win)
    still points at the same place. */
 static void t5_6_zoom_survives_promotion(Window* win)
 {
+    require_fixture_exif_preview_jpg();
     char* path = fixture_path("exif_preview.jpg");
     Frame* scene = empty_scene(win, 800, 600);
     int ax0, ay0, ax1, ay1, bx0, by0, bx1, by1;
@@ -569,6 +577,7 @@ static void t5_6_zoom_survives_promotion(Window* win)
    decode is still running both come back without waiting for the decode. */
 static void t5_7_main_thread_never_blocks(Window* win)
 {
+    require_fixture_media1200x600_ppm();
     char* path = fixture_path("media1200x600.ppm");
     Frame* scene = empty_scene(win, 800, 600);
     int c0, m0, b0;
@@ -627,6 +636,9 @@ static void t5_7_main_thread_never_blocks(Window* win)
    exactly one decode reaches the screen. */
 static void t5_8_loader_is_reentrant(Window* win)
 {
+    require_fixture_exif_preview_jpg();
+    require_fixture_media1200x600_ppm();
+    require_fixture_preview_psd();
     static const char* names[3] = { "exif_preview.jpg", "media1200x600.ppm", "preview.psd" };
     char* paths[61];
     const char* order[61];
@@ -695,6 +707,7 @@ static void t5_8_loader_is_reentrant(Window* win)
    decoded: the preview is a real image, not a placeholder. */
 static void t5_9_psd_preview_first(Window* win)
 {
+    require_fixture_preview_psd();
     char* path = fixture_path("preview.psd");
     Frame* scene = empty_scene(win, 800, 600);
     render_show(window_render(win), path);
@@ -739,6 +752,8 @@ static void t5_9_psd_preview_first(Window* win)
    over. */
 static void t5_10_no_stage_from_abandoned_pipeline(Window* win)
 {
+    require_fixture_media1200x600_ppm();
+    require_fixture_seed8_png();
     char* a = fixture_path("media1200x600.ppm");
     char* b = fixture_path("seed8.png");
     Frame* scene = empty_scene(win, 800, 600);
@@ -787,6 +802,7 @@ static void t5_10_no_stage_from_abandoned_pipeline(Window* win)
    exactly 200x200 - the preview shown one pixel per media pixel. */
 static void t5_19_preview_at_media_size(Window* win)
 {
+    require_fixture_exif_preview_4x_jpg();
     Config* cfg = window_config(win);
     char* path = fixture_path("exif_preview_4x.jpg");
     Frame* scene = empty_scene(win, 800, 600);
@@ -866,6 +882,7 @@ static void t5_19_preview_at_media_size(Window* win)
    picture itself arrives. */
 static void t5_20_loading_text_over_preview(Window* win)
 {
+    require_fixture_exif_preview_jpg();
     const Config* cfg = window_config(win);
     char* path = fixture_path("exif_preview.jpg");
     Frame* scene = empty_scene(win, 800, 600);

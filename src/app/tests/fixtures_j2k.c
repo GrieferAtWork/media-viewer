@@ -207,29 +207,60 @@ static bool write_wrapped_codestream(const char* name, bool box64)
     return ok;
 }
 
-void fixtures_prepare_j2k(void)
+static const J2kSpec j2k_rgb   = { "jp2_rgb.jp2",   40, 30, 60, 3, 0,  0,  false };
+static const J2kSpec j2k_gray  = { "jp2_gray.jp2",  24, 18, 61, 1, 0,  0,  false };
+static const J2kSpec j2k_rgba  = { "jp2_rgba.jp2",  20, 16, 62, 4, 0,  0,  false };
+static const J2kSpec j2k_tiles = { "jp2_tiles.jp2", 64, 48, 63, 3, 16, 16, false };
+static const J2kSpec j2k_raw   = { "j2k_raw.j2c",   32, 24, 64, 3, 0,  0,  true  };
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_jp2_rgb_jp2)
 {
-    static const J2kSpec specs[] = {
-        { "jp2_rgb.jp2",   40, 30, 60, 3, 0,   0,   false },
-        { "jp2_gray.jp2",  24, 18, 61, 1, 0,   0,   false },
-        { "jp2_rgba.jp2",  20, 16, 62, 4, 0,   0,   false },
-        { "jp2_tiles.jp2", 64, 48, 63, 3, 16,  16,  false },
-        { "j2k_raw.j2c",   32, 24, 64, 3, 0,   0,   true  },
-    };
+    if (!fixture_write_j2k(&j2k_rgb))
+        printf("[fixtures] jp2_rgb.jp2: %s\n", util_last_error());
+}
 
-    for (size_t i = 0; i < countof(specs); ++i) {
-        if (!fixture_write_j2k(&specs[i]))
-            printf("[fixtures] %s: %s\n", specs[i].name, util_last_error());
-    }
+DEFINE_REQUIRE_FIXTURE(require_fixture_jp2_gray_jp2)
+{
+    if (!fixture_write_j2k(&j2k_gray))
+        printf("[fixtures] jp2_gray.jp2: %s\n", util_last_error());
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_jp2_rgba_jp2)
+{
+    if (!fixture_write_j2k(&j2k_rgba))
+        printf("[fixtures] jp2_rgba.jp2: %s\n", util_last_error());
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_jp2_tiles_jp2)
+{
+    if (!fixture_write_j2k(&j2k_tiles))
+        printf("[fixtures] jp2_tiles.jp2: %s\n", util_last_error());
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_j2k_raw_j2c)
+{
+    if (!fixture_write_j2k(&j2k_raw))
+        printf("[fixtures] j2k_raw.j2c: %s\n", util_last_error());
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_jp2_head_only_jp2)
+{
     /* The header, nothing after it. */
+    require_fixture_jp2_rgb_jp2();
     if (!write_prefix("jp2_head_only.jp2", "jp2_rgb.jp2", 12))
         printf("[fixtures] jp2_head_only.jp2: %s\n", util_last_error());
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_j2k_cut_j2c)
+{
     /* A codestream cut inside the first tile. */
+    require_fixture_j2k_raw_j2c();
     if (!write_prefix("j2k_cut.j2c", "j2k_raw.j2c", 60))
         printf("[fixtures] j2k_cut.j2c: %s\n", util_last_error());
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_not_jp2_jp2)
+{
     /* Bytes that name a JPEG 2000 file by extension and are none. */
     static const unsigned char junk[16] = {
         0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77,
@@ -237,17 +268,27 @@ void fixtures_prepare_j2k(void)
     };
     if (!fixture_write_raw("not_jp2.jp2", junk, sizeof junk))
         printf("[fixtures] not_jp2.jp2: %s\n", util_last_error());
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_jpm_wrapped_jpm)
+{
     /* A codestream behind other boxes, the way a JPM file carries it. */
     if (!write_wrapped_codestream("jpm_wrapped.jpm", false))
         printf("[fixtures] jpm_wrapped.jpm: %s\n", util_last_error());
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_jpf_wrapped_jpf)
+{
     /* The same, with the codestream box sized by the 64-bit field a size of 1
        introduces - the shape a JPF file has. */
     if (!write_wrapped_codestream("jpf_wrapped.jpf", true))
         printf("[fixtures] jpf_wrapped.jpf: %s\n", util_last_error());
+}
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_jp2_as_txt_txt)
+{
     /* A JP2 codestream under a text extension: the header decides. */
+    require_fixture_jp2_gray_jp2();
     if (!write_prefix("jp2_as_txt.txt", "jp2_gray.jp2", 0))
         printf("[fixtures] jp2_as_txt.txt: %s\n", util_last_error());
 }

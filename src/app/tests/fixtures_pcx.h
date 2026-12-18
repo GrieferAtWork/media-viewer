@@ -45,6 +45,5 @@ void fixture_pcx_pixel(unsigned int seed, int x, int y, int planes, int bits, bo
 /* The palette index (x,y) points at, for an indexed page. */
 int fixture_pcx_index(int x, int y, int planes, int bits);
 
-void fixtures_prepare_pcx(void);
 
 #endif
