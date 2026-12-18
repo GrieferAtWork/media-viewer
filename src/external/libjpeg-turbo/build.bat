@@ -64,6 +64,14 @@ if "%1"=="--clean" (
     if not exist "%OBJ%" mkdir "%OBJ%"
 )
 
+rem tools\nasm\nasm.exe is unpacked from tools\nasm\nasm.zip on first use.
+if not exist "%NASM%" (
+    call "%ROOT%\tools\nasm\setup.bat"
+    if errorlevel 1 (
+        echo [error] nasm setup failed
+        exit /b 1
+    )
+)
 if not exist "%NASM%" (
     echo [error] nasm not found: %NASM%
     exit /b 1

@@ -38,6 +38,17 @@ Files are rewritten only when the text changes, and normalized (no BOM, LF, one
 trailing newline) as written. A pass applies only when the whole file maps back to
 valid UTF-8, so genuine `—`/`→`/`…` text stops it immediately.
 
+## `tools/nasm` — NASM assembler
+
+`tools/nasm/nasm.zip` holds `nasm.exe`; the exe is not checked in.
+`tools/nasm/setup.bat` unpacks the zip into the same directory and exits 0
+without touching anything when `nasm.exe` already exists.
+`src/external/libjpeg-turbo/build.bat` calls it when the exe is missing.
+
+```
+tools\nasm\setup.bat
+```
+
 ## `src/tools/include-relativizer` — self-contained vendored headers
 
 Built by `src/tools/include-relativizer/build.bat` into
