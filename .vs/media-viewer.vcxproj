@@ -146,10 +146,11 @@
     <ClCompile>
       <!-- /MT: the static release CRT, the same one the -r external libs use.
            /O2 plus every individual switch it covers, and /GL, completed by
-           /LTCG in the link step. -->
+           /LTCG in the link step. MSVC does not define NDEBUG with /O2, so it
+           is passed explicitly. -->
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
       <OptimizationLevel>2</OptimizationLevel>
-      <AdditionalOptions>/Oi /Ob2 /Ot /Oy /GL %(AdditionalOptions)</AdditionalOptions>
+      <AdditionalOptions>/Oi /Ob2 /Ot /Oy /GL /DNDEBUG %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
   </ItemDefinitionGroup>
 

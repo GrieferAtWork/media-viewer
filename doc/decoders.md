@@ -85,7 +85,9 @@ format from the bytes, not the name.
 
 libpng (`src\external\libpng`, built by `src\external\libpng\build.bat`, which
 builds zlib in `src\external\zlib` when `src\external\zlib\lib\zlib-<d|r>.lib` is
-missing) is linked into the exe and is the only route to PNG variants. `open` adopts
+missing) is linked into the exe and is the only route to PNG variants. The release
+variant also compiles libpng's SSE2 filter kernels (`src\src\intel\`, enabled by
+`PNG_INTEL_SSE`). `open` adopts
 the `ByteSource`, reads the header (`png_read_info`), and reports geometry plus
 `frames`/`loops` from `acTL` and `can_seek`. The read structure restarts from the
 same handle per frame.

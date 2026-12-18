@@ -39,10 +39,12 @@ rem Variant: the default is the debug one (matches out\media-viewer-d.exe),
 rem --release builds the one the optimized app links against.
 set VAR=d
 set MODEFLAGS=/Od /MTd
+set VARIANTFLAGS=
 for %%A in (%*) do (
     if "%%A"=="--release" (
         set VAR=r
         set MODEFLAGS=/O2 /Oi /Ob2 /Ot /Oy /GL /MT
+        set VARIANTFLAGS=/DNDEBUG
     )
 )
 
@@ -66,6 +68,8 @@ if "%1"=="--clean" (
     rd /s /q "%OBJ%"
     if not exist "%OBJ%" mkdir "%OBJ%"
 )
+
+call "%ROOT%\src\external\flagstamp.bat" "%OBJ%" "%MODEFLAGS% %VARIANTFLAGS%"
 
 rem Public headers for the C side: the glue API (PKCodecFactory / PKImageDecode)
 rem and everything it pulls in. They sit flat in include\; the copies include
@@ -154,7 +158,7 @@ for /f "usebackq delims=" %%A in ("%STALELIST%") do set /a STALECOUNT+=1
 rem /MTd predefines _DEBUG, which turns on the library's Report() tracing: every
 rem failed Call() inside jxrlib prints "FAILED: <code>=<expression>" plus a source
 rem line to stderr. The app reports decode errors itself, so _DEBUG is removed.
-set CFLAGS=/nologo /W3 /TC /MP %MODEFLAGS% /Zi /c /D_CRT_SECURE_NO_WARNINGS /DWIN32 /DDISABLE_PERF_MEASUREMENT /U_DEBUG /I"%SRC%" /I"%SYS%" /I"%DEC%" /I"%GLUE%" /I"%COMMON%"
+set CFLAGS=/nologo /W3 /TC /MP %MODEFLAGS% %VARIANTFLAGS% /Zi /c /D_CRT_SECURE_NO_WARNINGS /DWIN32 /DDISABLE_PERF_MEASUREMENT /U_DEBUG /I"%SRC%" /I"%SYS%" /I"%DEC%" /I"%GLUE%" /I"%COMMON%"
 
 if %STALECOUNT% equ 0 (
     echo [skip] all %SRCCOUNT% libjxr translation units up to date

@@ -48,10 +48,12 @@ rem Variant: the default is the debug one (matches out\media-viewer-d.exe),
 rem --release builds the one the optimized app links against.
 set VAR=d
 set MODEFLAGS=/Od /MTd
+set VARIANTFLAGS=
 for %%A in (%*) do (
     if "%%A"=="--release" (
         set VAR=r
         set MODEFLAGS=/O2 /Oi /Ob2 /Ot /Oy /GL /MT
+        set VARIANTFLAGS=/DNDEBUG
     )
 )
 
@@ -70,6 +72,8 @@ if "%1"=="--clean" (
     rd /s /q "%OBJ%"
     if not exist "%OBJ%" mkdir "%OBJ%"
 )
+
+call "%ROOT%\src\external\flagstamp.bat" "%OBJ%" "%MODEFLAGS% %VARIANTFLAGS%"
 
 rem ---------------------------------------------------------------------------
 rem Generated configuration headers (MSVC x64, little-endian)
@@ -158,7 +162,7 @@ for /f "usebackq delims=" %%A in ("%STALELIST%") do set /a STALECOUNT+=1
 rem OPJ_STATIC keeps openjpeg.h's prototypes plain: libopenjp2.lib is linked
 rem statically. MUTEX_win32 selects the critical-section mutex in thread.c;
 rem without it the library falls back to the non-thread-safe stub.
-set CFLAGS=/nologo /W3 /TC /MP %MODEFLAGS% /Zi /c /D_CRT_SECURE_NO_WARNINGS /DWIN32 /DOPJ_STATIC /DMUTEX_win32 /I"%INC%" /I"%SRC%"
+set CFLAGS=/nologo /W3 /TC /MP %MODEFLAGS% %VARIANTFLAGS% /Zi /c /D_CRT_SECURE_NO_WARNINGS /DWIN32 /DOPJ_STATIC /DMUTEX_win32 /I"%INC%" /I"%SRC%"
 
 if %STALECOUNT% equ 0 (
     echo [skip] all %SRCCOUNT% libopenjp2 translation units up to date

@@ -29,10 +29,12 @@ rem Variant: the default is the debug one (matches out\media-viewer-d.exe),
 rem --release builds the one the optimized app links against.
 set VAR=d
 set MODEFLAGS=/Od /MTd
+set VARIANTFLAGS=/DZLIB_DEBUG
 for %%A in (%*) do (
     if "%%A"=="--release" (
         set VAR=r
         set MODEFLAGS=/O2 /Oi /Ob2 /Ot /Oy /GL /MT
+        set VARIANTFLAGS=/DNDEBUG
     )
 )
 
@@ -51,6 +53,8 @@ if "%1"=="--clean" (
     rd /s /q "%OBJ%"
     if not exist "%OBJ%" mkdir "%OBJ%"
 )
+
+call "%ROOT%\src\external\flagstamp.bat" "%OBJ%" "%MODEFLAGS% %VARIANTFLAGS%"
 
 rem The public API is zlib.h; it pulls in zconf.h. Both sit flat in include\;
 rem the units reach their private headers (deflate.h, inflate.h, gzguts.h, ...)
@@ -106,7 +110,7 @@ for /f "usebackq delims=" %%A in ("%SRCLIST%") do set /a SRCCOUNT+=1
 set STALECOUNT=0
 for /f "usebackq delims=" %%A in ("%STALELIST%") do set /a STALECOUNT+=1
 
-set CFLAGS=/nologo /W3 /TC /MP %MODEFLAGS% /Zi /c /D_CRT_SECURE_NO_WARNINGS /DWIN32 /I"%SRC%"
+set CFLAGS=/nologo /W3 /TC /MP %MODEFLAGS% %VARIANTFLAGS% /Zi /c /D_CRT_SECURE_NO_WARNINGS /DWIN32 /I"%SRC%"
 
 if %STALECOUNT% equ 0 (
     echo [skip] all %SRCCOUNT% zlib translation units up to date

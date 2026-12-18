@@ -35,10 +35,12 @@ rem Variant: the default is the debug one (matches out\media-viewer-d.exe),
 rem --release builds the one the optimized app links against.
 set VAR=d
 set MODEFLAGS=/Od /MTd
+set VARIANTFLAGS=
 for %%A in (%*) do (
     if "%%A"=="--release" (
         set VAR=r
         set MODEFLAGS=/O2 /Oi /Ob2 /Ot /Oy /GL /MT
+        set VARIANTFLAGS=/DNDEBUG
     )
 )
 
@@ -59,6 +61,8 @@ if "%1"=="--clean" (
     rd /s /q "%OBJ%"
     if not exist "%OBJ%" mkdir "%OBJ%"
 )
+
+call "%ROOT%\src\external\flagstamp.bat" "%OBJ%" "%MODEFLAGS% %VARIANTFLAGS%"
 
 rem Public headers for the C side. Scintilla.h is self-contained C (SCI_* ids,
 rem Sci_* structures, SciFnDirect, register/release); Sci_Position.h holds its
@@ -138,7 +142,7 @@ for /f "usebackq delims=" %%A in ("%SRCLIST%") do set /a SRCCOUNT+=1
 set STALECOUNT=0
 for /f "usebackq delims=" %%A in ("%STALELIST%") do set /a STALECOUNT+=1
 
-set CXXFLAGS=/nologo /W3 /TP /MP /EHsc /std:c++17 /utf-8 %MODEFLAGS% /Zi /c /D_CRT_SECURE_NO_WARNINGS /I"%SRC%\include" /I"%CORE%" /I"%WIN32%"
+set CXXFLAGS=/nologo /W3 /TP /MP /EHsc /std:c++17 /utf-8 %MODEFLAGS% %VARIANTFLAGS% /Zi /c /D_CRT_SECURE_NO_WARNINGS /I"%SRC%\include" /I"%CORE%" /I"%WIN32%"
 
 if %STALECOUNT% equ 0 (
     echo [skip] all %SRCCOUNT% scintilla translation units up to date

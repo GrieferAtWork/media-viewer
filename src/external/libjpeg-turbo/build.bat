@@ -52,10 +52,12 @@ rem Variant: the default is the debug one (matches out\media-viewer-d.exe),
 rem --release builds the one the optimized app links against.
 set VAR=d
 set MODEFLAGS=/Od /MTd
+set VARIANTFLAGS=
 for %%A in (%*) do (
     if "%%A"=="--release" (
         set VAR=r
         set MODEFLAGS=/O2 /Oi /Ob2 /Ot /Oy /GL /MT
+        set VARIANTFLAGS=/DNDEBUG
     )
 )
 
@@ -77,6 +79,8 @@ if "%1"=="--clean" (
     rd /s /q "%OBJ%"
     if not exist "%OBJ%" mkdir "%OBJ%"
 )
+
+call "%ROOT%\src\external\flagstamp.bat" "%OBJ%" "%MODEFLAGS% %VARIANTFLAGS%"
 
 rem tools\nasm\nasm.exe is unpacked from tools\nasm\nasm.zip on first use.
 if not exist "%NASM%" (
@@ -411,7 +415,7 @@ for /f "usebackq delims=" %%A in ("%STALELIST%") do set /a STALECOUNT+=1
 rem jconfig.h, jconfigint.h and jversion.h are generated into the object
 rem directory; the units reach the rest of the library through the source
 rem directory.
-set CFLAGS=/nologo /W3 /TC /MP %MODEFLAGS% /Zi /c /D_CRT_SECURE_NO_WARNINGS /DWIN32 /I"%INC%" /I"%SRC%" /I"%SIMD%" /I"%OBJ%"
+set CFLAGS=/nologo /W3 /TC /MP %MODEFLAGS% %VARIANTFLAGS% /Zi /c /D_CRT_SECURE_NO_WARNINGS /DWIN32 /I"%INC%" /I"%SRC%" /I"%SIMD%" /I"%OBJ%"
 
 if %STALECOUNT% equ 0 (
     echo [skip] all %SRCCOUNT% libjpeg-turbo translation units up to date

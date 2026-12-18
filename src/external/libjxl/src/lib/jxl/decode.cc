@@ -83,16 +83,15 @@ JXL_INLINE size_t InitialBasicInfoSizeHint() {
   return container_header_size + max_codestream_basic_info_size;
 }
 
-// Debug-printing failure macro similar to JXL_FAILURE, but for the status code
-// JXL_DEC_ERROR
+// Failure macro similar to JXL_FAILURE, but for the status code JXL_DEC_ERROR.
+// The message goes to the thread slot in every build.
 #if (JXL_CRASH_ON_ERROR)
 #define JXL_API_ERROR(format, ...)                                           \
   (::jxl::Debug(("%s:%d: " format "\n"), __FILE__, __LINE__, ##__VA_ARGS__), \
    ::jxl::Abort(), JXL_DEC_ERROR)
 #else  // JXL_CRASH_ON_ERROR
 #define JXL_API_ERROR(format, ...)                                             \
-  (((JXL_IS_DEBUG_BUILD) &&                                                    \
-    ::jxl::Debug(("%s:%d: " format "\n"), __FILE__, __LINE__, ##__VA_ARGS__)), \
+  (::jxl::Debug(("%s:%d: " format "\n"), __FILE__, __LINE__, ##__VA_ARGS__), \
    JXL_DEC_ERROR)
 #endif  // JXL_CRASH_ON_ERROR
 

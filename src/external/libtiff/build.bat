@@ -56,11 +56,13 @@ rem --release builds the one the optimized app links against. MODEARG forwards
 rem the choice to the dependency scripts.
 set VAR=d
 set MODEFLAGS=/Od /MTd
+set VARIANTFLAGS=
 set MODEARG=
 for %%A in (%*) do (
     if "%%A"=="--release" (
         set VAR=r
         set MODEFLAGS=/O2 /Oi /Ob2 /Ot /Oy /GL /MT
+        set VARIANTFLAGS=/DNDEBUG
         set MODEARG=--release
     )
 )
@@ -115,6 +117,8 @@ if "%1"=="--clean" (
     rd /s /q "%OBJ%"
     if not exist "%OBJ%" mkdir "%OBJ%"
 )
+
+call "%ROOT%\src\external\flagstamp.bat" "%OBJ%" "%MODEFLAGS% %VARIANTFLAGS%"
 
 rem ---------------------------------------------------------------------------
 rem Public headers: tiff.h/tiffio.h/tiffvers.h sit flat in include\; internal
@@ -298,7 +302,7 @@ rem LZMA_API_STATIC does the same for lzma.h: liblzma.lib is linked statically.
 rem libzstd.lib is linked statically too, so ZSTD_DLL_IMPORT stays undefined and
 rem zstd.h declares the API as ordinary functions. LERC_STATIC does the same for
 rem Lerc_c_api.h: liblerc.lib is linked statically.
-set CFLAGS=/nologo /W3 /TC /MP %MODEFLAGS% /Zi /c /D_CRT_SECURE_NO_WARNINGS /DWIN32 /D_LIB /DLZMA_API_STATIC /DLERC_STATIC /I"%INC%" /I"%SRC%" /I"%JINC%" /I"%ZINC%" /I"%WINC%" /I"%JBIGINC%" /I"%LZMAINC%" /I"%ZSTDINC%" /I"%LERCINC%"
+set CFLAGS=/nologo /W3 /TC /MP %MODEFLAGS% %VARIANTFLAGS% /Zi /c /D_CRT_SECURE_NO_WARNINGS /DWIN32 /D_LIB /DLZMA_API_STATIC /DLERC_STATIC /I"%INC%" /I"%SRC%" /I"%JINC%" /I"%ZINC%" /I"%WINC%" /I"%JBIGINC%" /I"%LZMAINC%" /I"%ZSTDINC%" /I"%LERCINC%"
 
 if %STALECOUNT% equ 0 (
     echo [skip] all %SRCCOUNT% libtiff translation units up to date

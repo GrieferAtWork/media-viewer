@@ -86,8 +86,8 @@ struct JxlErrorOrStatus {
   JxlEncoderStatus error_;
 };
 
-// Debug-printing failure macro similar to JXL_FAILURE, but for the status code
-// JXL_ENC_ERROR
+// Failure macro similar to JXL_FAILURE, but for the status code JXL_ENC_ERROR.
+// The message goes to the thread slot in every build.
 #if (JXL_CRASH_ON_ERROR)
 #define JXL_API_ERROR(enc, error_code, format, ...)                          \
   (enc->error = error_code,                                                  \
@@ -99,8 +99,7 @@ struct JxlErrorOrStatus {
 #else  // JXL_CRASH_ON_ERROR
 #define JXL_API_ERROR(enc, error_code, format, ...)                            \
   (enc->error = error_code,                                                    \
-   ((JXL_IS_DEBUG_BUILD) &&                                                    \
-    ::jxl::Debug(("%s:%d: " format "\n"), __FILE__, __LINE__, ##__VA_ARGS__)), \
+   ::jxl::Debug(("%s:%d: " format "\n"), __FILE__, __LINE__, ##__VA_ARGS__),   \
    JxlErrorOrStatus::Error())
 #define JXL_API_ERROR_NOSET(format, ...)                                     \
   (::jxl::Debug(("%s:%d: " format "\n"), __FILE__, __LINE__, ##__VA_ARGS__), \

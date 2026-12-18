@@ -41,10 +41,12 @@ rem Variant: the default is the debug one (matches out\media-viewer-d.exe),
 rem --release builds the one the optimized app links against.
 set VAR=d
 set MODEFLAGS=/Od /MTd
+set VARIANTFLAGS=
 for %%A in (%*) do (
     if "%%A"=="--release" (
         set VAR=r
         set MODEFLAGS=/O2 /Oi /Ob2 /Ot /Oy /GL /MT
+        set VARIANTFLAGS=/DNDEBUG
     )
 )
 
@@ -65,6 +67,8 @@ if "%1"=="--clean" (
     rd /s /q "%OBJ%"
     if not exist "%OBJ%" mkdir "%OBJ%"
 )
+
+call "%ROOT%\src\external\flagstamp.bat" "%OBJ%" "%MODEFLAGS% %VARIANTFLAGS%"
 
 rem ---------------------------------------------------------------------------
 rem Public headers: lzma.h plus the api\lzma\ headers it includes, copied so
@@ -154,7 +158,7 @@ for /f "usebackq delims=" %%A in ("%STALELIST%") do set /a STALECOUNT+=1
 
 rem The HAVE_* switches pick the parts of the library that are compiled in;
 rem they mirror what the autotools/CMake build defines for the same selection.
-set CFLAGS=/nologo /W3 /TC /MP %MODEFLAGS% /Zi /c /D_CRT_SECURE_NO_WARNINGS /DWIN32 /D_LIB /DHAVE_INTTYPES_H /DHAVE_STDINT_H /DHAVE_STDBOOL_H /DHAVE_IMMINTRIN_H /DHAVE_ENCODERS /DHAVE_DECODERS /DHAVE_ENCODER_LZMA2 /DHAVE_DECODER_LZMA2 /DHAVE_ENCODER_DELTA /DHAVE_DECODER_DELTA /DHAVE_CHECK_CRC32 /DHAVE_CHECK_CRC64 /DHAVE_MF_HC3 /DHAVE_MF_HC4 /DHAVE_MF_BT4 /I"%API%" /I"%SRC%" /I"%SRC%\common" /I"%SRC%\check" /I"%SRC%\delta" /I"%SRC%\lz" /I"%SRC%\lzma" /I"%SRC%\simple" /I"%SRC%\rangecoder" /I"%CMN%"
+set CFLAGS=/nologo /W3 /TC /MP %MODEFLAGS% %VARIANTFLAGS% /Zi /c /D_CRT_SECURE_NO_WARNINGS /DWIN32 /D_LIB /DHAVE_INTTYPES_H /DHAVE_STDINT_H /DHAVE_STDBOOL_H /DHAVE_IMMINTRIN_H /DHAVE_ENCODERS /DHAVE_DECODERS /DHAVE_ENCODER_LZMA2 /DHAVE_DECODER_LZMA2 /DHAVE_ENCODER_DELTA /DHAVE_DECODER_DELTA /DHAVE_CHECK_CRC32 /DHAVE_CHECK_CRC64 /DHAVE_MF_HC3 /DHAVE_MF_HC4 /DHAVE_MF_BT4 /I"%API%" /I"%SRC%" /I"%SRC%\common" /I"%SRC%\check" /I"%SRC%\delta" /I"%SRC%\lz" /I"%SRC%\lzma" /I"%SRC%\simple" /I"%SRC%\rangecoder" /I"%CMN%"
 
 if %STALECOUNT% equ 0 (
     echo [skip] all %SRCCOUNT% liblzma translation units up to date

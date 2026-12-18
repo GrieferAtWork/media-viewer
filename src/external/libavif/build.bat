@@ -45,11 +45,13 @@ rem --release builds the one the optimized app links against. MODEARG forwards
 rem the choice to the dependency scripts.
 set VAR=d
 set MODEFLAGS=/Od /MTd
+set VARIANTFLAGS=
 set MODEARG=
 for %%A in (%*) do (
     if "%%A"=="--release" (
         set VAR=r
         set MODEFLAGS=/O2 /Oi /Ob2 /Ot /Oy /GL /MT
+        set VARIANTFLAGS=/DNDEBUG
         set MODEARG=--release
     )
 )
@@ -65,6 +67,8 @@ set OUTLIB=%LBDIR%\libavif-%VAR%.lib
 rem libavif\src\scale.c and libyuv\source\scale.c are both named scale.c, so the
 rem vendored libyuv units keep their own object directory.
 set YUVOBJ=%OBJ%\yuv
+
+call "%ROOT%\src\external\flagstamp.bat" "%OBJ%" "%MODEFLAGS% %VARIANTFLAGS%"
 
 if not exist "%INC%" mkdir "%INC%"
 if not exist "%LBDIR%" mkdir "%LBDIR%"
@@ -166,7 +170,7 @@ for /f "usebackq delims=" %%A in ("%YUVSTALELIST%") do set /a YUVSTALECOUNT+=1
 
 rem dav1d.h pulls in common.h/picture.h/data.h/version.h by bare name, so both
 rem the dav1d include root and its dav1d\ subdirectory are on the search path.
-set CFLAGS=/nologo /W3 /TC /MP %MODEFLAGS% /Zi /c /DNDEBUG /D_CRT_SECURE_NO_WARNINGS /DWIN32 /DAVIF_CODEC_DAV1D=1 /I"%SRC%\include" /I"%YUV%\include" /I"%DAV1D%\include" /I"%DAV1D%\include\dav1d"
+set CFLAGS=/nologo /W3 /TC /MP %MODEFLAGS% %VARIANTFLAGS% /Zi /c /D_CRT_SECURE_NO_WARNINGS /DWIN32 /DAVIF_CODEC_DAV1D=1 /I"%SRC%\include" /I"%YUV%\include" /I"%DAV1D%\include" /I"%DAV1D%\include\dav1d"
 
 if %STALECOUNT% equ 0 (
     echo [skip] all %SRCCOUNT% libavif translation units up to date

@@ -47,10 +47,12 @@ rem Variant: the default is the debug one (matches out\media-viewer-d.exe),
 rem --release builds the one the optimized app links against.
 set VAR=d
 set MODEFLAGS=/Od /MTd
+set VARIANTFLAGS=
 for %%A in (%*) do (
     if "%%A"=="--release" (
         set VAR=r
         set MODEFLAGS=/O2 /Oi /Ob2 /Ot /Oy /GL /MT
+        set VARIANTFLAGS=/DNDEBUG
     )
 )
 
@@ -69,6 +71,8 @@ if "%1"=="--clean" (
     rd /s /q "%OBJ%"
     if not exist "%OBJ%" mkdir "%OBJ%"
 )
+
+call "%ROOT%\src\external\flagstamp.bat" "%OBJ%" "%MODEFLAGS% %VARIANTFLAGS%"
 
 rem ---------------------------------------------------------------------------
 rem Public headers: zstd.h and the zstd_errors.h it includes, copied flat so
@@ -142,7 +146,7 @@ rem XXH_NAMESPACE prefixes the hash functions with ZSTD_, as upstream does, so
 rem they cannot collide with another xxhash in the executable. ZSTD_LEGACY_SUPPORT=1
 rem means "support legacy frames from v0.1 upwards", so libtiff's Zstd unit can
 rem decode pre-1.0 frames.
-set CFLAGS=/nologo /W3 /TC /MP %MODEFLAGS% /Zi /c /D_CRT_SECURE_NO_WARNINGS /DWIN32 /DXXH_NAMESPACE=ZSTD_ /DZSTD_LEGACY_SUPPORT=1 /I"%SRC%"
+set CFLAGS=/nologo /W3 /TC /MP %MODEFLAGS% %VARIANTFLAGS% /Zi /c /D_CRT_SECURE_NO_WARNINGS /DWIN32 /DXXH_NAMESPACE=ZSTD_ /DZSTD_LEGACY_SUPPORT=1 /I"%SRC%"
 
 if %STALECOUNT% equ 0 (
     echo [skip] all %SRCCOUNT% libzstd translation units up to date

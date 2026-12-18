@@ -25,7 +25,7 @@ set LTCG=
 for %%A in (%*) do (
     if "%%A"=="--release" (
         set VAR=r
-        set MODEFLAGS=/O2 /Oi /Ob2 /Ot /Oy /GL /MT
+        set MODEFLAGS=/O2 /Oi /Ob2 /Ot /Oy /GL /MT /DNDEBUG
         set MODEARG=--release
         set LTCG=/LTCG
     )

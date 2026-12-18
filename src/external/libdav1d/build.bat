@@ -38,10 +38,12 @@ rem Variant: the default is the debug one (matches out\media-viewer-d.exe),
 rem --release builds the one the optimized app links against.
 set VAR=d
 set MODEFLAGS=/Od /MTd
+set VARIANTFLAGS=
 for %%A in (%*) do (
     if "%%A"=="--release" (
         set VAR=r
         set MODEFLAGS=/O2 /Oi /Ob2 /Ot /Oy /GL /MT
+        set VARIANTFLAGS=/DNDEBUG
     )
 )
 
@@ -53,6 +55,8 @@ set OBJ=%ROOT%\build\external\libdav1d-%VAR%
 set OUTLIB=%LBDIR%\libdav1d-%VAR%.lib
 set B8DIR=%OBJ%\b8
 set B16DIR=%OBJ%\b16
+
+call "%ROOT%\src\external\flagstamp.bat" "%OBJ%" "%MODEFLAGS% %VARIANTFLAGS%"
 
 if not exist "%INC%" mkdir "%INC%"
 if not exist "%LBDIR%" mkdir "%LBDIR%"
@@ -232,8 +236,7 @@ for /f "usebackq delims=" %%A in ("%TMPLLIST%") do set /a TMPLCOUNT+=1
 set TMPLSTALECOUNT=0
 for /f "usebackq delims=" %%A in ("%TMPLSTALE%") do set /a TMPLSTALECOUNT+=1
 
-rem NDEBUG matches the upstream release build: dav1d asserts are disabled.
-set CFLAGS=/nologo /W3 /TC /MP %MODEFLAGS% /Zi /c /DNDEBUG /D_CRT_SECURE_NO_WARNINGS /I"%SRC%" /I"%LIBSRC%" /I"%SRC%\include" /I"%SRC%\include\dav1d" /I"%SRC%\include\compat\msvc" /I"%OBJ%"
+set CFLAGS=/nologo /W3 /TC /MP %MODEFLAGS% %VARIANTFLAGS% /Zi /c /D_CRT_SECURE_NO_WARNINGS /I"%SRC%" /I"%LIBSRC%" /I"%SRC%\include" /I"%SRC%\include\dav1d" /I"%SRC%\include\compat\msvc" /I"%OBJ%"
 
 cd /d "%OBJ%"
 

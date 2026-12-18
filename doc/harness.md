@@ -25,6 +25,22 @@ objects in `build\app_d`, `build\app_r`. Every static library under
 `src\external\*\build.bat` with `--release` when it is building the release or
 dist binary, so the linked library always matches the CRT of the executable.
 
+Every `src\external\*\build.bat` takes its flags from two variables:
+`MODEFLAGS` (`/Od /MTd` for the debug variant, `/O2 /Oi /Ob2 /Ot /Oy /GL /MT`
+for the release one) and `VARIANTFLAGS` (the library-specific defines of that
+variant). The release variant always carries `/DNDEBUG` — `/O2` alone does not
+define it — plus release-only defines where the library has them
+(`/DPNG_INTEL_SSE`, `/DSQLITE_OMIT_LOAD_EXTENSION`). The debug variant carries
+the library's own check macros where those exist without producing output
+(`/DZLIB_DEBUG`, `/DSQLITE_DEBUG`). No external library is built with
+stdout/stderr logging, in either variant, and no external library is built with
+`/RTC1`.
+
+`src\external\flagstamp.bat` stores the exact flag set of a build in
+`build\external\<lib>-<variant>\buildflags.txt`; when the flags change, it wipes
+that object directory so nothing keeps an stale object compiled with the old
+flags.
+
 All builds emit `.pdb` files. Exit codes: `doc/exit-codes.md`.
 
 `test.bat` runs `--preload-ffmpeg-dlls` before the suite so the first video test

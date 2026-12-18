@@ -7,9 +7,10 @@ rem           src\external\libpng\build.bat --release    -> lib\libpng-r.lib
 rem           src\external\libpng\build.bat --clean      wipe the object directory
 rem
 rem libpng is C. The library is the reader/writer core at the root of src\src:
-rem the fifteen units there. The SIMD filter variants (intel\, arms\,
-rem mips\, powerpc\, riscv\, loongarch\) are not compiled; the portable C filters
-rem are used. APNG support is switched on directly in png.h.
+rem the fifteen units there. The release variant additionally compiles the SSE2
+rem filter kernels (src\src\intel\, enabled by PNG_INTEL_SSE); the other SIMD
+rem variants (arms\, mips\, powerpc\, riscv\, loongarch\) are not compiled. APNG
+rem support is switched on directly in png.h.
 rem
 rem zlib is a separate external library (src\external\zlib): its build.bat is
 rem called with the same variant when src\external\zlib\lib\zlib-<d|r>.lib is
@@ -35,11 +36,13 @@ rem --release builds the one the optimized app links against. MODEARG forwards
 rem the choice to the dependency scripts.
 set VAR=d
 set MODEFLAGS=/Od /MTd
+set VARIANTFLAGS=
 set MODEARG=
 for %%A in (%*) do (
     if "%%A"=="--release" (
         set VAR=r
         set MODEFLAGS=/O2 /Oi /Ob2 /Ot /Oy /GL /MT
+        set VARIANTFLAGS=/DNDEBUG /DPNG_INTEL_SSE
         set MODEARG=--release
     )
 )
@@ -66,6 +69,8 @@ if "%1"=="--clean" (
     rd /s /q "%OBJ%"
     if not exist "%OBJ%" mkdir "%OBJ%"
 )
+
+call "%ROOT%\src\external\flagstamp.bat" "%OBJ%" "%MODEFLAGS% %VARIANTFLAGS%"
 
 rem zlib is built by its own script when it is not there: libpng needs its public
 rem headers to compile and its library to link.
@@ -124,6 +129,11 @@ set SRCLIST=%OBJ%\sources.txt
     echo "%SRC%\pngwtran.c"
     echo "%SRC%\pngwutil.c"
 ) > "%SRCLIST%"
+rem The SSE2 filter kernels are only compiled into the release variant.
+if "%VAR%"=="r" (
+    echo "%SRC%\intel\intel_init.c" >> "%SRCLIST%"
+    echo "%SRC%\intel\filter_sse2_intrinsics.c" >> "%SRCLIST%"
+)
 
 rem Keep only the units whose .obj is missing or older than its source or the
 rem newest header anywhere in the library.
@@ -139,7 +149,7 @@ for /f "usebackq delims=" %%A in ("%SRCLIST%") do set /a SRCCOUNT+=1
 set STALECOUNT=0
 for /f "usebackq delims=" %%A in ("%STALELIST%") do set /a STALECOUNT+=1
 
-set CFLAGS=/nologo /W3 /TC /MP %MODEFLAGS% /Zi /c /D_CRT_SECURE_NO_WARNINGS /DWIN32 /I"%SRC%" /I"%INC%" /I"%ZLIBINC%"
+set CFLAGS=/nologo /W3 /TC /MP %MODEFLAGS% %VARIANTFLAGS% /Zi /c /D_CRT_SECURE_NO_WARNINGS /DWIN32 /I"%SRC%" /I"%INC%" /I"%ZLIBINC%"
 
 if %STALECOUNT% equ 0 (
     echo [skip] all %SRCCOUNT% libpng translation units up to date

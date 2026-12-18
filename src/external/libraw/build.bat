@@ -42,10 +42,12 @@ rem Variant: the default is the debug one (matches out\media-viewer-d.exe),
 rem --release builds the one the optimized app links against.
 set VAR=d
 set MODEFLAGS=/Od /MTd
+set VARIANTFLAGS=
 for %%A in (%*) do (
     if "%%A"=="--release" (
         set VAR=r
         set MODEFLAGS=/O2 /Oi /Ob2 /Ot /Oy /GL /MT
+        set VARIANTFLAGS=/DNDEBUG
     )
 )
 
@@ -77,6 +79,8 @@ if "%1"=="--clean" (
     rd /s /q "%OBJ%"
     if not exist "%OBJ%" mkdir "%OBJ%"
 )
+
+call "%ROOT%\src\external\flagstamp.bat" "%OBJ%" "%MODEFLAGS% %VARIANTFLAGS%"
 
 rem Public headers for the C/C++ side. They sit flat in include\; their
 rem cross-includes are relative ("libraw_types.h", "libraw_const.h", ...).
@@ -202,7 +206,7 @@ rem LIBRAW_NO_WINSOCK2: no winsock2.h; the byte-order helpers are inline
 rem functions in internal/defines.h, so ws2_32.lib is never referenced.
 rem LIBRAW_WIN32_CALLS is set by libraw.h for MSVC; /I%SRC% makes the
 rem library-private "internal/..." include resolve.
-set CFLAGS=/nologo /W3 /TP /MP %MODEFLAGS% /Zi /c /EHsc /D_CRT_SECURE_NO_WARNINGS /DWIN32 /DLIBRAW_NODLL /DLIBRAW_NO_WINSOCK2 /I"%SRC%"
+set CFLAGS=/nologo /W3 /TP /MP %MODEFLAGS% %VARIANTFLAGS% /Zi /c /EHsc /D_CRT_SECURE_NO_WARNINGS /DWIN32 /DLIBRAW_NODLL /DLIBRAW_NO_WINSOCK2 /I"%SRC%"
 
 if %STALECOUNT% equ 0 (
     echo [skip] all %SRCCOUNT% libraw translation units up to date

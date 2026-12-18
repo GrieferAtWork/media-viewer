@@ -47,10 +47,12 @@ rem Variant: the default is the debug one (matches out\media-viewer-d.exe),
 rem --release builds the one the optimized app links against.
 set VAR=d
 set MODEFLAGS=/Od /MTd
+set VARIANTFLAGS=
 for %%A in (%*) do (
     if "%%A"=="--release" (
         set VAR=r
         set MODEFLAGS=/O2 /Oi /Ob2 /Ot /Oy /GL /MT
+        set VARIANTFLAGS=/DNDEBUG
     )
 )
 
@@ -69,6 +71,8 @@ if "%1"=="--clean" (
     rd /s /q "%OBJ%"
     if not exist "%OBJ%" mkdir "%OBJ%"
 )
+
+call "%ROOT%\src\external\flagstamp.bat" "%OBJ%" "%MODEFLAGS% %VARIANTFLAGS%"
 
 rem ---------------------------------------------------------------------------
 rem Public headers: the C API the libtiff unit includes. The internal headers
@@ -125,7 +129,7 @@ for /f "usebackq delims=" %%A in ("%STALELIST%") do set /a STALECOUNT+=1
 
 rem LERC_STATIC keeps Lerc_c_api.h's prototypes plain: liblerc.lib is linked
 rem statically.
-set CFLAGS=/nologo /W3 /TP /std:c++17 /MP %MODEFLAGS% /Zi /c /EHsc /D_CRT_SECURE_NO_WARNINGS /DWIN32 /DLERC_STATIC /I"%INC%" /I"%SRC%"
+set CFLAGS=/nologo /W3 /TP /std:c++17 /MP %MODEFLAGS% %VARIANTFLAGS% /Zi /c /EHsc /D_CRT_SECURE_NO_WARNINGS /DWIN32 /DLERC_STATIC /I"%INC%" /I"%SRC%"
 
 if %STALECOUNT% equ 0 (
     echo [skip] all %SRCCOUNT% liblerc translation units up to date

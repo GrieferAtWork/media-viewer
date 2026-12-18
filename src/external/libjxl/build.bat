@@ -52,10 +52,12 @@ rem Variant: the default is the debug one (matches out\media-viewer-d.exe),
 rem --release builds the one the optimized app links against.
 set VAR=d
 set MODEFLAGS=/Od /MTd
+set VARIANTFLAGS=
 for %%A in (%*) do (
     if "%%A"=="--release" (
         set VAR=r
         set MODEFLAGS=/O2 /Oi /Ob2 /Ot /Oy /GL /MT
+        set VARIANTFLAGS=/DNDEBUG
     )
 )
 
@@ -85,6 +87,8 @@ if "%1"=="--clean" (
     rd /s /q "%OBJ%"
     if not exist "%OBJ%" mkdir "%OBJ%"
 )
+
+call "%ROOT%\src\external\flagstamp.bat" "%OBJ%" "%MODEFLAGS% %VARIANTFLAGS%"
 
 rem ---------------------------------------------------------------------------
 rem Public headers: the decoder API, the encoder API and the runner. They sit in
@@ -444,11 +448,11 @@ if %SRCCOUNT% equ 0 (
 
 rem /arch:AVX2 makes __AVX2__ visible to highway's target detection. Language
 rem comes from the file extension: .cc is C++, .c is C.
-set CFLAGS=/nologo /W3 /MP %MODEFLAGS% /Zi /c /bigobj /EHsc /std:c++17 /utf-8 /arch:AVX2 /D_CRT_SECURE_NO_WARNINGS /DJPEGXL_ENABLE_BOXES=1 /DJPEGXL_ENABLE_TRANSCODE_JPEG=1 /DJPEGXL_ENABLE_SKCMS=1 /DSKCMS_DISABLE_HSW /DSKCMS_DISABLE_SKX "/DHWY_DISABLED_TARGETS=(HWY_AVX3|HWY_AVX3_DL|HWY_AVX3_SPR|HWY_AVX3_ZEN4|HWY_SSSE3|HWY_EMU128|HWY_NEON|HWY_NEON_BF16|HWY_NEON_WITHOUT_AES|HWY_PPC8|HWY_PPC9|HWY_PPC10|HWY_RVV|HWY_SVE|HWY_SVE_256|HWY_SVE2|HWY_SVE2_128|HWY_WASM|HWY_WASM_EMU256|HWY_Z14|HWY_Z15)" /I"%SRC%" /I"%INC%" /I"%HWY%" /I"%SKCMS%" /I"%BRO%\include"
+set CFLAGS=/nologo /W3 /MP %MODEFLAGS% %VARIANTFLAGS% /Zi /c /bigobj /EHsc /std:c++17 /utf-8 /arch:AVX2 /D_CRT_SECURE_NO_WARNINGS /DJPEGXL_ENABLE_BOXES=1 /DJPEGXL_ENABLE_TRANSCODE_JPEG=1 /DJPEGXL_ENABLE_SKCMS=1 /DSKCMS_DISABLE_HSW /DSKCMS_DISABLE_SKX "/DHWY_DISABLED_TARGETS=(HWY_AVX3|HWY_AVX3_DL|HWY_AVX3_SPR|HWY_AVX3_ZEN4|HWY_SSSE3|HWY_EMU128|HWY_NEON|HWY_NEON_BF16|HWY_NEON_WITHOUT_AES|HWY_PPC8|HWY_PPC9|HWY_PPC10|HWY_RVV|HWY_SVE|HWY_SVE_256|HWY_SVE2|HWY_SVE2_128|HWY_WASM|HWY_WASM_EMU256|HWY_Z14|HWY_Z15)" /I"%SRC%" /I"%INC%" /I"%HWY%" /I"%SKCMS%" /I"%BRO%\include"
 
 rem Brotli is plain C; its headers sit in c\include, its units include siblings
 rem through relative paths.
-set BROFLAGS=/nologo /W3 /MP %MODEFLAGS% /Zi /c /utf-8 /D_CRT_SECURE_NO_WARNINGS /I"%SRC%" /I"%BRO%\include" /I"%BRO%"
+set BROFLAGS=/nologo /W3 /MP %MODEFLAGS% %VARIANTFLAGS% /Zi /c /utf-8 /D_CRT_SECURE_NO_WARNINGS /I"%SRC%" /I"%BRO%\include" /I"%BRO%"
 
 if %STALECOUNT% equ 0 (
     echo [skip] all %SRCCOUNT% libjxl translation units up to date

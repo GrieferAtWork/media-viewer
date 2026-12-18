@@ -29,10 +29,12 @@ rem Variant: the default is the debug one (matches out\media-viewer-d.exe),
 rem --release builds the one the optimized app links against.
 set VAR=d
 set MODEFLAGS=/Od /MTd
+set VARIANTFLAGS=/DSQLITE_DEBUG
 for %%A in (%*) do (
     if "%%A"=="--release" (
         set VAR=r
         set MODEFLAGS=/O2 /Oi /Ob2 /Ot /Oy /GL /MT
+        set VARIANTFLAGS=/DNDEBUG /DSQLITE_OMIT_LOAD_EXTENSION
     )
 )
 
@@ -51,6 +53,8 @@ if "%1"=="--clean" (
     rd /s /q "%OBJ%"
     if not exist "%OBJ%" mkdir "%OBJ%"
 )
+
+call "%ROOT%\src\external\flagstamp.bat" "%OBJ%" "%MODEFLAGS% %VARIANTFLAGS%"
 
 rem include\sqlite3.h and include\sqlite3ext.h are the headers matching this
 rem amalgamation; they are not generated, only checked.
@@ -77,7 +81,7 @@ if errorlevel 1 (
 set STALE=stale
 for /f "usebackq delims=" %%i in ("%STALELIST%") do set STALE=%%i
 
-set CFLAGS=/nologo /W3 /TC %MODEFLAGS% /c /Zi /D_CRT_SECURE_NO_WARNINGS /I"%INC%"
+set CFLAGS=/nologo /W3 /TC %MODEFLAGS% %VARIANTFLAGS% /c /Zi /D_CRT_SECURE_NO_WARNINGS /I"%INC%"
 
 if "%STALE%"=="fresh" (
     echo [skip] sqlite3.obj up to date
