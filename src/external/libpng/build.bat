@@ -128,17 +128,17 @@ set SRCLIST=%OBJ%\sources.txt
     echo "%SRC%\pngwrite.c"
     echo "%SRC%\pngwtran.c"
     echo "%SRC%\pngwutil.c"
+    rem The SSE2 filter kernels are only compiled into the release variant.
+    if "%VAR%"=="r" (
+        echo "%SRC%\intel\intel_init.c"
+        echo "%SRC%\intel\filter_sse2_intrinsics.c"
+    )
 ) > "%SRCLIST%"
-rem The SSE2 filter kernels are only compiled into the release variant.
-if "%VAR%"=="r" (
-    echo "%SRC%\intel\intel_init.c" >> "%SRCLIST%"
-    echo "%SRC%\intel\filter_sse2_intrinsics.c" >> "%SRCLIST%"
-)
 
 rem Keep only the units whose .obj is missing or older than its source or the
 rem newest header anywhere in the library.
 set STALELIST=%OBJ%\stale_sources.txt
-powershell -NoProfile -Command "$obj='%OBJ%'; $hdr=Get-ChildItem -Path @('%SRC%','%INC%') -Recurse -Filter '*.h' | Sort-Object LastWriteTime -Descending | Select-Object -First 1; foreach ($line in Get-Content '%SRCLIST%') { $src=$line.Trim([char]34); if (-not $src) { continue }; $o=Join-Path $obj ((Get-Item $src).BaseName + '.obj'); $ot=$null; if (Test-Path -LiteralPath $o) { $ot=(Get-Item -LiteralPath $o).LastWriteTime }; $newest=(Get-Item $src).LastWriteTime; if ($hdr -and $hdr.LastWriteTime -gt $newest) { $newest=$hdr.LastWriteTime }; if (-not $ot -or $newest -gt $ot) { Write-Output $src } }" > "%STALELIST%"
+powershell -NoProfile -Command "$obj='%OBJ%'; $hdr=Get-ChildItem -Path @('%SRC%','%INC%') -Recurse -Filter '*.h' | Sort-Object LastWriteTime -Descending | Select-Object -First 1; foreach ($line in Get-Content '%SRCLIST%') { $src=$line.Trim().Trim([char]34); if (-not $src) { continue }; $o=Join-Path $obj ((Get-Item $src).BaseName + '.obj'); $ot=$null; if (Test-Path -LiteralPath $o) { $ot=(Get-Item -LiteralPath $o).LastWriteTime }; $newest=(Get-Item $src).LastWriteTime; if ($hdr -and $hdr.LastWriteTime -gt $newest) { $newest=$hdr.LastWriteTime }; if (-not $ot -or $newest -gt $ot) { Write-Output $src } }" > "%STALELIST%"
 if errorlevel 1 (
     echo [error] staleness scan failed
     exit /b 1

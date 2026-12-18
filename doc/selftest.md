@@ -100,6 +100,15 @@ the issue starts.
 A cached decode on a loader thread reaches its overlay arm while the test reads the
 overlay state of the shown item.
 
+### T2.19
+
+```
+  FAIL  T2.19    the view order has no current file after the drop
+```
+
+The view-order loader thread writes the current entry while the drop handler is
+setting it.
+
 ## Solo tests
 
 A test that counts a process-wide resource sees the resources held by the tests

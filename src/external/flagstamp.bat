@@ -17,7 +17,11 @@ set STAMP=%OBJDIR%\buildflags.txt
 
 set OLDFLAGS=
 if exist "%STAMP%" for /f "usebackq delims=" %%A in ("%STAMP%") do set OLDFLAGS=%%A
-if not "!OLDFLAGS!"=="!NEWFLAGS!" (
+
+rem Only the flag tokens matter; a leading or trailing space is not a change.
+set OLDKEY=!OLDFLAGS: =!
+set NEWKEY=!NEWFLAGS: =!
+if "!OLDKEY!" neq "!NEWKEY!" (
     echo [clean] compile flags changed for %OBJDIR%
     rd /s /q "%OBJDIR%"
     if not exist "%OBJDIR%" mkdir "%OBJDIR%"
