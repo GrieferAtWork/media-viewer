@@ -1,9 +1,10 @@
 @echo off
 rem ---------------------------------------------------------------------------
-rem build.bat - build a static libopenjp2.lib for the MSVC x64 toolchain
+rem build.bat - build static libopenjp2-d.lib / libopenjp2-r.lib for the MSVC x64 toolchain
 rem
-rem   Usage:  src\external\libopenjpeg\build.bat
-rem           src\external\libopenjpeg\build.bat --clean
+rem   Usage:  src\external\libopenjpeg\build.bat              -> lib\libopenjp2-d.lib
+rem           src\external\libopenjpeg\build.bat --release    -> lib\libopenjp2-r.lib
+rem           src\external\libopenjpeg\build.bat --clean      wipe the object directory
 rem
 rem OpenJPEG is C. The viewer only reads JP2/J2K, so the library holds the
 rem codestream reader and decoder: the entry points (openjpeg.c), the box and
@@ -23,8 +24,9 @@ rem and bench_dwt.c / test_sparse_array.c, which are unit-test executables.
 rem
 rem Layout produced (per the project structure):
 rem   src\external\libopenjpeg\include\   openjpeg.h, opj_config.h
-rem   src\external\libopenjpeg\lib\       libopenjp2.lib (static, x64)
-rem   build\external\libopenjpeg\         object files + libopenjp2.pdb
+rem   src\external\libopenjpeg\lib\       libopenjp2-d.lib, libopenjp2-r.lib (static, x64)
+rem   build\external\libopenjpeg-d\       object files + libopenjp2.pdb (debug variant)
+rem   build\external\libopenjpeg-r\       object files + libopenjp2.pdb (release variant)
 rem
 rem openjpeg.h includes opj_config.h; opj_includes.h includes
 rem opj_config_private.h. Both are CMake templates (*.cmake.in) filled in by
@@ -32,7 +34,7 @@ rem the upstream build. The two files written here are the MSVC x64
 rem equivalents: little-endian, malloc.h present, _aligned_malloc as the
 rem aligned allocator, no fseeko.
 rem
-rem Linking libopenjp2.lib needs: kernel32.lib (thread.c uses critical
+rem Linking libopenjp2-d.lib / libopenjp2-r.lib needs: kernel32.lib (thread.c uses critical
 rem sections and InterlockedCompareExchange) plus the CRT.
 rem ---------------------------------------------------------------------------
 
@@ -42,10 +44,22 @@ rem Project root = three levels up from src\external\libopenjpeg
 set ROOT=%~dp0..\..\..
 for %%i in ("%ROOT%") do set ROOT=%%~fi
 
+rem Variant: the default is the debug one (matches out\media-viewer-d.exe),
+rem --release builds the one the optimized app links against.
+set VAR=d
+set MODEFLAGS=/Od /MTd
+for %%A in (%*) do (
+    if "%%A"=="--release" (
+        set VAR=r
+        set MODEFLAGS=/O2 /Oi /Ob2 /Ot /Oy /GL /MT
+    )
+)
+
 set SRC=%ROOT%\src\external\libopenjpeg\src\src\lib\openjp2
 set INC=%ROOT%\src\external\libopenjpeg\include
 set LBDIR=%ROOT%\src\external\libopenjpeg\lib
-set OBJ=%ROOT%\build\external\libopenjpeg
+set OBJ=%ROOT%\build\external\libopenjpeg-%VAR%
+set OUTLIB=%LBDIR%\libopenjp2-%VAR%.lib
 
 if not exist "%INC%" mkdir "%INC%"
 if not exist "%LBDIR%" mkdir "%LBDIR%"
@@ -144,7 +158,7 @@ for /f "usebackq delims=" %%A in ("%STALELIST%") do set /a STALECOUNT+=1
 rem OPJ_STATIC keeps openjpeg.h's prototypes plain: libopenjp2.lib is linked
 rem statically. MUTEX_win32 selects the critical-section mutex in thread.c;
 rem without it the library falls back to the non-thread-safe stub.
-set CFLAGS=/nologo /W3 /TC /MP /O2 /Zi /c /D_CRT_SECURE_NO_WARNINGS /DWIN32 /DOPJ_STATIC /DMUTEX_win32 /I"%INC%" /I"%SRC%"
+set CFLAGS=/nologo /W3 /TC /MP %MODEFLAGS% /Zi /c /D_CRT_SECURE_NO_WARNINGS /DWIN32 /DOPJ_STATIC /DMUTEX_win32 /I"%INC%" /I"%SRC%"
 
 if %STALECOUNT% equ 0 (
     echo [skip] all %SRCCOUNT% libopenjp2 translation units up to date
@@ -170,12 +184,13 @@ if "!OBJS!"=="" (
     exit /b 1
 )
 
-lib /nologo /OUT:"%LBDIR%\libopenjp2.lib" !OBJS!
+if exist "%LBDIR%\libopenjp2.lib" del "%LBDIR%\libopenjp2.lib" >nul
+lib /nologo /OUT:"%OUTLIB%" !OBJS!
 if errorlevel 1 (
-    echo [error] libopenjp2.lib bundling failed
+    echo [error] !OUTLIB! bundling failed
     exit /b 1
 )
-echo [ok] %LBDIR%\libopenjp2.lib
+echo [ok] %OUTLIB%
 
 echo [done] static libopenjp2 built for MSVC x64
 exit /b 0

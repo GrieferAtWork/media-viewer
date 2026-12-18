@@ -2,8 +2,9 @@
 rem ---------------------------------------------------------------------------
 rem build.bat - build a static libpng.lib for the MSVC x64 toolchain
 rem
-rem   Usage:  src\external\libpng\build.bat
-rem           src\external\libpng\build.bat --clean
+rem   Usage:  src\external\libpng\build.bat              -> lib\libpng-d.lib
+rem           src\external\libpng\build.bat --release    -> lib\libpng-r.lib
+rem           src\external\libpng\build.bat --clean      wipe the object directory
 rem
 rem libpng is C. The library is the reader/writer core at the root of src\src:
 rem the fifteen units there. The SIMD filter variants (intel\, arms\,
@@ -11,15 +12,16 @@ rem mips\, powerpc\, riscv\, loongarch\) are not compiled; the portable C filter
 rem are used. APNG support is switched on directly in png.h.
 rem
 rem zlib is a separate external library (src\external\zlib): its build.bat is
-rem called when src\external\zlib\lib\zlib.lib is missing, and libpng compiles
-rem against src\external\zlib\include.
+rem called with the same variant when src\external\zlib\lib\zlib-<d|r>.lib is
+rem missing, and libpng compiles against src\external\zlib\include.
 rem
 rem Layout produced (per the project structure):
 rem   src\external\libpng\include\   png.h, pngconf.h, pngdebug.h, pnglibconf.h
-rem   src\external\libpng\lib\       libpng.lib   (static, x64)
-rem   build\external\libpng\         object files + libpng.pdb
+rem   src\external\libpng\lib\       libpng-d.lib, libpng-r.lib (static, x64)
+rem   build\external\libpng-d\       object files + libpng.pdb (debug variant)
+rem   build\external\libpng-r\       object files + libpng.pdb (release variant)
 rem
-rem Linking libpng.lib needs: zlib.lib (plus the CRT).
+rem Linking libpng-d.lib / libpng-r.lib needs: the matching zlib lib (plus the CRT).
 rem ---------------------------------------------------------------------------
 
 setlocal enabledelayedexpansion
@@ -28,12 +30,27 @@ rem Project root = three levels up from src\external\libpng
 set ROOT=%~dp0..\..\..
 for %%i in ("%ROOT%") do set ROOT=%%~fi
 
+rem Variant: the default is the debug one (matches out\media-viewer-d.exe),
+rem --release builds the one the optimized app links against. MODEARG forwards
+rem the choice to the dependency scripts.
+set VAR=d
+set MODEFLAGS=/Od /MTd
+set MODEARG=
+for %%A in (%*) do (
+    if "%%A"=="--release" (
+        set VAR=r
+        set MODEFLAGS=/O2 /Oi /Ob2 /Ot /Oy /GL /MT
+        set MODEARG=--release
+    )
+)
+
 set SRC=%ROOT%\src\external\libpng\src
 set INC=%ROOT%\src\external\libpng\include
 set LBDIR=%ROOT%\src\external\libpng\lib
-set OBJ=%ROOT%\build\external\libpng
+set OBJ=%ROOT%\build\external\libpng-%VAR%
+set OUTLIB=%LBDIR%\libpng-%VAR%.lib
 set ZLIBINC=%ROOT%\src\external\zlib\include
-set ZLIBLIB=%ROOT%\src\external\zlib\lib\zlib.lib
+set ZLIBLIB=%ROOT%\src\external\zlib\lib\zlib-%VAR%.lib
 
 if not exist "%INC%" mkdir "%INC%"
 if not exist "%LBDIR%" mkdir "%LBDIR%"
@@ -53,7 +70,7 @@ if "%1"=="--clean" (
 rem zlib is built by its own script when it is not there: libpng needs its public
 rem headers to compile and its library to link.
 if not exist "%ZLIBLIB%" (
-    call "%ROOT%\src\external\zlib\build.bat"
+    call "%ROOT%\src\external\zlib\build.bat" %MODEARG%
     if errorlevel 1 (
         echo [error] zlib build failed
         exit /b 1
@@ -75,7 +92,9 @@ for %%F in (zlib.h zconf.h) do (
     if exist "%INC%\%%F" del "%INC%\%%F" >nul
 )
 rem zlib.lib is built by src\external\zlib\build.bat, not here.
-if exist "%LBDIR%\zlib.lib" del "%LBDIR%\zlib.lib" >nul
+for %%F in (zlib.lib libpng.lib) do (
+    if exist "%LBDIR%\%%F" del "%LBDIR%\%%F" >nul
+)
 
 call "%ROOT%\vcvars.bat"
 if errorlevel 1 (
@@ -120,7 +139,7 @@ for /f "usebackq delims=" %%A in ("%SRCLIST%") do set /a SRCCOUNT+=1
 set STALECOUNT=0
 for /f "usebackq delims=" %%A in ("%STALELIST%") do set /a STALECOUNT+=1
 
-set CFLAGS=/nologo /W3 /TC /MP /O2 /Zi /c /D_CRT_SECURE_NO_WARNINGS /DWIN32 /I"%SRC%" /I"%INC%" /I"%ZLIBINC%"
+set CFLAGS=/nologo /W3 /TC /MP %MODEFLAGS% /Zi /c /D_CRT_SECURE_NO_WARNINGS /DWIN32 /I"%SRC%" /I"%INC%" /I"%ZLIBINC%"
 
 if %STALECOUNT% equ 0 (
     echo [skip] all %SRCCOUNT% libpng translation units up to date
@@ -146,12 +165,13 @@ if "!OBJS!"=="" (
     exit /b 1
 )
 
-lib /nologo /OUT:"%LBDIR%\libpng.lib" !OBJS!
+if exist "%OUTLIB%" del "%OUTLIB%" >nul
+lib /nologo /OUT:"%OUTLIB%" !OBJS!
 if errorlevel 1 (
-    echo [error] libpng.lib bundling failed
+    echo [error] !OUTLIB! bundling failed
     exit /b 1
 )
-echo [ok] %LBDIR%\libpng.lib
+echo [ok] %OUTLIB%
 
 echo [done] static libpng built for MSVC x64
 exit /b 0

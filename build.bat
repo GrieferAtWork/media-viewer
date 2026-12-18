@@ -16,7 +16,8 @@ rem (.vs\media-viewer.vcxproj): Debug / Release / Dist configurations.
 rem This script prepares the inputs (the Scintilla, SQLite, libwebp, zlib, libpng,
 rem libjpeg-turbo, libraw, libtiff, libjbig, liblzma, libzstd, liblerc, libopenjpeg,
 rem libjxr, libavif/libdav1d and libjxl
-rem static libs, the generated icons) and
+rem static libs - each of them built as a -d and an -r variant, the one matching
+rem the configuration being compiled) and
 rem copies the runtime dlls afterwards.
 rem ===========================================================================
 
@@ -28,6 +29,18 @@ for %%A in (%*) do (
     if "%%A"=="--debug"   set MODE=debug
     if "%%A"=="--release" set MODE=release
     if "%%A"=="--dist"    set MODE=dist
+)
+
+rem The external static libraries exist in two variants: -d (debug CRT, no
+rem optimization) and -r (release CRT, the same optimization as the app). The
+rem one matching the configuration being compiled is built and linked.
+set VAR=d
+set MODEARG=
+if "%MODE%"=="debug" (
+    set VAR=d
+) else (
+    set VAR=r
+    set MODEARG=--release
 )
 
 set APPSRC=%ROOT%\src\app
@@ -49,136 +62,136 @@ if "%MODE%"=="debug" (
     set EXE=%ROOT%\out\dist\media-viewer.exe
 )
 set FF=%ROOT%\src\external\FFmpeg
-set SCILIB=%ROOT%\src\external\scintilla\lib\scintilla.lib
-set SQLLIB=%ROOT%\src\external\sqlite\lib\sqlite.lib
-set WEBPLIB=%ROOT%\src\external\libwebp\lib\libwebp.lib
-set PNGLIB=%ROOT%\src\external\libpng\lib\libpng.lib
-set JPEGLIB=%ROOT%\src\external\libjpeg-turbo\lib\libjpeg.lib
-set ZLIBLIB=%ROOT%\src\external\zlib\lib\zlib.lib
-set RAWLIB=%ROOT%\src\external\libraw\lib\libraw.lib
-set TIFFLIB=%ROOT%\src\external\libtiff\lib\libtiff.lib
-set JBIGLIB=%ROOT%\src\external\libjbig\lib\libjbig.lib
-set LZMALIB=%ROOT%\src\external\liblzma\lib\liblzma.lib
-set ZSTDLIB=%ROOT%\src\external\libzstd\lib\libzstd.lib
-set LERCLIB=%ROOT%\src\external\liblerc\lib\liblerc.lib
-set OPENJPLIB=%ROOT%\src\external\libopenjpeg\lib\libopenjp2.lib
-set JXLLIB=%ROOT%\src\external\libjxl\lib\libjxl.lib
-set JXLENCLIB=%ROOT%\src\external\libjxl\lib\libjxlenc.lib
-set JXRLIB=%ROOT%\src\external\libjxr\lib\libjxr.lib
-set AVIFLIB=%ROOT%\src\external\libavif\lib\libavif.lib
-set DAV1DLIB=%ROOT%\src\external\libdav1d\lib\libdav1d.lib
-
-rem The text pane needs Scintilla: build the static library if it is not there.
-if not exist "%SCILIB%" call "%ROOT%\src\external\scintilla\build.bat"
-
-rem Remembered playback and reading positions live in a sqlite database.
-if not exist "%SQLLIB%" call "%ROOT%\src\external\sqlite\build.bat"
-
-rem WebP pictures are read by libwebp: build the static library if it is not there.
-if not exist "%WEBPLIB%" call "%ROOT%\src\external\libwebp\build.bat"
-
-rem The zlib codec is linked by libpng, libtiff and libheif: build the static
-rem library if it is not there.
-if not exist "%ZLIBLIB%" call "%ROOT%\src\external\zlib\build.bat"
-
-rem PNG pictures are read by libpng (plus its zlib): build both static
-rem libraries if they are not there.
-if not exist "%PNGLIB%" call "%ROOT%\src\external\libpng\build.bat"
-
-rem JPEG pictures are read by libjpeg-turbo: build the static library if it is
-rem not there.
-if not exist "%JPEGLIB%" call "%ROOT%\src\external\libjpeg-turbo\build.bat"
-
-rem Camera raw headers are sniffed by LibRaw: build the static library if it is
-rem not there.
-if not exist "%RAWLIB%" call "%ROOT%\src\external\libraw\build.bat"
-
-rem LZMA-compressed TIFF pages are decoded by liblzma: build the static
-rem library before libtiff, which compiles its LZMA unit against its headers.
-if not exist "%LZMALIB%" call "%ROOT%\src\external\liblzma\build.bat"
-
-rem Zstd-compressed TIFF pages are decoded by libzstd: build the static
-rem library before libtiff, which compiles its Zstd unit against its headers.
-if not exist "%ZSTDLIB%" call "%ROOT%\src\external\libzstd\build.bat"
-
-rem LERC-compressed TIFF pages are decoded through liblerc: build the static
-rem library before libtiff, which compiles its LERC unit against its headers.
-if not exist "%LERCLIB%" call "%ROOT%\src\external\liblerc\build.bat"
-
-rem JBIG pictures are read by libjbig: build the static library if it is not
-rem there.
-if not exist "%JBIGLIB%" call "%ROOT%\src\external\libjbig\build.bat"
-
-rem JPEG 2000 pictures are read by libopenjpeg: build the static library if it
-rem is not there.
-if not exist "%OPENJPLIB%" call "%ROOT%\src\external\libopenjpeg\build.bat"
-
-rem JPEG XL pictures are read by libjxl: build the static libraries if they are
-rem not there. The encoder lib is only linked by the self-test fixtures.
-if not exist "%JXLLIB%" call "%ROOT%\src\external\libjxl\build.bat"
-if not exist "%JXLENCLIB%" call "%ROOT%\src\external\libjxl\build.bat"
-
-rem JPEG XR pictures are read by libjxr: build the static library if it is not
-rem there.
-if not exist "%JXRLIB%" call "%ROOT%\src\external\libjxr\build.bat"
-
-rem AVIF pictures are read by libavif, which decodes AV1 through libdav1d: its
-rem script builds libdav1d first when that library is missing.
-if not exist "%AVIFLIB%" call "%ROOT%\src\external\libavif\build.bat"
-
-rem TIFF pictures are read by libtiff: build the static library if it is not
-rem there.
-if not exist "%TIFFLIB%" call "%ROOT%\src\external\libtiff\build.bat"
-
-if not exist "%OBJROOT%" mkdir "%OBJROOT%"
-if not exist "%OUTDIR%" mkdir "%OUTDIR%"
-
-echo [build] !EXE! (mode: %MODE%)
+set SCILIB=%ROOT%\src\external\scintilla\lib\scintilla-%VAR%.lib
+set SQLLIB=%ROOT%\src\external\sqlite\lib\sqlite-%VAR%.lib
+set WEBPLIB=%ROOT%\src\external\libwebp\lib\libwebp-%VAR%.lib
+set PNGLIB=%ROOT%\src\external\libpng\lib\libpng-%VAR%.lib
+set JPEGLIB=%ROOT%\src\external\libjpeg-turbo\lib\libjpeg-%VAR%.lib
+set ZLIBLIB=%ROOT%\src\external\zlib\lib\zlib-%VAR%.lib
+set RAWLIB=%ROOT%\src\external\libraw\lib\libraw-%VAR%.lib
+set TIFFLIB=%ROOT%\src\external\libtiff\lib\libtiff-%VAR%.lib
+set JBIGLIB=%ROOT%\src\external\libjbig\lib\libjbig-%VAR%.lib
+set LZMALIB=%ROOT%\src\external\liblzma\lib\liblzma-%VAR%.lib
+set ZSTDLIB=%ROOT%\src\external\libzstd\lib\libzstd-%VAR%.lib
+set LERCLIB=%ROOT%\src\external\liblerc\lib\liblerc-%VAR%.lib
+set OPENJPLIB=%ROOT%\src\external\libopenjpeg\lib\libopenjp2-%VAR%.lib
+set JXLLIB=%ROOT%\src\external\libjxl\lib\libjxl-%VAR%.lib
+set JXLENCLIB=%ROOT%\src\external\libjxl\lib\libjxlenc-%VAR%.lib
+set JXRLIB=%ROOT%\src\external\libjxr\lib\libjxr-%VAR%.lib
+set AVIFLIB=%ROOT%\src\external\libavif\lib\libavif-%VAR%.lib
+set DAV1DLIB=%ROOT%\src\external\libdav1d\lib\libdav1d-%VAR%.lib
 
 if "%1"=="--clean" (
     rem --clean rebuilds every external static library from scratch: each build.bat
     rem is called with --clean, which wipes its object directory and relinks the
-    rem .lib. libjpeg-turbo and zlib come before libtiff, whose JPEG, Zip and
+    rem .lib of the variant being built. libjpeg-turbo and zlib come before libtiff, whose JPEG, Zip and
     rem PixarLog units compile against their headers; liblzma, libzstd and liblerc
     rem likewise precede libtiff.
-    call "%ROOT%\src\external\scintilla\build.bat" --clean
+    call "%ROOT%\src\external\scintilla\build.bat" --clean %MODEARG%
     if errorlevel 1 (echo [error] scintilla build failed & exit /b 1)
-    call "%ROOT%\src\external\sqlite\build.bat" --clean
+    call "%ROOT%\src\external\sqlite\build.bat" --clean %MODEARG%
     if errorlevel 1 (echo [error] sqlite build failed & exit /b 1)
-    call "%ROOT%\src\external\libwebp\build.bat" --clean
+    call "%ROOT%\src\external\libwebp\build.bat" --clean %MODEARG%
     if errorlevel 1 (echo [error] libwebp build failed & exit /b 1)
-    call "%ROOT%\src\external\zlib\build.bat" --clean
+    call "%ROOT%\src\external\zlib\build.bat" --clean %MODEARG%
     if errorlevel 1 (echo [error] zlib build failed & exit /b 1)
-    call "%ROOT%\src\external\libpng\build.bat" --clean
+    call "%ROOT%\src\external\libpng\build.bat" --clean %MODEARG%
     if errorlevel 1 (echo [error] libpng build failed & exit /b 1)
-    call "%ROOT%\src\external\libraw\build.bat" --clean
+    call "%ROOT%\src\external\libraw\build.bat" --clean %MODEARG%
     if errorlevel 1 (echo [error] libraw build failed & exit /b 1)
-    call "%ROOT%\src\external\liblzma\build.bat" --clean
+    call "%ROOT%\src\external\liblzma\build.bat" --clean %MODEARG%
     if errorlevel 1 (echo [error] liblzma build failed & exit /b 1)
-    call "%ROOT%\src\external\libzstd\build.bat" --clean
+    call "%ROOT%\src\external\libzstd\build.bat" --clean %MODEARG%
     if errorlevel 1 (echo [error] libzstd build failed & exit /b 1)
-    call "%ROOT%\src\external\liblerc\build.bat" --clean
+    call "%ROOT%\src\external\liblerc\build.bat" --clean %MODEARG%
     if errorlevel 1 (echo [error] liblerc build failed & exit /b 1)
-    call "%ROOT%\src\external\libjbig\build.bat" --clean
+    call "%ROOT%\src\external\libjbig\build.bat" --clean %MODEARG%
     if errorlevel 1 (echo [error] libjbig build failed & exit /b 1)
-    call "%ROOT%\src\external\libjpeg-turbo\build.bat" --clean
+    call "%ROOT%\src\external\libjpeg-turbo\build.bat" --clean %MODEARG%
     if errorlevel 1 (echo [error] libjpeg-turbo build failed & exit /b 1)
-    call "%ROOT%\src\external\libopenjpeg\build.bat" --clean
+    call "%ROOT%\src\external\libopenjpeg\build.bat" --clean %MODEARG%
     if errorlevel 1 (echo [error] libopenjpeg build failed & exit /b 1)
-    call "%ROOT%\src\external\libjxl\build.bat" --clean
+    call "%ROOT%\src\external\libjxl\build.bat" --clean %MODEARG%
     if errorlevel 1 (echo [error] libjxl build failed & exit /b 1)
-    call "%ROOT%\src\external\libjxr\build.bat" --clean
+    call "%ROOT%\src\external\libjxr\build.bat" --clean %MODEARG%
     if errorlevel 1 (echo [error] libjxr build failed & exit /b 1)
-    call "%ROOT%\src\external\libdav1d\build.bat" --clean
+    call "%ROOT%\src\external\libdav1d\build.bat" --clean %MODEARG%
     if errorlevel 1 (echo [error] libdav1d build failed & exit /b 1)
-    call "%ROOT%\src\external\libavif\build.bat" --clean
+    call "%ROOT%\src\external\libavif\build.bat" --clean %MODEARG%
     if errorlevel 1 (echo [error] libavif build failed & exit /b 1)
-    call "%ROOT%\src\external\libtiff\build.bat" --clean
+    call "%ROOT%\src\external\libtiff\build.bat" --clean %MODEARG%
     if errorlevel 1 (echo [error] libtiff build failed & exit /b 1)
     echo [clean] removing %OBJROOT%
     rd /s /q "%OBJROOT%"
     if not exist "%OBJROOT%" mkdir "%OBJROOT%"
 )
+
+rem The text pane needs Scintilla: build the static library if it is not there.
+if not exist "%SCILIB%" call "%ROOT%\src\external\scintilla\build.bat" %MODEARG%
+
+rem Remembered playback and reading positions live in a sqlite database.
+if not exist "%SQLLIB%" call "%ROOT%\src\external\sqlite\build.bat" %MODEARG%
+
+rem WebP pictures are read by libwebp: build the static library if it is not there.
+if not exist "%WEBPLIB%" call "%ROOT%\src\external\libwebp\build.bat" %MODEARG%
+
+rem The zlib codec is linked by libpng and libtiff: build the static library if
+rem it is not there.
+if not exist "%ZLIBLIB%" call "%ROOT%\src\external\zlib\build.bat" %MODEARG%
+
+rem PNG pictures are read by libpng (plus its zlib): build both static
+rem libraries if they are not there.
+if not exist "%PNGLIB%" call "%ROOT%\src\external\libpng\build.bat" %MODEARG%
+
+rem JPEG pictures are read by libjpeg-turbo: build the static library if it is
+rem not there.
+if not exist "%JPEGLIB%" call "%ROOT%\src\external\libjpeg-turbo\build.bat" %MODEARG%
+
+rem Camera raw headers are sniffed by LibRaw: build the static library if it is
+rem not there.
+if not exist "%RAWLIB%" call "%ROOT%\src\external\libraw\build.bat" %MODEARG%
+
+rem LZMA-compressed TIFF pages are decoded by liblzma: build the static
+rem library before libtiff, which compiles its LZMA unit against its headers.
+if not exist "%LZMALIB%" call "%ROOT%\src\external\liblzma\build.bat" %MODEARG%
+
+rem Zstd-compressed TIFF pages are decoded by libzstd: build the static
+rem library before libtiff, which compiles its Zstd unit against its headers.
+if not exist "%ZSTDLIB%" call "%ROOT%\src\external\libzstd\build.bat" %MODEARG%
+
+rem LERC-compressed TIFF pages are decoded through liblerc: build the static
+rem library before libtiff, which compiles its LERC unit against its headers.
+if not exist "%LERCLIB%" call "%ROOT%\src\external\liblerc\build.bat" %MODEARG%
+
+rem JBIG pictures are read by libjbig: build the static library if it is not
+rem there.
+if not exist "%JBIGLIB%" call "%ROOT%\src\external\libjbig\build.bat" %MODEARG%
+
+rem JPEG 2000 pictures are read by libopenjpeg: build the static library if it
+rem is not there.
+if not exist "%OPENJPLIB%" call "%ROOT%\src\external\libopenjpeg\build.bat" %MODEARG%
+
+rem JPEG XL pictures are read by libjxl: build the static libraries if they are
+rem not there. The encoder lib is only linked by the self-test fixtures.
+if not exist "%JXLLIB%" call "%ROOT%\src\external\libjxl\build.bat" %MODEARG%
+if not exist "%JXLENCLIB%" call "%ROOT%\src\external\libjxl\build.bat" %MODEARG%
+
+rem JPEG XR pictures are read by libjxr: build the static library if it is not
+rem there.
+if not exist "%JXRLIB%" call "%ROOT%\src\external\libjxr\build.bat" %MODEARG%
+
+rem AVIF pictures are read by libavif, which decodes AV1 through libdav1d: its
+rem script builds libdav1d first when that library is missing.
+if not exist "%AVIFLIB%" call "%ROOT%\src\external\libavif\build.bat" %MODEARG%
+
+rem TIFF pictures are read by libtiff: build the static library if it is not
+rem there.
+if not exist "%TIFFLIB%" call "%ROOT%\src\external\libtiff\build.bat" %MODEARG%
+
+if not exist "%OBJROOT%" mkdir "%OBJROOT%"
+if not exist "%OUTDIR%" mkdir "%OUTDIR%"
+
+echo [build] !EXE! (mode: %MODE%)
 
 call "%ROOT%\vcvars.bat"
 if errorlevel 1 (

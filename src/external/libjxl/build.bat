@@ -1,17 +1,19 @@
 @echo off
 rem ---------------------------------------------------------------------------
-rem build.bat - build the static libjxl.lib (JPEG XL decoder) and the
-rem libjxlenc.lib (the encoding units on top of it) for the MSVC x64 toolchain
+rem build.bat - build the static libjxl-d.lib / libjxl-r.lib (JPEG XL decoder) and the
+rem libjxlenc-d.lib / libjxlenc-r.lib (the encoding units on top of it) for the
+rem MSVC x64 toolchain
 rem
-rem   Usage:  src\external\libjxl\build.bat
-rem           src\external\libjxl\build.bat --clean
+rem   Usage:  src\external\libjxl\build.bat               -> lib\libjxl-d.lib, lib\libjxlenc-d.lib
+rem           src\external\libjxl\build.bat --release     -> lib\libjxl-r.lib, lib\libjxlenc-r.lib
+rem           src\external\libjxl\build.bat --clean       wipe the object directory
 rem
-rem libjxl is C++17. The viewer only reads JPEG XL, so libjxl.lib holds the
+rem libjxl is C++17. The viewer only reads JPEG XL, so each libjxl lib holds the
 rem decoder (src\lib\jxl, its cms / modular / render_pipeline units) plus the
 rem thread parallel runner. libjxlenc.lib holds the units the encoder needs that
 rem the decoder does not (enc_*, encode.cc, butteraugli, the modular/jpeg
-rem encoders); it is linked next to libjxl.lib, which provides every unit both
-rem of them share. extras/ is not compiled.
+rem encoders); it is linked next to the libjxl lib of the same variant, which
+rem provides every unit both of them share. extras/ is not compiled.
 rem
 rem Boxes ("brob"/Exif/XMP/JUMBF) and JPEG reconstruction are compiled in;
 rem they pull in the brotli decoder units from third_party\brotli\c.
@@ -21,9 +23,12 @@ rem   src\external\libjxl\include\jxl\   decode.h, decode_cxx.h, encode.h,
 rem                                        types.h, ... plus the generated
 rem                                        version.h, jxl_export.h,
 rem                                        jxl_cms_export.h, jxl_threads_export.h
-rem   src\external\libjxl\lib\           libjxl.lib, libjxlenc.lib (static, x64)
-rem   build\external\libjxl\             object files + libjxl.pdb
-rem   build\external\libjxl\enc\         encoder object files + libjxlenc.pdb
+rem   src\external\libjxl\lib\           libjxl-d.lib, libjxl-r.lib,
+rem                                      libjxlenc-d.lib, libjxlenc-r.lib (static, x64)
+rem   build\external\libjxl-d\           object files + libjxl.pdb (debug variant)
+rem   build\external\libjxl-d\enc\       encoder object files + libjxlenc.pdb
+rem   build\external\libjxl-r\           the same, release variant
+rem   build\external\libjxl-r\enc\       encoder object files + libjxlenc.pdb
 rem
 rem Vendored dependencies (under src\external\libjxl\src\third_party):
 rem   highway   SIMD dispatch library
@@ -34,7 +39,7 @@ rem Only x86-64 SIMD targets are compiled (scalar, SSE2, SSE4, AVX2); the
 rem AVX3 family and the targets of other architectures are disabled through
 rem HWY_DISABLED_TARGETS. Highway picks the fastest one at run time.
 rem
-rem Linking libjxl.lib needs: kernel32.lib (plus the CRT).
+rem Linking libjxl-d.lib / libjxl-r.lib needs: kernel32.lib (plus the CRT).
 rem ---------------------------------------------------------------------------
 
 setlocal enabledelayedexpansion
@@ -42,6 +47,17 @@ setlocal enabledelayedexpansion
 rem Project root = three levels up from src\external\libjxl
 set ROOT=%~dp0..\..\..
 for %%i in ("%ROOT%") do set ROOT=%%~fi
+
+rem Variant: the default is the debug one (matches out\media-viewer-d.exe),
+rem --release builds the one the optimized app links against.
+set VAR=d
+set MODEFLAGS=/Od /MTd
+for %%A in (%*) do (
+    if "%%A"=="--release" (
+        set VAR=r
+        set MODEFLAGS=/O2 /Oi /Ob2 /Ot /Oy /GL /MT
+    )
+)
 
 set SRC=%ROOT%\src\external\libjxl\src
 set LIB=%SRC%\lib
@@ -55,7 +71,9 @@ set SKCMS=%SRC%\third_party\skcms
 set BRO=%SRC%\third_party\brotli\c
 set INC=%ROOT%\src\external\libjxl\include
 set LBDIR=%ROOT%\src\external\libjxl\lib
-set OBJ=%ROOT%\build\external\libjxl
+set OBJ=%ROOT%\build\external\libjxl-%VAR%
+set JXLLIB=%ROOT%\src\external\libjxl\lib\libjxl-%VAR%.lib
+set JXLENCLIB=%ROOT%\src\external\libjxl\lib\libjxlenc-%VAR%.lib
 
 if not exist "%INC%" mkdir "%INC%"
 if not exist "%INC%\jxl" mkdir "%INC%\jxl"
@@ -426,11 +444,11 @@ if %SRCCOUNT% equ 0 (
 
 rem /arch:AVX2 makes __AVX2__ visible to highway's target detection. Language
 rem comes from the file extension: .cc is C++, .c is C.
-set CFLAGS=/nologo /W3 /MP /O2 /Zi /c /bigobj /EHsc /std:c++17 /utf-8 /arch:AVX2 /D_CRT_SECURE_NO_WARNINGS /DJPEGXL_ENABLE_BOXES=1 /DJPEGXL_ENABLE_TRANSCODE_JPEG=1 /DJPEGXL_ENABLE_SKCMS=1 /DSKCMS_DISABLE_HSW /DSKCMS_DISABLE_SKX "/DHWY_DISABLED_TARGETS=(HWY_AVX3|HWY_AVX3_DL|HWY_AVX3_SPR|HWY_AVX3_ZEN4|HWY_SSSE3|HWY_EMU128|HWY_NEON|HWY_NEON_BF16|HWY_NEON_WITHOUT_AES|HWY_PPC8|HWY_PPC9|HWY_PPC10|HWY_RVV|HWY_SVE|HWY_SVE_256|HWY_SVE2|HWY_SVE2_128|HWY_WASM|HWY_WASM_EMU256|HWY_Z14|HWY_Z15)" /I"%SRC%" /I"%INC%" /I"%HWY%" /I"%SKCMS%" /I"%BRO%\include"
+set CFLAGS=/nologo /W3 /MP %MODEFLAGS% /Zi /c /bigobj /EHsc /std:c++17 /utf-8 /arch:AVX2 /D_CRT_SECURE_NO_WARNINGS /DJPEGXL_ENABLE_BOXES=1 /DJPEGXL_ENABLE_TRANSCODE_JPEG=1 /DJPEGXL_ENABLE_SKCMS=1 /DSKCMS_DISABLE_HSW /DSKCMS_DISABLE_SKX "/DHWY_DISABLED_TARGETS=(HWY_AVX3|HWY_AVX3_DL|HWY_AVX3_SPR|HWY_AVX3_ZEN4|HWY_SSSE3|HWY_EMU128|HWY_NEON|HWY_NEON_BF16|HWY_NEON_WITHOUT_AES|HWY_PPC8|HWY_PPC9|HWY_PPC10|HWY_RVV|HWY_SVE|HWY_SVE_256|HWY_SVE2|HWY_SVE2_128|HWY_WASM|HWY_WASM_EMU256|HWY_Z14|HWY_Z15)" /I"%SRC%" /I"%INC%" /I"%HWY%" /I"%SKCMS%" /I"%BRO%\include"
 
 rem Brotli is plain C; its headers sit in c\include, its units include siblings
 rem through relative paths.
-set BROFLAGS=/nologo /W3 /MP /O2 /Zi /c /utf-8 /D_CRT_SECURE_NO_WARNINGS /I"%SRC%" /I"%BRO%\include" /I"%BRO%"
+set BROFLAGS=/nologo /W3 /MP %MODEFLAGS% /Zi /c /utf-8 /D_CRT_SECURE_NO_WARNINGS /I"%SRC%" /I"%BRO%\include" /I"%BRO%"
 
 if %STALECOUNT% equ 0 (
     echo [skip] all %SRCCOUNT% libjxl translation units up to date
@@ -499,10 +517,10 @@ set OBJLIST=%OBJ%\libjxl_objs.rsp
 set ENCOBJLIST=%OBJ%\libjxlenc_objs.rsp
 powershell -NoProfile -Command "$q=[char]34; foreach ($f in @(Get-ChildItem -Path '%OBJ%' -Filter '*.obj'; Get-ChildItem -Path '%BROOBJ%' -Filter '*.obj')) { Write-Output ($q + $f.FullName + $q) }" > "%OBJLIST%.body"
 powershell -NoProfile -Command "$q=[char]34; foreach ($f in @(Get-ChildItem -Path '%ENCOBJ%' -Filter '*.obj'; Get-ChildItem -Path '%BROEOBJ%' -Filter '*.obj')) { Write-Output ($q + $f.FullName + $q) }" > "%ENCOBJLIST%.body"
-> "%OBJLIST%" echo /OUT:"%LBDIR%\libjxl.lib"
+> "%OBJLIST%" echo /OUT:"%JXLLIB%"
 type "%OBJLIST%.body" >> "%OBJLIST%"
 del "%OBJLIST%.body" >nul
-> "%ENCOBJLIST%" echo /OUT:"%LBDIR%\libjxlenc.lib"
+> "%ENCOBJLIST%" echo /OUT:"%JXLENCLIB%"
 type "%ENCOBJLIST%.body" >> "%ENCOBJLIST%"
 del "%ENCOBJLIST%.body" >nul
 
@@ -513,12 +531,16 @@ if %OBJCOUNT% equ 0 (
     exit /b 1
 )
 
+for %%F in (libjxl.lib libjxlenc.lib) do (
+    if exist "%LBDIR%\%%F" del "%LBDIR%\%%F" >nul
+)
+
 lib /nologo @"%OBJLIST%"
 if errorlevel 1 (
-    echo [error] libjxl.lib bundling failed
+    echo [error] !JXLLIB! bundling failed
     exit /b 1
 )
-echo [ok] %LBDIR%\libjxl.lib (%OBJCOUNT% objects)
+echo [ok] %JXLLIB% (%OBJCOUNT% objects)
 
 set ENCOBJCOUNT=0
 for /f "usebackq skip=1 delims=" %%A in ("%ENCOBJLIST%") do set /a ENCOBJCOUNT+=1
@@ -529,10 +551,10 @@ if %ENCOBJCOUNT% equ 0 (
 
 lib /nologo @"%ENCOBJLIST%"
 if errorlevel 1 (
-    echo [error] libjxlenc.lib bundling failed
+    echo [error] !JXLENCLIB! bundling failed
     exit /b 1
 )
-echo [ok] %LBDIR%\libjxlenc.lib (%ENCOBJCOUNT% objects)
+echo [ok] %JXLENCLIB% (%ENCOBJCOUNT% objects)
 
 echo [done] static libjxl built for MSVC x64
 exit /b 0

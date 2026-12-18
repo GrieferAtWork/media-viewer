@@ -1,9 +1,10 @@
 @echo off
 rem ---------------------------------------------------------------------------
-rem build.bat - build a static liblzma.lib (XZ Utils) for the MSVC x64 toolchain
+rem build.bat - build static liblzma-d.lib / liblzma-r.lib (XZ Utils) for the MSVC x64 toolchain
 rem
-rem   Usage:  src\external\liblzma\build.bat
-rem           src\external\liblzma\build.bat --clean
+rem   Usage:  src\external\liblzma\build.bat              -> lib\liblzma-d.lib
+rem           src\external\liblzma\build.bat --release    -> lib\liblzma-r.lib
+rem           src\external\liblzma\build.bat --clean      wipe the object directory
 rem
 rem liblzma is C. The viewer needs it only through libtiff's LZMA2 unit
 rem (tif_lzma.c), which decodes and writes .xz streams made of delta + LZMA2
@@ -21,10 +22,11 @@ rem decoder are needed to encode/decode an LZMA2 block.
 rem
 rem Layout produced (per the project structure):
 rem   src\external\liblzma\include\   lzma.h, lzma\*.h
-rem   src\external\liblzma\lib\       liblzma.lib   (static, x64)
-rem   build\external\liblzma\         object files + liblzma.pdb
+rem   src\external\liblzma\lib\       liblzma-d.lib, liblzma-r.lib (static, x64)
+rem   build\external\liblzma-d\       object files + liblzma.pdb (debug variant)
+rem   build\external\liblzma-r\       object files + liblzma.pdb (release variant)
 rem
-rem Linking liblzma.lib needs: the CRT only. Consumers that link it statically
+rem Linking liblzma-d.lib / liblzma-r.lib needs: the CRT only. Consumers that link it statically
 rem must define LZMA_API_STATIC, otherwise lzma.h declares the API with
 rem __declspec(dllimport).
 rem ---------------------------------------------------------------------------
@@ -35,12 +37,24 @@ rem Project root = three levels up from src\external\liblzma
 set ROOT=%~dp0..\..\..
 for %%i in ("%ROOT%") do set ROOT=%%~fi
 
+rem Variant: the default is the debug one (matches out\media-viewer-d.exe),
+rem --release builds the one the optimized app links against.
+set VAR=d
+set MODEFLAGS=/Od /MTd
+for %%A in (%*) do (
+    if "%%A"=="--release" (
+        set VAR=r
+        set MODEFLAGS=/O2 /Oi /Ob2 /Ot /Oy /GL /MT
+    )
+)
+
 set SRC=%ROOT%\src\external\liblzma\src\src\liblzma
 set API=%SRC%\api
 set CMN=%ROOT%\src\external\liblzma\src\src\common
 set INC=%ROOT%\src\external\liblzma\include
 set LBDIR=%ROOT%\src\external\liblzma\lib
-set OBJ=%ROOT%\build\external\liblzma
+set OBJ=%ROOT%\build\external\liblzma-%VAR%
+set OUTLIB=%LBDIR%\liblzma-%VAR%.lib
 
 if not exist "%INC%" mkdir "%INC%"
 if not exist "%LBDIR%" mkdir "%LBDIR%"
@@ -140,7 +154,7 @@ for /f "usebackq delims=" %%A in ("%STALELIST%") do set /a STALECOUNT+=1
 
 rem The HAVE_* switches pick the parts of the library that are compiled in;
 rem they mirror what the autotools/CMake build defines for the same selection.
-set CFLAGS=/nologo /W3 /TC /MP /O2 /Zi /c /D_CRT_SECURE_NO_WARNINGS /DWIN32 /D_LIB /DHAVE_INTTYPES_H /DHAVE_STDINT_H /DHAVE_STDBOOL_H /DHAVE_IMMINTRIN_H /DHAVE_ENCODERS /DHAVE_DECODERS /DHAVE_ENCODER_LZMA2 /DHAVE_DECODER_LZMA2 /DHAVE_ENCODER_DELTA /DHAVE_DECODER_DELTA /DHAVE_CHECK_CRC32 /DHAVE_CHECK_CRC64 /DHAVE_MF_HC3 /DHAVE_MF_HC4 /DHAVE_MF_BT4 /I"%API%" /I"%SRC%" /I"%SRC%\common" /I"%SRC%\check" /I"%SRC%\delta" /I"%SRC%\lz" /I"%SRC%\lzma" /I"%SRC%\simple" /I"%SRC%\rangecoder" /I"%CMN%"
+set CFLAGS=/nologo /W3 /TC /MP %MODEFLAGS% /Zi /c /D_CRT_SECURE_NO_WARNINGS /DWIN32 /D_LIB /DHAVE_INTTYPES_H /DHAVE_STDINT_H /DHAVE_STDBOOL_H /DHAVE_IMMINTRIN_H /DHAVE_ENCODERS /DHAVE_DECODERS /DHAVE_ENCODER_LZMA2 /DHAVE_DECODER_LZMA2 /DHAVE_ENCODER_DELTA /DHAVE_DECODER_DELTA /DHAVE_CHECK_CRC32 /DHAVE_CHECK_CRC64 /DHAVE_MF_HC3 /DHAVE_MF_HC4 /DHAVE_MF_BT4 /I"%API%" /I"%SRC%" /I"%SRC%\common" /I"%SRC%\check" /I"%SRC%\delta" /I"%SRC%\lz" /I"%SRC%\lzma" /I"%SRC%\simple" /I"%SRC%\rangecoder" /I"%CMN%"
 
 if %STALECOUNT% equ 0 (
     echo [skip] all %SRCCOUNT% liblzma translation units up to date
@@ -166,12 +180,13 @@ if "!OBJS!"=="" (
     exit /b 1
 )
 
-lib /nologo /OUT:"%LBDIR%\liblzma.lib" !OBJS!
+if exist "%LBDIR%\liblzma.lib" del "%LBDIR%\liblzma.lib" >nul
+lib /nologo /OUT:"%OUTLIB%" !OBJS!
 if errorlevel 1 (
-    echo [error] liblzma.lib bundling failed
+    echo [error] !OUTLIB! bundling failed
     exit /b 1
 )
-echo [ok] %LBDIR%\liblzma.lib
+echo [ok] %OUTLIB%
 
 echo [done] static liblzma built for MSVC x64
 exit /b 0

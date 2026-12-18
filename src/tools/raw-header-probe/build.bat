@@ -1,7 +1,7 @@
 @echo off
 rem ---------------------------------------------------------------------------
-rem build.bat - compile the raw header probe (plain C) against the static
-rem libraw.lib built by src\external\libraw\build.bat.
+rem build.bat - compile the raw header probe (plain C) against the release
+rem libraw-r.lib built by src\external\libraw\build.bat --release.
 rem
 rem Outputs, per the project layout:
 rem   tools\raw-header-probe\raw-header-probe.exe   the tool binary
@@ -19,9 +19,9 @@ set ROOT=%~dp0..\..\..
 for %%i in ("%ROOT%") do set ROOT=%%~fi
 set BIN=%ROOT%\tools\raw-header-probe
 set OBJ=%ROOT%\build\tools\raw-header-probe
-set RAWLIB=%ROOT%\src\external\libraw\lib\libraw.lib
+set RAWLIB=%ROOT%\src\external\libraw\lib\libraw-r.lib
 
-if not exist "%RAWLIB%" call "%ROOT%\src\external\libraw\build.bat"
+if not exist "%RAWLIB%" call "%ROOT%\src\external\libraw\build.bat" --release
 
 if not exist "%BIN%" mkdir "%BIN%"
 if not exist "%OBJ%" mkdir "%OBJ%"
@@ -34,7 +34,7 @@ if errorlevel 1 (
 
 cl /nologo /W3 /TC /D_CRT_SECURE_NO_WARNINGS /Zi ^
    "%~dp0main.c" /Fo%OBJ%\ /Fe%BIN%\raw-header-probe.exe ^
-   /link /DEBUG "%RAWLIB%"
+   /link /DEBUG /LTCG "%RAWLIB%"
 
 if errorlevel 1 (
     echo [error] compilation failed

@@ -1,9 +1,10 @@
 @echo off
 rem ---------------------------------------------------------------------------
-rem build.bat - build a static libjpeg.lib for the MSVC x64 toolchain
+rem build.bat - build static libjpeg-d.lib / libjpeg-r.lib for the MSVC x64 toolchain
 rem
-rem   Usage:  src\external\libjpeg-turbo\build.bat
-rem           src\external\libjpeg-turbo\build.bat --clean
+rem   Usage:  src\external\libjpeg-turbo\build.bat              -> lib\libjpeg-d.lib
+rem           src\external\libjpeg-turbo\build.bat --release    -> lib\libjpeg-r.lib
+rem           src\external\libjpeg-turbo\build.bat --clean      wipe the object directory
 rem
 rem libjpeg-turbo 3.2.2 (src\external\libjpeg-turbo\src). The viewer talks to the
 rem libjpeg API only (src\app\decoder\dec_jpeg.c and the JPEG fixtures in
@@ -20,7 +21,7 @@ rem library references them.
 rem
 rem SIMD: WITH_SIMD = 1. The 27 x86-64 kernels in src\simd\x86_64 (SSE2 and AVX2)
 rem are assembled with tools\nasm\nasm.exe (NASM) into win64 objects that are
-rem bundled into libjpeg.lib; src\simd\jsimd.c dispatches to them and
+rem bundled into libjpeg-<d|r>.lib; src\simd\jsimd.c dispatches to them and
 rem src\simd\x86_64\jsimdcpu.asm reports which instruction sets the CPU supports.
 rem The portable C implementations are compiled as well, so a CPU without SIMD
 rem still works.
@@ -31,13 +32,14 @@ rem MSVC x64: libjpeg v6b API/ABI emulation, arithmetic coding on, SIMD on,
 rem 64-bit size_t, __forceinline and __declspec(thread).
 rem
 rem Layout produced (per the project structure):
-rem   src\external\libjpeg-turbo\include\   jpeglib.h, jconfig.h, jmorecfg.h
-rem   src\external\libjpeg-turbo\lib\       libjpeg.lib  (static, x64)
-rem   build\external\libjpeg-turbo\         object files + jpeg.pdb,
+rem   src\external\libjpeg-turbo\include\   jpeglib.h, jconfig.h, jmorecfg.h, jerror.h
+rem   src\external\libjpeg-turbo\lib\       libjpeg-d.lib, libjpeg-r.lib (static, x64)
+rem   build\external\libjpeg-turbo-d\       object files + jpeg.pdb,
 rem                                         jconfig.h, jconfigint.h, jversion.h,
 rem                                         jsimdcfg.inc
+rem   build\external\libjpeg-turbo-r\       the same, release variant
 rem
-rem Linking libjpeg.lib needs: the CRT.
+rem Linking libjpeg-d.lib / libjpeg-r.lib needs: the CRT.
 rem ---------------------------------------------------------------------------
 
 setlocal enabledelayedexpansion
@@ -46,12 +48,24 @@ rem Project root = three levels up from src\external\libjpeg-turbo
 set ROOT=%~dp0..\..\..
 for %%i in ("%ROOT%") do set ROOT=%%~fi
 
+rem Variant: the default is the debug one (matches out\media-viewer-d.exe),
+rem --release builds the one the optimized app links against.
+set VAR=d
+set MODEFLAGS=/Od /MTd
+for %%A in (%*) do (
+    if "%%A"=="--release" (
+        set VAR=r
+        set MODEFLAGS=/O2 /Oi /Ob2 /Ot /Oy /GL /MT
+    )
+)
+
 set DIR=%ROOT%\src\external\libjpeg-turbo
 set SRC=%DIR%\src\src
 set SIMD=%DIR%\src\simd
 set INC=%DIR%\include
 set LBDIR=%DIR%\lib
-set OBJ=%ROOT%\build\external\libjpeg-turbo
+set OBJ=%ROOT%\build\external\libjpeg-turbo-%VAR%
+set OUTLIB=%LBDIR%\libjpeg-%VAR%.lib
 set NASM=%ROOT%\tools\nasm\nasm.exe
 
 if not exist "%INC%" mkdir "%INC%"
@@ -237,7 +251,7 @@ endlocal
 
 rem The public headers and the generated jconfig.h land in include\ only when
 rem their content changes, so an unchanged run leaves the object files fresh.
-powershell -NoProfile -Command "foreach ($src in '%SRC%\jpeglib.h','%SRC%\jmorecfg.h','%OBJ%\jconfig.h') { $dst = Join-Path '%INC%' (Get-Item $src).Name; if (-not (Test-Path -LiteralPath $dst) -or (Get-Content -Raw $src) -ne (Get-Content -Raw $dst)) { Copy-Item -LiteralPath $src -Destination $dst -Force } }"
+powershell -NoProfile -Command "foreach ($src in '%SRC%\jpeglib.h','%SRC%\jmorecfg.h','%SRC%\jerror.h','%OBJ%\jconfig.h') { $dst = Join-Path '%INC%' (Get-Item $src).Name; if (-not (Test-Path -LiteralPath $dst) -or (Get-Content -Raw $src) -ne (Get-Content -Raw $dst)) { Copy-Item -LiteralPath $src -Destination $dst -Force } }"
 if errorlevel 1 (
     echo [error] header copy failed
     exit /b 1
@@ -397,7 +411,7 @@ for /f "usebackq delims=" %%A in ("%STALELIST%") do set /a STALECOUNT+=1
 rem jconfig.h, jconfigint.h and jversion.h are generated into the object
 rem directory; the units reach the rest of the library through the source
 rem directory.
-set CFLAGS=/nologo /W3 /TC /MP /O2 /Zi /c /D_CRT_SECURE_NO_WARNINGS /DWIN32 /I"%INC%" /I"%SRC%" /I"%SIMD%" /I"%OBJ%"
+set CFLAGS=/nologo /W3 /TC /MP %MODEFLAGS% /Zi /c /D_CRT_SECURE_NO_WARNINGS /DWIN32 /I"%INC%" /I"%SRC%" /I"%SIMD%" /I"%OBJ%"
 
 if %STALECOUNT% equ 0 (
     echo [skip] all %SRCCOUNT% libjpeg-turbo translation units up to date
@@ -493,14 +507,15 @@ if "!OBJS!"=="" (
     exit /b 1
 )
 
-lib /nologo /OUT:"%LBDIR%\libjpeg.lib" !OBJS!
+if exist "%LBDIR%\libjpeg.lib" del "%LBDIR%\libjpeg.lib" >nul
+lib /nologo /OUT:"%OUTLIB%" !OBJS!
 set LIBERR=!errorlevel!
 cd /d "%ROOT%"
 if !LIBERR! neq 0 (
-    echo [error] libjpeg.lib bundling failed
+    echo [error] !OUTLIB! bundling failed
     exit /b 1
 )
-echo [ok] %LBDIR%\libjpeg.lib
+echo [ok] %OUTLIB%
 
 echo [done] static libjpeg-turbo built for MSVC x64
 exit /b 0

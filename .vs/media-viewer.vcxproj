@@ -44,27 +44,37 @@
     <CharacterSet>Unicode</CharacterSet>
   </PropertyGroup>
 
+  <PropertyGroup Condition="'$(Configuration)'=='Debug'">
+    <!-- The external static libraries are built in a debug (-d) and a release
+       (-r) variant by src\external\*\build.bat; the one matching the CRT and
+       optimization of this configuration is linked. -->
+    <LibSuffix>-d</LibSuffix>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Release' or '$(Configuration)'=='Dist'">
+    <LibSuffix>-r</LibSuffix>
+  </PropertyGroup>
+
   <PropertyGroup>
     <FFmpegInclude>$(ProjectRoot)src\external\FFmpeg\include</FFmpegInclude>
     <ZlibInclude>$(ProjectRoot)src\external\zlib\include</ZlibInclude>
-    <PngLib>$(ProjectRoot)src\external\libpng\lib\libpng.lib</PngLib>
-    <ZlibLib>$(ProjectRoot)src\external\zlib\lib\zlib.lib</ZlibLib>
-    <JpegLib>$(ProjectRoot)src\external\libjpeg-turbo\lib\libjpeg.lib</JpegLib>
-    <WebpLib>$(ProjectRoot)src\external\libwebp\lib\libwebp.lib</WebpLib>
-    <ScintillaLib>$(ProjectRoot)src\external\scintilla\lib\scintilla.lib</ScintillaLib>
-    <SqliteLib>$(ProjectRoot)src\external\sqlite\lib\sqlite.lib</SqliteLib>
-    <LibrawLib>$(ProjectRoot)src\external\libraw\lib\libraw.lib</LibrawLib>
-    <TiffLib>$(ProjectRoot)src\external\libtiff\lib\libtiff.lib</TiffLib>
-    <JbigLib>$(ProjectRoot)src\external\libjbig\lib\libjbig.lib</JbigLib>
-    <LzmaLib>$(ProjectRoot)src\external\liblzma\lib\liblzma.lib</LzmaLib>
-    <ZstdLib>$(ProjectRoot)src\external\libzstd\lib\libzstd.lib</ZstdLib>
-    <LercLib>$(ProjectRoot)src\external\liblerc\lib\liblerc.lib</LercLib>
-    <OpenJpegLib>$(ProjectRoot)src\external\libopenjpeg\lib\libopenjp2.lib</OpenJpegLib>
-    <JxlLib>$(ProjectRoot)src\external\libjxl\lib\libjxl.lib</JxlLib>
-    <JxlEncLib>$(ProjectRoot)src\external\libjxl\lib\libjxlenc.lib</JxlEncLib>
-    <JxrLib>$(ProjectRoot)src\external\libjxr\lib\libjxr.lib</JxrLib>
-    <AvifLib>$(ProjectRoot)src\external\libavif\lib\libavif.lib</AvifLib>
-    <Dav1dLib>$(ProjectRoot)src\external\libdav1d\lib\libdav1d.lib</Dav1dLib>
+    <PngLib>$(ProjectRoot)src\external\libpng\lib\libpng$(LibSuffix).lib</PngLib>
+    <ZlibLib>$(ProjectRoot)src\external\zlib\lib\zlib$(LibSuffix).lib</ZlibLib>
+    <JpegLib>$(ProjectRoot)src\external\libjpeg-turbo\lib\libjpeg$(LibSuffix).lib</JpegLib>
+    <WebpLib>$(ProjectRoot)src\external\libwebp\lib\libwebp$(LibSuffix).lib</WebpLib>
+    <ScintillaLib>$(ProjectRoot)src\external\scintilla\lib\scintilla$(LibSuffix).lib</ScintillaLib>
+    <SqliteLib>$(ProjectRoot)src\external\sqlite\lib\sqlite$(LibSuffix).lib</SqliteLib>
+    <LibrawLib>$(ProjectRoot)src\external\libraw\lib\libraw$(LibSuffix).lib</LibrawLib>
+    <TiffLib>$(ProjectRoot)src\external\libtiff\lib\libtiff$(LibSuffix).lib</TiffLib>
+    <JbigLib>$(ProjectRoot)src\external\libjbig\lib\libjbig$(LibSuffix).lib</JbigLib>
+    <LzmaLib>$(ProjectRoot)src\external\liblzma\lib\liblzma$(LibSuffix).lib</LzmaLib>
+    <ZstdLib>$(ProjectRoot)src\external\libzstd\lib\libzstd$(LibSuffix).lib</ZstdLib>
+    <LercLib>$(ProjectRoot)src\external\liblerc\lib\liblerc$(LibSuffix).lib</LercLib>
+    <OpenJpegLib>$(ProjectRoot)src\external\libopenjpeg\lib\libopenjp2$(LibSuffix).lib</OpenJpegLib>
+    <JxlLib>$(ProjectRoot)src\external\libjxl\lib\libjxl$(LibSuffix).lib</JxlLib>
+    <JxlEncLib>$(ProjectRoot)src\external\libjxl\lib\libjxlenc$(LibSuffix).lib</JxlEncLib>
+    <JxrLib>$(ProjectRoot)src\external\libjxr\lib\libjxr$(LibSuffix).lib</JxrLib>
+    <AvifLib>$(ProjectRoot)src\external\libavif\lib\libavif$(LibSuffix).lib</AvifLib>
+    <Dav1dLib>$(ProjectRoot)src\external\libdav1d\lib\libdav1d$(LibSuffix).lib</Dav1dLib>
     <SystemLibs>user32.lib;gdi32.lib;kernel32.lib;shell32.lib;ole32.lib;comdlg32.lib;comctl32.lib;imm32.lib;oleaut32.lib;advapi32.lib;uuid.lib</SystemLibs>
   </PropertyGroup>
 
@@ -74,10 +84,7 @@
     <TargetName>media-viewer-d</TargetName>
     <UseDebugLibraries>true</UseDebugLibraries>
     <LinkIncremental>false</LinkIncremental>
-    <!-- The libpng/zlib/libjpeg-turbo libs built by their build.bat name the release CRT
-       and scintilla.lib the dynamic one; this binary uses the static debug CRT,
-       so those defaultlibs are ignored to keep a single CRT (silences LNK4098). -->
-    <LinkFlags>/DEBUG /NODEFAULTLIB:LIBCMT /NODEFAULTLIB:MSVCRT</LinkFlags>
+    <LinkFlags>/DEBUG</LinkFlags>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)'=='Release'">
@@ -137,8 +144,10 @@
 
   <ItemDefinitionGroup Condition="'$(Configuration)'=='Release' or '$(Configuration)'=='Dist'">
     <ClCompile>
-      <!-- /O2 plus every individual switch it covers, and /GL, completed by
-         /LTCG in the link step. -->
+      <!-- /MT: the static release CRT, the same one the -r external libs use.
+           /O2 plus every individual switch it covers, and /GL, completed by
+           /LTCG in the link step. -->
+      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
       <OptimizationLevel>2</OptimizationLevel>
       <AdditionalOptions>/Oi /Ob2 /Ot /Oy /GL %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>

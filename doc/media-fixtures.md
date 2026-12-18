@@ -400,7 +400,8 @@ codestream; without it FFmpeg writes the JP2 container.
 ## JPEG XL fixtures (`src/app/tests/fixtures_jxl.c`)
 
 `fixture_write_jxl(spec)` encodes a seeded raw picture with the vendored libjxl
-encoder (`libjxlenc.lib`, built by `src\external\libjxl\build.bat`) in lossless
+encoder (`libjxlenc-d.lib` / `libjxlenc-r.lib`, built by
+`src\external\libjxl\build.bat`) in lossless
 mode, so a fixture reproduces the seeded pixels bit for bit. A bare codestream
 is written; `spec->thumb_w/thumb_h/thumb_seed` add an embedded preview frame and
 `spec->frames/frame_delay_ms` make it an animation. `write_container` wraps an

@@ -1,9 +1,10 @@
 @echo off
 rem ---------------------------------------------------------------------------
-rem build.bat - build a static liblerc.lib for the MSVC x64 toolchain
+rem build.bat - build static liblerc-d.lib / liblerc-r.lib for the MSVC x64 toolchain
 rem
-rem   Usage:  src\external\liblerc\build.bat
-rem           src\external\liblerc\build.bat --clean
+rem   Usage:  src\external\liblerc\build.bat              -> lib\liblerc-d.lib
+rem           src\external\liblerc\build.bat --release    -> lib\liblerc-r.lib
+rem           src\external\liblerc\build.bat --clean      wipe the object directory
 rem
 rem Lerc is C++. The viewer needs it only through libtiff's LERC unit
 rem (tif_lerc.c): reading a page calls lerc_getBlobInfo() (version, data type,
@@ -25,14 +26,15 @@ rem library), and the C#, Python and JavaScript bindings under OtherLanguages.
 rem
 rem Layout produced (per the project structure):
 rem   src\external\liblerc\include\   Lerc_c_api.h, Lerc_types.h
-rem   src\external\liblerc\lib\       liblerc.lib   (static, x64)
-rem   build\external\liblerc\         object files + liblerc.pdb
+rem   src\external\liblerc\lib\       liblerc-d.lib, liblerc-r.lib (static, x64)
+rem   build\external\liblerc-d\       object files + liblerc.pdb (debug variant)
+rem   build\external\liblerc-r\       object files + liblerc.pdb (release variant)
 rem
 rem Lerc_c_api.h decorates its prototypes with __declspec(dllimport) unless
 rem LERC_STATIC is defined. LERC_STATIC is passed here and in the libtiff build,
 rem so the declarations stay plain for the static link.
 rem
-rem Linking liblerc.lib needs: the CRT only.
+rem Linking liblerc-d.lib / liblerc-r.lib needs: the CRT only.
 rem ---------------------------------------------------------------------------
 
 setlocal enabledelayedexpansion
@@ -41,10 +43,22 @@ rem Project root = three levels up from src\external\liblerc
 set ROOT=%~dp0..\..\..
 for %%i in ("%ROOT%") do set ROOT=%%~fi
 
+rem Variant: the default is the debug one (matches out\media-viewer-d.exe),
+rem --release builds the one the optimized app links against.
+set VAR=d
+set MODEFLAGS=/Od /MTd
+for %%A in (%*) do (
+    if "%%A"=="--release" (
+        set VAR=r
+        set MODEFLAGS=/O2 /Oi /Ob2 /Ot /Oy /GL /MT
+    )
+)
+
 set SRC=%ROOT%\src\external\liblerc\src\src\LercLib
 set INC=%ROOT%\src\external\liblerc\include
 set LBDIR=%ROOT%\src\external\liblerc\lib
-set OBJ=%ROOT%\build\external\liblerc
+set OBJ=%ROOT%\build\external\liblerc-%VAR%
+set OUTLIB=%LBDIR%\liblerc-%VAR%.lib
 
 if not exist "%INC%" mkdir "%INC%"
 if not exist "%LBDIR%" mkdir "%LBDIR%"
@@ -111,7 +125,7 @@ for /f "usebackq delims=" %%A in ("%STALELIST%") do set /a STALECOUNT+=1
 
 rem LERC_STATIC keeps Lerc_c_api.h's prototypes plain: liblerc.lib is linked
 rem statically.
-set CFLAGS=/nologo /W3 /TP /std:c++17 /MP /O2 /Zi /c /EHsc /D_CRT_SECURE_NO_WARNINGS /DWIN32 /DLERC_STATIC /I"%INC%" /I"%SRC%"
+set CFLAGS=/nologo /W3 /TP /std:c++17 /MP %MODEFLAGS% /Zi /c /EHsc /D_CRT_SECURE_NO_WARNINGS /DWIN32 /DLERC_STATIC /I"%INC%" /I"%SRC%"
 
 if %STALECOUNT% equ 0 (
     echo [skip] all %SRCCOUNT% liblerc translation units up to date
@@ -137,13 +151,13 @@ if "!OBJS!"=="" (
     exit /b 1
 )
 
-lib /nologo /OUT:"%LBDIR%\liblerc.lib" !OBJS!
+if exist "%LBDIR%\liblerc.lib" del "%LBDIR%\liblerc.lib" >nul
+lib /nologo /OUT:"%OUTLIB%" !OBJS!
 if errorlevel 1 (
-    echo [error] liblerc.lib bundling failed
+    echo [error] !OUTLIB! bundling failed
     exit /b 1
 )
-echo [ok] %LBDIR%\liblerc.lib
+echo [ok] %OUTLIB%
 
 echo [done] static liblerc built for MSVC x64
 exit /b 0
-

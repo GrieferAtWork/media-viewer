@@ -1,9 +1,10 @@
 @echo off
 rem ---------------------------------------------------------------------------
-rem build.bat - build a static scintilla.lib for the MSVC x64 toolchain
+rem build.bat - build static scintilla-d.lib / scintilla-r.lib for the MSVC x64 toolchain
 rem
-rem   Usage:  src\external\scintilla\build.bat
-rem           src\external\scintilla\build.bat --clean
+rem   Usage:  src\external\scintilla\build.bat              -> lib\scintilla-d.lib
+rem           src\external\scintilla\build.bat --release    -> lib\scintilla-r.lib
+rem           src\external\scintilla\build.bat --clean      wipe the object directory
 rem
 rem Scintilla is C++ (cl compiles it with /TP); the public API is plain C
 rem (include\Scintilla.h: SCI_* message constants, SciFnDirect,
@@ -12,14 +13,15 @@ rem drives it through a GDI window of class "Scintilla".
 rem
 rem Layout produced (per the project structure):
 rem   src\external\scintilla\include\   Scintilla.h, Sci_Position.h (C-usable)
-rem   src\external\scintilla\lib\       scintilla.lib   (static, x64)
-rem   build\external\scintilla\         object files + scintilla.pdb
+rem   src\external\scintilla\lib\       scintilla-d.lib, scintilla-r.lib (static, x64)
+rem   build\external\scintilla-d\       object files + scintilla.pdb (debug variant)
+rem   build\external\scintilla-r\       object files + scintilla.pdb (release variant)
 rem
 rem Rendering technology: the default is GDI (SurfaceGDI). The DirectWrite
 rem surfaces are compiled in but only reachable with SCI_SETTECHNOLOGY, and
 rem d2d1.dll/dwrite.dll are LoadLibrary'ed lazily - no extra link libs.
 rem
-rem Linking scintilla.lib needs: kernel32.lib user32.lib gdi32.lib imm32.lib
+rem Linking scintilla-d.lib / scintilla-r.lib needs: kernel32.lib user32.lib gdi32.lib imm32.lib
 rem ole32.lib oleaut32.lib advapi32.lib
 rem ---------------------------------------------------------------------------
 
@@ -29,12 +31,24 @@ rem Project root = three levels up from src\external\scintilla
 set ROOT=%~dp0..\..\..
 for %%i in ("%ROOT%") do set ROOT=%%~fi
 
+rem Variant: the default is the debug one (matches out\media-viewer-d.exe),
+rem --release builds the one the optimized app links against.
+set VAR=d
+set MODEFLAGS=/Od /MTd
+for %%A in (%*) do (
+    if "%%A"=="--release" (
+        set VAR=r
+        set MODEFLAGS=/O2 /Oi /Ob2 /Ot /Oy /GL /MT
+    )
+)
+
 set SRC=%ROOT%\src\external\scintilla\src
 set CORE=%SRC%\src
 set WIN32=%SRC%\win32
 set INC=%ROOT%\src\external\scintilla\include
 set LBDIR=%ROOT%\src\external\scintilla\lib
-set OBJ=%ROOT%\build\external\scintilla
+set OBJ=%ROOT%\build\external\scintilla-%VAR%
+set OUTLIB=%LBDIR%\scintilla-%VAR%.lib
 
 if not exist "%INC%" mkdir "%INC%"
 if not exist "%LBDIR%" mkdir "%LBDIR%"
@@ -124,7 +138,7 @@ for /f "usebackq delims=" %%A in ("%SRCLIST%") do set /a SRCCOUNT+=1
 set STALECOUNT=0
 for /f "usebackq delims=" %%A in ("%STALELIST%") do set /a STALECOUNT+=1
 
-set CXXFLAGS=/nologo /W3 /TP /MP /EHsc /std:c++17 /utf-8 /O2 /Zi /c /D_CRT_SECURE_NO_WARNINGS /I"%SRC%\include" /I"%CORE%" /I"%WIN32%"
+set CXXFLAGS=/nologo /W3 /TP /MP /EHsc /std:c++17 /utf-8 %MODEFLAGS% /Zi /c /D_CRT_SECURE_NO_WARNINGS /I"%SRC%\include" /I"%CORE%" /I"%WIN32%"
 
 if %STALECOUNT% equ 0 (
     echo [skip] all %SRCCOUNT% scintilla translation units up to date
@@ -150,12 +164,13 @@ if "!OBJS!"=="" (
     exit /b 1
 )
 
-lib /nologo /OUT:"%LBDIR%\scintilla.lib" !OBJS!
+if exist "%LBDIR%\scintilla.lib" del "%LBDIR%\scintilla.lib" >nul
+lib /nologo /OUT:"%OUTLIB%" !OBJS!
 if errorlevel 1 (
-    echo [error] scintilla.lib bundling failed
+    echo [error] !OUTLIB! bundling failed
     exit /b 1
 )
-echo [ok] %LBDIR%\scintilla.lib
+echo [ok] %OUTLIB%
 
 echo [done] static scintilla built for MSVC x64
 exit /b 0

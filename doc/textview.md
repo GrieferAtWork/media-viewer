@@ -148,11 +148,13 @@ nothing to forward to.
 
 ## Build
 
-`build.bat` links `src/external/scintilla/lib/scintilla.lib`, building it with
-`src/external/scintilla/build.bat` when it is missing; the sources include
-`../external/scintilla/include/Scintilla.h` by relative path. That library carries
-`/DEFAULTLIB:MSVCRT`; the debug binary links `/MTd`, so the project passes
-`/NODEFAULTLIB:MSVCRT` to keep a single CRT.
+`build.bat` links `src/external/scintilla/lib/scintilla-d.lib` (or
+`scintilla-r.lib` for the release build), building it with
+`src/external/scintilla/build.bat` (with `--release` for the release build) when
+it is missing; the sources include `../external/scintilla/include/Scintilla.h` by
+relative path. Both variants are compiled with the CRT of the configuration that
+links them (`/MTd` for the debug binary, `/MT` for the release one), so no
+`/NODEFAULTLIB` is needed.
 
 ## Self-test observables
 

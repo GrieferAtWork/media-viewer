@@ -1,9 +1,10 @@
 @echo off
 rem ---------------------------------------------------------------------------
-rem build.bat - build a static libtiff.lib for the MSVC x64 toolchain
+rem build.bat - build static libtiff-d.lib / libtiff-r.lib for the MSVC x64 toolchain
 rem
-rem   Usage:  src\external\libtiff\build.bat
-rem           src\external\libtiff\build.bat --clean
+rem   Usage:  src\external\libtiff\build.bat              -> lib\libtiff-d.lib
+rem           src\external\libtiff\build.bat --release    -> lib\libtiff-r.lib
+rem           src\external\libtiff\build.bat --clean      wipe the object directory
 rem
 rem libtiff is C. The viewer only reads TIFF, so the library holds the reader
 rem (tif_read/tif_dir/tif_tile/tif_strip/tif_getimage) plus the compression
@@ -19,7 +20,7 @@ rem src\external\liblerc\build.bat. Not built at all: the C++ stream API
 rem (tif_stream.cxx) and the Unix file IO (tif_unix.c); Windows uses
 rem tif_win32.c.
 rem
-rem tif_webp.c also calls the libwebp encoder. libwebp.lib is decode-only, so
+rem tif_webp.c also calls the libwebp encoder. libwebp-<d|r>.lib is decode-only, so
 rem tif_webp_stub.c defines the encoder entry points as failing stubs: writing
 rem a WebP-compressed TIFF reports an error instead of linking against the
 rem encoder.
@@ -31,16 +32,17 @@ rem
 rem Layout produced (per the project structure):
 rem   src\external\libtiff\include\   tiff.h, tiffio.h, tiffvers.h,
 rem                                   tiffconf.h, tif_config.h
-rem   src\external\libtiff\lib\       libtiff.lib    (static, x64)
-rem   build\external\libtiff\         object files + libtiff.pdb
+rem   src\external\libtiff\lib\       libtiff-d.lib, libtiff-r.lib (static, x64)
+rem   build\external\libtiff-d\       object files + libtiff.pdb (debug variant)
+rem   build\external\libtiff-r\       object files + libtiff.pdb (release variant)
 rem
 rem libtiff ships tif_config.h.in/tiffconf.h.in as templates that CMake fills
 rem in. The two files written here are the MSVC x64 equivalents: little-endian,
 rem 64-bit size_t, Win32 file IO.
 rem
-rem Linking libtiff.lib needs: kernel32.lib, libjpeg.lib, zlib.lib,
-rem libjbig.lib, liblzma.lib, libzstd.lib and liblerc.lib (all already linked
-rem for the JPEG, PNG, JBIG, LZMA, Zstd and LERC decoders), plus the CRT.
+rem Linking libtiff-d.lib / libtiff-r.lib needs: kernel32.lib, libjpeg.lib, zlib.lib,
+rem libjbig.lib, liblzma.lib, libzstd.lib and liblerc.lib of the same variant (all already
+rem linked for the JPEG, PNG, JBIG, LZMA, Zstd and LERC decoders), plus the CRT.
 rem ---------------------------------------------------------------------------
 
 setlocal enabledelayedexpansion
@@ -49,12 +51,26 @@ rem Project root = three levels up from src\external\libtiff
 set ROOT=%~dp0..\..\..
 for %%i in ("%ROOT%") do set ROOT=%%~fi
 
+rem Variant: the default is the debug one (matches out\media-viewer-d.exe),
+rem --release builds the one the optimized app links against. MODEARG forwards
+rem the choice to the dependency scripts.
+set VAR=d
+set MODEFLAGS=/Od /MTd
+set MODEARG=
+for %%A in (%*) do (
+    if "%%A"=="--release" (
+        set VAR=r
+        set MODEFLAGS=/O2 /Oi /Ob2 /Ot /Oy /GL /MT
+        set MODEARG=--release
+    )
+)
+
 set SRC=%ROOT%\src\external\libtiff\src\libtiff
 set INC=%ROOT%\src\external\libtiff\include
 set JINC=%ROOT%\src\external\libjpeg-turbo\include
 rem Zip/PixarLog compression runs on zlib, whose public headers sit flat in
 rem src\external\zlib\include.
-set ZLIBLIB=%ROOT%\src\external\zlib\lib\zlib.lib
+set ZLIBLIB=%ROOT%\src\external\zlib\lib\zlib-%VAR%.lib
 set ZINC=%ROOT%\src\external\zlib\include
 rem libwebp headers are reached as "webp/decode.h": the decoder entry points
 rem live under src\external\libwebp\src\src\webp in the libwebp source tree.
@@ -72,7 +88,8 @@ rem tif_lerc.c calls the Lerc codec; its public header sits flat in
 rem src\external\liblerc\include (Lerc_c_api.h).
 set LERCINC=%ROOT%\src\external\liblerc\include
 set LBDIR=%ROOT%\src\external\libtiff\lib
-set OBJ=%ROOT%\build\external\libtiff
+set OBJ=%ROOT%\build\external\libtiff-%VAR%
+set OUTLIB=%LBDIR%\libtiff-%VAR%.lib
 set DIR=%ROOT%\src\external\libtiff
 
 if not exist "%INC%" mkdir "%INC%"
@@ -82,7 +99,7 @@ if not exist "%OBJ%" mkdir "%OBJ%"
 rem zlib is built by its own script when it is not there: the Zip and PixarLog
 rem units compile against its headers.
 if not exist "%ZLIBLIB%" (
-    call "%ROOT%\src\external\zlib\build.bat"
+    call "%ROOT%\src\external\zlib\build.bat" %MODEARG%
     if errorlevel 1 (
         echo [error] zlib build failed
         exit /b 1
@@ -132,7 +149,7 @@ for %%F in (tiffio.hxx tiffconf.h.in tiffconf.h.cmake.in tif_config.h.in tif_con
     echo #define HOST_FILLORDER FILLORDER_LSB2MSB
     echo #define HOST_BIGENDIAN 0
     echo.
-    echo /* Compression units compiled into libtiff.lib */
+    echo /* Compression units compiled into the libtiff libs */
     echo #define CCITT_SUPPORT 1
     echo #define JBIG_SUPPORT 1
     echo #define JPEG_SUPPORT 1
@@ -281,7 +298,7 @@ rem LZMA_API_STATIC does the same for lzma.h: liblzma.lib is linked statically.
 rem libzstd.lib is linked statically too, so ZSTD_DLL_IMPORT stays undefined and
 rem zstd.h declares the API as ordinary functions. LERC_STATIC does the same for
 rem Lerc_c_api.h: liblerc.lib is linked statically.
-set CFLAGS=/nologo /W3 /TC /MP /O2 /Zi /c /D_CRT_SECURE_NO_WARNINGS /DWIN32 /D_LIB /DLZMA_API_STATIC /DLERC_STATIC /I"%INC%" /I"%SRC%" /I"%JINC%" /I"%ZINC%" /I"%WINC%" /I"%JBIGINC%" /I"%LZMAINC%" /I"%ZSTDINC%" /I"%LERCINC%"
+set CFLAGS=/nologo /W3 /TC /MP %MODEFLAGS% /Zi /c /D_CRT_SECURE_NO_WARNINGS /DWIN32 /D_LIB /DLZMA_API_STATIC /DLERC_STATIC /I"%INC%" /I"%SRC%" /I"%JINC%" /I"%ZINC%" /I"%WINC%" /I"%JBIGINC%" /I"%LZMAINC%" /I"%ZSTDINC%" /I"%LERCINC%"
 
 if %STALECOUNT% equ 0 (
     echo [skip] all %SRCCOUNT% libtiff translation units up to date
@@ -307,12 +324,13 @@ if "!OBJS!"=="" (
     exit /b 1
 )
 
-lib /nologo /OUT:"%LBDIR%\libtiff.lib" !OBJS!
+if exist "%LBDIR%\libtiff.lib" del "%LBDIR%\libtiff.lib" >nul
+lib /nologo /OUT:"%OUTLIB%" !OBJS!
 if errorlevel 1 (
-    echo [error] libtiff.lib bundling failed
+    echo [error] !OUTLIB! bundling failed
     exit /b 1
 )
-echo [ok] %LBDIR%\libtiff.lib
+echo [ok] %OUTLIB%
 
 echo [done] static libtiff built for MSVC x64
 exit /b 0

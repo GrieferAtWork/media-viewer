@@ -1,9 +1,10 @@
 @echo off
 rem ---------------------------------------------------------------------------
-rem build.bat - build a static libwebp.lib for the MSVC x64 toolchain
+rem build.bat - build static libwebp-d.lib / libwebp-r.lib for the MSVC x64 toolchain
 rem
-rem   Usage:  src\external\libwebp\build.bat
-rem           src\external\libwebp\build.bat --clean
+rem   Usage:  src\external\libwebp\build.bat              -> lib\libwebp-d.lib
+rem           src\external\libwebp\build.bat --release    -> lib\libwebp-r.lib
+rem           src\external\libwebp\build.bat --clean      wipe the object directory
 rem
 rem libwebp is C. The viewer only reads WebP, so the library holds the decoder
 rem (src\src\dec, src\src\dsp, src\src\utils) plus the demuxer for animated
@@ -11,14 +12,15 @@ rem WebP (src\src\demux). Encoding units (enc, mux) are not compiled.
 rem
 rem Layout produced (per the project structure):
 rem   src\external\libwebp\include\   decode.h, demux.h, types.h, ...
-rem   src\external\libwebp\lib\       libwebp.lib    (static, x64)
-rem   build\external\libwebp\         object files + libwebp.pdb
+rem   src\external\libwebp\lib\       libwebp-d.lib, libwebp-r.lib (static, x64)
+rem   build\external\libwebp-d\       object files + libwebp.pdb (debug variant)
+rem   build\external\libwebp-r\       object files + libwebp.pdb (release variant)
 rem
 rem Only the x86-64 dsp units are compiled (C fallback + SSE2/SSE4.1/AVX2);
 rem runtime dispatch through VP8GetCPUInfo() picks the fastest one. NEON/MIPS/MSA
 rem units are for other architectures.
 rem
-rem Linking libwebp.lib needs: kernel32.lib (plus the CRT).
+rem Linking libwebp-d.lib / libwebp-r.lib needs: kernel32.lib (plus the CRT).
 rem ---------------------------------------------------------------------------
 
 setlocal enabledelayedexpansion
@@ -27,6 +29,17 @@ rem Project root = three levels up from src\external\libwebp
 set ROOT=%~dp0..\..\..
 for %%i in ("%ROOT%") do set ROOT=%%~fi
 
+rem Variant: the default is the debug one (matches out\media-viewer-d.exe),
+rem --release builds the one the optimized app links against.
+set VAR=d
+set MODEFLAGS=/Od /MTd
+for %%A in (%*) do (
+    if "%%A"=="--release" (
+        set VAR=r
+        set MODEFLAGS=/O2 /Oi /Ob2 /Ot /Oy /GL /MT
+    )
+)
+
 set SRC=%ROOT%\src\external\libwebp\src
 set DEC=%SRC%\src\dec
 set DEMUX=%SRC%\src\demux
@@ -34,7 +47,8 @@ set DSP=%SRC%\src\dsp
 set UTILS=%SRC%\src\utils
 set INC=%ROOT%\src\external\libwebp\include
 set LBDIR=%ROOT%\src\external\libwebp\lib
-set OBJ=%ROOT%\build\external\libwebp
+set OBJ=%ROOT%\build\external\libwebp-%VAR%
+set OUTLIB=%LBDIR%\libwebp-%VAR%.lib
 
 if not exist "%INC%" mkdir "%INC%"
 if not exist "%LBDIR%" mkdir "%LBDIR%"
@@ -132,7 +146,7 @@ for /f "usebackq delims=" %%A in ("%SRCLIST%") do set /a SRCCOUNT+=1
 set STALECOUNT=0
 for /f "usebackq delims=" %%A in ("%STALELIST%") do set /a STALECOUNT+=1
 
-set CFLAGS=/nologo /W3 /TC /MP /O2 /Zi /c /D_CRT_SECURE_NO_WARNINGS /DWIN32 /DWEBP_USE_THREAD /I"%SRC%"
+set CFLAGS=/nologo /W3 /TC /MP %MODEFLAGS% /Zi /c /D_CRT_SECURE_NO_WARNINGS /DWIN32 /DWEBP_USE_THREAD /I"%SRC%"
 
 if %STALECOUNT% equ 0 (
     echo [skip] all %SRCCOUNT% libwebp translation units up to date
@@ -158,12 +172,13 @@ if "!OBJS!"=="" (
     exit /b 1
 )
 
-lib /nologo /OUT:"%LBDIR%\libwebp.lib" !OBJS!
+if exist "%LBDIR%\libwebp.lib" del "%LBDIR%\libwebp.lib" >nul
+lib /nologo /OUT:"%OUTLIB%" !OBJS!
 if errorlevel 1 (
-    echo [error] libwebp.lib bundling failed
+    echo [error] !OUTLIB! bundling failed
     exit /b 1
 )
-echo [ok] %LBDIR%\libwebp.lib
+echo [ok] %OUTLIB%
 
 echo [done] static libwebp built for MSVC x64
 exit /b 0

@@ -84,7 +84,7 @@ format from the bytes, not the name.
 ## `dec_png.c` — PNG and APNG (libpng)
 
 libpng (`src\external\libpng`, built by `src\external\libpng\build.bat`, which
-builds zlib in `src\external\zlib` when `src\external\zlib\lib\zlib.lib` is
+builds zlib in `src\external\zlib` when `src\external\zlib\lib\zlib-<d|r>.lib` is
 missing) is linked into the exe and is the only route to PNG variants. `open` adopts
 the `ByteSource`, reads the header (`png_read_info`), and reports geometry plus
 `frames`/`loops` from `acTL` and `can_seek`. The read structure restarts from the
@@ -158,8 +158,9 @@ caller. A short read is reported as libpng's `Read Error`.
 ## `dec_webp.c` — WebP (libwebp)
 
 libwebp is linked into the exe and is the only route to `webp`. `build.bat` links
-`src\external\libwebp\lib\libwebp.lib`, building it with
-`src\external\libwebp\build.bat` when it is missing; that static library holds the
+`src\external\libwebp\lib\libwebp-d.lib` or `libwebp-r.lib`, building it with
+`src\external\libwebp\build.bat` (plus `--release` for the release build) when it
+is missing; that static library holds the
 decoder, the demuxer and the x86-64 dsp units. `open` adopts the
 `ByteSource` and reads the file whole into one buffer in `WEBP_READ_BLOCK` (4096)
 byte chunks; `WebPGetFeatures` and `WebPAnimDecoderNew` (`MODE_BGRA`,
@@ -385,7 +386,7 @@ and their count. NUL bytes are part of the text, so the count bounds it.
 Any file LibRaw identifies (`FMT_RAW`) goes through `libraw_init` →
 `libraw_open_buffer` → `libraw_unpack` → `libraw_dcraw_process` →
 `libraw_dcraw_make_mem_image`, the C API of the statically linked
-`src\external\libraw\lib\libraw.lib` (`LIBRAW_NODLL` is defined before
+`src\external\libraw\lib\libraw-d.lib` / `libraw-r.lib` (`LIBRAW_NODLL` is defined before
 `libraw.h` so the symbols are not `dllimport`-decorated).
 
 | step | what happens |
@@ -465,7 +466,7 @@ cancelled read returns 0 bytes, so libtiff fails and the call reports
   are libtiff's job; whatever it can read becomes 8-bit BGRA. The compiled codecs
   are CCITT G3/G4, JPEG, old JPEG, LZW, PackBits, ThunderScan, NeXT RLE, LogLuv,
   Zip, PixarLog, WebP, JBIG, LZMA, Zstd and LERC (libtiff's WebP unit decodes
-  through libwebp; its encoder entry points are stubs, since libwebp.lib is
+  through libwebp; its encoder entry points are stubs, since the libwebp library is
   decode-only, the JBIG unit decodes through libjbig, the LZMA unit through liblzma,
   the Zstd unit through libzstd (built with `ZSTD_LEGACY_SUPPORT`=1, so pre-1.0 Zstd
   frames decode too) and the LERC unit through liblerc, built by

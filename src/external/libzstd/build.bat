@@ -1,9 +1,10 @@
 @echo off
 rem ---------------------------------------------------------------------------
-rem build.bat - build a static libzstd.lib (Zstandard) for the MSVC x64 toolchain
+rem build.bat - build static libzstd-d.lib / libzstd-r.lib (Zstandard) for the MSVC x64 toolchain
 rem
-rem   Usage:  src\external\libzstd\build.bat
-rem           src\external\libzstd\build.bat --clean
+rem   Usage:  src\external\libzstd\build.bat              -> lib\libzstd-d.lib
+rem           src\external\libzstd\build.bat --release    -> lib\libzstd-r.lib
+rem           src\external\libzstd\build.bat --clean      wipe the object directory
 rem
 rem libzstd is C. The viewer needs it only through libtiff's Zstd unit
 rem (tif_zstd.c), which encodes and decodes a TIFF page as one Zstd frame
@@ -25,13 +26,14 @@ rem MSVC uses the C path (ZSTD_ASM_SUPPORTED is 0 there).
 rem
 rem Layout produced (per the project structure):
 rem   src\external\libzstd\include\   zstd.h, zstd_errors.h
-rem   src\external\libzstd\lib\       libzstd.lib  (static, x64)
-rem   build\external\libzstd\         object files + libzstd.pdb
+rem   src\external\libzstd\lib\       libzstd-d.lib, libzstd-r.lib (static, x64)
+rem   build\external\libzstd-d\       object files + libzstd.pdb (debug variant)
+rem   build\external\libzstd-r\       object files + libzstd.pdb (release variant)
 rem
 rem Internal headers (zstd_internal.h, fse.h, huf.h, ...) stay in the source
 rem tree and are reached through the /I on that directory.
 rem
-rem Linking libzstd.lib needs: the CRT only. ZSTD_DLL_IMPORT is not defined,
+rem Linking libzstd-d.lib / libzstd-r.lib needs: the CRT only. ZSTD_DLL_IMPORT is not defined,
 rem so zstd.h declares the API as plain functions - no dllimport.
 rem ---------------------------------------------------------------------------
 
@@ -41,10 +43,22 @@ rem Project root = three levels up from src\external\libzstd
 set ROOT=%~dp0..\..\..
 for %%i in ("%ROOT%") do set ROOT=%%~fi
 
+rem Variant: the default is the debug one (matches out\media-viewer-d.exe),
+rem --release builds the one the optimized app links against.
+set VAR=d
+set MODEFLAGS=/Od /MTd
+for %%A in (%*) do (
+    if "%%A"=="--release" (
+        set VAR=r
+        set MODEFLAGS=/O2 /Oi /Ob2 /Ot /Oy /GL /MT
+    )
+)
+
 set SRC=%ROOT%\src\external\libzstd\src\lib
 set INC=%ROOT%\src\external\libzstd\include
 set LBDIR=%ROOT%\src\external\libzstd\lib
-set OBJ=%ROOT%\build\external\libzstd
+set OBJ=%ROOT%\build\external\libzstd-%VAR%
+set OUTLIB=%LBDIR%\libzstd-%VAR%.lib
 
 if not exist "%INC%" mkdir "%INC%"
 if not exist "%LBDIR%" mkdir "%LBDIR%"
@@ -128,7 +142,7 @@ rem XXH_NAMESPACE prefixes the hash functions with ZSTD_, as upstream does, so
 rem they cannot collide with another xxhash in the executable. ZSTD_LEGACY_SUPPORT=1
 rem means "support legacy frames from v0.1 upwards", so libtiff's Zstd unit can
 rem decode pre-1.0 frames.
-set CFLAGS=/nologo /W3 /TC /MP /O2 /Zi /c /D_CRT_SECURE_NO_WARNINGS /DWIN32 /DXXH_NAMESPACE=ZSTD_ /DZSTD_LEGACY_SUPPORT=1 /I"%SRC%"
+set CFLAGS=/nologo /W3 /TC /MP %MODEFLAGS% /Zi /c /D_CRT_SECURE_NO_WARNINGS /DWIN32 /DXXH_NAMESPACE=ZSTD_ /DZSTD_LEGACY_SUPPORT=1 /I"%SRC%"
 
 if %STALECOUNT% equ 0 (
     echo [skip] all %SRCCOUNT% libzstd translation units up to date
@@ -154,12 +168,13 @@ if "!OBJS!"=="" (
     exit /b 1
 )
 
-lib /nologo /OUT:"%LBDIR%\libzstd.lib" !OBJS!
+if exist "%LBDIR%\libzstd.lib" del "%LBDIR%\libzstd.lib" >nul
+lib /nologo /OUT:"%OUTLIB%" !OBJS!
 if errorlevel 1 (
-    echo [error] libzstd.lib bundling failed
+    echo [error] !OUTLIB! bundling failed
     exit /b 1
 )
-echo [ok] %LBDIR%\libzstd.lib
+echo [ok] %OUTLIB%
 
 echo [done] static libzstd built for MSVC x64
 exit /b 0

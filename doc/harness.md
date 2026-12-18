@@ -18,7 +18,12 @@ media-viewer.exe --preload-ffmpeg-dlls      loads the FFmpeg dlls and exits
 
 `build.bat` compiles through msbuild on `.vs\media-viewer.sln`
 (`.vs\media-viewer.vcxproj`): the `Debug` and `Release` configurations,
-objects in `build\app_d`, `build\app_r`.
+objects in `build\app_d`, `build\app_r`. Every static library under
+`src\external\*\lib` exists twice, `foo-d.lib` (debug CRT, unoptimized) and
+`foo-r.lib` (release CRT, `/O2` + `/GL`); the matching object directories are
+`build\external\foo-d` and `build\external\foo-r`. `build.bat` calls each
+`src\external\*\build.bat` with `--release` when it is building the release or
+dist binary, so the linked library always matches the CRT of the executable.
 
 All builds emit `.pdb` files. Exit codes: `doc/exit-codes.md`.
 

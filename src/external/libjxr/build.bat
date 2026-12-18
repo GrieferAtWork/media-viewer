@@ -1,10 +1,11 @@
 @echo off
 rem ---------------------------------------------------------------------------
-rem build.bat - build a static libjxr.lib (JPEG XR "Porting Kit") for the MSVC
-rem x64 toolchain
+rem build.bat - build static libjxr-d.lib / libjxr-r.lib (JPEG XR "Porting Kit") for the
+rem MSVC x64 toolchain
 rem
-rem   Usage:  src\external\libjxr\build.bat
-rem           src\external\libjxr\build.bat --clean
+rem   Usage:  src\external\libjxr\build.bat               -> lib\libjxr-d.lib
+rem           src\external\libjxr\build.bat --release     -> lib\libjxr-r.lib
+rem           src\external\libjxr\build.bat --clean       wipe the object directory
 rem
 rem jxrlib is C. The viewer only reads JPEG XR, so the library holds the
 rem decoder (src\image\decode) and the shared bit/transform/prediction code
@@ -15,8 +16,9 @@ rem PKImageEncode_Create_WMP(), so the symbol has to exist.
 rem
 rem Layout produced (per the project structure):
 rem   src\external\libjxr\include\   JXRGlue.h, JXRMeta.h, windowsmediaphoto.h, ...
-rem   src\external\libjxr\lib\       libjxr.lib   (static, x64)
-rem   build\external\libjxr\         object files + libjxr.pdb
+rem   src\external\libjxr\lib\       libjxr-d.lib, libjxr-r.lib (static, x64)
+rem   build\external\libjxr-d\       object files + libjxr.pdb (debug variant)
+rem   build\external\libjxr-r\       object files + libjxr.pdb (release variant)
 rem
 rem The upstream Makefile builds with -D__ANSI__ -DDISABLE_PERF_MEASUREMENT.
 rem __ANSI__ selects the plain-stdio stream layer and the generic (non-SSE2)
@@ -24,7 +26,7 @@ rem platform layer; DISABLE_PERF_MEASUREMENT drops perfTimerANSI.c's body.
 rem WIN32 is set so strcodec.h takes the x86 path; _WIN64 is set by the
 rem compiler, which keeps the SSE2-only optimizations out of the build.
 rem
-rem Linking libjxr.lib needs: kernel32.lib (plus the CRT).
+rem Linking libjxr-d.lib / libjxr-r.lib needs: kernel32.lib (plus the CRT).
 rem ---------------------------------------------------------------------------
 
 setlocal enabledelayedexpansion
@@ -32,6 +34,17 @@ setlocal enabledelayedexpansion
 rem Project root = three levels up from src\external\libjxr
 set ROOT=%~dp0..\..\..
 for %%i in ("%ROOT%") do set ROOT=%%~fi
+
+rem Variant: the default is the debug one (matches out\media-viewer-d.exe),
+rem --release builds the one the optimized app links against.
+set VAR=d
+set MODEFLAGS=/Od /MTd
+for %%A in (%*) do (
+    if "%%A"=="--release" (
+        set VAR=r
+        set MODEFLAGS=/O2 /Oi /Ob2 /Ot /Oy /GL /MT
+    )
+)
 
 set SRC=%ROOT%\src\external\libjxr\src
 set SYS=%SRC%\image\sys
@@ -41,7 +54,8 @@ set GLUE=%SRC%\jxrgluelib
 set COMMON=%SRC%\common\include
 set INC=%ROOT%\src\external\libjxr\include
 set LBDIR=%ROOT%\src\external\libjxr\lib
-set OBJ=%ROOT%\build\external\libjxr
+set OBJ=%ROOT%\build\external\libjxr-%VAR%
+set OUTLIB=%LBDIR%\libjxr-%VAR%.lib
 
 if not exist "%INC%" mkdir "%INC%"
 if not exist "%LBDIR%" mkdir "%LBDIR%"
@@ -137,7 +151,7 @@ for /f "usebackq delims=" %%A in ("%SRCLIST%") do set /a SRCCOUNT+=1
 set STALECOUNT=0
 for /f "usebackq delims=" %%A in ("%STALELIST%") do set /a STALECOUNT+=1
 
-set CFLAGS=/nologo /W3 /TC /MP /O2 /Zi /c /D_CRT_SECURE_NO_WARNINGS /DWIN32 /DDISABLE_PERF_MEASUREMENT /I"%SRC%" /I"%SYS%" /I"%DEC%" /I"%GLUE%" /I"%COMMON%"
+set CFLAGS=/nologo /W3 /TC /MP %MODEFLAGS% /Zi /c /D_CRT_SECURE_NO_WARNINGS /DWIN32 /DDISABLE_PERF_MEASUREMENT /I"%SRC%" /I"%SYS%" /I"%DEC%" /I"%GLUE%" /I"%COMMON%"
 
 if %STALECOUNT% equ 0 (
     echo [skip] all %SRCCOUNT% libjxr translation units up to date
@@ -163,12 +177,13 @@ if "!OBJS!"=="" (
     exit /b 1
 )
 
-lib /nologo /OUT:"%LBDIR%\libjxr.lib" !OBJS!
+if exist "%LBDIR%\libjxr.lib" del "%LBDIR%\libjxr.lib" >nul
+lib /nologo /OUT:"%OUTLIB%" !OBJS!
 if errorlevel 1 (
-    echo [error] libjxr.lib bundling failed
+    echo [error] !OUTLIB! bundling failed
     exit /b 1
 )
-echo [ok] %LBDIR%\libjxr.lib
+echo [ok] %OUTLIB%
 
 echo [done] static libjxr built for MSVC x64
 exit /b 0

@@ -1,21 +1,23 @@
 @echo off
 rem ---------------------------------------------------------------------------
-rem build.bat - build a static libavif.lib for the MSVC x64 toolchain
+rem build.bat - build static libavif-d.lib / libavif-r.lib for the MSVC x64 toolchain
 rem
-rem   Usage:  src\external\libavif\build.bat
-rem           src\external\libavif\build.bat --clean
+rem   Usage:  src\external\libavif\build.bat              -> lib\libavif-d.lib
+rem           src\external\libavif\build.bat --release    -> lib\libavif-r.lib
+rem           src\external\libavif\build.bat --clean      wipe the object directory
 rem
 rem libavif is C. The viewer only reads AVIF, so the library holds the container
 rem parser (read, stream, colr, exif, gainmap, properties, rawdata, obu) and the
 rem YUV/RGB reformatting (reformat, scale, alpha), plus the dav1d codec shim
 rem (src\src\codec_dav1d.c). dav1d itself is a separate static library: this
-rem script runs src\external\libdav1d\build.bat when libdav1d.lib is missing,
+rem script runs src\external\libdav1d\build.bat when libdav1d-<d|r>.lib is missing,
 rem since codec_dav1d.c compiles against the dav1d headers.
 rem
 rem Layout produced (per the project structure):
 rem   src\external\libavif\include\        avif.h
-rem   src\external\libavif\lib\            libavif.lib   (static, x64)
-rem   build\external\libavif\              object files + libavif.pdb
+rem   src\external\libavif\lib\            libavif-d.lib, libavif-r.lib (static, x64)
+rem   build\external\libavif-d\            object files + libavif.pdb (debug variant)
+rem   build\external\libavif-r\            object files + libavif.pdb (release variant)
 rem
 rem Units left out:
 rem   codec_aom.c, codec_avm.c, codec_libgav1.c, codec_rav1e.c, codec_svt.c - no
@@ -29,7 +31,7 @@ rem ScalePlane_12() unconditionally, so the vendored portable libyuv units
 rem (third_party\libyuv\source) are compiled into the same library; no libyuv
 rem binary is required.
 rem
-rem Linking libavif.lib needs: libdav1d.lib, kernel32.lib (plus the CRT).
+rem Linking libavif-d.lib / libavif-r.lib needs: libdav1d.lib, kernel32.lib (plus the CRT).
 rem ---------------------------------------------------------------------------
 
 setlocal enabledelayedexpansion
@@ -38,13 +40,28 @@ rem Project root = three levels up from src\external\libavif
 set ROOT=%~dp0..\..\..
 for %%i in ("%ROOT%") do set ROOT=%%~fi
 
+rem Variant: the default is the debug one (matches out\media-viewer-d.exe),
+rem --release builds the one the optimized app links against. MODEARG forwards
+rem the choice to the dependency scripts.
+set VAR=d
+set MODEFLAGS=/Od /MTd
+set MODEARG=
+for %%A in (%*) do (
+    if "%%A"=="--release" (
+        set VAR=r
+        set MODEFLAGS=/O2 /Oi /Ob2 /Ot /Oy /GL /MT
+        set MODEARG=--release
+    )
+)
+
 set SRC=%ROOT%\src\external\libavif\src
 set LIBSRC=%SRC%\src
 set YUV=%SRC%\third_party\libyuv
 set DAV1D=%ROOT%\src\external\libdav1d\src
 set INC=%ROOT%\src\external\libavif\include
 set LBDIR=%ROOT%\src\external\libavif\lib
-set OBJ=%ROOT%\build\external\libavif
+set OBJ=%ROOT%\build\external\libavif-%VAR%
+set OUTLIB=%LBDIR%\libavif-%VAR%.lib
 rem libavif\src\scale.c and libyuv\source\scale.c are both named scale.c, so the
 rem vendored libyuv units keep their own object directory.
 set YUVOBJ=%OBJ%\yuv
@@ -75,9 +92,9 @@ rem dav1d: codec_dav1d.c compiles against the dav1d headers and libavif.lib is
 rem linked against libdav1d.lib, so the dav1d library is built first when it is
 rem not there yet.
 rem ---------------------------------------------------------------------------
-set DAV1DLIB=%ROOT%\src\external\libdav1d\lib\libdav1d.lib
+set DAV1DLIB=%ROOT%\src\external\libdav1d\lib\libdav1d-%VAR%.lib
 if not exist "%DAV1DLIB%" (
-    call "%ROOT%\src\external\libdav1d\build.bat"
+    call "%ROOT%\src\external\libdav1d\build.bat" %MODEARG%
     if errorlevel 1 (
         echo [error] libdav1d build failed
         exit /b 1
@@ -149,7 +166,7 @@ for /f "usebackq delims=" %%A in ("%YUVSTALELIST%") do set /a YUVSTALECOUNT+=1
 
 rem dav1d.h pulls in common.h/picture.h/data.h/version.h by bare name, so both
 rem the dav1d include root and its dav1d\ subdirectory are on the search path.
-set CFLAGS=/nologo /W3 /TC /MP /O2 /Zi /c /DNDEBUG /D_CRT_SECURE_NO_WARNINGS /DWIN32 /DAVIF_CODEC_DAV1D=1 /I"%SRC%\include" /I"%YUV%\include" /I"%DAV1D%\include" /I"%DAV1D%\include\dav1d"
+set CFLAGS=/nologo /W3 /TC /MP %MODEFLAGS% /Zi /c /DNDEBUG /D_CRT_SECURE_NO_WARNINGS /DWIN32 /DAVIF_CODEC_DAV1D=1 /I"%SRC%\include" /I"%YUV%\include" /I"%DAV1D%\include" /I"%DAV1D%\include\dav1d"
 
 if %STALECOUNT% equ 0 (
     echo [skip] all %SRCCOUNT% libavif translation units up to date
@@ -189,12 +206,13 @@ if "!OBJS!"=="" (
     exit /b 1
 )
 
-lib /nologo /OUT:"%LBDIR%\libavif.lib" !OBJS!
+if exist "%LBDIR%\libavif.lib" del "%LBDIR%\libavif.lib" >nul
+lib /nologo /OUT:"%OUTLIB%" !OBJS!
 if errorlevel 1 (
-    echo [error] libavif.lib bundling failed
+    echo [error] !OUTLIB! bundling failed
     exit /b 1
 )
-echo [ok] %LBDIR%\libavif.lib
+echo [ok] %OUTLIB%
 
 echo [done] static libavif built for MSVC x64
 exit /b 0

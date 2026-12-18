@@ -2,8 +2,9 @@
 rem ---------------------------------------------------------------------------
 rem build.bat - build a static zlib.lib for the MSVC x64 toolchain
 rem
-rem   Usage:  src\external\zlib\build.bat
-rem           src\external\zlib\build.bat --clean
+rem   Usage:  src\external\zlib\build.bat               -> lib\zlib-d.lib
+rem           src\external\zlib\build.bat --release     -> lib\zlib-r.lib
+rem           src\external\zlib\build.bat --clean       wipe the object directory
 rem
 rem zlib is C. The library is the codec itself: the fifteen units at the root of
 rem the source tree. The upstream build files, the contrib utilities (minizip,
@@ -11,10 +12,11 @@ rem puff, blast, ...) and the test harness (test\, examples\) are not compiled.
 rem
 rem Layout produced (per the project structure):
 rem   src\external\zlib\include\   zlib.h, zconf.h
-rem   src\external\zlib\lib\       zlib.lib     (static, x64)
-rem   build\external\zlib\         object files + zlib.pdb
+rem   src\external\zlib\lib\       zlib-d.lib, zlib-r.lib (static, x64)
+rem   build\external\zlib-d\       object files + zlib.pdb (debug variant)
+rem   build\external\zlib-r\       object files + zlib.pdb (release variant)
 rem
-rem Linking zlib.lib needs: the CRT only.
+rem Linking zlib-d.lib / zlib-r.lib needs: the CRT only.
 rem ---------------------------------------------------------------------------
 
 setlocal enabledelayedexpansion
@@ -23,10 +25,22 @@ rem Project root = three levels up from src\external\zlib
 set ROOT=%~dp0..\..\..
 for %%i in ("%ROOT%") do set ROOT=%%~fi
 
+rem Variant: the default is the debug one (matches out\media-viewer-d.exe),
+rem --release builds the one the optimized app links against.
+set VAR=d
+set MODEFLAGS=/Od /MTd
+for %%A in (%*) do (
+    if "%%A"=="--release" (
+        set VAR=r
+        set MODEFLAGS=/O2 /Oi /Ob2 /Ot /Oy /GL /MT
+    )
+)
+
 set SRC=%ROOT%\src\external\zlib\src
 set INC=%ROOT%\src\external\zlib\include
 set LBDIR=%ROOT%\src\external\zlib\lib
-set OBJ=%ROOT%\build\external\zlib
+set OBJ=%ROOT%\build\external\zlib-%VAR%
+set OUTLIB=%LBDIR%\zlib-%VAR%.lib
 
 if not exist "%INC%" mkdir "%INC%"
 if not exist "%LBDIR%" mkdir "%LBDIR%"
@@ -92,7 +106,7 @@ for /f "usebackq delims=" %%A in ("%SRCLIST%") do set /a SRCCOUNT+=1
 set STALECOUNT=0
 for /f "usebackq delims=" %%A in ("%STALELIST%") do set /a STALECOUNT+=1
 
-set CFLAGS=/nologo /W3 /TC /MP /O2 /Zi /c /D_CRT_SECURE_NO_WARNINGS /DWIN32 /I"%SRC%"
+set CFLAGS=/nologo /W3 /TC /MP %MODEFLAGS% /Zi /c /D_CRT_SECURE_NO_WARNINGS /DWIN32 /I"%SRC%"
 
 if %STALECOUNT% equ 0 (
     echo [skip] all %SRCCOUNT% zlib translation units up to date
@@ -118,12 +132,14 @@ if "!OBJS!"=="" (
     exit /b 1
 )
 
-lib /nologo /OUT:"%LBDIR%\zlib.lib" !OBJS!
+if exist "%LBDIR%\zlib.lib" del "%LBDIR%\zlib.lib" >nul
+
+lib /nologo /OUT:"%OUTLIB%" !OBJS!
 if errorlevel 1 (
-    echo [error] zlib.lib bundling failed
+    echo [error] !OUTLIB! bundling failed
     exit /b 1
 )
-echo [ok] %LBDIR%\zlib.lib
+echo [ok] %OUTLIB%
 
 echo [done] static zlib built for MSVC x64
 exit /b 0

@@ -1,10 +1,11 @@
 @echo off
 rem ---------------------------------------------------------------------------
-rem build.bat - build a static libdav1d.lib (dav1d AV1 decoder) for the MSVC
-rem x64 toolchain
+rem build.bat - build static libdav1d-d.lib / libdav1d-r.lib (dav1d AV1 decoder) for the
+rem MSVC x64 toolchain
 rem
-rem   Usage:  src\external\libdav1d\build.bat
-rem           src\external\libdav1d\build.bat --clean
+rem   Usage:  src\external\libdav1d\build.bat             -> lib\libdav1d-d.lib
+rem           src\external\libdav1d\build.bat --release   -> lib\libdav1d-r.lib
+rem           src\external\libdav1d\build.bat --clean     wipe the object directory
 rem
 rem dav1d is C. Upstream builds the x86 dsp units with NASM; NASM is not
 rem installed, so config.h sets HAVE_ASM to 0 and every dsp unit uses the
@@ -12,8 +13,9 @@ rem portable C implementation. The library is complete either way.
 rem
 rem Layout produced (per the project structure):
 rem   src\external\libdav1d\include\   dav1d.h, data.h, picture.h, ...
-rem   src\external\libdav1d\lib\       libdav1d.lib  (static, x64)
-rem   build\external\libdav1d\         object files + libdav1d*.pdb
+rem   src\external\libdav1d\lib\       libdav1d-d.lib, libdav1d-r.lib (static, x64)
+rem   build\external\libdav1d-d\       object files + libdav1d*.pdb (debug variant)
+rem   build\external\libdav1d-r\       object files + libdav1d*.pdb (release variant)
 rem
 rem The templated dsp units (src\src\*_tmpl.c) are compiled once per bitdepth
 rem (8 and 16 bpc). Their symbols carry the bitdepth suffix (dav1d_mc_dsp_init_8bpc
@@ -23,7 +25,7 @@ rem config.h and vcs_version.h are generated in the object directory, which is
 rem on the include path. MSVC has no <stdatomic.h>, so the dav1d shim in
 rem include\compat\msvc is on the include path too.
 rem
-rem Linking libdav1d.lib needs: kernel32.lib (plus the CRT).
+rem Linking libdav1d-d.lib / libdav1d-r.lib needs: kernel32.lib (plus the CRT).
 rem ---------------------------------------------------------------------------
 
 setlocal enabledelayedexpansion
@@ -32,11 +34,23 @@ rem Project root = three levels up from src\external\libdav1d
 set ROOT=%~dp0..\..\..
 for %%i in ("%ROOT%") do set ROOT=%%~fi
 
+rem Variant: the default is the debug one (matches out\media-viewer-d.exe),
+rem --release builds the one the optimized app links against.
+set VAR=d
+set MODEFLAGS=/Od /MTd
+for %%A in (%*) do (
+    if "%%A"=="--release" (
+        set VAR=r
+        set MODEFLAGS=/O2 /Oi /Ob2 /Ot /Oy /GL /MT
+    )
+)
+
 set SRC=%ROOT%\src\external\libdav1d\src
 set LIBSRC=%SRC%\src
 set INC=%ROOT%\src\external\libdav1d\include
 set LBDIR=%ROOT%\src\external\libdav1d\lib
-set OBJ=%ROOT%\build\external\libdav1d
+set OBJ=%ROOT%\build\external\libdav1d-%VAR%
+set OUTLIB=%LBDIR%\libdav1d-%VAR%.lib
 set B8DIR=%OBJ%\b8
 set B16DIR=%OBJ%\b16
 
@@ -219,7 +233,7 @@ set TMPLSTALECOUNT=0
 for /f "usebackq delims=" %%A in ("%TMPLSTALE%") do set /a TMPLSTALECOUNT+=1
 
 rem NDEBUG matches the upstream release build: dav1d asserts are disabled.
-set CFLAGS=/nologo /W3 /TC /MP /O2 /Zi /c /DNDEBUG /D_CRT_SECURE_NO_WARNINGS /I"%SRC%" /I"%LIBSRC%" /I"%SRC%\include" /I"%SRC%\include\dav1d" /I"%SRC%\include\compat\msvc" /I"%OBJ%"
+set CFLAGS=/nologo /W3 /TC /MP %MODEFLAGS% /Zi /c /DNDEBUG /D_CRT_SECURE_NO_WARNINGS /I"%SRC%" /I"%LIBSRC%" /I"%SRC%\include" /I"%SRC%\include\dav1d" /I"%SRC%\include\compat\msvc" /I"%OBJ%"
 
 cd /d "%OBJ%"
 
@@ -265,12 +279,13 @@ if "!OBJS!"=="" (
     exit /b 1
 )
 
-lib /nologo /OUT:"%LBDIR%\libdav1d.lib" !OBJS!
+if exist "%LBDIR%\libdav1d.lib" del "%LBDIR%\libdav1d.lib" >nul
+lib /nologo /OUT:"%OUTLIB%" !OBJS!
 if errorlevel 1 (
-    echo [error] libdav1d.lib bundling failed
+    echo [error] !OUTLIB! bundling failed
     exit /b 1
 )
-echo [ok] %LBDIR%\libdav1d.lib
+echo [ok] %OUTLIB%
 
 echo [done] static libdav1d built for MSVC x64
 exit /b 0

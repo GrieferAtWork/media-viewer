@@ -1,9 +1,10 @@
 @echo off
 rem ---------------------------------------------------------------------------
-rem build.bat - build a static libraw.lib for the MSVC x64 toolchain
+rem build.bat - build static libraw-d.lib / libraw-r.lib for the MSVC x64 toolchain
 rem
-rem   Usage:  src\external\libraw\build.bat
-rem           src\external\libraw\build.bat --clean
+rem   Usage:  src\external\libraw\build.bat               -> lib\libraw-d.lib
+rem           src\external\libraw\build.bat --release     -> lib\libraw-r.lib
+rem           src\external\libraw\build.bat --clean       wipe the object directory
 rem
 rem LibRaw is C++ (C API in src\src\libraw_c_api.cpp). The whole upstream
 rem library set is compiled: identify/metadata parsers, decoders, demosaic,
@@ -13,8 +14,9 @@ rem LIBRAW_USE_RAW_SPEED / LIBRAW_USE_DNGSDK, which are not defined).
 rem
 rem Layout produced (per the project structure):
 rem   src\external\libraw\include\   libraw.h, libraw_types.h, ...
-rem   src\external\libraw\lib\       libraw.lib     (static, x64)
-rem   build\external\libraw\         object files + libraw.pdb
+rem   src\external\libraw\lib\       libraw-d.lib, libraw-r.lib (static, x64)
+rem   build\external\libraw-d\       object files + libraw.pdb (debug variant)
+rem   build\external\libraw-r\       object files + libraw.pdb (release variant)
 rem
 rem PhaseOne units (preprocessing_ph.cpp, postprocessing_ph.cpp, write_ph.cpp)
 rem are not part of the upstream build and are not compiled.
@@ -27,7 +29,7 @@ rem Project patches: src\src\utils\raw_header_probe.cpp adds the C-callable
 rem is_raw_image_header(head, head_len), which runs identify() over the head
 rem bytes and reports whether LibRaw recognised a raw format it can decode.
 rem
-rem Linking libraw.lib needs: kernel32.lib (plus the C++ CRT).
+rem Linking libraw-d.lib / libraw-r.lib needs: kernel32.lib (plus the C++ CRT).
 rem ---------------------------------------------------------------------------
 
 setlocal enabledelayedexpansion
@@ -35,6 +37,17 @@ setlocal enabledelayedexpansion
 rem Project root = three levels up from src\external\libraw
 set ROOT=%~dp0..\..\..
 for %%i in ("%ROOT%") do set ROOT=%%~fi
+
+rem Variant: the default is the debug one (matches out\media-viewer-d.exe),
+rem --release builds the one the optimized app links against.
+set VAR=d
+set MODEFLAGS=/Od /MTd
+for %%A in (%*) do (
+    if "%%A"=="--release" (
+        set VAR=r
+        set MODEFLAGS=/O2 /Oi /Ob2 /Ot /Oy /GL /MT
+    )
+)
 
 set SRC=%ROOT%\src\external\libraw\src
 set LIBHDR=%SRC%\libraw
@@ -52,7 +65,8 @@ set WRITE=%SRC%\src\write
 set X3F=%SRC%\src\x3f
 set INC=%ROOT%\src\external\libraw\include
 set LBDIR=%ROOT%\src\external\libraw\lib
-set OBJ=%ROOT%\build\external\libraw
+set OBJ=%ROOT%\build\external\libraw-%VAR%
+set OUTLIB=%LBDIR%\libraw-%VAR%.lib
 
 if not exist "%INC%" mkdir "%INC%"
 if not exist "%LBDIR%" mkdir "%LBDIR%"
@@ -188,7 +202,7 @@ rem LIBRAW_NO_WINSOCK2: no winsock2.h; the byte-order helpers are inline
 rem functions in internal/defines.h, so ws2_32.lib is never referenced.
 rem LIBRAW_WIN32_CALLS is set by libraw.h for MSVC; /I%SRC% makes the
 rem library-private "internal/..." include resolve.
-set CFLAGS=/nologo /W3 /TP /MP /O2 /Zi /c /EHsc /D_CRT_SECURE_NO_WARNINGS /DWIN32 /DLIBRAW_NODLL /DLIBRAW_NO_WINSOCK2 /I"%SRC%"
+set CFLAGS=/nologo /W3 /TP /MP %MODEFLAGS% /Zi /c /EHsc /D_CRT_SECURE_NO_WARNINGS /DWIN32 /DLIBRAW_NODLL /DLIBRAW_NO_WINSOCK2 /I"%SRC%"
 
 if %STALECOUNT% equ 0 (
     echo [skip] all %SRCCOUNT% libraw translation units up to date
@@ -214,12 +228,13 @@ if "!OBJS!"=="" (
     exit /b 1
 )
 
-lib /nologo /OUT:"%LBDIR%\libraw.lib" !OBJS!
+if exist "%LBDIR%\libraw.lib" del "%LBDIR%\libraw.lib" >nul
+lib /nologo /OUT:"%OUTLIB%" !OBJS!
 if errorlevel 1 (
-    echo [error] libraw.lib bundling failed
+    echo [error] !OUTLIB! bundling failed
     exit /b 1
 )
-echo [ok] %LBDIR%\libraw.lib
+echo [ok] %OUTLIB%
 
 echo [done] static libraw built for MSVC x64
 exit /b 0

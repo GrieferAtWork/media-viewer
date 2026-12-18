@@ -1,9 +1,10 @@
 @echo off
 rem ---------------------------------------------------------------------------
-rem build.bat - build a static libjbig.lib for the MSVC x64 toolchain
+rem build.bat - build static libjbig-d.lib / libjbig-r.lib for the MSVC x64 toolchain
 rem
-rem   Usage:  src\external\libjbig\build.bat
-rem           src\external\libjbig\build.bat --clean
+rem   Usage:  src\external\libjbig\build.bat              -> lib\libjbig-d.lib
+rem           src\external\libjbig\build.bat --release    -> lib\libjbig-r.lib
+rem           src\external\libjbig\build.bat --clean      wipe the object directory
 rem
 rem JBIG-KIT is C. The library is the codec itself: jbig.c plus the static
 rem tables in jbig_tab.c. The command-line tools (pbmtools\pbmtojbg.c,
@@ -13,14 +14,15 @@ rem which also exposes the arithmetic-coder internals.
 rem
 rem Layout produced (per the project structure):
 rem   src\external\libjbig\include\   jbig.h
-rem   src\external\libjbig\lib\       libjbig.lib    (static, x64)
-rem   build\external\libjbig\         object files + libjbig.pdb
+rem   src\external\libjbig\lib\       libjbig-d.lib, libjbig-r.lib (static, x64)
+rem   build\external\libjbig-d\       object files + libjbig.pdb (debug variant)
+rem   build\external\libjbig-r\       object files + libjbig.pdb (release variant)
 rem
 rem jbig.h switches its prototypes to __declspec(dllimport) when _MT and _DLL
 rem are set (the MSVC default) and _LIB is not defined. _LIB is passed here so
 rem the prototypes stay plain: the library is linked statically.
 rem
-rem Linking libjbig.lib needs: the CRT only.
+rem Linking libjbig-d.lib / libjbig-r.lib needs: the CRT only.
 rem ---------------------------------------------------------------------------
 
 setlocal enabledelayedexpansion
@@ -29,10 +31,22 @@ rem Project root = three levels up from src\external\libjbig
 set ROOT=%~dp0..\..\..
 for %%i in ("%ROOT%") do set ROOT=%%~fi
 
+rem Variant: the default is the debug one (matches out\media-viewer-d.exe),
+rem --release builds the one the optimized app links against.
+set VAR=d
+set MODEFLAGS=/Od /MTd
+for %%A in (%*) do (
+    if "%%A"=="--release" (
+        set VAR=r
+        set MODEFLAGS=/O2 /Oi /Ob2 /Ot /Oy /GL /MT
+    )
+)
+
 set SRC=%ROOT%\src\external\libjbig\src\libjbig
 set INC=%ROOT%\src\external\libjbig\include
 set LBDIR=%ROOT%\src\external\libjbig\lib
-set OBJ=%ROOT%\build\external\libjbig
+set OBJ=%ROOT%\build\external\libjbig-%VAR%
+set OUTLIB=%LBDIR%\libjbig-%VAR%.lib
 
 if not exist "%INC%" mkdir "%INC%"
 if not exist "%LBDIR%" mkdir "%LBDIR%"
@@ -82,7 +96,7 @@ for /f "usebackq delims=" %%A in ("%SRCLIST%") do set /a SRCCOUNT+=1
 set STALECOUNT=0
 for /f "usebackq delims=" %%A in ("%STALELIST%") do set /a STALECOUNT+=1
 
-set CFLAGS=/nologo /W3 /TC /MP /O2 /Zi /c /D_CRT_SECURE_NO_WARNINGS /DWIN32 /D_LIB /I"%SRC%"
+set CFLAGS=/nologo /W3 /TC /MP %MODEFLAGS% /Zi /c /D_CRT_SECURE_NO_WARNINGS /DWIN32 /D_LIB /I"%SRC%"
 
 if %STALECOUNT% equ 0 (
     echo [skip] all %SRCCOUNT% libjbig translation units up to date
@@ -108,12 +122,13 @@ if "!OBJS!"=="" (
     exit /b 1
 )
 
-lib /nologo /OUT:"%LBDIR%\libjbig.lib" !OBJS!
+if exist "%LBDIR%\libjbig.lib" del "%LBDIR%\libjbig.lib" >nul
+lib /nologo /OUT:"%OUTLIB%" !OBJS!
 if errorlevel 1 (
-    echo [error] libjbig.lib bundling failed
+    echo [error] !OUTLIB! bundling failed
     exit /b 1
 )
-echo [ok] %LBDIR%\libjbig.lib
+echo [ok] %OUTLIB%
 
 echo [done] static libjbig built for MSVC x64
 exit /b 0
