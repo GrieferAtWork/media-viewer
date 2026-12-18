@@ -1,0 +1,239 @@
+{{Short description|Raster graphics file format}}
+{{Infobox file format
+| name = Silicon Graphics Image
+| icon =  
+| screenshot = 
+| extension = <code>.sgi</code>, <code>.rgb</code> ''(among others)''
+| mime = image/sgi<ref name="iana">.sgi [[MIME]] type not [https://www.iana.org/assignments/media-types/media-types.xhtml#image registered] at [[Internet Assigned Numbers Authority|IANA]]</ref>
+| type code = '.SGI'
+| uniform type = com.sgi.sgi-image<ref>{{cite web |url=https://www.mbsplugins.eu/CGImageSourceSupportedTypes.shtml |title=CGImageSource.SupportedTypes |work=Claris FileMaker MBS Plug-in |publisher=MonkeyBread Software}}</ref>
+| magic = 01 DA
+| owner = [[Silicon Graphics]]
+| developer = [[Paul Haeberli]]
+| released = 0.95 / {{start date and age|1995}}<ref>{{cite web |author-link=Paul Haeberli 
+|url= ftp://ftp.sgi.com/graphics/SGIIMAGESPEC |title=The SGI Image File Format 0.97
+|author=Paul Haeberli |publisher=[[Silicon Graphics]] |year=1996 |archive-url=https://web.archive.org/web/20170706012630/ftp://ftp.sgi.com/graphics/SGIIMAGESPEC
+|archive-date=2017-07-06
+|url-status=dead
+|access-date=2014-03-07}} [http://media.xiph.org/svt/SGIIMAGESPEC Alt URL]</ref><ref name="sgi" />
+| latest release version = 1.00
+| latest release date    = {{start date and age|1996}}
+| standard = SGI Image File Format<ref>{{Cite FTP |author-link=Paul Haeberli |url= ftp://ftp.sgi.com/graphics/grafica/sgiimage.html |title=The SGI Image File Format 1.00
+| author=Paul Haeberli |year=1996 |server=[[Silicon Graphics]] |url-status=dead |access-date=2014-03-07}}</ref>
+| genre = [[image file]]
+| container for = 
+| contained by = 
+| extended from = 
+| extended to = 
+}}
+
+'''Silicon Graphics Image''' ('''SGI''') or the '''RGB file format''' is the native [[raster graphics|raster]] [[graphics file format]] for [[Silicon Graphics]] workstations.<ref name="sgi">{{cite encyclopedia |title      = SGI Image File Format File Format Summary
+ |encyclopedia       = Encyclopedia of Graphics File Formats, Second Edition
+ |date       = April 1996
+ |author1    = James D. Murray
+ |author2    = William van Ryper
+ |isbn       = 1-56592-161-5
+ |publisher  = [[O'Reilly Media|O'Reilly]]
+ |url        = https://archive.org/details/mac_Graphics_File_Formats_Second_Edition_1996
+ |access-date = 2014-03-07
+ |url-access = registration
+}}</ref> The format was invented by [[Paul Haeberli]].<ref name="sgi" /> It can be [[Run-length encoding|run-length encoded]] (RLE). [[FFmpeg]] and [[ImageMagick]], among others, support this format.
+
+== Background ==
+Common file extensions are:
+
+;<code>.sgi</code> or <code>[[RGB color model|.rgb]]</code>: [[Channel_(digital_image)#RGB images|3 color channels]]
+;<code>[[RGBA color space|.rgba]]</code>: 3 color channels and [[alpha channel|alpha]]
+;<code>.bw</code> or <code>.int</code>: black and white
+;<code>.inta</code>: black and white and alpha
+
+This format was originally developed for [[IRIX]]. The master files of the ''[[Sveriges Television|SVT]] High Definition Multi Format Test Set'' are SGIs.<ref>{{cite web |url= http://media.xiph.org/video/derf/vqeg.its.bldrdoc.gov/HDTV/SVT_MultiFormat/SVT_MultiFormat_v10.pdf |title=The SVT High Definition Multi Format Test Set |date=Feb 2006 |author=Lars Haglund |publisher=[[Sveriges Television|SVT]] |access-date=2014-02-23 }}</ref><ref>{{Cite FTP |url= ftp://vqeg.its.bldrdoc.gov/HDTV/SVT_MultiFormat/2160p50_CgrLevels_Master_SVTdec05_/ |title= SVT_MultiFormat/2160p50_CgrLevels_Master_SVTdec05 |year=2006 |server= Video Quality Experts Group ([[Video quality|VQEG]]) |url-status= dead |access-date=2014-03-01 }}</ref><ref>{{cite book |url= https://books.google.com/books?id=Q9nnjwEACAAJ |isbn=978-3-642-12802-8 |lccn=2010925849 |title=High-Quality Visual Experience: Creation, Processing and Interactivity of High-Resolution and High-Dimensional Video Signals |year=2010 |author1=Marta Mrak |author2=Mislav Grgicb |author3=Murat Kunt |publisher=[[Springer Science+Business Media|Springer]] |pages=147–154 |series=Signals and Communication Technology}}</ref> Frame 200 of the ''ParkJoy'' sequence in this set (15722.sgi, 3840×2160, 47.4&nbsp;MB) was used in [[WebP]] comparisons.
+
+==Technical Details==
+SGI image format uses [[big endian]] order. The image data scans from left to right from bottom to top.
+
+=== Header ===
+{| class="wikitable"
+|-
+! Field number
+! Hex offset
+! Length
+! Field name
+! Description
+|-
+| 1
+| 0x00
+| 2 byte
+| [[File_format#Magic_number|File signature/magic number]]
+| SGI Signature
+|-
+| 2
+| 0x02
+| 1 byte
+| [[data compression|Compression]]
+| <code>0</code> = Uncompressed, <code>1</code> = RLE compressed
+|-
+| 3
+| 0x03
+| 1 byte
+| Bytes per channel
+| <code>1</code> = 8 bit,  <code>2</code> = 16 bit
+|-
+| 4
+| 0x04
+| 2 bytes
+| Dimension
+| Image dimension, <code>3</code> for [[RGBA color model|RGBA]] image
+|-
+| 5
+| 0x06
+| 2 bytes
+| X size
+| Image width
+|-
+| 6
+| 0x08
+| 2 bytes
+| Y size
+| Image height
+|-
+| 7
+| 0x0A
+| 2 bytes
+| Number of channels
+| Number channels in the image file, <code>4</code> for RGBA image
+|-
+| 8
+| 0x0C
+| 4 bytes
+| Minimum pixel value
+| Image's smallest pixel value
+|-
+| 9
+| 0x10
+| 4 bytes
+| Maximum pixel value
+| Image's largest pixel value
+|-
+| 10
+| 0x14
+| 4 bytes
+| Reserved
+| Unused, ignore
+|-
+| 11
+| 0x18
+| 80 bytes
+| Image name
+| NOTE: [[Null-terminated string|C strings]] end with last byte <code>0x00</code>
+|-
+| 12
+| 0x68
+| 4 bytes
+| Color map ID
+| Only for color map image
+|-
+| 13
+| 0x6C
+| 404 bytes
+| Dummy
+| Buffer to scale the [[header (computing)|header]] to 512 bytes. Ignore
+|}
+
+'''File Signature/Magic Number'''
+
+Should equal <code>0x01</code> <code>0xda</code> for SGI file.
+
+'''Compression'''
+
+<code>0</code> if the file is uncompressed; <code>1</code> for RLE compression.
+
+'''Bytes Per Pixel Channel'''
+
+Value is <code>1</code> for 8 bits per channel ; <code>2</code> for 16 bits per channel.
+
+'''Dimension'''
+
+Value is <code>1</code> for 1 channel, 1 [[scanline]] image; <code>2</code> for 1 channel, multiple scanlines image; <code>3</code> for multiple channels, multiple scanlines image (most common).
+
+'''X Size'''
+
+Scanline width in pixels.
+
+'''Y Size'''
+
+Number of scanlines in the image.
+
+'''Number of Channels'''
+
+Number of channels in the image. Value is <code>1</code> for [[greyscale]] images; <code>3</code> for RGB; <code>4</code> for RGBA. SGI supports more than 4 channels.
+
+'''Minimum Pixel Value'''
+
+Smallest pixel value in all channels. Since SGI uses [[signedness|unsigned]] char or short types for channels, the smallest possible value is typically <code>0</code>.
+
+'''Maximum pixel value'''
+
+Largest pixel value in all channels. Since SGI uses unsigned char or short types for channels, the largest possible value is typically <code>0xff</code> for 8-bit/channel and <code>0xffff</code> for 16-bit/channel.
+
+'''Dummy'''
+
+4 bytes unused.
+
+'''Image name'''
+
+Image name, 80-byte (maximum 79 characters ≠ <code>0x00</code>) C string. If the name is shorter than 79 characters, all subsequent bytes are <code>0x00</code> to fill the 80-byte space.
+
+'''Color Map ID'''
+
+SGI supports 4 types of color mapping:
+# <code>0x00</code> normal: image has 1 channel (greyscale), 3 channels (RGB) or 4 channels (RGBA).
+# <code>0x01</code> dithered: image has packed RGB. First 3 bits are for R channel, next 3 bits are G channel, and last 2 bits are for B channel.
+# <code>0x02</code> screen: image uses colormap. Pixel data is index in color map and image only have 1 channel.
+# <code>0x03</code> colormap: file only have data for one color map (can use for different image file). This file no have image data.
+
+'''Dummy'''
+
+404 bytes. Typically unused. Scales the header to 512 bytes long.
+
+===Image Data===
+
+'''No Compression'''
+
+Image data starts at byte 512 in file. Data length can be calculated using the following:
+
+(X size) × (Y size) × (Num. of channels) × (Bytes per channel)
+
+The data is separated for each channel. For example, if an image uses RGBA, the first set of scanlines represents the R channel, the next set of scanlines are for the G channel, then B channel and, lastly, A channel. Therefore, each set of scanlines can be accessed directly via the following formula (where ''C'' = channel index):
+
+(X size) × (Y size) × (''C'' ÷ Num. of channels) × (Bytes per channel)
+
+'''RLE Compression'''
+
+Offset tables start at byte 512. Their length can be calculated with the following:
+
+(Y size) × (Num. of channels) × 4 bytes long
+
+Each unsigned int in a table represents an offset (from file start) to the start of the compressed data of each scanline in each channel. The data is separated for each channel's scanline. If an image has RGBA channels, the order stays R, G, B, and A.
+
+Next is the data length table which can also be calculated with the formula:
+
+(Y size) × (Num. of channels) × 4 bytes long
+
+This table holds the size of the compressed data (unsigned int) of each scanline. This size should equal the difference of numbers in the offset table.
+
+The last data block holds RLE-compressed image data. If the number of bytes per channel is <code>1</code>, the compressed data is of unsigned char type. Otherwise, if the number of bytes per channel is <code>2</code>, the compressed data is of unsigned short type. The last byte of compressed scanline data has a value of <code>0</code>.
+
+In either case of unsigned char or unsigned short, the lowest 7 bits will tell the count. If bit 8 is zero, the count is the number times copy value after count. If bit 8 is one, the count is number times copy series of values after count byte. For 2 bytes/channel image, count and value are unsigned short, and top byte of count always equals zero.
+
+==See also==
+*[[SGI IRIS]]
+
+==References==
+<references />
+
+{{Graphics file formats}}
+{{Silicon Graphics}}
+
+[[Category:Graphics file formats]]
+[[Category:Computer-related introductions in 1995]]
