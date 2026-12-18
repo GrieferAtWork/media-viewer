@@ -179,8 +179,6 @@ static int run_selftest(CliOptions* opt)
         return 0;
     }
 
-    test_private_clean();
-    fixtures_prepare();
     rc = test_run_all(opt->phases, opt->phase_count,
                       opt->only_ids, opt->only_count, opt->times, opt->threads);
     cli_fini(opt);

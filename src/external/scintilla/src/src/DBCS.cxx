@@ -113,19 +113,26 @@ struct CodePageFoldMap {
 };
 
 using CodePageToFoldMap = std::vector<CodePageFoldMap>;
-CodePageToFoldMap cpToFoldMap;
+
+// Created on first use: a namespace-scope vector is initialized before main()
+CodePageToFoldMap &FoldMapStore() {
+	static CodePageToFoldMap store;
+	return store;
+}
 
 }
 
 FoldMap *DBCSCreateFoldMap(int codePage) {
-	cpToFoldMap.emplace_back(codePage);
-	return &(cpToFoldMap.back().foldMap);
+	CodePageToFoldMap &store = FoldMapStore();
+	store.emplace_back(codePage);
+	return &(store.back().foldMap);
 }
 
 const FoldMap *DBCSGetFoldMap(int codePage) {
-	const CodePageToFoldMap::iterator it = std::find_if(cpToFoldMap.begin(), cpToFoldMap.end(),
+	const CodePageToFoldMap &store = FoldMapStore();
+	const CodePageToFoldMap::const_iterator it = std::find_if(store.begin(), store.end(),
 		[codePage](const CodePageFoldMap &cpfm) -> bool {return cpfm.codePage == codePage; });
-	if (it != cpToFoldMap.end()) {
+	if (it != store.end()) {
 		return &(it->foldMap);
 	}
 	return nullptr;

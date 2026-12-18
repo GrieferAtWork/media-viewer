@@ -688,8 +688,6 @@ public:
 	void SetupConversions(CaseConversion conversion);
 };
 
-CaseConverter caseConvList[3];
-
 void CaseConverter::AddSymmetric(CaseConversion conversion, int lower, int upper) {
 	const int character = (conversion == CaseConversion::upper) ? lower : upper;
 	const int source = (conversion == CaseConversion::upper) ? upper : lower;
@@ -761,6 +759,8 @@ void CaseConverter::SetupConversions(CaseConversion conversion) {
 
 CaseConverter *ConverterForConversion(CaseConversion conversion) {
 	const unsigned index = static_cast<unsigned>(conversion);
+	// Constructed on first use
+	static CaseConverter caseConvList[3];
 	assert(index < std::size(caseConvList));
 	CaseConverter *pCaseConv = &caseConvList[index];
 	if (!pCaseConv->Initialised()) {

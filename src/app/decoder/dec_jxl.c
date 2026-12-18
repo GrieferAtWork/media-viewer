@@ -117,6 +117,7 @@ static void jxl_release(JxlCtx* c)
     source_close(&c->src);
     image_fini(&c->frame0);
     free(c);
+    JxlClearDebugMessage();
 }
 
 /* A decoder ready to walk the codestream from its start. 1: ready; 0: failed

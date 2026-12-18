@@ -6,40 +6,42 @@
 // Library messages are kept in a per-thread slot instead of being written to
 // standard error, so the application that links the library can report them.
 
-#include <cstdarg>
-#include <string>
-#include <vector>
+#include <stdarg.h>
+#include <stdlib.h>
+#include <stdio.h>
+#include <string.h>
 
 #include "lib/jxl/base/compiler_specific.h"
 
 namespace jxl {
 
+static char* my_heap_format_v(const char* fmt, va_list ap)
+{
+    va_list ap2;
+    va_copy(ap2, ap);
+    int n = vsnprintf(NULL, 0, fmt, ap2);
+    va_end(ap2);
+    if (n < 0) return NULL;
+
+    char* out = (char*)malloc((size_t)n + 1);
+    if (!out) return NULL;
+    vsnprintf(out, (size_t)n + 1, fmt, ap);
+    return out;
+}
+
 // The message last reported on this thread. Empty after JxlClearDebugMessage.
-static thread_local std::string last_message;
+static __declspec(thread) char *last_message = NULL;
 
 void DebugMessage(const char* format, va_list args) {
-  char small[256];
-  va_list probe;
-  va_copy(probe, args);
-  int wanted = vsnprintf(small, sizeof(small), format, probe);
-  va_end(probe);
-
-  std::string message;
-  if (wanted > 0) {
-    if (static_cast<size_t>(wanted) < sizeof(small)) {
-      message.assign(small, static_cast<size_t>(wanted));
-    } else {
-      std::vector<char> big(static_cast<size_t>(wanted) + 1);
-      vsnprintf(big.data(), big.size(), format, args);
-      message.assign(big.data(), static_cast<size_t>(wanted));
-    }
+  char* new_message = my_heap_format_v(format, args);
+  if (new_message) {
+    size_t len = strlen(new_message);
+    while (len && (new_message[len - 1] == '\r' || new_message[len - 1] == '\n'))
+      --len;
+    new_message[len] = '\0';
   }
-
-  // The callers prefix every message with "<file>:<line>: ".
-  while (!message.empty() && (message.back() == '\n' || message.back() == '\r')) {
-    message.pop_back();
-  }
-  last_message = std::move(message);
+  free(last_message);
+  last_message = new_message;
 }
 
 bool Debug(const char* format, ...) {
@@ -53,7 +55,10 @@ bool Debug(const char* format, ...) {
 }  // namespace jxl
 
 extern "C" const char* JxlLastDebugMessage() {
-  return jxl::last_message.c_str();
+  return jxl::last_message;
 }
 
-extern "C" void JxlClearDebugMessage() { jxl::last_message.clear(); }
+extern "C" void JxlClearDebugMessage() {
+  free(jxl::last_message);
+  jxl::last_message = NULL;
+}

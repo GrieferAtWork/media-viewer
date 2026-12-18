@@ -950,6 +950,10 @@ void test_run_all_impl(const int* phases, int phase_count,
         }
     }
     app_assert(n == total);
+    if (n) {
+        test_private_clean();
+        fixtures_prepare();
+    }
 
     /* A worker with no test left to take would only sit idle. */
     int workers = threads < n ? threads : n;
