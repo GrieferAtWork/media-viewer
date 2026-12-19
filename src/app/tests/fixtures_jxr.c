@@ -12,7 +12,7 @@
 /* --------------------------------------------------------------------------
    fixtures_jxr.c - JPEG XR fixtures for the libjxr reader. They are encoded by
    the vendored libjxr encoder, all subbands kept and no flex bits trimmed, so
-   the decoder reads back the samples it was given. doc/media-fixtures.md.
+   the decoder reads back the samples it was given. doc/decoders/jxr.md.
    -------------------------------------------------------------------------- */
 
 const JxrSpec JXR_RGB    = { "jxr_rgb.jxr",    40, 30, 90, JXR_PIX_24RGB,    YUV_444, 3, 1, 0, false, false };

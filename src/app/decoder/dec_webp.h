@@ -8,7 +8,7 @@
 /* --------------------------------------------------------------------------
    dec_webp.c - WebP through libwebp, always 8-bit BGRA. open reads the whole
    bitstream and the demuxer's canvas, first/next walk the frames in file order
-   and seek replays the walk up to an index. doc/decoders.md.
+   and seek replays the walk up to an index. doc/decoders/webp.md.
    -------------------------------------------------------------------------- */
 
 LoadStatus dec_webp_open(ByteSource* src, const LoaderOptions* opts,

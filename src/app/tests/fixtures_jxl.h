@@ -6,7 +6,7 @@
 /* --------------------------------------------------------------------------
    fixtures_jxl.h - JPEG XL fixtures. The vendored libjxl encoder writes them
    losslessly, so every decoded pixel is exactly the seeded one.
-   doc/media-fixtures.md.
+   doc/decoders/jxl.md.
    -------------------------------------------------------------------------- */
 
 typedef struct JxlSpec {

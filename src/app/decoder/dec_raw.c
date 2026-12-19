@@ -21,7 +21,7 @@
    from LibRaw's progress callback during postprocessing. open identifies the
    file and reports its size, load decodes the embedded bitmap preview, first
    unpacks the raw plane and runs LibRaw's dcraw-style postprocessing over it.
-   doc/decoders.md.
+   doc/decoders/raw.md.
    -------------------------------------------------------------------------- */
 
 #define RAW_READ_BLOCK 4096

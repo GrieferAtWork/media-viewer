@@ -39,8 +39,9 @@ Streamed requires a handler with `next`, `LoaderOptions.stream_frames` on, and
 them.
 
 A full load keeps one buffer per frame and closes the decoder once all frames are
-cached. Buffer counts for tests: streamed GIF = 4 (display, pump slot, decoder
-canvas, retained frame 0); streamed animations report 2 (display + decode slot).
+cached. Buffer counts for tests: streamed animations report 2 (display + decode
+slot); a decoder that keeps its own canvas adds it (streamed GIF: 4,
+`doc/decoders/gif.md`).
 
 `_frame_count` starts at `info.frames`; sequential formats report 0 there and the
 pump learns the real count at `LOAD_END`. `anim_create` sets the seek range when
@@ -93,12 +94,12 @@ delivery slot and leaves it there: the UI thread still has to harvest it.
 
 ## Steps and frames
 
-An animated cursor separates the two: `_frame_count` is the step count
-(`cSteps`), the decoder's `first`/`next`/`seek` index is the step, and a step maps
-to a frame through the container's sequence table. The pump caches the frames it
-has decoded, so a step that revisits a frame reuses the buffer rather than
-decoding again. Icons, cursors and multi-page PCX files report `loops = 1` with `FRAME_DELAY_FOREVER`
-delays; animated cursors report `loops = 0` (forever) and a real delay per step.
+A handler whose frames are steps rather than pictures counts the steps in
+`_frame_count` and maps each step to a picture internally (`doc/decoders/ani.md`).
+The pump caches the frames it has decoded, so a step that revisits a frame reuses
+the buffer rather than decoding again. A handler whose frames cannot advance on
+their own reports `loops = 1` with `FRAME_DELAY_FOREVER` delays
+(`doc/decoders/ico.md`, `doc/decoders/pcx.md`).
 
 ## Looping
 

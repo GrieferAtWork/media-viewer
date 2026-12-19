@@ -9,7 +9,7 @@
 #include "../util.h"
 
 /* --------------------------------------------------------------------------
-   fixtures_sgi.c - SGI fixtures for the sgi reader. doc/media-fixtures.md.
+   fixtures_sgi.c - SGI fixtures for the sgi reader. doc/decoders/sgi.md.
    -------------------------------------------------------------------------- */
 
 #define SGI_HEADER_BYTES 512

@@ -9,7 +9,7 @@
 #include "../util.h"
 
 /* --------------------------------------------------------------------------
-   fixtures_dds.c - DDS fixtures for the dds reader. doc/media-fixtures.md.
+   fixtures_dds.c - DDS fixtures for the dds reader. doc/decoders/dds.md.
    -------------------------------------------------------------------------- */
 
 #define DDS_HEADER_BYTES 124

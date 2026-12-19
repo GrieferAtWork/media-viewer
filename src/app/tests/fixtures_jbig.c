@@ -20,7 +20,7 @@
    libjbig's encoder writes every fixture. A pixel's value is
    fixture_jbig_value(seed, x, y, planes), held most significant bit first
    across the bit planes; layers, l0, order and options are the encoder
-   settings of each file. doc/media-fixtures.md.
+   settings of each file. doc/decoders/jbig.md.
    -------------------------------------------------------------------------- */
 
 static void jbig_sink_out(unsigned char* start, size_t len, void* file)

@@ -12,7 +12,7 @@
 /* --------------------------------------------------------------------------
    fixtures_basic.c - the fixture files of the core media types: seeded
    stills, text documents, media-view pairs and the type-probe stubs. Each
-   require_fixture_<name>() writes one file, once. doc/media-fixtures.md.
+   require_fixture_<name>() writes one file, once. doc/selftest.md.
    -------------------------------------------------------------------------- */
 
 DEFINE_REQUIRE_FIXTURE(require_fixture_seed8_png)

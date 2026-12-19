@@ -16,7 +16,7 @@
    bottom, each padded to a whole 16-bit word. A file can hold several such
    pictures one after the other; every picture is a frame of the same item,
    held forever. Types 4 (TIFF), 5 (IFF) and 65535 (experimental) are valid
-   headers but their pixel data is not read. doc/decoders.md.
+   headers but their pixel data is not read. doc/decoders/rast.md.
    -------------------------------------------------------------------------- */
 
 #define RAST_MAGIC        0x59A66A95u

@@ -10,7 +10,7 @@
    FFmpeg encodes a seeded RGBA picture losslessly, so the decoded pixels are
    fixture_expected_pixel values. Animations are assembled by hand from those
    frame bitstreams: the ANMF header carries the frame's place on the canvas,
-   its duration and its disposal/blend flags. doc/media-fixtures.md.
+   its duration and its disposal/blend flags. doc/decoders/webp.md.
    -------------------------------------------------------------------------- */
 
 

@@ -21,7 +21,7 @@
    before the next frame); reaching a frame means reading every earlier one, and a
    rewind clears the canvas. Each chunk read consults the cancel predicate, frames
    in PNG_ROW_BLOCK row blocks. Failures longjmp through png_jmpbuf; a cancelled
-   read reports LOAD_CANCELLED. doc/decoders.md.
+   read reports LOAD_CANCELLED. doc/decoders/png.md.
    -------------------------------------------------------------------------- */
 
 #define PNG_ROW_BLOCK 32

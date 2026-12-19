@@ -16,7 +16,7 @@
    septets, then ceil(width/8) * height bitmap bytes - 1 bit per pixel, MSB
    first, every row padded to a byte boundary, 0 black and 1 white. The rows
    are read one at a time, so only the decoded image and one row are resident.
-   doc/decoders.md.
+   doc/decoders/wbmp.md.
    -------------------------------------------------------------------------- */
 
 #define WBMP_MAX_SEPTETS 5

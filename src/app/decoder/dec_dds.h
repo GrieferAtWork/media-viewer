@@ -10,7 +10,7 @@
    dec_dds.c - DirectDraw Surface (.dds): the magic "DDS ", a 124-byte header
    and the pixels of the top level. Uncompressed pixels are read through the
    channel masks of the pixel format; "DXT1".."DXT5" and the DX10 header's BC1,
-   BC2 and BC3 codes are decoded as 4x4 blocks. doc/decoders.md.
+   BC2 and BC3 codes are decoded as 4x4 blocks. doc/decoders/dds.md.
    -------------------------------------------------------------------------- */
 
 LoadStatus dec_dds_open(ByteSource* src, const LoaderOptions* opts,

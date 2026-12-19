@@ -17,7 +17,7 @@
    memory, the animation decoder composites each frame onto the canvas (blend
    "over", disposal as the ANMF flags say) and hands out full-canvas frames.
    A frame is the unit of work the cancel predicate is consulted at; reading the
-   file is done in WEBP_READ_BLOCK blocks. doc/decoders.md.
+   file is done in WEBP_READ_BLOCK blocks. doc/decoders/webp.md.
    -------------------------------------------------------------------------- */
 
 #define WEBP_READ_BLOCK 4096

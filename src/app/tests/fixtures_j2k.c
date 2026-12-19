@@ -15,7 +15,7 @@
    ffmpeg.exe's native jpeg2000 encoder writes them with -pred dwt53, the
    reversible transform, so the codestream reproduces the seeded pixels bit
    for bit. The JP2 container is the encoder default; -format j2k writes the
-   bare codestream. doc/media-fixtures.md.
+   bare codestream. doc/decoders/j2k.md.
    -------------------------------------------------------------------------- */
 
 static const char* pix_fmt_of(int channels)

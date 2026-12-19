@@ -53,7 +53,7 @@ typedef struct TextDoc { char* data; size_t len; } TextDoc;   /* data: [0..len] 
 ```
 
 The bytes are UTF-8 with LF line endings, produced by the text handler
-`dec_txt_read` (`src/app/decoder/dec_txt.c`, `doc/decoders.md`). NUL bytes are part of
+`dec_txt_read` (`src/app/decoder/dec_txt.c`, `doc/decoders/txt.md`). NUL bytes are part of
 the text, so `len` bounds the document; no function here treats it as a C
 string.
 

@@ -5,7 +5,7 @@
 
 /* --------------------------------------------------------------------------
    fixtures_avif.h - AVIF fixtures written by ffmpeg.exe (the AV1 encoder in the
-    vendored FFmpeg). doc/media-fixtures.md.
+    vendored FFmpeg). doc/decoders/avif.md.
 
     Every picture is made of flat 8x8 blocks so the lossy AV1 stream keeps them:
     a decoded sample never deviates from the value in the fixture by more than

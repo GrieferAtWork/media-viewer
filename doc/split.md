@@ -255,3 +255,13 @@ points; the path the step landed on, or NULL, is what `render_step` returns.
 | `test_split_cached_count(render_split(), &prev, &next)` | how many slots of each cache hold an object; the return value is their total |
 | `test_split_cached_running(render_split())` | how many cached decodes still hold a loader worker |
 | `test_split_wait_cached(render_split(), ms)` | every cached decode has come to rest |
+
+## Fixtures
+
+| name | shape | used by |
+|---|---|---|
+| `pair.png` / `pair.txt`, `PairCaps.PNG` / `paircaps.txt`, `lonely.png` / `other.txt` | 120x90 seed 31, 60x40 seed 32, 24x20 seed 33 with the `.txt` descriptions beside them - the pairs, the case-insensitive pair and the mismatched names | T11.13-T11.18, T11.20-T11.22, T11.24, T11.33, T11.34 |
+| `wrappair.png` / `wrappair.txt`, `scrollpair.png` / `scrollpair.txt` | 48x32 seed 34 with one 690-character line, and 60x40 seed 35 with 200 lines | T11.19, T11.20, T11.21 |
+| `mdpair.png` / `mdpair.md` | 40x30 seed 36 beside a 15-byte `# heading\nbody\n` | T11.29, T11.30 |
+| `tallpair.png` / `tallpair.txt`, `widepair.png` / `widepair.txt` | 900x1200 seed 37 and 1200x300 seed 38, each with its description: media whose shape pulls the separator away from the centre | T11.37, T11.38 |
+| `media1200x600.ppm` / `media1200x600.txt` | 1200x600 seed 9 beside `the description beside the picture\n` | T11.28, T11.33, T11.34 |

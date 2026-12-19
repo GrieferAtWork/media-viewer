@@ -6,7 +6,7 @@
 /* --------------------------------------------------------------------------
    fixtures_j2k.h - JPEG 2000 fixtures. ffmpeg.exe's jpeg2000 encoder writes
    them with the reversible DWT, so every decoded pixel is exactly the seeded
-   one. doc/media-fixtures.md.
+   one. doc/decoders/j2k.md.
    -------------------------------------------------------------------------- */
 
 typedef struct J2kSpec {

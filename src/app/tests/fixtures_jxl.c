@@ -15,7 +15,7 @@
    They are encoded by the vendored libjxl encoder (libjxlenc.lib) in lossless
    mode, so the decoded pixels are exactly the seeded ones. Frame i of an
    animation is seeded with seed + i; the preview is seeded with thumb_seed.
-   doc/media-fixtures.md.
+   doc/decoders/jxl.md.
    -------------------------------------------------------------------------- */
 
 /* The seeded RGB(A) (or gray) bytes of a `channels`-component picture. */

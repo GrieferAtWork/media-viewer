@@ -13,7 +13,7 @@
    height as big-endian 32-bit unsigned integers - followed by width*height
    big-endian 16-bit RGBA samples, row by row. A sample becomes its value
    divided by 257. The rows are read one at a time, so only the decoded image
-   and a single row are resident. doc/decoders.md.
+   and a single row are resident. doc/decoders/ff.md.
    -------------------------------------------------------------------------- */
 
 static const char FF_MAGIC[] = "farbfeld";

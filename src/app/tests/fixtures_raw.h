@@ -7,7 +7,7 @@
    fixtures_raw.h - camera raw fixtures for the LibRaw decoder.
 
    The files are TIFF/DNG containers written by hand: one IFD holding the raw
-   plane, an optional second IFD holding an uncompressed preview. doc/media-fixtures.md.
+   plane, an optional second IFD holding an uncompressed preview. doc/decoders/raw.md.
    -------------------------------------------------------------------------- */
 
 /* The 16-bit sample written into band `band` of the raw plane. */

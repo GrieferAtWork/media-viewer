@@ -11,7 +11,7 @@
    storage writes the samples as they are; run-length storage writes an offset
    table, a length table and one block per scanline.
    fixture_sgi_pixel() is the value the assertions read back.
-   doc/media-fixtures.md.
+   doc/decoders/sgi.md.
    -------------------------------------------------------------------------- */
 
 typedef struct SgiSpec {

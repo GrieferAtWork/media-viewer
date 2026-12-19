@@ -23,7 +23,7 @@
 
    nanosvg keeps device coordinates in ints counting 1024ths of a pixel, so the
    transform caps a vector's zoom to keep the raster region and the shapes
-   sticking out inside that range. doc/decoders.md.
+   sticking out inside that range. doc/decoders/svg.md.
 */
 
 typedef struct SvgCtx {

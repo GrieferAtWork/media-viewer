@@ -22,7 +22,7 @@
    so the cancel predicate is consulted at every read. Each directory of the
    file is a page; a page is a frame held forever, so playback never advances on
    its own. A file libtiff cannot read is handed to libraw, which covers the
-   pages libtiff's RGBA reader rejects. doc/decoders.md.
+   pages libtiff's RGBA reader rejects. doc/decoders/tiff.md.
    -------------------------------------------------------------------------- */
 
 typedef struct TiffCtx {

@@ -8,7 +8,7 @@
    the `farbfeld` magic, two big-endian 32-bit dimensions and w*h big-endian
    16-bit RGBA samples, so the fixtures are written by hand.
    fixture_ff_sample() is the value a file's pixel carries and fixture_ff_pixel()
-   the byte the decoder reads back from it. doc/media-fixtures.md.
+   the byte the decoder reads back from it. doc/decoders/ff.md.
    -------------------------------------------------------------------------- */
 
 typedef struct FfSpec {

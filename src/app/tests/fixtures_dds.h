@@ -9,7 +9,7 @@
    124-byte header, then the pixels of one level. Uncompressed formats carry
    channel masks; the BC1/BC2/BC3 fixtures write 4x4 blocks whose texels all
    share the block's colour and alpha. fixture_dds_pixel() is the value the
-   assertions read back. doc/media-fixtures.md.
+   assertions read back. doc/decoders/dds.md.
    -------------------------------------------------------------------------- */
 
 typedef struct DdsSpec {

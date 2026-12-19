@@ -20,7 +20,7 @@
 
    Frames paint onto a logical-screen-sized canvas, which is the delivered image.
    Disposal modes apply between frames and transparency is written as fully
-   transparent pixels, so the result is independent of visit order. doc/decoders.md.
+   transparent pixels, so the result is independent of visit order. doc/decoders/gif.md.
    -------------------------------------------------------------------------- */
 
 #define GIF_CODE_BITS 12

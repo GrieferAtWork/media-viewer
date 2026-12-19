@@ -9,7 +9,7 @@
 #include "../util.h"
 
 /* --------------------------------------------------------------------------
-   fixtures_wbmp.c - WBMP fixtures for the wbmp reader. doc/media-fixtures.md.
+   fixtures_wbmp.c - WBMP fixtures for the wbmp reader. doc/decoders/wbmp.md.
    -------------------------------------------------------------------------- */
 
 const WbmpSpec WBMP_PLAIN = { "wbmp_plain.wbmp",      24, 16, 130, 0 };

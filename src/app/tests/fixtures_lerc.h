@@ -12,7 +12,7 @@
    luminance for a single value per pixel, or fixture_alpha_at for the fourth);
    a float blob is a ramp from `min` to `min + span` along `axis`
    (1 = x, 2 = y). mask_mod N marks every (x + y) % N == 0 pixel invalid.
-   doc/media-fixtures.md.
+   doc/decoders/lerc.md.
    -------------------------------------------------------------------------- */
 
 typedef struct LercSpec {

@@ -124,7 +124,7 @@ which passes the running test's config.
 buffers. `head` holds `head_len` bytes and is grown in place while sniffing
 (`head_need_bytes`); `mediatype_detect()` never grows it, since its caller supplies
 the bytes. The handle stays in `stream` and is adopted by `source_open`
-(`doc/decoders.md`), which takes `head` over as well (the probe's fields become
+(`doc/decoders/index.md`), which takes `head` over as well (the probe's fields become
 NULL), so no decoder reopens the file; `mediatype_probe_fini` closes the handle
 and frees the head if nobody took it. `mediatype_probe_file()` opens the file
 once; `mediatype_probe_fini` must be called before a probe is reused.

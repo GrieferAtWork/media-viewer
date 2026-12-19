@@ -10,7 +10,7 @@
    dec_pcx.c - .pcx, .pcc and .dcx: a 128-byte header, run-length encoded
    scanlines, then an optional 0x0C palette marker with a 256-colour palette.
    A file may hold several such pages back to back; every page is a frame held
-   forever (FRAME_DELAY_FOREVER). doc/decoders.md.
+   forever (FRAME_DELAY_FOREVER). doc/decoders/pcx.md.
    -------------------------------------------------------------------------- */
 
 LoadStatus dec_pcx_open(ByteSource* src, const LoaderOptions* opts,

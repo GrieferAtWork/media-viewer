@@ -9,7 +9,7 @@
 #include "../util.h"
 
 /* --------------------------------------------------------------------------
-   fixtures_ff.c - farbfeld fixtures for the farbfeld reader. doc/media-fixtures.md.
+   fixtures_ff.c - farbfeld fixtures for the farbfeld reader. doc/decoders/ff.md.
    -------------------------------------------------------------------------- */
 
 const FfSpec FF_RGB   = { "ff_rgb.ff",   40, 30, 80, false, false };

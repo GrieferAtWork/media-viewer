@@ -9,7 +9,7 @@
 /* --------------------------------------------------------------------------
    dec_avif.c - AVIF (.avif, .avifs): the ISOBMFF container is parsed by libavif,
    which hands out the frames of an image sequence one at a time; every frame
-   becomes an 8-bit BGRA raster, alpha plane included. doc/decoders.md.
+   becomes an 8-bit BGRA raster, alpha plane included. doc/decoders/avif.md.
    -------------------------------------------------------------------------- */
 
 LoadStatus dec_avif_open(ByteSource* src, const LoaderOptions* opts,

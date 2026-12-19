@@ -177,3 +177,37 @@ stage then carries `unable to decode video "<name>": <reason ffmpeg_require reco
 
 `ffmpeg_shutdown()` unloads the modules: whoever calls it must have destroyed every media
 item first, so no decoder, context or frame is still holding FFmpeg.
+
+## Fixtures (`src/app/tests/fixtures_video.c`)
+
+`build.bat` copies `ffmpeg.exe` (and every FFmpeg dll it needs) next to the exe;
+`run_ffmpeg(args)` runs it from the module directory with stdout/stderr redirected
+to `build\selftest\ffmpeg.log`, waits up to 20 s and reports a non-zero exit
+through `util_set_error`. Every writer returns early when its output file already
+exists, so a fixture is encoded once and reused by later runs.
+
+The picture comes from lavfi: `nullsrc=WxH:r=FPS,format=rgb24,geq=...` where the
+channel values are `mod(N*53+41,256)`, `mod(N*89+71,256)` and `mod(N*37+103,256)`
+(`N` = frame index). FFV1 (`-c:v ffv1`) is lossless, so `fixture_frame_colour(frame,
+&r, &g, &b)` reproduces every pixel exactly. The sound is two identical
+`aevalsrc` expressions - one per channel - that flip between 0.25 and 0.75 every
+half second of sample index `n`, encoded as `pcm_s16le`; `fixture_audio_sample(index,
+sample_rate)` is the resulting 8192 / 24576.
+
+`fixture_write_video_bands(name, w, h, frames, fps, split)` writes `yuv420p` FFV1
+instead: horizontal bands of `split` rows, band `b` grey at `mod(N*53+41+b*60,256)`,
+the value `fixture_band_colour(frame, band, &r, &g, &b)` returns. Grey keeps the
+subsampled chroma neutral, so a band decodes to exactly that value.
+
+| name | shape | used by |
+|---|---|---|
+| `video10.mkv`, `video_av.mkv` | 32x24, ten frames at 10 fps, 1 s of 48000 Hz stereo audio | T7.11, T7.14, T7.19, T7.27, T7.53, T13.1-T13.4, T13.10, T13.15, T13.16, T13.19 |
+| `video_noaudio.mkv` | the same picture, no audio stream | T13.5, T13.8, T13.9, T13.10 |
+| `video_long.mkv` | 64x48, 600 frames at 10 fps with audio | T13.6 |
+| `video_100s.mkv` | 32x24, 1000 frames at 10 fps, no audio: a seek bar range past 65535 | T13.14 |
+| `video_bands.mkv` | 32x24, ten frames at 10 fps, three eight-row bands of flat grey, `yuv420p` | T13.12 |
+| `broken.mkv` | the first 256 bytes of a real MKV - FFmpeg's three truncation messages are asserted by the tests that open it | T12.30, T13.7 |
+| `container.webm/m4v/wmv/mpg/m2ts/ts/ogv` | 32x24, ten frames at 10 fps, muxed into every container the format table routes to FFmpeg, each with the codec that container defaults to (`mpeg2video` for `.mpg`) - lossy, so only geometry and the arrival of a frame are checked | T3.8, T13.17 |
+
+`fixture_write_video_container(name, w, h, frames, fps, codec)` writes one of those:
+FFmpeg picks the codec from the extension unless `codec` names one.

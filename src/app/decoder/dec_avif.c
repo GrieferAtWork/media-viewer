@@ -18,7 +18,7 @@
    is converted to 8-bit BGRA, the alpha plane included, so a picture's samples
    are scaled down from 10- or 12-bit ones. The file is held in memory for the
    duration of the decode, so any frame can be addressed by index.
-   doc/decoders.md.
+   doc/decoders/avif.md.
    -------------------------------------------------------------------------- */
 
 #define AVIF_READ_BLOCK 4096

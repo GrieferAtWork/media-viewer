@@ -21,7 +21,7 @@
    The sound: one channel of pcm_s16le, fixture_audio_sample(i) per sample -
    8192 for a half second, 24576 for the next, alternating. Both are exact
    binary fractions of 1/2^k, so no rounding happens on the way in or out.
-   doc/media-fixtures.md.
+   doc/video.md.
    -------------------------------------------------------------------------- */
 
 void fixture_frame_colour(int frame, int* r, int* g, int* b)

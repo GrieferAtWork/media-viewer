@@ -8,7 +8,7 @@
 
 /* --------------------------------------------------------------------------
    dec_lerc.c - .lerc1 and .lerc2 through liblerc: one image per blob, held
-   forever (FRAME_DELAY_FOREVER). doc/decoders.md.
+   forever (FRAME_DELAY_FOREVER). doc/decoders/lerc.md.
    -------------------------------------------------------------------------- */
 
 LoadStatus dec_lerc_open(ByteSource* src, const LoaderOptions* opts,

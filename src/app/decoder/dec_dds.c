@@ -17,7 +17,7 @@
    BC1, BC2 or BC3 are block compressed: 4x4 texels per block, the blocks of a
    row packed one after another, the last row and column clipped to the image.
    The first level of a mipmap chain, volume or texture array is the picture.
-   doc/decoders.md.
+   doc/decoders/dds.md.
    -------------------------------------------------------------------------- */
 
 #define DDS_MAGIC            "DDS "

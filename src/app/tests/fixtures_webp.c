@@ -16,7 +16,7 @@
    fixture_expected_pixel values. Animation containers are written by hand
    around those frame bitstreams: VP8X carries the canvas, ANIM the repeat count,
    each ANMF a frame's place on the canvas, its duration and its disposal and
-   blend flags. doc/media-fixtures.md.
+   blend flags. doc/decoders/webp.md.
    -------------------------------------------------------------------------- */
 
 static void put32(char* p, unsigned int v)

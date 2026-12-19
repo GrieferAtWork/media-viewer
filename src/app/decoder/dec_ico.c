@@ -21,7 +21,7 @@
    mask - or a whole PNG. A cursor (type 2) keeps its hotspot in the record's
    planes and bit-count fields, which are not read: the depth comes from the
    entry's BITMAPINFOHEADER. The probe's handle is reused: a re-windable one seeks
-   by entry offset, otherwise the file is walked in order. doc/decoders.md.
+   by entry offset, otherwise the file is walked in order. doc/decoders/ico.md.
    -------------------------------------------------------------------------- */
 
 #define ICO_HEADER_BYTES 6

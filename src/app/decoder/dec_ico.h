@@ -9,7 +9,7 @@
 /* --------------------------------------------------------------------------
    dec_ico.c - .ico and .cur: header, one 16-byte directory entry per image,
    then the images. Each entry is a frame that holds forever
-   (FRAME_DELAY_FOREVER). doc/decoders.md.
+   (FRAME_DELAY_FOREVER). doc/decoders/ico.md.
    -------------------------------------------------------------------------- */
 
 /* One directory record: the image's size (0 stands for 256) and where its bytes

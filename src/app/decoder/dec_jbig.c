@@ -22,7 +22,7 @@
    libjbig (JBIG-KIT), delivering the whole picture as 8-bit BGRA. The file is
    fed to jbg_dec_in in blocks through the handle the probe opened, so the
    cancel predicate is consulted before every block. One BIE is one image, so
-   playback never advances on its own. doc/decoders.md.
+   playback never advances on its own. doc/decoders/jbig.md.
    -------------------------------------------------------------------------- */
 
 #define JBIG_READ_BLOCK 4096

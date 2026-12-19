@@ -13,7 +13,7 @@
 
 /* --------------------------------------------------------------------------
    fixtures_avif.c - AVIF fixtures written by ffmpeg.exe, whose libaom-av1 encoder
-   is the only AV1 encoder here (libavif is built for decoding). doc/media-fixtures.md.
+   is the only AV1 encoder here (libavif is built for decoding). doc/decoders/avif.md.
 
     The picture of a fixture is either one flat colour or a grid of flat 8x8 blocks,
     and an animation frame N gets its own colour. Flat regions survive the lossy AV1

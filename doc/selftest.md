@@ -59,11 +59,43 @@ A test never writes into a fixture: files it creates, rewrites or deletes
 live in `build\selftest\media\private-<test id>-<thread id>` (`test_private_*` and
 `test_write_*`, `src/app/tests/test_core.h`). `test_private_clean()` deletes every
 `private-*` directory left by an earlier run before the first test starts. Watch tests keep the watched files
-there as well, since a watch covers one directory. `doc/media-fixtures.md` lists the
-helpers. A test that saves the config (`config_save()`, or a session end) aims it at
+there as well, since a watch covers one directory. A test that saves the config (`config_save()`, or a session end) aims it at
 its own directory with `test_config_here("<name>.ini")`, so the `.ini` beside the exe is
 untouched. Failure images (`build\selftest\fail-T<id>.png`) are review artifacts and
 stay in `build\selftest`.
+
+## Fixture media
+
+Every fixture has a `require_fixture_<name>()` function, declared in
+`src/app/tests/fixtures.h` and defined in the family file that writes it
+(`seed8.png` -> `require_fixture_seed8_png()`). A test calls it before touching the
+file; `InitOnceExecuteOnce` runs the writer exactly once, so tests on different
+threads never race on it. Nothing is read from disk to know what a fixture
+contains: expected pixels come from the same seed function the writer used. Fixture
+files stay read-only; a test that has to modify one copies it into its private
+directory first. The fixtures of a format are documented with its decoder
+(`doc/decoders/`).
+
+```c
+fixture_expected_pixel(seed, x, y, &r, &g, &b, &a)
+    r = (x*31 + y*17 + seed)      & 0xFF
+    g = (x*7  + y*11 + seed*3)    & 0xFF
+    b = (x*13 + y*5  + seed*5)    & 0xFF
+    a = 255
+```
+
+Values below 16 are pushed up, so no fixture is near-black.
+`fixture_alpha_at(seed,x,y) = (x*5 + y*3 + seed*11) & 0xFF` and
+`fixture_gray_at(seed,x,y)` is the luminance `(r*299 + g*587 + b*114)/1000` of the
+seeded pixel. `fixture_decode_rgba(path, &w, &h)` decodes any fixture back to RGBA
+through stb (caller frees) for tests that need the bytes rather than the media
+engine.
+
+Files that exist only to feed the type probe: `clip.mp4/mkv/avi/flv` and
+`png_named_as_txt.txt` (header-only containers), `extension_only.mov` (4 bytes, no
+container magic: the extension alone identifies it), `empty.png` (0 B),
+`truncated_bmp.bmp` ("BMx"), `mystery.dat`.
+
 
 ## Known flaky tests
 

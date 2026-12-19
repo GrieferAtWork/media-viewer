@@ -11,7 +11,7 @@
    32-byte big-endian header, an optional colour map, then pixels of 1, 4, 8,
    24 or 32 bits whose rows are padded to a whole 16-bit word. Type 2 is
    run-length encoded. Several pictures may follow each other in one file; each
-   is a frame held forever. doc/decoders.md.
+   is a frame held forever. doc/decoders/rast.md.
    -------------------------------------------------------------------------- */
 
 LoadStatus dec_rast_open(ByteSource* src, const LoaderOptions* opts,

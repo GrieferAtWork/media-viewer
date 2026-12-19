@@ -20,7 +20,7 @@
     liblerc (Lerc 4.3.1): the file is read whole into memory, lerc_getBlobInfo
     reads the blob header and lerc_decode fills a raw array of the blob's own
     data type, which is turned into 8-bit BGRA. One blob is one image, so
-    playback never advances on its own. doc/decoders.md.
+    playback never advances on its own. doc/decoders/lerc.md.
     -------------------------------------------------------------------------- */
 
 #define LERC_READ_BLOCK 4096

@@ -22,7 +22,7 @@
    content of a JP2 container's 'jp2c' box - is read through a stream laid
    over the handle the probe opened; the decoded components become an 8-bit
    BGRA raster. One codestream is one image, so playback never advances on its
-   own. doc/decoders.md.
+   own. doc/decoders/j2k.md.
    -------------------------------------------------------------------------- */
 
 #define J2K_READ_BLOCK 4096

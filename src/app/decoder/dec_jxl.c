@@ -23,7 +23,7 @@ extern void JxlClearDebugMessage(void);
    file is never held in memory whole. libjxl coalesces layers and disposal, so
    every JXL_DEC_FULL_IMAGE is a complete frame; it arrives as 8-bit RGBA and
    becomes a BGRA raster. A decoder event, and the input block that feeds it, is
-   the unit of work the cancel predicate is consulted at. doc/decoders.md.
+   the unit of work the cancel predicate is consulted at. doc/decoders/jxl.md.
    -------------------------------------------------------------------------- */
 
 #define JXL_READ_BLOCK 4096

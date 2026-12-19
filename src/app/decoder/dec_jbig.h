@@ -8,7 +8,7 @@
 
 /* --------------------------------------------------------------------------
    dec_jbig.c - .jbg and .jbig through libjbig: one image per file, held
-   forever (FRAME_DELAY_FOREVER). doc/decoders.md.
+   forever (FRAME_DELAY_FOREVER). doc/decoders/jbig.md.
    -------------------------------------------------------------------------- */
 
 LoadStatus dec_jbig_open(ByteSource* src, const LoaderOptions* opts,

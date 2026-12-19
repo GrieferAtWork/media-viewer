@@ -9,7 +9,7 @@
    picture is written by hand: a big-endian 32-byte header, an optional colour
    map, then the pixel data, rows padded to a whole 16-bit word.
    fixture_rast_pixel() is the value the assertions read back.
-   doc/media-fixtures.md.
+   doc/decoders/rast.md.
    -------------------------------------------------------------------------- */
 
 typedef struct RastSpec {

@@ -20,7 +20,7 @@
    A step is a playback position: step i shows frame seq[i] when a 'seq' chunk
    exists, frame i otherwise, and is held for rate[i] jiffies when a 'rate' chunk
    exists, jifRate otherwise. The handler's frames are the steps, so the loader's
-   frame count is cSteps. doc/decoders.md.
+   frame count is cSteps. doc/decoders/ani.md.
    -------------------------------------------------------------------------- */
 
 #define ANI_HEAD_BYTES  12

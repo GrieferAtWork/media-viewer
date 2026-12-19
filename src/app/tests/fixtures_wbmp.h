@@ -8,7 +8,7 @@
    byte 0, an extended header of septets, the width and height as septets, then
    ceil(w/8)*h bitmap bytes, 1 bit per pixel, MSB first. fixture_wbmp_bit() is
    the bit a file carries at (x, y) and the value the assertions read back.
-   doc/media-fixtures.md.
+   doc/decoders/wbmp.md.
    -------------------------------------------------------------------------- */
 
 typedef struct WbmpSpec {

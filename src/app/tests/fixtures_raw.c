@@ -16,7 +16,7 @@
    samples per pixel, `bands` horizontal bands of h/bands rows each, every band a
    single value. No colour filter array is present, so the samples are read as
    straight RGB. IFD1, when present, is an uncompressed 8-bit RGB preview carrying
-   the seeded fixture pixels verbatim. doc/media-fixtures.md.
+   the seeded fixture pixels verbatim. doc/decoders/raw.md.
    -------------------------------------------------------------------------- */
 
 #define TIFF_SHORT     2

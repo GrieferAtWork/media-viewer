@@ -19,7 +19,7 @@
     in memory; the samples the codec writes are brought to 8-bit gray, RGB or
     RGBA by libjxr's format converter and become an 8-bit BGRA raster. One
     container is one image, so playback never advances on its own.
-    doc/decoders.md.
+    doc/decoders/jxr.md.
     -------------------------------------------------------------------------- */
 
 typedef struct JxrCtx {

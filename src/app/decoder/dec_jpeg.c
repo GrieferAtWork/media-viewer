@@ -20,7 +20,7 @@
    predicate is checked. Errors longjmp into the context's jmp_buf and never reach
    stderr; a cancelled read reports LOAD_CANCELLED. An APP1 EXIF block that
    announces an embedded JPEG is decoded from memory as the thumbnail.
-   doc/decoders.md.
+   doc/decoders/jpeg.md.
    -------------------------------------------------------------------------- */
 
 #define JPEG_ROW_BLOCK 32

@@ -10,7 +10,7 @@
 
 /* --------------------------------------------------------------------------
    fixtures_rast.c - Sun Raster fixtures for the sun raster reader.
-   doc/media-fixtures.md.
+   doc/decoders/rast.md.
    -------------------------------------------------------------------------- */
 
 const RastSpec RAST_MONO    = { "rast_mono.ras",    24, 16,  1, 1, 0,   0, 140, -1, -1, 0, 0, -1, 0 };

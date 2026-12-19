@@ -10,7 +10,7 @@
 
 /* --------------------------------------------------------------------------
    fixtures_jxr.c - JPEG XR fixtures for the libjxr reader, encoded with the
-   vendored libjxr encoder. doc/media-fixtures.md.
+   vendored libjxr encoder. doc/decoders/jxr.md.
    -------------------------------------------------------------------------- */
 
 /* Pixel formats a fixture can be encoded as. */

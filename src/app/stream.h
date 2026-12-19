@@ -9,7 +9,7 @@
 /* --------------------------------------------------------------------------
    stream.c - the byte source a decoder reads a file through. The handle the type
    probe opened is handed to exactly one decoder, so a file is opened once; a
-   handle that cannot be re-wound is read in one pass. doc/decoders.md.
+   handle that cannot be re-wound is read in one pass. doc/decoders/index.md.
    -------------------------------------------------------------------------- */
 
 typedef struct ByteSource {

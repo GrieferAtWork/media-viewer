@@ -16,7 +16,7 @@
    endian. The planes follow one another (never interleaved): plane 0 red,
    plane 1 green, plane 2 blue, plane 3 alpha. Inside a plane the scanlines run
    bottom row first, samples left to right. Samples are unsigned; a 2-byte
-   sample is reduced to 8 bits by integer division by 257. doc/decoders.md.
+   sample is reduced to 8 bits by integer division by 257. doc/decoders/sgi.md.
    -------------------------------------------------------------------------- */
 
 #define SGI_HEADER_BYTES  512

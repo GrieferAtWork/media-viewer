@@ -17,7 +17,7 @@
    256-colour palette. Everything is little endian. A file can hold several such
    pages: one after the other, or - in a .dcx - behind the container magic
    `B1 68 DE 3A` and an index of their offsets. Every page is a frame held
-   forever, so playback never advances on its own. doc/decoders.md,
+   forever, so playback never advances on its own. doc/decoders/pcx.md,
    doc/references/wikipedia.PCX.txt.
    -------------------------------------------------------------------------- */
 

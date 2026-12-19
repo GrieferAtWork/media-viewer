@@ -10,7 +10,7 @@
    dec_ani.c - .ani: a RIFF/ACON container whose 'fram' LIST holds one CUR-format
    chunk per unique frame. A step is a playback position: step `i` shows frame
    `seq[i]` when a 'seq' chunk exists, and is held for `rate[i]` jiffies when a
-   'rate' chunk exists. The loader's frames are the steps. doc/decoders.md.
+   'rate' chunk exists. The loader's frames are the steps. doc/decoders/ani.md.
    -------------------------------------------------------------------------- */
 
 LoadStatus dec_ani_open(ByteSource* src, const LoaderOptions* opts,

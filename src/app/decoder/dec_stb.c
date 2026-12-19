@@ -16,7 +16,7 @@
    through it, close releases it; a handle that cannot be re-wound is decoded in
    one pass at open. Every stb refill consults the cancel predicate - a cancelled
    read stops at "end of file" and reports LOAD_CANCELLED with no error text. stb
-   always delivers 8 bits per channel. doc/decoders.md.
+   always delivers 8 bits per channel. doc/decoders/stb.md.
    -------------------------------------------------------------------------- */
 
 #define STB_IMAGE_IMPLEMENTATION
