@@ -26,8 +26,8 @@ typedef struct CliOptions {
     int   times;            /* --times=<N>: run the suite N times, 1 by default */
     int   threads;          /* --threads=<N>: tests handed out to N worker threads */
     bool  perf_log;         /* perf_trace() lines go to a log file next to the exe */
-    char* settings_shot;    /* [0..1] [owned] --settings-shot=<tab>: save PNGs of the */
-                            /* settings window and exit */
+    char* settings_shot;    /* [0..1] [owned] --settings-shot=<tab>: save PNGs of the
+                            settings window and exit */
 #endif // !WITHOUT_TESTS
 } CliOptions;
 

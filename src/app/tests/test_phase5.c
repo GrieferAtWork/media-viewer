@@ -162,7 +162,7 @@ static int ink_box(const Frame* f, int y1, int* left, int* top, int* right,
         for (int x = 0; x < f->w; ++x) {
             pixel_bgra px = test_frame_px(f, x, y);
             int r = pixel_bgra_getr(px), g = pixel_bgra_getg(px), b = pixel_bgra_getb(px);
-            if (r == cfg->display_bg[0] && g == cfg->display_bg[1] && b == cfg->display_bg[2])
+            if (pixel_bgra_ascolor(px) == cfg->display_bg)
                 continue;
             ++count;
             if (x < *left)   *left   = x;
@@ -199,7 +199,7 @@ static bool overlay_text_box(Window* win, int area_w, int area_h, int* x, int* y
 /* The box and the count of the area's pixels within `tol` units of an RGB
    colour. A fixture's own colours never reach the overlay's ink: every channel
    of every fixture pixel is 16 or more. */
-static int colour_box(const Frame* f, int area_w, int area_h, int r, int g, int b,
+static int colour_box(const Frame* f, int area_w, int area_h, color_bgr colour,
                       int tol, int* left, int* top, int* right, int* bottom)
 {
     int count = 0;
@@ -208,8 +208,7 @@ static int colour_box(const Frame* f, int area_w, int area_h, int r, int g, int 
     for (int y = 0; y < area_h; ++y) {
         for (int x = 0; x < area_w; ++x) {
             pixel_bgra px = test_frame_px(f, x, y);
-            int rr = pixel_bgra_getr(px), gg = pixel_bgra_getg(px), bb = pixel_bgra_getb(px);
-            if (abs(rr - r) <= tol && abs(gg - g) <= tol && abs(bb - b) <= tol) {
+            if (colours_close(pixel_bgra_ascolor(px), colour, tol)) {
                 ++count;
                 if (x < *left)  *left  = x;
                 if (y < *top)   *top   = y;
@@ -348,9 +347,11 @@ static void t5_2_loading_overlay(Window* win)
 
     /* The ink is the text colour: antialiased glyph edges dim the outer pixels,
        so the brightest ink must be most of the configured text colour. */
-    expect(bright * 5 >= 3 * (cfg->text_fg[0] + cfg->text_fg[1] + cfg->text_fg[2]),
+    expect(bright * 5 >= 3 * (color_bgr_getr(cfg->text_fg) + color_bgr_getg(cfg->text_fg) +
+                              color_bgr_getb(cfg->text_fg)),
            "the overlay ink peaks at %d, not near the text colour %d,%d,%d",
-           bright, cfg->text_fg[0], cfg->text_fg[1], cfg->text_fg[2]);
+           bright, color_bgr_getr(cfg->text_fg), color_bgr_getg(cfg->text_fg),
+           color_bgr_getb(cfg->text_fg));
     test_frame_free(f);
 
     test_loader_release(loader);
@@ -921,11 +922,10 @@ static void t5_20_loading_text_over_preview(Window* win)
     window_get_client_size(win, &area_w, &area_h);
     area_h = media_area_bottom(win);
 
-    int sr, sg, sb;
-    media_overlay_shadow_rgb(cfg, &sr, &sg, &sb);
+    color_bgr shade = media_overlay_shadow_color(cfg);
     int gl, gt, gr, gb, sl, st, slr, slb;
-    int glyph  = colour_box(f, area_w, area_h, cfg->text_fg[0], cfg->text_fg[1], cfg->text_fg[2], 6, &gl, &gt, &gr, &gb);
-    int shadow = colour_box(f, area_w, area_h, sr, sg, sb, 6, &sl, &st, &slr, &slb);
+    int glyph  = colour_box(f, area_w, area_h, cfg->text_fg, 6, &gl, &gt, &gr, &gb);
+    int shadow = colour_box(f, area_w, area_h, shade, 6, &sl, &st, &slr, &slb);
 
     expect(glyph > 20, "%d pixels of the text colour: the loading text is not drawn over the preview", glyph);
     expect(shadow > 20, "%d pixels of the shadow colour: the loading text is not drawn over the preview", shadow);
@@ -947,8 +947,8 @@ static void t5_20_loading_text_over_preview(Window* win)
     ui_invalidate(window_render(win));
     test_frame_free(f);
     f = test_frame_capture(win, window_render(win));
-    glyph  = colour_box(f, area_w, area_h, cfg->text_fg[0], cfg->text_fg[1], cfg->text_fg[2], 6, &gl, &gt, &gr, &gb);
-    shadow = colour_box(f, area_w, area_h, sr, sg, sb, 6, &sl, &st, &slr, &slb);
+    glyph  = colour_box(f, area_w, area_h, cfg->text_fg, 6, &gl, &gt, &gr, &gb);
+    shadow = colour_box(f, area_w, area_h, shade, 6, &sl, &st, &slr, &slb);
     expect(glyph == 0, "%d pixels of the text colour are left after the decode", glyph);
     expect(shadow == 0, "%d pixels of the shadow colour are left after the decode", shadow);
     ink = ink_box(f, area_h, &left, &top, &right, &bottom, &bright);

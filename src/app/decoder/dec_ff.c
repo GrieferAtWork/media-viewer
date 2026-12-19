@@ -20,11 +20,11 @@ static const char FF_MAGIC[] = "farbfeld";
 #define FF_HEADER_BYTES 16
 
 typedef struct FfCtx {
-    ByteSource    src;        /* [owned] the handle the probe opened */
-    Application*  app;        /* [1..1] [const] the app its Images are booked on */
-    bool          streaming;  /* LoaderOptions.stream_frames */
-    Image         frame0;     /* [owned] the decoded image, kept until handed over */
-    int           w, h;       /* the dimensions the header declared */
+    ByteSource    src;       /* [owned] the handle the probe opened */
+    Application*  app;       /* [1..1] [const] the app its Images are booked on */
+    bool          streaming; /* LoaderOptions.stream_frames */
+    Image         frame0;    /* [owned] the decoded image, kept until handed over */
+    int           w, h;      /* the dimensions the header declared */
 } FfCtx;
 
 static unsigned int ff_be32(const unsigned char* p)

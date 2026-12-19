@@ -5,7 +5,7 @@
 
 #include "config.h"   /* ScaleMethod, MediaBgMode */
 #include "image.h"
-#include "pixel.h"    /* pixel_bgra */
+#include "pixel.h"    /* pixel_bgra, color_bgr */
 
 /* --------------------------------------------------------------------------
    scale.c - the four resampling kernels and the media-background composite.
@@ -15,14 +15,13 @@
 
 typedef struct MediaBg {
     MediaBgMode   mode;          /* MEDIA_BG_CHECKERBOARD or MEDIA_BG_SOLID */
-    unsigned char rgb[3];        /* one tile of the checkerboard */
+    color_bgr     rgb;           /* one tile of the checkerboard */
     int           tile;          /* device px per checkerboard tile */
 } MediaBg;
 
 /* The colour of the media background at one screen pixel. Tiles are anchored
    at the origin of the media area, so zooming and panning never move them. */
-void media_bg_colour(const MediaBg* bg, int screen_x, int screen_y,
-                     unsigned char* out);
+color_bgr media_bg_colour(const MediaBg* bg, int screen_x, int screen_y);
 
 /* Write `count` BGRA pixels with one pixel, using SSE2. Used by the stage fills
    and by runs of media that need no blending. */

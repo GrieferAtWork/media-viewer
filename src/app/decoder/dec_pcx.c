@@ -53,15 +53,15 @@ typedef struct PcxPage {
 } PcxPage;
 
 typedef struct PcxCtx {
-    ByteSource  src;      /* [owned] the handle the probe opened */
-    Application* app;     /* [1..1] [const] the app its Images are booked on */
-    unsigned char* data;  /* [1..1] [owned] the whole file: data_len bytes */
+    ByteSource  src;       /* [owned] the handle the probe opened */
+    Application* app;      /* [1..1] [const] the app its Images are booked on */
+    unsigned char* data;   /* [1..1] [owned] the whole file: data_len bytes */
     size_t      data_len;
-    PcxPage*    pages;    /* [1..1] [owned] [0..frames] the pages, in order */
+    PcxPage*    pages;     /* [1..1] [owned] [0..frames] the pages, in order */
     int         frames;
-    bool        streaming;/* LoaderOptions.stream_frames */
-    Image       frame0;   /* [owned] frame 0, kept until handed over */
-    int         cursor;   /* the page frame0 holds; -1 before the first */
+    bool        streaming; /* LoaderOptions.stream_frames */
+    Image       frame0;    /* [owned] frame 0, kept until handed over */
+    int         cursor;    /* the page frame0 holds; -1 before the first */
 } PcxCtx;
 
 /* The header of page `index`, read from `h` (PCX_HEADER_BYTES bytes). */

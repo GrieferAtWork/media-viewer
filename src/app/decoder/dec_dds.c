@@ -38,7 +38,7 @@
 
 typedef struct DdsPix {
     int                bytes;   /* bytes per pixel: 1, 2, 4 or 8; 0 for a block format */
-    unsigned long long rm, gm, bm, am;  /* channel masks: one contiguous run of bits each */
+    unsigned long long rm, gm, bm, am; /* channel masks: one contiguous run of bits each */
     int                bc;      /* 0: uncompressed, 1: BC1, 2: BC2, 3: BC3 */
     int                block;   /* bytes per 4x4 block of a block-compressed format */
     int                lum;     /* one channel: its value is luminance */

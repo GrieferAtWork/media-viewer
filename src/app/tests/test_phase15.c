@@ -554,8 +554,8 @@ static void t15_16_swatch_visible_against_dark_panel(void)
     test_settings_tab(s, "colors");
 
     const char* key = "text-selection-color";
-    int sr, sg, sb;
-    expect(test_settings_swatch(s, key, &sr, &sg, &sb), "no swatch for '%s'", key);
+    color_bgr want;
+    expect(test_settings_swatch(s, key, &want), "no swatch for '%s'", key);
 
     int x, y, w, h;
     expect(test_settings_swatch_rect(s, key, &x, &y, &w, &h), "no swatch rectangle for '%s'", key);
@@ -565,12 +565,10 @@ static void t15_16_swatch_visible_against_dark_panel(void)
 
     pixel_bgra swatch = test_frame_px(f, x + w / 2, y + h / 2);
     expect(swatch != 0, "the swatch is outside the capture");
-    expect(abs(pixel_bgra_getr(swatch) - sr) <= 8 &&
-           abs(pixel_bgra_getg(swatch) - sg) <= 8 &&
-           abs(pixel_bgra_getb(swatch) - sb) <= 8,
+    expect(colours_close(pixel_bgra_ascolor(swatch), want, 8),
            "the swatch shows %d,%d,%d, expected %d,%d,%d",
            pixel_bgra_getr(swatch), pixel_bgra_getg(swatch), pixel_bgra_getb(swatch),
-           sr, sg, sb);
+           color_bgr_getr(want), color_bgr_getg(want), color_bgr_getb(want));
 
     /* The page beside the swatch is the panel colour: the swatch has to stand
        out from it. */
@@ -708,20 +706,18 @@ static void t15_44_headings_are_bold_and_options_indented(void)
     Frame* f = test_window_capture(hwnd);
     if (!f) { settings_window_close(s); return; }
 
-    int bg_r = cfg->display_bg[0], bg_g = cfg->display_bg[1], bg_b = cfg->display_bg[2];
+    color_bgr bg = cfg->display_bg;
     bool heading_ink = false, gap_ink = false;
     for (int y = hy; y < hy + hh; ++y) {
         for (int x = hx; x < hx + indent; ++x) {
             pixel_bgra px = test_frame_px(f, x, y);
-            if (abs(pixel_bgra_getr(px) - bg_r) > 8 || abs(pixel_bgra_getg(px) - bg_g) > 8 ||
-                abs(pixel_bgra_getb(px) - bg_b) > 8) heading_ink = true;
+            if (!colours_close(pixel_bgra_ascolor(px), bg, 8)) heading_ink = true;
         }
     }
     for (int y = ly; y < ly + lh; ++y) {
         for (int x = pad; x < pad + indent; ++x) {
             pixel_bgra px = test_frame_px(f, x, y);
-            if (abs(pixel_bgra_getr(px) - bg_r) > 8 || abs(pixel_bgra_getg(px) - bg_g) > 8 ||
-                abs(pixel_bgra_getb(px) - bg_b) > 8) gap_ink = true;
+            if (!colours_close(pixel_bgra_ascolor(px), bg, 8)) gap_ink = true;
         }
     }
     expect(heading_ink, "the heading text is not painted at its padding edge");
@@ -795,14 +791,12 @@ static void t15_48_warnings_sit_in_the_status_band(void)
 
     Frame* f = test_window_capture(hwnd);
     if (f) {
-        int ink_r = cfg->text_fg[0], ink_g = cfg->text_fg[1], ink_b = cfg->text_fg[2];
+        color_bgr ink = cfg->text_fg;
         int painted = 0;
         for (int y = wy; y < wy + wh; ++y) {
             for (int x = wx; x < wx + ww; ++x) {
                 pixel_bgra px = test_frame_px(f, x, y);
-                if (abs(pixel_bgra_getr(px) - ink_r) <= 8 &&
-                    abs(pixel_bgra_getg(px) - ink_g) <= 8 &&
-                    abs(pixel_bgra_getb(px) - ink_b) <= 8) ++painted;
+                if (colours_close(pixel_bgra_ascolor(px), ink, 8)) ++painted;
             }
         }
         expect(painted > 0, "the warning line paints no ink");

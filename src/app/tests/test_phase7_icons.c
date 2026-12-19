@@ -317,7 +317,7 @@ static void t7_30_blending_is_exact(void)
 
     unsigned char mask[32 * 32];
     expect(test_icon_mask(CMD_ZOOM_IN, S, mask), "no glyph for the zoom-in command at 32 px");
-    expect(icon_draw(s.dc, CMD_ZOOM_IN, X, Y, S, 255, 0, 0), "icon_draw failed");
+    expect(icon_draw(s.dc, CMD_ZOOM_IN, X, Y, S, color_bgr_of(0, 0, 255)), "icon_draw failed");
 
     int full = 0, partial = 0;
     for (int y = 0; y < S; ++y) {
@@ -351,7 +351,7 @@ static void t7_30_blending_is_exact(void)
 
     /* A command without a glyph draws nothing. */
     surface_fill(&s, 70, 130, 190);
-    expect(!icon_draw(s.dc, CMD_SETTINGS_CLOSE, X, Y, S, 0, 0, 0),
+    expect(!icon_draw(s.dc, CMD_SETTINGS_CLOSE, X, Y, S, color_bgr_of(0, 0, 0)),
            "icon_draw drew something for a command without a glyph");
     int changed = 0;
     for (int i = 0; i < 48 * 48; ++i)
@@ -397,8 +397,10 @@ static void t7_31_contrast_ink(void)
     };
 
     for (int i = 0; i < 4; ++i) {
-        test_config_set_colour(cfg, "display-background", cases[i].ir, cases[i].ig, cases[i].ib);
-        test_config_set_colour(cfg, "text-color",         cases[i].ir, cases[i].ig, cases[i].ib);
+        test_config_set_colour(cfg, "display-background",
+                               color_bgr_of(cases[i].ib, cases[i].ig, cases[i].ir));
+        test_config_set_colour(cfg, "text-color",
+                               color_bgr_of(cases[i].ib, cases[i].ig, cases[i].ir));
         surface_fill(&s, cases[i].fr, cases[i].fg, cases[i].fb);
 
         for (int dim = 0; dim <= DISABLED_INK_DIM; dim += DISABLED_INK_DIM) {
@@ -1094,7 +1096,7 @@ typedef struct GlyphThread {
     Surface              s;                    /* its own surface to paint on */
     Command              cmd;
     int                  size;
-    int                  ink[3];
+    color_bgr            ink;
     const unsigned char* mask;                 /* coverage taken before the run */
     int                  rounds;
     bool                 ok;
@@ -1108,7 +1110,7 @@ static DWORD WINAPI glyph_thread(void* arg)
 
     for (int i = 0; i < t->rounds; ++i) {
         surface_fill(&t->s, 120, 160, 200);
-        if (!icon_draw(t->s.dc, t->cmd, 0, 0, t->size, t->ink[0], t->ink[1], t->ink[2]))
+        if (!icon_draw(t->s.dc, t->cmd, 0, 0, t->size, t->ink))
             t->ok = false;
     }
     TRACE_THREAD_CRASHES_END("glyph-draw test thread");
@@ -1119,7 +1121,8 @@ static void t7_98_glyphs_survive_concurrent_draws(void)
 {
     static const Command cmds[4]   = { CMD_PREV, CMD_NEXT, CMD_ZOOM_IN, CMD_SETTINGS };
     static const int     sizes[4]  = { 32, 48, 64, 96 };
-    static const int     inks[4][3] = { {255,0,0}, {0,255,0}, {0,0,255}, {255,255,0} };
+    static const color_bgr inks[4] = { color_bgr_of(0, 0, 255), color_bgr_of(0, 255, 0),
+                                       color_bgr_of(255, 0, 0), color_bgr_of(0, 255, 255) };
     static unsigned char masks[4][96 * 96];
     GlyphThread threads[4];
     HANDLE      joined[4];
@@ -1133,9 +1136,7 @@ static void t7_98_glyphs_survive_concurrent_draws(void)
         }
         threads[i].cmd   = cmds[i];
         threads[i].size  = sizes[i];
-        threads[i].ink[0] = inks[i][0];
-        threads[i].ink[1] = inks[i][1];
-        threads[i].ink[2] = inks[i][2];
+        threads[i].ink   = inks[i];
         threads[i].mask  = masks[i];
         threads[i].rounds = 20;
         threads[i].ok    = false;
@@ -1157,9 +1158,9 @@ static void t7_98_glyphs_survive_concurrent_draws(void)
         for (int y = 0; y < threads[i].size; ++y) {
             for (int x = 0; x < threads[i].size; ++x) {
                 int a = threads[i].mask[(size_t)y * threads[i].size + x];
-                int er = (120 * (255 - a) + threads[i].ink[0] * a) / 255;
-                int eg = (160 * (255 - a) + threads[i].ink[1] * a) / 255;
-                int eb = (200 * (255 - a) + threads[i].ink[2] * a) / 255;
+                int er = (120 * (255 - a) + color_bgr_getr(threads[i].ink) * a) / 255;
+                int eg = (160 * (255 - a) + color_bgr_getg(threads[i].ink) * a) / 255;
+                int eb = (200 * (255 - a) + color_bgr_getb(threads[i].ink) * a) / 255;
                 int r, g, b;
                 surface_pixel(&threads[i].s, x, y, &r, &g, &b);
                 if (r != er || g != eg || b != eb) ++wrong;

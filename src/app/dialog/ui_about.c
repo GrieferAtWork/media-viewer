@@ -150,7 +150,8 @@ static void about_layout(AboutWindow* a)
     UINT dpi = GetDpiForWindow(a->_hwnd);
     a->_pad = dpi_scale(ABOUT_PAD_LOGICAL, dpi);
 
-    COLORREF bg = RGB(c->display_bg[0], c->display_bg[1], c->display_bg[2]);
+    COLORREF bg = RGB(color_bgr_getr(c->display_bg), color_bgr_getg(c->display_bg),
+                      color_bgr_getb(c->display_bg));
     if (bg != a->_bg || !a->_bg_brush) {
         if (a->_bg_brush) gle_warnif(!DeleteObject(a->_bg_brush));
         a->_bg_brush = CreateSolidBrush(bg);
@@ -208,7 +209,9 @@ static void about_layout(AboutWindow* a)
             DrawIconEx(a->_band_dc, a->_pad, a->_pad, icon_handle,
                        a->_icon_size, a->_icon_size, 0, NULL, DI_NORMAL);
 
-        gle_warnif(SetTextColor(a->_band_dc, RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2])) == CLR_INVALID);
+        gle_warnif(SetTextColor(a->_band_dc, RGB(color_bgr_getr(c->text_fg),
+                                                 color_bgr_getg(c->text_fg),
+                                                 color_bgr_getb(c->text_fg))) == CLR_INVALID);
         gle_warnif(!SetBkMode(a->_band_dc, TRANSPARENT));
 
         RECT name_rc  = { text_x, a->_pad, text_x + text_w, a->_pad + name_h };
@@ -370,7 +373,9 @@ static LRESULT CALLBACK about_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         case WM_CTLCOLORSTATIC: {
             if (a && a->_bg_brush) {
                 const Config* c = app_config(a->_app);
-                gle_warnif(SetTextColor((HDC)wp, RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2])) == CLR_INVALID);
+                gle_warnif(SetTextColor((HDC)wp, RGB(color_bgr_getr(c->text_fg),
+                                                     color_bgr_getg(c->text_fg),
+                                                     color_bgr_getb(c->text_fg))) == CLR_INVALID);
                 gle_warnif(SetBkColor((HDC)wp, a->_bg) == CLR_INVALID);
                 return (LRESULT)a->_bg_brush;
             }

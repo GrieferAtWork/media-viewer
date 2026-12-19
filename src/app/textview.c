@@ -66,8 +66,10 @@ static void apply_style(const TextView* tv)
 {
     const Config* c = window_config(tv->_owner_window);
 
-    int bg = SC_RGB(c->display_bg[0], c->display_bg[1], c->display_bg[2]);
-    int fg = SC_RGB(c->text_fg[0],    c->text_fg[1],    c->text_fg[2]);
+    int bg = SC_RGB(color_bgr_getr(c->display_bg), color_bgr_getg(c->display_bg),
+                    color_bgr_getb(c->display_bg));
+    int fg = SC_RGB(color_bgr_getr(c->text_fg),    color_bgr_getg(c->text_fg),
+                    color_bgr_getb(c->text_fg));
 
     sci(tv, SCI_SETCODEPAGE, SC_CP_UTF8, 0);
     sci(tv, SCI_SETREADONLY, 0, 0);
@@ -84,13 +86,16 @@ static void apply_style(const TextView* tv)
     sci(tv, SCI_STYLECLEARALL, 0, 0); // Copy "STYLE_DEFAULT" into everything else
 
     /* Selection colour */
-    sci(tv, SCI_SETSELBACK, 1, SC_RGB(c->text_selection[0], c->text_selection[1], c->text_selection[2]));
+    sci(tv, SCI_SETSELBACK, 1, SC_RGB(color_bgr_getr(c->text_selection),
+                                     color_bgr_getg(c->text_selection),
+                                     color_bgr_getb(c->text_selection)));
 
     /* Current line highlight, solid caret */
     sci(tv, SCI_SETCARETLINEVISIBLE, 1, 0);
     sci(tv, SCI_SETCARETSTYLE, CARETSTYLE_LINE, 0);
     sci(tv, SCI_SETELEMENTCOLOUR, SC_ELEMENT_CARET_LINE_BACK,
-        SC_RGB(c->text_line_bg[0], c->text_line_bg[1], c->text_line_bg[2]));
+        SC_RGB(color_bgr_getr(c->text_line_bg), color_bgr_getg(c->text_line_bg),
+               color_bgr_getb(c->text_line_bg)));
     sci(tv, SCI_SETELEMENTCOLOUR, SC_ELEMENT_CARET,
         fg | (int)((unsigned)c->caret_alpha << 24));
     sci(tv, SCI_SETCARETPERIOD, c->caret_blink_ms, 0);
@@ -103,12 +108,18 @@ static void apply_style(const TextView* tv)
     /* Line-number margin on the left */
     sci(tv, SCI_SETMARGINS, 2, 0); /* 2 margins: lno-column, pad-column */
     sci(tv, SCI_SETMARGINTYPEN, 0, SC_MARGIN_NUMBER);
-    sci(tv, SCI_STYLESETFORE, STYLE_LINENUMBER, SC_RGB(c->text_number_fg[0], c->text_number_fg[1], c->text_number_fg[2]));
-    sci(tv, SCI_STYLESETBACK, STYLE_LINENUMBER, SC_RGB(c->text_number_bg[0], c->text_number_bg[1], c->text_number_bg[2]));
+    sci(tv, SCI_STYLESETFORE, STYLE_LINENUMBER, SC_RGB(color_bgr_getr(c->text_number_fg),
+                                                       color_bgr_getg(c->text_number_fg),
+                                                       color_bgr_getb(c->text_number_fg)));
+    sci(tv, SCI_STYLESETBACK, STYLE_LINENUMBER, SC_RGB(color_bgr_getr(c->text_number_bg),
+                                                       color_bgr_getg(c->text_number_bg),
+                                                       color_bgr_getb(c->text_number_bg)));
     sci(tv, SCI_SETMARGINWIDTHN, 1, c->number_pad); /* Width of pad-column */
 
     /* Make whitespace visible */
-    sci(tv, SCI_SETELEMENTCOLOUR, SC_ELEMENT_WHITE_SPACE, SC_RGBA(c->text_ws_fg[0], c->text_ws_fg[1], c->text_ws_fg[2], 0xff));
+    sci(tv, SCI_SETELEMENTCOLOUR, SC_ELEMENT_WHITE_SPACE,
+        SC_RGBA(color_bgr_getr(c->text_ws_fg), color_bgr_getg(c->text_ws_fg),
+                color_bgr_getb(c->text_ws_fg), 0xff));
     sci(tv, SCI_SETVIEWWS, SCWS_VISIBLEALWAYS, 0);
     sci(tv, SCI_SETTABDRAWMODE, SCTD_LONGARROW, 0);
     sci(tv, SCI_SETWHITESPACESIZE, c->whitespace_size, 0);

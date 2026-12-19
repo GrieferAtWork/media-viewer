@@ -136,8 +136,8 @@ static COLORREF face_ink_rect(const Config* cfg, HDC dc, int x, int y, int w, in
     int face = samples ? (int)(sum / samples) : 128;
 
     int ir, ig, ib;
-    if (face >= 128) { ir = cfg->display_bg[0]; ig = cfg->display_bg[1]; ib = cfg->display_bg[2]; }
-    else            { ir = cfg->text_fg[0];    ig = cfg->text_fg[1];    ib = cfg->text_fg[2];    }
+    if (face >= 128) { ir = color_bgr_getr(cfg->display_bg); ig = color_bgr_getg(cfg->display_bg); ib = color_bgr_getb(cfg->display_bg); }
+    else             { ir = color_bgr_getr(cfg->text_fg);    ig = color_bgr_getg(cfg->text_fg);    ib = color_bgr_getb(cfg->text_fg);    }
 
     int ink = (ir * 299 + ig * 587 + ib * 114) / 1000;
     if (ink - face < 64 && face - ink < 64) {

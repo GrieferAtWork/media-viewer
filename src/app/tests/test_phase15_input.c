@@ -339,11 +339,12 @@ static void t15_25_colour_edits_drive_the_swatch(void)
     gle_warnif(!SetWindowTextW(edit, L""));
     type_into(edit, "#123456");
 
-    int sr, sg, sb;
-    expect(test_settings_swatch(s, "text-selection-color", &sr, &sg, &sb),
+    color_bgr want;
+    expect(test_settings_swatch(s, "text-selection-color", &want),
            "no swatch for text-selection-color");
-    expect(sr == 0x12 && sg == 0x34 && sb == 0x56,
-           "the swatch reads %d,%d,%d instead of 18,52,86", sr, sg, sb);
+    expect(want == color_bgr_of(0x56, 0x34, 0x12),
+           "the swatch reads %d,%d,%d instead of 18,52,86",
+           color_bgr_getr(want), color_bgr_getg(want), color_bgr_getb(want));
 
     int x, y, w, h;
     expect(test_settings_swatch_rect(s, "text-selection-color", &x, &y, &w, &h),
@@ -611,15 +612,13 @@ static void t15_30_the_filter_box_only_shows_on_all_settings(void)
 /* Pixels of a control's face that differ from a reference colour: the glyph of
    a checkbox, the label of a button. */
 static long ink_against(const Frame* f, int x, int y, int w, int h,
-                        int want_r, int want_g, int want_b)
+                        color_bgr want)
 {
     long n = 0;
     for (int yy = y; yy < y + h; ++yy)
         for (int xx = x; xx < x + w; ++xx) {
             pixel_bgra p = test_frame_px(f, xx, yy);
-            if (abs(pixel_bgra_getr(p) - want_r) > 8 ||
-                abs(pixel_bgra_getg(p) - want_g) > 8 ||
-                abs(pixel_bgra_getb(p) - want_b) > 8) ++n;
+            if (!colours_close(pixel_bgra_ascolor(p), want, 8)) ++n;
         }
     return n;
 }
@@ -656,9 +655,9 @@ static void t15_35_checkbox_is_the_system_control(void)
     Frame* f = test_window_capture(s->_hwnd);
     if (!f) { settings_window_close(s); return; }
 
-    int want_r = cfg->display_bg[0], want_g = cfg->display_bg[1], want_b = cfg->display_bg[2];
+    color_bgr want = cfg->display_bg;
 
-    long ink_off = ink_against(f, tl.x, tl.y, bw, bh, want_r, want_g, want_b);
+    long ink_off = ink_against(f, tl.x, tl.y, bw, bh, want);
     expect(ink_off > 0, "the checkbox paints nothing: its whole face is the page colour");
 
     SendMessageW(box, BM_SETCHECK,
@@ -667,7 +666,7 @@ static void t15_35_checkbox_is_the_system_control(void)
     Frame* g = test_window_capture(s->_hwnd);
     if (!g) { settings_window_close(s); return; }
 
-    long ink_on = ink_against(g, tl.x, tl.y, bw, bh, want_r, want_g, want_b);
+    long ink_on = ink_against(g, tl.x, tl.y, bw, bh, want);
     test_frame_free(f);
     test_frame_free(g);
 
@@ -926,28 +925,24 @@ static pixel_bgra glyph_face(const SettingsWindow* s, HWND h, const Frame* f)
 
 /* One capture, both glyph faces. */
 static void expect_glyph_faces(const SettingsWindow* s, HWND revert, HWND reset,
-                               int want_r, int want_g, int want_b, const char* state)
+                               color_bgr want, const char* state)
 {
     Frame* f = test_window_capture(s->_hwnd);
     if (!f) return;
 
     pixel_bgra glyph = glyph_face(s, revert, f);
     expect(glyph != 0, "the revert glyph is outside the capture");
-    expect(abs(pixel_bgra_getr(glyph) - want_r) <= 8 &&
-           abs(pixel_bgra_getg(glyph) - want_g) <= 8 &&
-           abs(pixel_bgra_getb(glyph) - want_b) <= 8,
+    expect(colours_close(pixel_bgra_ascolor(glyph), want, 8),
            "a %s revert glyph is %d,%d,%d, expected %d,%d,%d", state,
            pixel_bgra_getr(glyph), pixel_bgra_getg(glyph), pixel_bgra_getb(glyph),
-           want_r, want_g, want_b);
+           color_bgr_getr(want), color_bgr_getg(want), color_bgr_getb(want));
 
     glyph = glyph_face(s, reset, f);
     expect(glyph != 0, "the reset glyph is outside the capture");
-    expect(abs(pixel_bgra_getr(glyph) - want_r) <= 8 &&
-           abs(pixel_bgra_getg(glyph) - want_g) <= 8 &&
-           abs(pixel_bgra_getb(glyph) - want_b) <= 8,
+    expect(colours_close(pixel_bgra_ascolor(glyph), want, 8),
            "a %s reset glyph is %d,%d,%d, expected %d,%d,%d", state,
            pixel_bgra_getr(glyph), pixel_bgra_getg(glyph), pixel_bgra_getb(glyph),
-           want_r, want_g, want_b);
+           color_bgr_getr(want), color_bgr_getg(want), color_bgr_getb(want));
 
     test_frame_free(f);
 }
@@ -977,17 +972,17 @@ static void t15_46_revert_and_reset_show_their_state(void)
     expect(control_client_rect(s, revert, NULL, NULL, NULL, NULL),
            "the zoom-step revert button is parked off the band");
 
-    int band_r = cfg->bar_bg[0], band_g = cfg->bar_bg[1], band_b = cfg->bar_bg[2];
-    int lit_r  = settings_smaller(255, band_r + 40),
-        lit_g  = settings_smaller(255, band_g + 40),
-        lit_b  = settings_smaller(255, band_b + 40);
+    color_bgr band = cfg->bar_bg;
+    color_bgr lit  = color_bgr_of(settings_smaller(255, color_bgr_getb(band) + 40),
+                                  settings_smaller(255, color_bgr_getg(band) + 40),
+                                  settings_smaller(255, color_bgr_getr(band) + 40));
 
-    expect_glyph_faces(s, revert, reset, band_r, band_g, band_b, "unusable");
+    expect_glyph_faces(s, revert, reset, band, "unusable");
 
     expect(test_settings_set_text(s, "zoom-step", "0.2"), "staging zoom-step failed");
     expect(test_settings_pending(s) > 0, "staging zoom-step left nothing pending");
 
-    expect_glyph_faces(s, revert, reset, lit_r, lit_g, lit_b, "usable");
+    expect_glyph_faces(s, revert, reset, lit, "usable");
     settings_window_close(s);
 }
 
@@ -1027,11 +1022,12 @@ static void t15_47_a_fixed_value_clears_its_warning(void)
     expect(test_settings_warning_count(s) == 0,
            "the fixed colour left %d warning(s) behind", test_settings_warning_count(s));
 
-    int r, g, b;
-    expect(test_settings_swatch(s, "text-selection-color", &r, &g, &b),
+    color_bgr want;
+    expect(test_settings_swatch(s, "text-selection-color", &want),
            "no swatch for text-selection-color");
-    expect(r == 0x12 && g == 0x34 && b == 0x56,
-           "the swatch reads %d,%d,%d after the fix", r, g, b);
+    expect(want == color_bgr_of(0x56, 0x34, 0x12),
+           "the swatch reads %d,%d,%d after the fix",
+           color_bgr_getr(want), color_bgr_getg(want), color_bgr_getb(want));
     settings_window_close(s);
 }
 
@@ -1285,10 +1281,13 @@ static void t15_61_a_font_button_opens_the_font_picker(void)
                 if (f) {
                     pixel_bgra face = test_frame_px(f, tl.x + 4, tl.y + (rc.bottom - rc.top) / 2);
                     expect(face != 0, "the '%s' button is outside the capture", keys[i]);
-                    int want_r = settings_larger(0, settings_smaller(255, cfg->bar_bg[0] + 40));
-                    expect(abs(pixel_bgra_getr(face) - want_r) <= 6,
-                           "the '%s' button face is %d, expected the band colour %d",
-                           keys[i], pixel_bgra_getr(face), want_r);
+                    color_bgr want = color_bgr_of(settings_smaller(255, color_bgr_getb(cfg->bar_bg) + 40),
+                                                  settings_smaller(255, color_bgr_getg(cfg->bar_bg) + 40),
+                                                  settings_smaller(255, color_bgr_getr(cfg->bar_bg) + 40));
+                    expect(colours_close(pixel_bgra_ascolor(face), want, 6),
+                           "the '%s' button face is %d,%d,%d, expected the band colour %d,%d,%d",
+                           keys[i], pixel_bgra_getr(face), pixel_bgra_getg(face), pixel_bgra_getb(face),
+                           color_bgr_getr(want), color_bgr_getg(want), color_bgr_getb(want));
                     test_frame_free(f);
                 }
             }
@@ -1344,13 +1343,16 @@ static void t15_59_the_swatch_opens_the_color_picker(void)
 
     /* A picked colour reaches the stage, the edit and the swatch. */
     test_dialog_answer_color(RGB(0x23, 0x45, 0x67));
-    int current_r = 0, current_g = 0, current_b = 0;
-    expect(test_settings_swatch(s, "display-background", &current_r, &current_g, &current_b),
+    color_bgr current;
+    expect(test_settings_swatch(s, "display-background", &current),
            "the preview has no colour to start the dialog with");
-    expect(test_dialog_color_current() == RGB(current_r, current_g, current_b),
+    expect(test_dialog_color_current() == RGB(color_bgr_getr(current),
+                                              color_bgr_getg(current),
+                                              color_bgr_getb(current)),
            "the dialog was opened with %02x%02x%02x, the preview shows %02x%02x%02x",
            GetRValue(test_dialog_color_current()), GetGValue(test_dialog_color_current()),
-           GetBValue(test_dialog_color_current()), current_r, current_g, current_b);
+           GetBValue(test_dialog_color_current()),
+           color_bgr_getr(current), color_bgr_getg(current), color_bgr_getb(current));
     expect(test_dialog_color_owner() == s->_hwnd,
            "the color dialog has no owner window");
 

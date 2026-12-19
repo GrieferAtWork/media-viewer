@@ -42,7 +42,7 @@ typedef struct SgiCtx {
     bool             streaming;   /* LoaderOptions.stream_frames */
     SgiHead          head;        /* [const] the checked header */
     long long        first_block; /* 512 for a plain picture; 512 + 8 * planes * height
-                                   for a run-length one */
+                                  for a run-length one */
     unsigned char*   block;       /* [1..1] [owned] one scanline's run-length bytes */
     size_t           block_cap;   /* 4 * width + 10 */
     Image            frame0;      /* [owned] the picture, kept until handed over */

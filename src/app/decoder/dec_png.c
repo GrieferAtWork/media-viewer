@@ -28,11 +28,11 @@
 #define PNG_ROW_BLOCK 32
 
 typedef struct PngCtx {
-    ByteSource    src;           /* [owned] the handle the probe opened */
-    Application*  app;           /* [1..1] [const] the app its Images are booked on */
-    bool          sequential;    /* the handle cannot be re-wound */
-    png_structp   png;           /* [0..1] [owned] the live read structure */
-    png_infop     info;          /* [0..1] owned by png */
+    ByteSource    src;             /* [owned] the handle the probe opened */
+    Application*  app;             /* [1..1] [const] the app its Images are booked on */
+    bool          sequential;      /* the handle cannot be re-wound */
+    png_structp   png;             /* [0..1] [owned] the live read structure */
+    png_infop     info;            /* [0..1] owned by png */
 
     int           w, h;
     int           frames;          /* 1 for a still, the acTL count for an APNG */
@@ -43,8 +43,7 @@ typedef struct PngCtx {
     int           fx, fy, fw, fh;  /* the rectangle of the frame at cursor */
     int           dispose, blend;  /* its fcTL dispose and blend ops */
     bool          interlaced;      /* the file is Adam7 interlaced */
-    bool          opaque_rows;     /* libpng pads the alpha byte: no alpha channel,
-                                    no tRNS */
+    bool          opaque_rows;     /* libpng pads the alpha byte: no alpha channel, no tRNS */
     bool          streaming;
     bool          stream_open;     /* the read structure sits in the frame data */
 
@@ -59,9 +58,9 @@ typedef struct PngCtx {
     Image         canvas;          /* [owned] everything painted up to cursor */
     Image         scratch;         /* [owned] a frame smaller than the canvas */
     png_bytep*    rows;            /* [0..h] [owned] row table of the frame read */
-    pixel_bgra*   restore;           /* [0..restore_cap] [owned] the canvas copy a
-                                     dispose-previous frame restores from */
-    size_t        restore_cap;       /* pixels in restore */
+    pixel_bgra*   restore;         /* [0..restore_cap] [owned] the canvas copy a
+                                   dispose-previous frame restores from */
+    size_t        restore_cap;     /* pixels in restore */
     bool          restore_valid;
 } PngCtx;
 

@@ -475,7 +475,7 @@ static void t13_11_backdrop_tracks_view(Window* win)
     test_media_display_rect(item, &x0, &y0, &x1, &y1);
     expect(x1 > x0 && y1 > y0, "no part of the video is on screen");
 
-    test_config_set_colour(cfg, "display-background", 0x11, 0x22, 0x33);
+    test_config_set_colour(cfg, "display-background", color_bgr_of(0x33, 0x22, 0x11));
     test_video_settle(win);
     Frame* a = test_frame_capture(win, window_render(win));
     BarAreas areas;
@@ -494,16 +494,16 @@ static void t13_11_backdrop_tracks_view(Window* win)
     test_frame_free(b);
 
     /* A bar-colour change repaints the band with the view unchanged. */
-    test_config_set_colour(cfg, "bar-background", 0x77, 0x88, 0x99);
+    test_config_set_colour(cfg, "bar-background", color_bgr_of(0x99, 0x88, 0x77));
     test_video_settle(win);
     Frame* band = test_frame_capture(win, window_render(win));
     expect_region_is(band, areas.band.left, areas.band.top, band->w - 1, band->h - 1,
-                     pixel_bgra_of(0x99, 0x88, 0x77, 255),
+                     color_bgr_aspixel(color_bgr_of(0x99, 0x88, 0x77), 255),
                      "the band did not take the changed bar colour");
     test_frame_free(band);
 
     /* A display-background change repaints the area with the view unchanged. */
-    test_config_set_colour(cfg, "display-background", 0x44, 0x55, 0x66);
+    test_config_set_colour(cfg, "display-background", color_bgr_of(0x66, 0x55, 0x44));
     test_video_settle(win);
     Frame* c = test_frame_capture(win, window_render(win));
     off = area_pixels_off_colour(c, area_bottom, x0, y0, x1, y1, 0x44, 0x55, 0x66);
@@ -614,7 +614,7 @@ static void t13_12_pan_above_top_edge(Window* win)
 /* ---------------- T13.13 a video frame leaves the backdrop beside its rect */
 
 enum { kTintW = 8, kTintH = 6 };
-enum { kTintR = 0xFF, kTintG = 0x00, kTintB = 0xFF };
+static const color_bgr kTint = color_bgr_of(0xFF, 0x00, 0xFF);
 
 static void t13_13_a_frame_leaves_the_backdrop(Window* win)
 {
@@ -627,7 +627,7 @@ static void t13_13_a_frame_leaves_the_backdrop(Window* win)
     Media* item = render_media(r);
 
     transform_set_mode(media_view(item), ZOOM_FIT);
-    test_config_set_colour(cfg, "display-background", 0x11, 0x22, 0x33);
+    test_config_set_colour(cfg, "display-background", color_bgr_of(0x33, 0x22, 0x11));
     test_video_settle(win);
 
     int x0, y0, x1, y1;
@@ -637,13 +637,13 @@ static void t13_13_a_frame_leaves_the_backdrop(Window* win)
            x0, y0, x1, y1);
 
     /* Mark the background beside the rect by hand. */
-    test_frame_paint(r, 0, 0, kTintW, kTintH, kTintR, kTintG, kTintB);
+    test_frame_paint(r, 0, 0, kTintW, kTintH, kTint);
 
     /* A frame advance paints inside the rect only: the mark is still there. */
     video_set_playing(video, true);
     advance_one_frame(video, win);
     Frame* f = test_frame_capture(win, r);
-    expect_region_is(f, 0, 0, kTintW - 1, kTintH - 1, pixel_bgra_of(kTintB, kTintG, kTintR, 255),
+    expect_region_is(f, 0, 0, kTintW - 1, kTintH - 1, color_bgr_aspixel(kTint, 255),
                      "the frame composite repainted the backdrop beside the media rect");
     test_frame_free(f);
 

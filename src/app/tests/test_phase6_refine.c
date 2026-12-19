@@ -324,9 +324,7 @@ static void t6_24_pan_reuses_cells(Window* win)
     /* The newly visible cells match the kernel applied directly to the media. */
     MediaBg bg;
     bg.mode = MEDIA_BG_SOLID;
-    bg.rgb[0] = cfg->display_bg[0];
-    bg.rgb[1] = cfg->display_bg[1];
-    bg.rgb[2] = cfg->display_bg[2];
+    bg.rgb = cfg->display_bg;
     bg.tile = 0;
 
     unsigned char* row = heap_alloc_zero((size_t)view.dw * 4);
@@ -348,7 +346,7 @@ static void t6_24_pan_reuses_cells(Window* win)
 
     /* Space the media no longer covers is the display background. */
     expect_region_is(g1, 0, 200, after.x0 - 1, 210,
-                     pixel_bgra_of(cfg->display_bg[2], cfg->display_bg[1], cfg->display_bg[0], 255),
+                     color_bgr_aspixel(cfg->display_bg, 255),
                      "the area the media left shows the display background");
 
     test_frame_free(g0);

@@ -8,6 +8,7 @@
 #include <windows.h>
 #include "input.h"     /* Command enum and Binding: the bindings live in the config */
 #include "mediatype.h" /* MediaKind: the default-zoom keys are chosen by media class */
+#include "pixel.h"     /* color_bgr: every stored colour */
 
 /* A command can be triggered by several keys and mouse gestures. The cap is a
    fixed size because the command list is compile-time fixed. */
@@ -137,10 +138,10 @@ typedef struct ConfigWarnings {
 /* The settings of one Application. Its heap strings are owned by it and replaced
    by the setters. Sizes are logical (96 dpi) pixels. */
 typedef struct Config {
-    unsigned char display_bg[3];      /* everything that is not media or UI */
-    unsigned char bar_bg[3];          /* control-bar band */
-    unsigned char text_fg[3];         /* status / error text */
-    unsigned char media_bg[3];        /* solid "media background" colour */
+    color_bgr display_bg;             /* everything that is not media or UI */
+    color_bgr bar_bg;                 /* control-bar band */
+    color_bgr text_fg;                /* status / error text */
+    color_bgr media_bg;               /* solid "media background" colour */
     MediaBgMode media_bg_mode;        /* checkerboard (default) or solid */
     bool media_bg_alias;              /* true: media_bg tracks display_bg */
     int checker_tile;                 /* logical px per tile: 1..10000 */
@@ -163,11 +164,11 @@ typedef struct Config {
 
     /* Text pane (Scintilla): margins and sizes are pane pixels, taken as
        given - Scintilla does its own DPI handling. */
-    unsigned char text_selection[3];  /* selection highlight */
-    unsigned char text_line_bg[3];    /* caret-line highlight */
-    unsigned char text_number_fg[3];  /* line-number text */
-    unsigned char text_number_bg[3];  /* line-number margin */
-    unsigned char text_ws_fg[3];      /* visible-whitespace glyph */
+    color_bgr text_selection;         /* selection highlight */
+    color_bgr text_line_bg;           /* caret-line highlight */
+    color_bgr text_number_fg;         /* line-number text */
+    color_bgr text_number_bg;         /* line-number margin */
+    color_bgr text_ws_fg;             /* visible-whitespace glyph */
     int caret_alpha;                  /* caret opacity 0..255 */
     int caret_blink_ms;               /* caret blink period: 0 = steady */
     int caret_width;                  /* caret thickness in px */
@@ -330,7 +331,7 @@ bool config_is_placement_key(const ConfigKey* key);
    released with config_snapshot_free().
    -------------------------------------------------------------------------- */
 /* Copy the live config into `out`. false when an allocation failed. */
-bool config_snapshot(Config* cfg, Config* out);           // [lock]
+bool config_snapshot(Config* cfg, Config* out); // [lock]
 void config_snapshot_free(Config* stage);
 
 /* Set one key of a staged copy. The live config is not touched. */
@@ -339,7 +340,7 @@ bool config_stage_set(Config* stage, const char* key, const char* text,
 
 /* Commit a staged copy: every key of `stage` goes into the live config. Returns
    true when at least one value changed. */
-bool config_apply(Config* cfg, const Config* stage);      // [lock]
+bool config_apply(Config* cfg, const Config* stage); // [lock]
 
 /* `[lock]` on an entry point: it takes the config's own lock, so it is safe
    to call from any thread. Reading through the pointer `app_config()` returns
@@ -364,7 +365,7 @@ void config_init(Config* cfg);
 void config_fini(Config* cfg);
 
 /* Restore the built-in defaults (clears warnings and the dirty flag). */
-void config_reset(Config* cfg);                // [lock]
+void config_reset(Config* cfg); // [lock]
 
 /* The .ini sits next to the exe, named after it. A path supplied here overrides
    that; NULL restores the exe-derived default. Neither call touches the model,
@@ -374,11 +375,11 @@ void        config_set_path(Config* cfg, const char* path);
 
 /* true when a file was read; a missing file is not an error - defaults stay in
    effect. */
-bool config_load(Config* cfg);              // [lock]
+bool config_load(Config* cfg); // [lock]
 bool config_load_file(Config* cfg, const char* path); // [lock]
 
 /* true when a file was written, false when nothing changed. */
-bool config_save(Config* cfg);              // [lock]
+bool config_save(Config* cfg); // [lock]
 
 /* Set a key from text exactly as the .ini parser would: invalid text is rejected
    (previous value kept) and warned about. true on success. */
@@ -390,9 +391,9 @@ bool config_set_int(Config* cfg, const char* key, long long value); // [lock]
 ZoomMode config_default_zoom(Config* cfg, MediaKind kind, bool animated); // [lock]
 
 /* Canonical .ini text of the current config (heap string, caller frees). */
-char* config_serialize(Config* cfg);        // [lock]
+char* config_serialize(Config* cfg); // [lock]
 
-void config_clear_warnings(Config* cfg);      // [lock]
+void config_clear_warnings(Config* cfg); // [lock]
 
 /* Called by window.c on move/resize so the geometry can be remembered (sizes are
    logical px; disabled by remember-position = false). `x`/`y` are the outer origin
@@ -407,12 +408,12 @@ bool config_preserve_access_time(Config* cfg);   // [lock]
 
 
 #ifndef WITHOUT_TESTS
-bool test_config_dirty(Config* cfg);           // [lock]
+bool test_config_dirty(Config* cfg); // [lock]
 
-bool test_config_set_bool(Config* cfg, const char* key, bool value);            // [lock]
-bool test_config_set_int(Config* cfg, const char* key, int value);             // [lock]
-bool test_config_set_double(Config* cfg, const char* key, double value);        // [lock]
-bool test_config_set_colour(Config* cfg, const char* key, int r, int g, int b); // [lock]
+bool test_config_set_bool(Config* cfg, const char* key, bool value);        // [lock]
+bool test_config_set_int(Config* cfg, const char* key, int value);          // [lock]
+bool test_config_set_double(Config* cfg, const char* key, double value);    // [lock]
+bool test_config_set_colour(Config* cfg, const char* key, color_bgr value); // [lock]
 
 /* Lookups: canonical text of the current value (heap string, caller frees) and
    of the documented default. The default text and the key list are static table
@@ -425,11 +426,11 @@ bool        test_config_key_exists(const char* key);
 /* How many triggers a command has, and the index-th one of them. Reading these
    through the accessors is safe on any thread; indexing c->bindings directly
    needs the lock. */
-int test_config_binding_count(Config* cfg, Command cmd);                  // [lock]
-const Binding* test_config_binding(Config* cfg, Command cmd, int index);  // [lock]
+int test_config_binding_count(Config* cfg, Command cmd);                 // [lock]
+const Binding* test_config_binding(Config* cfg, Command cmd, int index); // [lock]
 
 /* Invalid values, one heap string each: "line 4: zoom-step 'banana' ...". */
 int         test_config_warning_count(Config* cfg); // [lock]
-const char* test_config_warning(Config* cfg, int index);  // [lock]
+const char* test_config_warning(Config* cfg, int index); // [lock]
 #endif // !WITHOUT_TESTS
 #endif

@@ -209,8 +209,15 @@ bool channels_close(pixel_bgra a, pixel_bgra b, int tolerance)
            channel_delta(pixel_bgra_geta(a), pixel_bgra_geta(b)) <= tolerance;
 }
 
+bool colours_close(color_bgr a, color_bgr b, int tolerance)
+{
+    return channel_delta(color_bgr_getb(a), color_bgr_getb(b)) <= tolerance &&
+           channel_delta(color_bgr_getg(a), color_bgr_getg(b)) <= tolerance &&
+           channel_delta(color_bgr_getr(a), color_bgr_getr(b)) <= tolerance;
+}
+
 void test_frame_paint(Render* render, int x0, int y0, int x1, int y1,
-                      int r, int g, int b)
+                      color_bgr colour)
 {
     if (!render || !render->_scene_bits) return;
     if (x0 < 0) x0 = 0;
@@ -223,6 +230,6 @@ void test_frame_paint(Render* render, int x0, int y0, int x1, int y1,
         unsigned char* row = render->_scene_bits +
                              (size_t)(render->_viewport_y + y) * (size_t)render->_world_width * 4 +
                              (size_t)(render->_viewport_x + x0) * 4;
-        fill_bgra(row, x1 - x0, pixel_bgra_of(b, g, r, 255));
+        fill_bgra(row, x1 - x0, color_bgr_aspixel(colour, 255));
     }
 }

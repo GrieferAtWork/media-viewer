@@ -61,9 +61,9 @@ void media_overlay_draw_button(MediaOverlay* overlay, Window* window,
 void media_overlay_draw_loading(Window* window, HDC dc, int area_w, int area_h,
                                     int ox, int oy);
 
-/* The RGB of the ink the "Loading..." overlay's shadow is drawn in: black when
-   the configured text colour is light, white when it is dark. */
-void media_overlay_shadow_rgb(const Config* cfg, int* r, int* g, int* b);
+/* The ink the "Loading..." overlay's shadow is drawn in: black when the
+   configured text colour is light, white when it is dark. */
+color_bgr media_overlay_shadow_color(const Config* cfg);
 
 
 #ifndef WITHOUT_TESTS

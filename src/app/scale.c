@@ -171,34 +171,27 @@ ScaleKernel scale_method_for(const Config* c, ScaleSource source, int sw, int sh
 
 /* The second checkerboard tile: the configured media background shifted by 64
    levels, away from whichever edge it is closest to, so the pattern always shows. */
-static void partner_colour(const unsigned char rgb[3], unsigned char out[3])
+static color_bgr partner_colour(color_bgr cl)
 {
-    for (int i = 0; i < 3; ++i) {
-        int v = rgb[i];
-        out[i] = (unsigned char)(v + 64 <= 255 ? v + 64 : v - 64);
-    }
+    pixel_channel v;
+    v = color_bgr_getb(cl); cl = color_bgr_withb(cl, v + 64 <= 255 ? v + 64 : v - 64);
+    v = color_bgr_getg(cl); cl = color_bgr_withg(cl, v + 64 <= 255 ? v + 64 : v - 64);
+    v = color_bgr_getr(cl); cl = color_bgr_withr(cl, v + 64 <= 255 ? v + 64 : v - 64);
+    return cl;
 }
 
 /* The colour of the checkerboard tile at tile column tx, tile row ty. */
-static void tile_colour(const MediaBg* bg, int tx, int ty, unsigned char* out)
+static color_bgr tile_colour(const MediaBg* bg, int tx, int ty)
 {
-    unsigned char alt[3];
-    partner_colour(bg->rgb, alt);
-    const unsigned char* c = ((tx + ty) & 1) ? alt : bg->rgb;
-    out[0] = c[0]; out[1] = c[1]; out[2] = c[2];
+    return ((tx + ty) & 1) ? partner_colour(bg->rgb) : bg->rgb;
 }
 
-void media_bg_colour(const MediaBg* bg, int screen_x, int screen_y,
-                     unsigned char* out)
+color_bgr media_bg_colour(const MediaBg* bg, int screen_x, int screen_y)
 {
-    if (!bg || !out) return;
+    if (!bg) return 0;
 
-    if (bg->mode == MEDIA_BG_SOLID || bg->tile <= 0) {
-        out[0] = bg->rgb[0]; out[1] = bg->rgb[1]; out[2] = bg->rgb[2];
-        return;
-    }
-
-    tile_colour(bg, screen_x / bg->tile, screen_y / bg->tile, out);
+    if (bg->mode == MEDIA_BG_SOLID || bg->tile <= 0) return bg->rgb;
+    return tile_colour(bg, screen_x / bg->tile, screen_y / bg->tile);
 }
 
 /* --------------------------------------------------------------------------
@@ -239,8 +232,7 @@ static inline __m128i alpha_spread(__m128i p, bool high)
 }
 
 /* One BGRA pixel over one background colour. */
-static void blend_px(unsigned char* out, const pixel_bgra* src,
-                     unsigned char rb, unsigned char gb, unsigned char bb)
+static void blend_px(unsigned char* out, const pixel_bgra* src, color_bgr back)
 {
     pixel_bgra src_px = *src;
     int b = pixel_bgra_getb(src_px), g = pixel_bgra_getg(src_px),
@@ -252,22 +244,21 @@ static void blend_px(unsigned char* out, const pixel_bgra* src,
     }
 
     int inv = 255 - a;
-    pixel_bgra_wr(out, pixel_bgra_of((b * a + bb * inv + 127) / 255,
-                                     (g * a + gb * inv + 127) / 255,
-                                     (r * a + rb * inv + 127) / 255,
+    pixel_bgra_wr(out, pixel_bgra_of((b * a + color_bgr_getb(back) * inv + 127) / 255,
+                                     (g * a + color_bgr_getg(back) * inv + 127) / 255,
+                                     (r * a + color_bgr_getr(back) * inv + 127) / 255,
                                      255));
 }
 
 static void blend_uniform(unsigned char* dst, const pixel_bgra* src, int count,
-                          unsigned char rb, unsigned char gb, unsigned char bb)
+                          color_bgr back)
 {
     const __m128i zero     = _mm_setzero_si128();
     const __m128i all_ff   = _mm_set1_epi8(0xFF);
     const __m128i c255     = _mm_set1_epi16(255);
     const __m128i c127     = _mm_set1_epi16(127);
     const __m128i alpha_l  = _mm_set_epi16(255, 0, 0, 0, 255, 0, 0, 0);  /* lanes 3 and 7 */
-    const __m128i back_px  = _mm_set1_epi32((int)((unsigned)bb | ((unsigned)gb << 8) |
-                                                  ((unsigned)rb << 16)));
+    const __m128i back_px  = _mm_set1_epi32((int)back);
     const __m128i back_lo  = _mm_unpacklo_epi8(back_px, zero);   /* pixels 0,1 of a pair */
     const __m128i back_hi  = _mm_unpackhi_epi8(back_px, zero);   /* pixels 2,3 of a pair */
 
@@ -310,7 +301,7 @@ static void blend_uniform(unsigned char* dst, const pixel_bgra* src, int count,
     }
 
     for (; i < count; ++i)
-        blend_px(dst + (size_t)i * 4, src + (size_t)i, rb, gb, bb);
+        blend_px(dst + (size_t)i * 4, src + (size_t)i, back);
 }
 
 /* Blend `count` BGRA pixels of `src` onto the buffer at screen (screen_x,
@@ -321,7 +312,7 @@ static void blend_span(unsigned char* dst, const pixel_bgra* src, int count,
     if (!dst || !src || count <= 0 || !bg) return;
 
     if (bg->mode == MEDIA_BG_SOLID || bg->tile <= 0) {
-        blend_uniform(dst, src, count, bg->rgb[0], bg->rgb[1], bg->rgb[2]);
+        blend_uniform(dst, src, count, bg->rgb);
         return;
     }
 
@@ -334,10 +325,8 @@ static void blend_span(unsigned char* dst, const pixel_bgra* src, int count,
         int len = (tx + 1) * tile - x;
         if (len > count - i) len = count - i;
 
-        unsigned char back[3];
-        tile_colour(bg, tx, ty, back);
-        blend_uniform(dst + (size_t)i * 4, src + (size_t)i, len,
-                     back[0], back[1], back[2]);
+        color_bgr back = tile_colour(bg, tx, ty);
+        blend_uniform(dst + (size_t)i * 4, src + (size_t)i, len, back);
 
         x += len;
         i += len;
@@ -642,7 +631,7 @@ void scale_grid_nearest(const Image* src, int dw, int dh, CellGrid* g,
     int sy = clamp_index((int)(((2LL * dy + 1) * src->h) / (2 * dh)), src->h);
     const pixel_bgra* srow = src->bgra + (size_t)sy * (size_t)src->w;
 
-    pixel_bgra* out  = grid_cell(g, dy, x0);
+    pixel_bgra* out = grid_cell(g, dy, x0);
     unsigned char* done = grid_flag(g, dy, x0);
 
     /* The source index runs forward with an accumulator, so no column needs a
@@ -650,7 +639,7 @@ void scale_grid_nearest(const Image* src, int dw, int dh, CellGrid* g,
     const long long step = 2LL * src->w;
     const long long den  = 2LL * dw;
     long long first = (2LL * x0 + 1) * src->w;
-    int sx  = (int)(first / den);
+    int sx = (int)(first / den);
     long long rem = first % den;
 
     for (int x = x0; x < x1; ++x, ++out, ++done) {
@@ -671,7 +660,7 @@ int scale_grid_exact(const Image* src, int dw, int dh, CellGrid* g,
     Axis ay;
     axis_of(dy, src->h, dh, KERNEL_LINEAR, &ay);
 
-    pixel_bgra* out  = grid_cell(g, dy, x0);
+    pixel_bgra* out = grid_cell(g, dy, x0);
     unsigned char* done = grid_flag(g, dy, x0);
     int sampled = 0;
 

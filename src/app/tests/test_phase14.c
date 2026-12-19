@@ -471,7 +471,7 @@ static void t14_11_popup_painted(Window* win)
     expect(f != NULL, "the popup could not be captured: %s", util_last_error());
     if (!f) { click(r, "cancel"); free(a); return; }
 
-    expect_region_is(f, 0, 0, 2, 2, pixel_bgra_of(cfg->display_bg[2], cfg->display_bg[1], cfg->display_bg[0], 0),
+    expect_region_is(f, 0, 0, 2, 2, color_bgr_aspixel(cfg->display_bg, 0),
                      "the popup background");
 
     int x, y, w, h;
@@ -482,9 +482,9 @@ static void t14_11_popup_painted(Window* win)
     expect(test_rename_rect(r, "confirm", &x, &y, &w, &h), "Confirm has no rectangle");
     pixel_bgra bright = test_frame_px(f, x + w / 2, y + h / 2);
     expect(bright != 0, "the Confirm face is outside the capture");
-    expect(pixel_bgra_getr(bright) > cfg->bar_bg[0] ||
-           pixel_bgra_getg(bright) > cfg->bar_bg[1] ||
-           pixel_bgra_getb(bright) > cfg->bar_bg[2],
+    expect(pixel_bgra_getr(bright) > color_bgr_getr(cfg->bar_bg) ||
+           pixel_bgra_getg(bright) > color_bgr_getg(cfg->bar_bg) ||
+           pixel_bgra_getb(bright) > color_bgr_getb(cfg->bar_bg),
            "the enabled Confirm face is the plain bar colour");
 
     test_rename_type(r, "");
@@ -511,7 +511,7 @@ static void t14_11_popup_painted(Window* win)
 /* Ink per column of a button face: how many pixels of each column differ from
    the face colour. Returns the total ink of the face. */
 static int face_ink_columns(const Frame* f, int x, int y, int w, int h,
-                            int fr, int fg, int fb, int* columns)
+                            color_bgr face, int* columns)
 {
     app_assert(f != NULL);
     app_assert(columns != NULL);
@@ -521,8 +521,7 @@ static int face_ink_columns(const Frame* f, int x, int y, int w, int h,
         int ink = 0;
         for (int row = 0; row < h; ++row) {
             pixel_bgra px = test_frame_px(f, x + col, y + row);
-            if (pixel_bgra_getr(px) != fr || pixel_bgra_getg(px) != fg ||
-                pixel_bgra_getb(px) != fb) ++ink;
+            if (pixel_bgra_ascolor(px) != face) ++ink;
         }
         columns[col] = ink;
         total += ink;
@@ -550,9 +549,10 @@ static void t14_12_each_button_names_itself(Window* win)
     expect(f != NULL, "the popup could not be captured: %s", util_last_error());
     if (!f) { click(r, "cancel"); free(a); return; }
 
-    int fr = cfg->bar_bg[0] + 40; if (fr > 255) fr = 255;
-    int fg = cfg->bar_bg[1] + 40; if (fg > 255) fg = 255;
-    int fb = cfg->bar_bg[2] + 40; if (fb > 255) fb = 255;
+    int fr = color_bgr_getr(cfg->bar_bg) + 40; if (fr > 255) fr = 255;
+    int fg = color_bgr_getg(cfg->bar_bg) + 40; if (fg > 255) fg = 255;
+    int fb = color_bgr_getb(cfg->bar_bg) + 40; if (fb > 255) fb = 255;
+    color_bgr face = color_bgr_of(fb, fg, fr);
 
     int x, y, w, h;
     expect(test_rename_rect(r, "confirm", &x, &y, &w, &h), "Confirm has no rectangle");
@@ -564,8 +564,8 @@ static void t14_12_each_button_names_itself(Window* win)
     int* cancel_cols  = (int*)heap_alloc_zero((size_t)w * sizeof(int));
     expect(confirm_cols != NULL && cancel_cols != NULL, "out of memory for the label probe");
 
-    int confirm_ink = face_ink_columns(f, x, y, w, h, fr, fg, fb, confirm_cols);
-    int cancel_ink  = face_ink_columns(f, cx, cy, cw, ch, fr, fg, fb, cancel_cols);
+    int confirm_ink = face_ink_columns(f, x, y, w, h, face, confirm_cols);
+    int cancel_ink  = face_ink_columns(f, cx, cy, cw, ch, face, cancel_cols);
     expect(confirm_ink > 0, "the Confirm face has no label drawn");
     expect(cancel_ink > 0, "the Cancel face has no label drawn");
 

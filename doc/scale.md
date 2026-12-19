@@ -102,8 +102,8 @@ accumulates them (`doc/rendering.md`).
 
 ## Media background
 
-`media_bg_colour(bg, screen_x, screen_y, out)` answers "what colour is behind the
-media here":
+`media_bg_colour(bg, screen_x, screen_y)` returns the `color_bgr` behind the media at
+that screen pixel:
 
 - `MEDIA_BG_SOLID`, or a tile size of 0: the configured media background.
 - `MEDIA_BG_CHECKERBOARD`: tiles of `dpi_scale(checker-tile, window_dpi(win))` device

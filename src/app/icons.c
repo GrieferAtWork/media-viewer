@@ -18,7 +18,7 @@
 /* The icon resource id of every command, in enum order - 0 where the command
    has no glyph (the rename popup, closing the settings dialog). */
 static const int g_icon_ids[CMD_COUNT] = {
-    0,                        /* CMD_NONE */
+    0,                       /* CMD_NONE */
     CMD_ICON_PREV,           /* CMD_PREV */
     CMD_ICON_NEXT,           /* CMD_NEXT */
     CMD_ICON_FULLSCREEN,     /* CMD_TOGGLE_FULLSCREEN */
@@ -266,17 +266,18 @@ void icons_shutdown(void)
 /* The scratch surface holds at least size*size pixels; `stride` is its width.
    Mix the ink in wherever the glyph has coverage. */
 static void blend_ink(unsigned char* surface, int stride, const IconImage* ic, int size,
-                      unsigned char ink_r, unsigned char ink_g, unsigned char ink_b)
+                      color_bgr ink)
 {
+    int ink_b = color_bgr_getb(ink), ink_g = color_bgr_getg(ink), ink_r = color_bgr_getr(ink);
     for (int y = 0; y < size; ++y) {
         for (int x = 0; x < size; ++x) {
             int a = cell_coverage(ic, x, y, size);
             if (!a) continue;
 
             unsigned char* p = surface + ((size_t)y * (size_t)stride + (size_t)x) * 4;
-            p[0] = (unsigned char)(((int)p[0] * (255 - a) + (int)ink_b * a) / 255);
-            p[1] = (unsigned char)(((int)p[1] * (255 - a) + (int)ink_g * a) / 255);
-            p[2] = (unsigned char)(((int)p[2] * (255 - a) + (int)ink_r * a) / 255);
+            p[0] = (unsigned char)(((int)p[0] * (255 - a) + ink_b * a) / 255);
+            p[1] = (unsigned char)(((int)p[1] * (255 - a) + ink_g * a) / 255);
+            p[2] = (unsigned char)(((int)p[2] * (255 - a) + ink_r * a) / 255);
         }
     }
 }
@@ -285,25 +286,23 @@ static void blend_ink(unsigned char* surface, int stride, const IconImage* ic, i
    locked for the whole round trip: the scratch surface is the one shared
    between threads, so a draw keeps it to itself from the blit in to the blit
    back out. */
-static bool draw_glyph(IconStore* s, HDC dc, int icon_id, int x, int y, int size,
-                       unsigned char ink_r, unsigned char ink_g, unsigned char ink_b)
+static bool draw_glyph(IconStore* s, HDC dc, int icon_id, int x, int y, int size, color_bgr ink)
 {
     const IconImage* ic = store_image(s, icon_id, size);
     unsigned char* surface = store_scratch(s, size, size);
     if (!ic || !surface) return false;
 
     if (BitBlt(s->_scratch_dc, 0, 0, size, size, dc, x, y, SRCCOPY) != TRUE) return false;
-    blend_ink(surface, s->_scratch_w, ic, size, ink_r, ink_g, ink_b);
+    blend_ink(surface, s->_scratch_w, ic, size, ink);
     return BitBlt(dc, x, y, size, size, s->_scratch_dc, 0, 0, SRCCOPY) == TRUE;
 }
 
-bool icon_draw_id(HDC dc, int icon_id, int x, int y, int size,
-                  unsigned char ink_r, unsigned char ink_g, unsigned char ink_b)
+bool icon_draw_id(HDC dc, int icon_id, int x, int y, int size, color_bgr ink)
 {
     if (!dc || size <= 0) return false;
 
     store_lock();
-    bool ok = draw_glyph(&g_store, dc, icon_id, x, y, size, ink_r, ink_g, ink_b);
+    bool ok = draw_glyph(&g_store, dc, icon_id, x, y, size, ink);
     store_unlock();
     return ok;
 }
@@ -314,11 +313,10 @@ int icon_id_for_command(Command cmd)
     return g_icon_ids[cmd];
 }
 
-bool icon_draw(HDC dc, Command cmd, int x, int y, int size,
-               unsigned char ink_r, unsigned char ink_g, unsigned char ink_b)
+bool icon_draw(HDC dc, Command cmd, int x, int y, int size, color_bgr ink)
 {
     if (cmd <= 0 || cmd >= CMD_COUNT) return false;
-    return icon_draw_id(dc, g_icon_ids[cmd], x, y, size, ink_r, ink_g, ink_b);
+    return icon_draw_id(dc, g_icon_ids[cmd], x, y, size, ink);
 }
 
 bool icon_draw_contrast_id(const Config* cfg, HDC dc, int icon_id, int x, int y, int size, int dim)
@@ -347,33 +345,28 @@ bool icon_draw_contrast_id(const Config* cfg, HDC dc, int icon_id, int x, int y,
         }
     }
     int face = (int)(sum / ((size_t)size * (size_t)size));
-    fr /= size * size;
-    fg /= size * size;
-    fb /= size * size;
+    const int n = size * size;
+    const color_bgr face_cl = color_bgr_of(fb / n, fg / n, fr / n);
 
-    int ir, ig, ib;
-    if (face >= 128) { ir = cfg->display_bg[0]; ig = cfg->display_bg[1]; ib = cfg->display_bg[2]; }
-    else             { ir = cfg->text_fg[0];    ig = cfg->text_fg[1];    ib = cfg->text_fg[2];    }
+    color_bgr ink = (face >= 128) ? cfg->display_bg : cfg->text_fg;
 
     /* The configured colours belong to the display background and the bar
        text; when one of them is too close to the face, use the extreme that
        reads against it. */
-    int ink_lum = luminance(ir, ig, ib);
-    if (ink_lum - face < 64 && face - ink_lum < 64) {
-        if (face >= 128) { ir = 0;   ig = 0;   ib = 0;   }
-        else             { ir = 255; ig = 255; ib = 255; }
-    }
+    int ink_lum = luminance(color_bgr_getr(ink), color_bgr_getg(ink), color_bgr_getb(ink));
+    if (ink_lum - face < 64 && face - ink_lum < 64)
+        ink = (face >= 128) ? color_bgr_of(0, 0, 0) : color_bgr_of(255, 255, 255);
 
     /* A disabled control's ink is dimmed towards its face, as a greyed menu
        entry is towards the menu background. */
     if (dim > 0) {
         int d = dim > 100 ? 100 : dim;
-        ir = (ir * (100 - d) + fr * d) / 100;
-        ig = (ig * (100 - d) + fg * d) / 100;
-        ib = (ib * (100 - d) + fb * d) / 100;
+        ink = color_bgr_of((color_bgr_getb(ink) * (100 - d) + color_bgr_getb(face_cl) * d) / 100,
+                           (color_bgr_getg(ink) * (100 - d) + color_bgr_getg(face_cl) * d) / 100,
+                           (color_bgr_getr(ink) * (100 - d) + color_bgr_getr(face_cl) * d) / 100);
     }
 
-    blend_ink(surface, g_store._scratch_w, ic, size, (unsigned char)ir, (unsigned char)ig, (unsigned char)ib);
+    blend_ink(surface, g_store._scratch_w, ic, size, ink);
     bool ok = BitBlt(dc, x, y, size, size, g_store._scratch_dc, 0, 0, SRCCOPY) == TRUE;
 
     store_unlock();

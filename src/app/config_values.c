@@ -119,9 +119,9 @@ char* config_value_text(const Config* cfg, const ConfigKey* key)
             if (key->offset == OFF(media_bg) && cfg->media_bg_alias)
                 return heap_strdup("display-background");
             return heap_format("#%02x%02x%02x",
-                               ((const unsigned char*)p)[0],
-                               ((const unsigned char*)p)[1],
-                               ((const unsigned char*)p)[2]);
+                               (int)color_bgr_getr(*(const color_bgr*)p),
+                               (int)color_bgr_getg(*(const color_bgr*)p),
+                               (int)color_bgr_getb(*(const color_bgr*)p));
     }
     return heap_strdup("");
 }
@@ -166,12 +166,10 @@ static int hex_digit(char c)
 }
 
 /* #rrggbb, rrggbb or the alias "display-background", resolved against `cfg`. */
-static bool parse_colour(const Config* cfg, const char* s, unsigned char rgb[3])
+static bool parse_colour(const Config* cfg, const char* s, color_bgr* out)
 {
     if (!_stricmp(s, "display-background")) {
-        rgb[0] = cfg->display_bg[0];
-        rgb[1] = cfg->display_bg[1];
-        rgb[2] = cfg->display_bg[2];
+        *out = cfg->display_bg;
         return true;
     }
 
@@ -179,7 +177,7 @@ static bool parse_colour(const Config* cfg, const char* s, unsigned char rgb[3])
     size_t n = strlen(h);
     if (n != 6 && n != 3) return false;
 
-    int v[3] = { 0, 0, 0 };
+    int v[3] = { 0, 0, 0 };   /* r, g, b as written in #rrggbb */
     if (n == 6) {
         for (int i = 0; i < 3; ++i) {
             char a = h[i * 2], b = h[i * 2 + 1];
@@ -194,9 +192,7 @@ static bool parse_colour(const Config* cfg, const char* s, unsigned char rgb[3])
         }
     }
 
-    rgb[0] = (unsigned char)v[0];
-    rgb[1] = (unsigned char)v[1];
-    rgb[2] = (unsigned char)v[2];
+    *out = color_bgr_of(v[2], v[1], v[0]);
     return true;
 }
 
@@ -233,15 +229,9 @@ bool config_normalize(Config* cfg)
 
     bool changed = false;
 
-    if (cfg->media_bg_alias) {
-        if (cfg->media_bg[0] != cfg->display_bg[0] ||
-            cfg->media_bg[1] != cfg->display_bg[1] ||
-            cfg->media_bg[2] != cfg->display_bg[2]) {
-            cfg->media_bg[0] = cfg->display_bg[0];
-            cfg->media_bg[1] = cfg->display_bg[1];
-            cfg->media_bg[2] = cfg->display_bg[2];
-            changed = true;
-        }
+    if (cfg->media_bg_alias && cfg->media_bg != cfg->display_bg) {
+        cfg->media_bg = cfg->display_bg;
+        changed = true;
     }
 
     /* Turning geometry-remembering off discards the stored placement at once.
@@ -328,13 +318,14 @@ bool config_value_set(Config* cfg, const ConfigKey* key, const char* text,
             break;
         }
         case CFG_COLOUR: {
-            unsigned char rgb[3];
-            if (!parse_colour(cfg, text, rgb)) {
+            color_bgr cl;
+            if (!parse_colour(cfg, text, &cl)) {
                 config_warnings_add(warnings, key->name, "%s '%s' is not a colour (#rrggbb)", key->name, text);
                 return false;
             }
-            moved = memcmp(p, rgb, 3) != 0;
-            memcpy(p, rgb, 3);
+            color_bgr* slot = (color_bgr*)p;
+            moved = (*slot != cl);
+            *slot = cl;
 
             /* "display-background" is an alias, not a literal colour. Flipping
                the flag changes how the key is written even when the colour

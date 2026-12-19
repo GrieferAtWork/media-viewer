@@ -12,6 +12,10 @@
     x86/ARM targets this app builds for, the value is (a << 24) | (r << 16) |
     (g << 8) | b. Channels are always taken in B, G, R, A order. A colour comes from
     its components through pixel_bgra_of(), never from a packed value.
+
+    `color_bgr` is the same value with the alpha byte kept at 0: a colour that
+    carries no pixel. It has no alpha getter or setter; pixel_bgra_ascolor() and
+    color_bgr_aspixel() are the only way between the two types.
     -------------------------------------------------------------------------- */
 
 typedef uint8_t pixel_channel; /* one channel of a pixel, 0..255 */

@@ -238,19 +238,20 @@ static int blend_ref(int c, int a, int back)
     return (c * a + back * (255 - a) + 127) / 255;
 }
 
-static void ref_bg(const MediaBg* bg, int x, int y, unsigned char* out)
+static color_bgr ref_bg(const MediaBg* bg, int x, int y)
 {
-    if (bg->mode == MEDIA_BG_SOLID || bg->tile <= 0) {
-        out[0] = bg->rgb[0]; out[1] = bg->rgb[1]; out[2] = bg->rgb[2];
-        return;
-    }
+    if (bg->mode == MEDIA_BG_SOLID || bg->tile <= 0) return bg->rgb;
 
     int tx = x / bg->tile, ty = y / bg->tile;
-    for (int i = 0; i < 3; ++i) {
-        int v = bg->rgb[i];
-        out[i] = ((tx + ty) & 1) ? (unsigned char)(v + 64 <= 255 ? v + 64 : v - 64)
-                                 : (unsigned char)v;
-    }
+    if (((tx + ty) & 1) == 0) return bg->rgb;
+
+    int b = color_bgr_getb(bg->rgb) + 64 <= 255 ? color_bgr_getb(bg->rgb) + 64
+                                               : color_bgr_getb(bg->rgb) - 64;
+    int g = color_bgr_getg(bg->rgb) + 64 <= 255 ? color_bgr_getg(bg->rgb) + 64
+                                               : color_bgr_getg(bg->rgb) - 64;
+    int r = color_bgr_getr(bg->rgb) + 64 <= 255 ? color_bgr_getr(bg->rgb) + 64
+                                               : color_bgr_getr(bg->rgb) - 64;
+    return color_bgr_of(b, g, r);
 }
 
 static void t6_35_composite_blend_matches_the_formula(void)
@@ -268,7 +269,7 @@ static void t6_35_composite_blend_matches_the_formula(void)
 
     MediaBg bg;
     bg.mode = MEDIA_BG_CHECKERBOARD;
-    bg.rgb[0] = 40; bg.rgb[1] = 90; bg.rgb[2] = 140;
+    bg.rgb = color_bgr_of(140, 90, 40);
     bg.tile = 3;
 
     unsigned char* dst = heap_alloc_zero((size_t)w * 4);
@@ -279,12 +280,11 @@ static void t6_35_composite_blend_matches_the_formula(void)
     scale_composite_row(&im, w, 1, KERNEL_NEAREST, dst, w, 0, 0, 0, 1, w, &bg);
 
     for (int x = 1; x < w; ++x) {
-        unsigned char back[3];
-        ref_bg(&bg, x, 0, back);
+        color_bgr back = ref_bg(&bg, x, 0);
 
-        int r = blend_ref(pixel_bgra_getr(src[x]), pixel_bgra_geta(src[x]), back[0]);
-        int g = blend_ref(pixel_bgra_getg(src[x]), pixel_bgra_geta(src[x]), back[1]);
-        int b = blend_ref(pixel_bgra_getb(src[x]), pixel_bgra_geta(src[x]), back[2]);
+        int r = blend_ref(pixel_bgra_getr(src[x]), pixel_bgra_geta(src[x]), color_bgr_getr(back));
+        int g = blend_ref(pixel_bgra_getg(src[x]), pixel_bgra_geta(src[x]), color_bgr_getg(back));
+        int b = blend_ref(pixel_bgra_getb(src[x]), pixel_bgra_geta(src[x]), color_bgr_getb(back));
 
         expect(dst[x * 4 + 2] == r && dst[x * 4 + 1] == g && dst[x * 4 + 0] == b,
                "column %d blends to (%d,%d,%d), the composite gives (%d,%d,%d)",
@@ -325,12 +325,11 @@ static void t6_35_composite_blend_matches_the_formula(void)
 
     for (int x = 0; x < doubled; ++x) {
         pixel_bgra p = src[x / 2];
-        unsigned char back[3];
-        ref_bg(&bg, x, 0, back);
+        color_bgr back = ref_bg(&bg, x, 0);
 
-        int r = blend_ref(pixel_bgra_getr(p), pixel_bgra_geta(p), back[0]);
-        int g = blend_ref(pixel_bgra_getg(p), pixel_bgra_geta(p), back[1]);
-        int b = blend_ref(pixel_bgra_getb(p), pixel_bgra_geta(p), back[2]);
+        int r = blend_ref(pixel_bgra_getr(p), pixel_bgra_geta(p), color_bgr_getr(back));
+        int g = blend_ref(pixel_bgra_getg(p), pixel_bgra_geta(p), color_bgr_getg(back));
+        int b = blend_ref(pixel_bgra_getb(p), pixel_bgra_geta(p), color_bgr_getb(back));
 
         expect(twice[x * 4 + 2] == r && twice[x * 4 + 1] == g && twice[x * 4 + 0] == b,
                "doubled column %d blends to (%d,%d,%d), the composite gives (%d,%d,%d)",
@@ -348,12 +347,11 @@ static void t6_35_composite_blend_matches_the_formula(void)
 
     for (int x = 0; x < over; ++x) {
         pixel_bgra p = src[(size_t)(((2LL * x + 1) * w) / (2 * over))];
-        unsigned char back[3];
-        ref_bg(&bg, x, 0, back);
+        color_bgr back = ref_bg(&bg, x, 0);
 
-        int r = blend_ref(pixel_bgra_getr(p), pixel_bgra_geta(p), back[0]);
-        int g = blend_ref(pixel_bgra_getg(p), pixel_bgra_geta(p), back[1]);
-        int b = blend_ref(pixel_bgra_getb(p), pixel_bgra_geta(p), back[2]);
+        int r = blend_ref(pixel_bgra_getr(p), pixel_bgra_geta(p), color_bgr_getr(back));
+        int g = blend_ref(pixel_bgra_getg(p), pixel_bgra_geta(p), color_bgr_getg(back));
+        int b = blend_ref(pixel_bgra_getb(p), pixel_bgra_geta(p), color_bgr_getb(back));
 
         expect(near_dst[x * 4 + 2] == r && near_dst[x * 4 + 1] == g && near_dst[x * 4 + 0] == b,
                "near-one-to-one column %d blends to (%d,%d,%d), the composite gives "
@@ -367,12 +365,11 @@ static void t6_35_composite_blend_matches_the_formula(void)
 
     for (int x = 0; x < less; ++x) {
         pixel_bgra p = src[(size_t)(((2LL * x + 1) * w) / (2 * less))];
-        unsigned char back[3];
-        ref_bg(&bg, x, 0, back);
+        color_bgr back = ref_bg(&bg, x, 0);
 
-        int r = blend_ref(pixel_bgra_getr(p), pixel_bgra_geta(p), back[0]);
-        int g = blend_ref(pixel_bgra_getg(p), pixel_bgra_geta(p), back[1]);
-        int b = blend_ref(pixel_bgra_getb(p), pixel_bgra_geta(p), back[2]);
+        int r = blend_ref(pixel_bgra_getr(p), pixel_bgra_geta(p), color_bgr_getr(back));
+        int g = blend_ref(pixel_bgra_getg(p), pixel_bgra_geta(p), color_bgr_getg(back));
+        int b = blend_ref(pixel_bgra_getb(p), pixel_bgra_geta(p), color_bgr_getb(back));
 
         expect(near_dst[x * 4 + 2] == r && near_dst[x * 4 + 1] == g && near_dst[x * 4 + 0] == b,
                "near-one-to-one column %d of the reduced row blends to (%d,%d,%d), "
@@ -398,12 +395,11 @@ static void t6_35_composite_blend_matches_the_formula(void)
     scale_composite_row(&up_im, up, 1, KERNEL_LINEAR, wide, up, 0, 0, 0, 0, up, &bg);
 
     for (int x = 0; x < up; ++x) {
-        unsigned char back[3];
-        ref_bg(&bg, x, 0, back);
+        color_bgr back = ref_bg(&bg, x, 0);
 
-        int r = blend_ref(pixel_bgra_getr(upsrc[x]), pixel_bgra_geta(upsrc[x]), back[0]);
-        int g = blend_ref(pixel_bgra_getg(upsrc[x]), pixel_bgra_geta(upsrc[x]), back[1]);
-        int b = blend_ref(pixel_bgra_getb(upsrc[x]), pixel_bgra_geta(upsrc[x]), back[2]);
+        int r = blend_ref(pixel_bgra_getr(upsrc[x]), pixel_bgra_geta(upsrc[x]), color_bgr_getr(back));
+        int g = blend_ref(pixel_bgra_getg(upsrc[x]), pixel_bgra_geta(upsrc[x]), color_bgr_getg(back));
+        int b = blend_ref(pixel_bgra_getb(upsrc[x]), pixel_bgra_geta(upsrc[x]), color_bgr_getb(back));
 
         expect(wide[x * 4 + 2] == r && wide[x * 4 + 1] == g && wide[x * 4 + 0] == b,
                "upscaled column %d blends to (%d,%d,%d), the composite gives (%d,%d,%d)",
@@ -460,7 +456,7 @@ static void t6_36_pan_reuses_the_composited_scene(Window* win)
     MediaRect view = test_display_rect(win);
     if (view.x0 > 0)
         expect_region_is(slid, 0, view.y0 + 10, view.x0 - 1, view.y0 + 20,
-                         pixel_bgra_of(cfg->display_bg[2], cfg->display_bg[1], cfg->display_bg[0], 255),
+                         color_bgr_aspixel(cfg->display_bg, 255),
                          "the strip the media left shows the display background");
 
     pixel_bgra got  = test_frame_px(slid, view.x0 + 1, view.y0 + 1);
@@ -506,8 +502,8 @@ static void t6_44_a_side_band_survives_a_slide(Window* win)
     Config* cfg = window_config(win);
     config_set(cfg, "control-bar-visibility", "always");
     config_set(cfg, "bar-position", "left");
-    test_config_set_colour(cfg, "display-background", 0x10, 0x20, 0x30);
-    test_config_set_colour(cfg, "bar-background", 0xF0, 0xAB, 0x11);
+    test_config_set_colour(cfg, "display-background", color_bgr_of(0x30, 0x20, 0x10));
+    test_config_set_colour(cfg, "bar-background", color_bgr_of(0x11, 0xAB, 0xF0));
 
     Frame* f = test_scene(win, "media100x50.ppm", 640, 480);
     transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
@@ -530,13 +526,13 @@ static void t6_44_a_side_band_survives_a_slide(Window* win)
 
     expect_region_is(slid, areas.band.left, areas.band.top,
                      areas.band.right - 1, areas.band.bottom - 1,
-                     pixel_bgra_of(cfg->bar_bg[2], cfg->bar_bg[1], cfg->bar_bg[0], 255),
+                     color_bgr_aspixel(cfg->bar_bg, 255),
                      "the side band is not the bar colour after the pan");
 
     /* The band did not travel into the media area beside it. */
     expect_region_is(slid, areas.media.left, areas.media.top,
                      areas.media.left, areas.media.bottom - 1,
-                     pixel_bgra_of(cfg->display_bg[2], cfg->display_bg[1], cfg->display_bg[0], 255),
+                     color_bgr_aspixel(cfg->display_bg, 255),
                      "bar colour sits in the media area next to the side band");
 
     /* Sliding back the other way moves the band over columns the world buffer
@@ -554,7 +550,7 @@ static void t6_44_a_side_band_survives_a_slide(Window* win)
            diff2);
     expect_region_is(back, areas.band.left, areas.band.top,
                      areas.band.right - 1, areas.band.bottom - 1,
-                     pixel_bgra_of(cfg->bar_bg[2], cfg->bar_bg[1], cfg->bar_bg[0], 255),
+                     color_bgr_aspixel(cfg->bar_bg, 255),
                      "the side band is not the bar colour after sliding back");
 
     test_frame_free(slid);
@@ -621,24 +617,21 @@ static void t6_38_alpha_pan_keeps_the_tiles_anchored(Window* win)
        still sits on the tile its screen position belongs to. */
     MediaBg bg;
     bg.mode = MEDIA_BG_CHECKERBOARD;
-    bg.rgb[0] = cfg->media_bg[0];
-    bg.rgb[1] = cfg->media_bg[1];
-    bg.rgb[2] = cfg->media_bg[2];
+    bg.rgb = cfg->media_bg;
     bg.tile = dpi_scale(cfg->checker_tile, window_dpi(win));
 
     MediaRect view = test_display_rect(win);
     int x = view.x0 + 3, y = view.y0 + 3;   /* inside the media rect */
-    unsigned char back[3];
-    ref_bg(&bg, x, y, back);
+    color_bgr back = ref_bg(&bg, x, y);
 
     pixel_bgra got = test_frame_px(slid, x, y);
     int er, eg, eb;
     {
         pixel_bgra src = fixture_expected_pixel(4, x - view.x0, y - view.y0);
         int sa = (int)fixture_alpha_at(4, x - view.x0, y - view.y0);
-        er = blend_ref(pixel_bgra_getr(src), sa, back[0]);
-        eg = blend_ref(pixel_bgra_getg(src), sa, back[1]);
-        eb = blend_ref(pixel_bgra_getb(src), sa, back[2]);
+        er = blend_ref(pixel_bgra_getr(src), sa, color_bgr_getr(back));
+        eg = blend_ref(pixel_bgra_getg(src), sa, color_bgr_getg(back));
+        eb = blend_ref(pixel_bgra_getb(src), sa, color_bgr_getb(back));
     }
     expect(pixel_bgra_getr(got) == er && pixel_bgra_getg(got) == eg &&
            pixel_bgra_getb(got) == eb,
@@ -667,7 +660,7 @@ static void t6_39_row_composite_matches_the_kernel(void)
     image_init(&im, test_app());
     expect(image_set(&im, sw, sh, px, ALPHA_UNKNOWN), "the comparison image could not be built");
 
-    MediaBg bg = { MEDIA_BG_SOLID, { 0, 0, 0 }, 0 };
+    MediaBg bg = { MEDIA_BG_SOLID, color_bgr_of(0, 0, 0), 0 };
     const int sizes[][2] = { { 137, 91 }, { 47, 120 }, { 100, 100 }, { 99, 51 } };
     const ScaleKernel kernels[] = { KERNEL_LINEAR, KERNEL_AREA };
 

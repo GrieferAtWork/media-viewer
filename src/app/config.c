@@ -288,8 +288,14 @@ bool test_config_set_int(Config* cfg, const char* key, int v)      // [lock]
     { return set_from_formatted(cfg, key, heap_format("%d", v)); }
 bool test_config_set_double(Config* cfg, const char* key, double v) // [lock]
     { return set_from_formatted(cfg, key, heap_format("%g", v)); }
-bool test_config_set_colour(Config* cfg, const char* key, int r, int g, int b) // [lock]
-    { return set_from_formatted(cfg, key, heap_format("#%02x%02x%02x", r, g, b)); }
+bool test_config_set_colour(Config* cfg, const char* key, color_bgr cl) // [lock]
+{
+    return set_from_formatted(cfg, key,
+                              heap_format("#%02x%02x%02x",
+                                          (int)color_bgr_getr(cl),
+                                          (int)color_bgr_getg(cl),
+                                          (int)color_bgr_getb(cl)));
+}
 
 /* The zoom rule a media item's view starts with. */
 ZoomMode config_default_zoom(Config* cfg, MediaKind kind, bool animated)   // [lock]

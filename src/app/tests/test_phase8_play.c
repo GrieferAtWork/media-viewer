@@ -83,23 +83,23 @@ static int capture_difference(Window* win, const Frame* a, const Frame* b)
 
 /* The colour the media background paints at a screen position: the solid
    colour, or the checkerboard tile that position falls in. */
-static void expect_media_bg(Window* win, int screen_x, int screen_y, int* r, int* g, int* b)
+static color_bgr test_media_bg_at(Window* win, int screen_x, int screen_y)
 {
     const Config* cfg = window_config(win);
-    int base[3] = { cfg->media_bg[0], cfg->media_bg[1], cfg->media_bg[2] };
+    color_bgr base = cfg->media_bg;
 
     int tile = dpi_scale(cfg->checker_tile, window_dpi(win));
-    if (cfg->media_bg_mode != MEDIA_BG_CHECKERBOARD || tile <= 0) {
-        *r = base[0]; *g = base[1]; *b = base[2];
-        return;
-    }
+    if (cfg->media_bg_mode != MEDIA_BG_CHECKERBOARD || tile <= 0) return base;
 
-    int alt[3];
-    for (int i = 0; i < 3; ++i)
-        alt[i] = base[i] + 64 <= 255 ? base[i] + 64 : base[i] - 64;
+    if (((screen_x / tile + screen_y / tile) & 1) == 0) return base;
 
-    const int* v = ((screen_x / tile + screen_y / tile) & 1) ? alt : base;
-    *r = v[0]; *g = v[1]; *b = v[2];
+    int b = color_bgr_getb(base) + 64 <= 255 ? color_bgr_getb(base) + 64
+                                             : color_bgr_getb(base) - 64;
+    int g = color_bgr_getg(base) + 64 <= 255 ? color_bgr_getg(base) + 64
+                                             : color_bgr_getg(base) - 64;
+    int r = color_bgr_getr(base) + 64 <= 255 ? color_bgr_getr(base) + 64
+                                             : color_bgr_getr(base) - 64;
+    return color_bgr_of(b, g, r);
 }
 
 /* ------------------------------------------------ T8.1 the frame count reaches
@@ -446,7 +446,7 @@ static void t8_8_gif_transparency(Window* win)
     Config* cfg = window_config(win);
     /* transparent.gif: rows 0 and 4 carry the frame's transparent index. */
     config_set(cfg, "media-background-mode", "solid");
-    test_config_set_colour(cfg, "media-background", 12, 34, 56);
+    test_config_set_colour(cfg, "media-background", color_bgr_of(56, 34, 12));
 
     Frame* f = test_scene(win, "transparent.gif", 400, 300);
     MediaRect r = test_display_rect(win);
@@ -477,13 +477,12 @@ static void t8_8_gif_transparency(Window* win)
                 break;
             }
             if (y % 4 != 0) continue;
-            int cr, cg, cb;
-            expect_media_bg(win, r.x0 + x, r.y0 + y, &cr, &cg, &cb);
-            expect(pixel_bgra_getr(px) == cr && pixel_bgra_getg(px) == cg &&
-                   pixel_bgra_getb(px) == cb,
+            color_bgr want = test_media_bg_at(win, r.x0 + x, r.y0 + y);
+            expect(pixel_bgra_ascolor(px) == want,
                    "the transparent pixel (%d,%d) is %d,%d,%d; the tile there is %d,%d,%d",
                    r.x0 + x, r.y0 + y,
-                   pixel_bgra_getr(px), pixel_bgra_getg(px), pixel_bgra_getb(px), cr, cg, cb);
+                   pixel_bgra_getr(px), pixel_bgra_getg(px), pixel_bgra_getb(px),
+                   color_bgr_getr(want), color_bgr_getg(want), color_bgr_getb(want));
         }
     }
     test_frame_free(g);
@@ -972,7 +971,7 @@ static void t8_79_a_frame_leaves_the_backdrop(Window* win)
     Media*  item = render_media(r);
     Anim*   anim = media_anim(item);
 
-    test_config_set_colour(cfg, "display-background", 0x11, 0x22, 0x33);
+    test_config_set_colour(cfg, "display-background", color_bgr_of(0x33, 0x22, 0x11));
     play_settle(win);
     ui_invalidate(r);
 
@@ -982,7 +981,7 @@ static void t8_79_a_frame_leaves_the_backdrop(Window* win)
            rect.x0, rect.y0, rect.x1, rect.y1);
 
     /* Mark the background beside the rect by hand. */
-    test_frame_paint(r, 0, 0, 8, 6, 0xFF, 0x00, 0xFF);
+    test_frame_paint(r, 0, 0, 8, 6, color_bgr_of(0xFF, 0x00, 0xFF));
 
     /* A frame boundary paints inside the rect only: the mark is still there. */
     anim_tick(anim, kAnim4Delay[0]);

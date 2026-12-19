@@ -601,9 +601,7 @@ int test_ink_extent(const Frame* f, int y0, int y1, int* left, int* right)
     for (int y = y0; y < y1; ++y)
         for (int x = 0; x < f->w; ++x) {
             pixel_bgra px = test_frame_px(f, x, y);
-            if (pixel_bgra_getr(px) == cfg->display_bg[0] &&
-                pixel_bgra_getg(px) == cfg->display_bg[1] &&
-                pixel_bgra_getb(px) == cfg->display_bg[2])
+            if (pixel_bgra_ascolor(px) == cfg->display_bg)
                 continue;
             ++n;
             if (x < *left) *left = x;

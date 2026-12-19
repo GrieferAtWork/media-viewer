@@ -52,8 +52,7 @@ typedef struct AniFrame {
     long long len;     /* [const] how many bytes that blob holds */
     int       w, h;    /* [const] the largest directory entry of the frame */
     int       uses;    /* [const] how many steps show this frame */
-    Image     image;   /* [0..1] [owned] the decoded pixels, kept while the frame
-                        repeats across steps */
+    Image     image;   /* [0..1] [owned] the decoded pixels, kept while the frame repeats across steps */
     bool      decoded;
 } AniFrame;
 

@@ -72,7 +72,7 @@ source pixels into the cell grid of the requested size, so a glyph is always
 | `test_icon_mask_id(icon_id, size, out)` | the same for an icon resource id, which need not belong to a command |
 | `icon_id_for_zoom_mode(mode)` | the glyph id of a zoom rule; the custom mark for `ZOOM_CUSTOM` |
 | `icon_square_size(w, h, margin, dpi)` | largest square fitting a `w x h` box with `margin` logical px clear on each side; 0 when nothing is left |
-| `icon_draw_id(dc, id, x, y, size, r, g, b)` / `icon_draw(dc, cmd, ...)` | blends the glyph in the given ink over the pixels already there |
+| `icon_draw_id(dc, id, x, y, size, ink)` / `icon_draw(dc, cmd, ...)`, `ink` a `color_bgr` | blends the glyph in that ink over the pixels already there |
 | `icon_draw_contrast_id(dc, id, x, y, size, dim)` / `icon_draw_contrast(dc, cmd, ...)` | same, with the ink chosen against that face; `dim` percent of that ink is mixed towards the face |
 | `icons_shutdown()` | releases the scratch surface; called by `shutdown_all()` |
 

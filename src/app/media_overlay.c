@@ -301,7 +301,9 @@ void media_overlay_draw_error(MediaOverlay* overlay, Window* window, HDC dc,
     /* The font is selected before anything is measured: the wrap, the line
        height and the drawn glyphs have to use the same font. */
     gle_warnif(SelectObject(dc, render_text_font(window_render(window))) == HGDI_ERROR);
-    gle_warnif(SetTextColor(dc, RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2])) == CLR_INVALID);
+    gle_warnif(SetTextColor(dc, RGB(color_bgr_getr(c->text_fg),
+                                    color_bgr_getg(c->text_fg),
+                                    color_bgr_getb(c->text_fg))) == CLR_INVALID);
     gle_warnif(!SetBkMode(dc, TRANSPARENT));
 
     int max_line = area_w - 2 * pad;
@@ -379,12 +381,12 @@ void media_overlay_draw_error(MediaOverlay* overlay, Window* window, HDC dc,
 /* The ink of the overlay's shadow: the extreme that stands farthest from the
    configured text colour, so the glyphs stay readable on a background that
    matches that colour (a previous media whose pixels are the text colour). */
-void media_overlay_shadow_rgb(const Config* cfg, int* r, int* g, int* b)
+color_bgr media_overlay_shadow_color(const Config* cfg)
 {
-    int lum = (cfg->text_fg[0] * 299 + cfg->text_fg[1] * 587 + cfg->text_fg[2] * 114) / 1000;
-    *r = lum >= 128 ? 0 : 255;
-    *g = lum >= 128 ? 0 : 255;
-    *b = lum >= 128 ? 0 : 255;
+    int lum = (color_bgr_getr(cfg->text_fg) * 299 +
+               color_bgr_getg(cfg->text_fg) * 587 +
+               color_bgr_getb(cfg->text_fg) * 114) / 1000;
+    return lum >= 128 ? color_bgr_of(0, 0, 0) : color_bgr_of(255, 255, 255);
 }
 
 /* The shadow sits one device pixel down and to the right of the glyphs. */
@@ -407,12 +409,15 @@ void media_overlay_draw_loading(Window* window, HDC dc, int area_w, int area_h,
     gle_warnif(!SelectClipRgn(dc, NULL));
     gle_warnif(!IntersectClipRect(dc, ox, oy, ox + area_w, oy + area_h));
 
-    int sr, sg, sb;
-    media_overlay_shadow_rgb(c, &sr, &sg, &sb);
-    gle_warnif(SetTextColor(dc, RGB(sr, sg, sb)) == CLR_INVALID);
+    color_bgr shadow = media_overlay_shadow_color(c);
+    gle_warnif(SetTextColor(dc, RGB(color_bgr_getr(shadow),
+                                    color_bgr_getg(shadow),
+                                    color_bgr_getb(shadow))) == CLR_INVALID);
     gle_warnif(!TextOutW(dc, x + 1, y + 1, text, len));
 
-    gle_warnif(SetTextColor(dc, RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2])) == CLR_INVALID);
+    gle_warnif(SetTextColor(dc, RGB(color_bgr_getr(c->text_fg),
+                                    color_bgr_getg(c->text_fg),
+                                    color_bgr_getb(c->text_fg))) == CLR_INVALID);
     gle_warnif(!TextOutW(dc, x, y, text, len));
     gle_warnif(!SelectClipRgn(dc, NULL));
 }

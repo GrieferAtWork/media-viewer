@@ -133,7 +133,7 @@ static void expect_screen_matches_image(Window* win, const Frame* f, const Image
 static void expect_display_background(const Frame* f, int x0, int y0, int x1, int y1)
 {
     const Config* cfg = app_config(test_app());
-    expect_region_is(f, x0, y0, x1, y1, pixel_bgra_of(cfg->display_bg[2], cfg->display_bg[1], cfg->display_bg[0], 255),
+    expect_region_is(f, x0, y0, x1, y1, color_bgr_aspixel(cfg->display_bg, 255),
                      "area outside the image keeps the display background");
 }
 
@@ -326,7 +326,7 @@ static void t4_8_alpha_survives_decode(Window* win)
         /* Alpha-aware compositing: over a solid media background a pixel with
            alpha a shows (rgb*a + bg*(255-a) + 127)/255. */
         config_set(cfg, "media-background-mode", "solid");
-        test_config_set_colour(cfg, "media-background", 200, 100, 50);
+        test_config_set_colour(cfg, "media-background", color_bgr_of(50, 100, 200));
         ui_invalidate(window_render(win));
         test_frame_free(f);
         f = test_frame_capture(win, window_render(win));
@@ -339,7 +339,8 @@ static void t4_8_alpha_survives_decode(Window* win)
             int er = pixel_bgra_getr(media), eg = pixel_bgra_getg(media),
                 eb = pixel_bgra_getb(media), ea = pixel_bgra_geta(media);
 
-            int br = cfg->media_bg[0], bg = cfg->media_bg[1], bb = cfg->media_bg[2];
+            int br = color_bgr_getr(cfg->media_bg), bg = color_bgr_getg(cfg->media_bg),
+                bb = color_bgr_getb(cfg->media_bg);
             int inv = 255 - ea;
             int sr = (er * ea + br * inv + 127) / 255;
             int sg = (eg * ea + bg * inv + 127) / 255;

@@ -701,9 +701,7 @@ static void t15_60_scrolling_shifts_every_control_with_the_page(void)
             for (int y = ly; y < ly + lh; ++y) {
                 for (int x = lx; x < lx + lw; ++x) {
                     pixel_bgra p = test_frame_px(f, x, y);
-                    if (abs(pixel_bgra_getr(p) - cfg->display_bg[0]) > 16 ||
-                        abs(pixel_bgra_getg(p) - cfg->display_bg[1]) > 16 ||
-                        abs(pixel_bgra_getb(p) - cfg->display_bg[2]) > 16) ++ink;
+                    if (!colours_close(pixel_bgra_ascolor(p), cfg->display_bg, 16)) ++ink;
                 }
             }
             expect(ink > 0, "the label of row %d has no ink after scrolling to %d",

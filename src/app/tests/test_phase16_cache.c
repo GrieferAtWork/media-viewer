@@ -73,7 +73,7 @@ static void t16_31_navigation_paints_the_cached_item(Window* win)
                     "the corner of the neighbour's pixels");
 
     if (x0 > 0)
-        expect_region_is(f, 0, 0, x0 - 1, y1, pixel_bgra_of(cfg->display_bg[2], cfg->display_bg[1], cfg->display_bg[0], 255),
+        expect_region_is(f, 0, 0, x0 - 1, y1, color_bgr_aspixel(cfg->display_bg, 255),
                          "the display background beside the media");
 
     test_frame_free(f);
@@ -186,7 +186,7 @@ static void t16_34_rotation_back_repaints_the_whole_pane(Window* win)
                     "the corner of the media's pixels");
 
     if (x0 > 0)
-        expect_region_is(f, 0, 0, x0 - 1, y1, pixel_bgra_of(cfg->display_bg[2], cfg->display_bg[1], cfg->display_bg[0], 255),
+        expect_region_is(f, 0, 0, x0 - 1, y1, color_bgr_aspixel(cfg->display_bg, 255),
                          "the background beside the media after the rotation");
 
     test_frame_free(f);

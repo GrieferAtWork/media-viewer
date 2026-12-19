@@ -47,7 +47,7 @@ typedef struct Application {
     int     audio_peak;       /* largest absolute value among them */
     Buf     audio_pcm;        /* [owned] every sample the null sink was handed */
     char**  trash_paths;      /* [1..1] [owned] [0..trash_count] [owned]
-                               paths move_to_trash was asked for, in order */
+                              paths move_to_trash was asked for, in order */
     size_t  trash_count;
     size_t  trash_space;      /* slots allocated for trash_paths */
     char*   last_confirm;     /* [0..1] [owned] "title: text" of the last popup */
@@ -55,7 +55,7 @@ typedef struct Application {
     bool    confirm_answer;   /* what the test answers the popup with */
     bool    decode_hold;      /* decodes created while set start held at their first unit of work */
     char*   seed_file;        /* [0..1] [owned] where a session end writes the view-order seed:
-                                  this app's own file instead of the process temp one */
+                              this app's own file instead of the process temp one */
 
     /* Pixel buffers this app's Images hold. Both counters move atomically, so a
        decoder thread and the UI thread each read a consistent number. */

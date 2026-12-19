@@ -438,14 +438,14 @@ bool test_settings_warning_rect(const SettingsWindow* s, int index,
     return true;
 }
 
-bool test_settings_swatch(const SettingsWindow* s, const char* key, int* r, int* g, int* b)
+bool test_settings_swatch(const SettingsWindow* s, const char* key, color_bgr* out)
 {
     app_assert(s != NULL);
     const ConfigKey* found = config_find_key(key);
-    if (!found || !r || !g || !b) return false;
+    if (!found || !out) return false;
 
     char* text = config_value_text(&s->_stage, found);
-    bool ok = settings_hex_to_rgb(text, r, g, b);
+    bool ok = settings_hex_to_rgb(text, out);
     free(text);
     return ok;
 }

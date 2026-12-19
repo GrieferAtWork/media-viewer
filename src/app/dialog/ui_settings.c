@@ -165,9 +165,15 @@ void settings_make_brushes(SettingsWindow* s)
     if (s->_band_brush) gle_warnif(!DeleteObject(s->_band_brush));
     if (s->_ink_brush)  gle_warnif(!DeleteObject(s->_ink_brush));
 
-    s->_bg_brush   = CreateSolidBrush(RGB(c->display_bg[0], c->display_bg[1], c->display_bg[2]));
-    s->_band_brush = CreateSolidBrush(RGB(c->bar_bg[0], c->bar_bg[1], c->bar_bg[2]));
-    s->_ink_brush  = CreateSolidBrush(RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2]));
+    s->_bg_brush   = CreateSolidBrush(RGB(color_bgr_getr(c->display_bg),
+                                          color_bgr_getg(c->display_bg),
+                                          color_bgr_getb(c->display_bg)));
+    s->_band_brush = CreateSolidBrush(RGB(color_bgr_getr(c->bar_bg),
+                                          color_bgr_getg(c->bar_bg),
+                                          color_bgr_getb(c->bar_bg)));
+    s->_ink_brush  = CreateSolidBrush(RGB(color_bgr_getr(c->text_fg),
+                                          color_bgr_getg(c->text_fg),
+                                          color_bgr_getb(c->text_fg)));
     gle_warnif(!s->_bg_brush);
     gle_warnif(!s->_band_brush);
     gle_warnif(!s->_ink_brush);
@@ -405,12 +411,14 @@ LRESULT settings_command(SettingsWindow* s, WPARAM wp, LPARAM lp)
         const ConfigKey* key = &table[ki];
 
         char* current = config_value_text(&s->_stage, key);
-        int cr = 0, cg = 0, cb = 0;
-        settings_hex_to_rgb(current, &cr, &cg, &cb);
+        color_bgr picked_colour = color_bgr_of(0, 0, 0);
+        settings_hex_to_rgb(current, &picked_colour);
         free(current);
 
         COLORREF picked = 0;
-        if (dialog_pick_color(s->_hwnd, RGB(cr, cg, cb), &picked)) {
+        if (dialog_pick_color(s->_hwnd, RGB(color_bgr_getr(picked_colour),
+                                            color_bgr_getg(picked_colour),
+                                            color_bgr_getb(picked_colour)), &picked)) {
             char hex[8];
             sprintf(hex, "#%02x%02x%02x", GetRValue(picked), GetGValue(picked), GetBValue(picked));
             settings_accept(s, key, hex);

@@ -189,7 +189,7 @@ bool  settings_panel_bar_rect(const SettingsWindow* s, int* x, int* y, int* w, i
 int   settings_panel_bar_width(SettingsWindow* s);
 void  settings_paint_panel(SettingsWindow* s, HDC dc, const RECT* area);
 
-bool  settings_hex_to_rgb(const char* hex, int* r, int* g, int* b);
+bool  settings_hex_to_rgb(const char* hex, color_bgr* out);
 void  settings_draw_text(HDC dc, const char* utf8, RECT r, HFONT font, COLORREF color);
 
 bool  settings_foot_register(void);

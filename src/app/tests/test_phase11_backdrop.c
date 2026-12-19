@@ -49,9 +49,7 @@ static bool ink_box(const Frame* f, int x0, int y0, int x1, int y1,
     for (int y = y0; y < y1; ++y)
         for (int x = x0; x < x1; ++x) {
             pixel_bgra px = f->bgra[(size_t)y * (size_t)f->w + (size_t)x];
-            if (pixel_bgra_getb(px) == cfg->display_bg[0] &&
-                pixel_bgra_getg(px) == cfg->display_bg[1] &&
-                pixel_bgra_getr(px) == cfg->display_bg[2])
+            if (pixel_bgra_ascolor(px) == cfg->display_bg)
                 continue;
             ++n;
             if (x < *left)   *left = x;
@@ -73,9 +71,7 @@ static int text_ink(const Frame* f, int x0, int y0, int x1, int y1)
     for (int y = y0; y < y1; ++y)
         for (int x = x0; x < x1; ++x) {
             pixel_bgra px = f->bgra[(size_t)y * (size_t)f->w + (size_t)x];
-            if (pixel_bgra_getb(px) == cfg->text_fg[0] &&
-                pixel_bgra_getg(px) == cfg->text_fg[1] &&
-                pixel_bgra_getr(px) == cfg->text_fg[2]) ++n;
+            if (pixel_bgra_ascolor(px) == cfg->text_fg) ++n;
         }
     return n;
 }

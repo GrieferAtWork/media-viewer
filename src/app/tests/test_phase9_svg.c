@@ -294,7 +294,7 @@ static void t9_3_fifty_zoom_changes_allocate_one_buffer(Window* win)
     /* 25 zoom-ins and 25 zoom-outs land exactly back at 100%, so the screen
        still shows the drawing where the transform says it is. */
     config_set(cfg, "media-background-mode", "solid");
-    test_config_set_colour(cfg, "media-background", 250, 100, 20);
+    test_config_set_colour(cfg, "media-background", color_bgr_of(20, 100, 250));
     ui_invalidate(window_render(win));
     test_input_pump(win);
 
@@ -401,7 +401,7 @@ static void t9_7_the_wheel_zooms_an_svg(Window* win)
     Config* cfg = window_config(win);
     config_set(cfg, "zoom-step", "1");            /* every notch doubles the zoom */
     config_set(cfg, "media-background-mode", "solid");
-    test_config_set_colour(cfg, "media-background", 250, 100, 20);
+    test_config_set_colour(cfg, "media-background", color_bgr_of(20, 100, 250));
 
     Frame* f = test_scene(win, "shapes100.svg", 400, 300);
     if (!f) return;
@@ -457,7 +457,7 @@ static void t9_8_an_svg_with_no_media_area_paints_no_error(Window* win)
     require_fixture_shapes100_svg();
     Config* cfg = window_config(win);
     config_set(cfg, "control-bar-visibility", "always");
-    test_config_set_colour(cfg, "bar-background", 0xF0, 0xAB, 0x11);
+    test_config_set_colour(cfg, "bar-background", color_bgr_of(0x11, 0xAB, 0xF0));
 
     int band_px = dpi_scale(cfg->bar_thickness, window_dpi(win));
     if (band_px < 1) return;
@@ -475,7 +475,7 @@ static void t9_8_an_svg_with_no_media_area_paints_no_error(Window* win)
     expect(test_ui_bar_control_enabled(window_bar(win), SLOT_ZOOMIN), "the zoom-in control is disabled");
 
     expect_region_is(f, 0, 0, f->w - 1, f->h - 1,
-                     pixel_bgra_of(cfg->bar_bg[2], cfg->bar_bg[1], cfg->bar_bg[0], 255),
+                     color_bgr_aspixel(cfg->bar_bg, 255),
                      "the client area the band fills");
 
     test_frame_free(f);

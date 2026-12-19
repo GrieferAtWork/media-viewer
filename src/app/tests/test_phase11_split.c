@@ -151,7 +151,7 @@ static void t11_13_a_pair_is_one_unit(Window* win)
           px, py, pw, ph, half, w - half, bottom);
 
     expect_region_is(f, half, 0, w - 1, bottom - 1,
-                     pixel_bgra_of(cfg->display_bg[2], cfg->display_bg[1], cfg->display_bg[0], 255),
+                     color_bgr_aspixel(cfg->display_bg, 255),
                      "the area the text pane covers");
     expect_media_corners(win, f, 31);
 
@@ -308,7 +308,7 @@ static void t11_16_the_five_layouts(Window* win)
                    layouts[i], x0, y0, x1, y1);
 
             expect_region_is(f, tp.x, tp.y, tp.x + tp.w - 1, tp.y + tp.h - 1,
-                             pixel_bgra_of(cfg->display_bg[2], cfg->display_bg[1], cfg->display_bg[0], 255),
+                             color_bgr_aspixel(cfg->display_bg, 255),
                              "the area the text pane covers");
             expect_media_corners(win, f, 31);
         }
@@ -587,7 +587,7 @@ static void t11_24_zoom_stays_in_the_media_pane(Window* win)
            x0, y0, x1, y1, pane.w, pane.h);
 
     expect_region_is(f, tp.x + tp.w - 1, tp.y + tp.h - 1, tp.x + tp.w - 1, tp.y + tp.h - 1,
-                     pixel_bgra_of(cfg->display_bg[2], cfg->display_bg[1], cfg->display_bg[0], 255),
+                     color_bgr_aspixel(cfg->display_bg, 255),
                      "the far corner of the description pane");
 
     test_frame_free(f);

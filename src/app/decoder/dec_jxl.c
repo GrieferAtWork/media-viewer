@@ -44,11 +44,9 @@ typedef struct JxlCtx {
     Application* app;             /* [1..1] [const] the app its Images are booked on */
     JxlDecoder*  dec;             /* [1..1] [owned] the frame walk */
     unsigned char block[JXL_READ_BLOCK];
-    size_t       left;            /* [0..JXL_READ_BLOCK] bytes of `block` fed to the
-                                   decoder and not yet consumed */
+    size_t       left;            /* [0..JXL_READ_BLOCK] bytes of `block` fed to the decoder and not yet consumed */
     bool         eof;             /* the byte source has no more bytes */
-    bool         input_pending;   /* bytes in `block` are inside the decoder, not
-                                   released yet */
+    bool         input_pending;   /* bytes in `block` are inside the decoder, not released yet */
     bool         input_closed;    /* JxlDecoderCloseInput was called */
     bool         finished;        /* JXL_DEC_SUCCESS: the codestream is walked */
     bool         header_read;     /* JXL_DEC_BASIC_INFO was seen */
@@ -63,8 +61,7 @@ typedef struct JxlCtx {
     bool         streaming;       /* the context walks the frames itself */
     int          cursor;          /* last frame delivered, -1 before the first */
     int          delay_ms;        /* how long the frame at cursor is held */
-    unsigned char* out;           /* [0..1] [owned] the RGBA buffer the decoder is
-                                   filling; NULL between frames */
+    unsigned char* out;           /* [0..1] [owned] the RGBA buffer the decoder is filling; NULL between frames */
     size_t       out_size;        /* [valid_if(out)] bytes of `out` */
     Image        frame0;          /* [owned] the first frame, kept for looping */
     CancelCheckFn cancel;         /* [0..1] the predicate of the call in progress */

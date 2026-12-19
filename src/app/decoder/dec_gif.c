@@ -56,7 +56,7 @@ typedef struct GifCtx {
     int             loops;           /* 0 = forever, 1 = once */
     bool            streaming;
     int             cursor;          /* canvas holds this frame, -1 when rewound */
-    int             pending_delay;        /* control values before a frame */
+    int             pending_delay;   /* control values before a frame */
     int             pending_dispose;
     int             pending_transparent;
     int             global_entries;
@@ -65,14 +65,13 @@ typedef struct GifCtx {
     Buf             index;           /* [owned] the frames, in file order */
     Image           canvas;          /* [owned] what is painted onto the screen */
     Image           frame0;          /* [owned] kept while the animation is replayed */
-    pixel_bgra*   scratch;           /* [0..scratch_cap] [owned] canvas snapshot for
-                                     disposal 3 */
+    pixel_bgra*   scratch;           /* [0..scratch_cap] [owned] canvas snapshot for disposal 3 */
     size_t          scratch_cap;
     int             scratch_x0, scratch_y0, scratch_x1, scratch_y1;
     bool            scratch_valid;
 
-    CancelCheckFn   cancel;            /* [0..1] the predicate of the call in progress */
-    void*           cancel_cookie;     /* [0..1] handed to it */
+    CancelCheckFn   cancel;          /* [0..1] the predicate of the call in progress */
+    void*           cancel_cookie;   /* [0..1] handed to it */
     bool            cancelled;
 } GifCtx;
 

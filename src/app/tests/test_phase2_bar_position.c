@@ -37,8 +37,8 @@ static void bar_on(Window* win)
 static void t2_28_the_band_sits_on_the_configured_edge(Window* win)
 {
     Config* cfg = window_config(win);
-    test_config_set_colour(cfg, "display-background", 0x10, 0x20, 0x30);
-    test_config_set_colour(cfg, "bar-background", 0xF0, 0xAB, 0x11);
+    test_config_set_colour(cfg, "display-background", color_bgr_of(0x30, 0x20, 0x10));
+    test_config_set_colour(cfg, "bar-background", color_bgr_of(0x11, 0xAB, 0xF0));
     bar_on(win);
     window_set_size(win, 600, 400);
 
@@ -82,7 +82,7 @@ static void t2_28_the_band_sits_on_the_configured_edge(Window* win)
         Frame* f = test_frame_capture(win, window_render(win));
         if (!f) continue;
         expect_region_is(f, band.left, band.top, band.right - 1, band.bottom - 1,
-                         pixel_bgra_of(cfg->bar_bg[2], cfg->bar_bg[1], cfg->bar_bg[0], 255),
+                         color_bgr_aspixel(cfg->bar_bg, 255),
                          "the band is not painted with the bar colour");
 
         /* The row or column the media area starts with, right beside the band,
@@ -90,20 +90,24 @@ static void t2_28_the_band_sits_on_the_configured_edge(Window* win)
         switch (positions[i].want) {
             case BAR_POS_TOP:
                 expect_region_is(f, media.left, media.top, media.right - 1, media.top,
-                                 pixel_bgra_of(cfg->display_bg[2], cfg->display_bg[1], cfg->display_bg[0], 255),
-                                 "the row below the band is not display background"); break;
+                                 color_bgr_aspixel(cfg->display_bg, 255),
+                                 "the row below the band is not display background");
+                break;
             case BAR_POS_LEFT:
                 expect_region_is(f, media.left, media.top, media.left, media.bottom - 1,
-                                 pixel_bgra_of(cfg->display_bg[2], cfg->display_bg[1], cfg->display_bg[0], 255),
-                                 "the column right of the band is not display background"); break;
+                                 color_bgr_aspixel(cfg->display_bg, 255),
+                                 "the column right of the band is not display background");
+                break;
             case BAR_POS_RIGHT:
                 expect_region_is(f, media.right - 1, media.top, media.right - 1, media.bottom - 1,
-                                 pixel_bgra_of(cfg->display_bg[2], cfg->display_bg[1], cfg->display_bg[0], 255),
-                                 "the column left of the band is not display background"); break;
+                                 color_bgr_aspixel(cfg->display_bg, 255),
+                                 "the column left of the band is not display background");
+                break;
             default:
                 expect_region_is(f, media.left, media.bottom - 1, media.right - 1, media.bottom - 1,
-                                 pixel_bgra_of(cfg->display_bg[2], cfg->display_bg[1], cfg->display_bg[0], 255),
-                                 "the row above the band is not display background"); break;
+                                 color_bgr_aspixel(cfg->display_bg, 255),
+                                 "the row above the band is not display background");
+                break;
         }
         test_frame_free(f);
     }

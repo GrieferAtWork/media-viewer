@@ -74,12 +74,12 @@ static void t2_2_background_colour(Window* win)
 {
     Config* cfg = window_config(win);
 
-    const int dr = 0x12, dg = 0x34, db = 0x56;
-    const int br = 0xF0, bg = 0xAB, bb = 0x11;
+    const color_bgr display = color_bgr_of(0x56, 0x34, 0x12);
+    const color_bgr bar     = color_bgr_of(0x11, 0xAB, 0xF0);
 
-    expect(test_config_set_colour(cfg, "display-background", dr, dg, db),
+    expect(test_config_set_colour(cfg, "display-background", display),
            "the display background could not be set");
-    expect(test_config_set_colour(cfg, "bar-background", br, bg, bb),
+    expect(test_config_set_colour(cfg, "bar-background", bar),
            "the control bar colour could not be set");
 
     Frame* f = test_open_scene(win, 512, 384);
@@ -91,16 +91,16 @@ static void t2_2_background_colour(Window* win)
     int mid = f->w / 2;
 
     /* The whole media area is the configured background, pixel for pixel. */
-    expect_region_is(f, 0, 0, f->w - 1, band_top - 1, pixel_bgra_of(db, dg, dr, 255),
+    expect_region_is(f, 0, 0, f->w - 1, band_top - 1, color_bgr_aspixel(display, 255),
                      "the media area is not uniformly the configured display background");
-    expect_region_is(f, 0, band_top, f->w - 1, f->h - 1, pixel_bgra_of(bb, bg, br, 255),
+    expect_region_is(f, 0, band_top, f->w - 1, f->h - 1, color_bgr_aspixel(bar, 255),
                      "the control-bar band is not the configured bar colour");
 
     /* The band boundary is exactly one pixel sharp: the row above the band is
        background, the row at the band is the bar colour. */
-    expect_region_is(f, mid, band_top - 1, mid, band_top - 1, pixel_bgra_of(db, dg, dr, 255),
+    expect_region_is(f, mid, band_top - 1, mid, band_top - 1, color_bgr_aspixel(display, 255),
                      "the row just above the band is not display background");
-    expect_region_is(f, mid, band_top, mid, band_top, pixel_bgra_of(bb, bg, br, 255),
+    expect_region_is(f, mid, band_top, mid, band_top, color_bgr_aspixel(bar, 255),
                      "the first row of the band is not the bar colour");
 
     test_frame_free(f);
@@ -145,7 +145,7 @@ static void t2_3_no_flicker(Window* win)
            test_render_commit_count(window_render(win)) - commits_before);
 
     /* The composed scene reaches the window only when it is committed. */
-    test_config_set_colour(cfg, "display-background", 0xFF, 0x00, 0x00);
+    test_config_set_colour(cfg, "display-background", color_bgr_of(0x00, 0x00, 0xFF));
     render_stage(window_render(win));
     expect(test_render_pending(window_render(win)), "render_stage() did not leave a scene to publish");
 
@@ -181,7 +181,7 @@ static void t2_4_fullscreen_hides_bar(Window* win)
     expect(band_top > 0 && ui_bar_is_visible(window_bar(win)), "the bar is not visible before fullscreen");
 
     expect_region_is(normal, 0, ch - 1, cw - 1, ch - 1,
-                     pixel_bgra_of(cfg->bar_bg[2], cfg->bar_bg[1], cfg->bar_bg[0], 255),
+                     color_bgr_aspixel(cfg->bar_bg, 255),
                      "the bottom row of the window is not the control-bar band");
 
     HWND btn = ui_bar_control(window_bar(win), SLOT_FULLSCREEN);
@@ -206,10 +206,10 @@ static void t2_4_fullscreen_hides_bar(Window* win)
     Frame* fs = test_frame_capture(win, window_render(win));
     if (fs) {
         expect_region_is(fs, 0, ch - 1, cw - 1, ch - 1,
-                         pixel_bgra_of(cfg->display_bg[2], cfg->display_bg[1], cfg->display_bg[0], 255),
+                         color_bgr_aspixel(cfg->display_bg, 255),
                          "the rows the control bar used to occupy are not display background");
         expect_region_is(fs, 0, 0, cw - 1, ch - 1,
-                         pixel_bgra_of(cfg->display_bg[2], cfg->display_bg[1], cfg->display_bg[0], 255),
+                         color_bgr_aspixel(cfg->display_bg, 255),
                          "fullscreen left something other than the background on screen");
         test_frame_free(fs);
     }
@@ -223,7 +223,7 @@ static void t2_4_fullscreen_hides_bar(Window* win)
         int back_band = test_band_top(win);
         expect(back_band > 0, "the bar band is missing after leaving fullscreen");
         expect_region_is(back, 0, back_band, back->w - 1, back->h - 1,
-                         pixel_bgra_of(cfg->bar_bg[2], cfg->bar_bg[1], cfg->bar_bg[0], 255),
+                         color_bgr_aspixel(cfg->bar_bg, 255),
                          "the restored bar band is not the configured bar colour");
         test_frame_free(back);
     }
@@ -388,10 +388,10 @@ static void t2_6_resize_reactivity(Window* win)
         expect(band_top == f->h - ui_bar_thickness(window_bar(win)),
                "the bar band starts at row %d in a %d-row window", band_top, f->h);
         expect_region_is(f, 0, 0, f->w - 1, band_top - 1,
-                         pixel_bgra_of(cfg->display_bg[2], cfg->display_bg[1], cfg->display_bg[0], 255),
+                         color_bgr_aspixel(cfg->display_bg, 255),
                          "the resized capture does not show the display background");
         expect_region_is(f, 0, band_top, f->w - 1, f->h - 1,
-                         pixel_bgra_of(cfg->bar_bg[2], cfg->bar_bg[1], cfg->bar_bg[0], 255),
+                         color_bgr_aspixel(cfg->bar_bg, 255),
                          "the resized capture does not show the control bar in its new position");
         test_frame_free(f);
     }
@@ -442,11 +442,11 @@ static void t2_7_degenerate_sizes(Window* win)
                tiny->w, tiny->h, cw, ch);
         if (band == ch) {
             expect_region_is(tiny, 0, 0, tiny->w - 1, tiny->h - 1,
-                             pixel_bgra_of(cfg->bar_bg[2], cfg->bar_bg[1], cfg->bar_bg[0], 255),
+                             color_bgr_aspixel(cfg->bar_bg, 255),
                              "a window shorter than the bar is not filled with the bar colour");
         } else {
             expect_region_is(tiny, 0, 0, tiny->w - 1, band - 1,
-                             pixel_bgra_of(cfg->display_bg[2], cfg->display_bg[1], cfg->display_bg[0], 255),
+                             color_bgr_aspixel(cfg->display_bg, 255),
                              "the media area of the tiny window is not the display background");
         }
         test_frame_free(tiny);
@@ -478,10 +478,10 @@ static void t2_7_degenerate_sizes(Window* win)
         int big_band = test_band_top(win);
         expect(big_band > 0, "the oversized window has no control-bar band");
         expect_region_is(big, 0, 0, big->w - 1, big_band - 1,
-                         pixel_bgra_of(cfg->display_bg[2], cfg->display_bg[1], cfg->display_bg[0], 255),
+                         color_bgr_aspixel(cfg->display_bg, 255),
                          "the oversized media area is not the display background");
         expect_region_is(big, 0, big_band, big->w - 1, big->h - 1,
-                         pixel_bgra_of(cfg->bar_bg[2], cfg->bar_bg[1], cfg->bar_bg[0], 255),
+                         color_bgr_aspixel(cfg->bar_bg, 255),
                          "the oversized window has no control bar at its bottom");
         test_frame_free(big);
     }
@@ -519,7 +519,7 @@ static void t2_8_bar_visibility_modes(Window* win)
     Frame* none = test_frame_capture(win, window_render(win));
     if (none) {
         expect_region_is(none, 0, 0, none->w - 1, none->h - 1,
-                         pixel_bgra_of(cfg->display_bg[2], cfg->display_bg[1], cfg->display_bg[0], 255),
+                         color_bgr_aspixel(cfg->display_bg, 255),
                          "'never' still paints a control-bar band");
         test_frame_free(none);
     }
@@ -538,7 +538,7 @@ static void t2_8_bar_visibility_modes(Window* win)
         int band = test_band_top(win);
         expect(band > 0, "'always' paints no control-bar band");
         expect_region_is(yes, 0, band, yes->w - 1, yes->h - 1,
-                         pixel_bgra_of(cfg->bar_bg[2], cfg->bar_bg[1], cfg->bar_bg[0], 255),
+                         color_bgr_aspixel(cfg->bar_bg, 255),
                          "'always' does not paint the control bar");
         expect(test_control_shown(btn), "'always' leaves its control hidden");
         test_frame_free(yes);
@@ -574,12 +574,12 @@ static void t2_8_bar_visibility_modes(Window* win)
 static void t2_9_status_text_in_media_area(Window* win)
 {
     Config* cfg = window_config(win);
-    const int dr = 0x10, dg = 0x20, db = 0x30;
-    expect(test_config_set_colour(cfg, "display-background", dr, dg, db),
+    const color_bgr display = color_bgr_of(0x30, 0x20, 0x10);
+    expect(test_config_set_colour(cfg, "display-background", display),
            "the display background could not be set");
-    expect(test_config_set_colour(cfg, "bar-background", 0xF0, 0xAB, 0x11),
+    expect(test_config_set_colour(cfg, "bar-background", color_bgr_of(0x11, 0xAB, 0xF0)),
            "the control bar colour could not be set");
-    expect(test_config_set_colour(cfg, "text-color", 0xFF, 0xFF, 0xFF),
+    expect(test_config_set_colour(cfg, "text-color", color_bgr_of(0xFF, 0xFF, 0xFF)),
            "the text colour could not be set");
 
     window_set_size(win, 600, 400);
@@ -603,7 +603,7 @@ static void t2_9_status_text_in_media_area(Window* win)
                "the status text is not centred: it spans columns %d..%d of %d",
                left, right, f->w);
     expect_region_is(f, 0, band_top, f->w - 1, f->h - 1,
-                     pixel_bgra_of(cfg->bar_bg[2], cfg->bar_bg[1], cfg->bar_bg[0], 255),
+                     color_bgr_aspixel(cfg->bar_bg, 255),
                      "the status text spilled into the control-bar band");
     test_frame_free(f);
 
@@ -625,7 +625,7 @@ static void t2_9_status_text_in_media_area(Window* win)
 
     /* Fullscreen: the bar is gone, so the text fills the whole client area. */
     config_reset(cfg);
-    test_config_set_colour(cfg, "display-background", dr, dg, db);
+    test_config_set_colour(cfg, "display-background", display);
     window_set_fullscreen(win, true);
     test_input_pump(win);
     f = test_frame_capture(win, window_render(win));
@@ -796,7 +796,7 @@ static void t2_16_dpi_change_refits(Window* win)
         int band_top = test_band_top(win);
         expect(band_top > 0, "the control bar disappeared after the DPI change");
         expect_region_is(f, 0, band_top, f->w - 1, f->h - 1,
-                         pixel_bgra_of(cfg->bar_bg[2], cfg->bar_bg[1], cfg->bar_bg[0], 255),
+                         color_bgr_aspixel(cfg->bar_bg, 255),
                          "the band does not fill the bottom of the window after the DPI change");
         test_frame_free(f);
     }

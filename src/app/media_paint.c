@@ -18,8 +18,7 @@ void paint_area_background(unsigned char* dst, int stride, int area_w, int area_
                            int rect_x0, int rect_y0,
                            int rect_x1, int rect_y1, const Config* c)
 {
-    const pixel_bgra back = pixel_bgra_of(c->display_bg[2], c->display_bg[1],
-                                         c->display_bg[0], 255);
+    const pixel_bgra back = color_bgr_aspixel(c->display_bg, 255);
 
     /* An empty rect (the media slid off the area) means the whole area is
        display background. */
@@ -43,7 +42,7 @@ void paint_area_background(unsigned char* dst, int stride, int area_w, int area_
 
 void paint_band(unsigned char* dst, int stride, int band_w, int band_h, const Config* c)
 {
-    const pixel_bgra bar = pixel_bgra_of(c->bar_bg[2], c->bar_bg[1], c->bar_bg[0], 255);
+    const pixel_bgra bar = color_bgr_aspixel(c->bar_bg, 255);
 
     for (int y = 0; y < band_h; ++y)
         fill_bgra(dst + (size_t)y * (size_t)stride * 4, band_w, bar);
@@ -56,8 +55,7 @@ void paint_span(unsigned char* dst, int stride, int y, int x0, int x1,
 {
     if (x1 <= x0) return;
     unsigned char* row = dst + (size_t)y * (size_t)stride * 4;
-    const pixel_bgra back = pixel_bgra_of(c->display_bg[2], c->display_bg[1],
-                                         c->display_bg[0], 255);
+    const pixel_bgra back = color_bgr_aspixel(c->display_bg, 255);
 
     if (y < ry0 || y >= ry1 || rx1 <= rx0) {
         fill_bgra(row + (size_t)x0 * 4, x1 - x0, back);

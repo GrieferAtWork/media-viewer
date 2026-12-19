@@ -275,7 +275,7 @@ media of the unit this item replaced (`doc/split.md`). Both end in
 `media_overlay_draw_loading()`, a `render_text_font()` run centred in the pane, never
 covering the control bar. The run is painted twice: one device pixel down and right in
 shadow ink, then at its own position in `text-color`. Shadow ink is the extreme farthest
-from `text-color` (`media_overlay_shadow_rgb()`: black when text luminance is ≥ 128,
+from `text-color` (`media_overlay_shadow_color()`: black when text luminance is ≥ 128,
 white below). Arming and clearing both post a `WM_APP` nudge (`doc/loaderthread.md`), so
 the text appears and disappears without user input.
 

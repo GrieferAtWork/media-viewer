@@ -133,9 +133,9 @@ static void t2_13_hidden_controls_are_not_clickable(Window* win)
 static void t2_14_status_text_clipped_at_the_band(Window* win)
 {
     Config* cfg = window_config(win);
-    test_config_set_colour(cfg, "display-background", 0x10, 0x20, 0x30);
-    test_config_set_colour(cfg, "bar-background", 0xF0, 0xAB, 0x11);
-    test_config_set_colour(cfg, "text-color", 0xFF, 0xFF, 0xFF);
+    test_config_set_colour(cfg, "display-background", color_bgr_of(0x30, 0x20, 0x10));
+    test_config_set_colour(cfg, "bar-background", color_bgr_of(0x11, 0xAB, 0xF0));
+    test_config_set_colour(cfg, "text-color", color_bgr_of(0xFF, 0xFF, 0xFF));
     config_set_int(cfg, "font-size", 28);
 
     UINT dpi = window_dpi(win);
@@ -158,7 +158,7 @@ static void t2_14_status_text_clipped_at_the_band(Window* win)
 
     /* Without the media-area clip the text would run down into these rows. */
     expect_region_is(f, 0, band_top, f->w - 1, f->h - 1,
-                     pixel_bgra_of(cfg->bar_bg[2], cfg->bar_bg[1], cfg->bar_bg[0], 255),
+                     color_bgr_aspixel(cfg->bar_bg, 255),
                      "the status text was painted over the control-bar band");
 
     int left = 0, right = 0;
@@ -176,8 +176,8 @@ static void t2_14_status_text_clipped_at_the_band(Window* win)
 static void t2_15_band_covers_the_whole_window(Window* win)
 {
     Config* cfg = window_config(win);
-    test_config_set_colour(cfg, "display-background", 0x10, 0x20, 0x30);
-    test_config_set_colour(cfg, "bar-background", 0xF0, 0xAB, 0x11);
+    test_config_set_colour(cfg, "display-background", color_bgr_of(0x30, 0x20, 0x10));
+    test_config_set_colour(cfg, "bar-background", color_bgr_of(0x11, 0xAB, 0xF0));
 
     UINT dpi = window_dpi(win);
     int band_px = dpi_scale(cfg->bar_thickness, dpi);
@@ -199,7 +199,7 @@ static void t2_15_band_covers_the_whole_window(Window* win)
     expect(test_band_top(win) == 0,
            "the band does not cover the %d-row client area", f->h);
     expect_region_is(f, 0, 0, f->w - 1, f->h - 1,
-                     pixel_bgra_of(cfg->bar_bg[2], cfg->bar_bg[1], cfg->bar_bg[0], 255),
+                     color_bgr_aspixel(cfg->bar_bg, 255),
                      "the client area is not fully painted when the band fills it");
     expect(test_render_composite_count(window_render(win)) == passes_before + 1,
            "the scene was composited %d times, expected once",

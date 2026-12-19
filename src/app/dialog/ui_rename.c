@@ -148,8 +148,12 @@ static void rename_make_brushes(RenameDialog* r)
     if (r->_bg_brush)       gle_warnif(!DeleteObject(r->_bg_brush));
     if (r->_control_brush)  gle_warnif(!DeleteObject(r->_control_brush));
 
-    r->_bg_brush      = CreateSolidBrush(RGB(c->display_bg[0], c->display_bg[1], c->display_bg[2]));
-    r->_control_brush = CreateSolidBrush(RGB(c->bar_bg[0], c->bar_bg[1], c->bar_bg[2]));
+    r->_bg_brush      = CreateSolidBrush(RGB(color_bgr_getr(c->display_bg),
+                                             color_bgr_getg(c->display_bg),
+                                             color_bgr_getb(c->display_bg)));
+    r->_control_brush = CreateSolidBrush(RGB(color_bgr_getr(c->bar_bg),
+                                             color_bgr_getg(c->bar_bg),
+                                             color_bgr_getb(c->bar_bg)));
     gle_warnif(!r->_bg_brush);
     gle_warnif(!r->_control_brush);
 }
@@ -164,12 +168,18 @@ static void rename_draw_item(const RenameDialog* r, const DRAWITEMSTRUCT* item)
     HDC dc = item->hDC;
     bool disabled = (item->itemState & ODS_DISABLED) != 0;
 
-    COLORREF fill = disabled ? RGB(c->bar_bg[0], c->bar_bg[1], c->bar_bg[2])
-                             : RGB(rename_smaller(255, c->bar_bg[0] + 40),
-                                  rename_smaller(255, c->bar_bg[1] + 40),
-                                  rename_smaller(255, c->bar_bg[2] + 40));
-    COLORREF ink  = disabled ? RGB(c->text_fg[0] / 2, c->text_fg[1] / 2, c->text_fg[2] / 2)
-                             : RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2]);
+    COLORREF fill = disabled ? RGB(color_bgr_getr(c->bar_bg),
+                                   color_bgr_getg(c->bar_bg),
+                                   color_bgr_getb(c->bar_bg))
+                             : RGB(rename_smaller(255, color_bgr_getr(c->bar_bg) + 40),
+                                   rename_smaller(255, color_bgr_getg(c->bar_bg) + 40),
+                                   rename_smaller(255, color_bgr_getb(c->bar_bg) + 40));
+    COLORREF ink  = disabled ? RGB(color_bgr_getr(c->text_fg) / 2,
+                                   color_bgr_getg(c->text_fg) / 2,
+                                   color_bgr_getb(c->text_fg) / 2)
+                             : RGB(color_bgr_getr(c->text_fg),
+                                   color_bgr_getg(c->text_fg),
+                                   color_bgr_getb(c->text_fg));
 
     HBRUSH brush = CreateSolidBrush(fill);
     if (brush) {
@@ -227,7 +237,7 @@ static void rename_paint(RenameDialog* r, HDC dc)
     const Config* c = window_config(r->_owner);
     gle_warnif(!FillRect(dc, &client, r->_bg_brush));
 
-    COLORREF ink = RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2]);
+    COLORREF ink = RGB(color_bgr_getr(c->text_fg), color_bgr_getg(c->text_fg), color_bgr_getb(c->text_fg));
     gle_warnif(SetTextColor(dc, ink) == CLR_INVALID);
     gle_warnif(!SetBkMode(dc, TRANSPARENT));
 
@@ -527,10 +537,12 @@ static LRESULT CALLBACK rename_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
         case WM_CTLCOLOREDIT:
             const Config* c = window_config(r->_owner);
-            gle_warnif(SetTextColor((HDC)wp, RGB(c->text_fg[0], c->text_fg[1],
-                                                 c->text_fg[2])) == CLR_INVALID);
-            gle_warnif(SetBkColor((HDC)wp, RGB(c->bar_bg[0], c->bar_bg[1],
-                                              c->bar_bg[2])) == CLR_INVALID);
+            gle_warnif(SetTextColor((HDC)wp, RGB(color_bgr_getr(c->text_fg),
+                                                 color_bgr_getg(c->text_fg),
+                                                 color_bgr_getb(c->text_fg))) == CLR_INVALID);
+            gle_warnif(SetBkColor((HDC)wp, RGB(color_bgr_getr(c->bar_bg),
+                                               color_bgr_getg(c->bar_bg),
+                                               color_bgr_getb(c->bar_bg))) == CLR_INVALID);
             return (LRESULT)r->_control_brush;
 
         case WM_DRAWITEM:

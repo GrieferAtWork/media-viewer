@@ -361,7 +361,9 @@ void render_stage(Render* r)
     if (!media_painted && wide && area_w > 0 && area_h > 0) {
         HDC dc = r->_scene_dc;
         gle_warnif(SelectObject(dc, ensure_font(r)) == HGDI_ERROR);
-        gle_warnif(SetTextColor(dc, RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2])) == CLR_INVALID);
+        gle_warnif(SetTextColor(dc, RGB(color_bgr_getr(c->text_fg),
+                                        color_bgr_getg(c->text_fg),
+                                        color_bgr_getb(c->text_fg))) == CLR_INVALID);
         gle_warnif(!SetBkMode(dc, TRANSPARENT));
 
         /* The media area is a hard boundary: when it is smaller than the font

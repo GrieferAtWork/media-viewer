@@ -6,6 +6,7 @@
 #include <windows.h>
 #include "input.h"    /* Command */
 #include "config.h"   /* ZoomMode */
+#include "pixel.h"    /* color_bgr: the ink of a glyph */
 
 /* --------------------------------------------------------------------------
    icons.c - command glyphs embedded in the exe as ICON resources (ids from
@@ -40,22 +41,18 @@ int icon_id_for_command(Command cmd);
 /* Paint the glyph of an icon resource id (icon_ids.h) at (x,y) in the given
     ink, blended over what `dc` already shows there. [lock]: safe from any
     thread. */
-bool icon_draw_id(HDC dc, int icon_id, int x, int y, int size,
-                  unsigned char ink_r, unsigned char ink_g, unsigned char ink_b);
+bool icon_draw_id(HDC dc, int icon_id, int x, int y, int size, color_bgr ink);
 
 /* Paint a command's glyph at (x,y) in the given ink, blended over what `dc`
    already shows there. [lock] */
-bool icon_draw(HDC dc, Command cmd, int x, int y, int size,
-               unsigned char ink_r, unsigned char ink_g, unsigned char ink_b);
+bool icon_draw(HDC dc, Command cmd, int x, int y, int size, color_bgr ink);
 
 /* Same, with the ink chosen so it contrasts with the pixels already in the
    rectangle: dark ink on a light face, light ink on a dark one. `dim` mixes
    that ink `dim` percent towards the face - 0 for full strength, 60 is the
    dimming a disabled control uses. [lock] */
-bool icon_draw_contrast_id(const Config* cfg, HDC dc, int icon_id, int x, int y, int size,
-                            int dim);
-bool icon_draw_contrast(const Config* cfg, HDC dc, Command cmd, int x, int y, int size,
-                         int dim);
+bool icon_draw_contrast_id(const Config* cfg, HDC dc, int icon_id, int x, int y, int size, int dim);
+bool icon_draw_contrast(const Config* cfg, HDC dc, Command cmd, int x, int y, int size, int dim);
 
 /* Release the scratch surface used for blending: called once, at process exit,
    after every window is gone. */

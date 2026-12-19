@@ -558,10 +558,7 @@ void ui_menu_draw_item(UIMenu* m, const DRAWITEMSTRUCT* dis)
 
     int icon_id = menu_entry_icon(e);
     if (gs > 0 && icon_id > 0)
-        icon_draw_id(dis->hDC, icon_id, gx, gy, gs,
-                     (unsigned char)((ink >> 16) & 0xFF),
-                     (unsigned char)((ink >> 8) & 0xFF),
-                     (unsigned char)(ink & 0xFF));
+        icon_draw_id(dis->hDC, icon_id, gx, gy, gs, ink);
 
     int text_x = gx + gs + dpi_scale(MENU_GAP_LOGICAL, dpi);
     HFONT old = SelectObject(dis->hDC, menu_font(m));

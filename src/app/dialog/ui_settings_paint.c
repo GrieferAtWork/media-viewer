@@ -24,9 +24,9 @@ void settings_draw_text(HDC dc, const char* utf8, RECT r, HFONT font, COLORREF c
 }
 
 /* #rrggbb and the #rgb shorthand; anything else is not a colour. */
-bool settings_hex_to_rgb(const char* hex, int* r, int* g, int* b)
+bool settings_hex_to_rgb(const char* hex, color_bgr* out)
 {
-    if (!hex) return false;
+    if (!hex || !out) return false;
     const char* p = (hex[0] == '#') ? hex + 1 : hex;
     size_t n = strlen(p);
     if (n != 6 && n != 3) return false;
@@ -42,7 +42,7 @@ bool settings_hex_to_rgb(const char* hex, int* r, int* g, int* b)
         if (n == 6) v[i / 2] = v[i / 2] * 16 + d;
         else        v[i]     = d * 17;
     }
-    *r = v[0]; *g = v[1]; *b = v[2];
+    *out = color_bgr_of(v[2], v[1], v[0]);
     return true;
 }
 
@@ -74,7 +74,9 @@ void settings_foot_paint(SettingsWindow* s, HDC dc)
     if (!GetClientRect(s->_foot, &band)) return;
 
     const Config* c = app_config(s->_app);
-    COLORREF ink = RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2]);
+    COLORREF ink = RGB(color_bgr_getr(c->text_fg),
+                       color_bgr_getg(c->text_fg),
+                       color_bgr_getb(c->text_fg));
     UINT dpi = GetDpiForWindow(s->_hwnd);
 
     gle_warnif(!FillRect(dc, &band, s->_band_brush));
@@ -132,10 +134,10 @@ LRESULT CALLBACK settings_foot_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
 static void draw_face(HDC dc, const RECT* face, const Config* c, const char* text, bool disabled)
 {
-    COLORREF fill = disabled ? RGB(c->bar_bg[0], c->bar_bg[1], c->bar_bg[2])
-                             : RGB(settings_larger(0, settings_smaller(255, c->bar_bg[0] + 40)),
-                                 settings_larger(0, settings_smaller(255, c->bar_bg[1] + 40)),
-                                 settings_larger(0, settings_smaller(255, c->bar_bg[2] + 40)));
+    COLORREF fill = disabled ? RGB(color_bgr_getr(c->bar_bg), color_bgr_getg(c->bar_bg), color_bgr_getb(c->bar_bg))
+                             : RGB(settings_larger(0, settings_smaller(255, color_bgr_getr(c->bar_bg) + 40)),
+                                   settings_larger(0, settings_smaller(255, color_bgr_getg(c->bar_bg) + 40)),
+                                   settings_larger(0, settings_smaller(255, color_bgr_getb(c->bar_bg) + 40)));
     HBRUSH br = CreateSolidBrush(fill);
     gle_warnif(!br);
     gle_warnif(!FillRect(dc, face, br));
@@ -143,8 +145,8 @@ static void draw_face(HDC dc, const RECT* face, const Config* c, const char* tex
 
     wchar_t* wide = wide_from_utf8(text ? text : "");
     if (!wide) return;
-    gle_warnif(SetTextColor(dc, disabled ? RGB(c->text_fg[0] / 2, c->text_fg[1] / 2, c->text_fg[2] / 2)
-                                        : RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2])) == CLR_INVALID);
+    gle_warnif(SetTextColor(dc, disabled ? RGB(color_bgr_getr(c->text_fg) / 2, color_bgr_getg(c->text_fg) / 2, color_bgr_getb(c->text_fg) / 2)
+                                         : RGB(color_bgr_getr(c->text_fg), color_bgr_getg(c->text_fg), color_bgr_getb(c->text_fg))) == CLR_INVALID);
     RECT r = *face;
     gle_warnif(!DrawTextW(dc, wide, -1, &r, DT_CENTER | DT_VCENTER | DT_SINGLELINE));
     free(wide);
@@ -155,15 +157,15 @@ static void draw_glyph(HDC dc, const RECT* face, SettingsWindow* s,
 {
     if (disabled) {
         gle_warnif(!FillRect(dc, face, s->_band_brush));
-        gle_warnif(SetTextColor(dc, RGB(c->text_fg[0] / 2, c->text_fg[1] / 2, c->text_fg[2] / 2)) == CLR_INVALID);
+        gle_warnif(SetTextColor(dc, RGB(color_bgr_getr(c->text_fg) / 2, color_bgr_getg(c->text_fg) / 2, color_bgr_getb(c->text_fg) / 2)) == CLR_INVALID);
     } else {
-        HBRUSH br = CreateSolidBrush(RGB(settings_larger(0, settings_smaller(255, c->bar_bg[0] + 40)),
-                                         settings_larger(0, settings_smaller(255, c->bar_bg[1] + 40)),
-                                         settings_larger(0, settings_smaller(255, c->bar_bg[2] + 40))));
+        HBRUSH br = CreateSolidBrush(RGB(settings_larger(0, settings_smaller(255, color_bgr_getr(c->bar_bg) + 40)),
+                                         settings_larger(0, settings_smaller(255, color_bgr_getg(c->bar_bg) + 40)),
+                                         settings_larger(0, settings_smaller(255, color_bgr_getb(c->bar_bg) + 40))));
         gle_warnif(!br);
         gle_warnif(!FillRect(dc, face, br));
         gle_warnif(!DeleteObject(br));
-        gle_warnif(SetTextColor(dc, RGB(c->text_fg[0], c->text_fg[1], c->text_fg[2])) == CLR_INVALID);
+        gle_warnif(SetTextColor(dc, RGB(color_bgr_getr(c->text_fg), color_bgr_getg(c->text_fg), color_bgr_getb(c->text_fg))) == CLR_INVALID);
     }
     gle_warnif(SelectObject(dc, s->_label_font) == HGDI_ERROR);
     RECT r = *face;
@@ -208,9 +210,11 @@ void settings_draw_item(SettingsWindow* s, const DRAWITEMSTRUCT* dis)
            colour as the page is still a swatch. */
         const ConfigKey* key = &config_key_table()[id - SET_ID_SWATCH];
         char* text = config_value_text(&s->_stage, key);
-        int cr = 0, cg = 0, cb = 0;
-        if (settings_hex_to_rgb(text, &cr, &cg, &cb)) {
-            HBRUSH br = CreateSolidBrush(RGB(cr, cg, cb));
+        color_bgr staged = color_bgr_of(0, 0, 0);
+        if (settings_hex_to_rgb(text, &staged)) {
+            HBRUSH br = CreateSolidBrush(RGB(color_bgr_getr(staged),
+                                             color_bgr_getg(staged),
+                                             color_bgr_getb(staged)));
             gle_warnif(!br);
             gle_warnif(!FillRect(dc, &face, br));
             gle_warnif(!DeleteObject(br));

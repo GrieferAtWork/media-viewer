@@ -37,10 +37,11 @@ pixel_bgra test_frame_px(const Frame* f, int x, int y);
 /* True when every channel of `a` differs from the matching one of `b` by at most
    `tolerance`: for colours a lossy codec is allowed to shift. */
 bool channels_close(pixel_bgra a, pixel_bgra b, int tolerance);
+bool colours_close(color_bgr a, color_bgr b, int tolerance);
 
 /* Paint an opaque block of viewport pixels straight into the composite buffer:
    the harness marks the backdrop this way to see whether a composite repaints it. */
 void   test_frame_paint(Render* render, int x0, int y0, int x1, int y1,
-                        int r, int g, int b);
+                        color_bgr colour);
 
 #endif

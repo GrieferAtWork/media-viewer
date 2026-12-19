@@ -266,17 +266,20 @@ static void t1_2_load_real_ini(Window* win)
     expect(test_config_warning_count(cfg) == 0, "a valid .ini produced %d warnings",
            test_config_warning_count(cfg));
 
-    expect(cfg->display_bg[0] == 0xFF && cfg->display_bg[1] == 0x00 && cfg->display_bg[2] == 0x00,
+    expect(cfg->display_bg == color_bgr_of(0x00, 0x00, 0xFF),
            "display-background parsed as %02x%02x%02x",
-           cfg->display_bg[0], cfg->display_bg[1], cfg->display_bg[2]);
-    expect(cfg->bar_bg[0] == 0x00 && cfg->bar_bg[1] == 0xFF && cfg->bar_bg[2] == 0x00,
+           color_bgr_getr(cfg->display_bg), color_bgr_getg(cfg->display_bg),
+           color_bgr_getb(cfg->display_bg));
+    expect(cfg->bar_bg == color_bgr_of(0x00, 0xFF, 0x00),
            "bar-background parsed as %02x%02x%02x",
-           cfg->bar_bg[0], cfg->bar_bg[1], cfg->bar_bg[2]);
+           color_bgr_getr(cfg->bar_bg), color_bgr_getg(cfg->bar_bg),
+           color_bgr_getb(cfg->bar_bg));
     expect(cfg->media_bg_mode == MEDIA_BG_SOLID, "media-background-mode is %d, not solid",
            cfg->media_bg_mode);
-    expect(cfg->media_bg[0] == 0x12 && cfg->media_bg[1] == 0x34 && cfg->media_bg[2] == 0x56,
+    expect(cfg->media_bg == color_bgr_of(0x56, 0x34, 0x12),
            "media-background parsed as %02x%02x%02x",
-           cfg->media_bg[0], cfg->media_bg[1], cfg->media_bg[2]);
+           color_bgr_getr(cfg->media_bg), color_bgr_getg(cfg->media_bg),
+           color_bgr_getb(cfg->media_bg));
     expect(cfg->checker_tile == 32, "checker-tile is %d", cfg->checker_tile);
     expect(cfg->logical_w == 1024 && cfg->logical_h == 768, "window size is %dx%d",
            cfg->logical_w, cfg->logical_h);
@@ -338,10 +341,10 @@ static void t1_3_garbage_values(void)
            test_config_warning_count(cfg));
 
     /* Every rejected value keeps the default. */
-    expect(cfg->display_bg[0] == 0x00 && cfg->display_bg[1] == 0x00 &&
-           cfg->display_bg[2] == 0x00,
+    expect(cfg->display_bg == color_bgr_of(0, 0, 0),
            "garbage changed display-background to %02x%02x%02x",
-           cfg->display_bg[0], cfg->display_bg[1], cfg->display_bg[2]);
+           color_bgr_getr(cfg->display_bg), color_bgr_getg(cfg->display_bg),
+           color_bgr_getb(cfg->display_bg));
     expect(cfg->zoom_step == 0.1, "zoom-step became %g", cfg->zoom_step);
     expect(cfg->autoplay, "autoplay is off");
     expect(cfg->split_layout == SPLIT_LEFT_RIGHT, "split-layout became %d",
@@ -389,9 +392,8 @@ static void t1_4_unknown_keys(void)
            test_config_warning(cfg, 1));
 
     /* Comments and blank lines are not keys, so only the one real key applied. */
-    expect(cfg->display_bg[0] == 0xFF && cfg->display_bg[1] == 0xFF &&
-           cfg->display_bg[2] == 0xFF, "the valid key was not applied");
-    expect(cfg->bar_bg[0] == 0x33, "an unknown key changed bar-background");
+    expect(cfg->display_bg == color_bgr_of(0xFF, 0xFF, 0xFF), "the valid key was not applied");
+    expect(cfg->bar_bg == color_bgr_of(0x33, 0x33, 0x33), "an unknown key changed bar-background");
     expect(!test_config_key_exists("display-backgroundX"),
            "'display-backgroundX' was accepted as a key");
 }
@@ -445,8 +447,8 @@ static void t1_6_round_trip(void)
     test_config_here("t1-6.ini");
 
     /* A config that exercises every value kind, including the alias. */
-    test_config_set_colour(cfg, "display-background", 0x20, 0x21, 0x22);
-    test_config_set_colour(cfg, "bar-background",     0x33, 0x44, 0x55);
+    test_config_set_colour(cfg, "display-background", color_bgr_of(0x22, 0x21, 0x20));
+    test_config_set_colour(cfg, "bar-background",     color_bgr_of(0x55, 0x44, 0x33));
     config_set(cfg, "media-background", "display-background");
     config_set(cfg, "media-background-mode", "solid");
     config_set_int(cfg, "checker-tile", 40);
@@ -481,8 +483,7 @@ static void t1_6_round_trip(void)
     expect(!config_save(cfg), "re-saving an unchanged config wrote a second time");
 
     /* Spot-check that derived values survived too. */
-    expect(cfg->media_bg[0] == 0x20 && cfg->media_bg[1] == 0x21 &&
-           cfg->media_bg[2] == 0x22,
+    expect(cfg->media_bg == color_bgr_of(0x22, 0x21, 0x20),
            "the media-background alias did not survive the round trip");
     expect_value_text("media-background", "display-background");
     expect_value_text("view-order-pattern", "*.jpg;*.png;holiday*.txt");
@@ -552,41 +553,42 @@ static void t1_8_colour_aliases(void)
 
     /* By default the media background is an alias of the display background. */
     expect(cfg->media_bg_alias, "media-background is not an alias by default");
-    test_config_set_colour(cfg, "display-background", 0x10, 0x20, 0x30);
-    expect(cfg->media_bg[0] == 0x10 && cfg->media_bg[1] == 0x20 &&
-           cfg->media_bg[2] == 0x30,
+    test_config_set_colour(cfg, "display-background", color_bgr_of(0x30, 0x20, 0x10));
+    expect(cfg->media_bg == color_bgr_of(0x30, 0x20, 0x10),
            "the aliased media background did not follow the display background "
            "(it is %02x%02x%02x)",
-           cfg->media_bg[0], cfg->media_bg[1], cfg->media_bg[2]);
+           color_bgr_getr(cfg->media_bg), color_bgr_getg(cfg->media_bg),
+           color_bgr_getb(cfg->media_bg));
 
     /* A literal colour breaks the alias. */
-    test_config_set_colour(cfg, "media-background", 0xAA, 0xBB, 0xCC);
+    test_config_set_colour(cfg, "media-background", color_bgr_of(0xCC, 0xBB, 0xAA));
     expect(!cfg->media_bg_alias, "a literal colour kept the alias");
-    test_config_set_colour(cfg, "display-background", 0x01, 0x02, 0x03);
-    expect(cfg->media_bg[0] == 0xAA && cfg->media_bg[1] == 0xBB &&
-           cfg->media_bg[2] == 0xCC,
+    test_config_set_colour(cfg, "display-background", color_bgr_of(0x03, 0x02, 0x01));
+    expect(cfg->media_bg == color_bgr_of(0xCC, 0xBB, 0xAA),
            "the media background no longer holds its literal colour");
 
     /* Re-naming the alias restores the tracking. */
     config_set(cfg, "media-background", "display-background");
-    expect(cfg->media_bg[0] == 0x01 && cfg->media_bg[1] == 0x02 &&
-           cfg->media_bg[2] == 0x03, "re-aliasing did not copy the display colour");
+    expect(cfg->media_bg == color_bgr_of(0x03, 0x02, 0x01),
+           "re-aliasing did not copy the display colour");
     expect_value_text("media-background", "display-background");
 
     /* Malformed colours fall back to the previous value. */
     config_set(cfg, "media-background", "#12g456");
-    expect(cfg->media_bg[0] == 0x01, "a malformed colour changed the media background");
-    test_config_set_colour(cfg, "bar-background", 300, -1, 0);
-    expect(cfg->bar_bg[0] == 0x33, "an out-of-range colour changed bar-background");
+    expect(cfg->media_bg == color_bgr_of(0x03, 0x02, 0x01),
+           "a malformed colour changed the media background");
+    config_set(cfg, "bar-background", "12345");
+    expect(cfg->bar_bg == color_bgr_of(0x33, 0x33, 0x33),
+           "an out-of-range colour changed bar-background");
     expect(test_config_warning_count(cfg) == 2, "2 invalid colours produced %d warnings",
            test_config_warning_count(cfg));
 
     /* Three-digit shorthand expands (#f0f = #ff00ff) and serialises in full. */
     config_set(cfg, "text-color", "#f0f");
-    expect(cfg->text_fg[0] == 0xFF && cfg->text_fg[1] == 0x00 &&
-           cfg->text_fg[2] == 0xFF,
+    expect(cfg->text_fg == color_bgr_of(0xFF, 0x00, 0xFF),
            "#f0f expanded to %02x%02x%02x",
-           cfg->text_fg[0], cfg->text_fg[1], cfg->text_fg[2]);
+           color_bgr_getr(cfg->text_fg), color_bgr_getg(cfg->text_fg),
+           color_bgr_getb(cfg->text_fg));
     expect_value_text("text-color", "#ff00ff");
 }
 
@@ -670,8 +672,8 @@ static void t1_11_invalid_input_changes_nothing(void)
     expect(!config_set_int(cfg, "button-height", 0), "button-height 0 was accepted");
     expect(!config_set_int(cfg, "bar-thickness", -5), "bar-thickness -5 was accepted");
     expect(!config_set_int(cfg, "font-size", -3), "font-size -3 was accepted");
-    expect(!test_config_set_colour(cfg, "text-color", 256, -1, 0),
-           "the colour 256,-1,0 was accepted");
+    expect(!config_set(cfg, "text-color", "12g456"),
+           "the colour '12g456' was accepted");
     expect(!config_set(cfg, "display-background", "zzzzzz"),
            "an invalid colour string was accepted");
     expect(!config_set(cfg, "zoom-step", "1e999"), "zoom-step 1e999 was accepted");
@@ -683,10 +685,10 @@ static void t1_11_invalid_input_changes_nothing(void)
            "the window size became %dx%d", cfg->logical_w, cfg->logical_h);
     expect(cfg->button_h == 24, "button-height became %d", cfg->button_h);
     expect(cfg->bar_thickness == 40, "bar-thickness became %d", cfg->bar_thickness);
-    expect(cfg->text_fg[0] == 0xFF && cfg->text_fg[1] == 0xFF &&
-           cfg->text_fg[2] == 0xFF,
+    expect(cfg->text_fg == color_bgr_of(0xFF, 0xFF, 0xFF),
            "text colour became %02x%02x%02x",
-           cfg->text_fg[0], cfg->text_fg[1], cfg->text_fg[2]);
+           color_bgr_getr(cfg->text_fg), color_bgr_getg(cfg->text_fg),
+           color_bgr_getb(cfg->text_fg));
     expect(cfg->zoom_step == 0.1, "zoom-step became %g", cfg->zoom_step);
     expect(cfg->autoplay, "autoplay is off");
 
@@ -723,10 +725,10 @@ static void t1_14_comments_and_bom(void)
     expect(cfg->zoom_step == 0.2, "zoom-step is %g", cfg->zoom_step);
     expect(cfg->checker_tile == 16, "the commented-out key changed checker-tile to %d",
            cfg->checker_tile);
-    expect(cfg->bar_bg[0] == 0x22 && cfg->bar_bg[1] == 0x33 &&
-           cfg->bar_bg[2] == 0x44,
+    expect(cfg->bar_bg == color_bgr_of(0x44, 0x33, 0x22),
            "bar-background parsed as %02x%02x%02x",
-           cfg->bar_bg[0], cfg->bar_bg[1], cfg->bar_bg[2]);
+           color_bgr_getr(cfg->bar_bg), color_bgr_getg(cfg->bar_bg),
+           color_bgr_getb(cfg->bar_bg));
     expect(cfg->font_size == 22, "font-size is %d", cfg->font_size);
     expect_value_text("view-order-pattern", "*.bmp;*.png");
     expect(!config_window_placement_known(cfg),
@@ -814,7 +816,7 @@ static DWORD WINAPI config_reader_thread(void* arg)
         config_rlock(cfg);
 
         /* normalize() guarantees both; a torn read could break either. */
-        if (cfg->media_bg_alias && memcmp(cfg->media_bg, cfg->display_bg, 3) != 0) ++g_lock_inconsist;
+        if (cfg->media_bg_alias && cfg->media_bg != cfg->display_bg) ++g_lock_inconsist;
 
         /* Font names are heap strings that a setter frees and replaces, so a
            locked read must always see one of the two names being written. */
@@ -904,7 +906,7 @@ static void t1_17_lock_serializes_reads_and_writes(void)
         config_set_int(cfg, "bar-pad", (i % 2) ? 40 : 1);
         config_set_int(cfg, "button-height", (i % 2) ? 2 : 60);
         if (i % 2) config_set(cfg, "media-background", "display-background");
-        else       test_config_set_colour(cfg, "media-background", 0x11, 0x22, 0x33);
+        else       test_config_set_colour(cfg, "media-background", color_bgr_of(0x33, 0x22, 0x11));
         config_set(cfg, "font", (i % 2) ? "Consolas" : "Segoe UI");
     }
 

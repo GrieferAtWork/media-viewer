@@ -26,11 +26,32 @@ bits, so an out-of-range value never bleeds into a neighbouring channel:
 
 A colour is written as its components: `pixel_bgra_of(255, 0, 0, 255)`, never as a
 packed value such as `0xFF0000FFu`. The macros are the only place the bit positions
-are written out; nothing else in the app shifts a pixel by hand. Where a colour has no
-alpha channel at all (the media background, a config colour, a GDI `COLORREF`) it
-stays a component triple. Reading a raster as a `pixel_bgra` and reading it byte by
-byte give the same channels, and `pixels_to_bgra()` (which trades bytes 0 and 2 of an
-RGBA pixel) leaves a value that `pixel_bgra` reads back unchanged.
+are written out; nothing else in the app shifts a pixel by hand. Reading a raster as a
+`pixel_bgra` and reading it byte by byte give the same channels, and `pixels_to_bgra()`
+(which trades bytes 0 and 2 of an RGBA pixel) leaves a value that `pixel_bgra` reads
+back unchanged.
+
+## Colour type (`src/app/pixel.h`)
+
+`color_bgr` is a `uint32_t` holding a colour without alpha: blue in bits 0..7, green
+8..15, red 16..23, the top byte always zero. It is used wherever a colour is carried
+without a pixel (config colours, brush and background settings, the checkerboard
+tiles). Its alpha byte is never read or written: there is no `color_bgr_geta`,
+`color_bgr_witha` or alpha parameter.
+
+| Macro | Result |
+|---|---|
+| `color_bgr_of(b, g, r)` | the colour with those components, alpha zero |
+| `color_bgr_getb/g/r(cl)` | one component, as a `pixel_channel` in `0..255` |
+| `color_bgr_withb/g/r(cl, x)` | `cl` with that component replaced, the other two untouched |
+| `pixel_bgra_ascolor(px)` | `px` as a `color_bgr`: its alpha dropped |
+| `color_bgr_aspixel(cl, a)` | `cl` as a `pixel_bgra` with alpha `a` |
+
+`pixel_bgra` and `color_bgr` are separate types: the only way between them is
+`pixel_bgra_ascolor()` and `color_bgr_aspixel()`. Two colours compare as equal with
+`==`, so comparing the expected colour of 2 pixels is
+`pixel_bgra_ascolor(got) == pixel_bgra_ascolor(want)`, not three channel comparisons.
+Components are masked to 8 bits like the pixel ones.
 
 ## Tests
 

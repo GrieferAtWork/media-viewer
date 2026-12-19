@@ -60,8 +60,7 @@ static bool scene_matches(const Media* m, const MediaRect* view, const Image* im
     if (m->_scene_mx != pane->x || m->_scene_my != pane->y ||
         m->_scene_mw != pane->w || m->_scene_mh != pane->h) return false;
     if (m->_scene_bg_mode != bg->mode || m->_scene_tile != bg->tile) return false;
-    if (memcmp(m->_scene_bg, bg->rgb, 3) != 0)
-        return false;
+    if (m->_scene_bg != bg->rgb) return false;
     if (image_has_alpha(im) && bg->mode != MEDIA_BG_SOLID) return false;
     return true;
 }
@@ -70,9 +69,7 @@ static bool scene_matches(const Media* m, const MediaRect* view, const Image* im
 static void pane_background(const Config* c, Window* window, MediaBg* bg)
 {
     bg->mode   = c->media_bg_mode;
-    bg->rgb[0] = c->media_bg[0];
-    bg->rgb[1] = c->media_bg[1];
-    bg->rgb[2] = c->media_bg[2];
+    bg->rgb    = c->media_bg;
     bg->tile   = dpi_scale(c->checker_tile, window_dpi(window));
 }
 
@@ -98,7 +95,7 @@ static void record_media_background(Media* m, int vx, int vy, const BarAreas* ar
     m->_bg_w  = rect_w(&areas->media); m->_bg_h = rect_h(&areas->media);
     m->_bg_band = areas->band;
     m->_bg_x0 = rect_x0; m->_bg_y0 = rect_y0; m->_bg_x1 = rect_x1; m->_bg_y1 = rect_y1;
-    memcpy(m->_bg_rgb, c->display_bg, 3);
+    m->_bg_rgb = c->display_bg;
 }
 
 /* Does the record describe the area this composite is about to paint? */
@@ -115,9 +112,7 @@ static bool media_background_matches(const Media* m, int vx, int vy, const BarAr
            m->_bg_band.bottom == areas->band.bottom &&
            m->_bg_x0     == rect_x0 && m->_bg_y0   == rect_y0 &&
            m->_bg_x1     == rect_x1 && m->_bg_y1   == rect_y1 &&
-           m->_bg_rgb[0] == c->display_bg[0] &&
-           m->_bg_rgb[1] == c->display_bg[1] &&
-           m->_bg_rgb[2] == c->display_bg[2];
+           m->_bg_rgb   == c->display_bg;
 }
 
 /* The band every composite, the display background only when the rect, the area, the
@@ -202,8 +197,8 @@ static bool composite_vector(Media* m, HDC dc, unsigned char* dst, int world_w, 
         error_set(&m->_error, "%s", util_last_error());
         m->_rect_x0 = m->_rect_y0 = m->_rect_x1 = m->_rect_y1 = 0;
         media_overlay_draw_error(&m->_overlay, m->_owner_window, dc,
-                                   pane->w, pane->h, vx + pane->x, vy + pane->y,
-                                   media_error_text(m));
+                                 pane->w, pane->h, vx + pane->x, vy + pane->y,
+                                 media_error_text(m));
         return true;
     }
 
@@ -242,7 +237,7 @@ void media_draw_loading(Media* m, HDC dc, const PaneRect* pane, int view_x, int 
     if (!dc || pane->w <= 0 || pane->h <= 0) return;
     if (!media_overlay_wanted(m)) return;
     media_overlay_draw_loading(m->_owner_window, dc, pane->w, pane->h,
-                                 view_x + pane->x, view_y + pane->y);
+                               view_x + pane->x, view_y + pane->y);
 }
 
 /* The FFmpeg scaler flag matching the kernel this item's config picked. */
@@ -382,8 +377,8 @@ bool media_composite(Media* m, HDC dc, unsigned char* dst, int world_w, int worl
 
         if (media_error_text(m)[0]) {
             media_overlay_draw_error(&m->_overlay, m->_owner_window, dc,
-                                       pane->w, pane->h, vx + pane->x, vy + pane->y,
-                                       media_error_text(m));
+                                     pane->w, pane->h, vx + pane->x, vy + pane->y,
+                                     media_error_text(m));
             m->_rect_x0 = m->_rect_y0 = m->_rect_x1 = m->_rect_y1 = 0;
             return true;
         }
@@ -426,8 +421,8 @@ bool media_composite(Media* m, HDC dc, unsigned char* dst, int world_w, int worl
     pane_background(c, m->_owner_window, &bg);
 
     ScaleSource source = SCALE_IMAGE;
-    if (media_kind(m) == KIND_VIDEO)      source = SCALE_VIDEO;
-    else if (media_is_animated(m))        source = SCALE_ANIMATION;
+    if (media_kind(m) == KIND_VIDEO) source = SCALE_VIDEO;
+    else if (media_is_animated(m))   source = SCALE_ANIMATION;
 
     ScaleKernel kernel = scale_method_for(c, source, sw, sh, view.dw, view.dh);
 
@@ -495,7 +490,7 @@ bool media_composite(Media* m, HDC dc, unsigned char* dst, int world_w, int worl
         m->_scene_mh        = pane->h;
         m->_scene_bg_mode   = bg.mode;
         m->_scene_tile      = bg.tile;
-        memcpy(m->_scene_bg, bg.rgb, 3);
+        m->_scene_bg        = bg.rgb;
         m->_scene_anchor_x = (long long)view.x0 + vx;
         m->_scene_anchor_y = (long long)view.y0 + vy;
 

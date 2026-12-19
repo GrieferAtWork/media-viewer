@@ -22,14 +22,13 @@
 /* ------------------------------------------------------------- helpers */
 
 static int count_pixels_equal(const Frame* f, int x0, int y0, int x1, int y1,
-                              int r, int g, int b)
+                              color_bgr want)
 {
     int n = 0;
     for (int y = y0; y <= y1; ++y)
         for (int x = x0; x <= x1; ++x) {
             pixel_bgra px = test_frame_px(f, x, y);
-            if (pixel_bgra_getr(px) == r && pixel_bgra_getg(px) == g &&
-                pixel_bgra_getb(px) == b) n++;
+            if (pixel_bgra_ascolor(px) == want) n++;
         }
     return n;
 }
@@ -174,12 +173,11 @@ static void t0_2_window_and_capture(Window* win)
     expect(f->w == w && f->h == h,
           "captured frame is %dx%d but the client area is %dx%d", f->w, f->h, w, h);
 
-    int black_pixels = count_pixels_equal(f, 0, 0, w - 1, h - 1,
-                                         cfg->display_bg[0], cfg->display_bg[1], cfg->display_bg[2]);
+    int black_pixels = count_pixels_equal(f, 0, 0, w - 1, h - 1, cfg->display_bg);
     expect(w * h - black_pixels > 0, "the captured frame is entirely the background colour");
 
     expect_region_is(f, 0, 0, 0, 0,
-                     pixel_bgra_of(cfg->display_bg[2], cfg->display_bg[1], cfg->display_bg[0], 255),
+                     color_bgr_aspixel(cfg->display_bg, 255),
                      "display background");
 
     int bar_h = ui_bar_thickness(window_bar(win));
@@ -196,10 +194,10 @@ static void t0_2_window_and_capture(Window* win)
     /* The band boundary is exactly ui_bar_thickness(): bar colour below,
        display background above. */
     expect_region_is(f, w - 40, bar_top, w - 10, h - 1,
-                     pixel_bgra_of(cfg->bar_bg[2], cfg->bar_bg[1], cfg->bar_bg[0], 255),
+                     color_bgr_aspixel(cfg->bar_bg, 255),
                      "control-bar band");
     expect_region_is(f, 0, bar_top - 1, w - 1, bar_top - 1,
-                     pixel_bgra_of(cfg->display_bg[2], cfg->display_bg[1], cfg->display_bg[0], 255),
+                     color_bgr_aspixel(cfg->display_bg, 255),
                      "row just above the control bar");
 
     /* The placeholder status line renders above the bar. */
@@ -207,9 +205,7 @@ static void t0_2_window_and_capture(Window* win)
     for (int y = 0; y < bar_top; ++y)
         for (int x = 0; x < w; ++x) {
             pixel_bgra px = test_frame_px(f, x, y);
-            if (pixel_bgra_getr(px) != cfg->display_bg[0] ||
-                pixel_bgra_getg(px) != cfg->display_bg[1] ||
-                pixel_bgra_getb(px) != cfg->display_bg[2]) text_pixels++;
+            if (pixel_bgra_ascolor(px) != cfg->display_bg) text_pixels++;
         }
     expect(text_pixels > 20,
            "no status text rendered above the control bar (%d non-background pixels)",
@@ -227,9 +223,9 @@ static void t0_3_config_seam(Window* win)
     window_get_client_size(win, &w, &h);
     UINT dpi = window_dpi(win);
 
-    test_config_set_colour(cfg, "display-background", 0x12, 0x34, 0x56);
-    test_config_set_colour(cfg, "bar-background",     0xFE, 0xDC, 0xBA);
-    test_config_set_colour(cfg, "text-color",         0x01, 0x02, 0x03);
+    test_config_set_colour(cfg, "display-background", color_bgr_of(0x56, 0x34, 0x12));
+    test_config_set_colour(cfg, "bar-background",     color_bgr_of(0xBA, 0xDC, 0xFE));
+    test_config_set_colour(cfg, "text-color",         color_bgr_of(0x03, 0x02, 0x01));
     ui_invalidate(window_render(win));
 
     Frame* f = test_frame_capture(win, window_render(win));
@@ -276,8 +272,8 @@ static void t0_3_config_seam(Window* win)
 
     /* Fullscreen follows its own visibility rule. */
     config_reset(cfg);
-    expect(cfg->display_bg[0] == 0x00 &&
-           cfg->bar_bg[0] == 0x33 &&
+    expect(cfg->display_bg == color_bgr_of(0, 0, 0) &&
+           cfg->bar_bg == color_bgr_of(0x33, 0x33, 0x33) &&
            cfg->bar_thickness == 40 &&
            cfg->fullscreen_bar_visibility == BAR_NEVER,
            "config_reset() did not restore the defaults");
@@ -509,7 +505,7 @@ static void t0_7_input_injection(Window* win)
     Frame* f = test_frame_capture(win, window_render(win));
     if (f) {
         expect_region_is(f, 0, h - 1, w - 1, h - 1,
-                         pixel_bgra_of(cfg->display_bg[2], cfg->display_bg[1], cfg->display_bg[0], 255),
+                         color_bgr_aspixel(cfg->display_bg, 255),
                          "control bar removed in fullscreen");
         test_frame_free(f);
     }

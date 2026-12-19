@@ -32,7 +32,7 @@ typedef struct RastPicture {
     int         w, h;         /* the size the header declares */
     int         depth;        /* bits per pixel: 1, 4, 8, 24, 32 */
     int         type;         /* 0 old, 1 standard, 2 run-length, 3 RGB, 4 TIFF,
-                               5 IFF, 65535 experimental */
+                              5 IFF, 65535 experimental */
     int         map_type;     /* 0 none, 1 RGB, 2 raw */
     int         map_len;      /* bytes of the map sitting before the pixels */
     size_t      row_bytes;    /* bytes of one padded pixel row */

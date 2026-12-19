@@ -85,12 +85,10 @@ static void t15_34_no_line_between_the_tab_strip_and_the_page(void)
 
         Frame* f = test_window_capture(h);
         if (f) {
-            int bg_r = cfg->display_bg[0], bg_g = cfg->display_bg[1], bg_b = cfg->display_bg[2];
             int cw = client_width(h);
             for (int y = tab_bottom; y < band; ++y) {
                 pixel_bgra px = test_frame_px(f, cw / 2, y);
-                expect(pixel_bgra_getr(px) == bg_r && pixel_bgra_getg(px) == bg_g &&
-                       pixel_bgra_getb(px) == bg_b,
+                expect(pixel_bgra_ascolor(px) == cfg->display_bg,
                        "row %d inside the tab band is %d,%d,%d instead of the panel background",
                        y, pixel_bgra_getr(px), pixel_bgra_getg(px), pixel_bgra_getb(px));
             }
@@ -137,11 +135,9 @@ static void t15_37_a_vertical_resize_keeps_the_strip_tight(void)
         Frame* f = test_window_capture(h);
         if (f) {
             int cw = client_width(h);
-            int bg_r = cfg->display_bg[0], bg_g = cfg->display_bg[1], bg_b = cfg->display_bg[2];
             for (int y = tabs; y < band; ++y) {
                 pixel_bgra px = test_frame_px(f, cw / 2, y);
-                expect(pixel_bgra_getr(px) == bg_r && pixel_bgra_getg(px) == bg_g &&
-                       pixel_bgra_getb(px) == bg_b,
+                expect(pixel_bgra_ascolor(px) == cfg->display_bg,
                        "row %d of the strip band is %d,%d,%d instead of the panel background",
                        y, pixel_bgra_getr(px), pixel_bgra_getg(px), pixel_bgra_getb(px));
             }
@@ -303,9 +299,7 @@ static void t15_53_a_control_outside_the_page_is_clipped(void)
 
     pixel_bgra col = test_frame_px(f, px + 45, py + ph + 25);
     expect(col != 0, "nothing was captured over the footer band");
-    expect(abs(pixel_bgra_getr(col) - cfg->bar_bg[0]) <= 24 &&
-           abs(pixel_bgra_getg(col) - cfg->bar_bg[1]) <= 24 &&
-           abs(pixel_bgra_getb(col) - cfg->bar_bg[2]) <= 24,
+    expect(colours_close(pixel_bgra_ascolor(col), cfg->bar_bg, 24),
            "the control outside the page is drawn at (%d,%d) as %d,%d,%d",
            px + 45, py + ph + 25,
            pixel_bgra_getr(col), pixel_bgra_getg(col), pixel_bgra_getb(col));
@@ -325,9 +319,7 @@ static int page_ink(const Frame* f, int x0, int y0, int x1, int y1)
     for (int y = y0; y < y1; ++y) {
         for (int x = x0; x < x1; ++x) {
             pixel_bgra p = test_frame_px(f, x, y);
-            if (abs(pixel_bgra_getr(p) - cfg->display_bg[0]) > 16 ||
-                abs(pixel_bgra_getg(p) - cfg->display_bg[1]) > 16 ||
-                abs(pixel_bgra_getb(p) - cfg->display_bg[2]) > 16)
+            if (!colours_close(pixel_bgra_ascolor(p), cfg->display_bg, 16))
                 ++ink;
         }
     }

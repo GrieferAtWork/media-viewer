@@ -45,9 +45,9 @@ typedef struct JpegSource {
 } JpegSource;
 
 typedef struct JpegCtx {
-    ByteSource      src;           /* [owned] the handle the probe opened */
-    Application*    app;           /* [1..1] [const] the app its Images are booked on */
-    bool            sequential;    /* the handle cannot be re-wound */
+    ByteSource    src;             /* [owned] the handle the probe opened */
+    Application*  app;             /* [1..1] [const] the app its Images are booked on */
+    bool          sequential;      /* the handle cannot be re-wound */
     struct jpeg_decompress_struct jpeg;
     JpegErr       err;
     JpegSource    io;
@@ -64,7 +64,7 @@ typedef struct JpegCtx {
     bool          frame0_released; /* true: frame 0's buffer moved to a caller */
 
     unsigned char* exif;           /* [0..exif_len] [owned] the APP1 TIFF block,
-                                    NULL when the file has none */
+                                   NULL when the file has none */
     size_t        exif_len;
 
     unsigned char* scratch;        /* [owned] one block of scanline rows, per decode */

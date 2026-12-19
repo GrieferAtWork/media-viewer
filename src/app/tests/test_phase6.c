@@ -250,7 +250,7 @@ static void t6_7_pan_clamp(Window* win)
     expect_region_is(f, 639, 240, 639, 240, want,
                      "the last media column sits at the area's right edge");
     expect_region_is(f, 631, 240, 631, 240,
-                     pixel_bgra_of(cfg->display_bg[2], cfg->display_bg[1], cfg->display_bg[0], 255),
+                     color_bgr_aspixel(cfg->display_bg, 255),
                      "beyond the media edge is the display background");
 
     /* The pan itself stops at the limit, so one press back moves the media
@@ -270,7 +270,7 @@ static void t6_7_pan_clamp(Window* win)
     expect(x1 <= x0 || y1 <= y0, "nothing of the media is visible, yet the rect is %dx%d",
            x1 - x0, y1 - y0);
     expect_region_is(f, 0, 0, 639, 479,
-                     pixel_bgra_of(cfg->display_bg[2], cfg->display_bg[1], cfg->display_bg[0], 255),
+                     color_bgr_aspixel(cfg->display_bg, 255),
                      "everything beyond the panned-out media is display background");
 
     test_frame_free(f);
@@ -278,25 +278,30 @@ static void t6_7_pan_clamp(Window* win)
 
 /* ------------------------------------------------------ T6.12 the checkerboard */
 
+static int checker_shift(int v)
+{
+    return (v + 64 <= 255) ? v + 64 : v - 64;
+}
+
 static void expect_checker_pixel(const Frame* f, int x, int y, int tile, const char* what)
 {
     const Config* cfg = app_config(test_app());
     pixel_bgra px = test_frame_px(f, x, y);
-    int r = pixel_bgra_getr(px), g = pixel_bgra_getg(px), b = pixel_bgra_getb(px);
 
-    int want[3];
-    for (int i = 0; i < 3; ++i) {
-        int v = cfg->media_bg[i];
-        want[i] = (v + 64 <= 255) ? v + 64 : v - 64;
-    }
     int tx = x / tile, ty = y / tile;
-    if (((tx + ty) & 1) == 0)
-        for (int i = 0; i < 3; ++i) want[i] = cfg->media_bg[i];
+    color_bgr want = cfg->media_bg;
+    if (((tx + ty) & 1) != 0)
+        want = color_bgr_of(checker_shift(color_bgr_getb(want)),
+                            checker_shift(color_bgr_getg(want)),
+                            checker_shift(color_bgr_getr(want)));
 
-    expect(r == want[0] && g == want[1] && b == want[2],
+    expect(pixel_bgra_ascolor(px) == want,
            "%s: screen pixel (%d,%d) is %d,%d,%d; the tile (%d,%d) of a %d,%d,%d background "
-           "is %d,%d,%d", what, x, y, r, g, b, tx, ty,
-           cfg->media_bg[0], cfg->media_bg[1], cfg->media_bg[2], want[0], want[1], want[2]);
+           "is %d,%d,%d", what, x, y,
+           pixel_bgra_getr(px), pixel_bgra_getg(px), pixel_bgra_getb(px), tx, ty,
+           color_bgr_getr(cfg->media_bg), color_bgr_getg(cfg->media_bg),
+           color_bgr_getb(cfg->media_bg),
+           color_bgr_getr(want), color_bgr_getg(want), color_bgr_getb(want));
 }
 
 static void t6_12_checkerboard_invariant(Window* win)
@@ -305,7 +310,7 @@ static void t6_12_checkerboard_invariant(Window* win)
     Config* cfg = window_config(win);
     config_set(cfg, "checker-tile", "8");
     config_set(cfg, "media-background-mode", "checkerboard");
-    test_config_set_colour(cfg, "media-background", 64, 64, 64);
+    test_config_set_colour(cfg, "media-background", color_bgr_of(64, 64, 64));
 
     Frame* f = test_scene(win, "clear8.png", 640, 480);
     int tile = dpi_scale(cfg->checker_tile, window_dpi(win));
@@ -316,7 +321,7 @@ static void t6_12_checkerboard_invariant(Window* win)
 
     /* Outside the media rect there is no checkerboard at all. */
     expect_region_is(f, 315, 236, 315, 243,
-                     pixel_bgra_of(cfg->display_bg[2], cfg->display_bg[1], cfg->display_bg[0], 255),
+                     color_bgr_aspixel(cfg->display_bg, 255),
                      "outside the media rect the display background shows");
 
     /* Zoom 4x: the tiles do not move. Every screen pixel that is inside the
@@ -363,9 +368,9 @@ static void t6_13_fit_bars_visible(Window* win)
     transform_set_mode(media_view(render_media(window_render(win))), ZOOM_FIT);
     ui_invalidate(window_render(win));
 
-    expect_region_is(f, 0, 0, 199, 49, pixel_bgra_of(cfg->display_bg[2], cfg->display_bg[1], cfg->display_bg[0], 255),
+    expect_region_is(f, 0, 0, 199, 49, color_bgr_aspixel(cfg->display_bg, 255),
                      "Fit leaves display-background bars above the media");
-    expect_region_is(f, 0, 150, 199, 199, pixel_bgra_of(cfg->display_bg[2], cfg->display_bg[1], cfg->display_bg[0], 255),
+    expect_region_is(f, 0, 150, 199, 199, color_bgr_aspixel(cfg->display_bg, 255),
                      "Fit leaves display-background bars below the media");
 
     pixel_bgra want = fixture_expected_pixel(13, 50, 25);
@@ -575,13 +580,13 @@ static void t6_18_solid_media_background(Window* win)
     require_fixture_clear8_png();
     Config* cfg = window_config(win);
     config_set(cfg, "media-background-mode", "solid");
-    test_config_set_colour(cfg, "media-background", 250, 100, 20);
+    test_config_set_colour(cfg, "media-background", color_bgr_of(20, 100, 250));
 
     Frame* f = test_scene(win, "clear8.png", 640, 480);
     expect_region_is(f, 316, 236, 323, 243, pixel_bgra_of(20, 100, 250, 255),
                      "a fully transparent media shows the solid media background");
     expect_region_is(f, 315, 236, 315, 243,
-                     pixel_bgra_of(cfg->display_bg[2], cfg->display_bg[1], cfg->display_bg[0], 255),
+                     color_bgr_aspixel(cfg->display_bg, 255),
                      "the solid background stops at the media edge");
 
     test_frame_free(f);

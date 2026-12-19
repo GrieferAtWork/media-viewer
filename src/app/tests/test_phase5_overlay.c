@@ -75,7 +75,7 @@ static int ink_box(const Frame* f, int y1, int* left, int* top, int* right,
         for (int x = 0; x < f->w; ++x) {
             pixel_bgra px = test_frame_px(f, x, y);
             int r = pixel_bgra_getr(px), g = pixel_bgra_getg(px), b = pixel_bgra_getb(px);
-            if (r == cfg->display_bg[0] && g == cfg->display_bg[1] && b == cfg->display_bg[2])
+            if (pixel_bgra_ascolor(px) == cfg->display_bg)
                 continue;
             ++count;
             if (x < *left)   *left   = x;
@@ -227,9 +227,11 @@ static void t5_11_overlay_comes_and_goes_by_nudge(Window* win)
            "is %d..%d, %d..%d", left, right, top, bottom, tx, tx + tw - 1, ty, ty + th - 1);
 
     ink_box(f, area, &left, &top, &right, &bottom, &bright);
-    expect(bright * 5 >= 3 * (cfg->text_fg[0] + cfg->text_fg[1] + cfg->text_fg[2]),
+    expect(bright * 5 >= 3 * (color_bgr_getr(cfg->text_fg) + color_bgr_getg(cfg->text_fg) +
+                              color_bgr_getb(cfg->text_fg)),
            "the overlay ink peaks at %d, not near the text colour %d,%d,%d",
-           bright, cfg->text_fg[0], cfg->text_fg[1], cfg->text_fg[2]);
+           bright, color_bgr_getr(cfg->text_fg), color_bgr_getg(cfg->text_fg),
+           color_bgr_getb(cfg->text_fg));
 
     /* The frame the nudge painted is the frame the app composites. */
     ui_invalidate(window_render(win));
@@ -394,16 +396,19 @@ static void t5_14_overlay_shadow(Window* win)
 {
     require_fixture_media1200x600_ppm();
     Config* cfg = window_config(win);
-    test_config_set_colour(cfg, "text-color", 120, 120, 120);
-    test_config_set_colour(cfg, "display-background", 120, 120, 120);
+    test_config_set_colour(cfg, "text-color", color_bgr_of(120, 120, 120));
+    test_config_set_colour(cfg, "display-background", color_bgr_of(120, 120, 120));
 
-    int sr, sg, sb;
-    media_overlay_shadow_rgb(cfg, &sr, &sg, &sb);
-    int text_lum   = (cfg->text_fg[0] * 299 + cfg->text_fg[1] * 587 + cfg->text_fg[2] * 114) / 1000;
-    int shadow_lum = (sr * 299 + sg * 587 + sb * 114) / 1000;
+    color_bgr shade = media_overlay_shadow_color(cfg);
+    int text_lum   = (color_bgr_getr(cfg->text_fg) * 299 + color_bgr_getg(cfg->text_fg) * 587 +
+                      color_bgr_getb(cfg->text_fg) * 114) / 1000;
+    int shadow_lum = (color_bgr_getr(shade) * 299 + color_bgr_getg(shade) * 587 +
+                      color_bgr_getb(shade) * 114) / 1000;
     expect(abs(text_lum - shadow_lum) >= 128,
            "the shadow ink %d,%d,%d does not contrast the text colour %d,%d,%d",
-           sr, sg, sb, cfg->text_fg[0], cfg->text_fg[1], cfg->text_fg[2]);
+           color_bgr_getr(shade), color_bgr_getg(shade), color_bgr_getb(shade),
+           color_bgr_getr(cfg->text_fg), color_bgr_getg(cfg->text_fg),
+           color_bgr_getb(cfg->text_fg));
 
     char* path = fixture_path("media1200x600.ppm");   /* held: the decode stays in flight */
     Frame* scene = empty_scene(win, 800, 600);
@@ -434,8 +439,9 @@ static void t5_14_overlay_shadow(Window* win)
            left, right, top, bottom, tx, tx + tw, ty, ty + th);
     expect(right - left + 1 >= tw / 2, "the ink is %d px wide, too narrow for \"%s\"",
            right - left + 1, "Loading...");
-    expect(bright >= (sr + sg + sb) * 3 / 4,
-           "the shadow ink peaks at %d, not near %d,%d,%d", bright, sr, sg, sb);
+    expect(bright >= (color_bgr_getr(shade) + color_bgr_getg(shade) + color_bgr_getb(shade)) * 3 / 4,
+           "the shadow ink peaks at %d, not near %d,%d,%d", bright,
+           color_bgr_getr(shade), color_bgr_getg(shade), color_bgr_getb(shade));
 
     test_frame_free(f);
     test_loader_release(loader);

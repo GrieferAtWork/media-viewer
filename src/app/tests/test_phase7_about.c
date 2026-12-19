@@ -93,19 +93,16 @@ static void t7_72_about_header_icon(Window* win)
     for (int y = 0; y < icon; ++y)
         for (int x = 0; x < icon; ++x) {
             pixel_bgra px = test_about_pixel(about, x, y);
-            if (pixel_bgra_getr(px) != cfg->display_bg[0] ||
-                pixel_bgra_getg(px) != cfg->display_bg[1] ||
-                pixel_bgra_getb(px) != cfg->display_bg[2]) ++ink;
+            if (pixel_bgra_ascolor(px) != cfg->display_bg) ++ink;
         }
     expect(ink > 0, "nothing was drawn in the header's icon box");
 
     pixel_bgra px = test_about_pixel(about, 0, 0);
-    expect(pixel_bgra_getr(px) == cfg->display_bg[0] &&
-           pixel_bgra_getg(px) == cfg->display_bg[1] &&
-           pixel_bgra_getb(px) == cfg->display_bg[2],
+    expect(pixel_bgra_ascolor(px) == cfg->display_bg,
            "outside the header band the background is %d,%d,%d instead of %d,%d,%d",
            pixel_bgra_getr(px), pixel_bgra_getg(px), pixel_bgra_getb(px),
-           cfg->display_bg[0], cfg->display_bg[1], cfg->display_bg[2]);
+           color_bgr_getr(cfg->display_bg), color_bgr_getg(cfg->display_bg),
+           color_bgr_getb(cfg->display_bg));
 
     window_close_about(win);
 }
@@ -210,7 +207,7 @@ static void t7_77_about_follows_config(Window* win)
     int icon, header;
     expect(test_about_header(about, &icon, &header), "the About window has no header band");
 
-    expect(cfg->display_bg[0] == 0x10 && cfg->display_bg[1] == 0x10 && cfg->display_bg[2] == 0x10,
+    expect(cfg->display_bg == color_bgr_of(0x10, 0x10, 0x10),
            "the About window did not take the configured background");
 
     int ink_rows = 0;
@@ -218,9 +215,7 @@ static void t7_77_about_follows_config(Window* win)
         for (int x = icon + 2; x < 400; ++x) {
             pixel_bgra px = test_about_pixel(about, x, y);
             if (px == 0) break;
-            if (pixel_bgra_getr(px) == cfg->text_fg[0] &&
-                pixel_bgra_getg(px) == cfg->text_fg[1] &&
-                pixel_bgra_getb(px) == cfg->text_fg[2]) { ++ink_rows; break; }
+            if (pixel_bgra_ascolor(px) == cfg->text_fg) { ++ink_rows; break; }
         }
     }
     expect(ink_rows >= 2, "the header letters %d lines in the configured text colour", ink_rows);
