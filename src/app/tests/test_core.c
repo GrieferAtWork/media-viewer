@@ -117,6 +117,7 @@ void test_composite_band(Window* win)
 static const struct { int phase; const Test* tests; } g_tables[] = {
     { 0, phase0_tests },
     { 0, phase0_util_tests },
+    { 0, phase0_pixel_tests },
     { 1, phase1_tests },
     { 1, phase1_window_tests },
     { 2, phase2_tests },

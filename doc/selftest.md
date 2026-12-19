@@ -10,6 +10,7 @@ tests the optimized build).
 |---|---|---|
 | 0 | T0.1 – T0.9 | harness |
 | 0 | T0.10 – T0.32 | util, command-line parsing, name comparison |
+| 0 | T0.33 – T0.34 | the `pixel_bgra` type: byte order, packing, channel edits |
 | 1 | T1.1 – T1.21 | config, window geometry |
 | 2 | T2.1 – T2.26 | window shell, dropped files |
 | 3 | T3.1 – T3.13 | format detection |

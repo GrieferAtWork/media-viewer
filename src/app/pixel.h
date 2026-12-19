@@ -1,0 +1,40 @@
+#ifndef APP_PIXEL_H
+#define APP_PIXEL_H
+
+#include "definc.h"
+
+#include <stdint.h>
+
+/* --------------------------------------------------------------------------
+    pixel.h - one 8-bit BGRA pixel as a single value.
+    Memory layout is B8G8R8A8 (the order GDI reads a 32-bit DIB), so storing a
+    `pixel_bgra` writes its blue channel to the lowest byte: on the little-endian
+    x86/ARM targets this app builds for, the value is (a << 24) | (r << 16) |
+    (g << 8) | b. Channels are always taken in B, G, R, A order. A colour comes from
+    its components through pixel_bgra_of(), never from a packed value.
+    -------------------------------------------------------------------------- */
+
+typedef uint32_t pixel_bgra;   /* B in bits 0..7, G in 8..15, R in 16..23, A in 24..31 */
+
+/* Each component is clamped to 8 bits, so any int fits. */
+#define pixel_bgra_of(b, g, r, a) \
+    (((uint32_t)(uint8_t)(b))         | \
+     (((uint32_t)(uint8_t)(g)) << 8)  | \
+     (((uint32_t)(uint8_t)(r)) << 16) | \
+     (((uint32_t)(uint8_t)(a)) << 24))
+
+#define pixel_bgra_getb(px) (int)(((uint32_t)(px))         & 0xFFu)
+#define pixel_bgra_getg(px) (int)(((uint32_t)(px) >> 8)   & 0xFFu)
+#define pixel_bgra_getr(px) (int)(((uint32_t)(px) >> 16)  & 0xFFu)
+#define pixel_bgra_geta(px) (int)(((uint32_t)(px) >> 24)  & 0xFFu)
+
+#define pixel_bgra_withb(px, b) \
+    (((uint32_t)(px) & ~0x000000FFu) | ((uint32_t)(uint8_t)(b)))
+#define pixel_bgra_withg(px, g) \
+    (((uint32_t)(px) & ~0x0000FF00u) | (((uint32_t)(uint8_t)(g)) << 8))
+#define pixel_bgra_withr(px, r) \
+    (((uint32_t)(px) & ~0x00FF0000u) | (((uint32_t)(uint8_t)(r)) << 16))
+#define pixel_bgra_witha(px, a) \
+    (((uint32_t)(px) & ~0xFF000000u) | (((uint32_t)(uint8_t)(a)) << 24))
+
+#endif /* APP_PIXEL_H */
