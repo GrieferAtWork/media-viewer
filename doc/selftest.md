@@ -44,6 +44,7 @@ tests the optimized build).
 | 31 | T31.1 – T31.22 | Sun Raster: routing, magic, geometry, bit depths, colour maps, RLE, concatenated frames, cancellation |
 | 32 | T32.1 – T32.22 | SGI: routing, magic, geometry, plane order, alpha, RLE, cancellation |
 | 33 | T33.1 – T33.18 | DDS: routing, magic, geometry, mask-driven channels, luminance/alpha formats, BC1/BC2/BC3, DX10 headers, mip levels, cancellation |
+| 34 | T34.1 – T34.20 | Paint.NET: routing, magic, geometry, the header preview, layer surfaces, blend modes, opacity, invisible layers, chunk order, cancellation |
 
 ## Waiting for asynchronous work
 

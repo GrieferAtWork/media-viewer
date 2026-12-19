@@ -10,7 +10,7 @@ offset 65). A format settled by a signature never extends the head.
 
 | Kind | Formats |
 |---|---|
-| `KIND_IMAGE` | bmp, jpg/jpeg/jpe/jif/jfif/jfi, png/apng, webp, gif, svg, psd, tga, ppm, pgm, ico, cur, ani, raw, pcx/pcc/dcx, tif/tiff, jbg/jbig, lerc1/lerc2, jp2/j2c/j2k/jpf/jpm/jpg2/jpc/jpx/jpt, jxl, ff, jxr/hdp/wdp, avif/avifs, wbmp, ras/sun/sunras/im1/im8/im24/im32, sgi/rgb/rgba/bw/int/inta, dds |
+| `KIND_IMAGE` | bmp, jpg/jpeg/jpe/jif/jfif/jfi, png/apng, webp, gif, svg, psd, tga, ppm, pgm, ico, cur, ani, raw, pcx/pcc/dcx, tif/tiff, jbg/jbig, lerc1/lerc2, jp2/j2c/j2k/jpf/jpm/jpg2/jpc/jpx/jpt, jxl, ff, jxr/hdp/wdp, avif/avifs, wbmp, ras/sun/sunras/im1/im8/im24/im32, sgi/rgb/rgba/bw/int/inta, dds, pdn |
 | `KIND_TEXT`  | txt, md |
 | `KIND_VIDEO` | mp4/mov/m4v/3gp/3g2, mkv/webm/mk3d, avi, flv, asf/wmv, mpeg, mpegts, ogv |
 | `KIND_UNKNOWN` | anything else |
@@ -53,6 +53,7 @@ exempt — an SVG file is text.
 | `59 A6 6A 95` at offset 0 | sun raster | the big-endian Sun Raster magic; a little-endian head is none |
 | `01 DA` at offset 0 | sgi | the big-endian SGI magic; `DA 01` is none |
 | `DDS ` + `7C 00 00 00` at offset 0 | dds | the ascii magic followed by the little-endian header size 124; plain text starting with "DDS " is none |
+| `PDN3` | pdn | Paint.NET; plain text starting with "PDN3" is none |
 | `8BPS` | psd | |
 | `1A 45 DF A3` | mkv | EBML top-level tag, so `.webm` and `.mk3d` land here too |
 | `ftyp` at offset 4 with brand `avif`/`avis` at offset 8 | avif | checked before the generic MP4 rule |
@@ -188,5 +189,8 @@ test_phase32.c`) the `01 DA` magic, the `.sgi`/`.rgb`/
 `.rgba`/`.bw`/`.int`/`.inta` extensions, SGI bytes under an unknown or text extension
 and a little-endian head that is none; `T33.1`/`T33.2` (`src/app/tests/test_phase33.c`)
 the `DDS ` + `7C 00 00 00` magic, the `.dds` extension, a
-surface under an unknown or text name and a PNG header under a `.dds` name.
+surface under an unknown or text name and a PNG header under a `.dds` name;
+`T34.1`/`T34.2` (`src/app/tests/test_phase34.c`) the `PDN3` magic, the `.pdn`
+extension, a document under an unknown or text name and a PNG header under a
+`.pdn` name.
 See `doc/selftest.md`.

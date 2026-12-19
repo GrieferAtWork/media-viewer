@@ -74,7 +74,7 @@ NULL when the caller has no use for one. A cancelled preview decode returns noth
 and leaves the error text empty; an embedded preview that is absent is not an error.
 The preview keeps its own dimensions (a 32x32 EXIF thumbnail of a 1200x900 picture
 arrives as a 32x32 stage). Formats that carry one: JPEG (APP1 `Exif`), PSD, DNG,
-JPEG XL.
+JPEG XL, PDN (`<thumb png="...">` in the XML header).
 
 ## Documents
 
@@ -103,5 +103,6 @@ JPEG XL.
 | `rast.md` | `dec_rast.c` | ras, sun, sunras, im1, im8, im24, im32 |
 | `sgi.md` | `dec_sgi.c` | sgi, rgb, rgba, bw, int, inta |
 | `dds.md` | `dec_dds.c` | dds |
+| `pdn.md` | `dec_pdn.c`, `dec_pdn_graph.c` | pdn |
 
 Video containers are decoded by FFmpeg (`doc/video.md`, `doc/ffmpeg.md`).

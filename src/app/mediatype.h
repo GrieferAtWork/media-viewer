@@ -63,6 +63,7 @@ typedef enum MediaFormat {
     FMT_RAST,  /* Sun Raster: .ras/.sun/.sunras/.im1/.im8/.im24/.im32, one or more pictures */
     FMT_SGI,   /* SGI: .sgi/.rgb/.rgba/.bw/.int/.inta, one picture */
     FMT_DDS,   /* DDS: .dds, one picture, uncompressed or block-compressed */
+    FMT_PDN,   /* Paint.NET: .pdn, one picture composited from its layers */
     FMT_COUNT  /* number of entries + 1; used by the registry consistency check */
 } MediaFormat;
 

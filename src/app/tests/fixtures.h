@@ -575,4 +575,32 @@ void require_fixture_dds_odd_bin(void);
 void require_fixture_dds_as_txt_txt(void);
 void require_fixture_png_as_dds(void);
 
+void require_fixture_pdn_thumb_png(void);
+void require_fixture_pdn_one(void);
+void require_fixture_pdn_two(void);
+void require_fixture_pdn_blend(void);
+void require_fixture_pdn_blendname(void);
+void require_fixture_pdn_alpha(void);
+void require_fixture_pdn_invisible(void);
+void require_fixture_pdn_opacity(void);
+void require_fixture_pdn_raw(void);
+void require_fixture_pdn_order(void);
+void require_fixture_pdn_stride(void);
+void require_fixture_pdn_clip(void);
+void require_fixture_pdn_whole(void);
+void require_fixture_pdn_no_thumb(void);
+void require_fixture_pdn_bad_thumb(void);
+void require_fixture_pdn_bad_magic(void);
+void require_fixture_pdn_bad_xml(void);
+void require_fixture_pdn_bad_format(void);
+void require_fixture_pdn_bad_index(void);
+void require_fixture_pdn_bad_stride(void);
+void require_fixture_pdn_bad_length(void);
+void require_fixture_pdn_bad_record(void);
+void require_fixture_pdn_cut(void);
+void require_fixture_pdn_odd_bin(void);
+void require_fixture_pdn_as_txt_txt(void);
+void require_fixture_not_pdn_pdn(void);
+void require_fixture_png_as_pdn(void);
+
 #endif

@@ -161,3 +161,10 @@ Reference implementation: DDS reader
   Used for: consulted while writing the DDS decoder (src\app\decoder\dec_dds.c) - the header layout, the fourcc and DX10 format tables and the block sizes of the BCn formats. Not compiled into the viewer.
   Copyright (c) 2021 spnda
   MIT licence: the software is provided "as is", without warranty of any kind; use, copy, modification, distribution and sublicensing are permitted free of charge provided the copyright notice and this permission notice are included in all copies or substantial portions of the software.
+
+
+Reference implementation: Paint.NET reader
+  src\external\reference-implementations\pypdn
+  Used for: consulted while writing the Paint.NET decoder (src\app\decoder\dec_pdn.c, src\app\decoder\dec_pdn_graph.c) - the header and object graph layout, the deferred chunk stream and the layer blend modes. Not compiled into the viewer.
+  Copyright (c) 2018 Addison Elliott
+  MIT licence: the software is provided "as is", without warranty of any kind; use, copy, modification, distribution and sublicensing are permitted free of charge provided the copyright notice and this permission notice are included in all copies or substantial portions of the software.

@@ -27,6 +27,7 @@
 #include "decoder/dec_rast.h"
 #include "decoder/dec_sgi.h"
 #include "decoder/dec_dds.h"
+#include "decoder/dec_pdn.h"
 #include "decoder/dec_svg.h"
 #include "decoder/dec_txt.h"
 
@@ -128,7 +129,11 @@ static const Loader g_loaders[] = {
 
     { "dds reader", KIND_IMAGE,
       { FMT_DDS, FMT_UNKNOWN },
-      dec_dds_open, NULL, dec_dds_first, NULL, NULL, NULL, NULL, dec_dds_close }
+      dec_dds_open, NULL, dec_dds_first, NULL, NULL, NULL, NULL, dec_dds_close },
+
+    { "pdn reader", KIND_IMAGE,
+      { FMT_PDN, FMT_UNKNOWN },
+      dec_pdn_open, dec_pdn_load, dec_pdn_first, NULL, NULL, NULL, NULL, dec_pdn_close }
 };
 
 const Loader* loader_find_format(MediaFormat fmt)

@@ -384,6 +384,10 @@ static HeaderProbe mediatype_probe_header(MediaProbe* p, FILE* stream)
         if (head_has_n(head, head_len, 0, (const unsigned char*)"DDS \x7C\x00\x00\x00", 8))
             return probe_result(FMT_DDS, "magic 'DDS ' with a 124-byte header");
 
+        /* Paint.NET: "PDN3" followed by the 3-byte length of its XML header. */
+        if (head_has(head, head_len, 0, "PDN3"))
+            return probe_result(FMT_PDN, "magic 'PDN3'");
+
         if (head_has(head, head_len, 0, "8BPS"))
             return probe_result(FMT_PSD, "magic '8BPS'");
 
@@ -550,7 +554,7 @@ static const char* g_format_names[] = {
     "unknown", "bmp", "jpg", "png", "gif", "svg", "psd", "tga", "ppm", "pgm",
     "ico", "cur", "ani", "txt", "mp4", "mkv", "avi", "flv", "asf", "mpeg",
     "mpegts", "ogg", "webp", "raw", "pcx", "tiff", "jbig", "lerc", "jp2", "jxl",
-    "farbfeld", "jxr", "avif", "wbmp", "sun raster", "sgi", "dds"
+    "farbfeld", "jxr", "avif", "wbmp", "sun raster", "sgi", "dds", "pdn"
 };
 
 static const MediaKind g_format_kinds[] = {
@@ -559,7 +563,8 @@ static const MediaKind g_format_kinds[] = {
     KIND_IMAGE, KIND_TEXT, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO,
     KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_IMAGE, KIND_IMAGE,
     KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE,
-    KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE
+    KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE,
+    KIND_IMAGE, KIND_IMAGE
 };
 
 /* Supported extensions. The header beats the extension. Every container here is
@@ -588,6 +593,7 @@ static const struct { const char* ext; MediaFormat fmt; } g_ext_table[] = {
     {"sgi",  FMT_SGI}, {"rgb",   FMT_SGI},  {"rgba",   FMT_SGI},
     {"bw",   FMT_SGI}, {"int",   FMT_SGI},  {"inta",   FMT_SGI},
     {"dds",  FMT_DDS},
+    {"pdn",  FMT_PDN},
     {"txt",  FMT_TXT}, {"md",   FMT_TXT},
     {"mp4",  FMT_MP4}, {"mov",  FMT_MP4}, {"m4v",  FMT_MP4}, {"3gp",  FMT_MP4},
     {"3g2",  FMT_MP4},
