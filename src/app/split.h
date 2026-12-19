@@ -167,8 +167,9 @@ const char* test_split_side_b_error(const MediaSplit* split);
    own side. */
 bool test_split_has_no_backdrop(const MediaSplit* split);
 
-/* The media object the preload cache holds for the entry `delta` steps from the
-   cursor (delta < 0 behind it, > 0 ahead), NULL when that slot is empty. */
+/* The media object the preload cache holds for the `delta`-th file from the
+   cursor (delta < 0 behind it, > 0 ahead), NULL when that slot is empty. Files
+   of the unit on screen are not counted. */
 Media* test_split_cached_side(const MediaSplit* split, int delta);
 
 /* The view-order entry slot `delta` names, NULL when the slot is empty. */

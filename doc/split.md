@@ -131,9 +131,9 @@ the display background and the status text there (`doc/rendering.md`).
 ## Preloading
 
 The entries around the cursor are decoded ahead of time (`split_cache.c`), so a step left or right
-lands on a media object that already exists. `_cache_next` slot `i` holds the entry
-`i + 1` steps ahead of the cursor, `_cache_prev` slot `i` the entry `i + 1` steps
-behind it. The media object the cursor left takes the slot its own entry sits in:
+lands on a media object that already exists. `_cache_next` slot `i` holds the `i + 1`-th file
+ahead of the cursor that the unit on screen does not own, `_cache_prev` slot `i` the `i + 1`-th
+file behind it. The media object the cursor left takes the slot its own entry sits in:
 the nearest prev slot after a step right, the nearest next slot after a step left;
 that object is what paints the media pane while side A decodes (`backdrop_a()`),
 and it keeps decoding in its slot. A text item is never the media pane's backdrop:
@@ -145,8 +145,8 @@ the objects inside the window instead of destroying them.
 
 | | |
 |---|---|
-| which entry a slot wants | `vo_entry_at(order, dir, i)` (`doc/vieworder.md`): unresolved entries are stepped over, wrapping past an end happens only once the order is closed and `loop-vieworder` is on |
-| a file already owned by the unit | never put in a slot: `held_by_pipeline()` covers both sides and both backdrops |
+| which entry a slot wants | `vo_entry_at(order, dir, at)` (`doc/vieworder.md`) walked from the cursor until `count` files are found: unresolved entries are stepped over, wrapping past an end happens only once the order is closed and `loop-vieworder` is on |
+| a file already owned by the unit | never put in a slot and never counted: it is stepped over, so `preload-next-count` 2 covers both files of the next pair. `held_by_pipeline()` covers both sides and both backdrops |
 | an entry both windows reach (a wrapped order) | decoded once, in the cache that already holds it; the other slot stays empty |
 | an entry that left the window | its slot is emptied |
 | starting a decode | only when `preload-threads` is above 0 and fewer than that many cached loaders hold a worker, nearest slot first; a slot stays empty until a worker frees |

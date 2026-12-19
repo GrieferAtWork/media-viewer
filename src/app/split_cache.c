@@ -114,14 +114,23 @@ static bool held_by_other_cache(const MediaSplit* s, int dir, const char* path)
     return false;
 }
 
-/* The entry a slot should hold: the view-order entry `i + 1` steps `dir` from the
-   cursor, or nothing when the unit on screen or the other cache already owns that
-   file. */
+/* The entry a slot should hold: the `i + 1`-th file `dir` steps from the cursor
+   that the pipeline does not already own. Files of the unit on screen are stepped
+   over, so the counts say how many files to decode, not how many entries to look
+   at. NULL when there is no such file, or when the other cache decodes it. */
 static const char* slot_entry(const MediaSplit* s, int dir, int i)
 {
-    const char* want = vo_entry_at(s->_order, dir, i);
-    if (!want || held_by_pipeline(s, want)) return NULL;
-    return held_by_other_cache(s, dir, want) ? NULL : want;
+    int seen  = 0;
+    int total = vo_count(s->_order);
+
+    for (int at = 0; at < total; ++at) {
+        const char* want = vo_entry_at(s->_order, dir, at);
+        if (!want) return NULL;
+        if (held_by_pipeline(s, want)) continue;
+        if (seen == i) return held_by_other_cache(s, dir, want) ? NULL : want;
+        ++seen;
+    }
+    return NULL;
 }
 
 /* The slot of `cache` the entry `path` belongs to, -1 when it is outside the
@@ -356,8 +365,8 @@ void split_cache_poll(MediaSplit* s)
 }
 
 #ifndef WITHOUT_TESTS
-/* The slot `delta` steps from the cursor: its media object, its path, and how many
-   slots of each cache are filled. */
+/* The `delta`-th cached file from the cursor: its media object, its path, and how
+   many slots of each cache are filled. */
 Media* test_split_cached_side(const MediaSplit* split, int delta)
 {
     app_assert(split != NULL);

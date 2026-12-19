@@ -1126,6 +1126,70 @@ static void t16_45_a_navigation_burst_leaves_no_worker_in_between(Window* win)
     for (int i = 0; i < n; ++i) free(files[i]);
 }
 
+/* -------------------------------------------------------------- T16.47 */
+
+/* A text file written for this test; the caller frees the path. */
+static char* prose(const char* name, const char* body)
+{
+    char* priv = test_private_name(name);
+    fixture_write_txt(priv, body);
+    free(priv);
+    return test_private_path(name);
+}
+
+/* Three pairs in the order. With the forward count at two, the unit on screen
+   uses up none of it: while the first pair is shown the second pair's two files
+   are decoded, and while the second is shown the third pair's are. */
+static void t16_47_a_split_unit_leaves_the_slots_full(Window* win)
+{
+    counts(0, 2, 2);
+    char* files[6];
+    for (int i = 0; i < 3; ++i) {
+        char name[32];
+        sprintf(name, "p16_pair%d.png", i + 1);
+        files[2 * i] = still(name, (unsigned int)(301 + i));
+        sprintf(name, "p16_pair%d.txt", i + 1);
+        files[2 * i + 1] = prose(name, "unit text");
+    }
+    const char* order[6] = { files[0], files[1], files[2], files[3], files[4], files[5] };
+
+    expect(show_order(win, order, 6, files[0]), "the first unit never came up");
+    expect(split_active(un(win)), "the first pair did not split: %s", test_split_side_b_error(un(win)));
+
+    Media* next_a = test_split_cached_side(un(win), 1);
+    Media* next_b = test_split_cached_side(un(win), 2);
+    expect(next_a != NULL && next_b != NULL, "the second pair is not cached (%d objects)",
+           test_split_cached_count(un(win), NULL, NULL));
+    expect(test_split_cached_path(un(win), 1) && strcmp(test_split_cached_path(un(win), 1), files[2]) == 0,
+           "slot +1 is not the second pair's media file");
+    expect(test_split_cached_path(un(win), 2) && strcmp(test_split_cached_path(un(win), 2), files[3]) == 0,
+           "slot +2 is not the second pair's text file");
+    expect(loader_status(media_loader(next_a)) == LOADER_LOADED, "the cached media file is still decoding");
+
+    render_go_next(rd(win));
+    expect(test_render_wait_idle(rd(win), 2000), "the second unit never came up");
+    expect(split_side_a(un(win)) == next_a, "stepping onto the cached pair built a new object");
+    expect(split_side_b(un(win)) == next_b, "the cached text side was not adopted");
+
+    expect(test_split_wait_cached(un(win), 2000), "the forward window never came to rest");
+    Media* third_a = test_split_cached_side(un(win), 1);
+    Media* third_b = test_split_cached_side(un(win), 2);
+    expect(third_a != NULL && third_b != NULL, "the third pair was not preloaded while the second was shown");
+    expect(test_split_cached_path(un(win), 1) && strcmp(test_split_cached_path(un(win), 1), files[4]) == 0,
+           "slot +1 is not the third pair's media file");
+    expect(test_split_cached_path(un(win), 2) && strcmp(test_split_cached_path(un(win), 2), files[5]) == 0,
+           "slot +2 is not the third pair's text file");
+    expect(loader_status(media_loader(third_a)) == LOADER_LOADED, "the preloaded media file is still decoding");
+    expect(loader_status(media_loader(third_b)) == LOADER_LOADED, "the preloaded text file is still decoding");
+
+    render_go_next(rd(win));
+    expect(test_render_wait_idle(rd(win), 2000), "the third unit never came up");
+    expect(split_side_a(un(win)) == third_a, "the preloaded pair was not adopted");
+    expect(split_side_b(un(win)) == third_b, "the preloaded text side was not adopted");
+
+    for (int i = 0; i < 6; ++i) free(files[i]);
+}
+
 /* ---------------------------------------------------------------- the table */
 
 const Test phase16_preload_tests[] = {
@@ -1162,5 +1226,6 @@ const Test phase16_preload_tests[] = {
     INTEGRATION_TEST("T16.41", "an ended cached decode holds no worker",              t16_41_every_cached_worker_returns_to_the_pool),
     INTEGRATION_TEST("T16.45", "a navigation burst claims no worker without a loader", t16_45_a_navigation_burst_leaves_no_worker_in_between),
     INTEGRATION_TEST("T16.46", "error controls follow the item that painted them",    t16_46_error_controls_follow_the_item),
+    INTEGRATION_TEST("T16.47", "a split unit does not use up the forward slots",      t16_47_a_split_unit_leaves_the_slots_full),
     TEST_TABLE_END
 };
