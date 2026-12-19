@@ -121,6 +121,7 @@ vector region it shows (`sub_x, sub_y`): raster pixel `(x, y)` samples
 | `wbmp reader` | image | wbmp | open, first, close |
 | `sun raster reader` | image | ras, sun, sunras, im1, im8, im24, im32 | open, first, next, seek, close |
 | `sgi reader` | image | sgi, rgb, rgba, bw, int, inta | open, first, close |
+| `dds reader` | image | dds | open, first, close |
 
 From that table: animated = `next != NULL` (`loader_is_animated`), index-addressable =
 `seek != NULL`, rasterized per paint = `raster != NULL`, text = `text != NULL`

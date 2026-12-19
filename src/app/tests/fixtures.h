@@ -541,4 +541,38 @@ void require_fixture_sgi_odd_bin(void);
 void require_fixture_sgi_as_txt_txt(void);
 void require_fixture_png_as_sgi_sgi(void);
 
+void require_fixture_dds_rgba(void);
+void require_fixture_dds_bgra(void);
+void require_fixture_dds_rgb24(void);
+void require_fixture_dds_565(void);
+void require_fixture_dds_4444(void);
+void require_fixture_dds_lum8(void);
+void require_fixture_dds_lum16(void);
+void require_fixture_dds_a8(void);
+void require_fixture_dds_r10a2(void);
+void require_fixture_dds_bc1(void);
+void require_fixture_dds_bc1_trans(void);
+void require_fixture_dds_bc1_ramp(void);
+void require_fixture_dds_bc2(void);
+void require_fixture_dds_bc3(void);
+void require_fixture_dds_bc3_ramp(void);
+void require_fixture_dds_dx10(void);
+void require_fixture_dds_dx10_bc3(void);
+void require_fixture_dds_bc1_odd(void);
+void require_fixture_dds_mip(void);
+void require_fixture_dds_bad_size(void);
+void require_fixture_dds_bad_flags(void);
+void require_fixture_dds_zero_size(void);
+void require_fixture_dds_bad_pfsize(void);
+void require_fixture_dds_bad_bits(void);
+void require_fixture_dds_bad_masks(void);
+void require_fixture_dds_bad_cc(void);
+void require_fixture_dds_bad_dxgi(void);
+void require_fixture_dds_bad_bc4(void);
+void require_fixture_dds_cut(void);
+void require_fixture_dds_short(void);
+void require_fixture_dds_odd_bin(void);
+void require_fixture_dds_as_txt_txt(void);
+void require_fixture_png_as_dds(void);
+
 #endif

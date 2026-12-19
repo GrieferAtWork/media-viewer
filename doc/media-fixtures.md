@@ -617,6 +617,38 @@ is the terminator token.
 | `sgi_as_txt.txt` | sgi bytes under a `.txt` name | T32.2 |
 | `png_as_sgi.sgi` | the bytes of `truncated.png` under an `.sgi` name | T32.2 |
 
+## DDS fixtures (`src/app/tests/fixtures_dds.c`)
+
+`build_dds(buf, spec)` writes the `"DDS "` magic, a 124-byte little-endian header and
+the pixel data of one level. `fixture_dds_pixel(spec, x, y)` is the colour the decoder
+shows: the seeded pixel, `alpha` when the spec sets it, the one channel value for a
+luminance or alpha format, and the block's colour (or its interpolated index) for a
+block format. `fixture_dds_code(value, bits)` is the stored sample, `fixture_dds_quant
+(value, bits)` the 8-bit value it decodes to. A BC block packs its two colours from the
+seed of the block's top-left texel; `transparent` sets every BC1 index to 3, `ramp`
+walks the indices - and the BC3 alpha codes - 0..3 across a block.
+
+| name | shape | used by |
+|---|---|---|
+| `dds_rgba.dds` | 16x12, 32-bit RGBA, seed 300, alpha 200 | T33.2, T33.3, T33.4, T33.15 |
+| `dds_bgra.dds`, `dds_rgb24.dds` | 8x8 / 10x6, red and blue swapped, seeds 301 / 302 | T33.2, T33.4, T33.17 |
+| `dds_565.dds`, `dds_4444.dds` | 9x7 5:6:5 seed 303 / 8x8 4:4:4:4, alpha 128, seed 304 | T33.4 |
+| `dds_lum8.dds`, `dds_lum16.dds`, `dds_a8.dds` | 8x6 / 6x4 / 5x5, one channel, seeds 305, 306, 307 | T33.3, T33.5 |
+| `dds_r10a2.dds` | 8x8, 10:10:10:2, seed 308, alpha 100 | T33.4 |
+| `dds_bc1.dds`, `dds_bc1_trans.dds`, `dds_bc1_ramp.dds` | 8x8 DXT1, seed 309: plain, every index 3, indices 0..3 | T33.6, T33.18 |
+| `dds_bc2.dds` | 8x8 DXT3, seed 311, alpha nibbles `255 - 60 * (x % 4)` | T33.2, T33.7 |
+| `dds_bc3.dds`, `dds_bc3_ramp.dds` | 8x8 DXT5, seed 312 / alpha 210, codes 0..3 and alpha1 0 | T33.8, T33.16 |
+| `dds_dx10.dds`, `dds_dx10_bc3.dds` | 8x8 DX10 header, R8G8B8A8 / BC3, seeds 313, 314 | T33.3, T33.9 |
+| `dds_bc1_odd.dds` | 6x5 DXT1: the clipped last block row and column | T33.3, T33.10 |
+| `dds_mip.dds` | 8x8 RGBA with three mip levels | T33.3, T33.11 |
+| `dds_bad_size.dds`, `dds_bad_flags.dds`, `dds_zero_size.dds`, `dds_bad_pfsize.dds`, `dds_bad_bits.dds`, `dds_bad_masks.dds`, `dds_bad_cc.dds` | headers that refuse themselves | T33.12 |
+| `dds_bad_dxgi.dds`, `dds_bad_bc4.dds` | DX10 headers with dxgi codes 98 and 80 | T33.9 |
+| `dds_cut.dds` | 8x8 32-bit, pixel data stops after 3 of its 8 rows | T33.14 |
+| `dds_short.dds` | the magic and 56 header bytes | T33.2, T33.13 |
+| `dds_odd.bin`, `dds_as_txt.txt` | surface bytes under an unknown or `.txt` name | T33.2 |
+| `png_as_dds.dds` | the bytes of `truncated.png` under a `.dds` name | T33.2 |
+
+
 
 
 ## Video fixtures (`src/app/tests/fixtures_video.c`)

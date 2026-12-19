@@ -1,16 +1,16 @@
 # Media type detection (`src/app/mediatype.c`)
 
 Answers "what is this file?" before any decoder is touched, from the first 64
-bytes (`MEDIATYPE_HEAD_BYTES`) and the path. Two sniffs read more through the
-probe's open handle: the camera-raw rule pre-reads the head to
-`MEDIATYPE_HEAD_PROBE_BYTES` (2048) before LibRaw's `identify()` runs, and the PCX
-rule pre-reads it to 128 bytes, the size of a PCX header.
+bytes (`MEDIATYPE_HEAD_BYTES`) and the path. Some rules pre-read more through the
+probe's open handle: camera raw to `MEDIATYPE_HEAD_PROBE_BYTES` (2048) before
+LibRaw's `identify()` runs, PCX to 128 bytes (its header size), SGI to 512 and DDS
+to 128.
 
 ## Kinds and formats
 
 | Kind | Formats |
 |---|---|
-| `KIND_IMAGE` | bmp, jpg/jpeg/jpe/jif/jfif/jfi, png/apng, webp, gif, svg, psd, tga, ppm, pgm, ico, cur, ani, raw, pcx/pcc/dcx, tif/tiff, jbg/jbig, lerc1/lerc2, jp2/j2c/j2k/jpf/jpm/jpg2/jpc/jpx/jpt, jxl, ff, jxr/hdp/wdp, avif/avifs, wbmp, ras/sun/sunras/im1/im8/im24/im32, sgi/rgb/rgba/bw/int/inta |
+| `KIND_IMAGE` | bmp, jpg/jpeg/jpe/jif/jfif/jfi, png/apng, webp, gif, svg, psd, tga, ppm, pgm, ico, cur, ani, raw, pcx/pcc/dcx, tif/tiff, jbg/jbig, lerc1/lerc2, jp2/j2c/j2k/jpf/jpm/jpg2/jpc/jpx/jpt, jxl, ff, jxr/hdp/wdp, avif/avifs, wbmp, ras/sun/sunras/im1/im8/im24/im32, sgi/rgb/rgba/bw/int/inta, dds |
 | `KIND_TEXT`  | txt, md |
 | `KIND_VIDEO` | mp4/mov/m4v/3gp/3g2, mkv/webm/mk3d, avi, flv, asf/wmv, mpeg, mpegts, ogv |
 | `KIND_UNKNOWN` | anything else |
@@ -52,6 +52,7 @@ exempt — an SVG file is text.
 | `GIF87a` / `GIF89a` | gif | |
 | `59 A6 6A 95` at offset 0 | sun raster | the big-endian Sun Raster magic; a little-endian head is none. `min_header_bytes` is 32, so the whole header must be readable before the format is trusted |
 | `01 DA` at offset 0 | sgi | the big-endian SGI magic; `DA 01` is none. `min_header_bytes` is 512, so the whole header is pre-read before the format is trusted |
+| `DDS ` + `7C 00 00 00` at offset 0 | dds | the ascii magic followed by the little-endian header size 124; plain text starting with "DDS " is none. `min_header_bytes` is 128 |
 | `8BPS` | psd | |
 | `1A 45 DF A3` | mkv | EBML top-level tag, so `.webm` and `.mk3d` land here too; 16 bytes minimum |
 | `ftyp` at offset 4 with brand `avif`/`avis` at offset 8 | avif | checked before the generic MP4 rule; 12 bytes minimum |
@@ -186,5 +187,7 @@ little-endian head that is none, raster bytes under an unknown or text extension
 a real signature under a `.ras` name; `T32.1`/`T32.2`/`T32.4` (`src/app/tests/
 test_phase32.c`) the `01 DA` magic and its 512-byte preload, the `.sgi`/`.rgb`/
 `.rgba`/`.bw`/`.int`/`.inta` extensions, SGI bytes under an unknown or text extension
-and a little-endian head that is none.
+and a little-endian head that is none; `T33.1`/`T33.2` (`src/app/tests/test_phase33.c`)
+the `DDS ` + `7C 00 00 00` magic and its 128-byte preload, the `.dds` extension, a
+surface under an unknown or text name and a PNG header under a `.dds` name.
 See `doc/selftest.md`.

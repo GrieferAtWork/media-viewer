@@ -49,6 +49,7 @@
     "*.wbmp;" \
     "*.ras;*.sun;*.sunras;*.im1;*.im8;*.im24;*.im32;" \
     "*.sgi;*.rgb;*.rgba;*.bw;*.int;*.inta;" \
+    "*.dds;" \
     RAW_IMAGE_FORMAT_EXTENSIONS
 
 /* name, label, kind, default, field, min, max, has_range, clamp, enums,

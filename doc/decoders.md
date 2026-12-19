@@ -887,6 +887,56 @@ header fields, samples, run-length tokens - is big endian.
 - Frame 0 is kept in the context and handed over with `loader_hand_over_frame`;
   `close` closes the handle, frees the frame, the scanline buffer and the context.
 
+## `dec_dds.c` — DirectDraw Surface (`.dds`)
+
+The ascii magic `DDS `, a 124-byte little-endian header and the pixel data of the
+top level. The whole 128-byte head is read before the header is trusted.
+
+| part | contents |
+|---|---|
+| header | size 124, flags, height, width, pitch, depth, mip count, 44 reserved bytes, pixel format at header offset 72 (size 32, flags, fourcc, bit count, then the red/green/blue/alpha masks) |
+| DX10 extension | 20 bytes after the header when the fourcc is `DX10`: dxgi format code, texture type, depth, mip count, flags |
+| pixels | `height` rows of `width * bytes per pixel`, or `ceil(height / 4)` rows of 4x4 blocks for a block format |
+
+- Uncompressed formats come from the masks: a channel is the contiguous run of bits
+  its mask names, scaled to 8 bits as `raw * 255 / (2^width - 1)`. A format with one
+  channel (luminance or alpha) writes that value to red, green and blue. Alpha is
+  read when `DDPF_ALPHAPIXELS` (1) or `DDPF_ALPHA` (2) is set, otherwise it is 255.
+- `dxgi` codes read as uncompressed: R8G8B8A8 (27-32), R16G16 (33-38, 34/35 float),
+  D32/R32 float (40, 41), R8G8 (48-52), R16 (53-59, 54/55 float), R8 (60-64), A8 (65),
+  B5G6R5 (85), B5G5R5A1 (86), B8G8R8A8 (87, 90, 91), B8G8R8X8 (88, 92, 93),
+  B4G4R4A4 (115). Float channels are widened to double and clamped to 0..255.
+- Block formats: fourcc `DXT1` (BC1, 8 bytes per block), `DXT2`/`DXT3` (BC2, 16),
+  `DXT4`/`DXT5` (BC3, 16) and dxgi codes 70-78 (BC1, BC2, BC3). BC1 keeps its two
+  5:6:5 colours at bytes 0-3 and sixteen 2-bit indices at 4-7; BC2 and BC3 put alpha
+  first (8 bytes of nibbles, or two alpha endpoints plus six bytes of 3-bit codes),
+  then the colours at 8 and the indices at 12. Texel `dy * 4 + dx` of the block.
+- Each 5-bit or 6-bit block colour channel is spread to 8 bits before the indices are
+  interpolated: index 2 is `(2*c0 + c1) / 3`, index 3 `(c0 + 2*c1) / 3`. In BC1 with
+  `c0 <= c1` index 3 is transparent and index 2 the midpoint. BC2 alpha is the
+  4-bit nibble times 17; BC3 alpha uses the two endpoints, picking 0 and 255 for
+  codes 6 and 7 when the endpoints are in ascending order.
+- `open` validates the header and decodes the picture in one row pass, reporting
+  `frames = 1`, `loops = 1` and `can_seek` from the handle. Only the first mip level,
+  array layer or volume slice is read. The last block column and row are clipped to
+  the declared size. Cancellation is checked before the header and before every row.
+- Failures: `the media stream is closed`, `the dds header is shorter than 128 bytes`,
+  `the dds magic "DDS " is missing`, `the dds header declares a size of N; 124 is
+  expected`, `the dds header flags are N; caps, height, width and pixel format (1, 2,
+  4 and 4096) are required`, `the dds image is WxH`, `the dds pixel format declares a
+  size of N; 32 is expected`, `the dds fourcc 'WXYZ' is not decoded`, `the dds file
+  has no DX10 header after its 128-byte header`, `the dds dxgi format N is not
+  decoded` (with ` (only BC1..BC3 of the BCn family are read)` for a BCn code),
+  `the dds pixel format has N bits per pixel; 8, 16, 24, 32 and 64 are read`,
+  `the dds pixel format flags are N; rgb, luminance and alpha formats (64, 131072 and
+  2) are read`, `the dds pixel format masks A B C D do not fit N bits as one run
+  each`, `the dds pixel format names no channel`, `the dds picture ends after N of
+  its M rows` (`... its M block rows` for a block format),
+  `out of memory for a dds row of N bytes`, `out of memory for the dds image WxH`,
+  `out of memory for the first dds frame`.
+- Frame 0 is kept in the context and handed over with `loader_hand_over_frame`;
+  `close` closes the handle, frees the frame and the context.
+
 ## Embedded previews
 
 `load` takes a `ThumbnailSinkFn` (`doc/loader.md`). A decoder that finds an embedded
@@ -923,5 +973,5 @@ T8.40–T8.58 (APNG), T19.1–T19.13 (WebP), T8.60–T8.78 (icons), T9.1–T9.5 
 T17.1–T17.25 (cursors and animated cursors), T20.1–T20.9 (camera raw), T21.1–T21.17
 (PCX and DCX), T22.1–T22.21 (TIFF), T23.1–T23.13 (JBIG), T24.1-T24.16 (Lerc), T25.1–T25.16 (JPEG 2000),
 T26.1–T26.18 (JPEG XL), T27.1–T27.14 (farbfeld), T28.1–T28.19 (JPEG XR), T29.1–T29.19
-(AVIF), T30.1–T30.15 (WBMP), T31.1–T31.22 (Sun Raster), T32.1–T32.22 (SGI). Fixture shapes:
+(AVIF), T30.1–T30.15 (WBMP), T31.1–T31.22 (Sun Raster), T32.1–T32.22 (SGI), T33.1–T33.18 (DDS). Fixture shapes:
 `doc/media-fixtures.md`; full catalogue: `doc/selftest.md`.

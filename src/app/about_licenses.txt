@@ -154,3 +154,10 @@ Reference implementation: GIF reader
   Copyright (c) 2019-2025 Griefer@Work
   zlib-style licence that requires an acknowledgement in the product documentation: "Portions Copyright (c) 2019-2025 Griefer@Work" - this window is that acknowledgement.
 
+
+
+Reference implementation: DDS reader
+  src\external\reference-implementations\dds_image
+  Used for: consulted while writing the DDS decoder (src\app\decoder\dec_dds.c) - the header layout, the fourcc and DX10 format tables and the block sizes of the BCn formats. Not compiled into the viewer.
+  Copyright (c) 2021 spnda
+  MIT licence: the software is provided "as is", without warranty of any kind; use, copy, modification, distribution and sublicensing are permitted free of charge provided the copyright notice and this permission notice are included in all copies or substantial portions of the software.

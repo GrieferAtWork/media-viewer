@@ -85,6 +85,7 @@ static int min_header_bytes(MediaFormat fmt)
         case FMT_WBMP: return 4;
         case FMT_RAST: return 32;
         case FMT_SGI:  return 512;
+        case FMT_DDS:  return 128;
         case FMT_TXT:  return 1;
         default:      return 0;
     }
@@ -423,6 +424,12 @@ static HeaderProbe mediatype_probe_header(MediaProbe* p, FILE* stream)
             return probe_result(FMT_SGI, "SGI magic 01 DA");
         }
 
+        /* DDS: the ascii magic "DDS " followed by its 124-byte header size. */
+        if (head_has_n(head, head_len, 0, (const unsigned char*)"DDS \x7C\x00\x00\x00", 8)) {
+            head_preload(p, stream, 128);
+            return probe_result(FMT_DDS, "magic 'DDS ' with a 124-byte header");
+        }
+
         if (head_has(head, head_len, 0, "8BPS"))
             return probe_result(FMT_PSD, "magic '8BPS'");
 
@@ -593,7 +600,7 @@ static const char* g_format_names[] = {
     "unknown", "bmp", "jpg", "png", "gif", "svg", "psd", "tga", "ppm", "pgm",
     "ico", "cur", "ani", "txt", "mp4", "mkv", "avi", "flv", "asf", "mpeg",
     "mpegts", "ogg", "webp", "raw", "pcx", "tiff", "jbig", "lerc", "jp2", "jxl",
-    "farbfeld", "jxr", "avif", "wbmp", "sun raster", "sgi"
+    "farbfeld", "jxr", "avif", "wbmp", "sun raster", "sgi", "dds"
 };
 
 static const MediaKind g_format_kinds[] = {
@@ -602,7 +609,7 @@ static const MediaKind g_format_kinds[] = {
     KIND_IMAGE, KIND_TEXT, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO,
     KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_VIDEO, KIND_IMAGE, KIND_IMAGE,
     KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE,
-    KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE
+    KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE, KIND_IMAGE
 };
 
 /* Supported extensions. The header beats the extension. Every container here is
@@ -630,6 +637,7 @@ static const struct { const char* ext; MediaFormat fmt; } g_ext_table[] = {
     {"im1",  FMT_RAST}, {"im8",   FMT_RAST}, {"im24",   FMT_RAST}, {"im32", FMT_RAST},
     {"sgi",  FMT_SGI}, {"rgb",   FMT_SGI},  {"rgba",   FMT_SGI},
     {"bw",   FMT_SGI}, {"int",   FMT_SGI},  {"inta",   FMT_SGI},
+    {"dds",  FMT_DDS},
     {"txt",  FMT_TXT}, {"md",   FMT_TXT},
     {"mp4",  FMT_MP4}, {"mov",  FMT_MP4}, {"m4v",  FMT_MP4}, {"3gp",  FMT_MP4},
     {"3g2",  FMT_MP4},

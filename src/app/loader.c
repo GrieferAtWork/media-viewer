@@ -26,6 +26,7 @@
 #include "decoder/dec_wbmp.h"
 #include "decoder/dec_rast.h"
 #include "decoder/dec_sgi.h"
+#include "decoder/dec_dds.h"
 #include "decoder/dec_svg.h"
 #include "decoder/dec_txt.h"
 
@@ -123,7 +124,11 @@ static const Loader g_loaders[] = {
 
     { "sgi reader", KIND_IMAGE,
       { FMT_SGI, FMT_UNKNOWN },
-      dec_sgi_open, NULL, dec_sgi_first, NULL, NULL, NULL, NULL, dec_sgi_close }
+      dec_sgi_open, NULL, dec_sgi_first, NULL, NULL, NULL, NULL, dec_sgi_close },
+
+    { "dds reader", KIND_IMAGE,
+      { FMT_DDS, FMT_UNKNOWN },
+      dec_dds_open, NULL, dec_dds_first, NULL, NULL, NULL, NULL, dec_dds_close }
 };
 
 static const int g_loader_count = (int)countof(g_loaders);
