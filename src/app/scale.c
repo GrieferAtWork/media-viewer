@@ -498,7 +498,7 @@ static void composite_row_average(const Image* src, int dw, ScaleKernel kernel,
 }
 
 void scale_composite_row(const Image* src, int dw, int dh, ScaleKernel kernel,
-                         pixel_bgra*   dst, int dst_w,
+                         pixel_bgra* dst, int dst_w,
                          int origin_x, int origin_y,
                          int y, int x0, int x1, const MediaBg* bg)
 {
@@ -583,7 +583,7 @@ void scale_composite_row(const Image* src, int dw, int dh, ScaleKernel kernel,
 }
 
 void scale_composite(const Image* src, int dw, int dh, ScaleKernel kernel,
-                     pixel_bgra*   dst, int dst_w,
+                     pixel_bgra* dst, int dst_w,
                      int origin_x, int origin_y,
                      int x0, int y0, int x1, int y1,
                      const MediaBg* bg)
@@ -676,7 +676,7 @@ int scale_grid_exact(const Image* src, int dw, int dh, CellGrid* g,
 /* Blends a run of cached cells onto the buffer at (screen_x, screen_y), against
    the media background. */
 void scale_blend_cells(const pixel_bgra* cells, int count,
-                       pixel_bgra*   dst, int dst_w,
+                       pixel_bgra* dst, int dst_w,
                        int screen_x, int screen_y, const MediaBg* bg)
 {
     if (!cells || !dst || count <= 0 || dst_w <= 0) return;
@@ -695,7 +695,7 @@ static pixel_bgra test_sample_px(const pixel_bgra* src, int sw, int sh, int dw, 
 }
 
 static bool test_run_kernel(const pixel_bgra* src, int sw, int sh,
-                            pixel_bgra*   dst, int dw, int dh, ScaleKernel kernel)
+                            pixel_bgra* dst, int dw, int dh, ScaleKernel kernel)
 {
     if (!src || !dst || sw <= 0 || sh <= 0 || dw <= 0 || dh <= 0) return false;
 
@@ -709,13 +709,13 @@ static bool test_run_kernel(const pixel_bgra* src, int sw, int sh,
 }
 
 bool test_scale_nearest(const pixel_bgra* src, int sw, int sh,
-                        pixel_bgra*   dst, int dw, int dh)
+                        pixel_bgra* dst, int dw, int dh)
 {
     return test_run_kernel(src, sw, sh, dst, dw, dh, KERNEL_NEAREST);
 }
 
 bool test_scale_linear(const pixel_bgra* src, int sw, int sh,
-                       pixel_bgra*  dst, int dw, int dh)
+                       pixel_bgra* dst, int dw, int dh)
 {
     return test_run_kernel(src, sw, sh, dst, dw, dh, KERNEL_LINEAR);
 }
