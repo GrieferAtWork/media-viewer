@@ -116,8 +116,9 @@ void split_preload_sync(MediaSplit* split);
 bool split_cache_drop(MediaSplit* split, const char* path);
 
 /* Divides the media area of `areas` into the media pane and the pane of side B.
-   false when the unit is not shown side by side: then `media` is the whole area.
-   A pane can be empty (a separator ratio of 0.0 or 1.0). */
+   false when the unit is not shown side by side: then `media` is the whole area and
+   `text` is empty. The clamp below keeps the boundary at least one pixel inside the
+   area, so a pane is empty only when the area is one pixel wide along the split axis. */
 bool split_rects(const MediaSplit* split, const BarAreas* areas,
                  PaneRect* media, PaneRect* text);
 

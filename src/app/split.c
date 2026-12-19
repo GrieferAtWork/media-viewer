@@ -3,7 +3,6 @@
 #include "split.h"
 
 #include <string.h>
-#include <ctype.h>
 
 #include "window.h"
 #include "ui_bar.h"
@@ -40,11 +39,7 @@ static bool same_stem(const char* a, const char* b)
     const char* db = strrchr(b, '.');
     int la = da ? (int)(da - a) : (int)strlen(a);
     int lb = db ? (int)(db - b) : (int)strlen(b);
-    if (la != lb) return false;
-
-    for (int i = 0; i < la; ++i)
-        if (tolower((unsigned char)a[i]) != tolower((unsigned char)b[i])) return false;
-    return true;
+    return la == lb && _strnicmp(a, b, (size_t)la) == 0;
 }
 
 static bool same_string(const char* a, const char* b)
@@ -104,27 +99,28 @@ static void release(Media* m) { if (m) media_destroy(m); }
    and the backdrop behind that pane stays until the new side has something of its
    own. A side rebuilt from the same file keeps the zoom and pan of the object it
    replaces. */
-static void set_pair(MediaSplit* s, const char* a, const char* b, bool restart)
+static void set_pair(MediaSplit* s, char* a, char* b, bool restart)
 {
     const char* paths[2]     = { a, b };
     const char* was_paths[2] = { s->_a_path, s->_b_path };
     Media* retired = NULL;
 
-    /* Both sides of the new unit are taken out of the cache before anything else
-       is moved: a slot holding a file the new unit needs is emptied here, so the
-       object the cursor leaves behind cannot land in it instead. */
-    Media* adopted[2] = { NULL, NULL };
-    for (int i = 0; i < 2; ++i) {
-        if (!restart && same_string(paths[i], was_paths[i])) continue;
-        adopted[i] = paths[i] ? split_cache_take(s, paths[i]) : NULL;
-        /* An adopted object is already decoded: everything it published is
-           applied here, so the navigation's own repaint shows it whole. */
-        if (adopted[i]) while (media_poll(adopted[i])) { }
-    }
+    /* The pipeline owns the unit's files from here on: the preload sync at the end
+       must see them as files the unit holds, and a side's media object only knows
+       its path once its loader has published a stage. */
+    s->_a_path = a;
+    s->_b_path = b;
 
     for (int i = 0; i < 2; ++i) {
         if (!restart && same_string(paths[i], was_paths[i])) continue;
         if (!paths[i] && !was_paths[i]) continue;
+
+        /* A file the new unit needs leaves its slot here, before the sync at the
+           end, so the object the cursor leaves behind cannot take that slot
+           instead. An adopted object is already decoded: everything it published
+           is applied here, so the navigation's own repaint shows it whole. */
+        Media* made = paths[i] ? split_cache_take(s, paths[i]) : NULL;
+        if (made) while (media_poll(made)) { }
 
         Media* old = i ? s->_b : s->_a;
         if (old) {
@@ -139,7 +135,6 @@ static void set_pair(MediaSplit* s, const char* a, const char* b, bool restart)
 
         /* Built while the object it replaces is still alive: a side rebuilt from
            the same file takes that object's zoom, pan and zoom rule. */
-        Media* made = adopted[i];
         if (!made && paths[i]) made = media_create(s->_owner_window, paths[i], true);
         if (made && old && restart) media_inherit_view(made, old);
 
@@ -192,8 +187,6 @@ static bool sync_unit(MediaSplit* s, bool restart)
     }
 
     set_pair(s, a, b, restart);
-    free(s->_a_path); s->_a_path = a;
-    free(s->_b_path); s->_b_path = b;
     return true;
 }
 
@@ -417,10 +410,13 @@ static void ratio_bounds(int span, double limit, double* lo, double* hi)
     if (*hi < *lo) *hi = *lo;
 }
 
-static double clamp_ratio(const Config* cfg, double ratio, int span)
+/* A ratio inside the bounds `limit` allows for an area `span` wide along the axis. */
+static double clamp_ratio(const Config* cfg, double ratio, int span, double limit)
 {
+    app_assert(cfg != NULL);
+
     double lo, hi;
-    ratio_bounds(span, cfg->split_separator_limit, &lo, &hi);
+    ratio_bounds(span, limit, &lo, &hi);
     if (ratio < lo) ratio = lo;
     if (ratio > hi) ratio = hi;
     return ratio;
@@ -430,7 +426,8 @@ static double clamp_ratio(const Config* cfg, double ratio, int span)
 static int separator_boundary(const Config* cfg, int area_w, int area_h)
 {
     int span = layout_is_vertical(cfg) ? area_h : area_w;
-    return (int)(clamp_ratio(cfg, cfg->split_separator, span) * (double)span + 0.5);
+    return (int)(clamp_ratio(cfg, cfg->split_separator, span, cfg->split_separator_limit)
+                 * (double)span + 0.5);
 }
 
 bool split_rects(const MediaSplit* s, const BarAreas* areas,
@@ -446,9 +443,10 @@ bool split_rects(const MediaSplit* s, const BarAreas* areas,
 
     if (!split_active(s) || area_w <= 0 || area_h <= 0) return false;
 
-    int b = separator_boundary(window_config(s->_owner_window), area_w, area_h);
+    const Config* cfg = window_config(s->_owner_window);
+    int b = separator_boundary(cfg, area_w, area_h);
 
-    switch (window_config(s->_owner_window)->split_layout) {
+    switch (cfg->split_layout) {
         case SPLIT_LEFT_RIGHT:
             media->w = b;  text->x = media->x + b; text->w = area_w - b; text->h = area_h;
             break;
@@ -479,10 +477,11 @@ bool split_separator_grab(const MediaSplit* s, int x, int y)
     int area_h = areas.media.bottom - areas.media.top;
     if (!split_active(s) || area_w <= 0 || area_h <= 0) return false;
 
-    int b = separator_boundary(window_config(s->_owner_window), area_w, area_h);
+    const Config* cfg = window_config(s->_owner_window);
+    int b = separator_boundary(cfg, area_w, area_h);
     int grab = dpi_scale(SEPARATOR_GRAB_LOGICAL, window_dpi(s->_owner_window));
 
-    if (layout_is_horizontal(window_config(s->_owner_window)))
+    if (layout_is_horizontal(cfg))
         return y >= areas.media.top && y < areas.media.bottom &&
                x >= areas.media.left + b - grab && x <= areas.media.left + b + grab;
 
@@ -517,15 +516,17 @@ void split_separator_drag(MediaSplit* s, int x, int y)
     int area_h = areas.media.bottom - areas.media.top;
     if (!split_active(s) || area_w <= 0 || area_h <= 0) return;
 
-    bool horizontal = layout_is_horizontal(window_config(s->_owner_window));
+    Config* cfg = window_config(s->_owner_window);
+    bool horizontal = layout_is_horizontal(cfg);
     int span = horizontal ? area_w : area_h;
     int at = (horizontal ? x : y) - (horizontal ? areas.media.left : areas.media.top);
     if (at < 0) at = 0;
     if (at > span) at = span;
 
-    char* b = heap_format("%g", clamp_ratio(window_config(s->_owner_window), (double)at / (double)span, span));
+    char* b = heap_format("%g", clamp_ratio(cfg, (double)at / (double)span, span,
+                                           cfg->split_separator_limit));
     if (b) {
-        config_set(window_config(s->_owner_window), "split-separator", b);
+        config_set(cfg, "split-separator", b);
         free(b);
     }
 }
@@ -550,30 +551,23 @@ void split_separator_auto(MediaSplit* s)
     media_natural_size(media, &mw, &mh);
     if (mw <= 0 || mh <= 0) return;
 
-    bool horizontal = layout_is_horizontal(window_config(s->_owner_window));
-    int span = horizontal ? area_w : area_h;
+    Config* cfg = window_config(s->_owner_window);
+    int span = layout_is_horizontal(cfg) ? area_w : area_h;
 
-    /* The pane whose area matches the media: `span * ratio` is its distance from
-       the edge the span is measured from; the layouts with the media on the far
-       side take the complement. */
-    double pane = horizontal ? (double)area_h * mw / (double)mh
-                            : (double)area_w * mh / (double)mw;
-    double ratio = pane / (double)span;
-    if (window_config(s->_owner_window)->split_layout == SPLIT_RIGHT_LEFT ||
-        window_config(s->_owner_window)->split_layout == SPLIT_BOTTOM_TOP) ratio = 1.0 - ratio;
+    /* The ratio of the pane whose shape matches the media, measured along the
+       split axis from the edge `split_rects` counts from; the layouts with the
+       media on the far side take the complement. */
+    double ratio = layout_is_horizontal(cfg) ? (double)area_h * mw / ((double)mh * area_w)
+                                            : (double)area_w * mh / ((double)mw * area_h);
+    if (cfg->split_layout == SPLIT_RIGHT_LEFT || cfg->split_layout == SPLIT_BOTTOM_TOP)
+        ratio = 1.0 - ratio;
 
-    double limit = window_config(s->_owner_window)->split_separator_limit;
-    if (window_config(s->_owner_window)->split_separator_auto_limit > limit)
-        limit = window_config(s->_owner_window)->split_separator_auto_limit;
+    double limit = cfg->split_separator_limit;
+    if (cfg->split_separator_auto_limit > limit) limit = cfg->split_separator_auto_limit;
 
-    double lo, hi;
-    ratio_bounds(span, limit, &lo, &hi);
-    if (ratio < lo) ratio = lo;
-    if (ratio > hi) ratio = hi;
-
-    char* text = heap_format("%g", ratio);
+    char* text = heap_format("%g", clamp_ratio(cfg, ratio, span, limit));
     if (text) {
-        config_set(window_config(s->_owner_window), "split-separator", text);
+        config_set(cfg, "split-separator", text);
         free(text);
     }
 }
@@ -586,16 +580,19 @@ void split_media_pointer(const MediaSplit* s, int x, int y, int* local_x, int* l
     PaneRect pane, text;
     split_rects(s, &areas, &pane, &text);
 
+    app_assert(local_x != NULL);
+    app_assert(local_y != NULL);
+
     int lx = x - pane.x, ly = y - pane.y;
     if (lx < 0) lx = 0;
     if (lx >= pane.w) lx = pane.w - 1;
     if (ly < 0) ly = 0;
     if (ly >= pane.h) ly = pane.h - 1;
-    if (lx < 0) lx = 0;
+    if (lx < 0) lx = 0;   /* an empty pane has no inside */
     if (ly < 0) ly = 0;
 
-    if (local_x) *local_x = lx;
-    if (local_y) *local_y = ly;
+    *local_x = lx;
+    *local_y = ly;
 }
 
 /* ------------------------------------------------------------ composite */
@@ -638,14 +635,10 @@ bool split_composite(MediaSplit* s, HDC dc, unsigned char* dst, int world_w, int
 
     adopt_panes(s);
 
+    /* Without a unit side by side `split_rects` leaves the media pane as the whole
+       area and no pane to place. */
     PaneRect media, text;
-    if (!split_rects(s, areas, &media, &text)) {
-        /* Not side by side: side A fills the whole area and no pane is placed. */
-        media.x = areas->media.left; media.y = areas->media.top;
-        media.w = areas->media.right - areas->media.left;
-        media.h = areas->media.bottom - areas->media.top;
-        text.x = 0;  text.y = 0;  text.w = 0;         text.h = 0;
-    }
+    split_rects(s, areas, &media, &text);
 
     Media* a = painted_side(s->_a, split_cache_backdrop(s));
     Media* b = painted_side(s->_b, s->_prev_b);

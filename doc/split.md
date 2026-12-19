@@ -95,7 +95,9 @@ replaced - its *backdrop*.
 unit under the cursor is (a, b), per pane X in {A, B}:
     the side did not change                CURR.X stays as it is
     new side and CURR.X has something to display
-        PREV.X = CURR.X                    its decode is abandoned
+        CURR.X becomes the pane's backdrop: side A takes the preload slot its
+        entry sits in and keeps decoding, side B becomes `_prev_b` with its
+        decode abandoned
     otherwise
         CURR.X is destroyed                   PREV.X keeps painting the pane until
                                             the new side has something to display
@@ -119,14 +121,15 @@ gives the UI thread's timing to the unit's own side while its playback runs, so 
 video decodes and takes frames while the media it replaced still fills the pane
 (`doc/rendering.md`).
 
-The first block is `set_pair()`, reached from `split_show()` and `split_poll()`
-(`sync_unit` re-reads the order and calls it only when a file differs). A side that
-is replaced is polled first, then `media_remember_position()` writes where its
-playback or reading stopped to the window's position store (`doc/posstore.md`)
-before the object that takes its place is created. The second
-is `adopt_panes()` plus `painted_side()` at the top of `split_composite()`; an
-empty media area is `split_composite()` returning false, and `render.c` then paints
-the display background and the status text there (`doc/rendering.md`).
+The first block is `set_pair()`, reached from `split_show()`, `split_reload()` and
+`split_poll()` through `sync_unit`, which re-reads the order and calls it only when a
+file differs. A side that is replaced is polled first, then
+`media_remember_position()` writes where its playback or reading stopped to the
+window's position store (`doc/posstore.md`) before the object that takes its place is
+created. The second is `adopt_panes()` plus `painted_side()` at the top of
+`split_composite()`; an empty media area is `split_composite()` returning false, and
+`render.c` then paints the display background and the status text there
+(`doc/rendering.md`).
 
 ## Preloading
 
@@ -135,11 +138,11 @@ lands on a media object that already exists. `_cache_next` slot `i` holds the `i
 ahead of the cursor that the unit on screen does not own, `_cache_prev` slot `i` the `i + 1`-th
 file behind it. The media object the cursor left takes the slot its own entry sits in:
 the nearest prev slot after a step right, the nearest next slot after a step left;
-that object is what paints the media pane while side A decodes (`backdrop_a()`),
+that object is what paints the media pane while side A decodes (`split_cache_backdrop()`),
 and it keeps decoding in its slot. A text item is never the media pane's backdrop:
 it has no media to show.
 
-`cache_sync()` realigns both caches with the cursor before anything else: every
+`split_cache_sync()` realigns both caches with the cursor before anything else: every
 held object moves to the slot its entry now sits in, so sliding the cursor keeps
 the objects inside the window instead of destroying them.
 
@@ -152,7 +155,7 @@ the objects inside the window instead of destroying them.
 | starting a decode | only when `preload-threads` is above 0 and fewer than that many cached loaders hold a worker, nearest slot first; a slot stays empty until a worker frees |
 | a worker claim | a still image hands its worker back when the decode ends; a cached video keeps one for as long as it is cached (its loader is its decoder and its pump); a cached animation keeps one while its frames are still being read |
 | what a cached item does | nothing on screen: it is created with `displayed` false, so it composites never, arms no overlay, posts no `WM_APP` and its harvested stages are not a change (`cache_poll()` in `split_poll()`); an item the cursor leaves behind gets the same through `media_set_displayed(m, false)`, which also hides its error-view controls. A text item keeps its document in `Media._text` until its pane is first placed (`doc/media.md`) |
-| navigation onto a cached entry | `cache_take()` removes the object from its slot, `media_set_displayed(m, true)` re-claims a worker for it, re-opens the text document it held and resets its view to the configured default zoom rule; both sides of the new unit are taken out of the slots before the leaving side takes its slot |
+| navigation onto a cached entry | `split_cache_take()` removes the object from its slot, `media_set_displayed(m, true)` re-claims a worker for it, re-opens the text document it held and resets its view to the configured default zoom rule; both sides of the new unit are taken out of the slots before the leaving side takes its slot |
 | the leaving side fits no slot | it becomes `_prev_a` and its decode is abandoned |
 | the counts changing | `cache_reserve()` sizes both caches to `preload-prev-count` / `preload-next-count`; slots past the count are destroyed, a count of 0 allocates nothing |
 
@@ -164,10 +167,11 @@ immediately after.
 
 ## The panes
 
-`split_rects(split, client_w, media_bottom, &media, &text)` divides the media area.
-false when there is no unit or the area is empty - then `media` is the whole area.
-Neither pane is ever empty: the ratio clamp below keeps the boundary at least one
-pixel inside the area.
+`split_rects(split, areas, &media, &text)` divides the media area of `areas` (the
+client area and the control-bar band, `doc/rendering.md`). false when there is no
+unit or the area is empty - then `media` is the whole area and `text` is empty.
+The ratio clamp below keeps the boundary at least one pixel inside the area, so
+neither pane is empty unless the area is one pixel wide along the split axis.
 
 | layout | media pane | side B's pane | separator measured from |
 |---|---|---|---|

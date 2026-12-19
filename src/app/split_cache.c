@@ -92,14 +92,16 @@ static Media* cache_media(MediaSplit* s, const char* path)
     return media_create(s->_owner_window, path, false);
 }
 
-/* A file the pipeline already owns as a side or a backdrop: putting it in a slot
-   too would decode it twice. */
+/* A file the pipeline already owns as one of the unit's sides or as a backdrop:
+   putting it in a slot too would decode it twice. */
 static bool held_by_pipeline(const MediaSplit* s, const char* path)
 {
     if (!path) return false;
-    Media* sides[4] = { s->_a, s->_b, s->_prev_a, s->_prev_b };
-    for (int i = 0; i < 4; ++i)
-        if (sides[i] && same_path(media_current_path(sides[i]), path)) return true;
+    if (same_path(s->_a_path, path) || same_path(s->_b_path, path)) return true;
+
+    Media* backdrops[2] = { s->_prev_a, s->_prev_b };
+    for (int i = 0; i < 2; ++i)
+        if (backdrops[i] && same_path(media_current_path(backdrops[i]), path)) return true;
     return false;
 }
 

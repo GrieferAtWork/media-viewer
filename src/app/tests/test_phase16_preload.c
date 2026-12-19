@@ -1161,9 +1161,11 @@ static void t16_47_a_split_unit_leaves_the_slots_full(Window* win)
     expect(next_a != NULL && next_b != NULL, "the second pair is not cached (%d objects)",
            test_split_cached_count(un(win), NULL, NULL));
     expect(test_split_cached_path(un(win), 1) && strcmp(test_split_cached_path(un(win), 1), files[2]) == 0,
-           "slot +1 is not the second pair's media file");
+           "slot +1 holds \"%s\", not the second pair's media file",
+           test_split_cached_path(un(win), 1) ? path_basename(test_split_cached_path(un(win), 1)) : "");
     expect(test_split_cached_path(un(win), 2) && strcmp(test_split_cached_path(un(win), 2), files[3]) == 0,
-           "slot +2 is not the second pair's text file");
+           "slot +2 holds \"%s\", not the second pair's text file",
+           test_split_cached_path(un(win), 2) ? path_basename(test_split_cached_path(un(win), 2)) : "");
     expect(loader_status(media_loader(next_a)) == LOADER_LOADED, "the cached media file is still decoding");
 
     render_go_next(rd(win));
