@@ -291,7 +291,7 @@ void expect_region_is(const Frame* f, int x0, int y0, int x1, int y1,
         return;
     }
 
-    pixel_bgra got  = 0;
+    pixel_bgra got = 0;
     int bad_x = -1, bad_y = -1;
     for (int y = y0; y <= y1 && bad_x < 0; ++y) {
         for (int x = x0; x <= x1; ++x) {
