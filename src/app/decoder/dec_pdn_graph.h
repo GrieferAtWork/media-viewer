@@ -34,6 +34,16 @@ enum pdn_record {
     REC_ARRAY_STRING       = 17
 };
 
+/* Shape of a BinaryArray record (MS-NRBF 2.1.2.4). */
+enum pdn_array_type {
+    ARR_SINGLE            = 0,
+    ARR_JAGGED            = 1,
+    ARR_RECTANGULAR      = 2,
+    ARR_SINGLE_OFFSET    = 3,
+    ARR_JAGGED_OFFSET    = 4,
+    ARR_RECT_OFFSET      = 5
+};
+
 /* BinaryType of a member (MS-NRBF 2.1.2.3). */
 enum pdn_binary_type {
     BIN_PRIMITIVE       = 0,
@@ -90,7 +100,7 @@ typedef struct PdnGraph {
     CancelCheckFn  cancel;        /* [0..1] the predicate of the call in progress */
     void*          cancel_cookie; /* [0..1] handed to it */
 
-    PdnObject*     objs;          /* [owned] [0..n] every object the graph held */
+    PdnObject**    objs;          /* [owned] [0..n] every object the graph held */
     int            n;
     int            cap;
     int            root;          /* id of the root object */

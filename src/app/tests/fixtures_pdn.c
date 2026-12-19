@@ -90,11 +90,11 @@ static unsigned char surface_byte(const PdnSpec* s, int i, int row, int col)
     }
 }
 
-/* One object: an id, a class name, members with their types and values. */
-static void put_object(Buf* b, int rectype, int id, const char* cls, int count,
-                       const char* names[], const unsigned char types[],
-                       const unsigned char prims[], const long long vals[],
-                       const int refs[], const char* strs[])
+/* One record header: the id, the class, and the members with their types. A
+   member whose type is a class names that class and the library defining it. */
+static void put_class(Buf* b, int rectype, int id, const char* cls, int count,
+                      const char* names[], const unsigned char types[],
+                      const unsigned char prims[], const char* member_classes[])
 {
     put_byte(b, (unsigned char)rectype);
     put_u32(b, (unsigned)id);
@@ -104,173 +104,196 @@ static void put_object(Buf* b, int rectype, int id, const char* cls, int count,
     for (int i = 0; i < count; ++i) put_string(b, names[i]);
     for (int i = 0; i < count; ++i) put_byte(b, types[i]);
 
-    /* The additional information each type carries, in member order. */
     for (int i = 0; i < count; ++i) {
-        if (types[i] == 0) put_byte(b, prims[i]);
-        else if (types[i] == 3) put_string(b, "System.Int32");
-        else if (types[i] == 4) { put_string(b, "System.Object"); put_u32(b, 1u); }
+        if (types[i] == 0 || types[i] == 7) put_byte(b, prims[i]);
+        else if (types[i] == 3) put_string(b, member_classes[i]);
+        else if (types[i] == 4) { put_string(b, member_classes[i]); put_u32(b, 2u); }
     }
-    if (rectype == 5) put_u32(b, 1u);   /* a class record names its library */
+    if (rectype == 5) put_u32(b, 2u);   /* the library this class belongs to */
+}
 
-    for (int i = 0; i < count; ++i) {
-        if (types[i] == 0) {
-            switch (prims[i]) {
-                case 1: case 2: case 10: put_byte(b, (unsigned char)vals[i]); break;
-                case 8: case 15:        put_u32(b, (unsigned)vals[i]);         break;
-                case 9: case 16:
-                    put_u32(b, (unsigned)(vals[i] & 0xFFFFFFFFLL));
-                    put_u32(b, (unsigned)((vals[i] >> 32) & 0xFFFFFFFFLL));
-                    break;
-                default: break;
-            }
-        } else if (types[i] == 1) {
-            put_byte(b, 6);                 /* BinaryObjectString */
-            put_u32(b, (unsigned)refs[i]);
-            put_string(b, strs[i]);
-        } else {
-            put_byte(b, 9);                 /* MemberReference */
-            put_u32(b, (unsigned)refs[i]);
-        }
+static void put_int(Buf* b, unsigned char pt, long long v)
+{
+    switch (pt) {
+        case 1: case 2: case 10: put_byte(b, (unsigned char)v); break;
+        case 7: case 14:
+            put_byte(b, (unsigned char)(v & 0xFF));
+            put_byte(b, (unsigned char)((v >> 8) & 0xFF));
+            break;
+        case 8: case 15: put_u32(b, (unsigned)v); break;
+        case 9: case 16:
+            put_u32(b, (unsigned)(v & 0xFFFFFFFFLL));
+            put_u32(b, (unsigned)((v >> 32) & 0xFFFFFFFFLL));
+            break;
+        default: break;
     }
 }
 
-static void put_layer_objects(Buf* b, const PdnSpec* s, int i)
+static void put_ref(Buf* b, int id) { put_byte(b, 9); put_u32(b, (unsigned)id); }
+
+static void put_string_record(Buf* b, int id, const char* s)
 {
-    int base  = 10 + 7 * i;
-    int layer = base;
-    int props = base + 1;
-    int mode  = base + 2;
-    int op    = base + 3;
-    int ops   = base + 4;
-    int surf  = base + 5;
-    int block = base + 6;
+    put_byte(b, 6);
+    put_u32(b, (unsigned)id);
+    put_string(b, s);
+}
 
-    {
-        const char* names[] = { "length64", "hasParent", "deferred" };
-        const unsigned char types[] = { 0, 0, 0 };
-        const unsigned char prims[] = { 9, 1, 1 };
-        const long long vals[] = { layer_length(s, i), 0, 1 };
-        const int refs[] = { -1, -1, -1 };
-        const char* strs[] = { "", "", "" };
-        put_object(b, 5, block, "PaintDotNet.MemoryBlock", 3, names, types, prims, vals, refs, strs);
-    }
+static const char* blend_class(int mode)
+{
+    static char cls[64];
+    sprintf(cls, "PaintDotNet.UserBlendOps+%s", g_blend_names[mode]);
+    return cls;
+}
 
-    {
-        const char* names[] = { "width", "height", "stride", "scan0" };
-        const unsigned char types[] = { 0, 0, 0, 2 };
-        const unsigned char prims[] = { 8, 8, 8, 0 };
-        const long long vals[] = { layer_w(s, i), layer_h(s, i), layer_stride(s, i), 0 };
-        const int refs[] = { -1, -1, -1, block };
-        const char* strs[] = { "", "", "", "" };
-        put_object(b, 5, surf, "PaintDotNet.Surface", 4, names, types, prims, vals, refs, strs);
-    }
+static void put_block(Buf* b, int id, long long length)
+{
+    static const char* names[] = { "length64", "hasParent", "deferred" };
+    static const unsigned char types[] = { 0, 0, 0 };
+    static const unsigned char prims[] = { 9, 1, 1 };
+    static const char* classes[] = { "", "", "" };
 
-    if (s->layer[i].blend >= 0) {
-        const char* names[] = { "value__" };
-        const unsigned char types[] = { 0 };
-        const unsigned char prims[] = { 8 };
-        const long long vals[] = { blend_mode(s, i) };
-        const int refs[] = { -1 };
-        const char* strs[] = { "" };
-        put_object(b, 5, mode, "PaintDotNet.LayerBlendMode", 1, names, types, prims, vals, refs, strs);
-    }
+    put_class(b, 5, id, "PaintDotNet.MemoryBlock", 3, names, types, prims, classes);
+    put_int(b, 9, length);
+    put_int(b, 1, 0);
+    put_int(b, 1, 1);
+}
 
-    if (s->layer[i].by_name) {
-        const char* names[] = { "blendOp" };
-        const unsigned char types[] = { 2 };
-        const unsigned char prims[] = { 0 };
-        const long long vals[] = { 0 };
-        const int refs[] = { op };
-        const char* strs[] = { "" };
-        put_object(b, 5, ops, "PaintDotNet.BitmapLayer+BitmapLayerProperties", 1,
-                   names, types, prims, vals, refs, strs);
+static void put_blend_mode(Buf* b, int id, int mode)
+{
+    static const char* names[] = { "value__" };
+    static const unsigned char types[] = { 0 };
+    static const unsigned char prims[] = { 8 };
+    static const char* classes[] = { "" };
 
-        char cls[64];
-        sprintf(cls, "PaintDotNet.UserBlendOps+%s", g_blend_names[blend_mode(s, i)]);
-        put_object(b, 5, op, cls, 0, NULL, NULL, NULL, NULL, NULL, NULL);
-    }
+    put_class(b, 5, id, "PaintDotNet.LayerBlendMode", 1, names, types, prims, classes);
+    put_int(b, 8, mode);
+}
 
-    if (s->layer[i].by_name) {
-        const char* names[] = { "name", "visible", "opacity" };
-        const unsigned char types[] = { 1, 0, 0 };
-        const unsigned char prims[] = { 0, 1, 8 };
-        const long long vals[] = { 0, s->layer[i].visible ? 1 : 0, s->layer[i].opacity };
-        const int refs[] = { 1000 + i, -1, -1 };
-        const char* strs[] = { "Layer", "", "" };
-        put_object(b, 5, props, "PaintDotNet.Layer+LayerProperties", 3,
-                   names, types, prims, vals, refs, strs);
-    } else {
-        const char* names[] = { "name", "visible", "opacity", "blendMode" };
-        const unsigned char types[] = { 1, 0, 0, 2 };
-        const unsigned char prims[] = { 0, 1, 8, 0 };
-        const long long vals[] = { 0, s->layer[i].visible ? 1 : 0, s->layer[i].opacity, 0 };
-        const int refs[] = { 1000 + i, -1, -1, mode };
-        const char* strs[] = { "Layer", "", "", "" };
-        put_object(b, 5, props, "PaintDotNet.Layer+LayerProperties", 4,
-                   names, types, prims, vals, refs, strs);
-    }
+static void put_blend_op(Buf* b, int id, int mode)
+{
+    put_class(b, 5, id, blend_class(mode), 0, NULL, NULL, NULL, NULL);
+}
 
-    {
-        const char* names[] = { "Layer+width", "Layer+height", "Layer+properties",
-                                "surface", "properties" };
-        const unsigned char types[] = { 0, 0, 2, 2, 2 };
-        const unsigned char prims[] = { 8, 8, 0, 0, 0 };
-        const long long vals[] = { layer_w(s, i), layer_h(s, i), 0, 0, 0 };
-        const int refs[] = { -1, -1, props, surf, ops };
-        const char* strs[] = { "", "", "", "", "" };
-        put_object(b, 5, layer, "PaintDotNet.BitmapLayer",
-                   s->layer[i].by_name ? 5 : 4, names, types, prims, vals, refs, strs);
-    }
+static void put_props(Buf* b, int id, const PdnSpec* s, int i)
+{
+    static const char* names[] = { "name", "visible", "isBackground", "opacity", "blendMode" };
+    static const unsigned char types[] = { 1, 0, 0, 0, 4 };
+    static const unsigned char prims[] = { 0, 1, 1, 8, 0 };
+    static const char* classes[] = { "", "", "", "", "PaintDotNet.LayerBlendMode" };
+
+    put_class(b, 5, id, "PaintDotNet.Layer+LayerProperties", 5, names, types, prims, classes);
+    put_string_record(b, 1000 + i, "Layer");
+    put_int(b, 1, s->layer[i].visible ? 1 : 0);
+    put_int(b, 1, 0);
+    put_int(b, 8, s->layer[i].opacity);
+    put_blend_mode(b, id + 2, blend_mode(s, i));
+}
+
+static void put_bitmap_props(Buf* b, int id, int mode)
+{
+    static const char* names[] = { "blendOp" };
+    static const unsigned char types[] = { 4 };
+    static const unsigned char prims[] = { 0 };
+    static const char* classes[] = { "PaintDotNet.UserBlendOp" };
+
+    put_class(b, 5, id, "PaintDotNet.BitmapLayer+BitmapLayerProperties", 1, names, types, prims, classes);
+    put_blend_op(b, id + 1, mode);
+}
+
+static void put_surface(Buf* b, int id, const PdnSpec* s, int i)
+{
+    static const char* names[] = { "width", "height", "stride", "scan0" };
+    static const unsigned char types[] = { 0, 0, 0, 4 };
+    static const unsigned char prims[] = { 8, 8, 8, 0 };
+    static const char* classes[] = { "", "", "", "PaintDotNet.MemoryBlock" };
+
+    put_class(b, 5, id, "PaintDotNet.Surface", 4, names, types, prims, classes);
+    put_int(b, 8, layer_w(s, i));
+    put_int(b, 8, layer_h(s, i));
+    put_int(b, 8, layer_stride(s, i));
+    put_block(b, id + 6, layer_length(s, i));
+}
+
+static void put_layer(Buf* b, int id, const PdnSpec* s, int i)
+{
+    static const char* names[] = { "properties", "surface", "Layer+isDisposed",
+                                   "Layer+width", "Layer+height", "Layer+properties" };
+    static const unsigned char types[] = { 4, 4, 0, 0, 0, 4 };
+    static const unsigned char prims[] = { 0, 0, 1, 8, 8, 0 };
+    static const char* classes[] = { "PaintDotNet.BitmapLayer+BitmapLayerProperties",
+                                     "PaintDotNet.Surface", "", "", "",
+                                     "PaintDotNet.Layer+LayerProperties" };
+
+    put_class(b, 5, id, "PaintDotNet.BitmapLayer", 6, names, types, prims, classes);
+    put_bitmap_props(b, id + 4, blend_mode(s, i));
+    put_surface(b, id + 6, s, i);
+    put_int(b, 1, 0);
+    put_int(b, 8, layer_w(s, i));
+    put_int(b, 8, layer_h(s, i));
+    put_props(b, id + 1, s, i);
+}
+
+static void put_layer_list(Buf* b, int id, const PdnSpec* s)
+{
+    static const char* names[] = { "parent", "ArrayList+_items", "ArrayList+_size", "ArrayList+_version" };
+    static const unsigned char types[] = { 4, 5, 0, 0 };
+    static const unsigned char prims[] = { 0, 0, 8, 8 };
+    static const char* classes[] = { "PaintDotNet.Document", "", "", "" };
+
+    put_class(b, 5, id, "PaintDotNet.LayerList", 4, names, types, prims, classes);
+    put_ref(b, 1);
+
+    put_byte(b, 16);                       /* ArraySingleObject */
+    put_u32(b, 7u);
+    put_u32(b, (unsigned)s->layers);
+    for (int i = 0; i < s->layers; ++i) put_layer(b, 10 + 16 * i, s, i);
+
+    put_int(b, 8, s->layers);
+    put_int(b, 8, 0);
+}
+
+static void put_version(Buf* b, int id)
+{
+    static const char* names[] = { "_Major", "_Minor", "_Build", "_Revision" };
+    static const unsigned char types[] = { 0, 0, 0, 0 };
+    static const unsigned char prims[] = { 8, 8, 8, 8 };
+    static const char* classes[] = { "", "", "", "" };
+
+    put_class(b, 4, id, "System.Version", 4, names, types, prims, classes);
+    put_int(b, 8, 4);
+    put_int(b, 8, 105);
+    put_int(b, 8, 6913);
+    put_int(b, 8, 325);
+}
+
+static void put_document(Buf* b, const PdnSpec* s)
+{
+    static const char* names[] = { "isDisposed", "layers", "width", "height", "savedWith" };
+    static const unsigned char types[] = { 0, 4, 0, 0, 3 };
+    static const unsigned char prims[] = { 1, 0, 8, 8, 0 };
+    static const char* classes[] = { "", "PaintDotNet.LayerList", "", "", "System.Version" };
+
+    put_class(b, 5, 1, "PaintDotNet.Document", 5, names, types, prims, classes);
+    put_int(b, 1, 0);
+    put_layer_list(b, 3, s);
+    put_int(b, 8, s->w);
+    put_int(b, 8, s->h);
+    put_version(b, 4);
 }
 
 static void put_graph(Buf* b, const PdnSpec* s)
 {
     put_byte(b, 0);                 /* the header record */
-    put_u32(b, 0);
-    put_u32(b, 0);
-    put_string(b, "BinaryFormatter");
     put_u32(b, 1u);                 /* the root object */
+    put_u32(b, 0xFFFFFFFFu);       /* the header id */
+    put_u32(b, 1u);                /* major version */
+    put_u32(b, 0u);                /* minor version */
 
     put_byte(b, 12);                /* BinaryLibrary */
-    put_u32(b, 1u);
-    put_string(b, "PaintDotNet");
+    put_u32(b, 2u);
+    put_string(b, "PaintDotNet.Data, Version=4.105.6913.325, Culture=neutral, PublicKeyToken=null");
 
-    {
-        const char* names[] = { "Major", "Minor" };
-        const unsigned char types[] = { 0, 0 };
-        const unsigned char prims[] = { 8, 8 };
-        const long long vals[] = { 4, 1 };
-        const int refs[] = { -1, -1 };
-        const char* strs[] = { "", "" };
-        put_object(b, 4, 4, "System.Version", 2, names, types, prims, vals, refs, strs);
-    }
-
-    for (int i = 0; i < s->layers; ++i) put_layer_objects(b, s, i);
-
-    put_byte(b, 16);                /* ArraySingleObject of the layer list */
-    put_u32(b, 3u);
-    put_u32(b, (unsigned)s->layers);
-    for (int i = 0; i < s->layers; ++i) { put_byte(b, 9); put_u32(b, (unsigned)(10 + 7 * i)); }
-
-    {
-        const char* names[] = { "ArrayList+_size", "ArrayList+_items" };
-        const unsigned char types[] = { 0, 2 };
-        const unsigned char prims[] = { 8, 0 };
-        const long long vals[] = { s->layers, 0 };
-        const int refs[] = { -1, 3 };
-        const char* strs[] = { "", "" };
-        put_object(b, 5, 2, "PaintDotNet.LayerList", 2, names, types, prims, vals, refs, strs);
-    }
-
-    {
-        const char* names[] = { "width", "height", "layers", "savedWith" };
-        const unsigned char types[] = { 0, 0, 2, 3 };
-        const unsigned char prims[] = { 8, 8, 0, 0 };
-        const long long vals[] = { s->w, s->h, 0, 0 };
-        const int refs[] = { -1, -1, 2, 4 };
-        const char* strs[] = { "", "", "", "" };
-        put_object(b, 5, 1, "PaintDotNet.Document", 4, names, types, prims, vals, refs, strs);
-    }
+    put_document(b, s);
 
     put_byte(b, s->bad_record ? 99 : 11);   /* MessageEnd */
 }
@@ -339,7 +362,7 @@ static void put_xml(Buf* b, const PdnSpec* s)
                   "<custom><thumb png=\"", s->w, s->h, s->layers);
     buf_append(&xml, head, strlen(head));
     put_thumb(&xml, s);
-    buf_append(&xml, "\"/></custom></pdnImage>", 20);
+    buf_append(&xml, "\"/></custom></pdnImage>", strlen("\"/></custom></pdnImage>"));
 
     unsigned len = (unsigned)(xml.len + (size_t)s->xml_delta);
     put_byte(b, (unsigned char)(len & 0xFF));

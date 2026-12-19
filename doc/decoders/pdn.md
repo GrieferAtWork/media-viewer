@@ -16,6 +16,10 @@ layer surface, to the end of the file.
 
 ## The object graph
 
+The first record is the header: root id, header id (`-1`), major and minor
+version; only version 1.0 is read. Object ids are arbitrary integers, negative
+ones included.
+
 Every record becomes a `PdnObject`: id, class name, member names, member
 `BinaryType` bytes, and one value per member. A primitive member holds its value
 in `num`; a reference member holds the id of the object it points at in `ref`;

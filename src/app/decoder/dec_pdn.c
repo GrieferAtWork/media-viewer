@@ -103,7 +103,10 @@ static int pdn_blend_from_name(const char* cls)
 static void pdn_graph_free(PdnGraph* g)
 {
     app_assert(g != NULL);
-    for (int i = 0; i < g->n; ++i) pdn_obj_free(&g->objs[i]);
+    for (int i = 0; i < g->n; ++i) {
+        pdn_obj_free(g->objs[i]);
+        free(g->objs[i]);
+    }
     free(g->objs);
 }
 
@@ -113,7 +116,7 @@ static bool pdn_collect_layers(PdnGraph* g, PdnCtx* c)
     app_assert(c != NULL);
 
     PdnObject* root = pdn_obj_find(g, g->root);
-    if (!root && g->n) root = &g->objs[0];
+    if (!root && g->n) root = g->objs[0];
     if (!root) {
         util_set_error("the pdn object graph holds no document");
         return false;

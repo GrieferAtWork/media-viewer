@@ -153,9 +153,8 @@ static bool pdn_primitive(PdnGraph* g, int type, long long* out)
 PdnObject* pdn_obj_find(PdnGraph* g, int id)
 {
     app_assert(g != NULL);
-    if (id < 0) return NULL;
     for (int i = 0; i < g->n; ++i)
-        if (g->objs[i].id == id) return &g->objs[i];
+        if (g->objs[i]->id == id) return g->objs[i];
     return NULL;
 }
 
@@ -196,7 +195,6 @@ void pdn_obj_free(PdnObject* o)
     free(o->items);
     memset(o, 0, sizeof *o);
 }
-
 static PdnObject* pdn_obj_add(PdnGraph* g, int id, char* cls, int count)
 {
     app_assert(g != NULL);
@@ -204,24 +202,30 @@ static PdnObject* pdn_obj_add(PdnGraph* g, int id, char* cls, int count)
 
     if (g->n == g->cap) {
         int cap = g->cap ? g->cap * 2 : 32;
-        PdnObject* grown = (PdnObject*)heap_alloc((size_t)cap * sizeof(PdnObject));
+        PdnObject** grown = (PdnObject**)heap_alloc((size_t)cap * sizeof(PdnObject*));
         if (!grown) {
             g->bad = true;
             util_set_error("out of memory for the pdn object graph");
             free(cls);
             return NULL;
         }
-        if (g->n) memcpy(grown, g->objs, (size_t)g->n * sizeof(PdnObject));
+        if (g->n) memcpy(grown, g->objs, (size_t)g->n * sizeof(PdnObject*));
         free(g->objs);
         g->objs = grown;
         g->cap = cap;
     }
 
-    PdnObject* o = &g->objs[g->n++];
-    memset(o, 0, sizeof *o);
+    PdnObject* o = (PdnObject*)heap_alloc_zero(sizeof *o);
+    if (!o) {
+        g->bad = true;
+        util_set_error("out of memory for the pdn object graph");
+        free(cls);
+        return NULL;
+    }
     o->id     = id;
     o->cls    = cls;
     o->count  = count;
+    g->objs[g->n++] = o;
 
     if (count > 0) {
         o->members = (PdnMember*)heap_alloc_zero((size_t)count * sizeof(PdnMember));
@@ -363,12 +367,15 @@ static bool pdn_record(PdnGraph* g, int* out_id, bool* ended)
 
     switch (rt) {
         case REC_HEADER: {
-            int version, reserved, root;
-            char* name;
-            if (!pdn_i32(g, &version) || !pdn_i32(g, &reserved)) return false;
-            if (!pdn_string(g, &name)) return false;
-            free(name);
-            if (!pdn_i32(g, &root)) return false;
+            /* RootId, HeaderId, MajorVersion, MinorVersion. */
+            int root, header_id, major, minor;
+            if (!pdn_i32(g, &root) || !pdn_i32(g, &header_id)) return false;
+            if (!pdn_i32(g, &major) || !pdn_i32(g, &minor)) return false;
+            if (major != 1 || minor != 0) {
+                g->bad = true;
+                util_set_error("the pdn object graph has format version %d.%d", major, minor);
+                return false;
+            }
             g->root  = root;
             *out_id = root;
             return true;
@@ -489,7 +496,8 @@ static bool pdn_record(PdnGraph* g, int* out_id, bool* ended)
                 if (!pdn_i32(g, &dim)) return false;
                 total *= (long long)dim;
             }
-            if (atype >= BIN_SYSTEM_CLASS && atype <= BIN_OBJECT_ARRAY) {  /* offset arrays carry bounds */
+            /* An offset array carries a lower bound per dimension. */
+            if (atype >= ARR_SINGLE_OFFSET && atype <= ARR_RECT_OFFSET) {
                 for (int i = 0; i < rank; ++i) {
                     int lower;
                     if (!pdn_i32(g, &lower)) return false;
@@ -514,6 +522,7 @@ static bool pdn_record(PdnGraph* g, int* out_id, bool* ended)
                 }
             }
 
+            *out_id = id;
             return pdn_items(g, NULL, total, prim);
         }
 
@@ -567,6 +576,7 @@ static bool pdn_record(PdnGraph* g, int* out_id, bool* ended)
             }
             PdnObject* o = pdn_obj_add(g, id, NULL, 0);
             if (!o) return false;
+            *out_id = id;
             return pdn_items(g, o, length, 0);
         }
 
