@@ -608,9 +608,24 @@ static void t15_30_the_filter_box_only_shows_on_all_settings(void)
 
 /* -------------------------------------------------------------- T15.35 */
 
-/* The checkbox is the system control: an auto-checkbox whose face is the system's
-   own - painted, not blank - on the page's background, and whose picture changes
-   when its state does. */
+/* Pixels of a control's face that differ from a reference colour: the glyph of
+   a checkbox, the label of a button. */
+static long ink_against(const Frame* f, int x, int y, int w, int h,
+                        int want_r, int want_g, int want_b)
+{
+    long n = 0;
+    for (int yy = y; yy < y + h; ++yy)
+        for (int xx = x; xx < x + w; ++xx) {
+            pixel_bgra p = test_frame_px(f, xx, yy);
+            if (abs(pixel_bgra_getr(p) - want_r) > 8 ||
+                abs(pixel_bgra_getg(p) - want_g) > 8 ||
+                abs(pixel_bgra_getb(p) - want_b) > 8) ++n;
+        }
+    return n;
+}
+
+/* The checkbox is the system control: an auto-checkbox whose face is the page's
+   own - painted, not blank - and whose picture changes when its state does. */
 static void t15_35_checkbox_is_the_system_control(void)
 {
     const Config* cfg = app_config(test_app());
@@ -618,6 +633,11 @@ static void t15_35_checkbox_is_the_system_control(void)
     if (!s) return;
 
     test_settings_tab(s, "general");
+
+    /* A row below the page bottom is clipped by the page window: the page is
+       scrolled to it before its control is measured. */
+    expect(test_settings_reveal_row(s, "autoplay"), "the 'autoplay' row is not on the page");
+
     HWND box = test_settings_control(s, "autoplay");
     expect(box != NULL, "autoplay has no checkbox");
     if (!box) { settings_window_close(s); return; }
@@ -637,19 +657,8 @@ static void t15_35_checkbox_is_the_system_control(void)
     if (!f) { settings_window_close(s); return; }
 
     int want_r = cfg->display_bg[0], want_g = cfg->display_bg[1], want_b = cfg->display_bg[2];
-    expect(test_frame_px(f, tl.x + bw - 3, tl.y + bh / 2) != 0,
-           "the checkbox face is outside the capture");
 
-    long ink_off = 0, ink_on = 0;
-    for (int y = tl.y; y < tl.y + bh; ++y)
-        for (int x = tl.x; x < tl.x + bw; ++x) {
-            pixel_bgra p = test_frame_px(f, x, y);
-            ink_off += (abs(pixel_bgra_getr(p) - want_r) > 8 ||
-                        abs(pixel_bgra_getg(p) - want_g) > 8 ||
-                        abs(pixel_bgra_getb(p) - want_b) > 8) ? 1 : 0;
-        }
-    test_frame_free(f);
-
+    long ink_off = ink_against(f, tl.x, tl.y, bw, bh, want_r, want_g, want_b);
     expect(ink_off > 0, "the checkbox paints nothing: its whole face is the page colour");
 
     SendMessageW(box, BM_SETCHECK,
@@ -658,13 +667,8 @@ static void t15_35_checkbox_is_the_system_control(void)
     Frame* g = test_window_capture(s->_hwnd);
     if (!g) { settings_window_close(s); return; }
 
-    for (int y = tl.y; y < tl.y + bh; ++y)
-        for (int x = tl.x; x < tl.x + bw; ++x) {
-            pixel_bgra p = test_frame_px(g, x, y);
-            ink_on += (abs(pixel_bgra_getr(p) - want_r) > 8 ||
-                       abs(pixel_bgra_getg(p) - want_g) > 8 ||
-                       abs(pixel_bgra_getb(p) - want_b) > 8) ? 1 : 0;
-        }
+    long ink_on = ink_against(g, tl.x, tl.y, bw, bh, want_r, want_g, want_b);
+    test_frame_free(f);
     test_frame_free(g);
 
     expect(ink_on != ink_off, "the checkbox looks the same checked (%ld ink px) and unchecked (%ld)",

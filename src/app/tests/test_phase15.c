@@ -572,8 +572,10 @@ static void t15_16_swatch_visible_against_dark_panel(void)
            pixel_bgra_getr(swatch), pixel_bgra_getg(swatch), pixel_bgra_getb(swatch),
            sr, sg, sb);
 
-    /* The panel is dark: the frame keeps the swatch distinguishable from it. */
-    expect(test_frame_px(f, x - 3, y + h / 2) != 0, "nothing next to the swatch");
+    /* The page beside the swatch is the panel colour: the swatch has to stand
+       out from it. */
+    expect(differing_pixels(f, x - 3, y + h / 2, w + 3, 1) > 0,
+           "the swatch is the same colour as the page next to it");
     expect(differing_pixels(f, x, y, w, h) > 0, "the swatch has no frame");
 
     test_frame_free(f);
