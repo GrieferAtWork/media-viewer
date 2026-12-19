@@ -26,23 +26,23 @@ tests the optimized build).
 | 13 | T13.1 – T13.26, T13.30 – T13.37 | FFmpeg video, position store |
 | 14 | T14.1 – T14.13 | rename popup, pair rename, Explorer stub |
 | 15 | T15.1 – T15.67 | settings window, widgets, scrolling |
-| 16 | T16.1 – T16.45 | preload cache: the slots around the cursor, the thread cap, cached decodes staying silent |
+| 16 | T16.1 – T16.45 | preload cache slots, thread cap, cached decodes |
 | 17 | T17.1 – T17.25 | cursors, animated cursors |
-| 18 | T18.1 – T18.13 | fallback view order: the folder walk, its sorting modes, the Explorer switch |
+| 18 | T18.1 – T18.13 | fallback view order, sorting modes |
 | 19 | T19.1 – T19.13 | WebP decoding, canvas compositing, seeking, playback |
-| 20 | T20.1 – T20.9 | camera raw decoding through LibRaw |
-| 21 | T21.1 – T21.17 | PCX and DCX pages: geometry, palettes, true colour, run-length decoding, page walking, cancellation, on-screen stepping |
-| 22 | T22.1 – T22.21 | TIFF pages through libtiff: geometry, gray/bilevel/palette/alpha pages, PackBits, LZW, JBIG, LZMA, Zstd and LERC, tiles, page walking, BigTIFF and big-endian files, the libraw sub-decoder, cancellation, on-screen stepping |
-| 23 | T23.1 – T23.13 | JBIG pictures through libjbig: routing, geometry, bi-level and multi-plane pixels, padded plane widths, progressive layers, stripes, cancellation, truncated and non-JBIG files, on-screen still media |
-| 24 | T24.1–T24.16 | Lerc blobs through liblerc: routing, geometry, interleaved and planar bands, alpha, blob masks, value-range scaling, older codec versions, the Lerc 1.0 blob, truncated and non-Lerc files, cancellation, on-screen still media |
-| 25 | T25.1 – T25.16 | JPEG 2000 codestreams through libopenjpeg: routing, container and codestream headers, geometry, RGB/gray/alpha pictures, multi-tile and bare codestreams, a codestream behind other boxes (including a 64-bit box size), truncated and non-JPEG 2000 files, cancellation, on-screen still media |
-| 26 | T26.1 – T26.18 | JPEG XL codestreams through libjxl: routing, codestream and container headers, geometry, RGB/gray/alpha pictures, a codestream in a container, truncated and non-JPEG XL files, cancellation, embedded previews, animations and frame seeking, on-screen still and animated media |
-| 27 | T27.1 – T27.14 | farbfeld pictures: routing, the `farbfeld` magic, geometry, RGBA and alpha pixels, 16-bit sample scaling, a header without pixel data, a cut last row, a zero-sized header, non-farbfeld files, cancellation, frame handover, on-screen still media |
-| 29 | T29.1 – T29.19 | AVIF pictures through libavif: routing and the `.avif`/`.avifs` names, the `ftyp` + `avif`/`avis` brand rule, geometry and loop counts, RGB/alpha-plane/monochrome/4:4:4/10-bit pictures, an image sequence with frame delays and seeking, a container without a picture, a cut AV1 payload, non-AVIF files, a container behind a text extension, cancellation, frame handover, on-screen still and animated media |
-| 30 | T30.1 – T30.15 | WBMP pictures: routing and the `.wbmp` name, the septet header rule, geometry, black/white pixels, rows padded to a byte, multi-septet dimensions, a missing or cut bitmap, a bad type byte and an oversized septet count, bytes named `.wbmp` that are none, the `.wbmp` name beating another header, WBMP behind a text extension, cancellation, frame handover, on-screen still media |
-| 31 | T31.1 – T31.22 | Sun Raster pictures: routing and the `.ras`/`.sun`/`.sunras`/`.im1`/`.im8`/`.im24`/`.im32` names, the `59 A6 6A 95` magic and a little-endian head, geometry and picture counts, the 1/4/8-bit ramps, rows padded to a 16-bit word, RGB and raw colour maps, red-first and blue-first 24-bit pixels, 32-bit alpha and the opaque fallback, run-length streams at every depth, the `length` field as a hint, concatenated pictures as frames, refused headers, a short header, cut pixel data, types 4/5/65535, cancellation, frame handover, on-screen still and stepped media |
-| 32 | T32.1 – T32.22 | SGI pictures: routing and the `.sgi`/`.rgb`/`.rgba`/`.bw`/`.int`/`.inta` names, the `01 DA` magic and a little-endian head, geometry from the header, the plane order and bottom-row-first scanlines, gray and colour planes, the alpha plane, 2-byte samples divided by 257, dimensions 1 and 2, run-length pictures against their plain ones, runs, literal runs and terminators, blocks read at their own offsets, refused headers, a short header, the 64-bit pixel-data size, cut pixel data, bad run-length tables, short scanlines, cancellation, frame handover, on-screen still media |
-| 33 | T33.1 – T33.18 | DDS surfaces: routing and the `.dds` name, the `DDS ` + `7C 00 00 00` magic and its 128-byte preload, geometry from the header, mask-driven channels (RGBA, BGRA, RGB24, 5:6:5, 4:4:4:4, 10:10:10:2), luminance and alpha formats, BC1 two-colour blocks and the transparent index, BC2 per-texel nibbles, BC3 alpha endpoints, DX10 headers, mip levels, clipped block rows and columns, refused headers, a short header, cut pixel data, cancellation, frame handover, on-screen still media |
+| 20 | T20.1 – T20.9 | camera raw via LibRaw |
+| 21 | T21.1 – T21.17 | PCX/DCX pages, palettes, RLE, page walking, cancellation |
+| 22 | T22.1 – T22.21 | TIFF via libtiff: pixel formats, PackBits/LZW/JBIG/LZMA/Zstd/LERC, tiles, page walking, BigTIFF, big-endian, libraw sub-decoder, cancellation |
+| 23 | T23.1 – T23.13 | JBIG via libjbig: routing, geometry, bi-level/multi-plane pixels, progressive layers, stripes, cancellation |
+| 24 | T24.1 – T24.16 | Lerc via liblerc: routing, geometry, band layouts, alpha, masks, value-range scaling, codec versions, cancellation |
+| 25 | T25.1 – T25.16 | JPEG 2000 via libopenjpeg: routing, headers, geometry, RGB/gray/alpha, multi-tile, bare codestreams, cancellation |
+| 26 | T26.1 – T26.18 | JPEG XL via libjxl: routing, headers, geometry, RGB/gray/alpha, containers, previews, animations, seeking, cancellation |
+| 27 | T27.1 – T27.14 | farbfeld: routing, magic, geometry, RGBA pixels, 16-bit scaling, cancellation |
+| 29 | T29.1 – T29.19 | AVIF via libavif: routing, brand rule, geometry, loop counts, pixel formats, frame sequences, seeking, cancellation |
+| 30 | T30.1 – T30.15 | WBMP: routing, header rule, geometry, black/white pixels, padded rows, cancellation |
+| 31 | T31.1 – T31.22 | Sun Raster: routing, magic, geometry, bit depths, colour maps, RLE, concatenated frames, cancellation |
+| 32 | T32.1 – T32.22 | SGI: routing, magic, geometry, plane order, alpha, RLE, cancellation |
+| 33 | T33.1 – T33.18 | DDS: routing, magic, geometry, mask-driven channels, luminance/alpha formats, BC1/BC2/BC3, DX10 headers, mip levels, cancellation |
 
 ## Waiting for asynchronous work
 
