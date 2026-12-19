@@ -589,3 +589,10 @@ __pycache__/
 /src/external/reference-implementations/dds_image/CMakeLists.txt
 /src/external/reference-implementations/dds_image/tests
 
+/src/external/reference-implementations/pypdn/.github
+/src/external/reference-implementations/pypdn/MANIFEST.in
+/src/external/reference-implementations/pypdn/README.rst
+/src/external/reference-implementations/pypdn/requirements.txt
+/src/external/reference-implementations/pypdn/setup.py
+/src/external/reference-implementations/pypdn/tests
+
