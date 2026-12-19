@@ -155,7 +155,6 @@ Reference implementation: GIF reader
   zlib-style licence that requires an acknowledgement in the product documentation: "Portions Copyright (c) 2019-2025 Griefer@Work" - this window is that acknowledgement.
 
 
-
 Reference implementation: DDS reader
   src\external\reference-implementations\dds_image
   Used for: consulted while writing the DDS decoder (src\app\decoder\dec_dds.c) - the header layout, the fourcc and DX10 format tables and the block sizes of the BCn formats. Not compiled into the viewer.
