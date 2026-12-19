@@ -131,13 +131,11 @@ static const Loader g_loaders[] = {
       dec_dds_open, NULL, dec_dds_first, NULL, NULL, NULL, NULL, dec_dds_close }
 };
 
-static const int g_loader_count = (int)countof(g_loaders);
-
 const Loader* loader_find_format(MediaFormat fmt)
 {
     if (fmt == FMT_UNKNOWN) return NULL;
 
-    for (int i = 0; i < g_loader_count; ++i) {
+    for (int i = 0; i < (int)countof(g_loaders); ++i) {
         const Loader* l = &g_loaders[i];
         for (int j = 0; j < LOADER_FORMATS_PER_HANDLER; ++j) {
             if (l->formats[j] == FMT_UNKNOWN) break;
