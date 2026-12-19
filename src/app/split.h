@@ -34,10 +34,10 @@ typedef struct PreloadCache {
 
 /* One pipeline. Its members belong to split.c. */
 typedef struct MediaSplit {
-    Window*    _owner_window;   /* [1..1] [const] the window the panes are painted into */
-    ViewOrder* _order;          /* [1..1] [const] that window's order the unit is read from */
-    Media*     _a;              /* [0..1] [owned] the media object of side A */
-    Media*     _b;              /* [0..1] [owned] the media object of side B */
+    Window*    _owner_window; /* [1..1] [const] the window the panes are painted into */
+    ViewOrder* _order;        /* [1..1] [const] that window's order the unit is read from */
+    Media*     _a;            /* [0..1] [owned] the media object of side A */
+    Media*     _b;            /* [0..1] [owned] the media object of side B */
     Media*     _prev_a;       /* [0..1] [owned] side A of the unit this one replaced,
                               still painting the media pane until _a has something
                               to show; used only when no cache slot holds it */
