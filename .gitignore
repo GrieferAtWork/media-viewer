@@ -584,3 +584,8 @@ __pycache__/
 /src/external/libjpeg-turbo/src/testimages
 /src/external/libjpeg-turbo/src/win/vc/projectTargets-release.cmake.in
 /src/external/libjpeg-turbo/src/win
+
+/src/external/reference-implementations/dds_image/.clang-format
+/src/external/reference-implementations/dds_image/CMakeLists.txt
+/src/external/reference-implementations/dds_image/tests
+
