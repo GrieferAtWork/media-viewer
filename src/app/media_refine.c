@@ -161,7 +161,7 @@ bool media_refine_range(const MediaRefine* r, int* x0, int* y0, int* x1, int* y1
 /* Draws row y of the job into `bits` (stride `stride`, the visible row is
    row_w wide). Returns the number of cells sampled: a cell the previous view
    already computed is copied, not recalculated. */
-int media_refine_row(MediaRefine* r, int y, unsigned char* bits, int stride, int row_w)
+int media_refine_row(MediaRefine* r, int y, pixel_bgra* bits, int stride, int row_w)
 {
     app_assert(r != NULL);
     if (!r->_pass_pending || !bits || row_w <= 0) return 0;

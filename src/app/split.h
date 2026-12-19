@@ -150,7 +150,7 @@ void split_reset_buffers(MediaSplit* split);
    "Loading..." text of every side whose own file is still decoding. Returns true
    when the media area holds something - pixels, a raster, an error view or the
    loading text - and false when it is empty. */
-bool split_composite(MediaSplit* split, HDC dc, unsigned char* dst, int world_w, int world_h,
+bool split_composite(MediaSplit* split, HDC dc, pixel_bgra* dst, int world_w, int world_h,
                      int* view_x, int* view_y, const BarAreas* areas);
 
 

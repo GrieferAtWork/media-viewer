@@ -24,10 +24,10 @@
    -------------------------------------------------------------------------- */
 
 /* The viewport's first pixel inside the world buffer. */
-static unsigned char* view_bits(const Render* r)
+static pixel_bgra* view_bits(const Render* r)
 {
-    return r->_scene_bits + (size_t)r->_viewport_y * (size_t)r->_world_width * 4
-                         + (size_t)r->_viewport_x * 4;
+    return r->_scene_bits + (size_t)r->_viewport_y * (size_t)r->_world_width
+                          + (size_t)r->_viewport_x;
 }
 
 /* The title bar names the media the pipeline is on the way `window-title` says:
@@ -149,7 +149,7 @@ const char* render_step(Render* r, int delta)
 void render_go_prev(Render* r) { render_step(r, -1); }
 void render_go_next(Render* r) { render_step(r, +1); }
 
-static HBITMAP make_dib(HDC ref_dc, int w, int h, unsigned char** out_bits)
+static HBITMAP make_dib(HDC ref_dc, int w, int h, pixel_bgra** out_bits)
 {
     BITMAPINFO bmi;
     memset(&bmi, 0, sizeof(bmi));
@@ -345,13 +345,13 @@ void render_stage(Render* r)
     if (!media_painted) {
         /* No pipeline paints the area: it is the display background, with the
            control-bar band beside it. */
-        unsigned char* vb = view_bits(r);
-        paint_band(vb + (size_t)areas.band.top * (size_t)r->_world_width * 4 +
-                   (size_t)areas.band.left * 4, r->_world_width,
+        pixel_bgra* vb = view_bits(r);
+        paint_band(vb + (size_t)areas.band.top * (size_t)r->_world_width +
+                   (size_t)areas.band.left, r->_world_width,
                    areas.band.right - areas.band.left,
                    areas.band.bottom - areas.band.top, c);
-        paint_area_background(vb + (size_t)areas.media.top * (size_t)r->_world_width * 4 +
-                              (size_t)areas.media.left * 4, r->_world_width,
+        paint_area_background(vb + (size_t)areas.media.top * (size_t)r->_world_width +
+                              (size_t)areas.media.left, r->_world_width,
                               areas.media.right - areas.media.left,
                               areas.media.bottom - areas.media.top, 0, 0, 0, 0, c);
     }

@@ -10,10 +10,10 @@
 #include "../util.h"
 
 /* The viewport's first pixel inside the world buffer. */
-static const unsigned char* viewport_bits(const Render* r)
+static const pixel_bgra* viewport_bits(const Render* r)
 {
-    return r->_scene_bits + (size_t)r->_viewport_y * (size_t)r->_world_width * 4
-                           + (size_t)r->_viewport_x * 4;
+    return r->_scene_bits + (size_t)r->_viewport_y * (size_t)r->_world_width
+                          + (size_t)r->_viewport_x;
 }
 
 /* The composited *visible* buffer *is* the client-area content: ui_invalidate()
@@ -53,7 +53,7 @@ Frame* test_frame_capture(Window* win, Render* r)
         return NULL;
     }
 
-    const pixel_bgra* src = (const pixel_bgra*)viewport_bits(r);
+    const pixel_bgra* src = viewport_bits(r);
     for (int y = 0; y < h; ++y)
         memcpy(f->bgra + (size_t)y * (size_t)w,
                src + (size_t)y * (size_t)r->_world_width, (size_t)w * sizeof(pixel_bgra));
@@ -227,9 +227,9 @@ void test_frame_paint(Render* render, int x0, int y0, int x1, int y1,
     if (x1 <= x0 || y1 <= y0) return;
 
     for (int y = y0; y < y1; ++y) {
-        unsigned char* row = render->_scene_bits +
-                             (size_t)(render->_viewport_y + y) * (size_t)render->_world_width * 4 +
-                             (size_t)(render->_viewport_x + x0) * 4;
+        pixel_bgra* row = render->_scene_bits +
+                          (size_t)(render->_viewport_y + y) * (size_t)render->_world_width +
+                          (size_t)(render->_viewport_x + x0);
         fill_bgra(row, x1 - x0, color_bgr_aspixel(colour, 255));
     }
 }

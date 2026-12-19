@@ -610,7 +610,7 @@ static void adopt_panes(MediaSplit* s)
 
 /* The media area with nothing in it: the control-bar band and the display
    background, viewport centred. */
-static void blank_area(const Config* cfg, unsigned char* dst, int world_w, int world_h,
+static void blank_area(const Config* cfg, pixel_bgra* dst, int world_w, int world_h,
                        const BarAreas* areas, int* view_x, int* view_y)
 {
     int client_w = areas->client_w, client_h = areas->client_h;
@@ -619,18 +619,18 @@ static void blank_area(const Config* cfg, unsigned char* dst, int world_w, int w
     *view_x = vx;
     *view_y = vy;
 
-    unsigned char* vb = dst + (size_t)vy * (size_t)world_w * 4 + (size_t)vx * 4;
-    paint_band(vb + (size_t)areas->band.top * (size_t)world_w * 4 +
-               (size_t)areas->band.left * 4, world_w,
+    pixel_bgra* vb = dst + (size_t)vy * (size_t)world_w + (size_t)vx;
+    paint_band(vb + (size_t)areas->band.top * (size_t)world_w +
+               (size_t)areas->band.left, world_w,
                areas->band.right - areas->band.left,
                areas->band.bottom - areas->band.top, cfg);
-    paint_area_background(vb + (size_t)areas->media.top * (size_t)world_w * 4 +
-                          (size_t)areas->media.left * 4, world_w,
+    paint_area_background(vb + (size_t)areas->media.top * (size_t)world_w +
+                          (size_t)areas->media.left, world_w,
                           areas->media.right - areas->media.left,
                           areas->media.bottom - areas->media.top, 0, 0, 0, 0, cfg);
 }
 
-bool split_composite(MediaSplit* s, HDC dc, unsigned char* dst, int world_w, int world_h,
+bool split_composite(MediaSplit* s, HDC dc, pixel_bgra* dst, int world_w, int world_h,
                      int* view_x, int* view_y, const BarAreas* areas)
 {
     app_assert(s != NULL);

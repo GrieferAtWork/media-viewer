@@ -327,7 +327,7 @@ static void t6_24_pan_reuses_cells(Window* win)
     bg.rgb = cfg->display_bg;
     bg.tile = 0;
 
-    unsigned char* row = heap_alloc_zero((size_t)view.dw * 4);
+    pixel_bgra* row = (pixel_bgra*)heap_alloc_zero((size_t)view.dw * sizeof(pixel_bgra));
     expect(row != NULL, "could not allocate the reference row");
     scale_composite_row(test_media_image(render_media(window_render(win))), view.dw, view.dh, KERNEL_LINEAR,
                         row, view.dw, 0, 0, 0, 0, view.dw, &bg);
@@ -335,12 +335,12 @@ static void t6_24_pan_reuses_cells(Window* win)
     for (int i = 0; i < new_columns; ++i) {
         pixel_bgra px = test_frame_px(g1, after.x0 + i, after.y0);
         expect(px != 0, "the revealed cell at column %d is outside the frame", i);
-        expect(pixel_bgra_getr(px) == row[i * 4 + 2] &&
-               pixel_bgra_getg(px) == row[i * 4 + 1] &&
-               pixel_bgra_getb(px) == row[i * 4 + 0],
+        expect(pixel_bgra_getr(px) == pixel_bgra_getr(row[i]) &&
+               pixel_bgra_getg(px) == pixel_bgra_getg(row[i]) &&
+               pixel_bgra_getb(px) == pixel_bgra_getb(row[i]),
                "the revealed cell at column %d is (%d,%d,%d), the kernel gives (%d,%d,%d)",
                i, pixel_bgra_getr(px), pixel_bgra_getg(px), pixel_bgra_getb(px),
-               row[i * 4 + 2], row[i * 4 + 1], row[i * 4 + 0]);
+               pixel_bgra_getr(row[i]), pixel_bgra_getg(row[i]), pixel_bgra_getb(row[i]));
     }
     free(row);
 
@@ -486,19 +486,19 @@ static void t6_33_refine_clipped_to_the_buffer(Window* win)
     /* Draw one of those rows into a buffer narrower than the one the pass was
        queued for: nothing outside the row may be written. */
     int narrow = 300;
-    size_t bytes = (size_t)y1 * (size_t)narrow * 4 + 1024;
-    unsigned char* bits = (unsigned char*)heap_alloc(bytes);
+    size_t pixels = (size_t)y1 * (size_t)narrow + 256;
+    pixel_bgra* bits = (pixel_bgra*)heap_alloc(pixels * sizeof(pixel_bgra));
     if (!bits) { test_frame_free(f); return; }
-    memset(bits, 0x5A, bytes);
+    memset(bits, 0x5A, pixels * sizeof(pixel_bgra));
 
     int cells = media_refine_row(refine, y0, bits, narrow, narrow);
     expect(cells == narrow - x0, "row %d drew %d cells into a %d-wide buffer",
            y0, cells, narrow);
 
-    size_t past = (size_t)(y0 + 1) * (size_t)narrow * 4;
+    size_t past = (size_t)(y0 + 1) * (size_t)narrow;
     bool overrun = false;
-    for (size_t i = past; i < bytes; ++i)
-        if (bits[i] != 0x5A) { overrun = true; break; }
+    for (size_t i = past; i < pixels; ++i)
+        if (bits[i] != 0x5A5A5A5Au) { overrun = true; break; }
     expect(!overrun, "refining row %d wrote %d bytes past the end of its row",
            y0, y0);
 

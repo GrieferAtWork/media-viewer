@@ -201,19 +201,18 @@ color_bgr media_bg_colour(const MediaBg* bg, int screen_x, int screen_y)
    -------------------------------------------------------------------------- */
 
 /* Fill `count` BGRA pixels with one pixel. */
-void fill_bgra(unsigned char* dst, int count, pixel_bgra px)
+void fill_bgra(pixel_bgra* dst, int count, pixel_bgra px)
 {
     if (!dst || count <= 0) return;
 
     __m128i v = _mm_set1_epi32((int)px);
-    size_t bytes = (size_t)count * 4;
-    size_t i = 0;
+    int i = 0;
 
-    for (; i + 16 <= bytes; i += 16)
+    for (; i + 4 <= count; i += 4)
         _mm_storeu_si128((__m128i*)(dst + i), v);
 
-    for (; i < bytes; i += 4)
-        pixel_bgra_wr(dst + i, px);
+    for (; i < count; ++i)
+        dst[i] = px;
 }
 
 /* n / 255, exactly, for the 0..65152 range a blend produces: 32897/2^23 is
@@ -232,25 +231,25 @@ static inline __m128i alpha_spread(__m128i p, bool high)
 }
 
 /* One BGRA pixel over one background colour. */
-static void blend_px(unsigned char* out, const pixel_bgra* src, color_bgr back)
+static void blend_px(pixel_bgra* out, const pixel_bgra* src, color_bgr back)
 {
     pixel_bgra src_px = *src;
     int b = pixel_bgra_getb(src_px), g = pixel_bgra_getg(src_px),
         r = pixel_bgra_getr(src_px), a = pixel_bgra_geta(src_px);
 
     if (a >= 255) {
-        pixel_bgra_wr(out, pixel_bgra_of(b, g, r, 255));
+        *out = pixel_bgra_of(b, g, r, 255);
         return;
     }
 
     int inv = 255 - a;
-    pixel_bgra_wr(out, pixel_bgra_of((b * a + color_bgr_getb(back) * inv + 127) / 255,
-                                     (g * a + color_bgr_getg(back) * inv + 127) / 255,
-                                     (r * a + color_bgr_getr(back) * inv + 127) / 255,
-                                     255));
+    *out = pixel_bgra_of((b * a + color_bgr_getb(back) * inv + 127) / 255,
+                         (g * a + color_bgr_getg(back) * inv + 127) / 255,
+                         (r * a + color_bgr_getr(back) * inv + 127) / 255,
+                         255);
 }
 
-static void blend_uniform(unsigned char* dst, const pixel_bgra* src, int count,
+static void blend_uniform(pixel_bgra* dst, const pixel_bgra* src, int count,
                           color_bgr back)
 {
     const __m128i zero     = _mm_setzero_si128();
@@ -264,7 +263,7 @@ static void blend_uniform(unsigned char* dst, const pixel_bgra* src, int count,
 
     int i = 0;
     for (; i + 8 <= count; i += 8) {
-        unsigned char* d = dst + (size_t)i * 4;
+        pixel_bgra* d = dst + i;
         __m128i p[2];
         p[0] = _mm_loadu_si128((const __m128i*)(src + (size_t)i));
         p[1] = _mm_loadu_si128((const __m128i*)(src + (size_t)i + 4));
@@ -274,7 +273,7 @@ static void blend_uniform(unsigned char* dst, const pixel_bgra* src, int count,
         if ((_mm_movemask_epi8(_mm_cmpeq_epi8(p[0], all_ff)) & 0x8888) == 0x8888 &&
             (_mm_movemask_epi8(_mm_cmpeq_epi8(p[1], all_ff)) & 0x8888) == 0x8888) {
             _mm_storeu_si128((__m128i*)d, p[0]);
-            _mm_storeu_si128((__m128i*)(d + 16), p[1]);
+            _mm_storeu_si128((__m128i*)(d + 4), p[1]);
             continue;
         }
 
@@ -296,17 +295,17 @@ static void blend_uniform(unsigned char* dst, const pixel_bgra* src, int count,
             outv[k] = _mm_or_si128(div255(n), alpha_l);
         }
 
-        _mm_storeu_si128((__m128i*)d,      _mm_packus_epi16(outv[0], outv[1]));
-        _mm_storeu_si128((__m128i*)(d + 16), _mm_packus_epi16(outv[2], outv[3]));
+        _mm_storeu_si128((__m128i*)d,        _mm_packus_epi16(outv[0], outv[1]));
+        _mm_storeu_si128((__m128i*)(d + 4),  _mm_packus_epi16(outv[2], outv[3]));
     }
 
     for (; i < count; ++i)
-        blend_px(dst + (size_t)i * 4, src + (size_t)i, back);
+        blend_px(dst + i, src + (size_t)i, back);
 }
 
 /* Blend `count` BGRA pixels of `src` onto the buffer at screen (screen_x,
    screen_y): media and background in one write per pixel. */
-static void blend_span(unsigned char* dst, const pixel_bgra* src, int count,
+static void blend_span(pixel_bgra* dst, const pixel_bgra* src, int count,
                        int screen_x, int screen_y, const MediaBg* bg)
 {
     if (!dst || !src || count <= 0 || !bg) return;
@@ -326,7 +325,7 @@ static void blend_span(unsigned char* dst, const pixel_bgra* src, int count,
         if (len > count - i) len = count - i;
 
         color_bgr back = tile_colour(bg, tx, ty);
-        blend_uniform(dst + (size_t)i * 4, src + (size_t)i, len, back);
+        blend_uniform(dst + i, src + (size_t)i, len, back);
 
         x += len;
         i += len;
@@ -335,7 +334,7 @@ static void blend_span(unsigned char* dst, const pixel_bgra* src, int count,
 }
 
 /* One media pixel repeated over `count` destination pixels. */
-static inline void write_pixels_bgra(unsigned char* dst, int count, pixel_bgra px)
+static inline void write_pixels_bgra(pixel_bgra* dst, int count, pixel_bgra px)
 {
     __m128i v = _mm_set1_epi32((int)px);
 
@@ -344,14 +343,13 @@ static inline void write_pixels_bgra(unsigned char* dst, int count, pixel_bgra p
         return;
     }
 
-    size_t bytes = (size_t)count * 4;
-    size_t i = 0;
+    int i = 0;
 
-    for (; i + 16 <= bytes; i += 16)
+    for (; i + 4 <= count; i += 4)
         _mm_storeu_si128((__m128i*)(dst + i), v);
 
-    for (; i < bytes; i += 4)
-        pixel_bgra_wr(dst + i, px);
+    for (; i < count; ++i)
+        dst[i] = px;
 }
 
 /* --------------------------------------------------------------------------
@@ -373,7 +371,7 @@ static inline int div_fixed(long long n, long long d, long long m)
 }
 
 static void composite_row_average(const Image* src, int dw, ScaleKernel kernel,
-                                 unsigned char* out, int x0, int x1,
+                                 pixel_bgra*  out, int x0, int x1,
                                  int origin_x, const Axis* ay)
 {
     int sw = src->w, sh = src->h;
@@ -383,7 +381,7 @@ static void composite_row_average(const Image* src, int dw, ScaleKernel kernel,
        columns; every other axis averages the columns it overlaps. */
     bool interp = kernel == KERNEL_LINEAR && dw > sw;
     int dx0 = x0 - origin_x, dx1 = x1 - 1 - origin_x;
-    if (dx0 < 0) { out += (size_t)(-dx0) * 4; dx0 = 0; }   /* columns before the media */
+    if (dx0 < 0) { out -= dx0; dx0 = 0; }   /* columns before the media */
     if (dx1 >= dw) dx1 = dw - 1;                            /* columns past its right edge */
     int count = dx1 - dx0 + 1;
     if (count <= 0) return;
@@ -451,13 +449,13 @@ static void composite_row_average(const Image* src, int dw, ScaleKernel kernel,
         for (i = 0; i < count; ++i) {
             const long long* v = cell + (size_t)(s - c0) * 4;
             const long long* n = v + 4;
-            unsigned char* o = out + (size_t)i * 4;
+            pixel_bgra* o = out + i;
 
-            o[0] = (unsigned char)div_fixed(dw * v[0] + frac * (n[0] - v[0]) + half, tot, recip);
-            o[1] = (unsigned char)div_fixed(dw * v[1] + frac * (n[1] - v[1]) + half, tot, recip);
-            o[2] = (unsigned char)div_fixed(dw * v[2] + frac * (n[2] - v[2]) + half, tot, recip);
-            o[3] = opaque ? 255
-                          : (unsigned char)div_fixed(dw * v[3] + frac * (n[3] - v[3]) + half, tot, recip);
+            *o = pixel_bgra_of(div_fixed(dw * v[0] + frac * (n[0] - v[0]) + half, tot, recip),
+                   div_fixed(dw * v[1] + frac * (n[1] - v[1]) + half, tot, recip),
+                   div_fixed(dw * v[2] + frac * (n[2] - v[2]) + half, tot, recip),
+                   opaque ? 255
+                          : div_fixed(dw * v[3] + frac * (n[3] - v[3]) + half, tot, recip));
 
             frac += sw;
             if (frac >= dw) { frac -= dw; ++s; }
@@ -483,11 +481,11 @@ static void composite_row_average(const Image* src, int dw, ScaleKernel kernel,
                 num[3] += w * v[3];
             }
 
-            unsigned char* o = out + (size_t)i * 4;
-            o[0] = (unsigned char)div_fixed(num[0] + half, tot, recip);
-            o[1] = (unsigned char)div_fixed(num[1] + half, tot, recip);
-            o[2] = (unsigned char)div_fixed(num[2] + half, tot, recip);
-            o[3] = opaque ? 255 : (unsigned char)div_fixed(num[3] + half, tot, recip);
+            pixel_bgra* o = out + i;
+            *o = pixel_bgra_of(div_fixed(num[0] + half, tot, recip),
+                   div_fixed(num[1] + half, tot, recip),
+                   div_fixed(num[2] + half, tot, recip),
+                   opaque ? 255 : div_fixed(num[3] + half, tot, recip));
 
             lo += sw;
             hi += sw;
@@ -500,14 +498,14 @@ static void composite_row_average(const Image* src, int dw, ScaleKernel kernel,
 }
 
 void scale_composite_row(const Image* src, int dw, int dh, ScaleKernel kernel,
-                         unsigned char* dst, int dst_w,
+                         pixel_bgra*   dst, int dst_w,
                          int origin_x, int origin_y,
                          int y, int x0, int x1, const MediaBg* bg)
 {
     if (!image_is_valid(src) || !dst || dw <= 0 || dh <= 0) return;
     if (x1 <= x0) return;
 
-    unsigned char* out = dst + ((size_t)y * (size_t)dst_w + (size_t)x0) * 4;
+    pixel_bgra* out = dst + (size_t)y * (size_t)dst_w + (size_t)x0;
     int sw = src->w;
 
     Axis ay;
@@ -519,9 +517,9 @@ void scale_composite_row(const Image* src, int dw, int dh, ScaleKernel kernel,
 
         /* One-to-one: the row is the source row. */
         if (dw == sw) {
-            memcpy(out, srow + (size_t)(x0 - origin_x), (size_t)count * 4);
+            memcpy(out, srow + (size_t)(x0 - origin_x), (size_t)count * sizeof(pixel_bgra));
             if (!image_has_alpha(src)) return;
-            blend_span(out, (const pixel_bgra*)out, count, x0, y, bg);
+            blend_span(out, out, count, x0, y, bg);
             return;
         }
 
@@ -549,7 +547,7 @@ void scale_composite_row(const Image* src, int dw, int dh, ScaleKernel kernel,
                 }
                 if (s == sx + 4) {              /* four different source pixels */
                     __m128i p = _mm_loadu_si128((const __m128i*)(srow + (size_t)sx));
-                    _mm_storeu_si128((__m128i*)(out + (size_t)i * 4), p);
+                    _mm_storeu_si128((__m128i*)(out + i), p);
                     if (!opaque &&
                         (_mm_movemask_epi8(_mm_cmpeq_epi8(p, all_ff)) & 0x8888) != 0x8888)
                         opaque = false;
@@ -570,22 +568,22 @@ void scale_composite_row(const Image* src, int dw, int dh, ScaleKernel kernel,
             } while (sx == cur && i + len < count);
 
             pixel_bgra p = srow[cur];
-            write_pixels_bgra(out + (size_t)i * 4, len, p);
+            write_pixels_bgra(out + i, len, p);
             if (pixel_bgra_geta(p) < 255) opaque = false;
             i += len;
         }
 
-        if (!opaque) blend_span(out, (const pixel_bgra*)out, count, x0, y, bg);
+        if (!opaque) blend_span(out, out, count, x0, y, bg);
         return;
     }
 
     composite_row_average(src, dw, kernel, out, x0, x1, origin_x, &ay);
     if (!image_has_alpha(src)) return;
-    blend_span(out, (const pixel_bgra*)out, x1 - x0, x0, y, bg);
+    blend_span(out, out, x1 - x0, x0, y, bg);
 }
 
 void scale_composite(const Image* src, int dw, int dh, ScaleKernel kernel,
-                     unsigned char* dst, int dst_w,
+                     pixel_bgra*   dst, int dst_w,
                      int origin_x, int origin_y,
                      int x0, int y0, int x1, int y1,
                      const MediaBg* bg)
@@ -678,12 +676,12 @@ int scale_grid_exact(const Image* src, int dw, int dh, CellGrid* g,
 /* Blends a run of cached cells onto the buffer at (screen_x, screen_y), against
    the media background. */
 void scale_blend_cells(const pixel_bgra* cells, int count,
-                       unsigned char* dst, int dst_w,
+                       pixel_bgra*   dst, int dst_w,
                        int screen_x, int screen_y, const MediaBg* bg)
 {
     if (!cells || !dst || count <= 0 || dst_w <= 0) return;
 
-    blend_span(dst + ((size_t)screen_y * (size_t)dst_w + (size_t)screen_x) * 4,
+    blend_span(dst + (size_t)screen_y * (size_t)dst_w + (size_t)screen_x,
                cells, count, screen_x, screen_y, bg);
 }
 
@@ -697,33 +695,33 @@ static pixel_bgra test_sample_px(const pixel_bgra* src, int sw, int sh, int dw, 
 }
 
 static bool test_run_kernel(const pixel_bgra* src, int sw, int sh,
-                            unsigned char* dst, int dw, int dh, ScaleKernel kernel)
+                            pixel_bgra*   dst, int dw, int dh, ScaleKernel kernel)
 {
     if (!src || !dst || sw <= 0 || sh <= 0 || dw <= 0 || dh <= 0) return false;
 
     for (int y = 0; y < dh; ++y) {
         for (int x = 0; x < dw; ++x) {
             pixel_bgra px = test_sample_px(src, sw, sh, dw, dh, x, y, kernel);
-            pixel_bgra_wr(dst + ((size_t)y * (size_t)dw + (size_t)x) * 4, px);
+            dst[(size_t)y * (size_t)dw + (size_t)x] = px;
         }
     }
     return true;
 }
 
 bool test_scale_nearest(const pixel_bgra* src, int sw, int sh,
-                        unsigned char* dst, int dw, int dh)
+                        pixel_bgra*   dst, int dw, int dh)
 {
     return test_run_kernel(src, sw, sh, dst, dw, dh, KERNEL_NEAREST);
 }
 
 bool test_scale_linear(const pixel_bgra* src, int sw, int sh,
-                       unsigned char* dst, int dw, int dh)
+                       pixel_bgra*  dst, int dw, int dh)
 {
     return test_run_kernel(src, sw, sh, dst, dw, dh, KERNEL_LINEAR);
 }
 
 bool test_scale_area(const pixel_bgra* src, int sw, int sh,
-                     unsigned char* dst, int dw, int dh)
+                     pixel_bgra* dst, int dw, int dh)
 {
     return test_run_kernel(src, sw, sh, dst, dw, dh, KERNEL_AREA);
 }

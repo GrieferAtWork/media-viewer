@@ -64,7 +64,7 @@ bool media_refine_range(const MediaRefine* refine, int* x0, int* y0, int* x1, in
 
 /* Draw row `y` of the pass into `bits` (rows `stride` pixels apart, the visible
    row `row_w` pixels wide); returns how many cells it sampled. */
-int media_refine_row(MediaRefine* refine, int y, unsigned char* bits, int stride, int row_w);
+int media_refine_row(MediaRefine* refine, int y, pixel_bgra* bits, int stride, int row_w);
 
 
 #ifndef WITHOUT_TESTS

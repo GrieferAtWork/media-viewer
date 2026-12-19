@@ -144,7 +144,7 @@ void          media_natural_size(Media* media, int* w, int* h);
    strips are painted, otherwise the viewport is centred and the pane composited
    whole. Returns true when the item painted something (pixels or the error view);
    false means the render fallback (status text) applies. */
-bool media_composite(Media* media, HDC dc, unsigned char* dst, int world_w, int world_h,
+bool media_composite(Media* media, HDC dc, pixel_bgra* dst, int world_w, int world_h,
                      int* view_x, int* view_y, int client_w, int client_h,
                      const BarAreas* areas, const PaneRect* pane);
 

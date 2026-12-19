@@ -74,9 +74,9 @@ static void pane_background(const Config* c, Window* window, MediaBg* bg)
 }
 
 /* The top-left pixel of a client-space rect inside the viewport buffer. */
-static unsigned char* rect_bits(unsigned char* vb, int stride, const RECT* r)
+static pixel_bgra* rect_bits(pixel_bgra* vb, int stride, const RECT* r)
 {
-    return vb + (size_t)r->top * (size_t)stride * 4 + (size_t)r->left * 4;
+    return vb + (size_t)r->top * (size_t)stride + (size_t)r->left;
 }
 
 static int rect_w(const RECT* r) { return r->right - r->left; }
@@ -118,7 +118,7 @@ static bool media_background_matches(const Media* m, int vx, int vy, const BarAr
 /* The band every composite, the display background only when the rect, the area, the
    viewport or the display colour changed since this item last painted it: a new frame
    of a playing item writes inside the media rect and nothing else. */
-static void paint_media_backdrop(Media* m, unsigned char* vb, int stride,
+static void paint_media_backdrop(Media* m, pixel_bgra* vb, int stride,
                                  int vx, int vy, const BarAreas* areas,
                                  int rect_x0, int rect_y0, int rect_x1, int rect_y1,
                                  const Config* c)
@@ -140,7 +140,7 @@ static void paint_media_backdrop(Media* m, unsigned char* vb, int stride,
 /* A vector paints from a raster of the whole media area: the buffer is
    window-sized and allocated once, the zoom decides only what the rasterizer
    puts into it. Pixels outside the media rect stay the display background. */
-static bool composite_vector(Media* m, HDC dc, unsigned char* dst, int world_w, int world_h,
+static bool composite_vector(Media* m, HDC dc, pixel_bgra* dst, int world_w, int world_h,
                              int* view_x, int* view_y, int client_w, int client_h,
                              const BarAreas* areas, const Config* c, bool loading,
                              const PaneRect* pane)
@@ -154,7 +154,7 @@ static bool composite_vector(Media* m, HDC dc, unsigned char* dst, int world_w, 
     int vx = (world_w - client_w) / 2;
     int vy = (world_h - client_h) / 2;
     *view_x = vx; *view_y = vy;
-    unsigned char* vb = dst + (size_t)vy * (size_t)world_w * 4 + (size_t)vx * 4;
+    pixel_bgra* vb = dst + (size_t)vy * (size_t)world_w + (size_t)vx;
 
     /* view is pane-local; the composite works in client coordinates. */
     int ox = view.x0 + pane->x;
@@ -269,7 +269,7 @@ static void frame_planes(const LibFFmpeg* ff, const AVFrame* fr, int x0, int y0,
 
 /* A video frame straight into the scene buffer: the part of the frame behind the
    clipped media rect is scaled to that rect in one pass and written as BGRA. */
-static void composite_ffmpeg_frame(Media* m, const AVFrame* fr, unsigned char* vb, int world_w,
+static void composite_ffmpeg_frame(Media* m, const AVFrame* fr, pixel_bgra* vb, int world_w,
                                    const MediaRect* view, int x0, int y0, int x1, int y1,
                                    ScaleKernel kernel)
 {
@@ -307,13 +307,13 @@ static void composite_ffmpeg_frame(Media* m, const AVFrame* fr, unsigned char* v
     uint8_t* src[4]; int src_stride[4];
     frame_planes(ff, fr, sx0, sy0, src, src_stride);
 
-    uint8_t* out[1] = { vb + (size_t)y0 * (size_t)world_w * 4 + (size_t)x0 * 4 };
+    uint8_t* out[1] = { (uint8_t*)(vb + (size_t)y0 * (size_t)world_w + (size_t)x0) };
     int out_stride[1] = { world_w * 4 };
 
     ff->sws_scale(m->_sws, src, src_stride, 0, ch, out, out_stride);
 }
 
-bool media_composite(Media* m, HDC dc, unsigned char* dst, int world_w, int world_h,
+bool media_composite(Media* m, HDC dc, pixel_bgra* dst, int world_w, int world_h,
                      int* view_x, int* view_y, int client_w, int client_h,
                      const BarAreas* areas, const PaneRect* pane)
 {
@@ -347,7 +347,7 @@ bool media_composite(Media* m, HDC dc, unsigned char* dst, int world_w, int worl
         int vx = (world_w - client_w) / 2;
         int vy = (world_h - client_h) / 2;
         *view_x = vx; *view_y = vy;
-        unsigned char* vb = dst + (size_t)vy * (size_t)world_w * 4 + (size_t)vx * 4;
+        pixel_bgra* vb = dst + (size_t)vy * (size_t)world_w + (size_t)vx;
 
         paint_media_backdrop(m, vb, world_w, vx, vy, areas, 0, 0, 0, 0, c);
         media_place_pane(m, pane);
@@ -363,7 +363,7 @@ bool media_composite(Media* m, HDC dc, unsigned char* dst, int world_w, int worl
         int vx = (world_w - client_w) / 2;
         int vy = (world_h - client_h) / 2;
         *view_x = vx; *view_y = vy;
-        unsigned char* vb = dst + (size_t)vy * (size_t)world_w * 4 + (size_t)vx * 4;
+        pixel_bgra* vb = dst + (size_t)vy * (size_t)world_w + (size_t)vx;
 
         paint_media_backdrop(m, vb, world_w, vx, vy, areas, 0, 0, 0, 0, c);
 
@@ -436,7 +436,7 @@ bool media_composite(Media* m, HDC dc, unsigned char* dst, int world_w, int worl
         *view_x = vx; *view_y = vy;
         media_scene_reset(m);
 
-        unsigned char* vb = dst + (size_t)vy * (size_t)world_w * 4 + (size_t)vx * 4;
+        pixel_bgra* vb = dst + (size_t)vy * (size_t)world_w + (size_t)vx;
         /* The frame writes inside the media rect and nowhere else: the band and the
            display background around it keep what this view last painted. */
         paint_media_backdrop(m, vb, world_w, vx, vy, areas, x0, y0, x1, y1, c);
@@ -494,7 +494,7 @@ bool media_composite(Media* m, HDC dc, unsigned char* dst, int world_w, int worl
         m->_scene_anchor_x = (long long)view.x0 + vx;
         m->_scene_anchor_y = (long long)view.y0 + vy;
 
-        unsigned char* vb = dst + (size_t)vy * (size_t)world_w * 4 + (size_t)vx * 4;
+        pixel_bgra* vb = dst + (size_t)vy * (size_t)world_w + (size_t)vx;
 
         if (slid) {
             /* paint_exposed walks the media area, in area-local coordinates: the

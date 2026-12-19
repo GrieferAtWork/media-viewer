@@ -31,17 +31,19 @@ static void t6_8_upscale_nearest(void)
 {
     const pixel_bgra src[2] = { pixel_bgra_of(30, 20, 10, 255),
                                 pixel_bgra_of(60, 40, 20, 128) };   /* 2x1 */
-    unsigned char dst[16];
+    pixel_bgra dst[4];
 
     expect(test_scale_nearest(src, 2, 1, dst, 4, 1), "test_scale_nearest could not run");
 
     const int want[4] = { 10, 10, 20, 20 };
     for (int x = 0; x < 4; ++x)
-        expect(dst[x * 4 + 2] == want[x],
+        expect(pixel_bgra_getr(dst[x]) == want[x],
                "nearest upscale of [10,20] gives %d at x=%d, expected %d",
-               dst[x * 4 + 2], x, want[x]);
-    expect(dst[3] == 255 && dst[11] == 128, "nearest carries the alpha of the source pixel");
-    expect(dst[10] == 20 && dst[9] == 40 && dst[8] == 60, "nearest copies all three channels");
+               pixel_bgra_getr(dst[x]), x, want[x]);
+    expect(pixel_bgra_geta(dst[0]) == 255 && pixel_bgra_geta(dst[2]) == 128,
+           "nearest carries the alpha of the source pixel");
+    expect(pixel_bgra_getr(dst[2]) == 20 && pixel_bgra_getg(dst[2]) == 40 &&
+           pixel_bgra_getb(dst[2]) == 60, "nearest copies all three channels");
 }
 
 /* --------------------------------------------------------- T6.9 linear upscale */
@@ -50,26 +52,26 @@ static void t6_9_upscale_linear(void)
 {
     const pixel_bgra src[2] = { pixel_bgra_of(30, 20, 10, 255),
                                 pixel_bgra_of(60, 40, 20, 255) };   /* 2x1 */
-    unsigned char dst[16];
+    pixel_bgra dst[4];
 
     expect(test_scale_linear(src, 2, 1, dst, 4, 1), "test_scale_linear could not run");
 
     const int want[4] = { 10, 15, 20, 20 };
     for (int x = 0; x < 4; ++x)
-        expect(dst[x * 4 + 2] == want[x],
+        expect(pixel_bgra_getr(dst[x]) == want[x],
                "linear upscale of [10,20] gives %d at x=%d, expected %d",
-               dst[x * 4 + 2], x, want[x]);
+               pixel_bgra_getr(dst[x]), x, want[x]);
 
     /* A 2x2 to 4x4 upsample is the same rule on both axes. */
     const pixel_bgra sq[4] = { pixel_bgra_of(0, 0, 0, 255),   pixel_bgra_of(0, 0, 100, 255),
                                pixel_bgra_of(0, 100, 0, 255), pixel_bgra_of(0, 100, 100, 255) };
-    unsigned char out[64];
+    pixel_bgra out[16];
     expect(test_scale_linear(sq, 2, 2, out, 4, 4), "test_scale_linear could not run on a 2x2");
 
     /* Dest (1,1) overlaps the source span [0.5,1) on both axes, so it is the
        average of the four corners with equal weight. */
-    int r = out[((size_t)1 * 4 + 1) * 4 + 2];
-    int g = out[((size_t)1 * 4 + 1) * 4 + 1];
+    int r = pixel_bgra_getr(out[(size_t)1 * 4 + 1]);
+    int g = pixel_bgra_getg(out[(size_t)1 * 4 + 1]);
     expect(r == 50 && g == 50, "linear (1,1) is %d,%d; the weighted corners give 50,50", r, g);
 }
 
@@ -79,28 +81,29 @@ static void t6_10_downsample_area(void)
 {
     const pixel_bgra src[4] = { pixel_bgra_of(0, 0, 10, 255), pixel_bgra_of(0, 0, 20, 255),
                                 pixel_bgra_of(0, 0, 30, 255), pixel_bgra_of(0, 0, 40, 255) };  /* 4x1 */
-    unsigned char dst[8];
+    pixel_bgra dst[2];
 
     /* "linear" is the config's name for the area kernel on a shrinking axis. */
     expect(test_scale_linear(src, 4, 1, dst, 2, 1), "area downsample could not run");
-    expect(dst[2] == 15 && dst[6] == 35,
+    expect(pixel_bgra_getr(dst[0]) == 15 && pixel_bgra_getr(dst[1]) == 35,
            "area average of [10,20,30,40] to 2 pixels is %d,%d, expected 15,35",
-           dst[2], dst[6]);
+           pixel_bgra_getr(dst[0]), pixel_bgra_getr(dst[1]));
 
     const pixel_bgra sq[4] = { pixel_bgra_of(0, 0, 1, 255), pixel_bgra_of(0, 0, 2, 255),
                                pixel_bgra_of(0, 0, 3, 255), pixel_bgra_of(0, 0, 4, 255) };
-    unsigned char one[4];
+    pixel_bgra one[1];
     expect(test_scale_area(sq, 2, 2, one, 1, 1), "test_scale_area could not run");
-    expect(one[2] == 3, "the area average of 1,2,3,4 is %d, expected 3 (2.5 rounded)", one[2]);
-    expect(one[3] == 255, "the alpha is averaged too, not dropped");
+    expect(pixel_bgra_getr(one[0]) == 3, "the area average of 1,2,3,4 is %d, expected 3 (2.5 rounded)",
+           pixel_bgra_getr(one[0]));
+    expect(pixel_bgra_geta(one[0]) == 255, "the alpha is averaged too, not dropped");
 
     /* Nearest on a shrinking axis reads the source pixel at the centre of the
        cell: [10,20] and [30,40] for the two destination pixels. */
-    unsigned char nearest_dst[8];
+    pixel_bgra nearest_dst[2];
     expect(test_scale_nearest(src, 4, 1, nearest_dst, 2, 1), "nearest downsample could not run");
-    expect(nearest_dst[2] == 20 && nearest_dst[6] == 40,
+    expect(pixel_bgra_getr(nearest_dst[0]) == 20 && pixel_bgra_getr(nearest_dst[1]) == 40,
            "nearest downsample of [10,20,30,40] is %d,%d, expected 20,40",
-           nearest_dst[2], nearest_dst[6]);
+           pixel_bgra_getr(nearest_dst[0]), pixel_bgra_getr(nearest_dst[1]));
 }
 
 /* ------------------------------------------------ T6.11 the scale mode configs */
@@ -272,7 +275,7 @@ static void t6_35_composite_blend_matches_the_formula(void)
     bg.rgb = color_bgr_of(140, 90, 40);
     bg.tile = 3;
 
-    unsigned char* dst = heap_alloc_zero((size_t)w * 4);
+    pixel_bgra* dst = (pixel_bgra*)heap_alloc_zero((size_t)w * sizeof(pixel_bgra));
     expect(dst != NULL, "could not allocate the composite row");
 
     /* Nearest at 1:1, starting mid-tile: every column is the source pixel over
@@ -286,10 +289,13 @@ static void t6_35_composite_blend_matches_the_formula(void)
         int g = blend_ref(pixel_bgra_getg(src[x]), pixel_bgra_geta(src[x]), color_bgr_getg(back));
         int b = blend_ref(pixel_bgra_getb(src[x]), pixel_bgra_geta(src[x]), color_bgr_getb(back));
 
-        expect(dst[x * 4 + 2] == r && dst[x * 4 + 1] == g && dst[x * 4 + 0] == b,
+        expect(pixel_bgra_getr(dst[x]) == r && pixel_bgra_getg(dst[x]) == g &&
+               pixel_bgra_getb(dst[x]) == b,
                "column %d blends to (%d,%d,%d), the composite gives (%d,%d,%d)",
-               x, r, g, b, dst[x * 4 + 2], dst[x * 4 + 1], dst[x * 4 + 0]);
-        expect(dst[x * 4 + 3] == 255, "column %d keeps an alpha of %d", x, dst[x * 4 + 3]);
+               x, r, g, b, pixel_bgra_getr(dst[x]), pixel_bgra_getg(dst[x]),
+               pixel_bgra_getb(dst[x]));
+        expect(pixel_bgra_geta(dst[x]) == 255, "column %d keeps an alpha of %d",
+               x, pixel_bgra_geta(dst[x]));
     }
 
     /* An opaque run ignores the background entirely. */
@@ -303,21 +309,21 @@ static void t6_35_composite_blend_matches_the_formula(void)
         expect(image_set(&solid, w, 1, opaque, ALPHA_NO), "the opaque row could not become an image");
     }
 
-    memset(dst, 0, (size_t)w * 4);
+    memset(dst, 0, (size_t)w * sizeof(pixel_bgra));
     scale_composite_row(&solid, w, 1, KERNEL_NEAREST, dst, w, 0, 0, 0, 0, w, &bg);
     for (int x = 0; x < w; ++x)
-        expect(dst[x * 4 + 2] == pixel_bgra_getr(src[x]) &&
-               dst[x * 4 + 1] == pixel_bgra_getg(src[x]) &&
-               dst[x * 4 + 0] == pixel_bgra_getb(src[x]) &&
-               dst[x * 4 + 3] == 255,
+        expect(pixel_bgra_getr(dst[x]) == pixel_bgra_getr(src[x]) &&
+               pixel_bgra_getg(dst[x]) == pixel_bgra_getg(src[x]) &&
+               pixel_bgra_getb(dst[x]) == pixel_bgra_getb(src[x]) &&
+               pixel_bgra_geta(dst[x]) == 255,
                "opaque column %d shows (%d,%d,%d), expected (%d,%d,%d)",
-               x, dst[x * 4 + 2], dst[x * 4 + 1], dst[x * 4 + 0],
+               x, pixel_bgra_getr(dst[x]), pixel_bgra_getg(dst[x]), pixel_bgra_getb(dst[x]),
                pixel_bgra_getr(src[x]), pixel_bgra_getg(src[x]), pixel_bgra_getb(src[x]));
 
     /* Nearest 2x upscale: two screen columns share one source pixel, so runs of
        two are written before the checkerboard blend runs over the whole row. */
     int doubled = 2 * w;
-    unsigned char* twice = heap_alloc_zero((size_t)doubled * 4);
+    pixel_bgra* twice = (pixel_bgra*)heap_alloc_zero((size_t)doubled * sizeof(pixel_bgra));
     expect(twice != NULL, "could not allocate the doubled composite row");
 
     scale_composite_row(&im, doubled, 1, KERNEL_NEAREST, twice, doubled,
@@ -331,16 +337,18 @@ static void t6_35_composite_blend_matches_the_formula(void)
         int g = blend_ref(pixel_bgra_getg(p), pixel_bgra_geta(p), color_bgr_getg(back));
         int b = blend_ref(pixel_bgra_getb(p), pixel_bgra_geta(p), color_bgr_getb(back));
 
-        expect(twice[x * 4 + 2] == r && twice[x * 4 + 1] == g && twice[x * 4 + 0] == b,
+        expect(pixel_bgra_getr(twice[x]) == r && pixel_bgra_getg(twice[x]) == g &&
+               pixel_bgra_getb(twice[x]) == b,
                "doubled column %d blends to (%d,%d,%d), the composite gives (%d,%d,%d)",
-               x, r, g, b, twice[x * 4 + 2], twice[x * 4 + 1], twice[x * 4 + 0]);
+               x, r, g, b, pixel_bgra_getr(twice[x]), pixel_bgra_getg(twice[x]),
+               pixel_bgra_getb(twice[x]));
     }
     free(twice);
 
     /* Just above one-to-one: some columns get their own source pixel, some
        share one, and four consecutive columns can be copied as a vector. */
     int over = w + 3;
-    unsigned char* near_dst = heap_alloc_zero((size_t)over * 4);
+    pixel_bgra* near_dst = (pixel_bgra*)heap_alloc_zero((size_t)over * sizeof(pixel_bgra));
     expect(near_dst != NULL, "could not allocate the near-one-to-one row");
 
     scale_composite_row(&im, over, 1, KERNEL_NEAREST, near_dst, over, 0, 0, 0, 0, over, &bg);
@@ -353,14 +361,16 @@ static void t6_35_composite_blend_matches_the_formula(void)
         int g = blend_ref(pixel_bgra_getg(p), pixel_bgra_geta(p), color_bgr_getg(back));
         int b = blend_ref(pixel_bgra_getb(p), pixel_bgra_geta(p), color_bgr_getb(back));
 
-        expect(near_dst[x * 4 + 2] == r && near_dst[x * 4 + 1] == g && near_dst[x * 4 + 0] == b,
+        expect(pixel_bgra_getr(near_dst[x]) == r && pixel_bgra_getg(near_dst[x]) == g &&
+               pixel_bgra_getb(near_dst[x]) == b,
                "near-one-to-one column %d blends to (%d,%d,%d), the composite gives "
-               "(%d,%d,%d)", x, r, g, b, near_dst[x * 4 + 2], near_dst[x * 4 + 1], near_dst[x * 4 + 0]);
+               "(%d,%d,%d)", x, r, g, b, pixel_bgra_getr(near_dst[x]),
+               pixel_bgra_getg(near_dst[x]), pixel_bgra_getb(near_dst[x]));
     }
 
     /* Just below one-to-one: source pixels are dropped, never duplicated. */
     int less = w - 3;
-    memset(near_dst, 0, (size_t)less * 4);
+    memset(near_dst, 0, (size_t)less * sizeof(pixel_bgra));
     scale_composite_row(&im, less, 1, KERNEL_NEAREST, near_dst, less, 0, 0, 0, 0, less, &bg);
 
     for (int x = 0; x < less; ++x) {
@@ -371,10 +381,12 @@ static void t6_35_composite_blend_matches_the_formula(void)
         int g = blend_ref(pixel_bgra_getg(p), pixel_bgra_geta(p), color_bgr_getg(back));
         int b = blend_ref(pixel_bgra_getb(p), pixel_bgra_geta(p), color_bgr_getb(back));
 
-        expect(near_dst[x * 4 + 2] == r && near_dst[x * 4 + 1] == g && near_dst[x * 4 + 0] == b,
+        expect(pixel_bgra_getr(near_dst[x]) == r && pixel_bgra_getg(near_dst[x]) == g &&
+               pixel_bgra_getb(near_dst[x]) == b,
                "near-one-to-one column %d of the reduced row blends to (%d,%d,%d), "
                "the composite gives (%d,%d,%d)",
-               x, r, g, b, near_dst[x * 4 + 2], near_dst[x * 4 + 1], near_dst[x * 4 + 0]);
+               x, r, g, b, pixel_bgra_getr(near_dst[x]), pixel_bgra_getg(near_dst[x]),
+               pixel_bgra_getb(near_dst[x]));
     }
     free(near_dst);
 
@@ -383,13 +395,13 @@ static void t6_35_composite_blend_matches_the_formula(void)
     int up = 3 * w;
     pixel_bgra* upsrc = (pixel_bgra*)heap_alloc((size_t)up * sizeof(pixel_bgra));
     expect(upsrc != NULL, "could not allocate the upscaled row");
-    expect(test_scale_linear(src, w, 1, (unsigned char*)upsrc, up, 1), "the linear upscale could not run");
+    expect(test_scale_linear(src, w, 1, upsrc, up, 1), "the linear upscale could not run");
 
     Image up_im;
     image_init(&up_im, test_app());
     expect(image_set(&up_im, up, 1, upsrc, ALPHA_UNKNOWN), "the upscaled row could not become an image");
 
-    unsigned char* wide = heap_alloc_zero((size_t)up * 4);
+    pixel_bgra* wide = (pixel_bgra*)heap_alloc_zero((size_t)up * sizeof(pixel_bgra));
     expect(wide != NULL, "could not allocate the wide composite row");
 
     scale_composite_row(&up_im, up, 1, KERNEL_LINEAR, wide, up, 0, 0, 0, 0, up, &bg);
@@ -401,9 +413,11 @@ static void t6_35_composite_blend_matches_the_formula(void)
         int g = blend_ref(pixel_bgra_getg(upsrc[x]), pixel_bgra_geta(upsrc[x]), color_bgr_getg(back));
         int b = blend_ref(pixel_bgra_getb(upsrc[x]), pixel_bgra_geta(upsrc[x]), color_bgr_getb(back));
 
-        expect(wide[x * 4 + 2] == r && wide[x * 4 + 1] == g && wide[x * 4 + 0] == b,
+        expect(pixel_bgra_getr(wide[x]) == r && pixel_bgra_getg(wide[x]) == g &&
+               pixel_bgra_getb(wide[x]) == b,
                "upscaled column %d blends to (%d,%d,%d), the composite gives (%d,%d,%d)",
-               x, r, g, b, wide[x * 4 + 2], wide[x * 4 + 1], wide[x * 4 + 0]);
+               x, r, g, b, pixel_bgra_getr(wide[x]), pixel_bgra_getg(wide[x]),
+               pixel_bgra_getb(wide[x]));
     }
 
     image_fini(&im);
@@ -666,8 +680,9 @@ static void t6_39_row_composite_matches_the_kernel(void)
 
     for (int k = 0; k < 4; ++k) {
         int dw = sizes[k][0], dh = sizes[k][1];
-        size_t n = (size_t)dw * (size_t)dh * 4;
-        unsigned char* a = heap_alloc_zero(n), *b = heap_alloc_zero(n);
+        size_t n = (size_t)dw * (size_t)dh;
+        pixel_bgra* a = (pixel_bgra*)heap_alloc_zero(n * sizeof(pixel_bgra));
+        pixel_bgra* b = (pixel_bgra*)heap_alloc_zero(n * sizeof(pixel_bgra));
         expect(a && b, "the comparison buffers could not be allocated");
 
         for (int j = 0; j < 2; ++j) {
@@ -679,7 +694,7 @@ static void t6_39_row_composite_matches_the_kernel(void)
             int bad = 0;
             for (size_t i = 0; i < n; ++i) if (a[i] != b[i]) ++bad;
             expect(bad == 0, "the composite of %dx%d over the %s kernel differs "
-                             "in %d bytes", dw, dh,
+                             "in %d pixels", dw, dh,
                    kernel == KERNEL_LINEAR ? "linear" : "area", bad);
         }
 
@@ -700,8 +715,8 @@ static void t6_43_nearest_samples_the_cell_centre(void)
     const int edge = 49;                          /* columns/rows 49 and up are dark */
 
     pixel_bgra* src  = (pixel_bgra*)heap_alloc((size_t)S * S * sizeof(pixel_bgra));
-    unsigned char* fast = heap_alloc((size_t)D * D * 4);
-    unsigned char* avg  = heap_alloc((size_t)D * D * 4);
+    pixel_bgra* fast = (pixel_bgra*)heap_alloc((size_t)D * D * sizeof(pixel_bgra));
+    pixel_bgra* avg  = (pixel_bgra*)heap_alloc((size_t)D * D * sizeof(pixel_bgra));
     expect(src && fast && avg, "the sampling buffers could not be allocated");
 
     for (int y = 0; y < S; ++y)
@@ -720,7 +735,7 @@ static void t6_43_nearest_samples_the_cell_centre(void)
             int sx = (2 * x + 1) * S / (2 * D);
             int sy = (2 * y + 1) * S / (2 * D);
             pixel_bgra want = src[(size_t)sy * S + sx];
-            pixel_bgra got  = pixel_bgra_rd(fast + ((size_t)y * D + x) * 4);
+            pixel_bgra got  = fast[(size_t)y * D + x];
             expect(pixel_bgra_getr(got) == pixel_bgra_getr(want) &&
                    pixel_bgra_getg(got) == pixel_bgra_getg(want),
                    "cell (%d,%d) shows (%d,%d); the pixel at its centre is (%d,%d) "
@@ -733,13 +748,13 @@ static void t6_43_nearest_samples_the_cell_centre(void)
     /* The step crosses from bright to dark in the same column and the same row. */
     int fast_col = -1, avg_col = -1, fast_row = -1, avg_row = -1;
     for (int x = 0; x < D; ++x)
-        if (fast[(size_t)0 * D * 4 + (size_t)x * 4 + 1] < 128) { fast_col = x; break; }
+        if (pixel_bgra_getg(fast[(size_t)x]) < 128) { fast_col = x; break; }
     for (int x = 0; x < D; ++x)
-        if (avg[(size_t)0 * D * 4 + (size_t)x * 4 + 1] < 128) { avg_col = x; break; }
+        if (pixel_bgra_getg(avg[(size_t)x]) < 128) { avg_col = x; break; }
     for (int y = 0; y < D; ++y)
-        if (fast[(size_t)y * D * 4 + 0 * 4 + 2] < 128) { fast_row = y; break; }
+        if (pixel_bgra_getr(fast[(size_t)y * D]) < 128) { fast_row = y; break; }
     for (int y = 0; y < D; ++y)
-        if (avg[(size_t)y * D * 4 + 0 * 4 + 2] < 128) { avg_row = y; break; }
+        if (pixel_bgra_getr(avg[(size_t)y * D]) < 128) { avg_row = y; break; }
 
     expect(fast_col == avg_col, "the nearest paint crosses the step in column %d, "
                                 "the average in column %d", fast_col, avg_col);

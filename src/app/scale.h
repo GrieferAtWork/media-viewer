@@ -25,7 +25,7 @@ color_bgr media_bg_colour(const MediaBg* bg, int screen_x, int screen_y);
 
 /* Write `count` BGRA pixels with one pixel, using SSE2. Used by the stage fills
    and by runs of media that need no blending. */
-void fill_bgra(unsigned char* dst, int count, pixel_bgra px);
+void fill_bgra(pixel_bgra* dst, int count, pixel_bgra px);
 
 /* The kernel the sampler runs. The config offers "nearest" and "linear";
    "linear" interpolates on a growing axis and area-averages on a shrinking one,
@@ -51,7 +51,7 @@ ScaleKernel scale_method_for(const Config* c, ScaleSource source, int sw, int sh
    top-left corner at (origin_x, origin_y); transparent pixels are composited
    over the media background. */
 void scale_composite(const Image* src, int dw, int dh, ScaleKernel kernel,
-                     unsigned char* dst, int dst_w,
+                     pixel_bgra* dst, int dst_w,
                      int origin_x, int origin_y,
                      int x0, int y0, int x1, int y1,
                      const MediaBg* bg);
@@ -60,7 +60,7 @@ void scale_composite(const Image* src, int dw, int dh, ScaleKernel kernel,
    caller walk the media one row at a time is what makes a slow downsample
    interruptible. */
 void scale_composite_row(const Image* src, int dw, int dh, ScaleKernel kernel,
-                         unsigned char* dst, int dst_w,
+                         pixel_bgra* dst, int dst_w,
                          int origin_x, int origin_y,
                          int y, int x0, int x1, const MediaBg* bg);
 
@@ -94,17 +94,17 @@ int  scale_grid_exact(const Image* src, int dw, int dh, CellGrid* g,
 /* Blend `count` cells of the grid onto dst at screen position (screen_x,
    screen_y), against the media background. */
 void scale_blend_cells(const pixel_bgra* cells, int count,
-                       unsigned char* dst, int dst_w,
+                       pixel_bgra* dst, int dst_w,
                        int screen_x, int screen_y, const MediaBg* bg);
 
 
 #ifndef WITHOUT_TESTS
-/* Pure whole-image resampling of a pixel array; dst is dw*dh*4 bytes. */
+/* Pure whole-image resampling of a pixel array; dst holds dw*dh pixels. */
 bool test_scale_nearest(const pixel_bgra* src, int sw, int sh,
-                        unsigned char* dst, int dw, int dh);
+                        pixel_bgra* dst, int dw, int dh);
 bool test_scale_linear (const pixel_bgra* src, int sw, int sh,
-                        unsigned char* dst, int dw, int dh);
+                        pixel_bgra* dst, int dw, int dh);
 bool test_scale_area   (const pixel_bgra* src, int sw, int sh,
-                        unsigned char* dst, int dw, int dh);
+                        pixel_bgra* dst, int dw, int dh);
 #endif // !WITHOUT_TESTS
 #endif
