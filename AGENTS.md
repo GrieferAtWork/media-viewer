@@ -132,7 +132,7 @@ All files are formatted UTF-8/no-BOM/LF (auto-fixed by a pre-commit hook).
 - Keep source files below ~1000 lines each. If a source file grows larger than this, split it.
 - Once a task has been implemented and the self-test suite passes, commit changes to git.
 - Always generate `.pdb` files.
-- Files in `/doc` mirror what code is doing and are there as a reference. If the code behaves differently, docs must be adjusted.
+- Files in `/doc` mirror what code is doing and are there as a reference. If the code behaves differently, docs must be adjusted. Before working on a system, read its docs.
 - Don't use memories for project-specific knowledge; instead: document. Don't use them as a log of things you did either; that's already done by git.
 - Rules that apply to documentation and comments alike:
 	- Must reflect the **is**-state.
