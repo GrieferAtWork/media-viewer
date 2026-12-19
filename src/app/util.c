@@ -267,6 +267,22 @@ static bool wildcard_match(const char* pat, const char* pat_end, const char* tex
     return *text == '\0';
 }
 
+/* Trim leading and trailing spaces, tabs and carriage returns in place. */
+void str_trim(char* s)
+{
+    if (!s) return;
+    size_t n = strlen(s);
+    size_t i = 0;
+    while (i < n && (s[i] == ' ' || s[i] == '\t' || s[i] == '\r')) ++i;
+
+    size_t j = n;
+    while (j > i && (s[j - 1] == ' ' || s[j - 1] == '\t' || s[j - 1] == '\r')) --j;
+
+    size_t len = j - i;
+    memmove(s, s + i, len);
+    s[len] = '\0';
+}
+
 bool name_matches_patterns(const char* patterns, const char* name)
 {
     if (!name) return false;

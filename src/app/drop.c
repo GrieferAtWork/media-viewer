@@ -53,7 +53,7 @@ typedef struct DropItem {
 } DropItem;
 
 /* Read the descriptor into heap items. `count` receives how many there are;
-    NULL when the data object carries no file list. */
+   NULL when the data object carries no file list. */
 static DropItem* data_object_items(IDataObject* data, int* out_count)
 {
     app_assert(out_count != NULL);
@@ -71,44 +71,30 @@ static DropItem* data_object_items(IDataObject* data, int* out_count)
     void*  bits  = GlobalLock(medium.hGlobal);
     if (!bits) { GlobalUnlock(medium.hGlobal); ReleaseStgMedium(&medium); return NULL; }
 
-    DropItem* items = NULL;
-    int       count = 0;
+    /* cItems is the header's only field before the entries, so both descriptor
+       shapes put the count at the same offset. */
+    size_t item  = wide ? sizeof(FILEDESCRIPTORW) : sizeof(FILEDESCRIPTORA);
+    int    count = (int)((const FILEGROUPDESCRIPTORA*)bits)->cItems;
+    if (count <= 0 || size < sizeof(DWORD) + (size_t)count * item) count = 0;
 
-    if (wide) {
-        const FILEGROUPDESCRIPTORW* g = (const FILEGROUPDESCRIPTORW*)bits;
-        if (size >= sizeof(FILEGROUPDESCRIPTORW)) {
-            count = (int)g->cItems;
-            if (sizeof(FILEGROUPDESCRIPTORW) + (size_t)(count - 1) * sizeof(FILEDESCRIPTORW) > size)
-                count = 0;
-        }
-        if (count > 0) {
-            items = (DropItem*)heap_alloc_zero((size_t)count * sizeof(DropItem));
-            if (items)
-                for (int i = 0; i < count; ++i) {
-                    items[i].name       = heap_dup_w(g->fgd[i].cFileName);
-                    items[i].attributes = g->fgd[i].dwFileAttributes;
-                }
-        }
-    } else {
-        const FILEGROUPDESCRIPTORA* g = (const FILEGROUPDESCRIPTORA*)bits;
-        if (size >= sizeof(FILEGROUPDESCRIPTORA)) {
-            count = (int)g->cItems;
-            if (sizeof(FILEGROUPDESCRIPTORA) + (size_t)(count - 1) * sizeof(FILEDESCRIPTORA) > size)
-                count = 0;
-        }
-        if (count > 0) {
-            items = (DropItem*)heap_alloc_zero((size_t)count * sizeof(DropItem));
-            if (items)
-                for (int i = 0; i < count; ++i) {
-                    wchar_t* name = (wchar_t*)heap_alloc_zero(sizeof(wchar_t) * MAX_PATH);
-                    if (name) {
-                        int chars = MultiByteToWideChar(CP_ACP, 0, g->fgd[i].cFileName,
-                                                       MAX_PATH, name, MAX_PATH);
-                        items[i].name = chars > 0 ? heap_dup_w(name) : NULL;
-                    }
-                    items[i].attributes = g->fgd[i].dwFileAttributes;
-                    free(name);
-                }
+    DropItem* items = count > 0 ? (DropItem*)heap_alloc_zero((size_t)count * sizeof(DropItem))
+                                : NULL;
+    if (items) {
+        for (int i = 0; i < count; ++i) {
+            const char* entry = (const char*)bits + sizeof(DWORD) + (size_t)i * item;
+            if (wide) {
+                const FILEDESCRIPTORW* f = (const FILEDESCRIPTORW*)entry;
+                items[i].name       = heap_dup_w(f->cFileName);
+                items[i].attributes = f->dwFileAttributes;
+            } else {
+                const FILEDESCRIPTORA* f = (const FILEDESCRIPTORA*)entry;
+                wchar_t* name = (wchar_t*)heap_alloc_zero(sizeof(wchar_t) * MAX_PATH);
+                int chars = name ? MultiByteToWideChar(CP_ACP, 0, f->cFileName,
+                                                      MAX_PATH, name, MAX_PATH) : 0;
+                items[i].name       = chars > 0 ? heap_dup_w(name) : NULL;
+                if (name) free(name);
+                items[i].attributes = f->dwFileAttributes;
+            }
         }
     }
 

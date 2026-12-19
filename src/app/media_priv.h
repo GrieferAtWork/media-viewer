@@ -1,0 +1,126 @@
+#ifndef APP_MEDIA_PRIV_H
+#define APP_MEDIA_PRIV_H
+
+#include "media.h"
+
+#include <windows.h>
+
+#include "dynlib/ffmpeg.h"
+#include "image.h"
+#include "loaderthread.h"
+#include "media_overlay.h"
+#include "media_refine.h"
+#include "anim.h"
+#include "textview.h"
+#include "transform.h"
+#include "watch.h"
+
+/* --------------------------------------------------------------------------
+   Shared internals of the media module.
+
+   media.c            - the object: creation, stage harvest, observables, playback.
+   media_composite.c  - painting the item into the world buffer: the backdrop, the
+                        vector raster, the video frame, the composite pass.
+   -------------------------------------------------------------------------- */
+
+struct Media {
+    Window*             _owner_window;    /* [1..1] [const] the window the item is shown in */
+    LoaderThread        _loader;          /* [owned] the thread that decodes and plays this item */
+
+    Image               _pixels;          /* the pixels currently displayed: this item's own
+                                           buffer, empty while a video shows a frame */
+    const AVFrame*      _video_frame;     /* [0..1] the frame a video item displays: a view of
+                                           the picture its playback object last queued. It
+                                           replaces _pixels for such an item */
+    SwsContext*         _sws;            /* [0..1] [owned] the scale that turned the last video
+                                           frame into the scene buffer */
+    int                 _sws_src_w, _sws_src_h;  /* [valid_if(_sws)] the source crop it reads */
+    int                 _sws_dst_w, _sws_dst_h;  /* [valid_if(_sws)] the rect it writes */
+    enum AVPixelFormat  _sws_fmt;        /* [valid_if(_sws)] the frame's pixel format */
+    int                 _sws_flags;      /* [valid_if(_sws)] the kernel the context uses */
+    char*               _error;           /* [0..1] [owned] why the item has no pixels */
+    char*               _path;            /* [0..1] [owned] the file the pixels came from */
+    WatchHandle*        _watch;           /* [0..1] [owned] this item's file registered in the window's
+                                           change-watch manager; NULL when monitoring is off */
+    MediaFormat         _format;          /* FMT_UNKNOWN while nothing is decoded */
+    MediaKind           _kind;            /* KIND_UNKNOWN likewise */
+
+    const Loader*       _handler;         /* [0..1] the handler that served the item: a
+                                           static table entry, not owned here */
+    int                 _frames;          /* frames the file has: 1 for a still,
+                                           0 while the count is unknown */
+    int                 _loops;           /* 0 = forever, 1 = once, N = N passes */
+    bool                _preview;         /* on-screen pixels came from a preview */
+    int                 _preview_w, _preview_h;  /* the media's own resolution, as the
+                                            preview stage reports it: the preview is
+                                            displayed at that size, not at the size of
+                                            its pixels */
+
+    int                 _rect_x0, _rect_y0;  /* on-screen rect of the media, all zero
+                                              while nothing is displayed */
+    int                 _rect_x1, _rect_y1;
+
+    long long           _content_gen;     /* bumped whenever _pixels' pixels change */
+
+    TextView            _textview;        /* [valid_if(_kind == KIND_TEXT)] [owned] the
+                                           pane of a text item */
+    TextDoc             _text;            /* [0..1] [owned] the document a text item
+                                           decoded while it was only in the preload
+                                           cache; empty once the pane holds it */
+    Transform           _view;            /* the zoom/pan of the pane */
+    bool                _inherited;       /* _view was taken over from the object this one
+                                           replaces; cleared by the first stage */
+    bool                _text_pending;    /* the saved reading place is put back as soon
+                                           as the pane has its on-screen size */
+    MediaOverlay        _overlay;         /* [owned] loading text, error view, its button */
+    MediaRefine         _refine;          /* [owned] the cell cache and the exact averages
+                                           the last composite left outstanding */
+
+    Anim*               _anim;            /* [0..1] [owned] the playback of an animated item:
+                                           the UI thread reads it plainly, every other thread
+                                           only through media_anim_ref [lock(_anim_lock)] */
+    SRWLOCK             _anim_lock;       /* guards _anim for the reads off the UI thread */
+
+    /* A raster-per-paint item (SVG): the handler keeps the parsed geometry and each
+       paint rasterizes the region it shows. `_vec_raster` is the scratch it paints
+       from - one buffer, the size of the pane. */
+    LoaderCtx*          _vec_ctx;         /* [0..1] [owned] the parsed drawing */
+    int                 _vec_w, _vec_h;   /* [valid_if(_vec_ctx)] natural size of the drawing */
+    Image               _vec_raster;      /* [owned] the window-sized scratch one paint fills */
+
+    /* The backdrop this item last painted: the display background around its media
+       rect. It needs repainting only when that rect, the area it sits in, the
+       viewport or the display colour differ from these; the band is painted whole by
+       every composite. */
+    bool            _bg_valid;                          /* true when the fields below describe a painted area */
+    int             _bg_w, _bg_h;                       /* [valid_if(_bg_valid)] media area size */
+    RECT            _bg_band;                           /* [valid_if(_bg_valid)] the control bar's box */
+    int             _bg_vx, _bg_vy;                     /* [valid_if(_bg_valid)] viewport origin it was painted at */
+    int             _bg_x0, _bg_y0, _bg_x1, _bg_y1;     /* [valid_if(_bg_valid)] media rect left unpainted */
+    unsigned char   _bg_rgb[3];                         /* [valid_if(_bg_valid)] display colour used */
+
+    /* The composited scene, reusable when a view only slides the media rect by whole
+       device pixels: the composite buffer is a world DIB, the client area a viewport,
+       so only the newly exposed strips are painted. Reusable while the pixels,
+       displayed size, kernel, window, media background and bar colour stay the same. */
+    bool                _scene_valid;     /* every field below describes a real composite */
+    const unsigned char* _scene_px;       /* [valid_if(_scene_valid)] the media's own
+                                           pixel buffer the scene was painted from */
+    long long           _scene_gen;       /* [valid_if(_scene_valid)] content generation of those pixels */
+    int                 _scene_dw, _scene_dh;      /* [valid_if(_scene_valid)] displayed media size */
+    ScaleKernel         _scene_kernel;    /* [valid_if(_scene_valid)] kernel the scene was scaled with */
+    int                 _scene_w, _scene_h;                   /* [valid_if(_scene_valid)] window geometry */
+    RECT                _scene_band;                          /* [valid_if(_scene_valid)] the control bar's box */
+    int                 _scene_mx, _scene_my, _scene_mw, _scene_mh;  /* [valid_if(_scene_valid)] media rect */
+    int                 _scene_bg_mode, _scene_tile;         /* [valid_if(_scene_valid)] media background */
+    unsigned char       _scene_bg[3];                       /* [valid_if(_scene_valid)] media background colour used */
+    long long           _scene_anchor_x, _scene_anchor_y;    /* [valid_if(_scene_valid)] world origin of the scene */
+};
+
+/* The place a text item last read, put back into its pane. */
+void restore_text_position(Media* m);
+
+/* Give a document decoded while the item was only preloaded to the text pane. */
+void open_deferred_document(Media* m);
+
+#endif /* APP_MEDIA_PRIV_H */

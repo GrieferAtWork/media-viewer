@@ -1,4 +1,4 @@
-# Media item (`src/app/media.c`, `src/app/media_paint.c`, `src/app/media_overlay.c`, `src/app/media_refine.c`)
+# Media item (`src/app/media.c`, `src/app/media_composite.c`, `src/app/media_paint.c`, `src/app/media_overlay.c`, `src/app/media_refine.c`)
 
 One media item at a time: its decoded pixels, the frame a video plays, its vector
 geometry, or the reason it has neither. The decode runs on the item's own loader thread

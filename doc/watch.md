@@ -8,8 +8,8 @@ about. A registration is an opaque `WatchHandle` - a file name, a callback and i
 cookie - and the same file may be registered several times, each with its own
 handle. A `ChangeWatch` knows nothing about windows, media or the view order.
 
-A window owns a `ChangeWatchManager` (`window_change_manager()`): the hash table of
-the watches of its directories, keyed by directory name.
+A window owns a `ChangeWatchManager` (`window_change_manager()`): the list of the
+watches of its directories, one per directory name.
 
 | manager call | what it does |
 |---|---|
@@ -17,7 +17,7 @@ the watches of its directories, keyed by directory name.
 | `watch_manager_remove(manager, handle)` | ends that registration; the watch is finalized when its last one goes |
 | `watch_manager_wait_reload(manager, path, timeout_ms)` | true when a file `path` was noticed within the timeout |
 
-The table is touched by the thread that arms and disarms - the UI thread - never by
+The list is touched by the thread that arms and disarms - the UI thread - never by
 a watch thread. Only the registration list of a watch is guarded, by its own lock.
 
 **Callbacks run on the watch thread**, and while that watch's lock is held, so a

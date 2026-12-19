@@ -120,14 +120,18 @@ typedef enum ViewOrderFallback {
     VO_FALLBACK_SIZE_DESC = 10
 } ViewOrderFallback;
 
-/* Rejected values, one readable message each, each tagged with the key it is
-   about (NULL when it is not about one key). A config keeps one of these; the
-   settings dialog keeps its own. */
+/* One rejected value: the key it is about (NULL when it is not about one key)
+   and the readable message. A config keeps a list of these; the settings dialog
+   keeps its own. */
+typedef struct ConfigWarning {
+    char* key;     // [0..1] [owned] the key the message is about
+    char* text;    // [1..1] [owned] the message
+} ConfigWarning;
+
 typedef struct ConfigWarnings {
-    char** items;      // [1..1] [owned] [0..count] [owned] the messages
-    char** keys;       // [0..1] [owned] [0..count] [owned] the key each message is about
-    int    count;      // messages in the set
-    int    cap;        // slots both arrays were allocated for
+    ConfigWarning* items;   // [0..1] [owned] [0..count] [owned]
+    int            count;   // messages in the set
+    int            cap;     // slots `items` was allocated for
 } ConfigWarnings;
 
 /* The settings of one Application. Its heap strings are owned by it and replaced
@@ -281,6 +285,7 @@ typedef struct ConfigKey {
     const char*  sub;          /* [0..1] [const] sub-heading under the section */
 } ConfigKey;
 
+void        config_warnings_add(ConfigWarnings* w, const char* key, const char* fmt, ...);
 void        config_warnings_clear(ConfigWarnings* w);
 void        config_warnings_free(ConfigWarnings* w);   /* clear + release the arrays */
 int         config_warnings_count(const ConfigWarnings* w);

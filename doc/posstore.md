@@ -33,8 +33,8 @@ index.
 
 ## Migrations
 
-`k_migrations[]` is the schema as an ordered list of statements, terminated by
-NULL. Bringing the database up:
+`k_migrations[]` is the schema as an ordered list of statements. Bringing the
+database up:
 
 1. `schema_migrations` is created if it is missing.
 2. Every row of that table is read in the order it was written. The SQL text of

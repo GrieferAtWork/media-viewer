@@ -53,12 +53,10 @@ static const char* const k_migrations[] = {
     "  frame_index INTEGER NOT NULL,"
     "  frame_count INTEGER NOT NULL,"
     "  saved_at    INTEGER NOT NULL"
-    ");",
-
-    NULL
+    ");"
 };
 
-#define MIGRATION_TOTAL (int)(countof(k_migrations) - 1)
+#define MIGRATION_TOTAL (int)countof(k_migrations)
 
 struct PosStore {
     char*    _path;   /* [1..1] [owned] the file this store writes */
@@ -101,69 +99,33 @@ static sqlite3* open_db(const char* path)
     return db;
 }
 
-/* Every migration this file has run, in the order it ran. true when the query
-   came back; `*list` is NULL while nothing has run yet. Caller frees the array
-   and every entry. */
-static bool applied_migrations(sqlite3* db, char*** out_list, int* count)
+/* Run the migrations this file is missing. false when the migrations it ran do
+   not match the start of this app's list, or one of them failed. */
+static bool run_migrations(sqlite3* db)
 {
-    *out_list = NULL;
-    *count = 0;
-    int cap = 0;
+    if (!exec_sql(db, k_migration_table)) return false;
 
+    /* The migrations already run, in the order they ran: the SQL text of a
+       migration is its identity, so a changed statement is a different one. */
+    int applied = 0;
     sqlite3_stmt* st = NULL;
     if (sqlite3_prepare_v2(db, "SELECT migration FROM schema_migrations ORDER BY rowid",
                            -1, &st, NULL) != SQLITE_OK)
         return false;
 
     while (sqlite3_step(st) == SQLITE_ROW) {
-        if (*count == cap) {
-            int bigger = cap ? cap * 2 : 8;
-            char** grown = (char**)realloc(*out_list, (size_t)bigger * sizeof(char*));
-            if (!grown) { free(*out_list); *out_list = NULL; sqlite3_finalize(st); return false; }
-            *out_list = grown;
-            cap = bigger;
-        }
-        const char* text = (const char*)sqlite3_column_text(st, 0);
-        (*out_list)[*count] = heap_strdup(text ? text : "");
-        if (!(*out_list)[*count]) {
-            for (int i = 0; i < *count; ++i) free((*out_list)[i]);
-            free(*out_list);
-            *out_list = NULL;
+        const char* ran = (const char*)sqlite3_column_text(st, 0);
+        if (applied >= MIGRATION_TOTAL || !ran || strcmp(ran, k_migrations[applied]) != 0) {
             sqlite3_finalize(st);
             return false;
         }
-        ++*count;
+        ++applied;
     }
-
     sqlite3_finalize(st);
-    return true;
-}
-
-/* Run the migrations this file is missing. false when the file's applied
-   migrations do not match this app's list, or one of them failed. */
-static bool run_migrations(sqlite3* db)
-{
-    if (!exec_sql(db, k_migration_table)) return false;
-
-    char** ran = NULL;
-    int applied = 0;
-    if (!applied_migrations(db, &ran, &applied)) return false;
-
-    /* Extra rows, or the same rows in a different order: this file was built by
-       a different schema. */
-    bool matches = applied <= MIGRATION_TOTAL;
-    for (int i = 0; i < applied && matches; ++i)
-        matches = strcmp(ran[i], k_migrations[i]) == 0;
-
-    for (int i = 0; i < applied; ++i) free(ran[i]);
-    free(ran);
-
-    if (!matches) return false;
 
     for (int i = applied; i < MIGRATION_TOTAL; ++i) {
         if (!exec_sql(db, k_migrations[i])) return false;
 
-        sqlite3_stmt* st = NULL;
         if (sqlite3_prepare_v2(db, "INSERT INTO schema_migrations (migration, applied_at)"
                                    " VALUES (?, ?)", -1, &st, NULL) != SQLITE_OK)
             return false;

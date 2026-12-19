@@ -16,31 +16,6 @@
    a copy for the settings dialog are here. doc/config.md.
    -------------------------------------------------------------------------- */
 
-/* The config's own warnings, one string per rejected value. */
-static void add_warning(Config* cfg, const char* key, const char* fmt, ...)
-{
-    va_list ap;
-    va_start(ap, fmt);
-    char* msg = heap_format_v_dbg(LEAK_DBG_HERE_ fmt, ap);
-    va_end(ap);
-    if (!msg) return;
-
-    char* tagged = key ? heap_strdup(key) : NULL;
-
-    if (cfg->_warnings.count == cfg->_warnings.cap) {
-        int cap = cfg->_warnings.cap ? cfg->_warnings.cap * 2 : 16;
-        char** items = (char**)realloc(cfg->_warnings.items, (size_t)cap * sizeof(char*));
-        if (!items) { free(msg); free(tagged); return; }
-        cfg->_warnings.items = items;
-        char** keys = (char**)realloc(cfg->_warnings.keys, (size_t)cap * sizeof(char*));
-        if (!keys) { free(msg); free(tagged); return; }
-        cfg->_warnings.keys = keys;
-        cfg->_warnings.cap = cap;
-    }
-    cfg->_warnings.items[cfg->_warnings.count] = msg;
-    cfg->_warnings.keys[cfg->_warnings.count++] = tagged;
-}
-
 static void clear_warnings_locked(Config* cfg)   /* caller holds the config write lock */
 {
     config_warnings_clear(&cfg->_warnings);
@@ -124,19 +99,6 @@ char* config_serialize(Config* cfg)   // [lock]
     return out;
 }
 
-static void trim(char* s)
-{
-    size_t n = strlen(s);
-    size_t i = 0;
-    while (i < n && (s[i] == ' ' || s[i] == '\t' || s[i] == '\r')) ++i;
-
-    size_t j = n;
-    while (j > i && (s[j - 1] == ' ' || s[j - 1] == '\t' || s[j - 1] == '\r')) --j;
-
-    size_t len = j - i;
-    memmove(s, s + i, len);
-    s[len] = '\0';
-}
 
 static void config_reset_locked(Config* cfg);
 
@@ -169,7 +131,7 @@ bool config_load_file(Config* cfg, const char* path)   // [lock]
         char* raw = heap_dup_n(p, n);
         if (raw) {
             ++line;
-            trim(raw);                        /* also drops the trailing '\r' */
+            str_trim(raw);                        /* also drops the trailing '\r' */
 
             /* A line that starts with ';' or '#' is a comment, even when it
                contains '='. */
@@ -180,8 +142,8 @@ bool config_load_file(Config* cfg, const char* path)   // [lock]
                     char* key   = raw;
                     char* value = eq + 1;
 
-                    trim(key);
-                    trim(value);
+                    str_trim(key);
+                    str_trim(value);
 
                     /* A comment starts at ';' or '#' when whitespace precedes it.
                        A ';' glued to the value is data: it separates the items of
@@ -194,17 +156,17 @@ bool config_load_file(Config* cfg, const char* path)   // [lock]
                             break;
                         }
                     }
-                    trim(value);
+                    str_trim(value);
 
                     const ConfigKey* k = config_find_key(key);
                     if (!k) {
-                        add_warning(cfg, key, "line %d: unknown key '%s' (ignored)", line, key);
+                        config_warnings_add(&cfg->_warnings, key, "line %d: unknown key '%s' (ignored)", line, key);
                     } else {
-                        ConfigWarnings scratch;
-                        scratch.items = NULL; scratch.keys = NULL; scratch.count = 0; scratch.cap = 0;
+                        ConfigWarnings scratch = { NULL, 0, 0 };
                         config_value_set(cfg, k, value, &scratch, NULL, false);
                         for (int w = 0; w < scratch.count; ++w)
-                            add_warning(cfg, scratch.keys[w], "line %d: %s", line, config_warnings_at(&scratch, w));
+                            config_warnings_add(&cfg->_warnings, scratch.items[w].key,
+                                                "line %d: %s", line, scratch.items[w].text);
                         config_warnings_free(&scratch);
 
                         /* The writer only emits a placement key when a real
@@ -213,7 +175,7 @@ bool config_load_file(Config* cfg, const char* path)   // [lock]
                         if (config_is_placement_key(k)) cfg->window_placement_known = true;
                     }
                 } else {
-                    add_warning(cfg, NULL, "line %d: '%s' is not a key=value pair (ignored)", line, raw);
+                    config_warnings_add(&cfg->_warnings, NULL, "line %d: '%s' is not a key=value pair (ignored)", line, raw);
                 }
             }
             free(raw);
@@ -277,7 +239,7 @@ static bool config_set_locked(Config* cfg, const char* key_name, const char* val
 {
     const ConfigKey* k = config_find_key(key_name);
     if (!k) {
-        add_warning(cfg, key_name, "unknown key '%s' (ignored)", key_name ? key_name : "");
+        config_warnings_add(&cfg->_warnings, key_name, "unknown key '%s' (ignored)", key_name ? key_name : "");
         return false;
     }
     bool moved = false;
@@ -398,7 +360,6 @@ bool config_snapshot(Config* cfg, Config* out)   // [lock]
     out->_path           = NULL;
     out->_dirty          = false;
     out->_warnings.items = NULL;
-    out->_warnings.keys  = NULL;
     out->_warnings.count = 0;
     out->_warnings.cap   = 0;
 

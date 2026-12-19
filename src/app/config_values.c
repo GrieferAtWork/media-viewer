@@ -23,7 +23,7 @@
 
 /* ------------------------------------------------------------ warnings */
 
-static void warnings_append(ConfigWarnings* w, const char* key, const char* fmt, ...)
+void config_warnings_add(ConfigWarnings* w, const char* key, const char* fmt, ...)
 {
     if (!w) return;
 
@@ -33,28 +33,24 @@ static void warnings_append(ConfigWarnings* w, const char* key, const char* fmt,
     va_end(ap);
     if (!msg) return;
 
-    char* tagged = key ? heap_strdup(key) : NULL;
-
     if (w->count == w->cap) {
         int cap = w->cap ? w->cap * 2 : 16;
-        char** items = (char**)realloc(w->items, (size_t)cap * sizeof(char*));
-        if (!items) { free(msg); free(tagged); return; }
-        w->items = items;
-        char** keys = (char**)realloc(w->keys, (size_t)cap * sizeof(char*));
-        if (!keys) { free(msg); free(tagged); return; }   /* items keeps the old size, cap is not raised */
-        w->keys = keys;
-        w->cap = cap;
+        ConfigWarning* grown = (ConfigWarning*)realloc(w->items, (size_t)cap * sizeof(ConfigWarning));
+        if (!grown) { free(msg); return; }
+        w->items = grown;
+        w->cap   = cap;
     }
-    w->items[w->count] = msg;
-    w->keys[w->count++] = tagged;
+    w->items[w->count].key  = key ? heap_strdup(key) : NULL;
+    w->items[w->count].text = msg;
+    ++w->count;
 }
 
 void config_warnings_clear(ConfigWarnings* w)
 {
     if (!w) return;
     for (int i = 0; i < w->count; ++i) {
-        free(w->items[i]);
-        free(w->keys[i]);
+        free(w->items[i].key);
+        free(w->items[i].text);
     }
     w->count = 0;
 }
@@ -66,14 +62,12 @@ void config_warnings_drop(ConfigWarnings* w, const char* key)
 
     int out = 0;
     for (int i = 0; i < w->count; ++i) {
-        if (w->keys[i] && _stricmp(w->keys[i], key) == 0) {
-            free(w->items[i]);
-            free(w->keys[i]);
+        if (w->items[i].key && _stricmp(w->items[i].key, key) == 0) {
+            free(w->items[i].key);
+            free(w->items[i].text);
             continue;
         }
-        w->items[out] = w->items[i];
-        w->keys[out]  = w->keys[i];
-        ++out;
+        w->items[out++] = w->items[i];
     }
     w->count = out;
 }
@@ -88,16 +82,14 @@ void config_warnings_free(ConfigWarnings* w)
     if (!w) return;
     config_warnings_clear(w);
     free(w->items);
-    free(w->keys);
     w->items = NULL;
-    w->keys  = NULL;
     w->cap = 0;
 }
 
 const char* config_warnings_at(const ConfigWarnings* w, int index)
 {
     if (!w || index < 0 || index >= w->count) return "";
-    return w->items[index];
+    return w->items[index].text;
 }
 
 /* ------------------------------------------------------------ reading */
@@ -223,19 +215,6 @@ static int enum_index(const ConfigKey* key, const char* text)
     return -1;
 }
 
-static void trim(char* s)
-{
-    size_t n = strlen(s);
-    size_t i = 0;
-    while (i < n && (s[i] == ' ' || s[i] == '\t' || s[i] == '\r')) ++i;
-
-    size_t j = n;
-    while (j > i && (s[j - 1] == ' ' || s[j - 1] == '\t' || s[j - 1] == '\r')) --j;
-
-    size_t len = j - i;
-    memmove(s, s + i, len);
-    s[len] = '\0';
-}
 
 /* window-x/window-y/window-maximized describe one remembered placement: they
    are written as a group and mean nothing without it. */
@@ -295,7 +274,7 @@ bool config_value_set(Config* cfg, const ConfigKey* key, const char* text,
         case CFG_BOOL: {
             bool v;
             if (!parse_bool(text, &v)) {
-                warnings_append(warnings, key->name, "%s '%s' is not a boolean", key->name, text);
+                config_warnings_add(warnings, key->name, "%s '%s' is not a boolean", key->name, text);
                 return false;
             }
             moved = (*(bool*)p != v);
@@ -305,23 +284,23 @@ bool config_value_set(Config* cfg, const ConfigKey* key, const char* text,
         case CFG_INT: {
             long long v;
             if (!parse_int(text, &v)) {
-                warnings_append(warnings, key->name, "%s '%s' is not an integer", key->name, text);
+                config_warnings_add(warnings, key->name, "%s '%s' is not an integer", key->name, text);
                 return false;
             }
             /* Keys without a range (window-x/window-y) still have to fit in
                the int field; otherwise the value would silently wrap. */
             if (v < (long long)INT_MIN || v > (long long)INT_MAX) {
-                warnings_append(warnings, key->name, "%s %lld does not fit in an integer", key->name, v);
+                config_warnings_add(warnings, key->name, "%s %lld does not fit in an integer", key->name, v);
                 return false;
             }
             if (key->has_range && (v < key->min || v > key->max)) {
                 if (!key->clamp) {
-                    warnings_append(warnings, key->name, "%s %lld is outside [%g, %g]",
+                    config_warnings_add(warnings, key->name, "%s %lld is outside [%g, %g]",
                                     key->name, v, key->min, key->max);
                     return false;
                 }
                 long long clamped = (v < key->min) ? (long long)key->min : (long long)key->max;
-                warnings_append(warnings, key->name, "%s %lld clamped to %lld", key->name, v, clamped);
+                config_warnings_add(warnings, key->name, "%s %lld clamped to %lld", key->name, v, clamped);
                 v = clamped;
             }
             moved = (*(int*)p != (int)v);
@@ -331,17 +310,17 @@ bool config_value_set(Config* cfg, const ConfigKey* key, const char* text,
         case CFG_FLOAT: {
             double v;
             if (!parse_float(text, &v)) {
-                warnings_append(warnings, key->name, "%s '%s' is not a number", key->name, text);
+                config_warnings_add(warnings, key->name, "%s '%s' is not a number", key->name, text);
                 return false;
             }
             if (key->has_range && (v < key->min || v > key->max)) {
                 if (!key->clamp) {
-                    warnings_append(warnings, key->name, "%s %g is outside [%g, %g]",
+                    config_warnings_add(warnings, key->name, "%s %g is outside [%g, %g]",
                                     key->name, v, key->min, key->max);
                     return false;
                 }
                 double clamped = (v < key->min) ? key->min : key->max;
-                warnings_append(warnings, key->name, "%s %g clamped to %g", key->name, v, clamped);
+                config_warnings_add(warnings, key->name, "%s %g clamped to %g", key->name, v, clamped);
                 v = clamped;
             }
             moved = (*(double*)p != v);
@@ -351,7 +330,7 @@ bool config_value_set(Config* cfg, const ConfigKey* key, const char* text,
         case CFG_COLOUR: {
             unsigned char rgb[3];
             if (!parse_colour(cfg, text, rgb)) {
-                warnings_append(warnings, key->name, "%s '%s' is not a colour (#rrggbb)", key->name, text);
+                config_warnings_add(warnings, key->name, "%s '%s' is not a colour (#rrggbb)", key->name, text);
                 return false;
             }
             moved = memcmp(p, rgb, 3) != 0;
@@ -372,7 +351,7 @@ bool config_value_set(Config* cfg, const ConfigKey* key, const char* text,
         case CFG_ENUM: {
             int idx = enum_index(key, text);
             if (idx < 0) {
-                warnings_append(warnings, key->name, "%s '%s' is not one of the accepted values",
+                config_warnings_add(warnings, key->name, "%s '%s' is not one of the accepted values",
                                 key->name, text);
                 return false;
             }
@@ -384,7 +363,7 @@ bool config_value_set(Config* cfg, const ConfigKey* key, const char* text,
             Binding list[MAX_BINDINGS_PER_COMMAND];
             int count = 0;
             if (!binding_parse(text, list, &count)) {
-                warnings_append(warnings, key->name, "%s '%s' is not a list of triggers",
+                config_warnings_add(warnings, key->name, "%s '%s' is not a list of triggers",
                                 key->name, text);
                 return false;
             }
@@ -403,9 +382,9 @@ bool config_value_set(Config* cfg, const ConfigKey* key, const char* text,
                as an empty string and silently fall back to some other font. */
             char* value = heap_strdup(text ? text : "");
             if (!value) return false;
-            trim(value);
+            str_trim(value);
             if (value[0] == '\0') {
-                warnings_append(warnings, key->name, "%s is empty", key->name);
+                config_warnings_add(warnings, key->name, "%s is empty", key->name);
                 free(value);
                 return false;
             }
@@ -417,7 +396,7 @@ bool config_value_set(Config* cfg, const ConfigKey* key, const char* text,
                 char* why = NULL;
                 MenuEntry* parsed = menu_layout_parse(value, &items, &why);
                 if (!parsed) {
-                    warnings_append(warnings, key->name, "%s %s", key->name,
+                    config_warnings_add(warnings, key->name, "%s %s", key->name,
                                     why ? why : "is not a menu layout");
                     free(why);
                     free(value);
@@ -463,7 +442,7 @@ bool config_stage_set(Config* stage, const char* key_name, const char* text,
 {
     const ConfigKey* key = config_find_key(key_name);
     if (!key) {
-        warnings_append(warnings, key_name ? key_name : "",
+        config_warnings_add(warnings, key_name ? key_name : "",
                         "unknown key '%s' (ignored)", key_name ? key_name : "");
         return false;
     }

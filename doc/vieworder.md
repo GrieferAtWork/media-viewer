@@ -23,7 +23,7 @@ order.
 | `vo_freeze(order)` | closes the order: no entry is added afterwards |
 | `vo_count(order)` / `vo_index(order)` / `vo_current_path(order)` / `vo_path_at(order, i)` / `vo_find(order, path)` / `vo_set_index(order, i)` | list and cursor; `vo_path_at` is the path at position `i`, NULL when out of range |
 | `vo_is_resolved(order, i)` | entry `i` exists and was handed over by the enumeration; its file is expected to be there - the flag is cleared when navigation finds it gone |
-| `test_vo_wait_resolved(order, i, ms)` / `test_vo_wait_complete(order, ms)` | block on the order's event until the condition holds; no polling. `test_vo_wait_complete` then waits for the enumeration thread with the same timeout |
+| `test_vo_wait_resolved(order, i, ms)` / `test_vo_wait_complete(order, ms)` | wait on the order's change event, re-reading the predicate after every wake-up, until it holds or `ms` runs out; `test_vo_wait_complete` then joins the enumeration thread with the same timeout |
 | `vo_has_prev(order)` / `vo_has_next(order)` | true when a *resolved* neighbour exists in that direction. A list of one file has no neighbour. The ends wrap onto the opposite end only when **loop view-order** is on **and** the order is complete |
 | `vo_move(order, delta)` | advances by `delta`, stepping over entries whose file is gone (they are marked unresolved); returns the new path, NULL when there is no step to take |
 | `vo_entry_at(order, dir, offset)` | the path `offset` steps away in direction `dir`, counted the same way as a neighbour: unresolved entries are stepped over, an end wraps only when the order is closed and looping is on; NULL when nothing is there |

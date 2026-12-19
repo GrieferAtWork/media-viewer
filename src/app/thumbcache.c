@@ -120,10 +120,6 @@ bool thumbcache_lookup(Application* app, const char* path, bool* sta, Image* out
 
     HRESULT hr = IThumbnailCache_GetThumbnail(cache, item, 1024, WTS_INCACHEONLY,
                                               &shared, NULL, NULL);
-    //if (hr != S_OK) {
-    //    hr = IThumbnailCache_GetThumbnail(cache, item, 256, WTS_EXTRACT,
-    //                                      &shared, NULL, NULL);
-    //}
     if (hr == S_OK && shared &&
         SUCCEEDED(ISharedBitmap_GetSharedBitmap(shared, &hbm)) && hbm) {
         ISharedBitmap_GetFormat(shared, &alpha);

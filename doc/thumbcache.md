@@ -26,7 +26,3 @@ joins it.
 memory: it is copied into a heap BGRA buffer with `GetDIBits` and never deleted.
 `ISharedBitmap::GetFormat` decides the alpha — a bitmap that is not `WTSAT_ARGB`
 gets alpha 255 on every pixel. A bitmap smaller than 4x4 is not used.
-
-## Tracing
-
-Under `--perf-log` every `GetThumbnail` call is traced with its HRESULT.

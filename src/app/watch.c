@@ -21,9 +21,6 @@
 /* Bytes a single ReadDirectoryChangesW call may return. */
 #define WATCH_BUFFER 16384
 
-/* Buckets a manager starts with; the table doubles as watches are added. */
-#define WATCH_INITIAL_BUCKETS 16
-
 /* One registration of a directory watch. */
 struct WatchHandle {
     char*          _file_name;    /* [1..1] [owned] the file inside the directory */
@@ -35,50 +32,13 @@ struct WatchHandle {
     WatchHandle*   _next;         /* [0..1] the next registration of the same watch */
 };
 
-/* ------------------------------------------------------------- the hash table */
-
-static int bucket_of(const char* dirname, int bucket_count)
-{
-    /* FNV-1a over the directory name. */
-    unsigned long long hash = 14695981039346656037ULL;
-    for (const char* p = dirname; *p; ++p) {
-        hash ^= (unsigned char)*p;
-        hash *= 1099511628211ULL;
-    }
-    return (int)(hash % (unsigned long long)bucket_count);
-}
+/* ---------------------------------------------------------- find a watch */
 
 static ChangeWatch* table_find(const ChangeWatchManager* m, const char* dirname)
 {
-    int slot = bucket_of(dirname, m->_bucket_count);
-    for (ChangeWatch* w = m->_buckets[slot]; w; w = w->_next)
+    for (ChangeWatch* w = m->_watches; w; w = w->_next)
         if (strcmp(w->_dirname, dirname) == 0) return w;
     return NULL;
-}
-
-/* Double the table when it is full. Keeping the chain short matters: every
-   notification walks it. */
-static void table_grow(ChangeWatchManager* m)
-{
-    if (m->_watch_count < m->_bucket_count) return;
-
-    int count = m->_bucket_count * 2;
-    ChangeWatch** buckets = (ChangeWatch**)heap_alloc_zero((size_t)count * sizeof(ChangeWatch*));
-    if (!buckets) return;
-
-    for (int i = 0; i < m->_bucket_count; ++i) {
-        ChangeWatch* w = m->_buckets[i];
-        while (w) {
-            ChangeWatch* next = w->_next;
-            int slot = bucket_of(w->_dirname, count);
-            w->_next = buckets[slot];
-            buckets[slot] = w;
-            w = next;
-        }
-    }
-    free(m->_buckets);
-    m->_buckets      = buckets;
-    m->_bucket_count = count;
 }
 
 /* ------------------------------------------------------------ registrations */
@@ -321,38 +281,26 @@ static void watch_fini(ChangeWatch* watch)
 
 /* -------------------------------------------------------------- the manager */
 
-bool watch_manager_init(ChangeWatchManager* manager)
+void watch_manager_init(ChangeWatchManager* manager)
 {
     app_assert(manager != NULL);
-
     memset(manager, 0, sizeof(*manager));
-    manager->_bucket_count = WATCH_INITIAL_BUCKETS;
-    manager->_buckets = (ChangeWatch**)heap_alloc_zero(
-        (size_t)manager->_bucket_count * sizeof(ChangeWatch*));
-    if (!manager->_buckets) {
-        util_set_error("the change-watch table could not be allocated");
-        return false;
-    }
-    return true;
 }
 
 void watch_manager_fini(ChangeWatchManager* manager)
 {
     app_assert(manager != NULL);
 
-    for (int i = 0; i < manager->_bucket_count; ++i) {
-        ChangeWatch* w = manager->_buckets[i];
-        while (w) {
-            ChangeWatch* next = w->_next;
-            watch_fini(w);
-            free(w);
-            w = next;
-        }
-        manager->_buckets[i] = NULL;
+    ChangeWatch* w = manager->_watches;
+    while (w) {
+        ChangeWatch* next = w->_next;
+        watch_fini(w);
+        free(w);
+        w = next;
     }
+    manager->_watches     = NULL;
     manager->_watch_count = 0;
 
-    free(manager->_buckets);
     DBG_memset(manager, sizeof(*manager));
 }
 
@@ -379,10 +327,8 @@ WatchHandle* watch_manager_add(ChangeWatchManager* manager, const char* path,
             free(dirname);
             return NULL;
         }
-        table_grow(manager);
-        int slot = bucket_of(dirname, manager->_bucket_count);
-        watch->_next = manager->_buckets[slot];
-        manager->_buckets[slot] = watch;
+        watch->_next      = manager->_watches;
+        manager->_watches = watch;
         manager->_watch_count++;
     }
 
@@ -398,18 +344,16 @@ void watch_manager_remove(ChangeWatchManager* manager, WatchHandle* handle)
 
     ChangeWatch* watch = handle->_watch;
     watch_remove(watch, handle);
+    if (watch->_handles) return;
 
-    if (!watch->_handles) {
-        int slot = bucket_of(watch->_dirname, manager->_bucket_count);
-        ChangeWatch** slot_chain = &manager->_buckets[slot];
-        while (*slot_chain && *slot_chain != watch) slot_chain = &(*slot_chain)->_next;
-        if (*slot_chain) {
-            *slot_chain = watch->_next;
-            manager->_watch_count--;
-        }
-        watch_fini(watch);
-        free(watch);
+    ChangeWatch** slot = &manager->_watches;
+    while (*slot && *slot != watch) slot = &(*slot)->_next;
+    if (*slot) {
+        *slot = watch->_next;
+        manager->_watch_count--;
     }
+    watch_fini(watch);
+    free(watch);
 }
 
 bool watch_manager_wait_reload(ChangeWatchManager* manager, const char* path, int timeout_ms)
@@ -438,9 +382,8 @@ int test_watch_registration_count(const ChangeWatchManager* manager)
 {
     app_assert(manager != NULL);
     int count = 0;
-    for (int i = 0; i < manager->_bucket_count; ++i)
-        for (ChangeWatch* w = manager->_buckets[i]; w; w = w->_next)
-            count += watch_registration_count(w);
+    for (const ChangeWatch* w = manager->_watches; w; w = w->_next)
+        count += watch_registration_count((ChangeWatch*)w);
     return count;
 }
 

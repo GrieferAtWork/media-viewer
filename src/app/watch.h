@@ -37,16 +37,14 @@ typedef struct ChangeWatch {
     HANDLE           _change_event; /* [1..1] [owned] auto-reset: a registered file changed */
     SRWLOCK          _lock;         /* guards _handles: added and removed while the thread
                                    is walking it */
-    struct ChangeWatch* _next;      /* [0..1] the next watch in the manager's bucket */
+    struct ChangeWatch* _next;      /* [0..1] the next watch in the manager's list */
 } ChangeWatch;
 
-/* The watches of one window, hashed by directory name. The table is touched by
-   the thread that arms and disarms - the UI thread - never by a watch thread. */
+/* The watches of one window: one per directory. The list is touched by the thread
+   that arms and disarms - the UI thread - never by a watch thread. */
 typedef struct ChangeWatchManager {
-    ChangeWatch**    _buckets;      /* [0..1] [owned] [0.._bucket_count] [owned]
-                                    the hash table, chains through _next */
-    int              _bucket_count; /* number of buckets */
-    int              _watch_count;  /* watches in it */
+    ChangeWatch*     _watches;      /* [0..1] [owned] the watches, linked through _next */
+    int              _watch_count;  /* how many there are */
 } ChangeWatchManager;
 
 /* Register `file_name` (a name inside the watched directory) with `callback`
@@ -59,9 +57,8 @@ void watch_remove(ChangeWatch* watch, WatchHandle* handle);     // [lock]
 /* How many registrations this watch holds. */
 int watch_registration_count(ChangeWatch* watch);               // [lock]
 
-/* Prepare the manager. false when its table cannot be allocated; the reason is
-   then in util_last_error(). */
-bool watch_manager_init(ChangeWatchManager* manager);
+/* Clear the manager, ready to hold watches. */
+void watch_manager_init(ChangeWatchManager* manager);
 /* End every watch it holds: each thread is stopped and joined, its handles
    released. The manager's storage belongs to the caller. */
 void watch_manager_fini(ChangeWatchManager* manager);

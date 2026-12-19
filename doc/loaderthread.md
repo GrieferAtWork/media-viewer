@@ -1,5 +1,10 @@
 # Loader thread (`src/app/loaderthread.c`, `src/app/loaderthread.h`)
 
+`loaderthread.c` holds the worker pool, the stage ring and the loader's entry
+points; `loader_decode.c` holds the decode itself (preview stages, the
+format-handler load, the video worker body). `loaderthread_priv.h` carries the
+internals the two share.
+
 A `LoaderThread` belongs to one `Media` and handles exactly one file — the one
 `media_create()` gave it. It owns the worker running that work and its playback pump, the
 stages it published, and the state of the decode; there is no request queue because there

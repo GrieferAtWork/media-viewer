@@ -393,8 +393,7 @@ static void t12_7_named_pipe_arms_nothing(void)
     if (pipe == INVALID_HANDLE_VALUE) return;
 
     ChangeWatchManager mgr;
-    expect(watch_manager_init(&mgr), "the watch manager could not be built: %s",
-           util_last_error());
+    watch_manager_init(&mgr);
     char* path = heap_format("\\\\.\\pipe\\mv-watch-pipe");
     WatchHandle* handle = watch_manager_add(&mgr, path, ignored_notice, NULL);
 
