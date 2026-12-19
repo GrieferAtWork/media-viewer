@@ -172,7 +172,7 @@ static void t15_4_apply_repaints(Window* win)
 
     config_set(cfg, "display-background", "#00ff00");
     Frame* f = test_open_scene(win, 500, 300);
-    expect_region_is(f, 1, 1, 5, 5, 0, 255, 0, 255, "the display background");
+    expect_region_is(f, 1, 1, 5, 5, pixel_bgra_of(0, 255, 0, 255), "the display background");
 
     test_frame_free(f);
 
@@ -185,7 +185,7 @@ static void t15_4_apply_repaints(Window* win)
     test_settings_click(s, "apply");
 
     f = test_open_scene(win, 500, 300);
-    expect_region_is(f, 1, 1, 5, 5, 0, 0, 255, 255, "the background after Apply");
+    expect_region_is(f, 1, 1, 5, 5, pixel_bgra_of(255, 0, 0, 255), "the background after Apply");
     test_frame_free(f);
     settings_window_close(s);
 }
@@ -460,15 +460,15 @@ static void t15_13_all_page_scrolls_and_filters(void)
    face filled with a single brush shows text as differing pixels. */
 static int differing_pixels(const Frame* f, int x, int y, int w, int h)
 {
-    int br, bg, bb;
-    if (!test_frame_px(f, x, y, &br, &bg, &bb, NULL)) return 0;
+    pixel_bgra base = test_frame_px(f, x, y);
 
     int n = 0;
     for (int yy = y; yy < y + h; ++yy)
         for (int xx = x; xx < x + w; ++xx) {
-            int r, g, b;
-            if (test_frame_px(f, xx, yy, &r, &g, &b, NULL) &&
-                (r != br || g != bg || b != bb)) ++n;
+            pixel_bgra px = test_frame_px(f, xx, yy);
+            if (pixel_bgra_getr(px) != pixel_bgra_getr(base) ||
+                pixel_bgra_getg(px) != pixel_bgra_getg(base) ||
+                pixel_bgra_getb(px) != pixel_bgra_getb(base)) ++n;
         }
     return n;
 }
@@ -563,15 +563,17 @@ static void t15_16_swatch_visible_against_dark_panel(void)
     Frame* f = capture_settings(s);
     if (!f) { settings_window_close(s); return; }
 
-    int pr, pg, pb;
-    expect(test_frame_px(f, x + w / 2, y + h / 2, &pr, &pg, &pb, NULL), "the swatch is outside the capture");
-    expect(abs(pr - sr) <= 8 && abs(pg - sg) <= 8 && abs(pb - sb) <= 8,
-           "the swatch shows %d,%d,%d, expected %d,%d,%d", pr, pg, pb, sr, sg, sb);
+    pixel_bgra swatch = test_frame_px(f, x + w / 2, y + h / 2);
+    expect(swatch != 0, "the swatch is outside the capture");
+    expect(abs(pixel_bgra_getr(swatch) - sr) <= 8 &&
+           abs(pixel_bgra_getg(swatch) - sg) <= 8 &&
+           abs(pixel_bgra_getb(swatch) - sb) <= 8,
+           "the swatch shows %d,%d,%d, expected %d,%d,%d",
+           pixel_bgra_getr(swatch), pixel_bgra_getg(swatch), pixel_bgra_getb(swatch),
+           sr, sg, sb);
 
     /* The panel is dark: the frame keeps the swatch distinguishable from it. */
-    int panel_r, panel_g, panel_b;
-    expect(test_frame_px(f, x - 3, y + h / 2, &panel_r, &panel_g, &panel_b, NULL),
-           "nothing next to the swatch");
+    expect(test_frame_px(f, x - 3, y + h / 2) != 0, "nothing next to the swatch");
     expect(differing_pixels(f, x, y, w, h) > 0, "the swatch has no frame");
 
     test_frame_free(f);
@@ -708,16 +710,16 @@ static void t15_44_headings_are_bold_and_options_indented(void)
     bool heading_ink = false, gap_ink = false;
     for (int y = hy; y < hy + hh; ++y) {
         for (int x = hx; x < hx + indent; ++x) {
-            int r, g, b;
-            if (!test_frame_px(f, x, y, &r, &g, &b, NULL)) continue;
-            if (abs(r - bg_r) > 8 || abs(g - bg_g) > 8 || abs(b - bg_b) > 8) heading_ink = true;
+            pixel_bgra px = test_frame_px(f, x, y);
+            if (abs(pixel_bgra_getr(px) - bg_r) > 8 || abs(pixel_bgra_getg(px) - bg_g) > 8 ||
+                abs(pixel_bgra_getb(px) - bg_b) > 8) heading_ink = true;
         }
     }
     for (int y = ly; y < ly + lh; ++y) {
         for (int x = pad; x < pad + indent; ++x) {
-            int r, g, b;
-            if (!test_frame_px(f, x, y, &r, &g, &b, NULL)) continue;
-            if (abs(r - bg_r) > 8 || abs(g - bg_g) > 8 || abs(b - bg_b) > 8) gap_ink = true;
+            pixel_bgra px = test_frame_px(f, x, y);
+            if (abs(pixel_bgra_getr(px) - bg_r) > 8 || abs(pixel_bgra_getg(px) - bg_g) > 8 ||
+                abs(pixel_bgra_getb(px) - bg_b) > 8) gap_ink = true;
         }
     }
     expect(heading_ink, "the heading text is not painted at its padding edge");
@@ -795,9 +797,10 @@ static void t15_48_warnings_sit_in_the_status_band(void)
         int painted = 0;
         for (int y = wy; y < wy + wh; ++y) {
             for (int x = wx; x < wx + ww; ++x) {
-                int r, g, b;
-                if (!test_frame_px(f, x, y, &r, &g, &b, NULL)) continue;
-                if (abs(r - ink_r) <= 8 && abs(g - ink_g) <= 8 && abs(b - ink_b) <= 8) ++painted;
+                pixel_bgra px = test_frame_px(f, x, y);
+                if (abs(pixel_bgra_getr(px) - ink_r) <= 8 &&
+                    abs(pixel_bgra_getg(px) - ink_g) <= 8 &&
+                    abs(pixel_bgra_getb(px) - ink_b) <= 8) ++painted;
             }
         }
         expect(painted > 0, "the warning line paints no ink");

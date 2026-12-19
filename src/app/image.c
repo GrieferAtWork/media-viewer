@@ -218,16 +218,10 @@ bool image_has_alpha(const Image* im)
 }
 
 #ifndef WITHOUT_TESTS
-bool test_image_px(const Image* im, int x, int y, int* r, int* g, int* b, int* a)
+pixel_bgra test_image_px(const Image* im, int x, int y)
 {
-    if (!image_is_valid(im) || x < 0 || y < 0 || x >= im->w || y >= im->h) return false;
-
-    pixel_bgra px = im->bgra[(size_t)y * (size_t)im->w + (size_t)x];
-    if (r) *r = pixel_bgra_getr(px);
-    if (g) *g = pixel_bgra_getg(px);
-    if (b) *b = pixel_bgra_getb(px);
-    if (a) *a = pixel_bgra_geta(px);
-    return true;
+    if (!image_is_valid(im) || x < 0 || y < 0 || x >= im->w || y >= im->h) return 0;
+    return im->bgra[(size_t)y * (size_t)im->w + (size_t)x];
 }
 
 long long test_image_live_buffers(void) { return test_app()->image_live_buffers; }

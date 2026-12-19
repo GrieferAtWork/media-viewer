@@ -135,9 +135,10 @@ static bool write_dng(const char* name, int w, int h, int bands,
 
     for (int y = 0; y < th; ++y) {
         for (int x = 0; x < tw; ++x) {
-            int r, g, b, a;
-            fixture_expected_pixel(preview_seed, x, y, &r, &g, &b, &a);
-            char px[3] = { (char)r, (char)g, (char)b };
+            pixel_bgra want = fixture_expected_pixel(preview_seed, x, y);
+            char px[3] = { (char)pixel_bgra_getr(want),
+                           (char)pixel_bgra_getg(want),
+                           (char)pixel_bgra_getb(want) };
             buf_append(&file, px, 3);
         }
     }

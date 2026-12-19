@@ -32,15 +32,14 @@ static void fill_pixels(const J2kSpec* spec, unsigned char* px)
 {
     for (int y = 0; y < spec->h; ++y) {
         for (int x = 0; x < spec->w; ++x) {
-            int r, g, b, a;
-            fixture_expected_pixel(spec->seed, x, y, &r, &g, &b, &a);
+            pixel_bgra want = fixture_expected_pixel(spec->seed, x, y);
             unsigned char* p = px + ((size_t)y * (size_t)spec->w + (size_t)x) *
                                (size_t)spec->channels;
             if (spec->channels == 1) {
                 p[0] = (unsigned char)fixture_gray_at(spec->seed, x, y);
                 continue;
             }
-            p[0] = (unsigned char)r; p[1] = (unsigned char)g; p[2] = (unsigned char)b;
+            p[0] = pixel_bgra_getr(want); p[1] = pixel_bgra_getg(want); p[2] = pixel_bgra_getb(want);
             if (spec->channels == 4)
                 p[3] = (unsigned char)fixture_alpha_at(spec->seed, x, y);
         }

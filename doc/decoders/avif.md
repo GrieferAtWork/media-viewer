@@ -44,7 +44,7 @@ are decoded one at a time on demand. `avifImageYUVToRGB` converts every frame to
 
 Encoded by FFmpeg with `libaom-av1` at `crf 0` (libavif here is decode-only). A
 fixture is a flat colour, or a grid of flat 8x8 blocks; the colour of frame N adds
-53 per frame to the seed. `fixture_avif_pixel(spec, frame, x, y, ...)` is what the
+53 per frame to the seed. `fixture_avif_pixel(spec, frame, x, y)` is what the
 decoder reads back, and a decoded sample never differs from it by more than
 `AVIF_TOLERANCE` (2). Pictures with 4:2:0 chroma are one flat colour: chroma
 interpolation between two neighbouring block colours shifts samples by tens.

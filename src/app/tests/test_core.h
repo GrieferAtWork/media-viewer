@@ -99,7 +99,7 @@ void _test_commit_failure(const char* fmt, ...);
 /* Region golden check: fails if the region is outside the frame or any pixel
    differs. Dumps build\selftest\fail-T<id>.png with the region marked red. */
 void expect_region_is(const Frame* f, int x0, int y0, int x1, int y1,
-                      int r, int g, int b, int a, const char* what);
+                      pixel_bgra want, const char* what);
 
 /* Negative probe: assertions made inside a probe are expected to fail; the
    harness must catch them without failing the enclosing test. */

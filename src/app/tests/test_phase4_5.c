@@ -80,12 +80,14 @@ static void expect_pixels_match(const Image* im, unsigned int seed, const char* 
 
     for (int y = 0; y < im->h; ++y) {
         for (int x = 0; x < im->w; ++x) {
-            int er, eg, eb, ea, r, g, b, a;
-            fixture_expected_pixel(seed, x, y, &er, &eg, &eb, &ea);
-            test_image_px(im, x, y, &r, &g, &b, &a);
-            expect(r == er && g == eg && b == eb && a == ea,
+            pixel_bgra want = fixture_expected_pixel(seed, x, y);
+            pixel_bgra got  = test_image_px(im, x, y);
+            expect(got == want,
                    "%s pixel (%d,%d) is %d,%d,%d,%d; the fixture has %d,%d,%d,%d",
-                   what, x, y, r, g, b, a, er, eg, eb, ea);
+                   what, x, y, pixel_bgra_getr(got), pixel_bgra_getg(got),
+                   pixel_bgra_getb(got), pixel_bgra_geta(got),
+                   pixel_bgra_getr(want), pixel_bgra_getg(want),
+                   pixel_bgra_getb(want), pixel_bgra_geta(want));
             if (test_failure_count() > 8) return;   /* one dump of detail is enough */
         }
     }
@@ -707,12 +709,16 @@ static void t4_21_a_frame_sequence_ends_with_load_end(void)
     expect(raster.w == req.dst_w && raster.h == req.dst_h,
            "the raster is %dx%d, the request asked for %dx%d",
            raster.w, raster.h, req.dst_w, req.dst_h);
-    int r, g, b, a;
-    test_image_px(&raster, 0, 0, &r, &g, &b, &a);
-    expect(r == 125 && a == 255, "the raster at zoom 2.5 starts with %d,%d,%d,%d", r, g, b, a);
-    test_image_px(&raster, 5, 3, &r, &g, &b, &a);
-    expect(r == 125 && g == 4 + 1 + 5 && b == 3 + 2 + 3,
-           "the raster corner is %d,%d,%d", r, g, b);
+    pixel_bgra px = test_image_px(&raster, 0, 0);
+    expect(pixel_bgra_getr(px) == 125 && pixel_bgra_geta(px) == 255,
+           "the raster at zoom 2.5 starts with %d,%d,%d,%d",
+           pixel_bgra_getr(px), pixel_bgra_getg(px),
+           pixel_bgra_getb(px), pixel_bgra_geta(px));
+    px = test_image_px(&raster, 5, 3);
+    expect(pixel_bgra_getr(px) == 125 && pixel_bgra_getg(px) == 4 + 1 + 5 &&
+           pixel_bgra_getb(px) == 3 + 2 + 3,
+           "the raster corner is %d,%d,%d",
+           pixel_bgra_getr(px), pixel_bgra_getg(px), pixel_bgra_getb(px));
     image_fini(&raster);
 
     image_fini(&img);
@@ -768,10 +774,10 @@ static void t4_22_the_sink_owns_what_it_is_handed(void)
     expect(g_adopted_thumb.w == 2 && g_adopted_thumb.h == 2,
            "the thumbnail is %dx%d, the handler built 2x2",
            g_adopted_thumb.w, g_adopted_thumb.h);
-    int r, g, b, a;
-    test_image_px(&g_adopted_thumb, 1, 1, &r, &g, &b, &a);
-    expect(r == 90 && g == 40 && b == 50 && a == 255, "the thumbnail pixel is %d,%d,%d,%d",
-           r, g, b, a);
+    pixel_bgra px = test_image_px(&g_adopted_thumb, 1, 1);
+    expect(px == pixel_bgra_of(50, 40, 90, 255), "the thumbnail pixel is %d,%d,%d,%d",
+           pixel_bgra_getr(px), pixel_bgra_getg(px),
+           pixel_bgra_getb(px), pixel_bgra_geta(px));
     image_fini(&g_adopted_thumb);
     g_seq_loader.close(ctx);
 

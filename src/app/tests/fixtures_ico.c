@@ -49,8 +49,7 @@ static bool transparent_at(unsigned int seed, int x, int y)
     return fixture_alpha_at(seed, x, y) < 128u;
 }
 
-void fixture_ico_pixel(unsigned int seed, int x, int y, int bpp, bool mask,
-                       int* r, int* g, int* b, int* a)
+pixel_bgra fixture_ico_pixel(unsigned int seed, int x, int y, int bpp, bool mask)
 {
     int px = x, py = y;
     /* An indexed entry stores its column as the palette index; its rows repeat. */
@@ -58,18 +57,20 @@ void fixture_ico_pixel(unsigned int seed, int x, int y, int bpp, bool mask,
     else if (bpp == 4) { px = x & 15;   py = 0; }
     else if (bpp == 1) { px = x & 1;    py = 0; }
 
-    int er, eg, eb, ea;
-    fixture_expected_pixel(seed, px, py, &er, &eg, &eb, &ea);
+    pixel_bgra want = fixture_expected_pixel(seed, px, py);
+    int r = pixel_bgra_getr(want);
+    int g = pixel_bgra_getg(want);
+    int b = pixel_bgra_getb(want);
 
     if (bpp == 16) {
-        er = ((er >> 3) * 255) / 31;
-        eg = ((eg >> 3) * 255) / 31;
-        eb = ((eb >> 3) * 255) / 31;
+        r = ((r >> 3) * 255) / 31;
+        g = ((g >> 3) * 255) / 31;
+        b = ((b >> 3) * 255) / 31;
     }
 
-    *r = er; *g = eg; *b = eb;
-    if (bpp == 32 || bpp == 0) *a = (int)fixture_alpha_at(seed, x, y);
-    else                       *a = (mask && transparent_at(seed, x, y)) ? 0 : 255;
+    int a = (bpp == 32 || bpp == 0) ? (int)fixture_alpha_at(seed, x, y)
+                                    : (mask && transparent_at(seed, x, y)) ? 0 : 255;
+    return pixel_bgra_of(b, g, r, a);
 }
 
 /* The bytes of a BMP entry, palette and AND mask included. */
@@ -96,11 +97,10 @@ static unsigned char* build_bmp(int w, int h, int bpp, bool mask,
     /* An indexed entry's palette holds the seeded colour of its index. */
     if (bpp <= 8) {
         for (int i = 0; i < (1 << bpp); ++i) {
-            int r, g, bl, a;
-            fixture_expected_pixel(seed, i, 0, &r, &g, &bl, &a);
-            b[40 + i * 4 + 0] = (unsigned char)bl;
-            b[40 + i * 4 + 1] = (unsigned char)g;
-            b[40 + i * 4 + 2] = (unsigned char)r;
+            pixel_bgra want = fixture_expected_pixel(seed, i, 0);
+            b[40 + i * 4 + 0] = pixel_bgra_getb(want);
+            b[40 + i * 4 + 1] = pixel_bgra_getg(want);
+            b[40 + i * 4 + 2] = pixel_bgra_getr(want);
         }
     }
 
@@ -110,20 +110,22 @@ static unsigned char* build_bmp(int w, int h, int bpp, bool mask,
         unsigned char* p = b + at + (size_t)bmp_row_stride(w, bpp) * (size_t)row;
 
         for (int x = 0; x < w; ++x) {
-            int r, g, bl, a;
-            fixture_expected_pixel(seed, x, y, &r, &g, &bl, &a);
+            pixel_bgra want = fixture_expected_pixel(seed, x, y);
+            int r = pixel_bgra_getr(want);
+            int g = pixel_bgra_getg(want);
+            int bl = pixel_bgra_getb(want);
 
             switch (bpp) {
                 case 32:
-                    p[x * 4 + 0] = (unsigned char)bl;
-                    p[x * 4 + 1] = (unsigned char)g;
-                    p[x * 4 + 2] = (unsigned char)r;
+                    p[x * 4 + 0] = pixel_bgra_getb(want);
+                    p[x * 4 + 1] = pixel_bgra_getg(want);
+                    p[x * 4 + 2] = pixel_bgra_getr(want);
                     p[x * 4 + 3] = (unsigned char)fixture_alpha_at(seed, x, y);
                     break;
                 case 24:
-                    p[x * 3 + 0] = (unsigned char)bl;
-                    p[x * 3 + 1] = (unsigned char)g;
-                    p[x * 3 + 2] = (unsigned char)r;
+                    p[x * 3 + 0] = pixel_bgra_getb(want);
+                    p[x * 3 + 1] = pixel_bgra_getg(want);
+                    p[x * 3 + 2] = pixel_bgra_getr(want);
                     break;
                 case 16: {
                     unsigned v = (unsigned)(((r >> 3) << 10) | ((g >> 3) << 5) | (bl >> 3));

@@ -367,7 +367,7 @@ static void t11_36_a_decoding_video_is_paced_by_its_own_clock(Window* win)
     int fr, fg, fb;
     fixture_frame_colour(0, &fr, &fg, &fb);
     Frame* f = test_frame_capture(win, r);
-    expect_region_is(f, x0, y0, x1 - 1, y1 - 1, fr, fg, fb, 255, "the video frame in the pane");
+    expect_region_is(f, x0, y0, x1 - 1, y1 - 1, pixel_bgra_of(fb, fg, fr, 255), "the video frame in the pane");
     test_frame_free(f);
 
     config_set(cfg, "video-decode-ahead", "250");

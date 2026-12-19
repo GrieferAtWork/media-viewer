@@ -131,12 +131,15 @@ static void expect_page_pixels(const Image* im, unsigned int seed, int samples, 
 
     for (int y = 0; y < im->h; ++y) {
         for (int x = 0; x < im->w; ++x) {
-            int r, g, b, a, pr, pg, pb, pa;
-            fixture_tiff_pixel(seed, x, y, samples, bits, palette, alpha, &r, &g, &b, &a);
-            if (!test_image_px(im, x, y, &pr, &pg, &pb, &pa) ||
-                pr != r || pg != g || pb != b || pa != a) {
+            pixel_bgra want = fixture_tiff_pixel(seed, x, y, samples, bits, palette, alpha);
+            pixel_bgra got  = test_image_px(im, x, y);
+            if (got != want) {
                 expect(false, "%s pixel (%d,%d) is %d,%d,%d,%d; the page stores %d,%d,%d,%d",
-                       what, x, y, pr, pg, pb, pa, r, g, b, a);
+                       what, x, y,
+                       pixel_bgra_getr(got), pixel_bgra_getg(got),
+                       pixel_bgra_getb(got), pixel_bgra_geta(got),
+                       pixel_bgra_getr(want), pixel_bgra_getg(want),
+                       pixel_bgra_getb(want), pixel_bgra_geta(want));
                 return;
             }
         }

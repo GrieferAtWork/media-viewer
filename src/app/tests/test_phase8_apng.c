@@ -69,16 +69,14 @@ static void expect_flat(const Image* im, int index, int alpha, const char* what)
 
     int er, eg, eb;
     fixture_apng_color(index, &er, &eg, &eb);
+    pixel_bgra want = pixel_bgra_of(eb, eg, er, alpha);
     for (int y = 0; y < im->h && test_failure_count() <= 8; ++y) {
         for (int x = 0; x < im->w; ++x) {
-            int r, g, b, a;
-            if (!test_image_px(im, x, y, &r, &g, &b, &a)) {
-                expect(false, "%s has no pixel (%d,%d)", what, x, y);
-                return;
-            }
-            expect(r == er && g == eg && b == eb && a == alpha,
+            pixel_bgra got = test_image_px(im, x, y);
+            expect(got == want,
                    "%s pixel (%d,%d) is %d,%d,%d,%d; the fixture has %d,%d,%d,%d",
-                   what, x, y, r, g, b, a, er, eg, eb, alpha);
+                   what, x, y, pixel_bgra_getr(got), pixel_bgra_getg(got),
+                   pixel_bgra_getb(got), pixel_bgra_geta(got), er, eg, eb, alpha);
         }
     }
 }
@@ -86,26 +84,21 @@ static void expect_flat(const Image* im, int index, int alpha, const char* what)
 static void expect_color_at(const Image* im, int x, int y, int index, int alpha,
                             const char* what)
 {
-    int er, eg, eb, r, g, b, a;
-    if (!test_image_px(im, x, y, &r, &g, &b, &a)) {
-        expect(false, "%s has no pixel (%d,%d)", what, x, y);
-        return;
-    }
+    int er, eg, eb;
     fixture_apng_color(index, &er, &eg, &eb);
-    expect(r == er && g == eg && b == eb && a == alpha,
+    pixel_bgra got  = test_image_px(im, x, y);
+    pixel_bgra want = pixel_bgra_of(eb, eg, er, alpha);
+    expect(got == want,
            "%s pixel (%d,%d) is %d,%d,%d,%d; the fixture has %d,%d,%d,%d",
-           what, x, y, r, g, b, a, er, eg, eb, alpha);
+           what, x, y, pixel_bgra_getr(got), pixel_bgra_getg(got),
+           pixel_bgra_getb(got), pixel_bgra_geta(got), er, eg, eb, alpha);
 }
 
 static void expect_blank_at(const Image* im, int x, int y, const char* what)
 {
-    int r, g, b, a;
-    if (!test_image_px(im, x, y, &r, &g, &b, &a)) {
-        expect(false, "%s has no pixel (%d,%d)", what, x, y);
-        return;
-    }
-    expect(a == 0, "%s pixel (%d,%d) has alpha %d; nothing was painted there",
-           what, x, y, a);
+    pixel_bgra got = test_image_px(im, x, y);
+    expect(pixel_bgra_geta(got) == 0, "%s pixel (%d,%d) has alpha %d; nothing was painted there",
+           what, x, y, pixel_bgra_geta(got));
 }
 
 /* The canvas value of a blended frame, computed the same way the fixture was
@@ -114,19 +107,18 @@ static void expect_composite_at(const Image* im, int x, int y,
                                 int blend, int dst_index, int dst_alpha,
                                 int src_index, int src_alpha, const char* what)
 {
-    int dr, dg, db, sr, sg, sb, er, eg, eb, ea;
-    int r, g, b, a;
-    if (!test_image_px(im, x, y, &r, &g, &b, &a)) {
-        expect(false, "%s has no pixel (%d,%d)", what, x, y);
-        return;
-    }
+    int dr, dg, db, sr, sg, sb;
     fixture_apng_color(dst_index, &dr, &dg, &db);
     fixture_apng_color(src_index, &sr, &sg, &sb);
-    fixture_apng_composite(blend, dr, dg, db, dst_alpha, sr, sg, sb, src_alpha,
-                           &er, &eg, &eb, &ea);
-    expect(r == er && g == eg && b == eb && a == ea,
+    pixel_bgra got  = test_image_px(im, x, y);
+    pixel_bgra want = fixture_apng_composite(blend, pixel_bgra_of(db, dg, dr, dst_alpha),
+                                            pixel_bgra_of(sb, sg, sr, src_alpha));
+    expect(got == want,
            "%s pixel (%d,%d) is %d,%d,%d,%d; compositing gives %d,%d,%d,%d",
-           what, x, y, r, g, b, a, er, eg, eb, ea);
+           what, x, y, pixel_bgra_getr(got), pixel_bgra_getg(got),
+           pixel_bgra_getb(got), pixel_bgra_geta(got),
+           pixel_bgra_getr(want), pixel_bgra_getg(want),
+           pixel_bgra_getb(want), pixel_bgra_geta(want));
 }
 
 static bool pixels_equal(const Image* a, const Image* b)

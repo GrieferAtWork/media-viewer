@@ -99,15 +99,6 @@ static bool j2k_decode_fixture(const char* fixture, Image* out)
     return ok;
 }
 
-static void pixel_of(const Image* im, int x, int y, int* r, int* g, int* b, int* a)
-{
-    pixel_bgra px = im->bgra[(size_t)y * (size_t)im->w + (size_t)x];
-    *b = pixel_bgra_getb(px);
-    *g = pixel_bgra_getg(px);
-    *r = pixel_bgra_getr(px);
-    *a = pixel_bgra_geta(px);
-}
-
 /* Every pixel of a seeded fixture is fixture_expected_pixel's colour, with the
    alpha fixture's alpha where the codestream carries a fourth component. */
 static void expect_j2k_rgb(const Image* im, unsigned int seed, bool alpha,
@@ -117,16 +108,19 @@ static void expect_j2k_rgb(const Image* im, unsigned int seed, bool alpha,
 
     for (int y = 0; y < im->h; ++y) {
         for (int x = 0; x < im->w; ++x) {
-            int r, g, b, a;
-            pixel_of(im, x, y, &r, &g, &b, &a);
-            int wr, wg, wb, wa;
-            fixture_expected_pixel(seed, x, y, &wr, &wg, &wb, &wa);
-            if (alpha) wa = (int)fixture_alpha_at(seed, x, y);
+            pixel_bgra got  = test_image_px(im, x, y);
+            pixel_bgra want = fixture_expected_pixel(seed, x, y);
+            if (alpha) want = pixel_bgra_witha(want, (int)fixture_alpha_at(seed, x, y));
 
-            expect(r == wr && g == wg && b == wb,
+            expect(pixel_bgra_getr(got) == pixel_bgra_getr(want) &&
+                   pixel_bgra_getg(got) == pixel_bgra_getg(want) &&
+                   pixel_bgra_getb(got) == pixel_bgra_getb(want),
                    "%s pixel %d,%d is %d,%d,%d; the codestream says %d,%d,%d",
-                   what, x, y, r, g, b, wr, wg, wb);
-            expect(a == wa, "%s pixel %d,%d has alpha %d, not %d", what, x, y, a, wa);
+                   what, x, y, pixel_bgra_getr(got), pixel_bgra_getg(got), pixel_bgra_getb(got),
+                   pixel_bgra_getr(want), pixel_bgra_getg(want), pixel_bgra_getb(want));
+            expect(pixel_bgra_geta(got) == pixel_bgra_geta(want),
+                   "%s pixel %d,%d has alpha %d, not %d", what, x, y,
+                   pixel_bgra_geta(got), pixel_bgra_geta(want));
         }
     }
 }
@@ -140,11 +134,12 @@ static void expect_j2k_gray(const Image* im, unsigned int seed, const char* what
     for (int y = 0; y < im->h; ++y) {
         for (int x = 0; x < im->w; ++x) {
             int want = (int)fixture_gray_at(seed, x, y);
-            int r, g, b, a;
-            pixel_of(im, x, y, &r, &g, &b, &a);
-            expect(r == want && g == want && b == want && a == 255,
+            pixel_bgra got = test_image_px(im, x, y);
+            expect(pixel_bgra_getr(got) == want && pixel_bgra_getg(got) == want &&
+                   pixel_bgra_getb(got) == want && pixel_bgra_geta(got) == 255,
                    "%s pixel %d,%d is %d,%d,%d,%d; the codestream says %d gray",
-                   what, x, y, r, g, b, a, want);
+                   what, x, y, pixel_bgra_getr(got), pixel_bgra_getg(got),
+                   pixel_bgra_getb(got), pixel_bgra_geta(got), want);
         }
     }
 }

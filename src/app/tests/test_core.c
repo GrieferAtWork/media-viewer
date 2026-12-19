@@ -275,7 +275,7 @@ static void dump_failure_frame(const Frame* f, int x0, int y0, int x1, int y1)
 }
 
 void expect_region_is(const Frame* f, int x0, int y0, int x1, int y1,
-                      int r, int g, int b, int a, const char* what)
+                      pixel_bgra want, const char* what)
 {
     if (!f) {
         record_failure("no frame to compare against");
@@ -291,11 +291,12 @@ void expect_region_is(const Frame* f, int x0, int y0, int x1, int y1,
         return;
     }
 
-    int bad_x = -1, bad_y = -1, pr = 0, pg = 0, pb = 0, pa = 0;
+    pixel_bgra got  = 0;
+    int bad_x = -1, bad_y = -1;
     for (int y = y0; y <= y1 && bad_x < 0; ++y) {
         for (int x = x0; x <= x1; ++x) {
-            if (!test_frame_px(f, x, y, &pr, &pg, &pb, &pa) ||
-                pr != r || pg != g || pb != b || pa != a) {
+            got = test_frame_px(f, x, y);
+            if (got != want) {
                 bad_x = x; bad_y = y;
                 break;
             }
@@ -306,7 +307,11 @@ void expect_region_is(const Frame* f, int x0, int y0, int x1, int y1,
 
     char* msg = heap_format("%s: region (%d,%d)-(%d,%d) expected %d,%d,%d,%d "
                             "but got %d,%d,%d,%d at (%d,%d)",
-                            what, x0, y0, x1, y1, r, g, b, a, pr, pg, pb, pa,
+                            what, x0, y0, x1, y1,
+                            pixel_bgra_getr(want), pixel_bgra_getg(want),
+                            pixel_bgra_getb(want), pixel_bgra_geta(want),
+                            pixel_bgra_getr(got), pixel_bgra_getg(got),
+                            pixel_bgra_getb(got), pixel_bgra_geta(got),
                             bad_x, bad_y);
     record_failure(msg);
     free(msg);
@@ -595,9 +600,10 @@ int test_ink_extent(const Frame* f, int y0, int y1, int* left, int* right)
     *right = -1;
     for (int y = y0; y < y1; ++y)
         for (int x = 0; x < f->w; ++x) {
-            int r, g, b, a;
-            if (!test_frame_px(f, x, y, &r, &g, &b, &a)) return -1;
-            if (r == cfg->display_bg[0] && g == cfg->display_bg[1] && b == cfg->display_bg[2])
+            pixel_bgra px = test_frame_px(f, x, y);
+            if (pixel_bgra_getr(px) == cfg->display_bg[0] &&
+                pixel_bgra_getg(px) == cfg->display_bg[1] &&
+                pixel_bgra_getb(px) == cfg->display_bg[2])
                 continue;
             ++n;
             if (x < *left) *left = x;

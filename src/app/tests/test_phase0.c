@@ -27,9 +27,9 @@ static int count_pixels_equal(const Frame* f, int x0, int y0, int x1, int y1,
     int n = 0;
     for (int y = y0; y <= y1; ++y)
         for (int x = x0; x <= x1; ++x) {
-            int pr, pg, pb, pa;
-            if (test_frame_px(f, x, y, &pr, &pg, &pb, &pa) &&
-                pr == r && pg == g && pb == b) n++;
+            pixel_bgra px = test_frame_px(f, x, y);
+            if (pixel_bgra_getr(px) == r && pixel_bgra_getg(px) == g &&
+                pixel_bgra_getb(px) == b) n++;
         }
     return n;
 }
@@ -107,7 +107,9 @@ static void t0_1_negative_probe(Window* win)
 
     /* Pixel probing must notice a wrong colour and dump a PNG. */
     test_probe_begin();
-    expect_region_is(f, 0, 0, 3, 3, 255, 0, 0, 255, "top-left corner (impossibly red)");
+    expect_region_is(f, 0, 0, 3, 3,
+                     pixel_bgra_of(0, 0, 255, 255),
+                     "top-left corner (impossibly red)");
     int region_caught = test_probe_end();
     expect(region_caught >= 1, "the region probe did not detect the wrong colour");
 
@@ -123,11 +125,12 @@ static void t0_1_negative_probe(Window* win)
         pixels_to_bgra((pixel_bgra*)dumped, (size_t)w * (size_t)h);
 
         Frame dumped_frame = { w, h, (pixel_bgra*)dumped };
-        int r, g, b, a;
         bool red_found = false;
-        for (int x = 0; x <= 3 && !red_found; ++x)
-            if (test_frame_px(&dumped_frame, x, 0, &r, &g, &b, &a) &&
-                r == 255 && g == 0 && b == 0) red_found = true;
+        for (int x = 0; x <= 3 && !red_found; ++x) {
+            pixel_bgra px = test_frame_px(&dumped_frame, x, 0);
+            if (pixel_bgra_getr(px) == 255 && pixel_bgra_getg(px) == 0 &&
+                pixel_bgra_getb(px) == 0) red_found = true;
+        }
         expect(red_found, "the failure dump does not mark the region in red");
         free(dumped);
     }
@@ -135,7 +138,7 @@ static void t0_1_negative_probe(Window* win)
 
     /* A region outside the frame is an error, not a silently skipped check. */
     test_probe_begin();
-    expect_region_is(f, f->w - 1, f->h - 1, f->w + 5, f->h + 5, 0, 0, 0, 255,
+    expect_region_is(f, f->w - 1, f->h - 1, f->w + 5, f->h + 5, pixel_bgra_of(0, 0, 0, 255),
                      "region running past the frame edge");
     expect(test_probe_end() == 1,
            "an out-of-frame region was not rejected as a bad assertion");
@@ -175,8 +178,9 @@ static void t0_2_window_and_capture(Window* win)
                                          cfg->display_bg[0], cfg->display_bg[1], cfg->display_bg[2]);
     expect(w * h - black_pixels > 0, "the captured frame is entirely the background colour");
 
-    expect_region_is(f, 0, 0, 0, 0, cfg->display_bg[0], cfg->display_bg[1],
-                     cfg->display_bg[2], 255, "display background");
+    expect_region_is(f, 0, 0, 0, 0,
+                     pixel_bgra_of(cfg->display_bg[2], cfg->display_bg[1], cfg->display_bg[0], 255),
+                     "display background");
 
     int bar_h = ui_bar_thickness(window_bar(win));
     expect(bar_h == dpi_scale(cfg->bar_thickness, (UINT)dpi),
@@ -192,20 +196,20 @@ static void t0_2_window_and_capture(Window* win)
     /* The band boundary is exactly ui_bar_thickness(): bar colour below,
        display background above. */
     expect_region_is(f, w - 40, bar_top, w - 10, h - 1,
-                     cfg->bar_bg[0], cfg->bar_bg[1], cfg->bar_bg[2], 255,
+                     pixel_bgra_of(cfg->bar_bg[2], cfg->bar_bg[1], cfg->bar_bg[0], 255),
                      "control-bar band");
     expect_region_is(f, 0, bar_top - 1, w - 1, bar_top - 1,
-                     cfg->display_bg[0], cfg->display_bg[1], cfg->display_bg[2], 255,
+                     pixel_bgra_of(cfg->display_bg[2], cfg->display_bg[1], cfg->display_bg[0], 255),
                      "row just above the control bar");
 
     /* The placeholder status line renders above the bar. */
     int text_pixels = 0;
     for (int y = 0; y < bar_top; ++y)
         for (int x = 0; x < w; ++x) {
-            int pr, pg, pb, pa;
-            if (test_frame_px(f, x, y, &pr, &pg, &pb, &pa) &&
-                (pr != cfg->display_bg[0] || pg != cfg->display_bg[1] ||
-                 pb != cfg->display_bg[2])) text_pixels++;
+            pixel_bgra px = test_frame_px(f, x, y);
+            if (pixel_bgra_getr(px) != cfg->display_bg[0] ||
+                pixel_bgra_getg(px) != cfg->display_bg[1] ||
+                pixel_bgra_getb(px) != cfg->display_bg[2]) text_pixels++;
         }
     expect(text_pixels > 20,
            "no status text rendered above the control bar (%d non-background pixels)",
@@ -231,11 +235,11 @@ static void t0_3_config_seam(Window* win)
     Frame* f = test_frame_capture(win, window_render(win));
     expect(f != NULL, "test_frame_capture(win) failed: %s", util_last_error());
     if (f) {
-        expect_region_is(f, 0, 0, 0, 0, 0x12, 0x34, 0x56, 255,
+        expect_region_is(f, 0, 0, 0, 0, pixel_bgra_of(0x56, 0x34, 0x12, 255),
                          "display background after a config change");
         int bar_top = h - ui_bar_thickness(window_bar(win));
         expect_region_is(f, w - 40, bar_top + 2, w - 10, h - 1,
-                         0xFE, 0xDC, 0xBA, 255, "bar colour after a config change");
+                         pixel_bgra_of(0xBA, 0xDC, 0xFE, 255), "bar colour after a config change");
         test_frame_free(f);
     }
 
@@ -250,9 +254,9 @@ static void t0_3_config_seam(Window* win)
                bar_h, dpi_scale(80, dpi));
         int bar_top = f->h - bar_h;
         expect_region_is(f, 0, bar_top, f->w - 1, f->h - 1,
-                         0xFE, 0xDC, 0xBA, 255, "the thicker bar band");
+                         pixel_bgra_of(0xBA, 0xDC, 0xFE, 255), "the thicker bar band");
         expect_region_is(f, 0, bar_top - 1, f->w - 1, bar_top - 1,
-                         0x12, 0x34, 0x56, 255, "background above the thicker bar");
+                         pixel_bgra_of(0x56, 0x34, 0x12, 255), "background above the thicker bar");
         test_frame_free(f);
     }
 
@@ -343,21 +347,22 @@ static void t0_4_fixture_roundtrip(void)
         const int probes[4][2] = { { 0, 0 }, { W - 1, H - 1 }, { 7, 5 }, { 3, 11 } };
         for (int p = 0; p < 4; ++p) {
             int x = probes[p][0], y = probes[p][1];
-            int er, eg, eb, ea, ar, ag, ab;
-            fixture_expected_pixel(SEED, x, y, &er, &eg, &eb, &ea);
+            int ar, ag, ab;
+            pixel_bgra want = fixture_expected_pixel(SEED, x, y);
             size_t i = ((size_t)y * (size_t)w + (size_t)x) * 4;
             ar = rgba[i]; ag = rgba[i + 1]; ab = rgba[i + 2];
-            expect(ar == er && ag == eg && ab == eb,
+            expect(ar == pixel_bgra_getr(want) && ag == pixel_bgra_getg(want) &&
+                   ab == pixel_bgra_getb(want),
                    "pixel (%d,%d) = %d,%d,%d but the seed model says %d,%d,%d",
-                   x, y, ar, ag, ab, er, eg, eb);
+                   x, y, ar, ag, ab,
+                   pixel_bgra_getr(want), pixel_bgra_getg(want), pixel_bgra_getb(want));
         }
         free(rgba);
     }
 
     /* The same seed round-trips through the other writers. */
     const int px = 4, py = 9;
-    int er, eg, eb, ea;
-    fixture_expected_pixel(SEED, px, py, &er, &eg, &eb, &ea);
+    pixel_bgra want = fixture_expected_pixel(SEED, px, py);
 
     const char* others[] = { "t03_seed.bmp", "t03_seed.ppm", "t03_seed.pgm", "t03_seed.tga" };
     for (size_t i = 0; i < countof(others); ++i) {
@@ -375,9 +380,11 @@ static void t0_4_fixture_roundtrip(void)
                 expect(r >= gray - 1 && r <= gray + 1,
                        "%s pixel is %d, expected luminance %d", p, r, gray);
             } else {
-                expect(r == er && g == eg && b == eb,
+                expect(r == pixel_bgra_getr(want) && g == pixel_bgra_getg(want) &&
+                       b == pixel_bgra_getb(want),
                        "%s pixel (%d,%d) = %d,%d,%d, expected %d,%d,%d",
-                       p, px, py, r, g, b, er, eg, eb);
+                       p, px, py, r, g, b,
+                       pixel_bgra_getr(want), pixel_bgra_getg(want), pixel_bgra_getb(want));
             }
             free(dec);
         }
@@ -502,7 +509,7 @@ static void t0_7_input_injection(Window* win)
     Frame* f = test_frame_capture(win, window_render(win));
     if (f) {
         expect_region_is(f, 0, h - 1, w - 1, h - 1,
-                         cfg->display_bg[0], cfg->display_bg[1], cfg->display_bg[2], 255,
+                         pixel_bgra_of(cfg->display_bg[2], cfg->display_bg[1], cfg->display_bg[0], 255),
                          "control bar removed in fullscreen");
         test_frame_free(f);
     }

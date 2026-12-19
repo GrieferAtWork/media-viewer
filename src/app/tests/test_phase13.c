@@ -91,7 +91,7 @@ void test_expect_flat_frame(Window* win, int frame, const char* what)
     if (x1 <= x0 || y1 <= y0) return;
 
     Frame* f = test_frame_capture(win, window_render(win));
-    expect_region_is(f, x0, y0, x1 - 1, y1 - 1, r, g, b, 255, what);
+    expect_region_is(f, x0, y0, x1 - 1, y1 - 1, pixel_bgra_of(b, g, r, 255), what);
     test_frame_free(f);
 }
 
@@ -454,9 +454,9 @@ static int area_pixels_off_colour(const Frame* f, int band_top, int x0, int y0, 
     for (int y = 0; y < band_top; ++y)
         for (int x = 0; x < f->w; ++x) {
             if (x >= x0 && x < x1 && y >= y0 && y < y1) continue;
-            int pr, pg, pb, pa;
-            if (test_frame_px(f, x, y, &pr, &pg, &pb, &pa) &&
-                (pr != r || pg != g || pb != b)) ++off;
+            pixel_bgra px = test_frame_px(f, x, y);
+            if (pixel_bgra_getr(px) != r || pixel_bgra_getg(px) != g ||
+                pixel_bgra_getb(px) != b) ++off;
         }
     return off;
 }
@@ -498,7 +498,7 @@ static void t13_11_backdrop_tracks_view(Window* win)
     test_video_settle(win);
     Frame* band = test_frame_capture(win, window_render(win));
     expect_region_is(band, areas.band.left, areas.band.top, band->w - 1, band->h - 1,
-                     0x77, 0x88, 0x99, 255,
+                     pixel_bgra_of(0x99, 0x88, 0x77, 255),
                      "the band did not take the changed bar colour");
     test_frame_free(band);
 
@@ -540,9 +540,9 @@ static int region_off_colour(const Frame* f, int x0, int y0, int x1, int y1,
 {
     for (int y = y0; y <= y1; ++y) {
         for (int x = x0; x <= x1; ++x) {
-            int pr, pg, pb, pa;
-            if (!test_frame_px(f, x, y, &pr, &pg, &pb, &pa)) return -2;
-            if (abs(pr - r) > tol || abs(pg - g) > tol || abs(pb - b) > tol)
+            pixel_bgra px = test_frame_px(f, x, y);
+            if (abs(pixel_bgra_getr(px) - r) > tol || abs(pixel_bgra_getg(px) - g) > tol ||
+                abs(pixel_bgra_getb(px) - b) > tol)
                 return y * (x1 - x0 + 1) + x;
         }
     }
@@ -576,8 +576,8 @@ static void t13_12_pan_above_top_edge(Window* win)
     expect(off < 0, "the bottom band of the video is not its flat colour (pixel %d)", off);
 
     /* The colour the app renders for that band, taken as the reference for the pans. */
-    int ar, ag, ab, aa;
-    if (test_frame_px(f, x0 + 1, y1 - 1, &ar, &ag, &ab, &aa)) { br = ar; bg = ag; bb = ab; }
+    pixel_bgra ref = test_frame_px(f, x0 + 1, y1 - 1);
+    if (ref) { br = pixel_bgra_getr(ref); bg = pixel_bgra_getg(ref); bb = pixel_bgra_getb(ref); }
     test_frame_free(f);
 
     /* 100x: the frame is far taller than the media area, so panning up moves its
@@ -643,7 +643,7 @@ static void t13_13_a_frame_leaves_the_backdrop(Window* win)
     video_set_playing(video, true);
     advance_one_frame(video, win);
     Frame* f = test_frame_capture(win, r);
-    expect_region_is(f, 0, 0, kTintW - 1, kTintH - 1, kTintR, kTintG, kTintB, 255,
+    expect_region_is(f, 0, 0, kTintW - 1, kTintH - 1, pixel_bgra_of(kTintB, kTintG, kTintR, 255),
                      "the frame composite repainted the backdrop beside the media rect");
     test_frame_free(f);
 
@@ -651,7 +651,7 @@ static void t13_13_a_frame_leaves_the_backdrop(Window* win)
     transform_pan(media_view(item), 40, 0);
     test_video_settle(win);
     f = test_frame_capture(win, r);
-    expect_region_is(f, 0, 0, kTintW - 1, kTintH - 1, 0x11, 0x22, 0x33, 255,
+    expect_region_is(f, 0, 0, kTintW - 1, kTintH - 1, pixel_bgra_of(0x33, 0x22, 0x11, 255),
                      "the pan did not repaint the backdrop beside the media rect");
     test_frame_free(f);
 }

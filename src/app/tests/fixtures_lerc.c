@@ -31,8 +31,8 @@ double fixture_lerc_value(const LercSpec* spec, int x, int y, int component)
         return spec->min + spec->span * (double)i / (double)n;
     }
 
-    int r, g, b, a;
-    fixture_expected_pixel(spec->seed, x, y, &r, &g, &b, &a);
+    pixel_bgra px = fixture_expected_pixel(spec->seed, x, y);
+    int r = pixel_bgra_getr(px), g = pixel_bgra_getg(px), b = pixel_bgra_getb(px);
 
     if (component == 0)
         return (spec->depth * spec->bands == 1)

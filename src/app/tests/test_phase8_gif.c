@@ -69,42 +69,35 @@ static void expect_flat(const Image* im, int index, const char* what)
 
     int er, eg, eb;
     fixture_gif_color(index, &er, &eg, &eb);
+    pixel_bgra want = pixel_bgra_of(eb, eg, er, 255);
     for (int y = 0; y < im->h && test_failure_count() <= 8; ++y) {
         for (int x = 0; x < im->w; ++x) {
-            int r, g, b, a;
-            if (!test_image_px(im, x, y, &r, &g, &b, &a)) {
-                expect(false, "%s has no pixel (%d,%d)", what, x, y);
-                return;
-            }
-            expect(r == er && g == eg && b == eb && a == 255,
+            pixel_bgra got = test_image_px(im, x, y);
+            expect(got == want,
                    "%s pixel (%d,%d) is %d,%d,%d,%d; the fixture has %d,%d,%d,255",
-                   what, x, y, r, g, b, a, er, eg, eb);
+                   what, x, y, pixel_bgra_getr(got), pixel_bgra_getg(got),
+                   pixel_bgra_getb(got), pixel_bgra_geta(got), er, eg, eb);
         }
     }
 }
 
 static void expect_color_at(const Image* im, int x, int y, int index, const char* what)
 {
-    int er, eg, eb, r, g, b, a;
-    if (!test_image_px(im, x, y, &r, &g, &b, &a)) {
-        expect(false, "%s has no pixel (%d,%d)", what, x, y);
-        return;
-    }
+    int er, eg, eb;
     fixture_gif_color(index, &er, &eg, &eb);
-    expect(r == er && g == eg && b == eb && a == 255,
+    pixel_bgra got  = test_image_px(im, x, y);
+    pixel_bgra want = pixel_bgra_of(eb, eg, er, 255);
+    expect(got == want,
            "%s pixel (%d,%d) is %d,%d,%d,%d; the fixture has %d,%d,%d,255",
-           what, x, y, r, g, b, a, er, eg, eb);
+           what, x, y, pixel_bgra_getr(got), pixel_bgra_getg(got),
+           pixel_bgra_getb(got), pixel_bgra_geta(got), er, eg, eb);
 }
 
 static void expect_blank_at(const Image* im, int x, int y, const char* what)
 {
-    int r, g, b, a;
-    if (!test_image_px(im, x, y, &r, &g, &b, &a)) {
-        expect(false, "%s has no pixel (%d,%d)", what, x, y);
-        return;
-    }
-    expect(a == 0, "%s pixel (%d,%d) has alpha %d; nothing was painted there",
-           what, x, y, a);
+    pixel_bgra got = test_image_px(im, x, y);
+    expect(pixel_bgra_geta(got) == 0, "%s pixel (%d,%d) has alpha %d; nothing was painted there",
+           what, x, y, pixel_bgra_geta(got));
 }
 
 static bool pixels_equal(const Image* a, const Image* b)

@@ -3,6 +3,7 @@
 
 #include <stddef.h>
 #include <stdbool.h>
+#include "../pixel.h"   /* pixel_bgra */
 
 /* --------------------------------------------------------------------------
    fixtures_rast.c - Sun Raster fixtures for the sun raster reader. Every
@@ -58,8 +59,7 @@ extern const RastSpec RAST_SECOND;    /* the second: 10x8, 8 bits */
 
 size_t fixture_rast_row_bytes(int w, int depth);
 unsigned int fixture_rast_index(const RastSpec* s, int x, int y);
-void   fixture_rast_pixel(const RastSpec* s, int x, int y,
-                          int* r, int* g, int* b, int* a);
+pixel_bgra fixture_rast_pixel(const RastSpec* s, int x, int y);
 
 
 #endif

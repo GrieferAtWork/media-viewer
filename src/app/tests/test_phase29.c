@@ -103,15 +103,6 @@ static bool avif_decode_fixture(const char* fixture, Image* out)
     return ok;
 }
 
-static void pixel_of(const Image* im, int x, int y, int* r, int* g, int* b, int* a)
-{
-    pixel_bgra px = im->bgra[(size_t)y * (size_t)im->w + (size_t)x];
-    *b = pixel_bgra_getb(px);
-    *g = pixel_bgra_getg(px);
-    *r = pixel_bgra_getr(px);
-    *a = pixel_bgra_geta(px);
-}
-
 /* Every pixel of a seeded fixture is fixture_avif_pixel's colour, within the
    fixture's tolerance. */
 static void expect_avif_pixels(const Image* im, const AvifSpec* spec, int frame,
@@ -121,15 +112,16 @@ static void expect_avif_pixels(const Image* im, const AvifSpec* spec, int frame,
 
     for (int y = 0; y < im->h; ++y) {
         for (int x = 0; x < im->w; ++x) {
-            int r, g, b, a;
-            pixel_of(im, x, y, &r, &g, &b, &a);
-            int wr, wg, wb, wa;
-            fixture_avif_pixel(spec, frame, x, y, &wr, &wg, &wb, &wa);
+            pixel_bgra got  = test_image_px(im, x, y);
+            pixel_bgra want = fixture_avif_pixel(spec, frame, x, y);
 
-            expect(abs(r - wr) <= AVIF_TOLERANCE && abs(g - wg) <= AVIF_TOLERANCE &&
-                   abs(b - wb) <= AVIF_TOLERANCE && abs(a - wa) <= AVIF_TOLERANCE,
+            expect(channels_close(got, want, AVIF_TOLERANCE),
                    "%s pixel %d,%d is %d,%d,%d,%d; the file says %d,%d,%d,%d",
-                   what, x, y, r, g, b, a, wr, wg, wb, wa);
+                   what, x, y,
+                   pixel_bgra_getr(got), pixel_bgra_getg(got),
+                   pixel_bgra_getb(got), pixel_bgra_geta(got),
+                   pixel_bgra_getr(want), pixel_bgra_getg(want),
+                   pixel_bgra_getb(want), pixel_bgra_geta(want));
         }
     }
 }
@@ -265,9 +257,9 @@ static void t29_5_a_second_stream_is_the_alpha_channel(void)
         expect(image_has_alpha(&im), "avif_alpha.avif is reported as free of alpha");
         expect_avif_pixels(&im, &AVIF_ALPHA, 0, "avif_alpha.avif");
 
-        int r, g, b, a;
-        pixel_of(&im, 0, 0, &r, &g, &b, &a);
-        expect(a < 255, "the alpha of pixel 0,0 of avif_alpha.avif is %d", a);
+        pixel_bgra px = test_image_px(&im, 0, 0);
+        expect(pixel_bgra_geta(px) < 255,
+               "the alpha of pixel 0,0 of avif_alpha.avif is %d", pixel_bgra_geta(px));
     }
     image_fini(&im);
 }
@@ -282,10 +274,11 @@ static void t29_6_a_monochrome_picture_fills_every_channel(void)
     if (avif_decode_fixture("avif_gray.avif", &im)) {
         expect_avif_pixels(&im, &AVIF_GRAY, 0, "avif_gray.avif");
 
-        int r, g, b, a;
-        pixel_of(&im, 10, 10, &r, &g, &b, &a);
-        expect(abs(r - g) <= AVIF_TOLERANCE && abs(g - b) <= AVIF_TOLERANCE,
-               "the gray pixel 10,10 is %d,%d,%d", r, g, b);
+        pixel_bgra px = test_image_px(&im, 10, 10);
+        expect(abs(pixel_bgra_getr(px) - pixel_bgra_getg(px)) <= AVIF_TOLERANCE &&
+               abs(pixel_bgra_getg(px) - pixel_bgra_getb(px)) <= AVIF_TOLERANCE,
+               "the gray pixel 10,10 is %d,%d,%d",
+               pixel_bgra_getr(px), pixel_bgra_getg(px), pixel_bgra_getb(px));
     }
     image_fini(&im);
 }
@@ -312,10 +305,10 @@ static void t29_8_a_10_bit_picture_decodes(void)
     if (avif_decode_fixture("avif_10bit.avif", &im)) {
         expect_avif_pixels(&im, &AVIF_10BIT, 0, "avif_10bit.avif");
 
-        int r, g, b, a;
-        pixel_of(&im, 0, 0, &r, &g, &b, &a);
-        expect(r > 0 && g > 0 && b > 0, "the pixel 0,0 of avif_10bit.avif is %d,%d,%d",
-               r, g, b);
+        pixel_bgra px = test_image_px(&im, 0, 0);
+        expect(pixel_bgra_getr(px) > 0 && pixel_bgra_getg(px) > 0 && pixel_bgra_getb(px) > 0,
+               "the pixel 0,0 of avif_10bit.avif is %d,%d,%d",
+               pixel_bgra_getr(px), pixel_bgra_getg(px), pixel_bgra_getb(px));
     }
     image_fini(&im);
 }

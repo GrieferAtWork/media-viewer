@@ -126,8 +126,7 @@ static int dds_channel(unsigned long long pixel, unsigned long long mask, int fl
     return (int)(raw * 255ULL / ((1ULL << width) - 1ULL));
 }
 
-static void dds_pixel(const unsigned char* p, const DdsPix* pix,
-                      int* r, int* g, int* b, int* a)
+static pixel_bgra dds_pixel(const unsigned char* p, const DdsPix* pix)
 {
     app_assert(p != NULL);
     app_assert(pix != NULL);
@@ -135,18 +134,20 @@ static void dds_pixel(const unsigned char* p, const DdsPix* pix,
     unsigned long long v = 0;
     for (int i = 0; i < pix->bytes; ++i) v |= (unsigned long long)p[i] << (i * 8);
 
+    int r, g, b;
     if (pix->lum) {
         unsigned long long m = pix->rm ? pix->rm
                         : (pix->gm ? pix->gm
                         : (pix->bm ? pix->bm : pix->am));
-        *r = *g = *b = dds_channel(v, m, pix->flt);
+        r = g = b = dds_channel(v, m, pix->flt);
     } else {
-        *r = dds_channel(v, pix->rm, pix->flt);
-        *g = dds_channel(v, pix->gm, pix->flt);
-        *b = dds_channel(v, pix->bm, pix->flt);
+        r = dds_channel(v, pix->rm, pix->flt);
+        g = dds_channel(v, pix->gm, pix->flt);
+        b = dds_channel(v, pix->bm, pix->flt);
     }
 
-    *a = pix->am ? dds_channel(v, pix->am, pix->flt) : 255;
+    int a = pix->am ? dds_channel(v, pix->am, pix->flt) : 255;
+    return pixel_bgra_of(b, g, r, a);
 }
 
 /* A 5-bit or 6-bit block colour channel spread to 8 bits. */
@@ -437,13 +438,11 @@ static bool dds_row(const DdsCtx* c, const unsigned char* row, pixel_bgra* raste
 
     if (c->pix.bc == 0) {
         for (int x = 0; x < c->w; ++x) {
-            int r, g, b, a;
-            dds_pixel(row + (size_t)x * (size_t)c->pix.bytes, &c->pix, &r, &g, &b, &a);
+            pixel_bgra px = dds_pixel(row + (size_t)x * (size_t)c->pix.bytes, &c->pix);
 
-            if (a < 255) *state = ALPHA_YES;
+            if (pixel_bgra_geta(px) < 255) *state = ALPHA_YES;
 
-            raster[(size_t)row_index * (size_t)c->w + (size_t)x] =
-                pixel_bgra_of(b, g, r, a);
+            raster[(size_t)row_index * (size_t)c->w + (size_t)x] = px;
         }
         return true;
     }

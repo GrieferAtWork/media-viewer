@@ -28,30 +28,30 @@ void fixture_apng_color(int index, int* r, int* g, int* b)
     *b = g_levels[t % 4];
 }
 
-void fixture_apng_composite(int blend,
-                            int dr, int dg, int db, int da,
-                            int sr, int sg, int sb, int sa,
-                            int* out_r, int* out_g, int* out_b, int* out_a)
+pixel_bgra fixture_apng_composite(int blend, pixel_bgra dst, pixel_bgra src)
 {
-    if (blend == PNG_BLEND_OP_SOURCE) {
-        *out_r = sr; *out_g = sg; *out_b = sb; *out_a = sa;
-        return;
-    }
-    if (sa == 255) {
-        *out_r = sr; *out_g = sg; *out_b = sb; *out_a = 255;
-        return;
-    }
-    int a = sa, b = da;
+    if (blend == PNG_BLEND_OP_SOURCE)
+        return src;
+
+    int sa = pixel_bgra_geta(src);
+    if (sa == 255)
+        return pixel_bgra_of(pixel_bgra_getb(src), pixel_bgra_getg(src),
+                             pixel_bgra_getr(src), 255);
+
+    int a  = sa;
+    int b  = pixel_bgra_geta(dst);
     int out_alpha = a + b * (255 - a) / 255;
-    if (out_alpha <= 0) {
-        *out_r = *out_g = *out_b = *out_a = 0;
-        return;
-    }
-    *out_r = (sr * a + dr * b * (255 - a) / 255 + out_alpha / 2) / out_alpha;
-    *out_g = (sg * a + dg * b * (255 - a) / 255 + out_alpha / 2) / out_alpha;
-    *out_b = (sb * a + db * b * (255 - a) / 255 + out_alpha / 2) / out_alpha;
-    *out_a = out_alpha;
+    if (out_alpha <= 0) return 0;
+
+    int db = pixel_bgra_getb(dst), dg = pixel_bgra_getg(dst), dr = pixel_bgra_getr(dst);
+    int sb = pixel_bgra_getb(src), sg = pixel_bgra_getg(src), sr = pixel_bgra_getr(src);
+
+    return pixel_bgra_of((sb * a + db * b * (255 - a) / 255 + out_alpha / 2) / out_alpha,
+                        (sg * a + dg * b * (255 - a) / 255 + out_alpha / 2) / out_alpha,
+                        (sr * a + dr * b * (255 - a) / 255 + out_alpha / 2) / out_alpha,
+                        out_alpha);
 }
+
 
 /* ------------------------------------------------------------- valid APNG files */
 

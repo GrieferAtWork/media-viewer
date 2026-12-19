@@ -61,7 +61,7 @@ static void expect_flat_on_screen(Window* win, const Frame* f, int index, const 
     MediaRect r = test_display_rect(win);
     int er, eg, eb;
     fixture_gif_color(index, &er, &eg, &eb);
-    expect_region_is(f, r.x0, r.y0, r.x1 - 1, r.y1 - 1, er, eg, eb, 255, what);
+    expect_region_is(f, r.x0, r.y0, r.x1 - 1, r.y1 - 1, pixel_bgra_of(eb, eg, er, 255), what);
 }
 
 /* Do two captures differ anywhere inside the media rectangle? */
@@ -71,10 +71,11 @@ static int capture_difference(Window* win, const Frame* a, const Frame* b)
     int diff = 0;
     for (int y = r.y0; y < r.y1; ++y) {
         for (int x = r.x0; x < r.x1; ++x) {
-            int ar, ag, ab, aa, br, bg, bb, ba;
-            if (!test_frame_px(a, x, y, &ar, &ag, &ab, &aa)) return -1;
-            if (!test_frame_px(b, x, y, &br, &bg, &bb, &ba)) return -1;
-            if (ar != br || ag != bg || ab != bb) ++diff;
+            pixel_bgra pa = test_frame_px(a, x, y);
+            pixel_bgra pb = test_frame_px(b, x, y);
+            if (pixel_bgra_getr(pa) != pixel_bgra_getr(pb) ||
+                pixel_bgra_getg(pa) != pixel_bgra_getg(pb) ||
+                pixel_bgra_getb(pa) != pixel_bgra_getb(pb)) ++diff;
         }
     }
     return diff;
@@ -452,14 +453,14 @@ static void t8_8_gif_transparency(Window* win)
     expect(r.x1 - r.x0 == 6 && r.y1 - r.y0 == 6, "the 6x6 media occupies %dx%d screen pixels",
            r.x1 - r.x0, r.y1 - r.y0);
 
-    expect_region_is(f, r.x0, r.y0,     r.x1 - 1, r.y0,     12, 34, 56, 255,
+    expect_region_is(f, r.x0, r.y0,     r.x1 - 1, r.y0,     pixel_bgra_of(56, 34, 12, 255),
                      "the transparent row shows the media background");
-    expect_region_is(f, r.x0, r.y0 + 4, r.x1 - 1, r.y0 + 4, 12, 34, 56, 255,
+    expect_region_is(f, r.x0, r.y0 + 4, r.x1 - 1, r.y0 + 4, pixel_bgra_of(56, 34, 12, 255),
                      "the second transparent row shows the media background");
 
     int er, eg, eb;
     fixture_gif_color(1, &er, &eg, &eb);
-    expect_region_is(f, r.x0, r.y0 + 1, r.x1 - 1, r.y0 + 1, er, eg, eb, 255,
+    expect_region_is(f, r.x0, r.y0 + 1, r.x1 - 1, r.y0 + 1, pixel_bgra_of(eb, eg, er, 255),
                      "a painted row shows the frame colour");
     test_frame_free(f);
 
@@ -470,17 +471,19 @@ static void t8_8_gif_transparency(Window* win)
     r = test_display_rect(win);
     for (int y = 0; y < 6; ++y) {
         for (int x = 0; x < 6; ++x) {
-            int sr, sg, sb, sa;
-            if (!test_frame_px(g, r.x0 + x, r.y0 + y, &sr, &sg, &sb, &sa)) {
+            pixel_bgra px = test_frame_px(g, r.x0 + x, r.y0 + y);
+            if (px == 0) {
                 expect(false, "the pixel (%d,%d) is outside the capture", r.x0 + x, r.y0 + y);
                 break;
             }
             if (y % 4 != 0) continue;
             int cr, cg, cb;
             expect_media_bg(win, r.x0 + x, r.y0 + y, &cr, &cg, &cb);
-            expect(sr == cr && sg == cg && sb == cb,
+            expect(pixel_bgra_getr(px) == cr && pixel_bgra_getg(px) == cg &&
+                   pixel_bgra_getb(px) == cb,
                    "the transparent pixel (%d,%d) is %d,%d,%d; the tile there is %d,%d,%d",
-                   r.x0 + x, r.y0 + y, sr, sg, sb, cr, cg, cb);
+                   r.x0 + x, r.y0 + y,
+                   pixel_bgra_getr(px), pixel_bgra_getg(px), pixel_bgra_getb(px), cr, cg, cb);
         }
     }
     test_frame_free(g);
@@ -985,7 +988,7 @@ static void t8_79_a_frame_leaves_the_backdrop(Window* win)
     anim_tick(anim, kAnim4Delay[0]);
     play_settle(win);
     Frame* a = play_capture(win);
-    expect_region_is(a, 0, 0, 7, 5, 0xFF, 0x00, 0xFF, 255,
+    expect_region_is(a, 0, 0, 7, 5, pixel_bgra_of(0xFF, 0x00, 0xFF, 255),
                      "the frame composite repainted the backdrop beside the media rect");
     test_frame_free(a);
 
@@ -993,7 +996,7 @@ static void t8_79_a_frame_leaves_the_backdrop(Window* win)
     transform_pan(media_view(item), 40, 0);
     play_settle(win);
     Frame* b = play_capture(win);
-    expect_region_is(b, 0, 0, 7, 5, 0x11, 0x22, 0x33, 255,
+    expect_region_is(b, 0, 0, 7, 5, pixel_bgra_of(0x33, 0x22, 0x11, 255),
                      "the pan did not repaint the backdrop beside the media rect");
     test_frame_free(b);
 

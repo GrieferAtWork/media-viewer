@@ -30,9 +30,8 @@ static void fill_pixels(unsigned int seed, int w, int h, int channels,
                 p[0] = (unsigned char)fixture_gray_at(seed, x, y);
                 continue;
             }
-            int r, g, b, a;
-            fixture_expected_pixel(seed, x, y, &r, &g, &b, &a);
-            p[0] = (unsigned char)r; p[1] = (unsigned char)g; p[2] = (unsigned char)b;
+            pixel_bgra want = fixture_expected_pixel(seed, x, y);
+            p[0] = pixel_bgra_getr(want); p[1] = pixel_bgra_getg(want); p[2] = pixel_bgra_getb(want);
             if (channels == 4)
                 p[3] = (unsigned char)fixture_alpha_at(seed, x, y);
         }

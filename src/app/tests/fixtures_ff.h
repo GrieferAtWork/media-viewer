@@ -2,6 +2,7 @@
 #define APP_TESTS_FIXTURES_FF_H
 
 #include <stdbool.h>
+#include "../pixel.h"   /* pixel_bgra */
 
 /* --------------------------------------------------------------------------
    fixtures_ff.c - farbfeld fixtures for the farbfeld reader. A farbfeld file is
@@ -30,9 +31,8 @@ bool fixture_write_ff(const FfSpec* spec);
 /* The 16-bit sample `channel` (0=R, 1=G, 2=B, 3=A) of pixel (x, y) carries. */
 unsigned int fixture_ff_sample(const FfSpec* spec, int x, int y, int channel);
 
-/* The byte the decoder reads back for that sample: sample / 257. */
-void fixture_ff_pixel(const FfSpec* spec, int x, int y,
-                      int* r, int* g, int* b, int* a);
+/* The pixel the decoder reads back for that sample: sample / 257. */
+pixel_bgra fixture_ff_pixel(const FfSpec* spec, int x, int y);
 
 
 #endif

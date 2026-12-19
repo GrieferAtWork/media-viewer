@@ -86,15 +86,16 @@ static LoadStatus ico_open(const char* fixture, bool streaming,
 static void expect_ico_pixel(const Image* im, int x, int y,
                              unsigned int seed, int bpp, bool mask, const char* what)
 {
-    int r, g, b, a, er, eg, eb, ea;
-    if (!test_image_px(im, x, y, &r, &g, &b, &a)) {
-        expect(false, "%s has no pixel (%d,%d)", what, x, y);
-        return;
-    }
-    fixture_ico_pixel(seed, x, y, bpp, mask, &er, &eg, &eb, &ea);
-    expect(r == er && g == eg && b == eb && a == ea,
+    expect(image_is_valid(im) && x >= 0 && y >= 0 && x < im->w && y < im->h,
+           "%s has no pixel (%d,%d)", what, x, y);
+
+    pixel_bgra got  = test_image_px(im, x, y);
+    pixel_bgra want = fixture_ico_pixel(seed, x, y, bpp, mask);
+    expect(got == want,
            "%s pixel (%d,%d) is %d,%d,%d,%d; the entry holds %d,%d,%d,%d",
-           what, x, y, r, g, b, a, er, eg, eb, ea);
+           what, x, y,
+           pixel_bgra_getr(got), pixel_bgra_getg(got), pixel_bgra_getb(got), pixel_bgra_geta(got),
+           pixel_bgra_getr(want), pixel_bgra_getg(want), pixel_bgra_getb(want), pixel_bgra_geta(want));
 }
 
 /* Every pixel of the frame matches its entry. */
@@ -114,10 +115,11 @@ static int capture_difference(Window* win, const Frame* a, const Frame* b)
     int diff = 0;
     for (int y = r.y0; y < r.y1; ++y) {
         for (int x = r.x0; x < r.x1; ++x) {
-            int ar, ag, ab, aa, br, bg, bb, ba;
-            if (!test_frame_px(a, x, y, &ar, &ag, &ab, &aa)) return -1;
-            if (!test_frame_px(b, x, y, &br, &bg, &bb, &ba)) return -1;
-            if (ar != br || ag != bg || ab != bb) ++diff;
+            pixel_bgra pa = test_frame_px(a, x, y);
+            pixel_bgra pb = test_frame_px(b, x, y);
+            if (pixel_bgra_getr(pa) != pixel_bgra_getr(pb) ||
+                pixel_bgra_getg(pa) != pixel_bgra_getg(pb) ||
+                pixel_bgra_getb(pa) != pixel_bgra_getb(pb)) ++diff;
         }
     }
     return diff;

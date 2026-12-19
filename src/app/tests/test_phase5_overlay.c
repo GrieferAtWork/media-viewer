@@ -73,8 +73,8 @@ static int ink_box(const Frame* f, int y1, int* left, int* top, int* right,
 
     for (int y = 0; y < y1; ++y) {
         for (int x = 0; x < f->w; ++x) {
-            int r, g, b, a;
-            if (!test_frame_px(f, x, y, &r, &g, &b, &a)) return 0;
+            pixel_bgra px = test_frame_px(f, x, y);
+            int r = pixel_bgra_getr(px), g = pixel_bgra_getg(px), b = pixel_bgra_getb(px);
             if (r == cfg->display_bg[0] && g == cfg->display_bg[1] && b == cfg->display_bg[2])
                 continue;
             ++count;
@@ -106,13 +106,15 @@ static void expect_screen_matches(Window* win, const Frame* f, unsigned int seed
     for (int i = 0; i < 4; ++i) {
         int ix = xs[i] - ox, iy = ys[i] - oy;
         int ex = ix, ey = iy;
-        int er, eg, eb, ea, r, g, b, a;
 
         if (block > 1) { ex = ix / block; ey = iy / block; }
-        fixture_expected_pixel(seed, ex, ey, &er, &eg, &eb, &ea);
+        pixel_bgra want = fixture_expected_pixel(seed, ex, ey);
+        pixel_bgra got  = test_frame_px(f, xs[i], ys[i]);
+        int er = pixel_bgra_getr(want), eg = pixel_bgra_getg(want),
+            eb = pixel_bgra_getb(want), ea = pixel_bgra_geta(want);
+        int r = pixel_bgra_getr(got), g = pixel_bgra_getg(got),
+            b = pixel_bgra_getb(got), a = pixel_bgra_geta(got);
 
-        expect(test_frame_px(f, xs[i], ys[i], &r, &g, &b, &a),
-               "screen point (%d,%d) is outside the capture", xs[i], ys[i]);
         expect(abs(r - er) <= tolerance && abs(g - eg) <= tolerance &&
                abs(b - eb) <= tolerance && a == ea,
                "screen pixel (%d,%d) is %d,%d,%d,%d; media pixel (%d,%d) is %d,%d,%d,%d",
@@ -123,13 +125,14 @@ static void expect_screen_matches(Window* win, const Frame* f, unsigned int seed
         int sx = (rx0 + rx1) / 2, sy = (ry0 + ry1) / 2;
         int ix = sx - ox, iy = sy - oy;
         int ex = ix, ey = iy;
-        int er, eg, eb, ea, r, g, b, a;
 
         if (block > 1) { ex = ix / block; ey = iy / block; }
-        fixture_expected_pixel(seed, ex, ey, &er, &eg, &eb, &ea);
+        pixel_bgra want = fixture_expected_pixel(seed, ex, ey);
+        pixel_bgra got  = test_frame_px(f, sx, sy);
+        int er = pixel_bgra_getr(want), eg = pixel_bgra_getg(want),
+            eb = pixel_bgra_getb(want);
+        int r = pixel_bgra_getr(got), g = pixel_bgra_getg(got), b = pixel_bgra_getb(got);
 
-        expect(test_frame_px(f, sx, sy, &r, &g, &b, &a),
-               "the centre of the media is outside the capture");
         expect(abs(r - er) <= tolerance && abs(g - eg) <= tolerance &&
                abs(b - eb) <= tolerance,
                "screen pixel (%d,%d) is %d,%d,%d; media pixel (%d,%d) is %d,%d,%d",
@@ -163,10 +166,7 @@ static bool changed_box(const Frame* a, const Frame* b, int y1, int* left, int* 
     *left = a->w; *top = a->h; *right = -1; *bottom = -1; *count = 0;
     for (int y = 0; y < y1; ++y) {
         for (int x = 0; x < a->w; ++x) {
-            int r1, g1, b1, a1, r2, g2, b2, a2;
-            if (!test_frame_px(a, x, y, &r1, &g1, &b1, &a1)) return false;
-            if (!test_frame_px(b, x, y, &r2, &g2, &b2, &a2)) return false;
-            if (r1 == r2 && g1 == g2 && b1 == b2 && a1 == a2) continue;
+            if (test_frame_px(a, x, y) == test_frame_px(b, x, y)) continue;
             ++*count;
             if (x < *left)  *left  = x;
             if (y < *top)   *top   = y;

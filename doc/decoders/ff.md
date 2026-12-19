@@ -32,7 +32,7 @@ sample is the 8-bit channel value times 257; `spec->alpha` puts
 `fixture_alpha_at` in the fourth channel; `spec->raw16` writes
 `mod(x*1000 + y*333 + channel*111 + seed*7, 65536)`, values 257 does not divide.
 `fixture_ff_sample(spec, x, y, channel)` is the sample in the file and
-`fixture_ff_pixel(spec, x, y, ...)` the byte the decoder reads back from it.
+`fixture_ff_pixel(spec, x, y)` the pixel the decoder reads back from it.
 
 | name | shape | used by |
 |---|---|---|

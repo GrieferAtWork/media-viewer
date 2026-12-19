@@ -49,10 +49,10 @@ samples to 8-bit gray, RGB or RGBA and the reader turns those into BGRA.
 
 Encoded with the vendored libjxr encoder (`PKImageEncode_Create_WMP`), all
 subbands kept and no flex bits trimmed, so the decoded samples are the seeded
-ones. The samples come from `fixture_expected_pixel(seed, x, y, ...)`; a 16-bit
+ones. The samples come from `fixture_expected_pixel(seed, x, y)`; a 16-bit
 fixture stores `value * 257`, so the 8-bit raster reads back the same value.
 `fixture_jxr_sample(spec, x, y, channel)` is the sample in the file and
-`fixture_jxr_pixel(spec, x, y, ...)` the byte the decoder reads back from it.
+`fixture_jxr_pixel(spec, x, y)` the pixel the decoder reads back from it.
 Subsampled and CMYK pictures are a single flat colour; a decoded pixel of those
 may differ from the encoded one by up to `fixture_jxr_tolerance(spec)`.
 

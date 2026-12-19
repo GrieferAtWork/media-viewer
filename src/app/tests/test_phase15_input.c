@@ -351,11 +351,12 @@ static void t15_25_colour_edits_drive_the_swatch(void)
 
     Frame* f = test_window_capture(s->_hwnd);
     if (f) {
-        int pr, pg, pb;
-        expect(test_frame_px(f, x + w / 2, y + h / 2, &pr, &pg, &pb, NULL),
-               "the swatch is outside the capture");
-        expect(pr == 0x12 && pg == 0x34 && pb == 0x56,
-               "the painted swatch is %d,%d,%d, expected 18,52,86", pr, pg, pb);
+        pixel_bgra p = test_frame_px(f, x + w / 2, y + h / 2);
+        expect(p != 0, "the swatch is outside the capture");
+        expect(pixel_bgra_getr(p) == 0x12 && pixel_bgra_getg(p) == 0x34 &&
+               pixel_bgra_getb(p) == 0x56,
+               "the painted swatch is %d,%d,%d, expected 18,52,86",
+               pixel_bgra_getr(p), pixel_bgra_getg(p), pixel_bgra_getb(p));
         test_frame_free(f);
     }
 
@@ -402,13 +403,14 @@ static void t15_69_the_preview_repaints_on_a_change(void)
     Frame* f = test_window_capture(s->_hwnd);
     if (!f) { settings_window_close(s); return; }
 
-    int r, g, b;
-    bool painted = test_frame_px(f, x + w / 2, y + h / 2, &r, &g, &b, NULL);
+    pixel_bgra p = test_frame_px(f, x + w / 2, y + h / 2);
     test_frame_free(f);
 
-    expect(painted, "the preview has no pixels");
-    expect(r == 0x0a && g == 0x1b && b == 0x2c,
-           "the preview shows %d,%d,%d instead of 10,27,44", r, g, b);
+    expect(p != 0, "the preview has no pixels");
+    expect(pixel_bgra_getr(p) == 0x0a && pixel_bgra_getg(p) == 0x1b &&
+           pixel_bgra_getb(p) == 0x2c,
+           "the preview shows %d,%d,%d instead of 10,27,44",
+           pixel_bgra_getr(p), pixel_bgra_getg(p), pixel_bgra_getb(p));
 
     settings_window_close(s);
 }
@@ -635,15 +637,17 @@ static void t15_35_checkbox_is_the_system_control(void)
     if (!f) { settings_window_close(s); return; }
 
     int want_r = cfg->display_bg[0], want_g = cfg->display_bg[1], want_b = cfg->display_bg[2];
-    int pr, pg, pb;
-    expect(test_frame_px(f, tl.x + bw - 3, tl.y + bh / 2, &pr, &pg, &pb, NULL),
+    expect(test_frame_px(f, tl.x + bw - 3, tl.y + bh / 2) != 0,
            "the checkbox face is outside the capture");
 
     long ink_off = 0, ink_on = 0;
     for (int y = tl.y; y < tl.y + bh; ++y)
-        for (int x = tl.x; x < tl.x + bw; ++x)
-            if (test_frame_px(f, x, y, &pr, &pg, &pb, NULL))
-                ink_off += (abs(pr - want_r) > 8 || abs(pg - want_g) > 8 || abs(pb - want_b) > 8) ? 1 : 0;
+        for (int x = tl.x; x < tl.x + bw; ++x) {
+            pixel_bgra p = test_frame_px(f, x, y);
+            ink_off += (abs(pixel_bgra_getr(p) - want_r) > 8 ||
+                        abs(pixel_bgra_getg(p) - want_g) > 8 ||
+                        abs(pixel_bgra_getb(p) - want_b) > 8) ? 1 : 0;
+        }
     test_frame_free(f);
 
     expect(ink_off > 0, "the checkbox paints nothing: its whole face is the page colour");
@@ -655,9 +659,12 @@ static void t15_35_checkbox_is_the_system_control(void)
     if (!g) { settings_window_close(s); return; }
 
     for (int y = tl.y; y < tl.y + bh; ++y)
-        for (int x = tl.x; x < tl.x + bw; ++x)
-            if (test_frame_px(g, x, y, &pr, &pg, &pb, NULL))
-                ink_on += (abs(pr - want_r) > 8 || abs(pg - want_g) > 8 || abs(pb - want_b) > 8) ? 1 : 0;
+        for (int x = tl.x; x < tl.x + bw; ++x) {
+            pixel_bgra p = test_frame_px(g, x, y);
+            ink_on += (abs(pixel_bgra_getr(p) - want_r) > 8 ||
+                       abs(pixel_bgra_getg(p) - want_g) > 8 ||
+                       abs(pixel_bgra_getb(p) - want_b) > 8) ? 1 : 0;
+        }
     test_frame_free(g);
 
     expect(ink_on != ink_off, "the checkbox looks the same checked (%ld ink px) and unchecked (%ld)",
@@ -856,9 +863,9 @@ static void t15_41_checkbox_state_shows_without_a_click(void)
         long shot_a = 0;
         for (int y = tl.y; y < tl.y + ch; ++y)
             for (int x = tl.x; x < tl.x + cw; ++x) {
-                int cr, cg, cb;
-                if (test_frame_px(a, x, y, &cr, &cg, &cb, NULL))
-                    shot_a += (long)cr * 1000 + cg * 100 + cb;
+                pixel_bgra p = test_frame_px(a, x, y);
+                shot_a += (long)pixel_bgra_getr(p) * 1000 +
+                          pixel_bgra_getg(p) * 100 + pixel_bgra_getb(p);
             }
         test_frame_free(a);
 
@@ -868,9 +875,9 @@ static void t15_41_checkbox_state_shows_without_a_click(void)
         long shot_b = 0;
         for (int y = tl.y; y < tl.y + ch; ++y)
             for (int x = tl.x; x < tl.x + cw; ++x) {
-                int cr, cg, cb;
-                if (test_frame_px(b, x, y, &cr, &cg, &cb, NULL))
-                    shot_b += (long)cr * 1000 + cg * 100 + cb;
+                pixel_bgra p = test_frame_px(b, x, y);
+                shot_b += (long)pixel_bgra_getr(p) * 1000 +
+                          pixel_bgra_getg(p) * 100 + pixel_bgra_getb(p);
             }
         test_frame_free(b);
 
@@ -906,11 +913,11 @@ static bool control_client_rect(const SettingsWindow* s, HWND h, int* x, int* y,
 }
 
 /* The corner of a glyph button: the face, away from the centred glyph. */
-static bool glyph_face(const SettingsWindow* s, HWND h, const Frame* f, int* r, int* g, int* b)
+static pixel_bgra glyph_face(const SettingsWindow* s, HWND h, const Frame* f)
 {
     int x, y, w, hh;
-    if (!control_client_rect(s, h, &x, &y, &w, &hh)) return false;
-    return test_frame_px(f, x + 2, y + 2, r, g, b, NULL);
+    if (!control_client_rect(s, h, &x, &y, &w, &hh)) return 0;
+    return test_frame_px(f, x + 2, y + 2);
 }
 
 /* One capture, both glyph faces. */
@@ -920,14 +927,23 @@ static void expect_glyph_faces(const SettingsWindow* s, HWND revert, HWND reset,
     Frame* f = test_window_capture(s->_hwnd);
     if (!f) return;
 
-    int r, g, b;
-    expect(glyph_face(s, revert, f, &r, &g, &b), "the revert glyph is outside the capture");
-    expect(abs(r - want_r) <= 8 && abs(g - want_g) <= 8 && abs(b - want_b) <= 8,
-           "a %s revert glyph is %d,%d,%d, expected %d,%d,%d", state, r, g, b, want_r, want_g, want_b);
+    pixel_bgra glyph = glyph_face(s, revert, f);
+    expect(glyph != 0, "the revert glyph is outside the capture");
+    expect(abs(pixel_bgra_getr(glyph) - want_r) <= 8 &&
+           abs(pixel_bgra_getg(glyph) - want_g) <= 8 &&
+           abs(pixel_bgra_getb(glyph) - want_b) <= 8,
+           "a %s revert glyph is %d,%d,%d, expected %d,%d,%d", state,
+           pixel_bgra_getr(glyph), pixel_bgra_getg(glyph), pixel_bgra_getb(glyph),
+           want_r, want_g, want_b);
 
-    expect(glyph_face(s, reset, f, &r, &g, &b), "the reset glyph is outside the capture");
-    expect(abs(r - want_r) <= 8 && abs(g - want_g) <= 8 && abs(b - want_b) <= 8,
-           "a %s reset glyph is %d,%d,%d, expected %d,%d,%d", state, r, g, b, want_r, want_g, want_b);
+    glyph = glyph_face(s, reset, f);
+    expect(glyph != 0, "the reset glyph is outside the capture");
+    expect(abs(pixel_bgra_getr(glyph) - want_r) <= 8 &&
+           abs(pixel_bgra_getg(glyph) - want_g) <= 8 &&
+           abs(pixel_bgra_getb(glyph) - want_b) <= 8,
+           "a %s reset glyph is %d,%d,%d, expected %d,%d,%d", state,
+           pixel_bgra_getr(glyph), pixel_bgra_getg(glyph), pixel_bgra_getb(glyph),
+           want_r, want_g, want_b);
 
     test_frame_free(f);
 }
@@ -1263,14 +1279,12 @@ static void t15_61_a_font_button_opens_the_font_picker(void)
             if (ScreenToClient(s->_hwnd, &tl)) {
                 Frame* f = test_window_capture(s->_hwnd);
                 if (f) {
-                    int pr, pg, pb;
-                    expect(test_frame_px(f, tl.x + 4, tl.y + (rc.bottom - rc.top) / 2,
-                                        &pr, &pg, &pb, NULL),
-                           "the '%s' button is outside the capture", keys[i]);
+                    pixel_bgra face = test_frame_px(f, tl.x + 4, tl.y + (rc.bottom - rc.top) / 2);
+                    expect(face != 0, "the '%s' button is outside the capture", keys[i]);
                     int want_r = settings_larger(0, settings_smaller(255, cfg->bar_bg[0] + 40));
-                    expect(abs(pr - want_r) <= 6,
+                    expect(abs(pixel_bgra_getr(face) - want_r) <= 6,
                            "the '%s' button face is %d, expected the band colour %d",
-                           keys[i], pr, want_r);
+                           keys[i], pixel_bgra_getr(face), want_r);
                     test_frame_free(f);
                 }
             }
@@ -1352,11 +1366,13 @@ static void t15_59_the_swatch_opens_the_color_picker(void)
 
     Frame* f = test_window_capture(s->_hwnd);
     if (f) {
-        int pr, pg, pb;
-        expect(test_frame_px(f, sx + sw / 2, sy + sh / 2, &pr, &pg, &pb, NULL),
-               "the preview is outside the capture");
-        expect(abs(pr - 0x23) <= 4 && abs(pg - 0x45) <= 4 && abs(pb - 0x67) <= 4,
-               "the preview paints %d,%d,%d instead of the picked colour", pr, pg, pb);
+        pixel_bgra p = test_frame_px(f, sx + sw / 2, sy + sh / 2);
+        expect(p != 0, "the preview is outside the capture");
+        expect(abs(pixel_bgra_getr(p) - 0x23) <= 4 &&
+               abs(pixel_bgra_getg(p) - 0x45) <= 4 &&
+               abs(pixel_bgra_getb(p) - 0x67) <= 4,
+               "the preview paints %d,%d,%d instead of the picked colour",
+               pixel_bgra_getr(p), pixel_bgra_getg(p), pixel_bgra_getb(p));
         test_frame_free(f);
     }
 

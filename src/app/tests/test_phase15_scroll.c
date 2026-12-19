@@ -88,9 +88,8 @@ static void thumb_span(const Frame* f, int x, int y0, int y1, int* top, int* bot
 
     int prev = -1, run_start = y0, best_start = -1, best_end = -1, best = 0;
     for (int y = y0; y <= y1; ++y) {
-        int r, g, b, a;
-        if (!test_frame_px(f, x, y, &r, &g, &b, &a)) continue;
-        int key = (r << 16) | (g << 8) | b;
+        pixel_bgra p = test_frame_px(f, x, y);
+        int key = (pixel_bgra_getr(p) << 16) | (pixel_bgra_getg(p) << 8) | pixel_bgra_getb(p);
         if (key == prev) {
             int run = y - run_start + 1;
             if (run > best) { best = run; best_start = run_start; best_end = y; }
@@ -345,14 +344,21 @@ static void t15_39_scrolled_controls_stay_inside_the_panel(void)
                    row there reads the same everywhere. */
                 int probe_y = py + ph + 2;
                 POINT inside = { (rc.left + rc.right) / 2, probe_y };
-                int er, eg, eb, ea, ar, ag, ab, aa;
-                if (probe_y < client_height(h) && ScreenToClient(h, &inside) &&
-                    test_frame_px(f, 2, probe_y, &er, &eg, &eb, &ea) &&
-                    test_frame_px(f, inside.x, probe_y, &ar, &ag, &ab, &aa)) {
-                    expect(abs(ar - er) <= 24 && abs(ag - eg) <= 24 && abs(ab - eb) <= 24,
+                pixel_bgra edge  = 0;
+                pixel_bgra where = 0;
+                if (probe_y < client_height(h) && ScreenToClient(h, &inside)) {
+                    edge  = test_frame_px(f, 2, probe_y);
+                    where = test_frame_px(f, inside.x, probe_y);
+                }
+                if (edge && where) {
+                    expect(abs(pixel_bgra_getr(where) - pixel_bgra_getr(edge)) <= 24 &&
+                           abs(pixel_bgra_getg(where) - pixel_bgra_getg(edge)) <= 24 &&
+                           abs(pixel_bgra_getb(where) - pixel_bgra_getb(edge)) <= 24,
                            "the control clipped at row %d paints %d,%d,%d at (%d,%d), "
                            "which reads %d,%d,%d",
-                           r, ar, ag, ab, inside.x, probe_y, er, eg, eb);
+                           r, pixel_bgra_getr(where), pixel_bgra_getg(where),
+                           pixel_bgra_getb(where), inside.x, probe_y,
+                           pixel_bgra_getr(edge), pixel_bgra_getg(edge), pixel_bgra_getb(edge));
                 }
             }
         }
@@ -694,11 +700,10 @@ static void t15_60_scrolling_shifts_every_control_with_the_page(void)
             int ink = 0;
             for (int y = ly; y < ly + lh; ++y) {
                 for (int x = lx; x < lx + lw; ++x) {
-                    int cr, cg, cb, ca;
-                    if (!test_frame_px(f, x, y, &cr, &cg, &cb, &ca)) continue;
-                    if (abs(cr - cfg->display_bg[0]) > 16 ||
-                        abs(cg - cfg->display_bg[1]) > 16 ||
-                        abs(cb - cfg->display_bg[2]) > 16) ++ink;
+                    pixel_bgra p = test_frame_px(f, x, y);
+                    if (abs(pixel_bgra_getr(p) - cfg->display_bg[0]) > 16 ||
+                        abs(pixel_bgra_getg(p) - cfg->display_bg[1]) > 16 ||
+                        abs(pixel_bgra_getb(p) - cfg->display_bg[2]) > 16) ++ink;
                 }
             }
             expect(ink > 0, "the label of row %d has no ink after scrolling to %d",

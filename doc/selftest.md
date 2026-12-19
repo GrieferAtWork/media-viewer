@@ -78,7 +78,7 @@ directory first. The fixtures of a format are documented with its decoder
 (`doc/decoders/`).
 
 ```c
-fixture_expected_pixel(seed, x, y, &r, &g, &b, &a)
+fixture_expected_pixel(seed, x, y)   // -> pixel_bgra
     r = (x*31 + y*17 + seed)      & 0xFF
     g = (x*7  + y*11 + seed*3)    & 0xFF
     b = (x*13 + y*5  + seed*5)    & 0xFF

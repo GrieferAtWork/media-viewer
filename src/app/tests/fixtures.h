@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include <stdbool.h>
 #include <windows.h>
+#include "../pixel.h"   /* pixel_bgra */
 
 /* --------------------------------------------------------------------------
    fixtures.c - deterministic media fixtures for the self-test suite.
@@ -39,8 +40,7 @@ BOOL fixture_once_exec(PINIT_ONCE once, PVOID parameter, PVOID* context);
 
 char* fixture_path(const char* name);   /* heap allocated; caller frees */
 
-void fixture_expected_pixel(unsigned int seed, int x, int y,
-                            int* r, int* g, int* b, int* a);
+pixel_bgra fixture_expected_pixel(unsigned int seed, int x, int y);
 
 bool fixture_write_png (const char* name, int w, int h, unsigned int seed);
 bool fixture_write_bmp (const char* name, int w, int h, unsigned int seed);

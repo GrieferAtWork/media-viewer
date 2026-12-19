@@ -195,40 +195,49 @@ static void t20_3_each_band_of_the_raw_plane_is_one_colour(void)
     expect(l->first(ctx, &out, true, &fi, NULL, NULL) == LOAD_OK,
            "raw_bands.dng failed: %s", util_last_error());
 
-    int band_r[8], band_g[8], band_b[8];
+    pixel_bgra band_px[8];
+    memset(band_px, 0, sizeof(band_px));
     for (int b = 0; b < bands; ++b) {
         int x = w / 2, y = b * (h / bands) + (h / bands) / 2;
-        if (!test_image_px(&out, x, y, &band_r[b], &band_g[b], &band_b[b], NULL)) {
+        if (x >= out.w || y >= out.h) {
             expect(false, "band %d has no pixel (%d,%d)", b, x, y);
             continue;
         }
+        band_px[b] = test_image_px(&out, x, y);
     }
 
     for (int b = 0; b < bands && test_failure_count() <= 8; ++b) {
         for (int y = b * (h / bands); y < (b + 1) * (h / bands); ++y) {
             for (int x = 0; x < w; ++x) {
-                int r, g, bb;
-                if (!test_image_px(&out, x, y, &r, &g, &bb, NULL)) {
+                if (x >= out.w || y >= out.h) {
                     expect(false, "band %d has no pixel (%d,%d)", b, x, y);
                     continue;
                 }
-                expect(r == band_r[b] && g == band_g[b] && bb == band_b[b],
+                pixel_bgra px = test_image_px(&out, x, y);
+                expect(px == band_px[b],
                        "band %d pixel (%d,%d) is %d,%d,%d; the band's reference is %d,%d,%d",
-                       b, x, y, r, g, bb, band_r[b], band_g[b], band_b[b]);
+                       b, x, y,
+                       pixel_bgra_getr(px), pixel_bgra_getg(px), pixel_bgra_getb(px),
+                       pixel_bgra_getr(band_px[b]), pixel_bgra_getg(band_px[b]),
+                       pixel_bgra_getb(band_px[b]));
             }
         }
     }
 
     /* Band values rise with the raw samples, so the decoded bands do too. */
     for (int b = 1; b < bands; ++b) {
-        expect(band_r[b] > band_r[b - 1] && band_g[b] > band_g[b - 1] && band_b[b] > band_b[b - 1],
+        expect(pixel_bgra_getr(band_px[b]) > pixel_bgra_getr(band_px[b - 1]) &&
+               pixel_bgra_getg(band_px[b]) > pixel_bgra_getg(band_px[b - 1]) &&
+               pixel_bgra_getb(band_px[b]) > pixel_bgra_getb(band_px[b - 1]),
                "band %d (%d,%d,%d) is not brighter than band %d (%d,%d,%d)",
-               b, band_r[b], band_g[b], band_b[b], b - 1,
-               band_r[b - 1], band_g[b - 1], band_b[b - 1]);
+               b, pixel_bgra_getr(band_px[b]), pixel_bgra_getg(band_px[b]),
+               pixel_bgra_getb(band_px[b]), b - 1,
+               pixel_bgra_getr(band_px[b - 1]), pixel_bgra_getg(band_px[b - 1]),
+               pixel_bgra_getb(band_px[b - 1]));
     }
 
     /* Not a flat fill: the decoded plane has more than one distinct colour. */
-    expect(band_r[0] != band_r[bands - 1], "every band decoded to the same colour");
+    expect(band_px[0] != band_px[bands - 1], "every band decoded to the same colour");
 
     image_fini(&out);
     l->close(ctx);
@@ -259,12 +268,16 @@ static void t20_4_a_bitmap_preview_is_shown_as_a_thumbnail(void)
     if (catch_.px) {
         for (int y = 0; y < catch_.h && test_failure_count() <= 8; ++y) {
             for (int x = 0; x < catch_.w; ++x) {
-                int er, eg, eb, ea;
-                fixture_expected_pixel(301, x, y, &er, &eg, &eb, &ea);
                 const unsigned char* p = catch_.px + ((size_t)y * (size_t)catch_.w + (size_t)x) * 4;
-                expect(p[0] == eb && p[1] == eg && p[2] == er && p[3] == 255,
-                       "preview pixel (%d,%d) is %d,%d,%d,%d; the fixture has %d,%d,%d,255",
-                       x, y, p[0], p[1], p[2], p[3], er, eg, eb);
+                pixel_bgra got  = pixel_bgra_rd(p);
+                pixel_bgra want = fixture_expected_pixel(301, x, y);
+                expect(got == want,
+                       "preview pixel (%d,%d) is %d,%d,%d,%d; the fixture has %d,%d,%d,%d",
+                       x, y,
+                       pixel_bgra_getr(got), pixel_bgra_getg(got),
+                       pixel_bgra_getb(got), pixel_bgra_geta(got),
+                       pixel_bgra_getr(want), pixel_bgra_getg(want),
+                       pixel_bgra_getb(want), pixel_bgra_geta(want));
             }
         }
     }

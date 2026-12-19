@@ -82,7 +82,8 @@ void   pixels_to_bgra(pixel_bgra* px, size_t count);
 
 
 #ifndef WITHOUT_TESTS
-bool   test_image_px(const Image* im, int x, int y, int* r, int* g, int* b, int* a);
+/* The pixel at (x, y); 0 when the point is outside the image. */
+pixel_bgra test_image_px(const Image* im, int x, int y);
 
 /* How many pixel buffers the process holds right now, and how many bytes those
    pixels occupy. Both counters move atomically, so a decoder thread and the UI

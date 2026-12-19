@@ -111,17 +111,20 @@ static void expect_screen_matches(Window* win, const Frame* f, unsigned int seed
         int ix = media_index_at(xs[i], r.x0, r.dw, sw);
         int iy = media_index_at(ys[i], r.y0, r.dh, sh);
         int ex = ix, ey = iy;
-        int er, eg, eb, ea, rr, gg, bb, aa;
 
         if (block > 1) { ex = ix / block; ey = iy / block; }
-        fixture_expected_pixel(seed, ex, ey, &er, &eg, &eb, &ea);
+        pixel_bgra want = fixture_expected_pixel(seed, ex, ey);
+        pixel_bgra got  = test_frame_px(f, xs[i], ys[i]);
 
-        expect(test_frame_px(f, xs[i], ys[i], &rr, &gg, &bb, &aa),
-               "screen point (%d,%d) is outside the capture", xs[i], ys[i]);
-        expect(abs(rr - er) <= tolerance && abs(gg - eg) <= tolerance &&
-               abs(bb - eb) <= tolerance && aa == ea,
+        expect(abs(pixel_bgra_getr(got) - pixel_bgra_getr(want)) <= tolerance &&
+               abs(pixel_bgra_getg(got) - pixel_bgra_getg(want)) <= tolerance &&
+               abs(pixel_bgra_getb(got) - pixel_bgra_getb(want)) <= tolerance &&
+               pixel_bgra_geta(got) == pixel_bgra_geta(want),
                "screen pixel (%d,%d) is %d,%d,%d,%d; media pixel (%d,%d) is %d,%d,%d,%d",
-               xs[i], ys[i], rr, gg, bb, aa, ix, iy, er, eg, eb, ea);
+               xs[i], ys[i], pixel_bgra_getr(got), pixel_bgra_getg(got),
+               pixel_bgra_getb(got), pixel_bgra_geta(got),
+               ix, iy, pixel_bgra_getr(want), pixel_bgra_getg(want),
+               pixel_bgra_getb(want), pixel_bgra_geta(want));
     }
 
     if (centre) {
@@ -129,17 +132,17 @@ static void expect_screen_matches(Window* win, const Frame* f, unsigned int seed
         int ix = media_index_at(sx, r.x0, r.dw, sw);
         int iy = media_index_at(sy, r.y0, r.dh, sh);
         int ex = ix, ey = iy;
-        int er, eg, eb, ea, rr, gg, bb, aa;
 
         if (block > 1) { ex = ix / block; ey = iy / block; }
-        fixture_expected_pixel(seed, ex, ey, &er, &eg, &eb, &ea);
+        pixel_bgra want = fixture_expected_pixel(seed, ex, ey);
+        pixel_bgra got  = test_frame_px(f, sx, sy);
 
-        expect(test_frame_px(f, sx, sy, &rr, &gg, &bb, &aa),
-               "the centre of the media is outside the capture");
-        expect(abs(rr - er) <= tolerance && abs(gg - eg) <= tolerance &&
-               abs(bb - eb) <= tolerance,
+        expect(abs(pixel_bgra_getr(got) - pixel_bgra_getr(want)) <= tolerance &&
+               abs(pixel_bgra_getg(got) - pixel_bgra_getg(want)) <= tolerance &&
+               abs(pixel_bgra_getb(got) - pixel_bgra_getb(want)) <= tolerance,
                "screen pixel (%d,%d) is %d,%d,%d; media pixel (%d,%d) is %d,%d,%d",
-               sx, sy, rr, gg, bb, ix, iy, er, eg, eb);
+               sx, sy, pixel_bgra_getr(got), pixel_bgra_getg(got), pixel_bgra_getb(got),
+               ix, iy, pixel_bgra_getr(want), pixel_bgra_getg(want), pixel_bgra_getb(want));
     }
 }
 
@@ -157,8 +160,8 @@ static int ink_box(const Frame* f, int y1, int* left, int* top, int* right,
 
     for (int y = 0; y < y1; ++y) {
         for (int x = 0; x < f->w; ++x) {
-            int r, g, b, a;
-            if (!test_frame_px(f, x, y, &r, &g, &b, &a)) return 0;
+            pixel_bgra px = test_frame_px(f, x, y);
+            int r = pixel_bgra_getr(px), g = pixel_bgra_getg(px), b = pixel_bgra_getb(px);
             if (r == cfg->display_bg[0] && g == cfg->display_bg[1] && b == cfg->display_bg[2])
                 continue;
             ++count;
@@ -204,8 +207,8 @@ static int colour_box(const Frame* f, int area_w, int area_h, int r, int g, int 
 
     for (int y = 0; y < area_h; ++y) {
         for (int x = 0; x < area_w; ++x) {
-            int rr, gg, bb, aa;
-            if (!test_frame_px(f, x, y, &rr, &gg, &bb, &aa)) return 0;
+            pixel_bgra px = test_frame_px(f, x, y);
+            int rr = pixel_bgra_getr(px), gg = pixel_bgra_getg(px), bb = pixel_bgra_getb(px);
             if (abs(rr - r) <= tol && abs(gg - g) <= tol && abs(bb - b) <= tol) {
                 ++count;
                 if (x < *left)  *left  = x;

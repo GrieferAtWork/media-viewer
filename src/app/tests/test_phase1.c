@@ -308,7 +308,7 @@ static void t1_2_load_real_ini(Window* win)
     ui_invalidate(window_render(win));
     Frame* f = test_frame_capture(win, window_render(win));
     if (f) {
-        expect_region_is(f, 0, 0, 0, 0, 0xFF, 0x00, 0x00, 255,
+        expect_region_is(f, 0, 0, 0, 0, pixel_bgra_of(0x00, 0x00, 0xFF, 255),
                          "display background after loading an .ini");
         test_frame_free(f);
     }

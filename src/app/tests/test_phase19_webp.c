@@ -70,15 +70,17 @@ static LoadStatus webp_open(const char* fixture, bool streaming,
 static void expect_pixel_at(const Image* im, int x, int y, unsigned int seed,
                             int alpha, const char* what)
 {
-    int er, eg, eb, r, g, b, a;
-    fixture_expected_pixel(seed, x, y, &er, &eg, &eb, &a);
-    if (!test_image_px(im, x, y, &r, &g, &b, &a)) {
+    pixel_bgra got = test_image_px(im, x, y);
+    if (got == 0) {
         expect(false, "%s has no pixel (%d,%d)", what, x, y);
         return;
     }
-    expect(r == er && g == eg && b == eb && a == alpha,
+    pixel_bgra want = pixel_bgra_witha(fixture_expected_pixel(seed, x, y), alpha);
+    expect(got == want,
            "%s pixel (%d,%d) is %d,%d,%d,%d; the fixture has %d,%d,%d,%d",
-           what, x, y, r, g, b, a, er, eg, eb, alpha);
+           what, x, y,
+           pixel_bgra_getr(got), pixel_bgra_getg(got), pixel_bgra_getb(got), pixel_bgra_geta(got),
+           pixel_bgra_getr(want), pixel_bgra_getg(want), pixel_bgra_getb(want), alpha);
 }
 
 static void expect_flat(const Image* im, unsigned int seed, int alpha, const char* what)
@@ -198,14 +200,18 @@ static void t19_3_alpha_channels_survive(void)
 
     for (int y = 0; y < info.height && test_failure_count() <= 8; ++y)
         for (int x = 0; x < info.width; ++x) {
-            int er, eg, eb, r, g, b, a;
-            fixture_expected_pixel(7, x, y, &er, &eg, &eb, &a);
-            if (!test_image_px(&out, x, y, &r, &g, &b, &a)) { expect(false, "no pixel (%d,%d)", x, y); continue; }
-            expect(r == er && g == eg && b == eb, "pixel (%d,%d) is %d,%d,%d; the fixture has %d,%d,%d",
-                   x, y, r, g, b, er, eg, eb);
-            expect(a == (int)fixture_webp_alpha_at(7, x, y),
+            if (x >= out.w || y >= out.h) { expect(false, "no pixel (%d,%d)", x, y); continue; }
+            pixel_bgra got = test_image_px(&out, x, y);
+            pixel_bgra want = fixture_expected_pixel(7, x, y);
+            expect(pixel_bgra_getr(got) == pixel_bgra_getr(want) &&
+                   pixel_bgra_getg(got) == pixel_bgra_getg(want) &&
+                   pixel_bgra_getb(got) == pixel_bgra_getb(want),
+                   "pixel (%d,%d) is %d,%d,%d; the fixture has %d,%d,%d",
+                   x, y, pixel_bgra_getr(got), pixel_bgra_getg(got), pixel_bgra_getb(got),
+                   pixel_bgra_getr(want), pixel_bgra_getg(want), pixel_bgra_getb(want));
+            expect(pixel_bgra_geta(got) == (int)fixture_webp_alpha_at(7, x, y),
                    "pixel (%d,%d) has alpha %d; the fixture has %d",
-                   x, y, a, (int)fixture_webp_alpha_at(7, x, y));
+                   x, y, pixel_bgra_geta(got), (int)fixture_webp_alpha_at(7, x, y));
         }
 
     image_fini(&out);
@@ -229,9 +235,10 @@ static void t19_4_a_clear_webp_is_transparent(void)
     expect(image_has_alpha(&out), "a fully transparent WebP reports no alpha");
     for (int y = 0; y < info.height && test_failure_count() <= 8; ++y)
         for (int x = 0; x < info.width; ++x) {
-            int r, g, b, a;
-            if (!test_image_px(&out, x, y, &r, &g, &b, &a)) { expect(false, "no pixel (%d,%d)", x, y); continue; }
-            expect(a == 0, "pixel (%d,%d) of webp_clear.webp has alpha %d", x, y, a);
+            if (x >= out.w || y >= out.h) { expect(false, "no pixel (%d,%d)", x, y); continue; }
+            pixel_bgra px = test_image_px(&out, x, y);
+            expect(pixel_bgra_geta(px) == 0, "pixel (%d,%d) of webp_clear.webp has alpha %d",
+                   x, y, pixel_bgra_geta(px));
         }
 
     image_fini(&out);

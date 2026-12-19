@@ -191,7 +191,7 @@ phase-specific ones with the phase prefix (`p7_bar_always`, `p7_menu_index_of`).
 
 ```c
 expect(cond, "printf-style detail", args...);
-expect_region_is(frame, x0, y0, x1, y1, r, g, b, a, "what it is");
+expect_region_is(frame, x0, y0, x1, y1, pixel_bgra_of(b, g, r, a), "what it is");
 ```
 
 `expect` is a macro: detail arguments are evaluated only on failure. The running test

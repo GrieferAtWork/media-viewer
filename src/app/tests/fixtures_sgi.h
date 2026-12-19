@@ -3,6 +3,7 @@
 
 #include <stddef.h>
 #include <stdbool.h>
+#include "../pixel.h"   /* pixel_bgra */
 
 /* --------------------------------------------------------------------------
    fixtures_sgi.c - SGI fixtures for the sgi reader. Every picture is written
@@ -42,7 +43,7 @@ extern const SgiSpec SGI_RLE_TERM8; /* 6x2, terminator written as 80 */
 extern const SgiSpec SGI_RLE_TERM16;/* 6x2, 2 bytes, terminator written as 00 80 */
 extern const SgiSpec SGI_RLE_UNSORT;/* 10x4, 2 bytes: blocks out of order, with gaps */
 
-void fixture_sgi_pixel(const SgiSpec* s, int x, int y, int* r, int* g, int* b, int* a);
+pixel_bgra fixture_sgi_pixel(const SgiSpec* s, int x, int y);
 int  fixture_sgi_scaled(unsigned int sample);   /* a 2-byte sample as 8 bits */
 
 

@@ -3,6 +3,7 @@
 
 #include <stddef.h>
 #include <stdbool.h>
+#include "../pixel.h"   /* pixel_bgra */
 
 /* --------------------------------------------------------------------------
    fixtures_dds.c - DDS fixtures for the dds reader: the "DDS " magic, a
@@ -54,7 +55,7 @@ extern const DdsSpec DDS_DX10_BC3;    /* 8x8, DX10 header, BC3, seed 313 */
 extern const DdsSpec DDS_BC1_ODD;     /* 6x5, DXT1: the last block row and column */
 extern const DdsSpec DDS_MIP;         /* 8x8 RGBA with three mip levels */
 
-void fixture_dds_pixel(const DdsSpec* s, int x, int y, int* r, int* g, int* b, int* a);
+pixel_bgra fixture_dds_pixel(const DdsSpec* s, int x, int y);
 int  fixture_dds_quant(int value, int bits);
 int  fixture_dds_code(int value, int bits);
 

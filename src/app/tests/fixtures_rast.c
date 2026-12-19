@@ -79,21 +79,22 @@ static int fixture_rast_alpha(const RastSpec* s, int x, int y)
 }
 
 /* The colour the decoded picture shows at (x,y). */
-void fixture_rast_pixel(const RastSpec* s, int x, int y,
-                        int* r, int* g, int* b, int* a)
+pixel_bgra fixture_rast_pixel(const RastSpec* s, int x, int y)
 {
     app_assert(s != NULL);
-    app_assert(r != NULL); app_assert(g != NULL); app_assert(b != NULL); app_assert(a != NULL);
 
-    *a = 255;
+    int r, g, b, a = 255;
 
     if (s->depth >= 24) {
         if (s->flat >= 0) {
             int v = (int)((s->depth == 1 || s->depth == 4) ? (unsigned int)s->flat
                                                           : fixture_rast_index(s, x, y));
-            *r = *g = *b = v;
+            r = g = b = v;
         } else {
-            fixture_expected_pixel(s->seed, x, y, r, g, b, a);
+            pixel_bgra px = fixture_expected_pixel(s->seed, x, y);
+            r = pixel_bgra_getr(px);
+            g = pixel_bgra_getg(px);
+            b = pixel_bgra_getb(px);
         }
 
         /* A 32-bit picture is drawn opaque when every alpha byte is the same or
@@ -101,9 +102,9 @@ void fixture_rast_pixel(const RastSpec* s, int x, int y,
            alpha shows. */
         if (s->depth == 32) {
             bool opaque = (s->alpha_flat >= 0) || (s->alpha_clear > 0 && s->flat < 0);
-            *a = opaque ? 255 : fixture_rast_alpha(s, x, y);
+            a = opaque ? 255 : fixture_rast_alpha(s, x, y);
         }
-        return;
+        return pixel_bgra_of(b, g, r, a);
     }
 
     unsigned int idx = fixture_rast_index(s, x, y);
@@ -113,21 +114,19 @@ void fixture_rast_pixel(const RastSpec* s, int x, int y,
         if (s->depth == 1)      v = idx ? 0 : 255;
         else if (s->depth == 4) v = (int)(idx * 17);
         else                    v = (int)idx;
-        *r = *g = *b = v;
-        return;
+        return pixel_bgra_of(v, v, v, 255);
     }
 
     unsigned int entries = (s->map_type == 1) ? (unsigned)(s->map_len / 3) : (unsigned)s->map_len;
     if (idx >= entries) idx = entries - 1;
 
     if (s->map_type == 1) {
-        int sr, sg, sb, sa;
-        fixture_expected_pixel(s->seed, (int)idx, 0, &sr, &sg, &sb, &sa);
-        *r = sr; *g = sg; *b = sb;
-    } else {
-        int v = (int)fixture_gray_at(s->seed, (int)idx, 0);
-        *r = *g = *b = v;
+        pixel_bgra px = fixture_expected_pixel(s->seed, (int)idx, 0);
+        return px;
     }
+
+    int v = (int)fixture_gray_at(s->seed, (int)idx, 0);
+    return pixel_bgra_of(v, v, v, 255);
 }
 
 static void put_be32(Buf* b, unsigned int v)
@@ -159,9 +158,10 @@ static void put_map(Buf* b, const RastSpec* s)
         int plane = s->map_len / 3;
         for (int c = 0; c < 3; ++c) {
             for (int i = 0; i < plane; ++i) {
-                int r, g, bl, a;
-                fixture_expected_pixel(s->seed, i, 0, &r, &g, &bl, &a);
-                unsigned char v = (unsigned char)((c == 0) ? r : (c == 1) ? g : bl);
+                pixel_bgra want = fixture_expected_pixel(s->seed, i, 0);
+                unsigned char v = (unsigned char)((c == 0) ? pixel_bgra_getr(want)
+                                     : (c == 1) ? pixel_bgra_getg(want)
+                                               : pixel_bgra_getb(want));
                 buf_append(b, &v, 1);
             }
         }
@@ -184,8 +184,8 @@ static void fill_pixels(const RastSpec* s, unsigned char* px)
         if (s->depth == 24 || s->depth == 32) {
             for (int x = 0; x < s->w; ++x) {
                 unsigned char* p = row + (size_t)x * (size_t)s->depth / 8;
-                int r, g, bl, a;
-                fixture_expected_pixel(s->seed, x, y, &r, &g, &bl, &a);
+                pixel_bgra want = fixture_expected_pixel(s->seed, x, y);
+                int r = pixel_bgra_getr(want), g = pixel_bgra_getg(want), bl = pixel_bgra_getb(want);
                 if (s->flat >= 0) {
                     unsigned int v = fixture_rast_index(s, x, y);
                     r = g = bl = (int)v;

@@ -38,38 +38,32 @@ int fixture_tiff_index(int x, int y)
     return (x * 7 + y * 11) % 256;
 }
 
-void fixture_tiff_pixel(unsigned int seed, int x, int y, int samples, int bits,
-                        bool palette, bool alpha, int* r, int* g, int* b, int* a)
+pixel_bgra fixture_tiff_pixel(unsigned int seed, int x, int y, int samples, int bits,
+                              bool palette, bool alpha)
 {
-    app_assert(r != NULL);
-    app_assert(g != NULL);
-    app_assert(b != NULL);
-    app_assert(a != NULL);
+    pixel_bgra px;
 
-    *a = 255;
     if (palette) {
-        fixture_expected_pixel(seed, fixture_tiff_index(x, y), 0, r, g, b, a);
-        if (alpha) *a = (int)fixture_alpha_at(seed, x, y);
-        return;
+        px = fixture_expected_pixel(seed, fixture_tiff_index(x, y), 0);
+        return alpha ? pixel_bgra_witha(px, (int)fixture_alpha_at(seed, x, y)) : px;
     }
     if (bits == 1) {
         int v = ((x + y) & 1) ? 255 : 0;
-        *r = *g = *b = v;
-        return;
+        return pixel_bgra_of(v, v, v, 255);
     }
     if (samples == 1) {
         int v = (int)fixture_gray_at(seed, x, y);
-        *r = *g = *b = v;
-        return;
+        return pixel_bgra_of(v, v, v, 255);
     }
 
-    fixture_expected_pixel(seed, x, y, r, g, b, a);
-    if (alpha) {
-        *a = (int)fixture_alpha_at(seed, x, y);
-        *r = assoc_channel(*r, *a);
-        *g = assoc_channel(*g, *a);
-        *b = assoc_channel(*b, *a);
-    }
+    px = fixture_expected_pixel(seed, x, y);
+    if (!alpha) return px;
+
+    int a = (int)fixture_alpha_at(seed, x, y);
+    return pixel_bgra_of(assoc_channel(pixel_bgra_getb(px), a),
+                         assoc_channel(pixel_bgra_getg(px), a),
+                         assoc_channel(pixel_bgra_getr(px), a),
+                         a);
 }
 
 /* The samples stored for pixel (x,y) of a page. */
@@ -77,18 +71,19 @@ static void pixel_samples(const TiffPageSpec* s, int x, int y, int* v)
 {
     if (s->palette)   { v[0] = fixture_tiff_index(x, y); return; }
     if (s->bits == 1) { v[0] = (x + y) & 1; return; }
-
-    int r, g, b, a;
-    fixture_expected_pixel(s->seed, x, y, &r, &g, &b, &a);
     if (s->samples == 1) { v[0] = (int)fixture_gray_at(s->seed, x, y); return; }
+
+    pixel_bgra px = fixture_expected_pixel(s->seed, x, y);
 
     if (s->samples == 4 && s->alpha) {
         int a = (int)fixture_alpha_at(s->seed, x, y);
-        v[0] = assoc_channel(r, a); v[1] = assoc_channel(g, a); v[2] = assoc_channel(b, a);
+        v[0] = assoc_channel(pixel_bgra_getr(px), a);
+        v[1] = assoc_channel(pixel_bgra_getg(px), a);
+        v[2] = assoc_channel(pixel_bgra_getb(px), a);
         v[3] = a;
         return;
     }
-    v[0] = r; v[1] = g; v[2] = b;
+    v[0] = pixel_bgra_getr(px); v[1] = pixel_bgra_getg(px); v[2] = pixel_bgra_getb(px);
     if (s->samples == 4) v[3] = 255;
 }
 
@@ -113,9 +108,8 @@ static bool tiff_set_fields(TIFF* tif, const TiffPageSpec* s)
     if (s->palette) {
         uint16_t cr[256], cg[256], cb[256];
         for (int i = 0; i < 256; ++i) {
-            int r, g, b, a;
-            fixture_expected_pixel(s->seed, i, 0, &r, &g, &b, &a);
-            cr[i] = (uint16_t)r; cg[i] = (uint16_t)g; cb[i] = (uint16_t)b;
+            pixel_bgra want = fixture_expected_pixel(s->seed, i, 0);
+            cr[i] = pixel_bgra_getr(want); cg[i] = pixel_bgra_getg(want); cb[i] = pixel_bgra_getb(want);
         }
         TIFFSetField(tif, TIFFTAG_PHOTOMETRIC, PHOTOMETRIC_PALETTE);
         TIFFSetField(tif, TIFFTAG_COLORMAP, cr, cg, cb);

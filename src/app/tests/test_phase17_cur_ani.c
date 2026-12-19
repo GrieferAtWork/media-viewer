@@ -135,10 +135,12 @@ static int capture_difference(Window* win, const Frame* a, const Frame* b)
     int diff = 0;
     for (int y = r.y0; y < r.y1; ++y) {
         for (int x = r.x0; x < r.x1; ++x) {
-            int ar, ag, ab, aa, br, bg, bb, ba;
-            if (!test_frame_px(a, x, y, &ar, &ag, &ab, &aa)) return -1;
-            if (!test_frame_px(b, x, y, &br, &bg, &bb, &ba)) return -1;
-            if (ar != br || ag != bg || ab != bb) ++diff;
+            if (x >= a->w || y >= a->h || x >= b->w || y >= b->h) return -1;
+            pixel_bgra pa = test_frame_px(a, x, y);
+            pixel_bgra pb = test_frame_px(b, x, y);
+            if (pixel_bgra_getr(pa) != pixel_bgra_getr(pb) ||
+                pixel_bgra_getg(pa) != pixel_bgra_getg(pb) ||
+                pixel_bgra_getb(pa) != pixel_bgra_getb(pb)) ++diff;
         }
     }
     return diff;
@@ -333,15 +335,15 @@ static void t17_5_hotspot_is_not_read_as_depth(void)
         expect(image_has_alpha(&out), "the AND mask of the entry left no transparency");
         for (int y = 0; y < out.h && test_failure_count() <= 8; ++y)
             for (int x = 0; x < out.w; ++x) {
-                int r, g, b, a, er, eg, eb, ea;
-                if (!test_image_px(&out, x, y, &r, &g, &b, &a)) {
-                    expect(false, "the entry has no pixel (%d,%d)", x, y);
-                    continue;
-                }
-                fixture_ico_pixel(kCurSeed32, x, y, 32, true, &er, &eg, &eb, &ea);
-                expect(r == er && g == eg && b == eb && a == ea,
+                pixel_bgra got  = test_image_px(&out, x, y);
+                pixel_bgra want = fixture_ico_pixel(kCurSeed32, x, y, 32, true);
+                expect(got == want,
                        "entry pixel (%d,%d) is %d,%d,%d,%d; the 32-bit entry holds %d,%d,%d,%d",
-                       x, y, r, g, b, a, er, eg, eb, ea);
+                       x, y,
+                       pixel_bgra_getr(got), pixel_bgra_getg(got),
+                       pixel_bgra_getb(got), pixel_bgra_geta(got),
+                       pixel_bgra_getr(want), pixel_bgra_getg(want),
+                       pixel_bgra_getb(want), pixel_bgra_geta(want));
             }
     }
 
@@ -375,12 +377,15 @@ static void t17_6_png_entries_in_a_cursor(void)
         expect(out.w == size[i] && out.h == size[i],
                "PNG entry %d decodes to %dx%d; the directory says %dx%d",
                i, out.w, out.h, size[i], size[i]);
-        int r, g, b, a, er, eg, eb, ea;
-        if (test_image_px(&out, 3, 2, &r, &g, &b, &a)) {
-            fixture_expected_pixel(seed[i], 3, 2, &er, &eg, &eb, &ea);
-            expect(r == er && g == eg && b == eb,
+        pixel_bgra got = test_image_px(&out, 3, 2);
+        if (got) {
+            pixel_bgra want = fixture_expected_pixel(seed[i], 3, 2);
+            expect(pixel_bgra_getr(got) == pixel_bgra_getr(want) &&
+                   pixel_bgra_getg(got) == pixel_bgra_getg(want) &&
+                   pixel_bgra_getb(got) == pixel_bgra_getb(want),
                    "PNG entry %d pixel (3,2) is %d,%d,%d; the fixture holds %d,%d,%d",
-                   i, r, g, b, er, eg, eb);
+                   i, pixel_bgra_getr(got), pixel_bgra_getg(got), pixel_bgra_getb(got),
+                   pixel_bgra_getr(want), pixel_bgra_getg(want), pixel_bgra_getb(want));
         }
         st = l->next(ctx, &out, &fi, NULL, NULL);
     }
@@ -493,26 +498,23 @@ static void t17_10_sequence_maps_steps(void)
 
     /* Every step shows the frame its sequence entry names. */
     for (int i = 0; i < 4 && test_failure_count() <= 8; ++i) {
-        int r, g, b, a, er, eg, eb, ea;
-        if (!test_image_px(&shown[i], 5, 6, &r, &g, &b, &a)) {
-            expect(false, "step %d has no pixel (5,6)", i);
-            continue;
-        }
-        fixture_ico_pixel(frame_seed[want[i]], 5, 6, 32, true, &er, &eg, &eb, &ea);
-        expect(r == er && g == eg && b == eb && a == ea,
+        pixel_bgra got    = test_image_px(&shown[i], 5, 6);
+        pixel_bgra stored = fixture_ico_pixel(frame_seed[want[i]], 5, 6, 32, true);
+        expect(got == stored,
                "step %d shows frame %d: pixel (5,6) is %d,%d,%d,%d; frame %d holds %d,%d,%d,%d",
-               i, want[i], r, g, b, a, want[i], er, eg, eb, ea);
+               i, want[i],
+               pixel_bgra_getr(got), pixel_bgra_getg(got),
+               pixel_bgra_getb(got), pixel_bgra_geta(got),
+               want[i],
+               pixel_bgra_getr(stored), pixel_bgra_getg(stored),
+               pixel_bgra_getb(stored), pixel_bgra_geta(stored));
     }
 
     /* Steps 1 and 2 show the same frame: their pixels are identical. */
     for (int y = 0; y < shown[1].h && test_failure_count() <= 8; ++y)
-        for (int x = 0; x < shown[1].w; ++x) {
-            int r1, g1, b1, a1, r2, g2, b2, a2;
-            if (!test_image_px(&shown[1], x, y, &r1, &g1, &b1, &a1)) continue;
-            if (!test_image_px(&shown[2], x, y, &r2, &g2, &b2, &a2)) continue;
-            expect(r1 == r2 && g1 == g2 && b1 == b2 && a1 == a2,
+        for (int x = 0; x < shown[1].w; ++x)
+            expect(test_image_px(&shown[1], x, y) == test_image_px(&shown[2], x, y),
                    "step 2 differs from step 1 at (%d,%d)", x, y);
-        }
 
     /* The repeat did not read the file again: two frames, two reads. */
     expect(test_ani_step_count(ctx) == 4, "the context holds %d steps", test_ani_step_count(ctx));
@@ -846,15 +848,15 @@ static void t17_25_monochrome_cursor_entry(void)
         expect(image_has_alpha(&out), "the AND mask of the 1-bit entry left no transparency");
         for (int y = 0; y < out.h && test_failure_count() <= 8; ++y) {
             for (int x = 0; x < out.w; ++x) {
-                int r, g, b, a, er, eg, eb, ea;
-                if (!test_image_px(&out, x, y, &r, &g, &b, &a)) {
-                    expect(false, "the entry has no pixel (%d,%d)", x, y);
-                    continue;
-                }
-                fixture_ico_pixel(7u, x, y, 1, true, &er, &eg, &eb, &ea);
-                expect(r == er && g == eg && b == eb && a == ea,
+                pixel_bgra got  = test_image_px(&out, x, y);
+                pixel_bgra want = fixture_ico_pixel(7u, x, y, 1, true);
+                expect(got == want,
                        "entry pixel (%d,%d) is %d,%d,%d,%d; a 1-bit entry holds %d,%d,%d,%d",
-                       x, y, r, g, b, a, er, eg, eb, ea);
+                       x, y,
+                       pixel_bgra_getr(got), pixel_bgra_getg(got),
+                       pixel_bgra_getb(got), pixel_bgra_geta(got),
+                       pixel_bgra_getr(want), pixel_bgra_getg(want),
+                       pixel_bgra_getb(want), pixel_bgra_geta(want));
             }
         }
     }

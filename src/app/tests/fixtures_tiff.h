@@ -2,6 +2,7 @@
 #define APP_TESTS_FIXTURES_TIFF_H
 
 #include <stdbool.h>
+#include "../pixel.h"   /* pixel_bgra */
 
 /* --------------------------------------------------------------------------
    fixtures_tiff.c - .tif and .tiff fixtures, written through libtiff's writer.
@@ -32,8 +33,8 @@ bool fixture_write_tiff_big(const char* name, const TiffPageSpec* page);
 bool fixture_write_tiff_be(const char* name, const TiffPageSpec* page);
 
 /* The colour and alpha a decoded page holds at (x,y). */
-void fixture_tiff_pixel(unsigned int seed, int x, int y, int samples, int bits,
-                        bool palette, bool alpha, int* r, int* g, int* b, int* a);
+pixel_bgra fixture_tiff_pixel(unsigned int seed, int x, int y, int samples, int bits,
+                              bool palette, bool alpha);
 
 /* The palette index the pixel (x,y) of a palette page carries. */
 int fixture_tiff_index(int x, int y);

@@ -27,8 +27,7 @@
 
 /* The seed-driven pixel function: writers and assertions both use it, so a
    fixture's expected pixels can be computed without reading the file. */
-void fixture_expected_pixel(unsigned int seed, int x, int y,
-                            int* r, int* g, int* b, int* a)
+pixel_bgra fixture_expected_pixel(unsigned int seed, int x, int y)
 {
     unsigned int rr = (unsigned int)(x * 31 + y * 17 + seed)      & 0xFFu;
     unsigned int gg = (unsigned int)(x * 7  + y * 11 + seed * 3u) & 0xFFu;
@@ -39,16 +38,16 @@ void fixture_expected_pixel(unsigned int seed, int x, int y,
     if (gg < 16) gg = 16 + (gg * 5) % 64;
     if (bb < 16) bb = 16 + (bb * 7) % 64;
 
-    *r = (int)rr; *g = (int)gg; *b = (int)bb; *a = 255;
+    return pixel_bgra_of(bb, gg, rr, 255);
 }
 
 /* The gray a grayscale fixture stores for (x,y): the luminance of the seeded
    colour at that coordinate. */
 unsigned int fixture_gray_at(unsigned int seed, int x, int y)
 {
-    int r, g, b, a;
-    fixture_expected_pixel(seed, x, y, &r, &g, &b, &a);
-    return (unsigned int)((r * 299 + g * 587 + b * 114) / 1000);
+    pixel_bgra px = fixture_expected_pixel(seed, x, y);
+    return (unsigned int)((pixel_bgra_getr(px) * 299 + pixel_bgra_getg(px) * 587 +
+                          pixel_bgra_getb(px) * 114) / 1000);
 }
 
 /* Fills `px` with w*h pixels of `channels` bytes each: 1 = gray, 3 = RGB,
@@ -65,10 +64,9 @@ static void fill_pixels(int w, int h, int channels, int block,
                 p[0] = (unsigned char)fixture_gray_at(seed, bx, by);
                 continue;
             }
-            int r, g, b, a;
-            fixture_expected_pixel(seed, bx, by, &r, &g, &b, &a);
-            p[0] = (unsigned char)r; p[1] = (unsigned char)g; p[2] = (unsigned char)b;
-            if (channels == 4) p[3] = (unsigned char)a;
+            pixel_bgra want = fixture_expected_pixel(seed, bx, by);
+            p[0] = pixel_bgra_getr(want); p[1] = pixel_bgra_getg(want); p[2] = pixel_bgra_getb(want);
+            if (channels == 4) p[3] = pixel_bgra_geta(want);
         }
 }
 
@@ -361,9 +359,10 @@ bool fixture_write_psd(const char* name, int w, int h, unsigned int seed,
     for (int ch = 0; ch < 3; ++ch)
         for (int y = 0; y < h; ++y)
             for (int x = 0; x < w; ++x) {
-                int r, g, bl, a;
-                fixture_expected_pixel(seed, x, y, &r, &g, &bl, &a);
-                unsigned char v = (unsigned char)(ch == 0 ? r : (ch == 1 ? g : bl));
+                pixel_bgra want = fixture_expected_pixel(seed, x, y);
+                unsigned char v = (unsigned char)(ch == 0 ? pixel_bgra_getr(want)
+                                             : (ch == 1 ? pixel_bgra_getg(want)
+                                                       : pixel_bgra_getb(want)));
                 buf_append(&b, &v, 1);
             }
 
@@ -376,9 +375,10 @@ bool fixture_write_psd(const char* name, int w, int h, unsigned int seed,
         for (int ch = 0; ch < 3; ++ch)
             for (int y = 0; y < h; ++y)
                 for (int x = 0; x < w; ++x) {
-                    int r, g, bl, a;
-                    fixture_expected_pixel(preview_seed, x, y, &r, &g, &bl, &a);
-                    unsigned char v = (unsigned char)(ch == 0 ? r : (ch == 1 ? g : bl));
+                    pixel_bgra want = fixture_expected_pixel(preview_seed, x, y);
+                    unsigned char v = (unsigned char)(ch == 0 ? pixel_bgra_getr(want)
+                                                 : (ch == 1 ? pixel_bgra_getg(want)
+                                                           : pixel_bgra_getb(want)));
                     buf_append(&b, &v, 1);
                 }
     }

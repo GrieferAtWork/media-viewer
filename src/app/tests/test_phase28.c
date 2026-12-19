@@ -105,15 +105,6 @@ static bool jxr_decode_fixture(const char* fixture, Image* out)
     return ok;
 }
 
-static void pixel_of(const Image* im, int x, int y, int* r, int* g, int* b, int* a)
-{
-    pixel_bgra px = im->bgra[(size_t)y * (size_t)im->w + (size_t)x];
-    *b = pixel_bgra_getb(px);
-    *g = pixel_bgra_getg(px);
-    *r = pixel_bgra_getr(px);
-    *a = pixel_bgra_geta(px);
-}
-
 /* Every pixel of a seeded fixture is fixture_jxr_pixel's colour, within the
    fixture's tolerance. */
 static void expect_jxr_pixels(const Image* im, const JxrSpec* spec, const char* what)
@@ -124,15 +115,16 @@ static void expect_jxr_pixels(const Image* im, const JxrSpec* spec, const char* 
 
     for (int y = 0; y < im->h; ++y) {
         for (int x = 0; x < im->w; ++x) {
-            int r, g, b, a;
-            pixel_of(im, x, y, &r, &g, &b, &a);
-            int wr, wg, wb, wa;
-            fixture_jxr_pixel(spec, x, y, &wr, &wg, &wb, &wa);
+            pixel_bgra got  = test_image_px(im, x, y);
+            pixel_bgra want = fixture_jxr_pixel(spec, x, y);
 
-            expect(abs(r - wr) <= tolerance && abs(g - wg) <= tolerance &&
-                   abs(b - wb) <= tolerance && abs(a - wa) <= tolerance,
+            expect(channels_close(got, want, tolerance),
                    "%s pixel %d,%d is %d,%d,%d,%d; the file says %d,%d,%d,%d",
-                   what, x, y, r, g, b, a, wr, wg, wb, wa);
+                   what, x, y,
+                   pixel_bgra_getr(got), pixel_bgra_getg(got),
+                   pixel_bgra_getb(got), pixel_bgra_geta(got),
+                   pixel_bgra_getr(want), pixel_bgra_getg(want),
+                   pixel_bgra_getb(want), pixel_bgra_geta(want));
         }
     }
 }
@@ -303,9 +295,11 @@ static void t28_6_a_gray_picture_fills_every_channel(void)
         expect(!image_has_alpha(&im), "jxr_gray.jxr carries alpha");
         expect_jxr_pixels(&im, &JXR_GRAY, "jxr_gray.jxr");
 
-        int r, g, b, a;
-        pixel_of(&im, 0, 0, &r, &g, &b, &a);
-        expect(r == g && g == b, "the gray pixel 0,0 is %d,%d,%d", r, g, b);
+        pixel_bgra px = test_image_px(&im, 0, 0);
+        expect(pixel_bgra_getr(px) == pixel_bgra_getg(px) &&
+               pixel_bgra_getg(px) == pixel_bgra_getb(px),
+               "the gray pixel 0,0 is %d,%d,%d",
+               pixel_bgra_getr(px), pixel_bgra_getg(px), pixel_bgra_getb(px));
     }
     image_fini(&im);
 }
@@ -532,9 +526,11 @@ static void t28_16_a_16_bit_gray_picture_decodes(void)
     if (jxr_decode_fixture("jxr_gray16.jxr", &im)) {
         expect_jxr_pixels(&im, &JXR_GRAY16, "jxr_gray16.jxr");
 
-        int r, g, b, a;
-        pixel_of(&im, 0, 0, &r, &g, &b, &a);
-        expect(r == g && g == b, "the gray pixel 0,0 is %d,%d,%d", r, g, b);
+        pixel_bgra px = test_image_px(&im, 0, 0);
+        expect(pixel_bgra_getr(px) == pixel_bgra_getg(px) &&
+               pixel_bgra_getg(px) == pixel_bgra_getb(px),
+               "the gray pixel 0,0 is %d,%d,%d",
+               pixel_bgra_getr(px), pixel_bgra_getg(px), pixel_bgra_getb(px));
     }
     image_fini(&im);
 }
@@ -583,9 +579,8 @@ static void t28_19_a_cmyk_picture_decodes_to_rgb(void)
     if (jxr_decode_fixture("jxr_cmyk.jxr", &im)) {
         expect_jxr_pixels(&im, &JXR_CMYK, "jxr_cmyk.jxr");
 
-        int r, g, b, a;
-        pixel_of(&im, 0, 0, &r, &g, &b, &a);
-        expect(r != 0 || g != 0 || b != 0, "the CMYK pixel 0,0 is black");
+        pixel_bgra px = test_image_px(&im, 0, 0);
+        expect(px != 0, "the CMYK pixel 0,0 is black");
     }
     image_fini(&im);
 }

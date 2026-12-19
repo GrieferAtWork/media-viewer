@@ -96,15 +96,6 @@ static bool lerc_decode_fixture(const char* fixture, Image* out)
     return ok;
 }
 
-static void pixel_of(const Image* im, int x, int y, int* r, int* g, int* b, int* a)
-{
-    pixel_bgra px = im->bgra[(size_t)y * (size_t)im->w + (size_t)x];
-    *b = pixel_bgra_getb(px);
-    *g = pixel_bgra_getg(px);
-    *r = pixel_bgra_getr(px);
-    *a = pixel_bgra_geta(px);
-}
-
 /* Every pixel of a seeded colour fixture is fixture_expected_pixel's colour,
    with the alpha fixture's alpha where the blob carries a fourth value. */
 static void expect_lerc_rgb(const Image* im, unsigned int seed, bool alpha,
@@ -114,16 +105,19 @@ static void expect_lerc_rgb(const Image* im, unsigned int seed, bool alpha,
 
     for (int y = 0; y < im->h; ++y) {
         for (int x = 0; x < im->w; ++x) {
-            int r, g, b, a;
-            pixel_of(im, x, y, &r, &g, &b, &a);
-            int wr, wg, wb, wa;
-            fixture_expected_pixel(seed, x, y, &wr, &wg, &wb, &wa);
-            if (alpha) wa = (int)fixture_alpha_at(seed, x, y);
+            pixel_bgra got  = test_image_px(im, x, y);
+            pixel_bgra want = fixture_expected_pixel(seed, x, y);
+            if (alpha) want = pixel_bgra_witha(want, (int)fixture_alpha_at(seed, x, y));
 
-            expect(r == wr && g == wg && b == wb,
+            expect(pixel_bgra_getr(got) == pixel_bgra_getr(want) &&
+                   pixel_bgra_getg(got) == pixel_bgra_getg(want) &&
+                   pixel_bgra_getb(got) == pixel_bgra_getb(want),
                    "%s pixel %d,%d is %d,%d,%d; the blob says %d,%d,%d",
-                   what, x, y, r, g, b, wr, wg, wb);
-            expect(a == wa, "%s pixel %d,%d has alpha %d, not %d", what, x, y, a, wa);
+                   what, x, y, pixel_bgra_getr(got), pixel_bgra_getg(got), pixel_bgra_getb(got),
+                   pixel_bgra_getr(want), pixel_bgra_getg(want), pixel_bgra_getb(want));
+            expect(pixel_bgra_geta(got) == pixel_bgra_geta(want),
+                   "%s pixel %d,%d has alpha %d, not %d",
+                   what, x, y, pixel_bgra_geta(got), pixel_bgra_geta(want));
         }
     }
 }
@@ -137,11 +131,12 @@ static void expect_lerc_gray(const Image* im, unsigned int seed, const char* wha
     for (int y = 0; y < im->h; ++y) {
         for (int x = 0; x < im->w; ++x) {
             int want = (int)fixture_gray_at(seed, x, y);
-            int r, g, b, a;
-            pixel_of(im, x, y, &r, &g, &b, &a);
-            expect(r == want && g == want && b == want && a == 255,
+            pixel_bgra got = test_image_px(im, x, y);
+            expect(pixel_bgra_getr(got) == want && pixel_bgra_getg(got) == want &&
+                   pixel_bgra_getb(got) == want && pixel_bgra_geta(got) == 255,
                    "%s pixel %d,%d is %d,%d,%d,%d; the blob says %d gray",
-                   what, x, y, r, g, b, a, want);
+                   what, x, y, pixel_bgra_getr(got), pixel_bgra_getg(got),
+                   pixel_bgra_getb(got), pixel_bgra_geta(got), want);
         }
     }
 }
@@ -156,11 +151,12 @@ static void expect_lerc_ramp(const Image* im, int axis, int steps, const char* w
         for (int x = 0; x < im->w; ++x) {
             int i = (axis == 2) ? y : x;
             int want = (int)(255.0 * i / (double)steps + 0.5);
-            int r, g, b, a;
-            pixel_of(im, x, y, &r, &g, &b, &a);
-            expect(r == want && g == want && b == want && a == 255,
+            pixel_bgra got = test_image_px(im, x, y);
+            expect(pixel_bgra_getr(got) == want && pixel_bgra_getg(got) == want &&
+                   pixel_bgra_getb(got) == want && pixel_bgra_geta(got) == 255,
                    "%s pixel %d,%d is %d,%d,%d,%d; the ramp says %d gray",
-                   what, x, y, r, g, b, a, want);
+                   what, x, y, pixel_bgra_getr(got), pixel_bgra_getg(got),
+                   pixel_bgra_getb(got), pixel_bgra_geta(got), want);
         }
     }
 }
@@ -317,17 +313,20 @@ static void t24_7_masked_pixels_are_transparent(void)
 
     for (int y = 0; y < out.h; ++y) {
         for (int x = 0; x < out.w; ++x) {
-            int r, g, b, a;
-            pixel_of(&out, x, y, &r, &g, &b, &a);
+            pixel_bgra px = test_image_px(&out, x, y);
             if ((x + y) % 3 == 0) {
-                expect(a == 0 && r == 0 && g == 0 && b == 0,
+                expect(pixel_bgra_geta(px) == 0 && pixel_bgra_getr(px) == 0 &&
+                       pixel_bgra_getg(px) == 0 && pixel_bgra_getb(px) == 0,
                        "lerc_masked.lerc2 pixel %d,%d is marked invalid but is %d,%d,%d,%d",
-                       x, y, r, g, b, a);
+                       x, y, pixel_bgra_getr(px), pixel_bgra_getg(px),
+                       pixel_bgra_getb(px), pixel_bgra_geta(px));
             } else {
                 int want = (int)fixture_gray_at(44, x, y);
-                expect(a == 255 && r == want && g == want && b == want,
+                expect(pixel_bgra_geta(px) == 255 && pixel_bgra_getr(px) == want &&
+                       pixel_bgra_getg(px) == want && pixel_bgra_getb(px) == want,
                        "lerc_masked.lerc2 pixel %d,%d is %d,%d,%d,%d; the blob says %d gray",
-                       x, y, r, g, b, a, want);
+                       x, y, pixel_bgra_getr(px), pixel_bgra_getg(px),
+                       pixel_bgra_getb(px), pixel_bgra_geta(px), want);
             }
         }
     }
@@ -379,13 +378,15 @@ static void t24_10_lerc1_blob_decodes(void)
     int low = -1, high = -1;
     for (int y = 0; y < out.h; ++y) {
         for (int x = 0; x < out.w; ++x) {
-            int r, g, b, a;
-            pixel_of(&out, x, y, &r, &g, &b, &a);
+            pixel_bgra px = test_image_px(&out, x, y);
+            int a = pixel_bgra_geta(px);
             expect(a == 0 || a == 255, "lerc1_world.lerc1 pixel %d,%d has alpha %d",
                    x, y, a);
             if (a == 255) {
-                expect(r == g && g == b, "lerc1_world.lerc1 pixel %d,%d is %d,%d,%d",
-                       x, y, r, g, b);
+                int r = pixel_bgra_getr(px);
+                expect(r == pixel_bgra_getg(px) && r == pixel_bgra_getb(px),
+                       "lerc1_world.lerc1 pixel %d,%d is %d,%d,%d",
+                       x, y, r, pixel_bgra_getg(px), pixel_bgra_getb(px));
                 if (low < 0 || r < low) low = r;
                 if (r > high) high = r;
             }

@@ -23,27 +23,26 @@ unsigned int fixture_ff_sample(const FfSpec* spec, int x, int y, int channel)
     if (spec->raw16)
         return (unsigned)(x * 1000 + y * 333 + channel * 111 + spec->seed * 7) & 0xFFFF;
 
-    int r, g, b, a;
-    fixture_expected_pixel(spec->seed, x, y, &r, &g, &b, &a);
-    if (channel == 3 && spec->alpha) a = (int)fixture_alpha_at(spec->seed, x, y);
+    pixel_bgra px = fixture_expected_pixel(spec->seed, x, y);
+    if (channel == 3 && spec->alpha)
+        px = pixel_bgra_witha(px, (int)fixture_alpha_at(spec->seed, x, y));
 
     unsigned int v;
     switch (channel) {
-        case 0:   v = (unsigned)r; break;
-        case 1:   v = (unsigned)g; break;
-        case 2:   v = (unsigned)b; break;
-        default:  v = (unsigned)a; break;
+        case 0:   v = pixel_bgra_getr(px); break;
+        case 1:   v = pixel_bgra_getg(px); break;
+        case 2:   v = pixel_bgra_getb(px); break;
+        default:  v = pixel_bgra_geta(px); break;
     }
     return v * 257u;
 }
 
-void fixture_ff_pixel(const FfSpec* spec, int x, int y,
-                      int* r, int* g, int* b, int* a)
+pixel_bgra fixture_ff_pixel(const FfSpec* spec, int x, int y)
 {
-    *r = (int)(fixture_ff_sample(spec, x, y, 0) / 257u);
-    *g = (int)(fixture_ff_sample(spec, x, y, 1) / 257u);
-    *b = (int)(fixture_ff_sample(spec, x, y, 2) / 257u);
-    *a = (int)(fixture_ff_sample(spec, x, y, 3) / 257u);
+    return pixel_bgra_of((int)(fixture_ff_sample(spec, x, y, 2) / 257u),
+                         (int)(fixture_ff_sample(spec, x, y, 1) / 257u),
+                         (int)(fixture_ff_sample(spec, x, y, 0) / 257u),
+                         (int)(fixture_ff_sample(spec, x, y, 3) / 257u));
 }
 
 static void put_be32(Buf* b, unsigned int v)

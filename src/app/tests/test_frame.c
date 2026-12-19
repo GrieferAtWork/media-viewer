@@ -189,15 +189,24 @@ void test_frame_free(Frame* f)
     free(f);
 }
 
-bool test_frame_px(const Frame* f, int x, int y, int* r, int* g, int* b, int* a)
+pixel_bgra test_frame_px(const Frame* f, int x, int y)
 {
-    if (!f || x < 0 || y < 0 || x >= f->w || y >= f->h) return false;
-    pixel_bgra px = f->bgra[(size_t)y * (size_t)f->w + (size_t)x];
-    if (r) *r = pixel_bgra_getr(px);
-    if (g) *g = pixel_bgra_getg(px);
-    if (b) *b = pixel_bgra_getb(px);
-    if (a) *a = pixel_bgra_geta(px);
-    return true;
+    if (!f || x < 0 || y < 0 || x >= f->w || y >= f->h) return 0;
+    return f->bgra[(size_t)y * (size_t)f->w + (size_t)x];
+}
+
+static int channel_delta(pixel_channel a, pixel_channel b)
+{
+    int d = (int)a - (int)b;
+    return d < 0 ? -d : d;
+}
+
+bool channels_close(pixel_bgra a, pixel_bgra b, int tolerance)
+{
+    return channel_delta(pixel_bgra_getb(a), pixel_bgra_getb(b)) <= tolerance &&
+           channel_delta(pixel_bgra_getg(a), pixel_bgra_getg(b)) <= tolerance &&
+           channel_delta(pixel_bgra_getr(a), pixel_bgra_getr(b)) <= tolerance &&
+           channel_delta(pixel_bgra_geta(a), pixel_bgra_geta(b)) <= tolerance;
 }
 
 void test_frame_paint(Render* render, int x0, int y0, int x1, int y1,

@@ -99,15 +99,6 @@ static bool ff_decode_fixture(const char* fixture, Image* out)
     return ok;
 }
 
-static void pixel_of(const Image* im, int x, int y, int* r, int* g, int* b, int* a)
-{
-    pixel_bgra px = im->bgra[(size_t)y * (size_t)im->w + (size_t)x];
-    *b = pixel_bgra_getb(px);
-    *g = pixel_bgra_getg(px);
-    *r = pixel_bgra_getr(px);
-    *a = pixel_bgra_geta(px);
-}
-
 /* Every pixel of a seeded fixture is fixture_ff_pixel's colour. */
 static void expect_ff_pixels(const Image* im, const FfSpec* spec, const char* what)
 {
@@ -115,14 +106,15 @@ static void expect_ff_pixels(const Image* im, const FfSpec* spec, const char* wh
 
     for (int y = 0; y < im->h; ++y) {
         for (int x = 0; x < im->w; ++x) {
-            int r, g, b, a;
-            pixel_of(im, x, y, &r, &g, &b, &a);
-            int wr, wg, wb, wa;
-            fixture_ff_pixel(spec, x, y, &wr, &wg, &wb, &wa);
+            pixel_bgra got  = test_image_px(im, x, y);
+            pixel_bgra want = fixture_ff_pixel(spec, x, y);
 
-            expect(r == wr && g == wg && b == wb && a == wa,
+            expect(got == want,
                    "%s pixel %d,%d is %d,%d,%d,%d; the file says %d,%d,%d,%d",
-                   what, x, y, r, g, b, a, wr, wg, wb, wa);
+                   what, x, y, pixel_bgra_getr(got), pixel_bgra_getg(got),
+                   pixel_bgra_getb(got), pixel_bgra_geta(got),
+                   pixel_bgra_getr(want), pixel_bgra_getg(want),
+                   pixel_bgra_getb(want), pixel_bgra_geta(want));
         }
     }
 }
@@ -262,9 +254,9 @@ static void t27_5_the_fourth_channel_is_alpha(void)
     expect(image_has_alpha(&im), "ff_alpha.ff is reported as opaque");
     expect_ff_pixels(&im, &FF_ALPHA, "ff_alpha.ff");
 
-    int r = 0, g = 0, b = 0, a = 0;
-    pixel_of(&im, 0, 0, &r, &g, &b, &a);
-    expect(a == (int)fixture_alpha_at(FF_ALPHA.seed, 0, 0), "pixel 0,0 has alpha %d", a);
+    pixel_bgra px = test_image_px(&im, 0, 0);
+    expect(pixel_bgra_geta(px) == (int)fixture_alpha_at(FF_ALPHA.seed, 0, 0),
+           "pixel 0,0 has alpha %d", pixel_bgra_geta(px));
     image_fini(&im);
 }
 

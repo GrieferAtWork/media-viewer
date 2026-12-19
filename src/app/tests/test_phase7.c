@@ -431,8 +431,7 @@ static void t7_8_bar_visibility_modes(Window* win)
     expect(p7_shown_bar_controls(win) == 0, "a hidden bar still has %d controls shown",
            p7_shown_bar_controls(win));
     expect_region_is(f, 0, f->h - 1, f->w - 1, f->h - 1,
-                     cfg->display_bg[0], cfg->display_bg[1],
-                     cfg->display_bg[2], 255,
+                     pixel_bgra_of(cfg->display_bg[2], cfg->display_bg[1], cfg->display_bg[0], 255),
                      "the row where the bar would be is not the display background");
 
     /* "always": the band is painted and the controls are there. */
@@ -442,7 +441,7 @@ static void t7_8_bar_visibility_modes(Window* win)
     band = test_band_top(win);
     expect(band > 0, "'always' paints no control-bar band");
     expect_region_is(g, 0, band, g->w - 1, g->h - 1,
-                     cfg->bar_bg[0], cfg->bar_bg[1], cfg->bar_bg[2], 255,
+                     pixel_bgra_of(cfg->bar_bg[2], cfg->bar_bg[1], cfg->bar_bg[0], 255),
                      "'always' does not paint the control bar in its own colour");
     expect(p7_shown_bar_controls(win) >= 3, "'always' shows only %d controls", p7_shown_bar_controls(win));
     test_frame_free(g);

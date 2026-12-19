@@ -158,7 +158,7 @@ static void t2_14_status_text_clipped_at_the_band(Window* win)
 
     /* Without the media-area clip the text would run down into these rows. */
     expect_region_is(f, 0, band_top, f->w - 1, f->h - 1,
-                     cfg->bar_bg[0], cfg->bar_bg[1], cfg->bar_bg[2], 255,
+                     pixel_bgra_of(cfg->bar_bg[2], cfg->bar_bg[1], cfg->bar_bg[0], 255),
                      "the status text was painted over the control-bar band");
 
     int left = 0, right = 0;
@@ -199,7 +199,7 @@ static void t2_15_band_covers_the_whole_window(Window* win)
     expect(test_band_top(win) == 0,
            "the band does not cover the %d-row client area", f->h);
     expect_region_is(f, 0, 0, f->w - 1, f->h - 1,
-                     cfg->bar_bg[0], cfg->bar_bg[1], cfg->bar_bg[2], 255,
+                     pixel_bgra_of(cfg->bar_bg[2], cfg->bar_bg[1], cfg->bar_bg[0], 255),
                      "the client area is not fully painted when the band fills it");
     expect(test_render_composite_count(window_render(win)) == passes_before + 1,
            "the scene was composited %d times, expected once",

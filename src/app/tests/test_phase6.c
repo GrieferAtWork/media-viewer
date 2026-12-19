@@ -79,9 +79,9 @@ static void t6_2_zoom_100(Window* win)
            "100%% zoom displays %dx%d of a 100x50 media", x1 - x0, y1 - y0);
     expect(x0 == 50 && y0 == 75, "the 100x50 media sits at (%d,%d), expected (50,75)", x0, y0);
 
-    int er, eg, eb, ea;
-    fixture_expected_pixel(13, 0, 0, &er, &eg, &eb, &ea);
-    expect_region_is(f, x0, y0, x0, y0, er, eg, eb, 255, "100% zoom shows the media pixel for pixel");
+    pixel_bgra want = fixture_expected_pixel(13, 0, 0);
+    expect_region_is(f, x0, y0, x0, y0,
+                     want, "100% zoom shows the media pixel for pixel");
 
     test_frame_free(f);
 }
@@ -139,13 +139,12 @@ static void t6_4_wheel_anchor(Window* win)
     expect(r.x0 == 312 && r.y0 == 232,
            "zooming about (320,240) puts the top-left corner at (312,232), got (%d,%d)", r.x0, r.y0);
 
-    int er, eg, eb, ea;
-    fixture_expected_pixel(1, 4, 4, &er, &eg, &eb, &ea);
-    expect_region_is(f, 320, 240, 321, 241, er, eg, eb, 255,
+    pixel_bgra want = fixture_expected_pixel(1, 4, 4);
+    expect_region_is(f, 320, 240, 321, 241, want,
                      "media pixel (4,4) stays under the cursor after zooming about it");
 
-    fixture_expected_pixel(1, 0, 0, &er, &eg, &eb, &ea);
-    expect_region_is(f, 312, 232, 313, 233, er, eg, eb, 255,
+    want = fixture_expected_pixel(1, 0, 0);
+    expect_region_is(f, 312, 232, 313, 233, want,
                      "the media corner moves away from the anchor, not towards it");
 
     /* Anchor at the media's own corner: zooming about (316,236) keeps that
@@ -159,8 +158,8 @@ static void t6_4_wheel_anchor(Window* win)
            "zooming about (316,236) leaves the anchor at the media corner (308,228), got (%d,%d)",
            r.x0, r.y0);
 
-    fixture_expected_pixel(1, 0, 0, &er, &eg, &eb, &ea);
-    expect_region_is(f, 308, 228, 309, 229, er, eg, eb, 255,
+    want = fixture_expected_pixel(1, 0, 0);
+    expect_region_is(f, 308, 228, 309, 229, want,
                      "the anchored media corner stays at the cursor");
 
     test_frame_free(f);
@@ -247,12 +246,11 @@ static void t6_7_pan_clamp(Window* win)
     expect(x0 == 632 && x1 == 640 && y0 == 236 && y1 == 244,
            "the whole 8x8 media is visible at (%d,%d)-(%d,%d)", x0, y0, x1, y1);
 
-    int er, eg, eb, ea;
-    fixture_expected_pixel(1, 7, 4, &er, &eg, &eb, &ea);
-    expect_region_is(f, 639, 240, 639, 240, er, eg, eb, 255,
+    pixel_bgra want = fixture_expected_pixel(1, 7, 4);
+    expect_region_is(f, 639, 240, 639, 240, want,
                      "the last media column sits at the area's right edge");
     expect_region_is(f, 631, 240, 631, 240,
-                     cfg->display_bg[0], cfg->display_bg[1], cfg->display_bg[2], 255,
+                     pixel_bgra_of(cfg->display_bg[2], cfg->display_bg[1], cfg->display_bg[0], 255),
                      "beyond the media edge is the display background");
 
     /* The pan itself stops at the limit, so one press back moves the media
@@ -272,7 +270,7 @@ static void t6_7_pan_clamp(Window* win)
     expect(x1 <= x0 || y1 <= y0, "nothing of the media is visible, yet the rect is %dx%d",
            x1 - x0, y1 - y0);
     expect_region_is(f, 0, 0, 639, 479,
-                     cfg->display_bg[0], cfg->display_bg[1], cfg->display_bg[2], 255,
+                     pixel_bgra_of(cfg->display_bg[2], cfg->display_bg[1], cfg->display_bg[0], 255),
                      "everything beyond the panned-out media is display background");
 
     test_frame_free(f);
@@ -283,11 +281,8 @@ static void t6_7_pan_clamp(Window* win)
 static void expect_checker_pixel(const Frame* f, int x, int y, int tile, const char* what)
 {
     const Config* cfg = app_config(test_app());
-    int r, g, b, a;
-    if (!test_frame_px(f, x, y, &r, &g, &b, &a)) {
-        expect(false, "screen pixel (%d,%d) is outside the capture", x, y);
-        return;
-    }
+    pixel_bgra px = test_frame_px(f, x, y);
+    int r = pixel_bgra_getr(px), g = pixel_bgra_getg(px), b = pixel_bgra_getb(px);
 
     int want[3];
     for (int i = 0; i < 3; ++i) {
@@ -321,7 +316,7 @@ static void t6_12_checkerboard_invariant(Window* win)
 
     /* Outside the media rect there is no checkerboard at all. */
     expect_region_is(f, 315, 236, 315, 243,
-                     cfg->display_bg[0], cfg->display_bg[1], cfg->display_bg[2], 255,
+                     pixel_bgra_of(cfg->display_bg[2], cfg->display_bg[1], cfg->display_bg[0], 255),
                      "outside the media rect the display background shows");
 
     /* Zoom 4x: the tiles do not move. Every screen pixel that is inside the
@@ -338,12 +333,15 @@ static void t6_12_checkerboard_invariant(Window* win)
 
     for (int y = 236; y < 244; ++y)
         for (int x = 316; x < 324; ++x) {
-            int r1, g1, b1, a1, r2, g2, b2, a2;
-            test_frame_px(f, x, y, &r1, &g1, &b1, &a1);
-            test_frame_px(g, x, y, &r2, &g2, &b2, &a2);
-            expect(r1 == r2 && g1 == g2 && b1 == b2,
+            pixel_bgra px = test_frame_px(f, x, y);
+            pixel_bgra py = test_frame_px(g, x, y);
+            expect(pixel_bgra_getr(px) == pixel_bgra_getr(py) &&
+                   pixel_bgra_getg(px) == pixel_bgra_getg(py) &&
+                   pixel_bgra_getb(px) == pixel_bgra_getb(py),
                    "the checkerboard moved with the zoom: screen pixel (%d,%d) is %d,%d,%d at 4x "
-                   "but was %d,%d,%d at 1x", x, y, r2, g2, b2, r1, g1, b1);
+                   "but was %d,%d,%d at 1x", x, y,
+                    pixel_bgra_getr(py), pixel_bgra_getg(py), pixel_bgra_getb(py),
+                    pixel_bgra_getr(px), pixel_bgra_getg(px), pixel_bgra_getb(px));
         }
 
     for (int x = 316; x < 324; ++x)
@@ -365,14 +363,13 @@ static void t6_13_fit_bars_visible(Window* win)
     transform_set_mode(media_view(render_media(window_render(win))), ZOOM_FIT);
     ui_invalidate(window_render(win));
 
-    expect_region_is(f, 0, 0, 199, 49, cfg->display_bg[0], cfg->display_bg[1], cfg->display_bg[2], 255,
+    expect_region_is(f, 0, 0, 199, 49, pixel_bgra_of(cfg->display_bg[2], cfg->display_bg[1], cfg->display_bg[0], 255),
                      "Fit leaves display-background bars above the media");
-    expect_region_is(f, 0, 150, 199, 199, cfg->display_bg[0], cfg->display_bg[1], cfg->display_bg[2], 255,
+    expect_region_is(f, 0, 150, 199, 199, pixel_bgra_of(cfg->display_bg[2], cfg->display_bg[1], cfg->display_bg[0], 255),
                      "Fit leaves display-background bars below the media");
 
-    int er, eg, eb, ea;
-    fixture_expected_pixel(13, 50, 25, &er, &eg, &eb, &ea);
-    expect_region_is(f, 100, 100, 100, 100, er, eg, eb, 255,
+    pixel_bgra want = fixture_expected_pixel(13, 50, 25);
+    expect_region_is(f, 100, 100, 100, 100, want,
                      "the Fit-scaled media is still composited where it lives");
 
     test_frame_free(f);
@@ -433,14 +430,13 @@ static void t6_15_zoom_floor_one_pixel(Window* win)
     long long sr = 0, sg = 0, sb = 0;
     for (int y = 0; y < 50; ++y)
         for (int x = 0; x < 100; ++x) {
-            int r, g, b, a;
-            fixture_expected_pixel(13, x, y, &r, &g, &b, &a);
-            sr += r; sg += g; sb += b;
-            (void)a;
+            pixel_bgra p = fixture_expected_pixel(13, x, y);
+            sr += pixel_bgra_getr(p); sg += pixel_bgra_getg(p); sb += pixel_bgra_getb(p);
         }
-    expect_region_is(f, x0, y0, x0, y0,
-                     (int)((sr + 2500) / 5000), (int)((sg + 2500) / 5000),
-                     (int)((sb + 2500) / 5000), 255,
+    pixel_bgra want = pixel_bgra_of((int)((sb + 2500) / 5000),
+                                    (int)((sg + 2500) / 5000),
+                                    (int)((sr + 2500) / 5000), 255);
+    expect_region_is(f, x0, y0, x0, y0, want,
                      "the single rendered pixel is the area average of the media");
 
     test_press(win, CMD_ZOOM_OUT, 5);
@@ -474,11 +470,10 @@ static void rail_expected(long long dx, long long dy, long long D, int out[3])
     long long tot = D * D;
     long long sum[3] = { 0, 0, 0 };
     for (int i = 0; i < 4; ++i) {
-        int r, g, b, a;
-        fixture_expected_pixel(1, px[i], py[i], &r, &g, &b, &a);
-        sum[0] += w[i] * r;
-        sum[1] += w[i] * g;
-        sum[2] += w[i] * b;
+        pixel_bgra p = fixture_expected_pixel(1, px[i], py[i]);
+        sum[0] += w[i] * pixel_bgra_getr(p);
+        sum[1] += w[i] * pixel_bgra_getg(p);
+        sum[2] += w[i] * pixel_bgra_getb(p);
     }
     for (int i = 0; i < 3; ++i) out[i] = (int)((sum[i] + tot / 2) / tot);
 }
@@ -522,12 +517,15 @@ static void t6_16_zoom_rails(Window* win)
             long long dx = (long long)x - r.x0, dy = (long long)y - r.y0;
             if (dx < 0 || dy < 0 || dx >= r.dw || dy >= r.dh) continue;
 
-            int want[3], got_r, got_g, got_b, got_a;
+            int want[3];
             rail_expected(dx, dy, r.dw, want);
-            if (!test_frame_px(f, x, y, &got_r, &got_g, &got_b, &got_a)) continue;
-            expect(got_r == want[0] && got_g == want[1] && got_b == want[2],
+            pixel_bgra px = test_frame_px(f, x, y);
+            expect(pixel_bgra_getr(px) == want[0] &&
+                   pixel_bgra_getg(px) == want[1] &&
+                   pixel_bgra_getb(px) == want[2],
                    "a cell at the rail samples %d,%d,%d; its exact weights give "
-                   "%d,%d,%d", got_r, got_g, got_b, want[0], want[1], want[2]);
+                   "%d,%d,%d", pixel_bgra_getr(px), pixel_bgra_getg(px),
+                   pixel_bgra_getb(px), want[0], want[1], want[2]);
             ++checked;
         }
     }
@@ -580,10 +578,10 @@ static void t6_18_solid_media_background(Window* win)
     test_config_set_colour(cfg, "media-background", 250, 100, 20);
 
     Frame* f = test_scene(win, "clear8.png", 640, 480);
-    expect_region_is(f, 316, 236, 323, 243, 250, 100, 20, 255,
+    expect_region_is(f, 316, 236, 323, 243, pixel_bgra_of(20, 100, 250, 255),
                      "a fully transparent media shows the solid media background");
     expect_region_is(f, 315, 236, 315, 243,
-                     cfg->display_bg[0], cfg->display_bg[1], cfg->display_bg[2], 255,
+                     pixel_bgra_of(cfg->display_bg[2], cfg->display_bg[1], cfg->display_bg[0], 255),
                      "the solid background stops at the media edge");
 
     test_frame_free(f);
@@ -635,9 +633,8 @@ static void t6_19_pan_directions(Window* win)
     ui_invalidate(window_render(win));
     f = refreshed(win, f);
 
-    int er, eg, eb, ea;
-    fixture_expected_pixel(1, 0, 0, &er, &eg, &eb, &ea);
-    expect_region_is(f, 320, 236, 320, 236, er, eg, eb, 255,
+    pixel_bgra want = fixture_expected_pixel(1, 0, 0);
+    expect_region_is(f, 320, 236, 320, 236, want,
                      "A pans the view left, so the media's first column sits at x=320");
 
     test_frame_free(f);
@@ -952,12 +949,11 @@ static void t6_40_auto_fit(Window* win)
     expect(r.dw == 100 && r.dh == 50, "auto-fit displays %dx%d, expected 100x50", r.dw, r.dh);
     expect(!r.clipped, "a media smaller than the area is not clipped");
 
-    int er, eg, eb, ea;
-    fixture_expected_pixel(13, 0, 0, &er, &eg, &eb, &ea);
-    expect_region_is(f, r.x0, r.y0, r.x0, r.y0, er, eg, eb, 255,
+    pixel_bgra want = fixture_expected_pixel(13, 0, 0);
+    expect_region_is(f, r.x0, r.y0, r.x0, r.y0, want,
                      "auto-fit shows the media pixel for pixel");
-    fixture_expected_pixel(13, 99, 49, &er, &eg, &eb, &ea);
-    expect_region_is(f, r.x1 - 1, r.y1 - 1, r.x1 - 1, r.y1 - 1, er, eg, eb, 255,
+    want = fixture_expected_pixel(13, 99, 49);
+    expect_region_is(f, r.x1 - 1, r.y1 - 1, r.x1 - 1, r.y1 - 1, want,
                      "the media's far corner is on screen");
 
     test_frame_free(f);

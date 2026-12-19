@@ -3,6 +3,8 @@
 
 #include <stdbool.h>
 
+#include "../pixel.h"
+
 /* --------------------------------------------------------------------------
    fixtures_apng.c - animated PNG fixtures.
 
@@ -26,12 +28,9 @@ typedef struct ApngFrameSpec {
 
 void fixture_apng_color(int index, int* r, int* g, int* b);
 
-/* The value `src` (alpha `sa`) takes when painted over `dst` (alpha `da`) with
-   the given blend op. blend 0 replaces the pixel; blend 1 composites. */
-void fixture_apng_composite(int blend,
-                            int dr, int dg, int db, int da,
-                            int sr, int sg, int sb, int sa,
-                            int* out_r, int* out_g, int* out_b, int* out_a);
+/* The value `src` takes when painted over `dst`; blend 0 replaces the pixel,
+   blend 1 composites. */
+pixel_bgra fixture_apng_composite(int blend, pixel_bgra dst, pixel_bgra src);
 
 bool fixture_write_apng(const char* name, int w, int h, int plays,
                         const ApngFrameSpec* frames, int count, bool hidden_first);

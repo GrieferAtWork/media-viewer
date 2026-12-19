@@ -153,10 +153,11 @@ static int rect_pixel_differences(const Frame* a, const Frame* b, const MediaRec
     int n = 0;
     for (int y = r->y0; y < r->y1; ++y) {
         for (int x = r->x0; x < r->x1; ++x) {
-            int ar, ag, ab, aa, br, bg2, bb, ba;
-            if (!test_frame_px(a, x, y, &ar, &ag, &ab, &aa)) continue;
-            if (!test_frame_px(b, x, y, &br, &bg2, &bb, &ba)) continue;
-            if (ar != br || ag != bg2 || ab != bb) ++n;
+            pixel_bgra pa = test_frame_px(a, x, y);
+            pixel_bgra pb = test_frame_px(b, x, y);
+            if (pixel_bgra_getr(pa) != pixel_bgra_getr(pb) ||
+                pixel_bgra_getg(pa) != pixel_bgra_getg(pb) ||
+                pixel_bgra_getb(pa) != pixel_bgra_getb(pb)) ++n;
         }
     }
     return n;
@@ -459,16 +460,18 @@ static void t6_36_pan_reuses_the_composited_scene(Window* win)
     MediaRect view = test_display_rect(win);
     if (view.x0 > 0)
         expect_region_is(slid, 0, view.y0 + 10, view.x0 - 1, view.y0 + 20,
-                         cfg->display_bg[0], cfg->display_bg[1], cfg->display_bg[2], 255,
+                         pixel_bgra_of(cfg->display_bg[2], cfg->display_bg[1], cfg->display_bg[0], 255),
                          "the strip the media left shows the display background");
 
-    int r, g, b, a;
-    expect(test_frame_px(slid, view.x0 + 1, view.y0 + 1, &r, &g, &b, &a),
-           "the media is not on screen after the pan");
-    int er, eg, eb, ea;
-    fixture_expected_pixel(13, 1, 1, &er, &eg, &eb, &ea);
-    expect(r == er && g == eg && b == eb, "the media corner is (%d,%d,%d), the source is (%d,%d,%d)",
-          r, g, b, er, eg, eb);
+    pixel_bgra got  = test_frame_px(slid, view.x0 + 1, view.y0 + 1);
+    expect(got != 0, "the media is not on screen after the pan");
+    pixel_bgra want = fixture_expected_pixel(13, 1, 1);
+    expect(pixel_bgra_getr(got) == pixel_bgra_getr(want) &&
+           pixel_bgra_getg(got) == pixel_bgra_getg(want) &&
+           pixel_bgra_getb(got) == pixel_bgra_getb(want),
+           "the media corner is (%d,%d,%d), the source is (%d,%d,%d)",
+          pixel_bgra_getr(got), pixel_bgra_getg(got), pixel_bgra_getb(got),
+          pixel_bgra_getr(want), pixel_bgra_getg(want), pixel_bgra_getb(want));
 
     test_frame_free(slid);
     test_frame_free(fresh);
@@ -527,13 +530,13 @@ static void t6_44_a_side_band_survives_a_slide(Window* win)
 
     expect_region_is(slid, areas.band.left, areas.band.top,
                      areas.band.right - 1, areas.band.bottom - 1,
-                     cfg->bar_bg[0], cfg->bar_bg[1], cfg->bar_bg[2], 255,
+                     pixel_bgra_of(cfg->bar_bg[2], cfg->bar_bg[1], cfg->bar_bg[0], 255),
                      "the side band is not the bar colour after the pan");
 
     /* The band did not travel into the media area beside it. */
     expect_region_is(slid, areas.media.left, areas.media.top,
                      areas.media.left, areas.media.bottom - 1,
-                     cfg->display_bg[0], cfg->display_bg[1], cfg->display_bg[2], 255,
+                     pixel_bgra_of(cfg->display_bg[2], cfg->display_bg[1], cfg->display_bg[0], 255),
                      "bar colour sits in the media area next to the side band");
 
     /* Sliding back the other way moves the band over columns the world buffer
@@ -551,7 +554,7 @@ static void t6_44_a_side_band_survives_a_slide(Window* win)
            diff2);
     expect_region_is(back, areas.band.left, areas.band.top,
                      areas.band.right - 1, areas.band.bottom - 1,
-                     cfg->bar_bg[0], cfg->bar_bg[1], cfg->bar_bg[2], 255,
+                     pixel_bgra_of(cfg->bar_bg[2], cfg->bar_bg[1], cfg->bar_bg[0], 255),
                      "the side band is not the bar colour after sliding back");
 
     test_frame_free(slid);
@@ -628,20 +631,20 @@ static void t6_38_alpha_pan_keeps_the_tiles_anchored(Window* win)
     unsigned char back[3];
     ref_bg(&bg, x, y, back);
 
-    int r, g, b, a;
-    expect(test_frame_px(slid, x, y, &r, &g, &b, &a), "the checked pixel is outside the frame");
+    pixel_bgra got = test_frame_px(slid, x, y);
     int er, eg, eb;
     {
-        int sr, sg, sb, sa;
-        fixture_expected_pixel(4, x - view.x0, y - view.y0, &sr, &sg, &sb, &sa);
-        sa = (int)fixture_alpha_at(4, x - view.x0, y - view.y0);
-        er = blend_ref(sr, sa, back[0]);
-        eg = blend_ref(sg, sa, back[1]);
-        eb = blend_ref(sb, sa, back[2]);
+        pixel_bgra src = fixture_expected_pixel(4, x - view.x0, y - view.y0);
+        int sa = (int)fixture_alpha_at(4, x - view.x0, y - view.y0);
+        er = blend_ref(pixel_bgra_getr(src), sa, back[0]);
+        eg = blend_ref(pixel_bgra_getg(src), sa, back[1]);
+        eb = blend_ref(pixel_bgra_getb(src), sa, back[2]);
     }
-    expect(r == er && g == eg && b == eb,
+    expect(pixel_bgra_getr(got) == er && pixel_bgra_getg(got) == eg &&
+           pixel_bgra_getb(got) == eb,
            "the tile at (%d,%d) blends to (%d,%d,%d), the composite gives (%d,%d,%d)",
-           x, y, er, eg, eb, r, g, b);
+           x, y, er, eg, eb,
+           pixel_bgra_getr(got), pixel_bgra_getg(got), pixel_bgra_getb(got));
 
     test_frame_free(slid);
     test_frame_free(fresh);

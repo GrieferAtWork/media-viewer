@@ -45,10 +45,10 @@ static int sgi_color_sample(const SgiSpec* s, int plane, int x, int y)
 {
     if (s->flat >= 0) return s->flat;
 
-    int r, g, b, a;
-    fixture_expected_pixel(s->seed, x, y, &r, &g, &b, &a);
-    if (s->planes == 1) return r;           /* one plane: red stands for gray */
-    return plane == 0 ? r : (plane == 1 ? g : b);
+    pixel_bgra px = fixture_expected_pixel(s->seed, x, y);
+    if (s->planes == 1) return pixel_bgra_getr(px);   /* one plane: red stands for gray */
+    return plane == 0 ? pixel_bgra_getr(px)
+         : (plane == 1 ? pixel_bgra_getg(px) : pixel_bgra_getb(px));
 }
 
 static int sgi_alpha_sample(const SgiSpec* s, int x, int y)
@@ -58,16 +58,14 @@ static int sgi_alpha_sample(const SgiSpec* s, int x, int y)
     return (int)fixture_alpha_at(s->seed, x, y);
 }
 
-void fixture_sgi_pixel(const SgiSpec* s, int x, int y, int* r, int* g, int* b, int* a)
+pixel_bgra fixture_sgi_pixel(const SgiSpec* s, int x, int y)
 {
     app_assert(s != NULL);
-    app_assert(r != NULL); app_assert(g != NULL);
-    app_assert(b != NULL); app_assert(a != NULL);
 
-    *r = sgi_color_sample(s, 0, x, y);
-    *g = s->planes >= 2 ? sgi_color_sample(s, 1, x, y) : *r;
-    *b = s->planes >= 3 ? sgi_color_sample(s, 2, x, y) : *r;
-    *a = sgi_alpha_sample(s, x, y);
+    int r = sgi_color_sample(s, 0, x, y);
+    int g = s->planes >= 2 ? sgi_color_sample(s, 1, x, y) : r;
+    int b = s->planes >= 3 ? sgi_color_sample(s, 2, x, y) : r;
+    return pixel_bgra_of(b, g, r, sgi_alpha_sample(s, x, y));
 }
 
 static void put_be16(Buf* b, unsigned v)

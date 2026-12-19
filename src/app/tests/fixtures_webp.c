@@ -55,10 +55,9 @@ static void fill_rgba(int w, int h, unsigned int seed, int alpha, unsigned char*
 {
     for (int y = 0; y < h; ++y) {
         for (int x = 0; x < w; ++x) {
-            int r, g, b, a;
-            fixture_expected_pixel(seed, x, y, &r, &g, &b, &a);
+            pixel_bgra want = fixture_expected_pixel(seed, x, y);
             unsigned char* p = px + ((size_t)y * (size_t)w + (size_t)x) * 4;
-            p[0] = (unsigned char)r; p[1] = (unsigned char)g; p[2] = (unsigned char)b;
+            p[0] = pixel_bgra_getr(want); p[1] = pixel_bgra_getg(want); p[2] = pixel_bgra_getb(want);
             p[3] = (alpha == WEBP_ALPHA_NONE)   ? 255u
                   : (alpha == WEBP_ALPHA_CLEAR) ? 0u
                   : fixture_webp_alpha_at(seed, x, y);

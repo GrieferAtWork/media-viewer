@@ -2,6 +2,7 @@
 #define APP_TESTS_FIXTURES_ICO_H
 
 #include <stdbool.h>
+#include "../pixel.h"   /* pixel_bgra */
 
 /* --------------------------------------------------------------------------
    fixtures_ico.c - .ico fixtures, written by hand in the shape icon-generator
@@ -40,8 +41,7 @@ bool fixture_cur_blob(const IcoFrameSpec* frame, int type,
 bool fixture_write_ico_header(const char* name, int type, int count);
 
 /* The colour and alpha a decoded entry holds at (x,y). */
-void fixture_ico_pixel(unsigned int seed, int x, int y, int bpp, bool mask,
-                       int* r, int* g, int* b, int* a);
+pixel_bgra fixture_ico_pixel(unsigned int seed, int x, int y, int bpp, bool mask);
 
 
 #endif

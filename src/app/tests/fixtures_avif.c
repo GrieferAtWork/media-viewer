@@ -60,27 +60,24 @@ static unsigned int avif_block_alpha(unsigned int seed, int frame, int bx, int b
     return (bx * 5u + by * 3u + seed + (unsigned)frame * 11u) & 0xFFu;
 }
 
-void fixture_avif_pixel(const AvifSpec* spec, int frame, int x, int y,
-                        int* r, int* g, int* b, int* a)
+pixel_bgra fixture_avif_pixel(const AvifSpec* spec, int frame, int x, int y)
 {
     app_assert(spec != NULL);
-    app_assert(r != NULL);
-    app_assert(g != NULL);
-    app_assert(b != NULL);
-    app_assert(a != NULL);
 
     int cbx = spec->blocky ? block_x(x) : 0;
     int cby = spec->blocky ? block_y(y) : 0;
 
+    int r, g, b;
     if (spec->gray) {
         int v = avif_block_gray(spec->seed, cbx, cby);
-        *r = v; *g = v; *b = v;
+        r = g = b = v;
     } else {
-        avif_block_colour(spec->seed, frame, cbx, cby, r, g, b);
+        avif_block_colour(spec->seed, frame, cbx, cby, &r, &g, &b);
     }
 
-    *a = spec->alpha ? (int)avif_block_alpha(spec->seed, frame, block_x(x), block_y(y))
-                     : 255;
+    int a = spec->alpha ? (int)avif_block_alpha(spec->seed, frame, block_x(x), block_y(y))
+                        : 255;
+    return pixel_bgra_of(b, g, r, a);
 }
 
 /* The lavfi source of a fixture: nullsrc, converted to rgb24 (or gray for a

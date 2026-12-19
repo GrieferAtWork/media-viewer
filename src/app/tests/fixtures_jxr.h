@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <windows.h>
+#include "../pixel.h"   /* pixel_bgra */
 
 #include "../../external/libjxr/include/JXRGlue.h"
 
@@ -46,8 +47,7 @@ extern const JxrSpec JXR_CMYK;
 unsigned int fixture_jxr_sample(const JxrSpec* spec, int x, int y, int channel);
 
 /* The pixel the decoder is expected to produce. */
-void fixture_jxr_pixel(const JxrSpec* spec, int x, int y,
-                       int* r, int* g, int* b, int* a);
+pixel_bgra fixture_jxr_pixel(const JxrSpec* spec, int x, int y);
 
 /* The largest difference between a decoded pixel of a fixture and the colour
    it was encoded from. */

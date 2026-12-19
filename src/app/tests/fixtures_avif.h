@@ -2,6 +2,7 @@
 #define APP_TESTS_FIXTURES_AVIF_H
 
 #include <stdbool.h>
+#include "../pixel.h"   /* pixel_bgra */
 
 /* --------------------------------------------------------------------------
    fixtures_avif.h - AVIF fixtures written by ffmpeg.exe (the AV1 encoder in the
@@ -39,8 +40,7 @@ extern const AvifSpec AVIF_ANIM;
 extern const AvifSpec AVIF_ANIM_LOOP;
 
 /* The colour of pixel x,y of frame `frame` of `spec` as the file says it is. */
-void fixture_avif_pixel(const AvifSpec* spec, int frame, int x, int y,
-                        int* r, int* g, int* b, int* a);
+pixel_bgra fixture_avif_pixel(const AvifSpec* spec, int frame, int x, int y);
 
 /* Writes `spec` with ffmpeg.exe. true when the file is there afterwards. */
 bool fixture_write_avif(const AvifSpec* spec);

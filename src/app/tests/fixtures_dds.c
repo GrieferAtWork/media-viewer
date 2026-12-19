@@ -125,22 +125,24 @@ static void unpack565(unsigned short c, int* r, int* g, int* b)
     *b = (t / 32 + t) / 32;
 }
 
-void fixture_dds_pixel(const DdsSpec* s, int x, int y, int* r, int* g, int* b, int* a)
+pixel_bgra fixture_dds_pixel(const DdsSpec* s, int x, int y)
 {
     app_assert(s != NULL);
-    app_assert(r != NULL); app_assert(g != NULL);
-    app_assert(b != NULL); app_assert(a != NULL);
 
-    int sr, sg, sb, sa;
-    fixture_expected_pixel(s->seed, x, y, &sr, &sg, &sb, &sa);
-    if (s->alpha >= 0) sa = s->alpha;
+    pixel_bgra src_px = fixture_expected_pixel(s->seed, x, y);
+    int sr = pixel_bgra_getr(src_px);
+    int sg = pixel_bgra_getg(src_px);
+    int sb = pixel_bgra_getb(src_px);
+    int sa = (s->alpha >= 0) ? s->alpha : pixel_bgra_geta(src_px);
 
     if (s->bc) {
-        int br, bg, bb, ba;
-        fixture_expected_pixel(s->seed, (x / 4) * 4, (y / 4) * 4, &br, &bg, &bb, &ba);
-        if (s->alpha >= 0) ba = s->alpha;
+        pixel_bgra blk_px = fixture_expected_pixel(s->seed, (x / 4) * 4, (y / 4) * 4);
+        int br = pixel_bgra_getr(blk_px);
+        int bg = pixel_bgra_getg(blk_px);
+        int bb = pixel_bgra_getb(blk_px);
+        int ba = (s->alpha >= 0) ? s->alpha : pixel_bgra_geta(blk_px);
 
-        if (s->transparent) { *r = 0; *g = 0; *b = 0; *a = 0; return; }
+        if (s->transparent) return 0;
 
         unsigned short c0 = pack565(fixture_dds_code(br, 5),
                                    fixture_dds_code(bg, 6),
@@ -154,47 +156,46 @@ void fixture_dds_pixel(const DdsSpec* s, int x, int y, int* r, int* g, int* b, i
         int idx = (s->bc == 1 && s->ramp) ? x % 4 : 0;
 
         if (idx == 0) {
-            *r = r0; *g = g0; *b = b0;
+            sr = r0; sg = g0; sb = b0;
         } else if (idx == 1) {
-            *r = r1; *g = g1; *b = b1;
+            sr = r1; sg = g1; sb = b1;
         } else if (s->bc == 1 && c0 <= c1) {
-            if (idx == 3) { *r = 0; *g = 0; *b = 0; *a = 0; return; }
-            *r = (r0 + r1) / 2;
-            *g = (g0 + g1) / 2;
-            *b = (b0 + b1) / 2;
+            if (idx == 3) return 0;
+            sr = (r0 + r1) / 2;
+            sg = (g0 + g1) / 2;
+            sb = (b0 + b1) / 2;
         } else if (idx == 2) {
-            *r = (2 * r0 + r1) / 3;
-            *g = (2 * g0 + g1) / 3;
-            *b = (2 * b0 + b1) / 3;
+            sr = (2 * r0 + r1) / 3;
+            sg = (2 * g0 + g1) / 3;
+            sb = (2 * b0 + b1) / 3;
         } else {
-            *r = (r0 + 2 * r1) / 3;
-            *g = (g0 + 2 * g1) / 3;
-            *b = (b0 + 2 * b1) / 3;
+            sr = (r0 + 2 * r1) / 3;
+            sg = (g0 + 2 * g1) / 3;
+            sb = (b0 + 2 * b1) / 3;
         }
 
-        if (s->bc == 2)      *a = fixture_dds_quant(s->ramp ? 255 - 60 * (x % 4) : sa, 4);
+        if (s->bc == 2)      sa = fixture_dds_quant(s->ramp ? 255 - 60 * (x % 4) : sa, 4);
         else if (s->bc == 3) {
             int code = x % 4;
-            *a = s->ramp ? (code == 0 ? ba : (code == 1 ? 0 : (int)(((8 - code) * ba) / 7)))
+            sa = s->ramp ? (code == 0 ? ba : (code == 1 ? 0 : (int)(((8 - code) * ba) / 7)))
                          : ba;
         }
-        else                 *a = (*r | *g | *b) ? 255 : 0;
-        return;
+        else                 sa = (sr | sg | sb) ? 255 : 0;
+
+        return pixel_bgra_of(sb, sg, sr, sa);
     }
 
     if (s->lum) {
         unsigned m = s->rm ? s->rm : (s->gm ? s->gm : (s->bm ? s->bm : s->am));
-        int src = (m == s->am) ? sa : sr;
-        int v = fixture_dds_quant(src, mask_bits(m));
-        *r = *g = *b = v;
-        *a = s->am ? fixture_dds_quant(sa, mask_bits(s->am)) : 255;
-        return;
+        int v = fixture_dds_quant((m == s->am) ? sa : sr, mask_bits(m));
+        int a = s->am ? fixture_dds_quant(sa, mask_bits(s->am)) : 255;
+        return pixel_bgra_of(v, v, v, a);
     }
 
-    *r = fixture_dds_quant(sr, mask_bits(s->rm));
-    *g = fixture_dds_quant(sg, mask_bits(s->gm));
-    *b = fixture_dds_quant(sb, mask_bits(s->bm));
-    *a = s->am ? fixture_dds_quant(sa, mask_bits(s->am)) : 255;
+    return pixel_bgra_of(fixture_dds_quant(sb, mask_bits(s->bm)),
+                         fixture_dds_quant(sg, mask_bits(s->gm)),
+                         fixture_dds_quant(sr, mask_bits(s->rm)),
+                         s->am ? fixture_dds_quant(sa, mask_bits(s->am)) : 255);
 }
 
 static void put_le32(Buf* b, unsigned v)
@@ -275,9 +276,11 @@ static void put_dds_header(Buf* b, const DdsSpec* s)
 
 static void put_pixel(Buf* b, const DdsSpec* s, int x, int y)
 {
-    int sr, sg, sb, sa;
-    fixture_expected_pixel(s->seed, x, y, &sr, &sg, &sb, &sa);
-    if (s->alpha >= 0) sa = s->alpha;
+    pixel_bgra src_px = fixture_expected_pixel(s->seed, x, y);
+    int sr = pixel_bgra_getr(src_px);
+    int sg = pixel_bgra_getg(src_px);
+    int sb = pixel_bgra_getb(src_px);
+    int sa = (s->alpha >= 0) ? s->alpha : pixel_bgra_geta(src_px);
 
     int r = sr, g = sg, bl = sb;
     if (s->lum) {
@@ -300,16 +303,16 @@ static void put_pixel(Buf* b, const DdsSpec* s, int x, int y)
 
 static void put_block(Buf* b, const DdsSpec* s, int bx, int by)
 {
-    int r, g, bl, a;
-    fixture_dds_pixel(s, bx * 4, by * 4, &r, &g, &bl, &a);
+    pixel_bgra block = fixture_dds_pixel(s, bx * 4, by * 4);
+    int r = pixel_bgra_getr(block), g = pixel_bgra_getg(block);
+    int bl = pixel_bgra_getb(block), a = pixel_bgra_geta(block);
 
     if (s->bc == 2) {
         unsigned char alpha[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
         for (int t = 0; t < 16; ++t) {
             int px = bx * 4 + t % 4, py = by * 4 + t / 4;
-            int rr, gg, bb, aa;
-            fixture_dds_pixel(s, px, py, &rr, &gg, &bb, &aa);
-            unsigned nibble = (unsigned)fixture_dds_code(aa, 4);
+            unsigned nibble = (unsigned)fixture_dds_code(
+                pixel_bgra_geta(fixture_dds_pixel(s, px, py)), 4);
             alpha[t / 2] |= (unsigned char)((t & 1) ? (nibble << 4) : nibble);
         }
         buf_append(b, alpha, sizeof alpha);

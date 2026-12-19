@@ -471,7 +471,7 @@ static void t14_11_popup_painted(Window* win)
     expect(f != NULL, "the popup could not be captured: %s", util_last_error());
     if (!f) { click(r, "cancel"); free(a); return; }
 
-    expect_region_is(f, 0, 0, 2, 2, cfg->display_bg[0], cfg->display_bg[1], cfg->display_bg[2], 0,
+    expect_region_is(f, 0, 0, 2, 2, pixel_bgra_of(cfg->display_bg[2], cfg->display_bg[1], cfg->display_bg[0], 0),
                      "the popup background");
 
     int x, y, w, h;
@@ -480,20 +480,22 @@ static void t14_11_popup_painted(Window* win)
     expect(test_ink_extent(f, y, y + h, &left, &right) > 0, "the heading is not drawn");
 
     expect(test_rename_rect(r, "confirm", &x, &y, &w, &h), "Confirm has no rectangle");
-    int bright_r, bright_g, bright_b;
-    expect(test_frame_px(f, x + w / 2, y + h / 2, &bright_r, &bright_g, &bright_b, NULL),
-           "the Confirm face is outside the capture");
-    expect(bright_r > cfg->bar_bg[0] || bright_g > cfg->bar_bg[1] || bright_b > cfg->bar_bg[2],
+    pixel_bgra bright = test_frame_px(f, x + w / 2, y + h / 2);
+    expect(bright != 0, "the Confirm face is outside the capture");
+    expect(pixel_bgra_getr(bright) > cfg->bar_bg[0] ||
+           pixel_bgra_getg(bright) > cfg->bar_bg[1] ||
+           pixel_bgra_getb(bright) > cfg->bar_bg[2],
            "the enabled Confirm face is the plain bar colour");
 
     test_rename_type(r, "");
     expect(!test_rename_confirm_enabled(r), "an empty name leaves Confirm enabled");
     Frame* dim = test_window_capture(hwnd);
     if (dim) {
-        int dull_r, dull_g, dull_b;
-        expect(test_frame_px(dim, x + w / 2, y + h / 2, &dull_r, &dull_g, &dull_b, NULL),
-               "the disabled Confirm face is outside the capture");
-        expect(dull_r <= bright_r && dull_g <= bright_g && dull_b <= bright_b,
+        pixel_bgra dull = test_frame_px(dim, x + w / 2, y + h / 2);
+        expect(dull != 0, "the disabled Confirm face is outside the capture");
+        expect(pixel_bgra_getr(dull) <= pixel_bgra_getr(bright) &&
+               pixel_bgra_getg(dull) <= pixel_bgra_getg(bright) &&
+               pixel_bgra_getb(dull) <= pixel_bgra_getb(bright),
                "the disabled Confirm face is brighter than the enabled one");
         test_frame_free(dim);
     }
@@ -518,9 +520,9 @@ static int face_ink_columns(const Frame* f, int x, int y, int w, int h,
     for (int col = 0; col < w; ++col) {
         int ink = 0;
         for (int row = 0; row < h; ++row) {
-            int pr, pg, pb;
-            if (!test_frame_px(f, x + col, y + row, &pr, &pg, &pb, NULL)) continue;
-            if (pr != fr || pg != fg || pb != fb) ++ink;
+            pixel_bgra px = test_frame_px(f, x + col, y + row);
+            if (pixel_bgra_getr(px) != fr || pixel_bgra_getg(px) != fg ||
+                pixel_bgra_getb(px) != fb) ++ink;
         }
         columns[col] = ink;
         total += ink;

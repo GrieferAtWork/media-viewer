@@ -83,7 +83,7 @@ static void t6_20_refine_after_nearest(Window* win)
 
     /* Every cell of this view is sampled already, so the repaint is exact. */
     Frame* g = test_frame_capture(win, window_render(win));
-    expect_region_is(g, x0, y0, x0, y0, 49, 43, 69, 255,
+    expect_region_is(g, x0, y0, x0, y0, pixel_bgra_of(69, 43, 49, 255),
                      "a view whose cells are all sampled shows the exact averages");
     test_frame_free(g);
 
@@ -102,13 +102,13 @@ static void t6_20_refine_after_nearest(Window* win)
 
     /* A cell reads the source pixel at its centre: destination (0,0) samples
        source (1,1), destination (1,1) samples (3,3). */
-    int sr, sg, sb, sa;
+    pixel_bgra want;
     g = test_frame_capture(win, window_render(win));
-    fixture_expected_pixel(13, 1, 1, &sr, &sg, &sb, &sa);
-    expect_region_is(g, x0, y0, x0, y0, sr, sg, sb, sa,
+    want = fixture_expected_pixel(13, 1, 1);
+    expect_region_is(g, x0, y0, x0, y0, want,
                      "the fast pass shows the source pixel at the cell centre");
-    fixture_expected_pixel(13, 3, 3, &sr, &sg, &sb, &sa);
-    expect_region_is(g, x0 + 1, y0 + 1, x0 + 1, y0 + 1, sr, sg, sb, sa,
+    want = fixture_expected_pixel(13, 3, 3);
+    expect_region_is(g, x0 + 1, y0 + 1, x0 + 1, y0 + 1, want,
                      "the fast pass shows the source pixel at the cell centre");
     test_frame_free(g);
 
@@ -124,16 +124,17 @@ static void t6_20_refine_after_nearest(Window* win)
     long long num[3] = { 0, 0, 0 };
     for (int sy = 0; sy < 3; ++sy)
         for (int sx = 0; sx < 3; ++sx) {
-            int r, gr, gb, ga;
-            fixture_expected_pixel(13, sx, sy, &r, &gr, &gb, &ga);
+            pixel_bgra src = fixture_expected_pixel(13, sx, sy);
             long long w = (long long)wx[sx] * wy[sy];
-            num[0] += w * r; num[1] += w * gr; num[2] += w * gb;
+            num[0] += w * pixel_bgra_getr(src);
+            num[1] += w * pixel_bgra_getg(src);
+            num[2] += w * pixel_bgra_getb(src);
         }
     long long tot = 100 * 50;
-    expect_region_is(g, x0, y0, x0, y0,
-                     (int)((num[0] + tot / 2) / tot),
-                     (int)((num[1] + tot / 2) / tot),
-                     (int)((num[2] + tot / 2) / tot), 255,
+    want = pixel_bgra_of((int)((num[2] + tot / 2) / tot),
+                         (int)((num[1] + tot / 2) / tot),
+                         (int)((num[0] + tot / 2) / tot), 255);
+    expect_region_is(g, x0, y0, x0, y0, want,
                      "the refined pixel is the exact area average");
     test_frame_free(g);
 
@@ -183,7 +184,7 @@ static void t6_21_refine_restart_on_pan(Window* win)
     int x0, y0, x1, y1;
     test_media_display_rect(render_media(window_render(win)), &x0, &y0, &x1, &y1);
     Frame* g = test_frame_capture(win, window_render(win));
-    expect_region_is(g, x0, y0, x0, y0, 49, 43, 69, 255,
+    expect_region_is(g, x0, y0, x0, y0, pixel_bgra_of(69, 43, 49, 255),
                      "the panned view is the exact picture");
 
     gle_warnif(!PostMessageW(hwnd, WM_LBUTTONUP, 0, MAKELONG(310, 230)));
@@ -225,10 +226,11 @@ static void t6_22_large_downsample_refines(Window* win)
     long long num[3] = { 0, 0, 0 };
     for (int sy = 0; sy < 2; ++sy)
         for (int sx = 0; sx < 2; ++sx) {
-            int r, g, b, a;
-            fixture_expected_pixel(9, sx, sy, &r, &g, &b, &a);
+            pixel_bgra px = fixture_expected_pixel(9, sx, sy);
             long long w = (long long)wx[sx] * wy[sy];
-            num[0] += w * r; num[1] += w * g; num[2] += w * b;
+            num[0] += w * pixel_bgra_getr(px);
+            num[1] += w * pixel_bgra_getg(px);
+            num[2] += w * pixel_bgra_getb(px);
         }
     long long tot = 1200 * 600;
     int er = (int)((num[0] + tot / 2) / tot);
@@ -236,7 +238,7 @@ static void t6_22_large_downsample_refines(Window* win)
     int eb = (int)((num[2] + tot / 2) / tot);
 
     Frame* g = test_frame_capture(win, window_render(win));
-    expect_region_is(g, x0, y0, x0, y0, 43, 27, 45, 255,
+    expect_region_is(g, x0, y0, x0, y0, pixel_bgra_of(45, 27, 43, 255),
                      "the fast pass shows the nearest source pixel");
 
     /* The finished picture arrives as one frame, never row by row. */
@@ -254,7 +256,7 @@ static void t6_22_large_downsample_refines(Window* win)
     expect(test_render_refine_rows(window_render(win)) >= rows0 + 320,
            "the resumed refinement sampled only %d rows",
            test_render_refine_rows(window_render(win)) - rows0);
-    expect_region_is(g, x0, y0, x0, y0, er, eg, eb, 255,
+    expect_region_is(g, x0, y0, x0, y0, pixel_bgra_of(eb, eg, er, 255),
                      "the refined pixel is the exact area average");
 
     test_frame_free(g);
@@ -310,14 +312,14 @@ static void t6_24_pan_reuses_cells(Window* win)
 
     /* A cell the pan carried over is the same picture one hundred px further
        right: nothing about it was recalculated. */
-    int r0, g0c, b0c, a0, r1, g1c, b1c, a1;
-    expect(test_frame_px(g0, view.x0 + 300, view.y0 + 100, &r0, &g0c, &b0c, &a0),
-           "the carried-over cell is outside the frame");
-    expect(test_frame_px(g1, after.x0 + 300, after.y0 + 100, &r1, &g1c, &b1c, &a1),
-           "the panned cell is outside the frame");
-    expect(r0 == r1 && g0c == g1c && b0c == b1c && a0 == a1,
+    pixel_bgra before_px = test_frame_px(g0, view.x0 + 300, view.y0 + 100);
+    pixel_bgra after_px  = test_frame_px(g1, after.x0 + 300, after.y0 + 100);
+    expect(before_px != 0, "the carried-over cell is outside the frame");
+    expect(after_px != 0, "the panned cell is outside the frame");
+    expect(before_px == after_px,
            "the carried-over cell changed from (%d,%d,%d) to (%d,%d,%d)",
-           r0, g0c, b0c, r1, g1c, b1c);
+           pixel_bgra_getr(before_px), pixel_bgra_getg(before_px), pixel_bgra_getb(before_px),
+           pixel_bgra_getr(after_px), pixel_bgra_getg(after_px), pixel_bgra_getb(after_px));
 
     /* The newly visible cells match the kernel applied directly to the media. */
     MediaBg bg;
@@ -333,18 +335,20 @@ static void t6_24_pan_reuses_cells(Window* win)
                         row, view.dw, 0, 0, 0, 0, view.dw, &bg);
 
     for (int i = 0; i < new_columns; ++i) {
-        int r, g, b, a;
-        expect(test_frame_px(g1, after.x0 + i, after.y0, &r, &g, &b, &a),
-               "the revealed cell at column %d is outside the frame", i);
-        expect(r == row[i * 4 + 2] && g == row[i * 4 + 1] && b == row[i * 4 + 0],
+        pixel_bgra px = test_frame_px(g1, after.x0 + i, after.y0);
+        expect(px != 0, "the revealed cell at column %d is outside the frame", i);
+        expect(pixel_bgra_getr(px) == row[i * 4 + 2] &&
+               pixel_bgra_getg(px) == row[i * 4 + 1] &&
+               pixel_bgra_getb(px) == row[i * 4 + 0],
                "the revealed cell at column %d is (%d,%d,%d), the kernel gives (%d,%d,%d)",
-               i, r, g, b, row[i * 4 + 2], row[i * 4 + 1], row[i * 4 + 0]);
+               i, pixel_bgra_getr(px), pixel_bgra_getg(px), pixel_bgra_getb(px),
+               row[i * 4 + 2], row[i * 4 + 1], row[i * 4 + 0]);
     }
     free(row);
 
     /* Space the media no longer covers is the display background. */
     expect_region_is(g1, 0, 200, after.x0 - 1, 210,
-                     cfg->display_bg[0], cfg->display_bg[1], cfg->display_bg[2], 255,
+                     pixel_bgra_of(cfg->display_bg[2], cfg->display_bg[1], cfg->display_bg[0], 255),
                      "the area the media left shows the display background");
 
     test_frame_free(g0);
@@ -404,13 +408,15 @@ static void t6_25_cache_follows_visible_rect(Window* win)
        cells agree with the ones that were carried over. */
     Frame* g2 = test_frame_capture(win, window_render(win));
     MediaRect back = test_display_rect(win);
-    int r0, g0, b0, a0, r1, g1, b1, a1;
-    expect(test_frame_px(g, after.x0 + 300, after.y0 + 100, &r0, &g0, &b0, &a0) &&
-           test_frame_px(g2, back.x0 + 300, back.y0 + 100, &r1, &g1, &b1, &a1),
-           "the checked cell is outside the frame");
-    expect(r0 == r1 && g0 == g1 && b0 == b1,
+    pixel_bgra there = test_frame_px(g, after.x0 + 300, after.y0 + 100);
+    pixel_bgra back_px = test_frame_px(g2, back.x0 + 300, back.y0 + 100);
+    expect(there != 0 && back_px != 0, "the checked cell is outside the frame");
+    expect(pixel_bgra_getr(there) == pixel_bgra_getr(back_px) &&
+           pixel_bgra_getg(there) == pixel_bgra_getg(back_px) &&
+           pixel_bgra_getb(there) == pixel_bgra_getb(back_px),
            "the round trip changed the picture from (%d,%d,%d) to (%d,%d,%d)",
-           r0, g0, b0, r1, g1, b1);
+           pixel_bgra_getr(there), pixel_bgra_getg(there), pixel_bgra_getb(there),
+           pixel_bgra_getr(back_px), pixel_bgra_getg(back_px), pixel_bgra_getb(back_px));
 
     test_frame_free(g);
     test_frame_free(g2);

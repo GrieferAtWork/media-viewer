@@ -155,12 +155,12 @@ static void t9_1_the_raster_matches_the_shapes(void)
         int checked = 0;
         for (int y = 0; y < h; ++y) {
             for (int x = 0; x < w; ++x) {
-                int er, eg, eb, r, g, b, a;
+                int er, eg, eb;
                 int want = pixel_coverage(1, 1, x, y, 0.0, 0.0, &er, &eg, &eb);
-                if (!test_image_px(&raster, x, y, &r, &g, &b, &a)) {
-                    expect(false, "the raster has no pixel (%d,%d)", x, y);
-                    continue;
-                }
+                pixel_bgra px = test_image_px(&raster, x, y);
+                int r = pixel_bgra_getr(px), g = pixel_bgra_getg(px),
+                    b = pixel_bgra_getb(px), a = pixel_bgra_geta(px);
+
                 if (want == PIX_NONE) {
                     expect(a == 0, "pixel (%d,%d) is outside every shape but has alpha %d", x, y, a);
                 } else if (want == PIX_FULL) {
@@ -201,34 +201,33 @@ static void t9_2_the_shape_moves_exactly_with_the_zoom(void)
 
     /* Zoom 1: the rect ends at raster column 70, row 50. */
     if (raster_region(l, ctx, &raster, 1.0, w, h, 0.0, 0.0)) {
-        int r, g, b, a;
-        expect(test_image_px(&raster, rect_right - 1, 30, &r, &g, &b, &a) && a == 255,
+        expect(pixel_bgra_geta(test_image_px(&raster, rect_right - 1, 30)) == 255,
                "at zoom 1 the rect does not reach column %d", rect_right - 1);
-        expect(test_image_px(&raster, rect_right, 30, &r, &g, &b, &a) && a == 0,
+        expect(pixel_bgra_geta(test_image_px(&raster, rect_right, 30)) == 0,
                "at zoom 1 the rect reaches column %d", rect_right);
     }
 
     /* Zoom 4: every boundary sits at 4x its zoom-1 position. */
     image_clear(&raster);
     if (raster_region(l, ctx, &raster, 4.0, 4 * w, 4 * h, 0.0, 0.0)) {
-        int r, g, b, a;
         expect(raster.w == 4 * w && raster.h == 4 * h,
                "the zoom-4 raster is %dx%d, the rect needs %dx%d",
                raster.w, raster.h, 4 * w, 4 * h);
 
-        expect(test_image_px(&raster, 4 * rect_right - 1, 4 * 30, &r, &g, &b, &a) && a == 255,
+        expect(pixel_bgra_geta(test_image_px(&raster, 4 * rect_right - 1, 4 * 30)) == 255,
                "at zoom 4 the rect stops before column %d", 4 * rect_right - 1);
-        expect(test_image_px(&raster, 4 * rect_right, 4 * 30, &r, &g, &b, &a) && a == 0,
+        expect(pixel_bgra_geta(test_image_px(&raster, 4 * rect_right, 4 * 30)) == 0,
                "at zoom 4 the rect boundary is at column %d, not %d",
                4 * rect_right, 4 * rect_right);
 
-        expect(test_image_px(&raster, 4 * 30, 4 * rect_bottom - 1, &r, &g, &b, &a) && a == 255,
+        expect(pixel_bgra_geta(test_image_px(&raster, 4 * 30, 4 * rect_bottom - 1)) == 255,
                "at zoom 4 the rect stops before row %d", 4 * rect_bottom - 1);
-        expect(test_image_px(&raster, 4 * 30, 4 * rect_bottom, &r, &g, &b, &a) && a == 0,
+        expect(pixel_bgra_geta(test_image_px(&raster, 4 * 30, 4 * rect_bottom)) == 0,
                "at zoom 4 the rect boundary is at row %d, not %d",
                4 * rect_bottom, 4 * rect_bottom);
 
-        expect(test_image_px(&raster, 4 * 80, 4 * 80, &r, &g, &b, &a) && a == 255 && b == 255,
+        pixel_bgra centre = test_image_px(&raster, 4 * 80, 4 * 80);
+        expect(pixel_bgra_geta(centre) == 255 && pixel_bgra_getb(centre) == 255,
                "at zoom 4 the circle centre is not at (320,320)");
     }
 
@@ -236,20 +235,18 @@ static void t9_2_the_shape_moves_exactly_with_the_zoom(void)
        point (sub_x, sub_y). */
     image_clear(&raster);
     if (raster_region(l, ctx, &raster, 2.0, 100, 100, 30.0, 30.0)) {
-        int r, g, b, a;
-        expect(test_image_px(&raster, 79, 10, &r, &g, &b, &a) && a == 255,
+        expect(pixel_bgra_geta(test_image_px(&raster, 79, 10)) == 255,
                "the sub-region raster does not reach column 79");
-        expect(test_image_px(&raster, 80, 10, &r, &g, &b, &a) && a == 0,
+        expect(pixel_bgra_geta(test_image_px(&raster, 80, 10)) == 0,
                "the sub-region raster covers past its region at column 80");
     }
 
     /* The same buffer rasterized again holds only the new region. */
     const pixel_bgra* held = raster.bgra;
     if (raster_region(l, ctx, &raster, 1.0, w, h, 20.0, 20.0)) {
-        int r, g, b, a;
-        expect(test_image_px(&raster, rect_right - 21, 10, &r, &g, &b, &a) && a == 255,
+        expect(pixel_bgra_geta(test_image_px(&raster, rect_right - 21, 10)) == 255,
                "the shifted raster does not reach column %d", rect_right - 21);
-        expect(test_image_px(&raster, rect_right - 20, 10, &r, &g, &b, &a) && a == 0,
+        expect(pixel_bgra_geta(test_image_px(&raster, rect_right - 20, 10)) == 0,
                "the shifted raster still carries the previous one at column %d",
                rect_right - 20);
         expect(raster.bgra == held,
@@ -308,11 +305,11 @@ static void t9_3_fifty_zoom_changes_allocate_one_buffer(Window* win)
     Frame* after = test_frame_capture(win, window_render(win));
     if (after) {
         expect_region_is(after, r.x0 + 40, r.y0 + 20, r.x0 + 40, r.y0 + 20,
-                         255, 0, 0, 255, "the rect after 50 zoom presses");
+                         pixel_bgra_of(0, 0, 255, 255), "the rect after 50 zoom presses");
         expect_region_is(after, r.x0 + 80, r.y0 + 80, r.x0 + 80, r.y0 + 80,
-                         0, 0, 255, 255, "the circle after 50 zoom presses");
+                         pixel_bgra_of(255, 0, 0, 255), "the circle after 50 zoom presses");
         expect_region_is(after, r.x0 + 75, r.y0 + 20, r.x0 + 75, r.y0 + 20,
-                         250, 100, 20, 255, "the gap between the shapes after 50 zoom presses");
+                         pixel_bgra_of(20, 100, 250, 255), "the gap between the shapes after 50 zoom presses");
         test_frame_free(after);
     }
 
@@ -345,7 +342,7 @@ static void t9_4_a_viewbox_only_svg_fits_the_window(Window* win)
     int y0 = r.y0 > 0 ? r.y0 : 0;
     int x1 = (r.x1 < f->w ? r.x1 : f->w) - 1;
     int y1 = (r.y1 < f->h ? r.y1 : f->h) - 1;
-    expect_region_is(f, x0, y0, x1, y1, 0, 170, 0, 255, "the viewBox drawing");
+    expect_region_is(f, x0, y0, x1, y1, pixel_bgra_of(0, 170, 0, 255), "the viewBox drawing");
 
     test_frame_free(f);
 }
@@ -431,12 +428,12 @@ static void t9_7_the_wheel_zooms_an_svg(Window* win)
         /* The rect's right edge is 70 vector units from its left edge, so at
            zoom 2 it is 140 screen pixels from it. */
         expect_region_is(g, r2.x0 + 139, r2.y0 + 40, r2.x0 + 139, r2.y0 + 40,
-                         255, 0, 0, 255, "the rect boundary after wheel zoom");
+                         pixel_bgra_of(0, 0, 255, 255), "the rect boundary after wheel zoom");
         expect_region_is(g, r2.x0 + 140, r2.y0 + 40, r2.x0 + 140, r2.y0 + 40,
-                         250, 100, 20, 255, "past the rect boundary after wheel zoom");
+                         pixel_bgra_of(20, 100, 250, 255), "past the rect boundary after wheel zoom");
 
         /* The zoom is anchored at the cursor: the drawing under it stays there. */
-        expect_region_is(g, cx, cy, cx, cy, 255, 0, 0, 255,
+        expect_region_is(g, cx, cy, cx, cy, pixel_bgra_of(0, 0, 255, 255),
                          "the drawing under the cursor stays under it");
 
         const Image* raster = test_media_vector_raster(render_media(window_render(win)));
@@ -478,7 +475,7 @@ static void t9_8_an_svg_with_no_media_area_paints_no_error(Window* win)
     expect(test_ui_bar_control_enabled(window_bar(win), SLOT_ZOOMIN), "the zoom-in control is disabled");
 
     expect_region_is(f, 0, 0, f->w - 1, f->h - 1,
-                     cfg->bar_bg[0], cfg->bar_bg[1], cfg->bar_bg[2], 255,
+                     pixel_bgra_of(cfg->bar_bg[2], cfg->bar_bg[1], cfg->bar_bg[0], 255),
                      "the client area the band fills");
 
     test_frame_free(f);
@@ -513,7 +510,7 @@ static void t9_9_the_zoom_stops_where_the_rasterizer_does(Window* win)
     if (g) {
         /* Every pixel of the window lies inside the drawing: the raster reaches
            the edges of the media rect rather than falling short of them. */
-        expect_region_is(g, 0, 0, g->w - 1, g->h - 1, 0, 170, 0, 255,
+        expect_region_is(g, 0, 0, g->w - 1, g->h - 1, pixel_bgra_of(0, 170, 0, 255),
                          "the drawing at the rasterizer's limit");
         test_frame_free(g);
     }

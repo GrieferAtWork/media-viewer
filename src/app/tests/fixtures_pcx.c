@@ -63,23 +63,15 @@ int fixture_pcx_index(int x, int y, int planes, int bits)
     return (x * 7 + y * 11) % colors;
 }
 
-void fixture_pcx_pixel(unsigned int seed, int x, int y, int planes, int bits, bool flat,
-                       int* r, int* g, int* b, int* a)
+pixel_bgra fixture_pcx_pixel(unsigned int seed, int x, int y, int planes, int bits, bool flat)
 {
-    app_assert(r != NULL);
-    app_assert(g != NULL);
-    app_assert(b != NULL);
-    app_assert(a != NULL);
-
     if (planes == 3 || (planes == 4 && bits == 8)) {
-        fixture_expected_pixel(seed, x, y, r, g, b, a);
-        *a = (planes == 4) ? (int)fixture_alpha_at(seed, x, y) : 255;
-        return;
+        pixel_bgra px = fixture_expected_pixel(seed, x, y);
+        return pixel_bgra_witha(px, (planes == 4) ? (int)fixture_alpha_at(seed, x, y) : 255);
     }
 
     int idx = flat ? 0 : fixture_pcx_index(x, y, planes, bits);
-    fixture_expected_pixel(seed, idx, 0, r, g, b, a);
-    *a = 255;
+    return pixel_bgra_witha(fixture_expected_pixel(seed, idx, 0), 255);
 }
 
 /* The value the page stores for pixel (x,y) of plane `plane`. */
@@ -87,9 +79,10 @@ static int plane_value(unsigned int seed, int x, int y, int planes, int bits,
                        int plane, bool flat)
 {
     if (planes == 3 || (planes == 4 && bits == 8)) {
-        int r, g, b, a;
-        fixture_pcx_pixel(seed, x, y, planes, bits, flat, &r, &g, &b, &a);
-        return plane == 0 ? r : (plane == 1 ? g : (plane == 2 ? b : a));
+        pixel_bgra px = fixture_pcx_pixel(seed, x, y, planes, bits, flat);
+        return plane == 0 ? pixel_bgra_getr(px)
+             : (plane == 1 ? pixel_bgra_getg(px)
+             : (plane == 2 ? pixel_bgra_getb(px) : pixel_bgra_geta(px)));
     }
 
     int idx = flat ? 0 : fixture_pcx_index(x, y, planes, bits);
@@ -169,11 +162,10 @@ static void build_header(unsigned char* h, const PcxPageSpec* s, int stride,
     put16(h + 14, 72);
 
     for (int i = 0; i < 16; ++i) {
-        int r, g, b, a;
-        fixture_expected_pixel(s->seed, i, 0, &r, &g, &b, &a);
-        h[16 + i * 3] = (unsigned char)r;
-        h[17 + i * 3] = (unsigned char)g;
-        h[18 + i * 3] = (unsigned char)b;
+        pixel_bgra want = fixture_expected_pixel(s->seed, i, 0);
+        h[16 + i * 3] = pixel_bgra_getr(want);
+        h[17 + i * 3] = pixel_bgra_getg(want);
+        h[18 + i * 3] = pixel_bgra_getb(want);
     }
 
     h[64] = 0;
@@ -215,11 +207,10 @@ static bool page_blob(const PcxPageSpec* s, Buf* out)
         buf_append(out, &marker, 1);
         unsigned char pal[768];
         for (int i = 0; i < 256; ++i) {
-            int r, g, b, a;
-            fixture_expected_pixel(s->seed, i, 0, &r, &g, &b, &a);
-            pal[i * 3]     = (unsigned char)r;
-            pal[i * 3 + 1] = (unsigned char)g;
-            pal[i * 3 + 2] = (unsigned char)b;
+            pixel_bgra want = fixture_expected_pixel(s->seed, i, 0);
+            pal[i * 3]     = pixel_bgra_getr(want);
+            pal[i * 3 + 1] = pixel_bgra_getg(want);
+            pal[i * 3 + 2] = pixel_bgra_getb(want);
         }
         buf_append(out, pal, sizeof pal);
     }

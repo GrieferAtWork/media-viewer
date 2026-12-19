@@ -6,6 +6,7 @@
 #include <windows.h>
 #include <stdbool.h>
 #include "../application.h"  /* Application: the app the window belongs to */
+#include "../pixel.h"        /* pixel_bgra */
 
 #ifndef APP_WINDOW_FWD
 #define APP_WINDOW_FWD
@@ -55,9 +56,8 @@ bool test_about_notice_rect(const AboutWindow* about, int* x, int* y, int* w, in
 /* The header band: the icon's side and the rows it occupies. */
 bool test_about_header(const AboutWindow* about, int* icon_size, int* header_height);
 
-/* One pixel of the composited header, RGBA. false when it is outside the scene. */
-bool test_about_pixel(const AboutWindow* about, int x, int y,
-                      int* r, int* g, int* b, int* a);
+/* One pixel of the composited header; 0 when it is outside the band. */
+pixel_bgra test_about_pixel(const AboutWindow* about, int x, int y);
 
 /* The notices as UTF-8 (heap copy, caller frees) and the header's two lines. */
 char* test_about_notice_text(const AboutWindow* about);

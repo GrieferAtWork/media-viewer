@@ -104,15 +104,6 @@ static bool wbmp_decode_fixture(const char* fixture, Image* out)
     return ok;
 }
 
-static void pixel_of(const Image* im, int x, int y, int* r, int* g, int* b, int* a)
-{
-    pixel_bgra px = im->bgra[(size_t)y * (size_t)im->w + (size_t)x];
-    *b = pixel_bgra_getb(px);
-    *g = pixel_bgra_getg(px);
-    *r = pixel_bgra_getr(px);
-    *a = pixel_bgra_geta(px);
-}
-
 /* Every pixel of a seeded fixture is the black or white its bitmap bit says. */
 static void expect_wbmp_pixels(const Image* im, const WbmpSpec* spec, const char* what)
 {
@@ -120,14 +111,15 @@ static void expect_wbmp_pixels(const Image* im, const WbmpSpec* spec, const char
 
     for (int y = 0; y < im->h; ++y) {
         for (int x = 0; x < im->w; ++x) {
-            int r, g, b, a;
-            pixel_of(im, x, y, &r, &g, &b, &a);
+            pixel_bgra px = test_image_px(im, x, y);
             int v = (int)fixture_wbmp_bit(spec, x, y) * 255;
 
-            expect(r == v && g == v && b == v,
+            expect(pixel_bgra_getr(px) == v && pixel_bgra_getg(px) == v &&
+                   pixel_bgra_getb(px) == v,
                    "%s pixel %d,%d is %d,%d,%d; the bitmap bit says %d",
-                   what, x, y, r, g, b, v);
-            expect(a == 255, "%s pixel %d,%d has alpha %d", what, x, y, a);
+                   what, x, y, pixel_bgra_getr(px), pixel_bgra_getg(px), pixel_bgra_getb(px), v);
+            expect(pixel_bgra_geta(px) == 255, "%s pixel %d,%d has alpha %d",
+                   what, x, y, pixel_bgra_geta(px));
         }
     }
 }

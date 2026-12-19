@@ -31,8 +31,12 @@ Frame* test_window_capture(HWND hwnd);
 
 void   test_frame_free(Frame* f);
 
-/* The BGRA channels at (x, y); false when the point is outside the frame. */
-bool   test_frame_px(const Frame* f, int x, int y, int* r, int* g, int* b, int* a);
+/* The pixel at (x, y) of the capture; 0 when the point is outside it. */
+pixel_bgra test_frame_px(const Frame* f, int x, int y);
+
+/* True when every channel of `a` differs from the matching one of `b` by at most
+   `tolerance`: for colours a lossy codec is allowed to shift. */
+bool channels_close(pixel_bgra a, pixel_bgra b, int tolerance);
 
 /* Paint an opaque block of viewport pixels straight into the composite buffer:
    the harness marks the backdrop this way to see whether a composite repaints it. */

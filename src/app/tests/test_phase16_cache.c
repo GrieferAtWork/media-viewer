@@ -68,12 +68,12 @@ static void t16_31_navigation_paints_the_cached_item(Window* win)
     test_media_display_rect(render_media(rd(win)), &x0, &y0, &x1, &y1);
     expect(x1 > x0 && y1 > y0, "the shown media covers no area");
 
-    int er = 0, eg = 0, eb = 0, ea = 0;
-    fixture_expected_pixel(302, 0, 0, &er, &eg, &eb, &ea);
-    expect_region_is(f, x0, y0, x0, y0, er, eg, eb, 255, "the corner of the neighbour's pixels");
+    pixel_bgra want = fixture_expected_pixel(302, 0, 0);
+    expect_region_is(f, x0, y0, x0, y0, want,
+                    "the corner of the neighbour's pixels");
 
     if (x0 > 0)
-        expect_region_is(f, 0, 0, x0 - 1, y1, cfg->display_bg[0], cfg->display_bg[1], cfg->display_bg[2], 255,
+        expect_region_is(f, 0, 0, x0 - 1, y1, pixel_bgra_of(cfg->display_bg[2], cfg->display_bg[1], cfg->display_bg[0], 255),
                          "the display background beside the media");
 
     test_frame_free(f);
@@ -181,12 +181,12 @@ static void t16_34_rotation_back_repaints_the_whole_pane(Window* win)
     test_media_display_rect(render_media(rd(win)), &x0, &y0, &x1, &y1);
     expect(x1 > x0 && y1 > y0, "the shown media covers no area");
 
-    int er = 0, eg = 0, eb = 0, ea = 0;
-    fixture_expected_pixel(331, 0, 0, &er, &eg, &eb, &ea);
-    expect_region_is(f, x0, y0, x0, y0, er, eg, eb, 255, "the corner of the media's pixels");
+    pixel_bgra want = fixture_expected_pixel(331, 0, 0);
+    expect_region_is(f, x0, y0, x0, y0, want,
+                    "the corner of the media's pixels");
 
     if (x0 > 0)
-        expect_region_is(f, 0, 0, x0 - 1, y1, cfg->display_bg[0], cfg->display_bg[1], cfg->display_bg[2], 255,
+        expect_region_is(f, 0, 0, x0 - 1, y1, pixel_bgra_of(cfg->display_bg[2], cfg->display_bg[1], cfg->display_bg[0], 255),
                          "the background beside the media after the rotation");
 
     test_frame_free(f);
@@ -394,9 +394,9 @@ static void t16_39_text_behind_the_cursor_stays_in_its_pane(Window* win)
 
     Frame* f = test_frame_capture(win, rd(win));
     expect(f != NULL, "the screen could not be captured: %s", util_last_error());
-    int er = 0, eg = 0, eb = 0, ea = 0;
-    fixture_expected_pixel(391, 0, 0, &er, &eg, &eb, &ea);
-    expect_region_is(f, x0, y0, x0, y0, er, eg, eb, ea, "the corner of the media's pixels");
+    pixel_bgra want = fixture_expected_pixel(391, 0, 0);
+    expect_region_is(f, x0, y0, x0, y0, want,
+                    "the corner of the media's pixels");
     test_frame_free(f);
 
     TextView* pane = render_textview(rd(win));

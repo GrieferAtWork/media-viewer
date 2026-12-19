@@ -84,11 +84,11 @@ static void t12_1_written_file_reloads(Window* win)
     int reloads = test_input_command_exec_count(win, CMD_RELOAD);
 
     Frame* f = test_open_scene(win, 400, 300);
-    int er, eg, eb, ea;
-    fixture_expected_pixel(seed_before, 5, 7, &er, &eg, &eb, &ea);
+    pixel_bgra want;
+    want = fixture_expected_pixel(seed_before, 5, 7);
     MediaRect shown = test_display_rect(win);
-    expect_region_is(f, shown.x0 + 5, shown.y0 + 7, shown.x0 + 5, shown.y0 + 7,
-                     er, eg, eb, 255, "the file as it was first read");
+    expect_region_is(f, shown.x0 + 5, shown.y0 + 7, shown.x0 + 5, shown.y0 + 7, want,
+                     "the file as it was first read");
 
     expect(fixture_write_png(name, 16, 16, seed_after), "the fixture could not be rewritten");
     expect(watch_manager_wait_reload(mgr, path, 2000), "the watch never saw the rewrite");
@@ -107,10 +107,10 @@ static void t12_1_written_file_reloads(Window* win)
 
     test_frame_free(f);
     f = test_open_scene(win, 400, 300);
-    fixture_expected_pixel(seed_after, 5, 7, &er, &eg, &eb, &ea);
+    want = fixture_expected_pixel(seed_after, 5, 7);
     shown = test_display_rect(win);
-    expect_region_is(f, shown.x0 + 5, shown.y0 + 7, shown.x0 + 5, shown.y0 + 7,
-                     er, eg, eb, 255, "the file after the reload");
+    expect_region_is(f, shown.x0 + 5, shown.y0 + 7, shown.x0 + 5, shown.y0 + 7, want,
+                     "the file after the reload");
 
     free(path);
     free(name);
@@ -192,11 +192,10 @@ static void t12_3_split_unit_watches_both_directories(Window* win)
     ui_invalidate(window_render(win));
 
     Frame* f = test_frame_capture(win, window_render(win));
-    int er, eg, eb, ea;
-    fixture_expected_pixel(5, 3, 4, &er, &eg, &eb, &ea);
+    pixel_bgra want = fixture_expected_pixel(5, 3, 4);
     MediaRect shown = test_display_rect(win);
-    expect_region_is(f, shown.x0 + 3, shown.y0 + 4, shown.x0 + 3, shown.y0 + 4,
-                     er, eg, eb, 255, "the media side still holds the old pixels");
+    expect_region_is(f, shown.x0 + 3, shown.y0 + 4, shown.x0 + 3, shown.y0 + 4, want,
+                     "the media side still holds the old pixels");
     test_frame_free(f);
 
     expect(test_input_command_exec_count(win, CMD_RELOAD) > reloads,
@@ -247,11 +246,10 @@ static void t12_4_monitoring_off(Window* win)
            "the rewrite ran %d Reload commands", test_input_command_exec_count(win, CMD_RELOAD) - reloads);
 
     Frame* f = test_open_scene(win, 400, 300);
-    int er, eg, eb, ea;
-    fixture_expected_pixel(seed_before, 3, 4, &er, &eg, &eb, &ea);
+    pixel_bgra want = fixture_expected_pixel(seed_before, 3, 4);
     MediaRect shown = test_display_rect(win);
-    expect_region_is(f, shown.x0 + 3, shown.y0 + 4, shown.x0 + 3, shown.y0 + 4,
-                     er, eg, eb, 255, "the file still shows what was read before the rewrite");
+    expect_region_is(f, shown.x0 + 3, shown.y0 + 4, shown.x0 + 3, shown.y0 + 4, want,
+                     "the file still shows what was read before the rewrite");
 
     config_set(cfg, "watch-changes", "true");
     test_press(win, CMD_RELOAD, 1);
@@ -307,12 +305,11 @@ static void t12_5_delete_moves_to_next(Window* win)
            "the deleted entry is still live in the order");
 
     Frame* f = test_open_scene(win, 400, 300);
-    int er, eg, eb, ea;
-    fixture_expected_pixel(13, 2, 3, &er, &eg, &eb, &ea);
+    pixel_bgra want = fixture_expected_pixel(13, 2, 3);
     MediaRect shown = test_display_rect(win);
     expect(shown.x1 > shown.x0 && shown.y1 > shown.y0, "the next item is not displayed");
-    expect_region_is(f, shown.x0 + 2, shown.y0 + 3, shown.x0 + 2, shown.y0 + 3,
-                     er, eg, eb, 255, "the item the cursor moved to");
+    expect_region_is(f, shown.x0 + 2, shown.y0 + 3, shown.x0 + 2, shown.y0 + 3, want,
+                     "the item the cursor moved to");
 
     free(gone);
     free(other);

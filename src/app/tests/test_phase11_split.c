@@ -83,19 +83,23 @@ static void expect_media_corners(Window* win, const Frame* f, unsigned int seed)
     expect(x1 > x0 && y1 > y0, "the media occupies no screen rect");
 
     int w = x1 - x0, h = y1 - y0;
-    int r, g, b, a;
+    pixel_bgra want;
 
-    fixture_expected_pixel(seed, 0, 0, &r, &g, &b, &a);
-    expect_region_is(f, x0, y0, x0, y0, r, g, b, a, "the media's top-left corner");
+    want = fixture_expected_pixel(seed, 0, 0);
+    expect_region_is(f, x0, y0, x0, y0, want,
+                    "the media's top-left corner");
 
-    fixture_expected_pixel(seed, w - 1, 0, &r, &g, &b, &a);
-    expect_region_is(f, x1 - 1, y0, x1 - 1, y0, r, g, b, a, "the media's top-right corner");
+    want = fixture_expected_pixel(seed, w - 1, 0);
+    expect_region_is(f, x1 - 1, y0, x1 - 1, y0, want,
+                    "the media's top-right corner");
 
-    fixture_expected_pixel(seed, 0, h - 1, &r, &g, &b, &a);
-    expect_region_is(f, x0, y1 - 1, x0, y1 - 1, r, g, b, a, "the media's bottom-left corner");
+    want = fixture_expected_pixel(seed, 0, h - 1);
+    expect_region_is(f, x0, y1 - 1, x0, y1 - 1, want,
+                    "the media's bottom-left corner");
 
-    fixture_expected_pixel(seed, w - 1, h - 1, &r, &g, &b, &a);
-    expect_region_is(f, x1 - 1, y1 - 1, x1 - 1, y1 - 1, r, g, b, a, "the media's bottom-right corner");
+    want = fixture_expected_pixel(seed, w - 1, h - 1);
+    expect_region_is(f, x1 - 1, y1 - 1, x1 - 1, y1 - 1, want,
+                    "the media's bottom-right corner");
 }
 
 /* -------------------------------------------------------------- T11.13 */
@@ -146,8 +150,9 @@ static void t11_13_a_pair_is_one_unit(Window* win)
           "the text pane is (%d,%d) %dx%d, not (%d,0) %dx%d",
           px, py, pw, ph, half, w - half, bottom);
 
-    expect_region_is(f, half, 0, w - 1, bottom - 1, cfg->display_bg[0], cfg->display_bg[1],
-                     cfg->display_bg[2], 255, "the area the text pane covers");
+    expect_region_is(f, half, 0, w - 1, bottom - 1,
+                     pixel_bgra_of(cfg->display_bg[2], cfg->display_bg[1], cfg->display_bg[0], 255),
+                     "the area the text pane covers");
     expect_media_corners(win, f, 31);
 
     test_frame_free(f);
@@ -303,7 +308,7 @@ static void t11_16_the_five_layouts(Window* win)
                    layouts[i], x0, y0, x1, y1);
 
             expect_region_is(f, tp.x, tp.y, tp.x + tp.w - 1, tp.y + tp.h - 1,
-                             cfg->display_bg[0], cfg->display_bg[1], cfg->display_bg[2], 255,
+                             pixel_bgra_of(cfg->display_bg[2], cfg->display_bg[1], cfg->display_bg[0], 255),
                              "the area the text pane covers");
             expect_media_corners(win, f, 31);
         }
@@ -582,7 +587,7 @@ static void t11_24_zoom_stays_in_the_media_pane(Window* win)
            x0, y0, x1, y1, pane.w, pane.h);
 
     expect_region_is(f, tp.x + tp.w - 1, tp.y + tp.h - 1, tp.x + tp.w - 1, tp.y + tp.h - 1,
-                     cfg->display_bg[0], cfg->display_bg[1], cfg->display_bg[2], 255,
+                     pixel_bgra_of(cfg->display_bg[2], cfg->display_bg[1], cfg->display_bg[0], 255),
                      "the far corner of the description pane");
 
     test_frame_free(f);

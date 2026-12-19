@@ -2,6 +2,7 @@
 #define APP_TESTS_FIXTURES_PCX_H
 
 #include <stdbool.h>
+#include "../pixel.h"   /* pixel_bgra */
 
 /* --------------------------------------------------------------------------
    fixtures_pcx.c - .pcx and .dcx fixtures, written by hand: a 128-byte header,
@@ -39,8 +40,7 @@ bool fixture_write_dcx_bad_index(const char* name, const PcxPageSpec* page);
 
 /* The colour and alpha a decoded page holds at (x,y). A flat page stores palette
    index 0 everywhere. */
-void fixture_pcx_pixel(unsigned int seed, int x, int y, int planes, int bits, bool flat,
-                       int* r, int* g, int* b, int* a);
+pixel_bgra fixture_pcx_pixel(unsigned int seed, int x, int y, int planes, int bits, bool flat);
 
 /* The palette index (x,y) points at, for an indexed page. */
 int fixture_pcx_index(int x, int y, int planes, int bits);

@@ -296,10 +296,10 @@ static int text_ink(const Frame* f, int x0, int y0, int x1, int y1)
     int count = 0;
     for (int y = y0; y <= y1; ++y)
         for (int x = x0; x <= x1; ++x) {
-            int r, g, b, a;
-            if (test_frame_px(f, x, y, &r, &g, &b, &a) &&
-                abs(r - cfg->text_fg[0]) <= 6 && abs(g - cfg->text_fg[1]) <= 6 &&
-                abs(b - cfg->text_fg[2]) <= 6) ++count;
+            pixel_bgra px = test_frame_px(f, x, y);
+            if (abs(pixel_bgra_getr(px) - cfg->text_fg[0]) <= 6 &&
+                abs(pixel_bgra_getg(px) - cfg->text_fg[1]) <= 6 &&
+                abs(pixel_bgra_getb(px) - cfg->text_fg[2]) <= 6) ++count;
         }
     return count;
 }

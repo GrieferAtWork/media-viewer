@@ -41,19 +41,18 @@ static PKPixelFormatGUID fixture_jxr_guid(const JxrSpec* spec)
 }
 
 /* The colour of a fixture pixel; flat fixtures repeat the one of pixel 0,0. */
-static void fixture_jxr_color(const JxrSpec* spec, int x, int y,
-                              int* r, int* g, int* b, int* a)
+static pixel_bgra fixture_jxr_color(const JxrSpec* spec, int x, int y)
 {
-    if (spec->flat) fixture_expected_pixel(spec->seed, 0, 0, r, g, b, a);
-    else            fixture_expected_pixel(spec->seed, x, y, r, g, b, a);
+    return fixture_expected_pixel(spec->seed, spec->flat ? 0 : x, spec->flat ? 0 : y);
 }
 
 unsigned int fixture_jxr_sample(const JxrSpec* spec, int x, int y, int channel)
 {
     app_assert(spec != NULL);
 
-    int r, g, b, a;
-    fixture_jxr_color(spec, x, y, &r, &g, &b, &a);
+    pixel_bgra px = fixture_jxr_color(spec, x, y);
+    int r = pixel_bgra_getr(px), g = pixel_bgra_getg(px), b = pixel_bgra_getb(px);
+    int a = pixel_bgra_geta(px);
     if (channel == 3 && spec->alpha) a = (int)fixture_alpha_at(spec->seed, x, y);
 
     unsigned int v;
@@ -66,8 +65,7 @@ unsigned int fixture_jxr_sample(const JxrSpec* spec, int x, int y, int channel)
     return (spec->sample_bytes == 2) ? v * 257u : v;
 }
 
-void fixture_jxr_pixel(const JxrSpec* spec, int x, int y,
-                       int* r, int* g, int* b, int* a)
+pixel_bgra fixture_jxr_pixel(const JxrSpec* spec, int x, int y)
 {
     app_assert(spec != NULL);
 
@@ -75,23 +73,22 @@ void fixture_jxr_pixel(const JxrSpec* spec, int x, int y,
        back to 8 bits. */
     unsigned int scale = (spec->sample_bytes == 2) ? 257u : 1u;
 
-    if (spec->color == CMYK) {
-        *r = 255 - (int)(fixture_jxr_sample(spec, x, y, 0) / scale);
-        *g = 255 - (int)(fixture_jxr_sample(spec, x, y, 1) / scale);
-        *b = 255 - (int)(fixture_jxr_sample(spec, x, y, 2) / scale);
-        *a = 255;
-        return;
-    }
+    if (spec->color == CMYK)
+        return pixel_bgra_of(255 - (int)(fixture_jxr_sample(spec, x, y, 2) / scale),
+                             255 - (int)(fixture_jxr_sample(spec, x, y, 1) / scale),
+                             255 - (int)(fixture_jxr_sample(spec, x, y, 0) / scale),
+                             255);
 
     /* A gray picture has one sample per pixel, which the reader repeats in all
        channels. */
     int g_channel = (spec->channels == 1) ? 0 : 1;
     int b_channel = (spec->channels == 1) ? 0 : 2;
 
-    *r = (int)(fixture_jxr_sample(spec, x, y, 0) / scale);
-    *g = (int)(fixture_jxr_sample(spec, x, y, g_channel) / scale);
-    *b = (int)(fixture_jxr_sample(spec, x, y, b_channel) / scale);
-    *a = spec->alpha ? (int)(fixture_jxr_sample(spec, x, y, 3) / scale) : 255;
+    return pixel_bgra_of((int)(fixture_jxr_sample(spec, x, y, b_channel) / scale),
+                         (int)(fixture_jxr_sample(spec, x, y, g_channel) / scale),
+                         (int)(fixture_jxr_sample(spec, x, y, 0) / scale),
+                         spec->alpha ? (int)(fixture_jxr_sample(spec, x, y, 3) / scale)
+                                     : 255);
 }
 
 int fixture_jxr_tolerance(const JxrSpec* spec)

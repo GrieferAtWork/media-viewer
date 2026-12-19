@@ -490,19 +490,14 @@ bool test_about_header(const AboutWindow* a, int* icon_size, int* header_height)
     return true;
 }
 
-bool test_about_pixel(const AboutWindow* a, int x, int y,
-                      int* r, int* g, int* b, int* alpha)
+pixel_bgra test_about_pixel(const AboutWindow* a, int x, int y)
 {
     app_assert(a != NULL);
-    if (!a->_band_bits) return false;
-    if (x < 0 || y < 0 || x >= a->_band_w || y >= a->_band_h) return false;
+    if (!a->_band_bits) return 0;
+    if (x < 0 || y < 0 || x >= a->_band_w || y >= a->_band_h) return 0;
 
-    size_t i = ((size_t)y * (size_t)a->_band_w + (size_t)x) * 4;
-    *r = a->_band_bits[i + 2];
-    *g = a->_band_bits[i + 1];
-    *b = a->_band_bits[i + 0];
-    if (alpha) *alpha = a->_band_bits[i + 3];
-    return true;
+    return pixel_bgra_rd(a->_band_bits +
+                         ((size_t)y * (size_t)a->_band_w + (size_t)x) * 4);
 }
 
 char* test_about_notice_text(const AboutWindow* a)
