@@ -689,8 +689,8 @@ static void t16_21_cached_decode_repaints_nothing(Window* win)
     int same = 1;
     for (int y = 0; y < h && same; ++y)
         for (int x = 0; x < w; ++x)
-            if (before->bgra[(size_t)y * (size_t)w * 4 + (size_t)x * 4] !=
-                after->bgra[(size_t)y * (size_t)w * 4 + (size_t)x * 4]) { same = 0; break; }
+            if (before->bgra[(size_t)y * (size_t)w + (size_t)x] !=
+                after->bgra[(size_t)y * (size_t)w + (size_t)x]) { same = 0; break; }
     expect(same, "the screen changed while nothing was shown of the cached item");
 
     test_frame_free(before);

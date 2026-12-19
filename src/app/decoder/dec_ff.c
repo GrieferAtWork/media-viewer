@@ -60,7 +60,7 @@ static LoadStatus ff_decode(FfCtx* c, CancelCheckFn cancel, void* cancel_cookie)
         return LOAD_ERROR;
     }
 
-    unsigned char* raster = (unsigned char*)heap_alloc((size_t)c->w * (size_t)c->h * 4);
+    pixel_bgra* raster = (pixel_bgra*)heap_alloc((size_t)c->w * (size_t)c->h * 4);
     if (!raster) {
         free(row);
         util_set_error("out of memory for the farbfeld image %dx%d", c->w, c->h);
@@ -94,11 +94,7 @@ static LoadStatus ff_decode(FfCtx* c, CancelCheckFn cancel, void* cancel_cookie)
 
             if (a < 255) state = ALPHA_YES;
 
-            size_t i = ((size_t)y * (size_t)c->w + (size_t)x) * 4;
-            raster[i]     = b;
-            raster[i + 1] = g;
-            raster[i + 2] = r;
-            raster[i + 3] = a;
+            raster[(size_t)y * (size_t)c->w + (size_t)x] = pixel_bgra_of(b, g, r, a);
         }
     }
 

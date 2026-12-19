@@ -57,8 +57,8 @@ static bool bitmap_to_image(HBITMAP hbm, WTS_ALPHATYPE alpha, Image* out)
     bi.bmiHeader.biBitCount    = 32;
     bi.bmiHeader.biCompression = BI_RGB;
 
-    size_t count = (size_t)w * (size_t)h * 4;
-    unsigned char* px = (unsigned char*)heap_alloc_zero(count);
+    size_t count = (size_t)w * (size_t)h;
+    pixel_bgra* px = (pixel_bgra*)heap_alloc_zero(count * sizeof(pixel_bgra));
     if (!px) return false;
 
     HDC dc = CreateCompatibleDC(NULL);
@@ -69,7 +69,7 @@ static bool bitmap_to_image(HBITMAP hbm, WTS_ALPHATYPE alpha, Image* out)
 
     /* A bitmap without an alpha channel arrives with every alpha byte zero. */
     if (alpha != WTSAT_ARGB)
-        for (size_t i = 3; i < count; i += 4) px[i] = 255;
+        for (size_t i = 0; i < count; ++i) px[i] = pixel_bgra_witha(px[i], 255);
 
     /* takes ownership of px */
     return image_set(out, w, h, px, alpha == WTSAT_ARGB ? ALPHA_UNKNOWN : ALPHA_NO);

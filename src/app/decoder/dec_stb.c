@@ -140,8 +140,8 @@ static int stb_frame0(StbCtx* c, CancelCheckFn cancel, void* cancel_cookie)
     }
 
     /* image_set() takes ownership of the buffer and records it as live. */
-    pixels_to_bgra(px, (size_t)w * (size_t)h);
-    return image_set(&c->frame0, w, h, px, ALPHA_UNKNOWN);
+    pixels_to_bgra((pixel_bgra*)px, (size_t)w * (size_t)h);
+    return image_set(&c->frame0, w, h, (pixel_bgra*)px, ALPHA_UNKNOWN);
 }
 
 /* ---------------------------------------------------------------- PSD preview
@@ -258,7 +258,7 @@ static int psd_preview_image(StbCtx* c, Image* out,
         got += n;
     }
 
-    unsigned char* bgra = (unsigned char*)heap_alloc(pixels * 4);
+    pixel_bgra* bgra = (pixel_bgra*)heap_alloc(pixels * 4);
     if (!bgra) {
         free(planes);
         util_set_error("out of memory for the preview");
@@ -268,12 +268,11 @@ static int psd_preview_image(StbCtx* c, Image* out,
     for (int y = 0; y < h; ++y) {
         if (cancel && cancel(cancel_cookie)) { free(planes); free(bgra); return -1; }
         for (int x = 0; x < w; ++x) {
-            size_t src  = (size_t)y * (size_t)w + (size_t)x;
-            size_t dst  = src * 4;
-            bgra[dst + 0] = planes[2 * pixels + src];
-            bgra[dst + 1] = planes[pixels + src];
-            bgra[dst + 2] = planes[src];
-            bgra[dst + 3] = c->preview_planes >= 4 ? planes[3 * pixels + src] : 255;
+            size_t src = (size_t)y * (size_t)w + (size_t)x;
+            bgra[src] = pixel_bgra_of(planes[2 * pixels + src],
+                                      planes[pixels + src],
+                                      planes[src],
+                                      c->preview_planes >= 4 ? planes[3 * pixels + src] : 255);
         }
     }
 

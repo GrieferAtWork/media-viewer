@@ -293,8 +293,8 @@ static JxlStep jxl_step(JxlCtx* c, Image* into)
                 util_set_error("libjxl decoded a JPEG XL preview with no output buffer");
                 return JXL_STEP_ERROR;
             }
-            pixels_to_bgra(c->out, c->out_size / 4);
-            unsigned char* bgra = c->out;
+            pixels_to_bgra((pixel_bgra*)c->out, c->out_size / 4);
+            pixel_bgra* bgra = (pixel_bgra*)c->out;
             c->out      = NULL;
             c->out_size = 0;
 
@@ -338,8 +338,8 @@ static JxlStep jxl_step(JxlCtx* c, Image* into)
                 util_set_error("libjxl decoded a JPEG XL frame with no output buffer");
                 return JXL_STEP_ERROR;
             }
-            pixels_to_bgra(c->out, c->out_size / 4);
-            unsigned char* bgra = c->out;
+            pixels_to_bgra((pixel_bgra*)c->out, c->out_size / 4);
+            pixel_bgra* bgra = (pixel_bgra*)c->out;
             c->out      = NULL;
             c->out_size = 0;
 

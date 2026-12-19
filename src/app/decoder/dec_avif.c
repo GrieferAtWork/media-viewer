@@ -154,10 +154,10 @@ static alpha_state avif_alpha_state(const AvifCtx* c, const Image* im)
 
     if (!c->alpha) return ALPHA_NO;
 
-    const unsigned char* px = im->bgra;
+    const pixel_bgra* px = im->bgra;
     size_t count = (size_t)im->w * (size_t)im->h;
-    for (size_t i = 3; i < count * 4; i += 4)
-        if (px[i] < 255) return ALPHA_YES;
+    for (size_t i = 0; i < count; ++i)
+        if (pixel_bgra_geta(px[i]) < 255) return ALPHA_YES;
     return ALPHA_NO;
 }
 
@@ -193,7 +193,7 @@ static int avif_fetch(AvifCtx* c, int index, Image* into)
     avifRGBImageSetDefaults(&rgb, img);
     rgb.depth  = 8;
     rgb.format = AVIF_RGB_FORMAT_BGRA;
-    rgb.pixels = into->bgra;
+    rgb.pixels   = (uint8_t*)into->bgra;
     rgb.rowBytes = (uint32_t)w * 4u;
 
     r = avifImageYUVToRGB(img, &rgb);

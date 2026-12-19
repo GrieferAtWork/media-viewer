@@ -7,6 +7,7 @@
 
 #include "../util.h"
 #include "../image.h"
+#include "../pixel.h"    /* pixel_bgra */
 #include "../loader.h"
 #include "../stream.h"
 
@@ -385,7 +386,7 @@ static LoadStatus rast_picture_decode(RastCtx* c, int index, Image* out,
     LoadStatus st = rast_picture_bytes(p, c->data, c->data_len, px, cancel, cancel_cookie);
     if (st != LOAD_OK) { free(px); return st; }
 
-    unsigned char* bgra = (unsigned char*)heap_alloc((size_t)p->w * (size_t)p->h * 4);
+    pixel_bgra* bgra = (pixel_bgra*)heap_alloc((size_t)p->w * (size_t)p->h * 4);
     if (!bgra) {
         free(px);
         util_set_error("out of memory for the sun raster image %dx%d", p->w, p->h);
@@ -406,7 +407,7 @@ static LoadStatus rast_picture_decode(RastCtx* c, int index, Image* out,
         }
 
         const unsigned char* row = px + (size_t)y * p->row_bytes;
-        unsigned char* dst = bgra + ((size_t)y * (size_t)p->w) * 4;
+        pixel_bgra* dst = bgra + (size_t)y * (size_t)p->w;
 
         for (int x = 0; x < p->w; ++x) {
             int r = 0, g = 0, b = 0, a = 255;
@@ -438,10 +439,7 @@ static LoadStatus rast_picture_decode(RastCtx* c, int index, Image* out,
                 rast_index_color(p, idx, &r, &g, &b);
             }
 
-            dst[x * 4]     = (unsigned char)b;
-            dst[x * 4 + 1] = (unsigned char)g;
-            dst[x * 4 + 2] = (unsigned char)r;
-            dst[x * 4 + 3] = (unsigned char)a;
+            dst[x] = pixel_bgra_of(b, g, r, a);
         }
     }
 
@@ -455,8 +453,8 @@ static LoadStatus rast_picture_decode(RastCtx* c, int index, Image* out,
     if (p->depth == 32 && !uniform && !hidden_diff) {
         state = ALPHA_YES;
     } else if (p->depth == 32) {
-        for (size_t i = 3; i < (size_t)p->w * (size_t)p->h * 4; i += 4)
-            bgra[i] = 255;
+        for (size_t i = 0; i < (size_t)p->w * (size_t)p->h; ++i)
+            bgra[i] = pixel_bgra_witha(bgra[i], 255);
     }
 
     if (!image_set(out, p->w, p->h, bgra, state)) return LOAD_ERROR;

@@ -15,6 +15,7 @@
 
 #include "../util.h"
 #include "../image.h"
+#include "../pixel.h"    /* pixel_bgra */
 #include "../stream.h"
 
 /* --------------------------------------------------------------------------
@@ -207,7 +208,7 @@ static LoadStatus j2k_decode(J2kCtx* c, opj_codec_t* codec, opj_stream_t* stream
         return LOAD_ERROR;
     }
 
-    unsigned char* raster = (unsigned char*)heap_alloc((size_t)w * (size_t)h * 4);
+    pixel_bgra* raster = (pixel_bgra*)heap_alloc((size_t)w * (size_t)h * 4);
     if (!raster) {
         util_set_error("out of memory for the JPEG 2000 image %dx%d", w, h);
         return LOAD_ERROR;
@@ -238,11 +239,7 @@ static LoadStatus j2k_decode(J2kCtx* c, opj_codec_t* codec, opj_stream_t* stream
 
             if (a < 255) state = ALPHA_YES;
 
-            size_t i = ((size_t)y * (size_t)w + (size_t)x) * 4;
-            raster[i]     = b;
-            raster[i + 1] = g;
-            raster[i + 2] = r;
-            raster[i + 3] = a;
+            raster[(size_t)y * (size_t)w + (size_t)x] = pixel_bgra_of(b, g, r, a);
         }
     }
 

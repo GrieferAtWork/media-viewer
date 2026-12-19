@@ -441,7 +441,7 @@ static int frame_differences(const Frame* a, const Frame* b)
     if (!a || !b || a->w != b->w || a->h != b->h) return -1;
     int diff = 0;
     for (int i = 0; i < a->w * a->h; ++i)
-        if (memcmp(a->bgra + (size_t)i * 4, b->bgra + (size_t)i * 4, 4) != 0) ++diff;
+        if (a->bgra[i] != b->bgra[i]) ++diff;
     return diff;
 }
 

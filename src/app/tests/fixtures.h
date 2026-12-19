@@ -109,7 +109,7 @@ bool fixture_write_txt_utf32 (const char* name, const wchar_t* wide, size_t coun
 bool fixture_write_txt_cp1252(const char* name, const wchar_t* wide, size_t count);
 bool fixture_write_svg (const char* name, int w, int h);
 
-/* Decode any fixture back to RGBA (heap-allocated; caller frees). */
+/* Decode any fixture back to RGBA bytes (heap-allocated; caller frees). */
 unsigned char* fixture_decode_rgba(const char* path, int* w, int* h);
 
 /* ------------------------------------------------------ required fixtures ---

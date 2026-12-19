@@ -13,7 +13,7 @@
 #endif // !WITHOUT_TESTS
 
 /* --------------------------------------------------------------------------
-   A decoded still image is one heap buffer of BGRA pixels, sized from the
+   A decoded still image is one heap buffer of pixel_bgra pixels, sized from the
    media - the layout GDI reads a 32-bit DIB with, so compositing needs no
    channel shuffle. The counters track the pixel buffers an Image owns, booked
    on the app the image belongs to.
@@ -90,8 +90,9 @@ size_t image_byte_count(const Image* im)
     return (size_t)im->w * (size_t)im->h * 4;
 }
 
-/* Bytes 0 and 2 of every pixel trade places; green and alpha stay put. */
-void pixels_to_bgra(unsigned char* px, size_t count)
+/* The red and blue channels of every pixel trade places; green and alpha stay
+   put. */
+void pixels_to_bgra(pixel_bgra* px, size_t count)
 {
     if (!px || count == 0) return;
 
@@ -100,27 +101,25 @@ void pixels_to_bgra(unsigned char* px, size_t count)
 
     size_t i = 0;
     for (; i + 4 <= count; i += 4) {
-        __m128i p = _mm_loadu_si128((const __m128i*)(px + i * 4));
+        __m128i p = _mm_loadu_si128((const __m128i*)(px + i));
         __m128i traded = _mm_or_si128(_mm_slli_epi32(_mm_and_si128(p, swap), 16),
                                       _mm_srli_epi32(_mm_and_si128(p, swap), 16));
-        _mm_storeu_si128((__m128i*)(px + i * 4), _mm_or_si128(_mm_and_si128(p, rest), traded));
+        _mm_storeu_si128((__m128i*)(px + i), _mm_or_si128(_mm_and_si128(p, rest), traded));
     }
 
-    for (; i < count; ++i) {
-        unsigned char t = px[i * 4];
-        px[i * 4]     = px[i * 4 + 2];
-        px[i * 4 + 2] = t;
-    }
+    for (; i < count; ++i)
+        px[i] = pixel_bgra_of(pixel_bgra_getr(px[i]), pixel_bgra_getg(px[i]),
+                              pixel_bgra_getb(px[i]), pixel_bgra_geta(px[i]));
 }
 
-static bool any_alpha(const unsigned char* px, size_t count)
+static bool any_alpha(const pixel_bgra* px, size_t count)
 {
-    for (size_t i = 3; i < count * 4; i += 4)
-        if (px[i] < 255) return true;
+    for (size_t i = 0; i < count; ++i)
+        if (pixel_bgra_geta(px[i]) < 255) return true;
     return false;
 }
 
-bool image_set(Image* im, int w, int h, unsigned char* bgra, alpha_state alpha)
+bool image_set(Image* im, int w, int h, pixel_bgra* bgra, alpha_state alpha)
 {
     app_assert(im != NULL);
 
@@ -148,7 +147,7 @@ bool image_alloc(Image* im, int w, int h, alpha_state alpha)
         return false;
     }
 
-    unsigned char* px = (unsigned char*)heap_alloc_zero((size_t)w * (size_t)h * 4);
+    pixel_bgra* px = (pixel_bgra*)heap_alloc_zero((size_t)w * (size_t)h * sizeof(pixel_bgra));
     if (!px) {
         util_set_error("out of memory for a %dx%d image", w, h);
         return false;
@@ -223,11 +222,11 @@ bool test_image_px(const Image* im, int x, int y, int* r, int* g, int* b, int* a
 {
     if (!image_is_valid(im) || x < 0 || y < 0 || x >= im->w || y >= im->h) return false;
 
-    size_t i = ((size_t)y * (size_t)im->w + (size_t)x) * 4;
-    if (r) *r = im->bgra[i + 2];
-    if (g) *g = im->bgra[i + 1];
-    if (b) *b = im->bgra[i + 0];
-    if (a) *a = im->bgra[i + 3];
+    pixel_bgra px = im->bgra[(size_t)y * (size_t)im->w + (size_t)x];
+    if (r) *r = pixel_bgra_getr(px);
+    if (g) *g = pixel_bgra_getg(px);
+    if (b) *b = pixel_bgra_getb(px);
+    if (a) *a = pixel_bgra_geta(px);
     return true;
 }
 

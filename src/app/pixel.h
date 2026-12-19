@@ -15,6 +15,7 @@
     -------------------------------------------------------------------------- */
 
 typedef uint32_t pixel_bgra;   /* B in bits 0..7, G in 8..15, R in 16..23, A in 24..31 */
+typedef uint8_t  pixel_channel;  /* one channel of a pixel, 0..255 */
 
 /* Each component is clamped to 8 bits, so any int fits. */
 #define pixel_bgra_of(b, g, r, a) \
@@ -23,10 +24,10 @@ typedef uint32_t pixel_bgra;   /* B in bits 0..7, G in 8..15, R in 16..23, A in 
      (((uint32_t)(uint8_t)(r)) << 16) | \
      (((uint32_t)(uint8_t)(a)) << 24))
 
-#define pixel_bgra_getb(px) (int)(((uint32_t)(px))         & 0xFFu)
-#define pixel_bgra_getg(px) (int)(((uint32_t)(px) >> 8)   & 0xFFu)
-#define pixel_bgra_getr(px) (int)(((uint32_t)(px) >> 16)  & 0xFFu)
-#define pixel_bgra_geta(px) (int)(((uint32_t)(px) >> 24)  & 0xFFu)
+#define pixel_bgra_getb(px) (pixel_channel)(((uint32_t)(px))         & 0xFFu)
+#define pixel_bgra_getg(px) (pixel_channel)(((uint32_t)(px) >> 8)   & 0xFFu)
+#define pixel_bgra_getr(px) (pixel_channel)(((uint32_t)(px) >> 16)  & 0xFFu)
+#define pixel_bgra_geta(px) (pixel_channel)(((uint32_t)(px) >> 24)  & 0xFFu)
 
 #define pixel_bgra_withb(px, b) \
     (((uint32_t)(px) & ~0x000000FFu) | ((uint32_t)(uint8_t)(b)))
@@ -36,5 +37,18 @@ typedef uint32_t pixel_bgra;   /* B in bits 0..7, G in 8..15, R in 16..23, A in 
     (((uint32_t)(px) & ~0x00FF0000u) | (((uint32_t)(uint8_t)(r)) << 16))
 #define pixel_bgra_witha(px, a) \
     (((uint32_t)(px) & ~0xFF000000u) | (((uint32_t)(uint8_t)(a)) << 24))
+
+/* A pixel as the four bytes it occupies, so a raster can be read and written as
+   whole pixels without copying bytes. The value member is not named `px`: it
+   would collide with the `px` parameter of pixel_bgra_wr. */
+typedef union pixel_bgra_cell {
+    pixel_bgra     value;
+    pixel_channel  bytes[4];
+} pixel_bgra_cell;
+
+/* The pixel at `src`, and the write of `px` at `dst`; both point into a BGRA
+   raster. */
+#define pixel_bgra_rd(src) (((const pixel_bgra_cell*)(src))->value)
+#define pixel_bgra_wr(dst, px) (((pixel_bgra_cell*)(dst))->value = (pixel_bgra)(px))
 
 #endif /* APP_PIXEL_H */

@@ -5,6 +5,7 @@
 #include <stdbool.h>
 #include "../render.h"   /* Render */
 #include "../window.h"   /* Window */
+#include "../pixel.h"    /* pixel_bgra */
 
 /* --------------------------------------------------------------------------
    test_frame.c - the harness's copy of a rendered frame.
@@ -15,9 +16,9 @@
    -------------------------------------------------------------------------- */
 
 typedef struct Frame {
-    int            w;
-    int            h;
-    unsigned char* bgra;   /* w*h*4, row-major, top row first */
+    int        w;
+    int        h;
+    pixel_bgra* bgra;   /* w*h pixels, row-major, top row first */
 } Frame;
 
 /* Copy the viewport `render` currently composites in `win`. The caller frees

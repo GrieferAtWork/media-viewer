@@ -104,7 +104,7 @@ struct Media {
        so only the newly exposed strips are painted. Reusable while the pixels,
        displayed size, kernel, window, media background and bar colour stay the same. */
     bool                _scene_valid;     /* every field below describes a real composite */
-    const unsigned char* _scene_px;       /* [valid_if(_scene_valid)] the media's own
+    const pixel_bgra*  _scene_px;         /* [valid_if(_scene_valid)] the media's own
                                            pixel buffer the scene was painted from */
     long long           _scene_gen;       /* [valid_if(_scene_valid)] content generation of those pixels */
     int                 _scene_dw, _scene_dh;      /* [valid_if(_scene_valid)] displayed media size */

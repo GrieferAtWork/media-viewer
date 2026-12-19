@@ -7,8 +7,6 @@
 #include "../pixel.h"
 #include "../image.h"
 
-#include <string.h>
-
 /* --------------------------------------------------------------------------
     Phase 0, the pixel type (`src/app/pixel.h`): one 32-bit value holding an
     8-bit BGRA pixel. Both tests are headless - they only read bytes.
@@ -55,8 +53,7 @@ static void t0_33_pixel_bgra_byte_order(void)
     }
 
     /* A pixel read out of a raster gives the same channels the raster holds. */
-    pixel_bgra from_bytes;
-    memcpy(&from_bytes, flat, sizeof(from_bytes));
+    pixel_bgra from_bytes = pixel_bgra_rd(flat);
     expect(pixel_bgra_getb(from_bytes) == 1 && pixel_bgra_getg(from_bytes) == 2 &&
            pixel_bgra_getr(from_bytes) == 3 && pixel_bgra_geta(from_bytes) == 4,
            "the first raster pixel reads as %d,%d,%d,%d",
@@ -67,9 +64,8 @@ static void t0_33_pixel_bgra_byte_order(void)
        bytes 0 and 2 of an RGBA pixel, and the result packs into pixel_bgra. */
     unsigned char rgba[4] = { (unsigned char)R, (unsigned char)G,
                               (unsigned char)B, (unsigned char)A };
-    pixels_to_bgra(rgba, 1);
-    pixel_bgra swapped;
-    memcpy(&swapped, rgba, sizeof(swapped));
+    pixels_to_bgra((pixel_bgra*)rgba, 1);
+    pixel_bgra swapped = pixel_bgra_rd(rgba);
     expect(swapped == px, "the swapped RGBA pixel packs as 0x%08x, not 0x%08x",
            (unsigned)swapped, (unsigned)px);
 }
@@ -121,11 +117,12 @@ static void t0_34_pixel_bgra_helpers(void)
                pixel_bgra_getb(one), pixel_bgra_getg(one), pixel_bgra_getr(one));
 
         /* A replacement lands in the right byte of the stored pixel. */
-        unsigned char bytes[4];
-        memcpy(bytes, &edited, sizeof(edited));
-        expect(bytes[0] == (unsigned char)pb && bytes[1] == (unsigned char)pg &&
-               bytes[2] == (unsigned char)pr && bytes[3] == (unsigned char)pa,
-               "the edited pixel stores %d,%d,%d,%d", bytes[0], bytes[1], bytes[2], bytes[3]);
+        pixel_bgra_cell stored;
+        pixel_bgra_wr(stored.bytes, edited);
+        expect(stored.bytes[0] == (pixel_channel)pb && stored.bytes[1] == (pixel_channel)pg &&
+               stored.bytes[2] == (pixel_channel)pr && stored.bytes[3] == (pixel_channel)pa,
+               "the edited pixel stores %d,%d,%d,%d",
+               stored.bytes[0], stored.bytes[1], stored.bytes[2], stored.bytes[3]);
     }
 
     /* Out-of-range components keep to their 8 bits and never bleed sideways. */

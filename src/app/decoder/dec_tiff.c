@@ -213,13 +213,13 @@ static LoadStatus tiff_page_decode(TiffCtx* c, int page, Image* out)
     }
 
     size_t pixels = (size_t)w * (size_t)h;
-    uint32_t* raster = (uint32_t*)heap_alloc(pixels * 4);
+    pixel_bgra* raster = (pixel_bgra*)heap_alloc(pixels * 4);
     if (!raster) {
         util_set_error("out of memory for the TIFF page %dx%d", w, h);
         return LOAD_ERROR;
     }
 
-    if (!TIFFReadRGBAImageOriented(c->tif, (uint32_t)w, (uint32_t)h, raster,
+    if (!TIFFReadRGBAImageOriented(c->tif, (uint32_t)w, (uint32_t)h, (uint32_t*)raster,
                                    ORIENTATION_TOPLEFT, 1)) {
         free(raster);
         if (c->cancelled) return LOAD_CANCELLED;
@@ -237,14 +237,14 @@ static LoadStatus tiff_page_decode(TiffCtx* c, int page, Image* out)
         }
         for (int x = 0; x < w; ++x) {
             size_t i = (size_t)y * (size_t)w + (size_t)x;
-            uint32_t v = raster[i];
-            uint32_t r = v & 0xFFu, g = (v >> 8) & 0xFFu, b = (v >> 16) & 0xFFu, a = (v >> 24) & 0xFFu;
-            if (a < 255u) opaque = ALPHA_YES;
-            raster[i] = b | (g << 8) | (r << 16) | (a << 24);
+            pixel_bgra v = raster[i];
+            if (pixel_bgra_geta(v) < 255u) opaque = ALPHA_YES;
+            raster[i] = pixel_bgra_of(pixel_bgra_getr(v), pixel_bgra_getg(v),
+                                      pixel_bgra_getb(v), pixel_bgra_geta(v));
         }
     }
 
-    if (!image_set(out, w, h, (unsigned char*)raster, opaque)) return LOAD_ERROR;
+    if (!image_set(out, w, h, raster, opaque)) return LOAD_ERROR;
     return LOAD_OK;
 }
 

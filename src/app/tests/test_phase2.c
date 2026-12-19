@@ -130,10 +130,10 @@ static void t2_3_no_flicker(Window* win)
         expect(after->w == before->w && after->h == before->h,
               "a redraw changed the frame size to %dx%d", after->w, after->h);
         int first_diff = -1;
-        size_t n = (size_t)after->w * after->h * 4;
+        size_t n = (size_t)after->w * after->h;
         for (size_t i = 0; i < n; ++i)
             if (after->bgra[i] != before->bgra[i]) { first_diff = (int)i; break; }
-        expect(first_diff == -1, "redraw differs at byte %d", first_diff);
+        expect(first_diff == -1, "redraw differs at pixel %d", first_diff);
         test_frame_free(after);
     }
 

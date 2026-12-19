@@ -9,8 +9,16 @@ read in B, G, R, A order.
 | Macro | Result |
 |---|---|
 | `pixel_bgra_of(b, g, r, a)` | the pixel with those channels |
-| `pixel_bgra_getb/g/r/a(px)` | one channel, as an `int` in `0..255` |
+| `pixel_bgra_getb/g/r/a(px)` | one channel, as a `pixel_channel` in `0..255` |
 | `pixel_bgra_withb/g/r/a(px, x)` | `px` with that channel replaced, the other three untouched |
+| `pixel_bgra_rd(src)` | the pixel at the address `src` |
+| `pixel_bgra_wr(dst, px)` | writes `px` at the address `dst` |
+
+`pixel_channel` is a `uint8_t`: one channel of a pixel. `pixel_bgra_rd`/`pixel_bgra_wr`
+move a whole pixel to or from an address in a BGRA raster through `pixel_bgra_cell`, a
+union of the value and its four bytes; a pixel value is never copied with `memcpy`.
+Working channel by channel is fine as it is: indexing the bytes of a raster, or taking
+the channels of a pixel with the getters, is just as valid as reading the whole pixel.
 
 Every component passed in — to `pixel_bgra_of` or to a `with*` — is masked to 8
 bits, so an out-of-range value never bleeds into a neighbouring channel:
@@ -18,10 +26,11 @@ bits, so an out-of-range value never bleeds into a neighbouring channel:
 
 A colour is written as its components: `pixel_bgra_of(255, 0, 0, 255)`, never as a
 packed value such as `0xFF0000FFu`. The macros are the only place the bit positions
-are written out; nothing else in the app shifts a pixel by hand. Reading a raster as
-a `pixel_bgra` and reading it byte by byte give the same channels, and
-`pixels_to_bgra()` (which trades bytes 0 and 2 of an RGBA pixel) leaves a value that
-`pixel_bgra` reads back unchanged.
+are written out; nothing else in the app shifts a pixel by hand. Where a colour has no
+alpha channel at all (the media background, a config colour, a GDI `COLORREF`) it
+stays a component triple. Reading a raster as a `pixel_bgra` and reading it byte by
+byte give the same channels, and `pixels_to_bgra()` (which trades bytes 0 and 2 of an
+RGBA pixel) leaves a value that `pixel_bgra` reads back unchanged.
 
 ## Tests
 

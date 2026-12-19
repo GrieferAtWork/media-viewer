@@ -89,13 +89,13 @@ static void expect_jbig_pixels(const Image* im, unsigned int seed, int planes,
     for (int y = 0; y < im->h; ++y) {
         for (int x = 0; x < im->w; ++x) {
             int want = fixture_jbig_luma(seed, x, y, planes);
-            size_t i = ((size_t)y * (size_t)im->w + (size_t)x) * 4;
-            int got_b = im->bgra[i], got_g = im->bgra[i + 1], got_r = im->bgra[i + 2];
+            pixel_bgra px = im->bgra[(size_t)y * (size_t)im->w + (size_t)x];
+            int got_b = pixel_bgra_getb(px), got_g = pixel_bgra_getg(px), got_r = pixel_bgra_getr(px);
             expect(got_b == want && got_g == want && got_r == want,
                    "%s pixel %d,%d is %d,%d,%d; the planes say %d",
                    what, x, y, got_b, got_g, got_r, want);
-            expect(im->bgra[i + 3] == 255, "%s pixel %d,%d has alpha %d",
-                   what, x, y, im->bgra[i + 3]);
+            expect(pixel_bgra_geta(px) == 255, "%s pixel %d,%d has alpha %d",
+                   what, x, y, pixel_bgra_geta(px));
         }
     }
 }

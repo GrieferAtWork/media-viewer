@@ -120,9 +120,9 @@ static void t0_1_negative_probe(Window* win)
                "failure dump is %dx%d but the frame was %dx%d", w, h, f->w, f->h);
 
         /* The dump is decoded into RGBA; a Frame holds BGRA. */
-        pixels_to_bgra(dumped, (size_t)w * (size_t)h);
+        pixels_to_bgra((pixel_bgra*)dumped, (size_t)w * (size_t)h);
 
-        Frame dumped_frame = { w, h, dumped };
+        Frame dumped_frame = { w, h, (pixel_bgra*)dumped };
         int r, g, b, a;
         bool red_found = false;
         for (int x = 0; x <= 3 && !red_found; ++x)
@@ -401,13 +401,13 @@ static void t0_5_capture_is_deterministic(Window* win)
            "consecutive captures have different sizes: %dx%d vs %dx%d",
            a->w, a->h, b->w, b->h);
 
-    size_t bytes = (size_t)a->w * a->h * 4;
+    size_t pixels = (size_t)a->w * a->h;
     int diff = 0;
     if (a->w == b->w && a->h == b->h)
-        for (size_t i = 0; i < bytes; ++i)
+        for (size_t i = 0; i < pixels; ++i)
             if (a->bgra[i] != b->bgra[i]) diff++;
 
-    expect(diff == 0, "%d of %zu bytes differ between two captures", diff, bytes);
+    expect(diff == 0, "%d of %zu pixels differ between two captures", diff, pixels);
 
     /* A forced redraw must produce byte-identical output (no flicker). */
     ui_invalidate(window_render(win));
@@ -416,9 +416,9 @@ static void t0_5_capture_is_deterministic(Window* win)
     if (c) {
         int diff2 = 0;
         if (c->w == a->w && c->h == a->h)
-            for (size_t i = 0; i < bytes; ++i)
+            for (size_t i = 0; i < pixels; ++i)
                 if (a->bgra[i] != c->bgra[i]) diff2++;
-        expect(diff2 == 0, "an explicit ui_invalidate() changed %d bytes", diff2);
+        expect(diff2 == 0, "an explicit ui_invalidate() changed %d pixels", diff2);
         test_frame_free(c);
     }
 

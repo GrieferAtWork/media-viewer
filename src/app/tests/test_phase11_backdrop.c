@@ -48,8 +48,10 @@ static bool ink_box(const Frame* f, int x0, int y0, int x1, int y1,
 
     for (int y = y0; y < y1; ++y)
         for (int x = x0; x < x1; ++x) {
-            const unsigned char* p = f->bgra + (size_t)y * (size_t)f->w * 4 + (size_t)x * 4;
-            if (p[0] == cfg->display_bg[0] && p[1] == cfg->display_bg[1] && p[2] == cfg->display_bg[2])
+            pixel_bgra px = f->bgra[(size_t)y * (size_t)f->w + (size_t)x];
+            if (pixel_bgra_getb(px) == cfg->display_bg[0] &&
+                pixel_bgra_getg(px) == cfg->display_bg[1] &&
+                pixel_bgra_getr(px) == cfg->display_bg[2])
                 continue;
             ++n;
             if (x < *left)   *left = x;
@@ -70,8 +72,10 @@ static int text_ink(const Frame* f, int x0, int y0, int x1, int y1)
     if (!f || x0 < 0 || y0 < 0 || x1 > f->w || y1 > f->h) return 0;
     for (int y = y0; y < y1; ++y)
         for (int x = x0; x < x1; ++x) {
-            const unsigned char* p = f->bgra + (size_t)y * (size_t)f->w * 4 + (size_t)x * 4;
-            if (p[0] == cfg->text_fg[0] && p[1] == cfg->text_fg[1] && p[2] == cfg->text_fg[2]) ++n;
+            pixel_bgra px = f->bgra[(size_t)y * (size_t)f->w + (size_t)x];
+            if (pixel_bgra_getb(px) == cfg->text_fg[0] &&
+                pixel_bgra_getg(px) == cfg->text_fg[1] &&
+                pixel_bgra_getr(px) == cfg->text_fg[2]) ++n;
         }
     return n;
 }

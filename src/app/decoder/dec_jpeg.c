@@ -230,33 +230,28 @@ static bool jpeg_stream_start(JpegCtx* c)
     return true;
 }
 
-/* One libjpeg row becomes four bytes per pixel here. */
-static void widen_row(unsigned char* dst, const JSAMPLE* src, int w, int comps)
+/* One libjpeg row becomes a pixel per column here. */
+static void widen_row(pixel_bgra* dst, const JSAMPLE* src, int w, int comps)
 {
     if (comps == 1) {
         for (int x = 0; x < w; ++x) {
             unsigned char v = (unsigned char)src[x];
-            dst[x * 4 + 0] = v;
-            dst[x * 4 + 1] = v;
-            dst[x * 4 + 2] = v;
-            dst[x * 4 + 3] = 255;
+            dst[x] = pixel_bgra_of(v, v, v, 255);
         }
     } else if (comps == 3) {
-        for (int x = 0; x < w; ++x) {
-            dst[x * 4 + 0] = (unsigned char)src[x * 3 + 2];
-            dst[x * 4 + 1] = (unsigned char)src[x * 3 + 1];
-            dst[x * 4 + 2] = (unsigned char)src[x * 3 + 0];
-            dst[x * 4 + 3] = 255;
-        }
+        for (int x = 0; x < w; ++x)
+            dst[x] = pixel_bgra_of((unsigned char)src[x * 3 + 2],
+                                   (unsigned char)src[x * 3 + 1],
+                                   (unsigned char)src[x * 3 + 0], 255);
     } else {
         /* CMYK samples are ink-free values: 0 is full ink, 255 bare paper. The
            key sample scales all three primaries down. */
         for (int x = 0; x < w; ++x) {
             unsigned int k = (unsigned int)src[x * 4 + 3];
-            dst[x * 4 + 0] = (unsigned char)(((unsigned int)src[x * 4 + 2] * k) / 255u);
-            dst[x * 4 + 1] = (unsigned char)(((unsigned int)src[x * 4 + 1] * k) / 255u);
-            dst[x * 4 + 2] = (unsigned char)(((unsigned int)src[x * 4 + 0] * k) / 255u);
-            dst[x * 4 + 3] = 255;
+            dst[x] = pixel_bgra_of((unsigned char)(((unsigned int)src[x * 4 + 2] * k) / 255u),
+                                   (unsigned char)(((unsigned int)src[x * 4 + 1] * k) / 255u),
+                                   (unsigned char)(((unsigned int)src[x * 4 + 0] * k) / 255u),
+                                   255);
         }
     }
 }
@@ -461,7 +456,7 @@ static int jpeg_preview_from_exif(JpegCtx* c, Image* out,
         if (got == 0) break;
 
         for (int r = 0; r < got; ++r)
-            widen_row(pd->px.bgra + (size_t)(y + r) * (size_t)w * 4, rows[r], w, comps);
+            widen_row(pd->px.bgra + (size_t)(y + r) * (size_t)w, rows[r], w, comps);
         y += got;
     }
 
@@ -551,7 +546,7 @@ static int jpeg_frame0(JpegCtx* c, CancelCheckFn cancel, void* cancel_cookie)
         int got = jpeg_read_scanlines(&c->jpeg, rows, n);
         if (got == 0) break;
         for (int r = 0; r < got; ++r)
-            widen_row(c->frame0.bgra + (size_t)(y + r) * (size_t)out_w * 4,
+            widen_row(c->frame0.bgra + (size_t)(y + r) * (size_t)out_w,
                       rows[r], out_w, comps);
         y += got;
     }

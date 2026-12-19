@@ -10,6 +10,7 @@
 
 #include "../util.h"
 #include "../image.h"
+#include "../pixel.h"    /* pixel_bgra */
 #include "../loader.h"
 #include "../stream.h"
 
@@ -201,7 +202,7 @@ static LoadStatus ico_decode_png(const unsigned char* data, size_t len, Image* o
     }
 
     size_t bytes = (size_t)image.width * (size_t)image.height * 4;
-    unsigned char* px = (unsigned char*)malloc(bytes);
+    pixel_bgra* px = (pixel_bgra*)malloc(bytes);
     if (!px) {
         util_set_error("out of memory for a %ux%u icon frame",
                        (unsigned)image.width, (unsigned)image.height);
@@ -209,7 +210,7 @@ static LoadStatus ico_decode_png(const unsigned char* data, size_t len, Image* o
     }
 
     image.format = PNG_FORMAT_BGRA;
-    if (!png_image_finish_read(&image, NULL, px, 0, NULL)) {
+    if (!png_image_finish_read(&image, NULL, (unsigned char*)px, 0, NULL)) {
         free(px);
         util_set_error("libpng could not decode the icon entry: %s", image.message);
         return LOAD_ERROR;
@@ -270,7 +271,7 @@ static LoadStatus ico_decode_bmp(const IcoEntry* e, const unsigned char* data,
         return LOAD_ERROR;
     }
 
-    unsigned char* px = (unsigned char*)malloc((size_t)w * (size_t)h * 4);
+    pixel_bgra* px = (pixel_bgra*)malloc((size_t)w * (size_t)h * 4);
     if (!px) {
         util_set_error("out of memory for a %dx%d icon frame", w, h);
         return LOAD_ERROR;
@@ -284,7 +285,7 @@ static LoadStatus ico_decode_bmp(const IcoEntry* e, const unsigned char* data,
         /* A bottom-up BMP stores its first row at the image's bottom. */
         int src_row  = top_down ? y : h - 1 - y;
         const unsigned char* row = data + pixels_at + stride * (size_t)src_row;
-        unsigned char* dst = px + ((size_t)y * (size_t)w) * 4;
+        pixel_bgra* dst = px + (size_t)y * (size_t)w;
 
         for (int x = 0; x < w; ++x) {
             int r, g, b, a;
@@ -322,10 +323,7 @@ static LoadStatus ico_decode_bmp(const IcoEntry* e, const unsigned char* data,
                 }
             }
 
-            dst[x * 4]     = (unsigned char)b;
-            dst[x * 4 + 1] = (unsigned char)g;
-            dst[x * 4 + 2] = (unsigned char)r;
-            dst[x * 4 + 3] = (unsigned char)a;
+            dst[x] = pixel_bgra_of(b, g, r, a);
             if (a < 255) any_alpha = true;
         }
     }

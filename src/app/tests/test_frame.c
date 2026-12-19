@@ -46,17 +46,17 @@ Frame* test_frame_capture(Window* win, Render* r)
     if (!f) return NULL;
     f->w = w;
     f->h = h;
-    f->bgra = (unsigned char*)heap_alloc((size_t)w * h * 4);
+    f->bgra = (pixel_bgra*)heap_alloc((size_t)w * h * sizeof(pixel_bgra));
     if (!f->bgra) {
         free(f);
         util_set_error("test_frame_capture: out of memory for a %dx%d frame", w, h);
         return NULL;
     }
 
-    const unsigned char* src = viewport_bits(r);
+    const pixel_bgra* src = (const pixel_bgra*)viewport_bits(r);
     for (int y = 0; y < h; ++y)
-        memcpy(f->bgra + (size_t)y * (size_t)w * 4,
-               src + (size_t)y * (size_t)r->_world_width * 4, (size_t)w * 4);
+        memcpy(f->bgra + (size_t)y * (size_t)w,
+               src + (size_t)y * (size_t)r->_world_width, (size_t)w * sizeof(pixel_bgra));
 
     return f;
 }
@@ -170,9 +170,9 @@ Frame* test_window_capture(HWND hwnd)
     if (f) {
         f->w = w;
         f->h = h;
-        f->bgra = (unsigned char*)heap_alloc((size_t)w * h * 4);
+        f->bgra = (pixel_bgra*)heap_alloc((size_t)w * h * sizeof(pixel_bgra));
         if (!f->bgra) { free(f); f = NULL; }
-        else memcpy(f->bgra, bits, (size_t)w * h * 4);
+        else memcpy(f->bgra, bits, (size_t)w * h * sizeof(pixel_bgra));
     } else {
         util_set_error("test_window_capture: out of memory for a %dx%d capture", w, h);
     }
@@ -192,11 +192,11 @@ void test_frame_free(Frame* f)
 bool test_frame_px(const Frame* f, int x, int y, int* r, int* g, int* b, int* a)
 {
     if (!f || x < 0 || y < 0 || x >= f->w || y >= f->h) return false;
-    size_t i = ((size_t)y * (size_t)f->w + (size_t)x) * 4;
-    if (r) *r = f->bgra[i + 2];
-    if (g) *g = f->bgra[i + 1];
-    if (b) *b = f->bgra[i + 0];
-    if (a) *a = f->bgra[i + 3];
+    pixel_bgra px = f->bgra[(size_t)y * (size_t)f->w + (size_t)x];
+    if (r) *r = pixel_bgra_getr(px);
+    if (g) *g = pixel_bgra_getg(px);
+    if (b) *b = pixel_bgra_getb(px);
+    if (a) *a = pixel_bgra_geta(px);
     return true;
 }
 
@@ -214,6 +214,6 @@ void test_frame_paint(Render* render, int x0, int y0, int x1, int y1,
         unsigned char* row = render->_scene_bits +
                              (size_t)(render->_viewport_y + y) * (size_t)render->_world_width * 4 +
                              (size_t)(render->_viewport_x + x0) * 4;
-        fill_bgra(row, x1 - x0, r, g, b, 255);
+        fill_bgra(row, x1 - x0, pixel_bgra_of(b, g, r, 255));
     }
 }

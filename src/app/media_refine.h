@@ -17,7 +17,7 @@
 typedef struct MediaRefine {
     /* The destination cells of the rect currently on screen. */
     CellGrid             _cell_cache;          /* [valid_if(_cell_cache.cells)] [owned] the cached cells */
-    const unsigned char* _cache_pixels;        /* [valid_if(_cell_cache.cells)] the pixel buffer the
+    const pixel_bgra*    _cache_pixels;        /* [valid_if(_cell_cache.cells)] the pixel buffer the
                                                 grid was averaged from, not owned here */
     long long            _cache_content_gen;   /* [valid_if(_cell_cache.cells)] generation of those pixels */
     long long            _cache_zoom_num;      /* [valid_if(_cell_cache.cells)] the zoom the grid was built for */
@@ -49,7 +49,7 @@ bool media_refine_cells(MediaRefine* refine, const Image* im, long long zn, long
 
 /* The grid the call above built, and the cell it holds at destination (dx, dy). */
 CellGrid*      media_refine_grid(MediaRefine* refine);
-unsigned char* media_refine_cell(const MediaRefine* refine, int dx, int dy);
+pixel_bgra*    media_refine_cell(const MediaRefine* refine, int dx, int dy);
 
 /* Queue the exact-average pass over the rect just painted. */
 void media_refine_start(MediaRefine* refine, const Image* im, const MediaRect* view,

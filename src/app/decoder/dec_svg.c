@@ -146,7 +146,7 @@ LoadStatus dec_svg_raster(const LoaderCtx* ctx_, Image* out, const RasterRequest
     }
 
     nsvgRasterize(r, c->image, (float)(-req->sub_x * scale), (float)(-req->sub_y * scale),
-                  (float)scale, out->bgra, req->dst_w, req->dst_h, req->dst_w * 4);
+                  (float)scale, (unsigned char*)out->bgra, req->dst_w, req->dst_h, req->dst_w * 4);
     nsvgDeleteRasterizer(r);
 
     pixels_to_bgra(out->bgra, (size_t)req->dst_w * (size_t)req->dst_h);

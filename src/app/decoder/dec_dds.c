@@ -7,6 +7,7 @@
 
 #include "../util.h"
 #include "../image.h"
+#include "../pixel.h"    /* pixel_bgra */
 #include "../stream.h"
 
 /* --------------------------------------------------------------------------
@@ -426,7 +427,7 @@ static void dds_release(DdsCtx* c)
 
 /* One row of pixels into the raster. Uncompressed: `w` pixels of pix->bytes.
    Block compressed: one row of 4x4 blocks, clipped to the image. */
-static bool dds_row(const DdsCtx* c, const unsigned char* row, unsigned char* raster,
+static bool dds_row(const DdsCtx* c, const unsigned char* row, pixel_bgra* raster,
                     int row_index, alpha_state* state)
 {
     app_assert(c != NULL);
@@ -441,11 +442,8 @@ static bool dds_row(const DdsCtx* c, const unsigned char* row, unsigned char* ra
 
             if (a < 255) *state = ALPHA_YES;
 
-            size_t i = ((size_t)row_index * (size_t)c->w + (size_t)x) * 4;
-            raster[i]     = (unsigned char)b;
-            raster[i + 1] = (unsigned char)g;
-            raster[i + 2] = (unsigned char)r;
-            raster[i + 3] = (unsigned char)a;
+            raster[(size_t)row_index * (size_t)c->w + (size_t)x] =
+                pixel_bgra_of(b, g, r, a);
         }
         return true;
     }
@@ -479,11 +477,8 @@ static bool dds_row(const DdsCtx* c, const unsigned char* row, unsigned char* ra
 
                 if (a < 255) *state = ALPHA_YES;
 
-                size_t i = ((size_t)y * (size_t)c->w + (size_t)x) * 4;
-                raster[i]     = (unsigned char)b;
-                raster[i + 1] = (unsigned char)g;
-                raster[i + 2] = (unsigned char)r;
-                raster[i + 3] = (unsigned char)a;
+                raster[(size_t)y * (size_t)c->w + (size_t)x] =
+                    pixel_bgra_of(b, g, r, a);
             }
         }
     }
@@ -507,7 +502,7 @@ static LoadStatus dds_decode(DdsCtx* c, CancelCheckFn cancel, void* cancel_cooki
         return LOAD_ERROR;
     }
 
-    unsigned char* raster = (unsigned char*)heap_alloc((size_t)c->w * (size_t)c->h * 4);
+    pixel_bgra* raster = (pixel_bgra*)heap_alloc((size_t)c->w * (size_t)c->h * 4);
     if (!raster) {
         free(row);
         util_set_error("out of memory for the dds image %dx%d", c->w, c->h);

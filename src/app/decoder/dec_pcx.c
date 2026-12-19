@@ -8,6 +8,7 @@
 
 #include "../util.h"
 #include "../image.h"
+#include "../pixel.h"    /* pixel_bgra */
 #include "../loader.h"
 #include "../stream.h"
 
@@ -320,7 +321,7 @@ static LoadStatus pcx_page_decode(PcxCtx* c, int index, Image* out,
         return LOAD_ERROR;
     }
 
-    unsigned char* px = (unsigned char*)heap_alloc((size_t)p->w * (size_t)p->h * 4);
+    pixel_bgra* px = (pixel_bgra*)heap_alloc((size_t)p->w * (size_t)p->h * 4);
     if (!px) {
         free(row);
         util_set_error("out of memory for a %dx%d PCX page", p->w, p->h);
@@ -364,7 +365,7 @@ static LoadStatus pcx_page_decode(PcxCtx* c, int index, Image* out,
             }
         }
 
-        unsigned char* dst = px + ((size_t)y * (size_t)p->w) * 4;
+        pixel_bgra* dst = px + (size_t)y * (size_t)p->w;
         for (int x = 0; x < p->w; ++x) {
             int r, g, b, a;
 
@@ -390,10 +391,7 @@ static LoadStatus pcx_page_decode(PcxCtx* c, int index, Image* out,
                 }
             }
 
-            dst[x * 4]     = (unsigned char)b;
-            dst[x * 4 + 1] = (unsigned char)g;
-            dst[x * 4 + 2] = (unsigned char)r;
-            dst[x * 4 + 3] = (unsigned char)a;
+            dst[x] = pixel_bgra_of(b, g, r, a);
         }
     }
 

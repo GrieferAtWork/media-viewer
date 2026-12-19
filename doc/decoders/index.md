@@ -25,15 +25,16 @@ Decoders report faults without the file name; the caller prefixes the basename:
 typedef enum alpha_state { ALPHA_UNKNOWN, ALPHA_NO, ALPHA_YES } alpha_state;
 
 typedef struct Image {
-    int            w, h;
-    unsigned char* bgra;              /* [0..w * h * 4] [owned] the pixels; NULL when empty */
-    alpha_state    _alpha;            /* private: read with image_has_alpha() */
+    int         w, h;
+    pixel_bgra* bgra;                 /* [0..w * h] [owned] the pixels; NULL when empty */
+    alpha_state _alpha;               /* private: read with image_has_alpha() */
 } Image;
 ```
 
-`image_set()` adopts a decoder's heap buffer (exactly `w*h*4 bytes`; formats with
-fewer channels are expanded first). Ownership moves to the `Image`; on failure the
-buffer is freed and the image stays empty. Pixels are BGRA (the GDI DIB order) and
+`image_set()` adopts a decoder's heap buffer (exactly `w*h` `pixel_bgra` values;
+formats with fewer channels are expanded first). Ownership moves to the `Image`; on
+failure the buffer is freed and the image stays empty. Pixels are BGRA (the GDI DIB
+order) and
 `image_has_alpha()` — some pixel with alpha < 255 — lets an opaque run skip the
 media-background blend; a state of `ALPHA_UNKNOWN` is scanned once, on the first
 read, and cached in the image. `set`/`alloc`/`reuse` take the state as an argument,

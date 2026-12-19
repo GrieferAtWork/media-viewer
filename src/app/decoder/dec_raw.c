@@ -119,17 +119,13 @@ static void raw_hook(RawCtx* c, CancelCheckFn cancel, void* cancel_cookie)
 /* Three bytes per pixel into a four-channel BGRA buffer. `rgb` points inside a
    LibRaw image block and stays owned by the caller.
    Returns NULL when the allocation fails. */
-static unsigned char* rgb_to_bgra(const unsigned char* rgb, size_t pixels)
+static pixel_bgra* rgb_to_bgra(const unsigned char* rgb, size_t pixels)
 {
-    unsigned char* bgra = (unsigned char*)heap_alloc(pixels * 4);
+    pixel_bgra* bgra = (pixel_bgra*)heap_alloc(pixels * 4);
     if (!bgra) return NULL;
 
-    for (size_t i = 0; i < pixels; ++i) {
-        bgra[i * 4]     = rgb[i * 3 + 2];   /* B */
-        bgra[i * 4 + 1] = rgb[i * 3 + 1];   /* G */
-        bgra[i * 4 + 2] = rgb[i * 3];       /* R */
-        bgra[i * 4 + 3] = 255;              /* raw files carry no alpha */
-    }
+    for (size_t i = 0; i < pixels; ++i)
+        bgra[i] = pixel_bgra_of(rgb[i * 3 + 2], rgb[i * 3 + 1], rgb[i * 3], 255);
     return bgra;
 }
 
@@ -231,7 +227,7 @@ LoadStatus dec_raw_load(LoaderCtx* ctx_, ThumbnailSinkFn sink, void* sink_cookie
                   (thumb->colors == 1 || thumb->colors == 3);
 
     if (sink && w > 0 && h > 0 && bitmap) {
-        unsigned char* bgra = rgb_to_bgra(thumb->data, (size_t)w * (size_t)h);
+        pixel_bgra* bgra = rgb_to_bgra(thumb->data, (size_t)w * (size_t)h);
         Image im;
         image_init(&im, c->app);
         if (!bgra) {
@@ -290,7 +286,7 @@ LoadStatus dec_raw_first(LoaderCtx* ctx_, Image* out, bool last_call, FrameInfo*
     int w = img->width;
     int h = img->height;
     size_t pixels = (size_t)w * (size_t)h;
-    unsigned char* bgra = rgb_to_bgra(img->data, pixels);
+    pixel_bgra* bgra = rgb_to_bgra(img->data, pixels);
     libraw_dcraw_clear_mem(img);
 
     if (!bgra) {

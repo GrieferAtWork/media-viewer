@@ -76,14 +76,14 @@ and `SWS_AREA` when it shrinks (`doc/media.md`).
   alpha spread over its four channels, `/255` as `mulhi_epu16(n, 32897) >> 7`); a
   span is cut at checkerboard tile edges so every pixel of a piece shares one
   background colour.
-  `fill_bgra(dst, count, r, g, b, a)` writes one BGRA colour over a run.
+  `fill_bgra(dst, count, px)` writes one pixel over a run.
 
 ## Destination cells
 
 For a linear downsample the cells of the part of the view that is on screen are
 cached, so every cell is averaged once. The cache and the pass that fills it live
 in `src/app/media_refine.c`, in a `MediaRefine` object - one per media item. A
-`CellGrid` is `grid_w x grid_h` BGRA
+`CellGrid` is `grid_w x grid_h` `pixel_bgra`
 values plus one "exact" byte per cell, covering the destination rect
 `[x0, x0+grid_w) x [y0, y0+grid_h)` - the visible rect, so the cache is bounded by
 the window, not by the media. A grid is built only when the kernel is

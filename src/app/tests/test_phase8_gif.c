@@ -677,7 +677,7 @@ static void t8_36_streaming_reuses_one_buffer(void)
        refilled in place for every following frame. */
     LoadStatus st = l->first(ctx, &out, false, &fi, NULL, NULL);
     expect(st == LOAD_OK, "first() failed: %s", util_last_error());
-    unsigned char* buffer = out.bgra;
+    pixel_bgra* buffer = out.bgra;
     expect(test_image_live_buffers() == baseline + 3,
            "a streaming gif holds %d pixel buffers after the first frame",
            (int)(test_image_live_buffers() - baseline));
@@ -719,7 +719,7 @@ static void t8_37_non_streaming_hands_over_frame_zero(void)
            "a non-streaming gif holds %d pixel buffers after the first frame",
            (int)(test_image_live_buffers() - baseline));
 
-    unsigned char* buffer = out.bgra;
+    pixel_bgra* buffer = out.bgra;
     for (int i = 1; i < info.frames; ++i) {
         st = l->next(ctx, &out, &fi, NULL, NULL);
         expect(st == LOAD_OK, "frame %d failed: %s", i, util_last_error());

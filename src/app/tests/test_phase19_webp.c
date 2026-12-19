@@ -471,7 +471,7 @@ static void t19_11_streaming_reuses_the_callers_buffer(void)
     expect(test_image_live_buffers() == baseline + 2,
            "a streaming WebP walk holds %d pixel buffers after the first frame",
            (int)(test_image_live_buffers() - baseline));
-    unsigned char* buffer = out.bgra;
+    pixel_bgra* buffer = out.bgra;
     for (int i = 1; i < info.frames; ++i) {
         LoadStatus st = l->next(ctx, &out, &fi, NULL, NULL);
         expect(st == LOAD_OK, "frame %d failed: %s", i, util_last_error());
@@ -507,7 +507,7 @@ static void t19_12_non_streaming_hands_over_frame_zero(void)
            "a cached WebP walk holds %d pixel buffers after the first frame",
            (int)(test_image_live_buffers() - baseline));
 
-    unsigned char* buffer = out.bgra;
+    pixel_bgra* buffer = out.bgra;
     for (int i = 1; i < info.frames; ++i) {
         st = l->next(ctx, &out, &fi, NULL, NULL);
         expect(st == LOAD_OK, "frame %d failed: %s", i, util_last_error());

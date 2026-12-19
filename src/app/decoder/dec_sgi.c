@@ -7,6 +7,7 @@
 
 #include "../util.h"
 #include "../image.h"
+#include "../pixel.h"    /* pixel_bgra */
 #include "../loader.h"
 #include "../stream.h"
 
@@ -219,25 +220,28 @@ static bool sgi_rle_scanline(const unsigned char* block, size_t len, int bpc, in
 
 /* Plane `plane`, scanline `row` (0 = the bottom row) of `samples` onto the BGRA
    raster. */
-static void sgi_put_row(unsigned char* px, int w, int h, int plane, int row,
+static void sgi_put_row(pixel_bgra* px, int w, int h, int plane, int row,
                         const unsigned char* samples, bool* any_alpha)
 {
     app_assert(px != NULL);
     app_assert(samples != NULL);
     app_assert(any_alpha != NULL);
 
-    unsigned char* line = px + (size_t)(h - 1 - row) * (size_t)w * 4;
+    pixel_bgra* line = px + (size_t)(h - 1 - row) * (size_t)w;
 
     for (int x = 0; x < w; ++x) {
-        unsigned char* p = line + (size_t)x * 4;
-        unsigned char v  = samples[x];
+        pixel_bgra* p = line + x;
+        unsigned char v = samples[x];
 
         switch (plane) {
-            case 0: p[2] = v; p[1] = v; p[0] = v; p[3] = 255; break;  /* red: gray until
-                                                                        the rest arrives */
-            case 1: p[1] = v; break;
-            case 2: p[0] = v; break;
-            default: p[3] = v; if (v < 255) *any_alpha = true; break;
+            case 0: *p = pixel_bgra_of(v, v, v, 255); break;   /* red: gray until
+                                                                the rest arrives */
+            case 1: *p = pixel_bgra_withg(*p, v); break;
+            case 2: *p = pixel_bgra_withb(*p, v); break;
+            default:
+                *p = pixel_bgra_witha(*p, v);
+                if (v < 255) *any_alpha = true;
+                break;
         }
     }
 }
@@ -253,7 +257,7 @@ static void sgi_row_samples(unsigned char* row, int bpc, int width)
 }
 
 /* The plain pixel data onto `*px_out`, which is allocated here. */
-static LoadStatus sgi_decode_plain(SgiCtx* c, unsigned char** px_out, bool* any_alpha,
+static LoadStatus sgi_decode_plain(SgiCtx* c, pixel_bgra** px_out, bool* any_alpha,
                                    CancelCheckFn cancel, void* cancel_cookie)
 {
     app_assert(px_out != NULL);
@@ -278,7 +282,7 @@ static LoadStatus sgi_decode_plain(SgiCtx* c, unsigned char** px_out, bool* any_
     }
     sgi_row_samples(row, hd->bpc, hd->width);
 
-    unsigned char* px = (unsigned char*)heap_alloc((size_t)hd->width * (size_t)hd->height * 4);
+    pixel_bgra* px = (pixel_bgra*)heap_alloc((size_t)hd->width * (size_t)hd->height * 4);
     if (!px) {
         free(row);
         util_set_error("out of memory for the sgi picture of %dx%d", hd->width, hd->height);
@@ -312,7 +316,7 @@ static LoadStatus sgi_decode_plain(SgiCtx* c, unsigned char** px_out, bool* any_
 /* The run-length tables and blocks onto `*px_out`. Each scanline is read at
    its own offset: the blocks are not ordered, need not be adjacent and may
    share bytes. */
-static LoadStatus sgi_decode_rle(SgiCtx* c, unsigned char** px_out, bool* any_alpha,
+static LoadStatus sgi_decode_rle(SgiCtx* c, pixel_bgra** px_out, bool* any_alpha,
                                  CancelCheckFn cancel, void* cancel_cookie)
 {
     app_assert(px_out != NULL);
@@ -341,7 +345,7 @@ static LoadStatus sgi_decode_rle(SgiCtx* c, unsigned char** px_out, bool* any_al
         return LOAD_ERROR;
     }
 
-    unsigned char* px = (unsigned char*)heap_alloc((size_t)hd->width * (size_t)hd->height * 4);
+    pixel_bgra* px = (pixel_bgra*)heap_alloc((size_t)hd->width * (size_t)hd->height * 4);
     if (!px) {
         free(tables);
         util_set_error("out of memory for the sgi picture of %dx%d", hd->width, hd->height);
@@ -419,7 +423,7 @@ static LoadStatus sgi_decode(SgiCtx* c, Image* out, CancelCheckFn cancel, void* 
 
     if (cancel && cancel(cancel_cookie)) return LOAD_CANCELLED;
 
-    unsigned char* px = NULL;
+    pixel_bgra* px = NULL;
     bool any_alpha = false;
 
     LoadStatus st = (c->head.storage == 0) ? sgi_decode_plain(c, &px, &any_alpha, cancel, cancel_cookie)

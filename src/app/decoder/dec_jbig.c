@@ -105,7 +105,7 @@ static LoadStatus jbig_raster(JbigCtx* c, Image* out)
     size_t   line_bytes = (size_t)((w + 7) / 8);
     unsigned scale     = (1u << (unsigned)c->planes) - 1u;
 
-    unsigned char* raster = (unsigned char*)heap_alloc(pixels * 4);
+    pixel_bgra* raster = (pixel_bgra*)heap_alloc(pixels * 4);
     if (!raster) {
         util_set_error("out of memory for the JBIG image %dx%d", w, h);
         return LOAD_ERROR;
@@ -124,11 +124,7 @@ static LoadStatus jbig_raster(JbigCtx* c, Image* out)
             }
             unsigned gray = (c->planes == 1) ? (v ? 0u : 255u)
                                             : v * 255u / scale;
-            size_t i      = ((size_t)y * (size_t)w + (size_t)x) * 4;
-            raster[i]     = (unsigned char)gray;
-            raster[i + 1] = (unsigned char)gray;
-            raster[i + 2] = (unsigned char)gray;
-            raster[i + 3] = 255;
+            raster[(size_t)y * (size_t)w + (size_t)x] = pixel_bgra_of(gray, gray, gray, 255);
         }
     }
 

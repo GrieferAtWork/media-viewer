@@ -231,9 +231,10 @@ static void t4_17_last_call_gives_frame_0_to_the_caller(void)
     expect(jpeg->first(jctx, &g, 1, &fi, NULL, NULL) == LOAD_OK,
            "the JPEG's second frame 0 failed: %s", util_last_error());
     expect(e.bgra != g.bgra, "two JPEG transfers returned the same buffer");
-    for (int i = 0; i < 32 * 32 * 4; ++i)
-        expect(e.bgra[i] == g.bgra[i], "the re-decoded JPEG differs at byte %d", i);
-    expect(g.bgra[3] == 255, "a JPEG frame carries an alpha of %d", g.bgra[3]);
+    for (int i = 0; i < 32 * 32; ++i)
+        expect(e.bgra[i] == g.bgra[i], "the re-decoded JPEG differs at pixel %d", i);
+    expect(pixel_bgra_geta(g.bgra[0]) == 255, "a JPEG frame carries an alpha of %d",
+           pixel_bgra_geta(g.bgra[0]));
 
     image_fini(&e);
     image_fini(&g);
@@ -337,13 +338,9 @@ static void t4_19_handover_moves_or_copies_as_asked(void)
 {
     Image f0; image_init(&f0, test_app());
     image_alloc(&f0, 3, 2, ALPHA_UNKNOWN);
-    for (int i = 0; i < 6; ++i) {
-        f0.bgra[i * 4 + 0] = (unsigned char)(i + 1);
-        f0.bgra[i * 4 + 1] = 200;
-        f0.bgra[i * 4 + 2] = 10;
-        f0.bgra[i * 4 + 3] = 255;
-    }
-    unsigned char* original = f0.bgra;
+    for (int i = 0; i < 6; ++i)
+        f0.bgra[i] = pixel_bgra_of((unsigned char)(i + 1), 200, 10, 255);
+    pixel_bgra* original = f0.bgra;
 
     Image out; image_init(&out, test_app());
 
@@ -355,13 +352,14 @@ static void t4_19_handover_moves_or_copies_as_asked(void)
     image_clear(&out);
 
     image_alloc(&f0, 3, 2, ALPHA_UNKNOWN);
-    for (int i = 0; i < 6; ++i) f0.bgra[i * 4] = (unsigned char)(i + 100);
+    for (int i = 0; i < 6; ++i) f0.bgra[i] = pixel_bgra_of((unsigned char)(i + 100), 0, 0, 0);
     original = f0.bgra;
 
     expect(loader_hand_over_frame(&out, &f0, false, true), "the streaming hand-over failed");
     expect(out.bgra != original, "a streaming caller was given the loader's buffer");
     expect(f0.bgra == original, "the context lost frame 0 it should keep for looping");
-    expect(memcmp(out.bgra, original, 24) == 0, "the copied frame 0 differs from the stored one");
+    expect(memcmp(out.bgra, original, 6 * sizeof(pixel_bgra)) == 0,
+           "the copied frame 0 differs from the stored one");
     expect(image_has_alpha(&out), "the copied transparent image reports no alpha");
     /* A caller that caches every frame needs nothing from the context. */
     expect(loader_hand_over_frame(&out, &f0, false, false), "the non-streaming hand-over failed");
@@ -374,7 +372,7 @@ static void t4_19_handover_moves_or_copies_as_asked(void)
     /* image_reuse keeps the buffer when the size is unchanged. */
     Image frame; image_init(&frame, test_app());
     expect(image_reuse(&frame, 4, 4, ALPHA_NO), "image_reuse could not allocate 4x4");
-    unsigned char* p = frame.bgra;
+    pixel_bgra* p = frame.bgra;
     expect(image_reuse(&frame, 4, 4, ALPHA_NO) && frame.bgra == p,
            "image_reuse reallocated a buffer of the same size");
     expect(image_reuse(&frame, 5, 4, ALPHA_YES) && frame.bgra != p,
@@ -493,11 +491,10 @@ static bool seq_frame(SeqCtx* c, int index, Image* out)
     if (!image_reuse(out, c->w, c->h, ALPHA_NO)) return false;
     for (int y = 0; y < c->h; ++y) {
         for (int x = 0; x < c->w; ++x) {
-            unsigned char* p = out->bgra + ((size_t)y * (size_t)c->w + (size_t)x) * 4;
-            p[0] = (unsigned char)(index * 7 + x);
-            p[1] = (unsigned char)(index * 11 + y);
-            p[2] = (unsigned char)(index * 13 + 1);
-            p[3] = 255;
+            out->bgra[(size_t)y * (size_t)c->w + (size_t)x] =
+                pixel_bgra_of((unsigned char)(index * 7 + x),
+                              (unsigned char)(index * 11 + y),
+                              (unsigned char)(index * 13 + 1), 255);
         }
     }
     return true;
@@ -544,11 +541,8 @@ static LoadStatus seq_load(LoaderCtx* ctx_, ThumbnailSinkFn sink, void* sink_coo
         if (image_alloc(&thumb, 2, 2, ALPHA_NO)) {
             for (int y = 0; y < 2; ++y) {
                 for (int x = 0; x < 2; ++x) {
-                    unsigned char* p = thumb.bgra + ((size_t)y * 2 + (size_t)x) * 4;
-                    p[0] = 50;                            /* B */
-                    p[1] = 40;                            /* G */
-                    p[2] = (unsigned char)(60 * x + 30);  /* R */
-                    p[3] = 255;
+                    thumb.bgra[(size_t)y * 2 + (size_t)x] = pixel_bgra_of(50, 40,
+                                                                          (unsigned char)(60 * x + 30), 255);
                 }
             }
             ++c->sink_calls;
@@ -620,11 +614,10 @@ static LoadStatus seq_raster(const LoaderCtx* ctx_, Image* out, const RasterRequ
     unsigned char zoom_value = (unsigned char)(req->zoom * 50.0);
     for (int y = 0; y < req->dst_h; ++y) {
         for (int x = 0; x < req->dst_w; ++x) {
-            unsigned char* p = out->bgra + ((size_t)y * (size_t)req->dst_w + (size_t)x) * 4;
-            p[0] = (unsigned char)(c->h + req->sub_y + y);   /* B */
-            p[1] = (unsigned char)(c->w + req->sub_x + x);   /* G */
-            p[2] = zoom_value;                               /* R */
-            p[3] = 255;
+            out->bgra[(size_t)y * (size_t)req->dst_w + (size_t)x] =
+                pixel_bgra_of((unsigned char)(c->h + req->sub_y + y),
+                              (unsigned char)(c->w + req->sub_x + x),
+                              zoom_value, 255);
         }
     }
     return LOAD_OK;
@@ -662,7 +655,7 @@ static void t4_21_a_frame_sequence_ends_with_load_end(void)
 
     expect(g_seq_loader.first(ctx, &img, 0, &fi, NULL, NULL) == LOAD_OK, "first() failed");
     expect(fi.index == 0, "first() reported frame %d", fi.index);
-    unsigned char frame0[4 * 3 * 4];
+    pixel_bgra frame0[4 * 3];
     memcpy(frame0, img.bgra, sizeof(frame0));
 
     int delivered = 1;   /* first() took frame 0 */

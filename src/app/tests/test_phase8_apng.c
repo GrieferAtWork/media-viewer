@@ -798,7 +798,7 @@ static void t8_56_streaming_reuses_one_buffer(void)
        refilled in place for every following frame. */
     LoadStatus st = l->first(ctx, &out, false, &fi, NULL, NULL);
     expect(st == LOAD_OK, "first() failed: %s", util_last_error());
-    unsigned char* buffer = out.bgra;
+    pixel_bgra* buffer = out.bgra;
 
     /* canvas + the retained frame 0 + the caller's buffer; a partial frame
        needs a scratch buffer of its own once it is painted. */
@@ -846,7 +846,7 @@ static void t8_57_non_streaming_hands_over_frame_zero(void)
            "a non-streaming APNG holds %d pixel buffers after the first frame",
            (int)(test_image_live_buffers() - baseline));
 
-    unsigned char* buffer = out.bgra;
+    pixel_bgra* buffer = out.bgra;
     for (int i = 1; i < info.frames; ++i) {
         st = l->next(ctx, &out, &fi, NULL, NULL);
         expect(st == LOAD_OK, "frame %d failed: %s", i, util_last_error());

@@ -41,11 +41,11 @@ static void cells_copy_overlap(const CellGrid* from, const CellGrid* to)
     if (x1 <= x0 || y1 <= y0) return;              /* the rects do not touch */
 
     for (int y = y0; y < y1; ++y) {
-        const unsigned char* s = from->cells +
-            ((size_t)(y - from->y0) * from->grid_w + (size_t)(x0 - from->x0)) * 4;
-        unsigned char* d = to->cells +
-            ((size_t)(y - to->y0) * to->grid_w + (size_t)(x0 - to->x0)) * 4;
-        memcpy(d, s, (size_t)(x1 - x0) * 4);
+        const pixel_bgra* s = from->cells +
+            (size_t)(y - from->y0) * from->grid_w + (size_t)(x0 - from->x0);
+        pixel_bgra* d = to->cells +
+            (size_t)(y - to->y0) * to->grid_w + (size_t)(x0 - to->x0);
+        memcpy(d, s, (size_t)(x1 - x0) * sizeof(pixel_bgra));
 
         const unsigned char* sf = from->exact +
             (size_t)(y - from->y0) * from->grid_w + (size_t)(x0 - from->x0);
@@ -77,7 +77,7 @@ bool media_refine_cells(MediaRefine* r, const Image* im, long long zn, long long
 
     size_t n = (size_t)w * (size_t)h;
     CellGrid fresh;
-    fresh.cells  = (unsigned char*)heap_alloc(n * 4);
+    fresh.cells  = (pixel_bgra*)heap_alloc(n * sizeof(pixel_bgra));
     fresh.exact  = (unsigned char*)heap_alloc_zero(n);
     fresh.x0     = dx0; fresh.y0 = dy0;
     fresh.grid_w = w;   fresh.grid_h = h;
@@ -104,12 +104,12 @@ bool media_refine_cells(MediaRefine* r, const Image* im, long long zn, long long
 CellGrid* media_refine_grid(MediaRefine* r) { app_assert(r != NULL); return &r->_cell_cache; }
 
 /* The cached cell at destination (dx, dy) of the current grid. */
-unsigned char* media_refine_cell(const MediaRefine* r, int dx, int dy)
+pixel_bgra* media_refine_cell(const MediaRefine* r, int dx, int dy)
 {
     app_assert(r != NULL);
     return r->_cell_cache.cells +
-           ((size_t)(dy - r->_cell_cache.y0) * (size_t)r->_cell_cache.grid_w +
-            (size_t)(dx - r->_cell_cache.x0)) * 4;
+           (size_t)(dy - r->_cell_cache.y0) * (size_t)r->_cell_cache.grid_w +
+           (size_t)(dx - r->_cell_cache.x0);
 }
 
 /* ---------------------------------------------------------------- refinement

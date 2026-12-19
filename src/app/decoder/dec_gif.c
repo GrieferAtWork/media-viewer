@@ -7,6 +7,7 @@
 
 #include "../util.h"
 #include "../image.h"
+#include "../pixel.h"    /* pixel_bgra */
 #include "../mediatype.h"
 #include "../stream.h"
 
@@ -64,7 +65,7 @@ typedef struct GifCtx {
     Buf             index;           /* [owned] the frames, in file order */
     Image           canvas;          /* [owned] what is painted onto the screen */
     Image           frame0;          /* [owned] kept while the animation is replayed */
-    unsigned char*  scratch;         /* [0..scratch_cap] [owned] canvas snapshot for
+    pixel_bgra*   scratch;           /* [0..scratch_cap] [owned] canvas snapshot for
                                      disposal 3 */
     size_t          scratch_cap;
     int             scratch_x0, scratch_y0, scratch_x1, scratch_y1;
@@ -540,11 +541,9 @@ static bool gif_decode_pixels(GifCtx* c, int frame_index, const GifFrame* f,
         int px = f->x + fx, py = f->y + fy;
         if (idx != f->transparent && px >= 0 && py >= 0 && px < c->w && py < c->h) {
             if (idx >= entries) idx = entries - 1;
-            unsigned char* out = c->canvas.bgra + ((size_t)py * (size_t)c->w + (size_t)px) * 4;
-            out[0] = pal[idx * 3 + 2];
-            out[1] = pal[idx * 3 + 1];
-            out[2] = pal[idx * 3 + 0];
-            out[3] = 255;
+            pixel_bgra* out = c->canvas.bgra + (size_t)py * (size_t)c->w + (size_t)px;
+            *out = pixel_bgra_of(pal[idx * 3 + 2], pal[idx * 3 + 1],
+                                 pal[idx * 3], 255);
         }
 
         if (++fx == f->w) {
@@ -596,17 +595,18 @@ static void gif_apply_disposal(GifCtx* c, const GifFrame* f)
 
     if (f->dispose == GIF_DISPOSE_CLEAR) {
         for (int y = y0; y < y1; ++y) {
-            unsigned char* p = c->canvas.bgra + ((size_t)y * (size_t)c->w + (size_t)x0) * 4;
-            memset(p, 0, (size_t)(x1 - x0) * 4);
+            pixel_bgra* p = c->canvas.bgra + (size_t)y * (size_t)c->w + (size_t)x0;
+            memset(p, 0, (size_t)(x1 - x0) * sizeof(pixel_bgra));
         }
         image_set_alpha(&c->canvas, ALPHA_YES);   /* the cleared rect has alpha 0 */
     } else if (f->dispose == GIF_DISPOSE_RESTORE &&
                c->scratch_valid && c->scratch_x0 == x0 && c->scratch_y0 == y0 &&
                c->scratch_x1 == x1 && c->scratch_y1 == y1) {
+        size_t span = (size_t)(x1 - x0);
         for (int y = y0; y < y1; ++y) {
-            memcpy(c->canvas.bgra + ((size_t)y * (size_t)c->w + (size_t)x0) * 4,
-                   c->scratch + ((size_t)(y - y0) * (size_t)(x1 - x0)) * 4,
-                   (size_t)(x1 - x0) * 4);
+            memcpy(c->canvas.bgra + (size_t)y * (size_t)c->w + (size_t)x0,
+                   c->scratch + (size_t)(y - y0) * span,
+                   span * sizeof(pixel_bgra));
         }
         image_set_alpha(&c->canvas, ALPHA_UNKNOWN);
     }
@@ -624,10 +624,10 @@ static LoadStatus gif_paint_here(GifCtx* c, const GifFrame* f,
         int x0, y0, x1, y1;
         gif_frame_rect(f, c->w, c->h, &x0, &y0, &x1, &y1);
         if (x1 > x0 && y1 > y0) {
-            size_t need = (size_t)(x1 - x0) * (size_t)(y1 - y0) * 4;
+            size_t need = (size_t)(x1 - x0) * (size_t)(y1 - y0);
             if (c->scratch_cap < need) {
                 free(c->scratch);
-                c->scratch = heap_alloc(need);
+                c->scratch = heap_alloc(need * sizeof(pixel_bgra));
                 if (!c->scratch) {
                     c->scratch_cap = 0;
                     util_set_error("out of memory for the disposal buffer");
@@ -635,10 +635,11 @@ static LoadStatus gif_paint_here(GifCtx* c, const GifFrame* f,
                 }
                 c->scratch_cap = need;
             }
+            size_t span = (size_t)(x1 - x0);
             for (int y = y0; y < y1; ++y)
-                memcpy(c->scratch + ((size_t)(y - y0) * (size_t)(x1 - x0)) * 4,
-                       c->canvas.bgra + ((size_t)y * (size_t)c->w + (size_t)x0) * 4,
-                       (size_t)(x1 - x0) * 4);
+                memcpy(c->scratch + (size_t)(y - y0) * span,
+                       c->canvas.bgra + (size_t)y * (size_t)c->w + (size_t)x0,
+                       span * sizeof(pixel_bgra));
             c->scratch_x0 = x0; c->scratch_y0 = y0;
             c->scratch_x1 = x1; c->scratch_y1 = y1;
             c->scratch_valid = true;

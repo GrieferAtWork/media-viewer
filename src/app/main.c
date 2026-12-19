@@ -247,15 +247,16 @@ static int run_settings_shot(const char* tab)
         }
 
         /* The capture is BGRA; PNG wants RGBA. */
+        unsigned char* bits = (unsigned char*)f->bgra;
         for (size_t p = 0; p + 3 < (size_t)f->w * (size_t)f->h * 4; p += 4) {
-            unsigned char swap = f->bgra[p];
-            f->bgra[p] = f->bgra[p + 2];
-            f->bgra[p + 2] = swap;
+            unsigned char swap = bits[p];
+            bits[p] = bits[p + 2];
+            bits[p + 2] = swap;
         }
 
         char* path = heap_join_path(selftest_dir(),
                                     heap_format("settings-%s.png", test_settings_tab_id(s, i)));
-        bool written = path && test_write_png_rgba(path, f->w, f->h, f->bgra);
+        bool written = path && test_write_png_rgba(path, f->w, f->h, bits);
         if (written) printf("%s  (%dx%d)\n", path, f->w, f->h);
         else { printf("could not write %s: %s\n", path ? path : "", util_last_error()); rc = 1; }
         free(path);

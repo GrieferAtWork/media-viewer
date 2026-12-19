@@ -244,7 +244,7 @@ static void t9_2_the_shape_moves_exactly_with_the_zoom(void)
     }
 
     /* The same buffer rasterized again holds only the new region. */
-    const unsigned char* held = raster.bgra;
+    const pixel_bgra* held = raster.bgra;
     if (raster_region(l, ctx, &raster, 1.0, w, h, 20.0, 20.0)) {
         int r, g, b, a;
         expect(test_image_px(&raster, rect_right - 21, 10, &r, &g, &b, &a) && a == 255,
@@ -276,7 +276,7 @@ static void t9_3_fifty_zoom_changes_allocate_one_buffer(Window* win)
     expect(raster != NULL, "the svg on screen has no raster scratch");
     if (!raster) { test_frame_free(f); return; }
 
-    const unsigned char* scratch = raster->bgra;
+    const pixel_bgra* scratch = raster->bgra;
     expect(scratch != NULL, "the raster scratch holds no pixels");
     expect(raster->w == f->w, "the raster is %d wide, the client area is %d",
            raster->w, f->w);

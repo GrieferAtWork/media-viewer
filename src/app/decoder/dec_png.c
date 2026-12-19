@@ -10,6 +10,7 @@
 
 #include "../util.h"
 #include "../image.h"
+#include "../pixel.h"    /* pixel_bgra */
 #include "../mediatype.h"
 #include "../stream.h"
 
@@ -58,9 +59,9 @@ typedef struct PngCtx {
     Image         canvas;          /* [owned] everything painted up to cursor */
     Image         scratch;         /* [owned] a frame smaller than the canvas */
     png_bytep*    rows;            /* [0..h] [owned] row table of the frame read */
-    unsigned char* restore;        /* [0..restore_cap] [owned] the canvas copy a
-                                    dispose-previous frame restores from */
-    size_t        restore_cap;     /* bytes in restore */
+    pixel_bgra*   restore;           /* [0..restore_cap] [owned] the canvas copy a
+                                     dispose-previous frame restores from */
+    size_t        restore_cap;       /* pixels in restore */
     bool          restore_valid;
 } PngCtx;
 
@@ -206,10 +207,10 @@ static Image* png_picture(PngCtx* c)
 static void png_clear_rect(PngCtx* c, int x, int y, int w, int h)
 {
     Image* picture = png_picture(c);
-    unsigned char* px = picture->bgra;
+    pixel_bgra* px = picture->bgra;
     for (int row = y; row < y + h; ++row)
-        memset(px + ((size_t)row * (size_t)c->w + (size_t)x) * 4,
-               0, (size_t)w * 4);
+        memset(px + (size_t)row * (size_t)c->w + (size_t)x,
+               0, (size_t)w * sizeof(pixel_bgra));
     if (w > 0 && h > 0) image_set_alpha(picture, ALPHA_YES);   /* cleared pixels have alpha 0 */
 }
 
@@ -217,10 +218,10 @@ static void png_clear_rect(PngCtx* c, int x, int y, int w, int h)
    puts it back before the next frame. */
 static bool png_snapshot_rect(PngCtx* c, int x, int y, int w, int h)
 {
-    size_t need = (size_t)w * (size_t)h * 4;
+    size_t need = (size_t)w * (size_t)h;
     if (c->restore_cap < need) {
         free(c->restore);
-        c->restore = (unsigned char*)heap_alloc(need);
+        c->restore = (pixel_bgra*)heap_alloc(need * sizeof(pixel_bgra));
         if (!c->restore) {
             c->restore_cap = 0;
             util_set_error("out of memory for the disposal buffer");
@@ -228,11 +229,11 @@ static bool png_snapshot_rect(PngCtx* c, int x, int y, int w, int h)
         }
         c->restore_cap = need;
     }
-    unsigned char* picture = png_picture(c)->bgra;
+    pixel_bgra* picture = png_picture(c)->bgra;
     for (int row = 0; row < h; ++row)
-        memcpy(c->restore + (size_t)row * (size_t)w * 4,
-               picture + ((size_t)(y + row) * (size_t)c->w + (size_t)x) * 4,
-               (size_t)w * 4);
+        memcpy(c->restore + (size_t)row * (size_t)w,
+               picture + (size_t)(y + row) * (size_t)c->w + (size_t)x,
+               (size_t)w * sizeof(pixel_bgra));
     c->restore_valid = true;
     return true;
 }
@@ -245,44 +246,48 @@ static void png_apply_disposal(PngCtx* c)
     if (c->dispose == PNG_DISPOSE_OP_BACKGROUND) {
         png_clear_rect(c, c->fx, c->fy, c->fw, c->fh);
     } else if (c->dispose == PNG_DISPOSE_OP_PREVIOUS && c->restore_valid) {
-        unsigned char* picture = png_picture(c)->bgra;
+        pixel_bgra* picture = png_picture(c)->bgra;
         for (int row = 0; row < c->fh; ++row)
-            memcpy(picture + ((size_t)(c->fy + row) * (size_t)c->w + (size_t)c->fx) * 4,
-                   c->restore + (size_t)row * (size_t)c->fw * 4,
-                   (size_t)c->fw * 4);
+            memcpy(picture + (size_t)(c->fy + row) * (size_t)c->w + (size_t)c->fx,
+                   c->restore + (size_t)row * (size_t)c->fw,
+                   (size_t)c->fw * sizeof(pixel_bgra));
         c->restore_valid = false;
         image_set_alpha(png_picture(c), ALPHA_UNKNOWN);   /* the saved canvas is whatever it was */
     }
 }
 
 /* "Over": the frame's pixel lands on the canvas pixel, alpha weighted. */
-static void png_blend_over(unsigned char* dst, const unsigned char* src)
+static void png_blend_over(pixel_bgra* dst, const pixel_bgra* src)
 {
-    int a = src[3], b = dst[3];
-    if (a == 255) { memcpy(dst, src, 4); return; }
+    pixel_bgra s = *src, d = *dst;
+    int a = pixel_bgra_geta(s), b = pixel_bgra_geta(d);
+    if (a == 255) { *dst = s; return; }
 
     int out = a + b * (255 - a) / 255;
-    if (out <= 0) { memset(dst, 0, 4); return; }
+    if (out <= 0) { *dst = 0; return; }
 
-    for (int i = 0; i < 3; ++i)
-        dst[i] = (unsigned char)((src[i] * a + dst[i] * b * (255 - a) / 255 + out / 2) / out);
-    dst[3] = (unsigned char)out;
+    int inv = 255 - a;
+    *dst = pixel_bgra_of((pixel_bgra_getb(s) * a + pixel_bgra_getb(d) * b * inv / 255 + out / 2) / out,
+                         (pixel_bgra_getg(s) * a + pixel_bgra_getg(d) * b * inv / 255 + out / 2) / out,
+                         (pixel_bgra_getr(s) * a + pixel_bgra_getr(d) * b * inv / 255 + out / 2) / out,
+                         out);
 }
 
 static void png_paint_rect(PngCtx* c, int x, int y, int w, int h,
                            const Image* frame, int blend)
 {
-    unsigned char* picture = png_picture(c)->bgra;
+    pixel_bgra* picture = png_picture(c)->bgra;
+    const pixel_bgra* src_px = frame->bgra;
     for (int row = 0; row < h; ++row) {
-        unsigned char* dst =
-            picture + ((size_t)(y + row) * (size_t)c->w + (size_t)x) * 4;
-        const unsigned char* src = frame->bgra + (size_t)row * (size_t)w * 4;
+        pixel_bgra* dst =
+            picture + (size_t)(y + row) * (size_t)c->w + (size_t)x;
+        const pixel_bgra* src = src_px + (size_t)row * (size_t)w;
 
         if (blend == PNG_BLEND_OP_SOURCE) {
-            memcpy(dst, src, (size_t)w * 4);
+            memcpy(dst, src, (size_t)w * sizeof(pixel_bgra));
         } else {
             for (int col = 0; col < w; ++col)
-                png_blend_over(dst + col * 4, src + col * 4);
+                png_blend_over(dst + col, src + col);
         }
     }
 }
@@ -368,7 +373,7 @@ static int png_paint(PngCtx* c, int index)
     }
 
     for (int y = 0; y < (int)fh; ++y)
-        c->rows[y] = frame->bgra + (size_t)y * (size_t)fw * 4;
+        c->rows[y] = (png_bytep)(frame->bgra + (size_t)y * (size_t)fw);
 
     if (!png_read_frame_rows(c, (int)fh)) return -1;
 

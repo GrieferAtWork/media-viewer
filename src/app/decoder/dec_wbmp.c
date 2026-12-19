@@ -117,7 +117,7 @@ static LoadStatus wbmp_decode(WbmpCtx* c, CancelCheckFn cancel, void* cancel_coo
         return LOAD_ERROR;
     }
 
-    unsigned char* raster = (unsigned char*)heap_alloc((size_t)c->w * (size_t)c->h * 4);
+    pixel_bgra* raster = (pixel_bgra*)heap_alloc((size_t)c->w * (size_t)c->h * 4);
     if (!raster) {
         free(row);
         util_set_error("out of memory for the wbmp image %dx%d", c->w, c->h);
@@ -144,11 +144,7 @@ static LoadStatus wbmp_decode(WbmpCtx* c, CancelCheckFn cancel, void* cancel_coo
             unsigned char bit = (unsigned char)((row[x >> 3] >> (7 - (x & 7))) & 1u);
             unsigned char v = (unsigned char)(bit ? 255 : 0);
 
-            size_t i = ((size_t)y * (size_t)c->w + (size_t)x) * 4;
-            raster[i]     = v;   /* b */
-            raster[i + 1] = v;   /* g */
-            raster[i + 2] = v;   /* r */
-            raster[i + 3] = 255; /* a */
+            raster[(size_t)y * (size_t)c->w + (size_t)x] = pixel_bgra_of(v, v, v, 255);
         }
     }
 

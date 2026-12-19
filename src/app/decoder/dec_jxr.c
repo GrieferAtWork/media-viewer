@@ -11,6 +11,7 @@
 
 #include "../util.h"
 #include "../image.h"
+#include "../pixel.h"    /* pixel_bgra */
 #include "../stream.h"
 
 /* --------------------------------------------------------------------------
@@ -280,7 +281,7 @@ static LoadStatus jxr_raster(JxrCtx* c, Image* out)
     PKImageDecode*      dec       = NULL;
     PKFormatConverter*  conv      = NULL;
     unsigned char*      raw       = NULL;
-    unsigned char*      raster    = NULL;
+    pixel_bgra*         raster    = NULL;
     PKPixelFormatGUID   guid;
     PKPixelInfo         pi;
     PKPixelInfo         want;
@@ -441,13 +442,14 @@ static LoadStatus jxr_raster(JxrCtx* c, Image* out)
         bool        gray   = (dst.cfColorFormat == Y_ONLY);
         alpha_state state  = ALPHA_NO;
 
-        raster = (unsigned char*)heap_alloc((size_t)w * (size_t)h * 4);
+        raster = (pixel_bgra*)heap_alloc((size_t)w * (size_t)h * 4);
         if (!raster) {
             util_set_error("out of memory for the JPEG XR image %dx%d", w, h);
             goto done;
         }
 
         for (int y = 0; y < h; ++y) {
+            pixel_bgra* pixels = raster + (size_t)y * (size_t)w;
             if (c->cancel && c->cancel(c->cancel_cookie)) {
                 st = LOAD_CANCELLED;
                 goto done;
@@ -477,11 +479,7 @@ static LoadStatus jxr_raster(JxrCtx* c, Image* out)
                 }
                 if (a < 255) state = ALPHA_YES;
 
-                size_t i = ((size_t)y * (size_t)w + (size_t)x) * 4;
-                raster[i]     = (unsigned char)b;
-                raster[i + 1] = (unsigned char)g;
-                raster[i + 2] = (unsigned char)r;
-                raster[i + 3] = (unsigned char)a;
+                pixels[x] = pixel_bgra_of(b, g, r, a);
             }
         }
 

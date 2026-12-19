@@ -5,6 +5,7 @@
 
 #include "config.h"   /* ScaleMethod, MediaBgMode */
 #include "image.h"
+#include "pixel.h"    /* pixel_bgra */
 
 /* --------------------------------------------------------------------------
    scale.c - the four resampling kernels and the media-background composite.
@@ -23,10 +24,9 @@ typedef struct MediaBg {
 void media_bg_colour(const MediaBg* bg, int screen_x, int screen_y,
                      unsigned char* out);
 
-/* Write `count` BGRA pixels (RGBA colour given as components) with SSE2. Used
-   by the stage fills and by runs of media that need no blending. */
-void fill_bgra(unsigned char* dst, int count,
-               unsigned char r, unsigned char g, unsigned char b, unsigned char a);
+/* Write `count` BGRA pixels with one pixel, using SSE2. Used by the stage fills
+   and by runs of media that need no blending. */
+void fill_bgra(unsigned char* dst, int count, pixel_bgra px);
 
 /* The kernel the sampler runs. The config offers "nearest" and "linear";
    "linear" interpolates on a growing axis and area-averages on a shrinking one,
@@ -77,9 +77,9 @@ void scale_composite_row(const Image* src, int dw, int dh, ScaleKernel kernel,
    -------------------------------------------------------------------------- */
 
 typedef struct CellGrid {
-    unsigned char* cells;   /* [0..grid_w * grid_h * 4] BGRA destination cells */
-    unsigned char* exact;   /* [0..grid_w * grid_h] 1 = exact average, 0 = nearest or empty */
-    int x0, y0;             /* destination coords of cell (0,0) */
+    pixel_bgra*   cells;   /* [0..grid_w * grid_h] destination cells */
+    unsigned char* exact;  /* [0..grid_w * grid_h] 1 = exact average, 0 = nearest or empty */
+    int x0, y0;            /* destination coords of cell (0,0) */
     int grid_w, grid_h;
 } CellGrid;
 
@@ -94,18 +94,18 @@ int  scale_grid_exact(const Image* src, int dw, int dh, CellGrid* g,
 
 /* Blend `count` cells of the grid onto dst at screen position (screen_x,
    screen_y), against the media background. */
-void scale_blend_cells(const unsigned char* cells, int count,
+void scale_blend_cells(const pixel_bgra* cells, int count,
                        unsigned char* dst, int dst_w,
                        int screen_x, int screen_y, const MediaBg* bg);
 
 
 #ifndef WITHOUT_TESTS
-/* Pure whole-image resampling; dst is dw*dh*4 bytes. */
-bool test_scale_nearest(const unsigned char* src, int sw, int sh,
+/* Pure whole-image resampling of a pixel array; dst is dw*dh*4 bytes. */
+bool test_scale_nearest(const pixel_bgra* src, int sw, int sh,
                         unsigned char* dst, int dw, int dh);
-bool test_scale_linear (const unsigned char* src, int sw, int sh,
+bool test_scale_linear (const pixel_bgra* src, int sw, int sh,
                         unsigned char* dst, int dw, int dh);
-bool test_scale_area   (const unsigned char* src, int sw, int sh,
+bool test_scale_area   (const pixel_bgra* src, int sw, int sh,
                         unsigned char* dst, int dw, int dh);
 #endif // !WITHOUT_TESTS
 #endif

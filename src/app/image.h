@@ -6,15 +6,17 @@
 #include <stddef.h>
 #include <stdbool.h>
 
+#include "pixel.h"
+
 #ifndef APP_APPLICATION_FWD
 #define APP_APPLICATION_FWD
 typedef struct Application Application;   /* opaque: defined by application.c */
 #endif /* APP_APPLICATION_FWD */
 
 /* --------------------------------------------------------------------------
-   image.c - one decoded still image: a heap buffer, no caps. Pixels are 8-bit
-   BGRA (the order GDI reads a 32-bit DIB); decoders expand grayscale, palette
-   and deeper channels.
+   image.c - one decoded still image: a heap buffer, no caps. Pixels are
+   pixel_bgra values (the order GDI reads a 32-bit DIB); decoders expand
+   grayscale, palette and deeper channels.
    -------------------------------------------------------------------------- */
 
 /* Whether any pixel of an image carries alpha below 255. A decoder that knows
@@ -26,11 +28,11 @@ typedef enum alpha_state {
 } alpha_state;
 
 typedef struct Image {
-    int            w;
-    int            h;
-    unsigned char* bgra;                  /* [0..w * h * 4] [owned] the pixels; NULL when
-                                          the image is empty */
-    alpha_state    _alpha;                /* private: read with image_has_alpha() */
+    int         w;
+    int         h;
+    pixel_bgra* bgra;                   /* [0..w * h] [owned] the pixels; NULL when
+                                        the image is empty */
+    alpha_state _alpha;                 /* private: read with image_has_alpha() */
 #ifndef WITHOUT_TESTS
     Application*   _app;                  /* [1..1] [const] the app whose pixel counters
                                           these pixels are booked on */
@@ -52,13 +54,13 @@ void   image_set_alpha(Image* im, alpha_state alpha);
 
 /* Adopt a decoder's buffer. Takes ownership of bgra; on failure bgra is freed
    and the image stays empty. There is no channel argument: a decoder that
-   cannot deliver 4 bytes per pixel has to expand it before calling this. `alpha`
+   cannot deliver a full pixel has to expand it before calling this. `alpha`
    is the decoder's own answer; pass ALPHA_UNKNOWN when it is not known.
    `set`, `alloc`, `reuse` and `copy` record the reason for a false return in
    util_last_error(); callers do not add one. */
-bool   image_set(Image* im, int w, int h, unsigned char* bgra, alpha_state alpha);
+bool   image_set(Image* im, int w, int h, pixel_bgra* bgra, alpha_state alpha);
 
-/* Give an empty image a zeroed BGRA buffer of w x h. An image that already has
+/* Give an empty image a zeroed pixel buffer of w x h. An image that already has
    pixels is resized with image_reuse, which releases the buffer it held. */
 bool   image_alloc(Image* im, int w, int h, alpha_state alpha);
 
@@ -76,7 +78,7 @@ bool   image_copy(Image* dst, const Image* src);
 void   image_take(Image* dst, Image* src);
 
 /* Turn a decoder's RGBA pixels into BGRA in place. */
-void   pixels_to_bgra(unsigned char* px, size_t count);
+void   pixels_to_bgra(pixel_bgra* px, size_t count);
 
 
 #ifndef WITHOUT_TESTS

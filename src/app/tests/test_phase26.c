@@ -103,11 +103,11 @@ static bool jxl_decode_fixture(const char* fixture, Image* out)
 
 static void pixel_of(const Image* im, int x, int y, int* r, int* g, int* b, int* a)
 {
-    size_t i = ((size_t)y * (size_t)im->w + (size_t)x) * 4;
-    *b = im->bgra[i];
-    *g = im->bgra[i + 1];
-    *r = im->bgra[i + 2];
-    *a = im->bgra[i + 3];
+    pixel_bgra px = im->bgra[(size_t)y * (size_t)im->w + (size_t)x];
+    *b = pixel_bgra_getb(px);
+    *g = pixel_bgra_getg(px);
+    *r = pixel_bgra_getr(px);
+    *a = pixel_bgra_geta(px);
 }
 
 /* Every pixel of a seeded fixture is fixture_expected_pixel's colour, with the

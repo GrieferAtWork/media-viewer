@@ -14,6 +14,7 @@
 
 #include "../util.h"
 #include "../image.h"
+#include "../pixel.h"    /* pixel_bgra */
 #include "../stream.h"
 
 /* --------------------------------------------------------------------------
@@ -288,7 +289,7 @@ static LoadStatus lerc_raster(const unsigned char* blob, size_t blob_size,
         return LOAD_ERROR;
     }
 
-    unsigned char* raster = (unsigned char*)heap_alloc(pixels * 4);
+    pixel_bgra* raster = (pixel_bgra*)heap_alloc(pixels * 4);
     if (!raster) {
         free(raw);
         free(valid);
@@ -336,11 +337,7 @@ static LoadStatus lerc_raster(const unsigned char* blob, size_t blob_size,
 
             if (a < 255) alpha = ALPHA_YES;
 
-            size_t i = px * 4;
-            raster[i]     = b;
-            raster[i + 1] = g;
-            raster[i + 2] = r;
-            raster[i + 3] = a;
+            raster[px] = pixel_bgra_of(b, g, r, a);
         }
     }
 

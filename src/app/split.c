@@ -101,13 +101,14 @@ static void release(Media* m) { if (m) media_destroy(m); }
    replaces. */
 static void set_pair(MediaSplit* s, char* a, char* b, bool restart)
 {
-    const char* paths[2]     = { a, b };
-    const char* was_paths[2] = { s->_a_path, s->_b_path };
+    const char* paths[2] = { a, b };
+    char* was_paths[2]   = { s->_a_path, s->_b_path };
     Media* retired = NULL;
 
     /* The pipeline owns the unit's files from here on: the preload sync at the end
        must see them as files the unit holds, and a side's media object only knows
-       its path once its loader has published a stage. */
+       its path once its loader has published a stage. The strings of the unit this
+       one replaces are released once its sides have been settled. */
     s->_a_path = a;
     s->_b_path = b;
 
@@ -165,6 +166,8 @@ static void set_pair(MediaSplit* s, char* a, char* b, bool restart)
 
         if (i) s->_b = made; else s->_a = made;
     }
+
+    for (int i = 0; i < 2; ++i) free(was_paths[i]);
 
     split_cache_sync(s, retired);
 }
