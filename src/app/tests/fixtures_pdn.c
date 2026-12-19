@@ -145,6 +145,21 @@ static const char* blend_class(int mode)
     return cls;
 }
 
+/* The type Paint.NET writes for a document's or layer's user metadata. */
+#define META_TYPE "System.Collections.Generic.KeyValuePair`2[[System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089],[System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089]]"
+#define META_ITEMS_TYPE META_TYPE "[]"
+
+static void put_metadata(Buf* b, int id)
+{
+    put_byte(b, 7);            /* BinaryArray */
+    put_u32(b, (unsigned)id);
+    put_byte(b, 0);            /* single, offset-free */
+    put_u32(b, 1u);            /* one rank */
+    put_u32(b, 0u);            /* no entries */
+    put_byte(b, 3);            /* the element type is a system class */
+    put_string(b, META_TYPE);
+}
+
 static void put_block(Buf* b, int id, long long length)
 {
     static const char* names[] = { "length64", "hasParent", "deferred" };
@@ -176,17 +191,20 @@ static void put_blend_op(Buf* b, int id, int mode)
 
 static void put_props(Buf* b, int id, const PdnSpec* s, int i)
 {
-    static const char* names[] = { "name", "visible", "isBackground", "opacity", "blendMode" };
-    static const unsigned char types[] = { 1, 0, 0, 0, 4 };
-    static const unsigned char prims[] = { 0, 1, 1, 8, 0 };
-    static const char* classes[] = { "", "", "", "", "PaintDotNet.LayerBlendMode" };
+    static const char* names[] = { "name", "userMetadataItems", "visible", "isBackground",
+                                   "opacity", "blendMode" };
+    static const unsigned char types[] = { 1, 3, 0, 0, 0, 4 };
+    static const unsigned char prims[] = { 0, 0, 1, 1, 2, 0 };
+    static const char* classes[] = { "", META_ITEMS_TYPE, "", "", "",
+                                     "PaintDotNet.LayerBlendMode" };
 
-    put_class(b, 5, id, "PaintDotNet.Layer+LayerProperties", 5, names, types, prims, classes);
+    put_class(b, 5, id, "PaintDotNet.Layer+LayerProperties", 6, names, types, prims, classes);
     put_string_record(b, 1000 + i, "Layer");
+    put_ref(b, id + 6);
     put_int(b, 1, s->layer[i].visible ? 1 : 0);
     put_int(b, 1, 0);
-    put_int(b, 8, s->layer[i].opacity);
-    put_blend_mode(b, id + 2, blend_mode(s, i));
+    put_int(b, 2, s->layer[i].opacity);
+    put_ref(b, id + 2);
 }
 
 static void put_bitmap_props(Buf* b, int id, int mode)
@@ -197,7 +215,7 @@ static void put_bitmap_props(Buf* b, int id, int mode)
     static const char* classes[] = { "PaintDotNet.UserBlendOp" };
 
     put_class(b, 5, id, "PaintDotNet.BitmapLayer+BitmapLayerProperties", 1, names, types, prims, classes);
-    put_blend_op(b, id + 1, mode);
+    put_ref(b, id + 1);
 }
 
 static void put_surface(Buf* b, int id, const PdnSpec* s, int i)
@@ -211,7 +229,7 @@ static void put_surface(Buf* b, int id, const PdnSpec* s, int i)
     put_int(b, 8, layer_w(s, i));
     put_int(b, 8, layer_h(s, i));
     put_int(b, 8, layer_stride(s, i));
-    put_block(b, id + 6, layer_length(s, i));
+    put_ref(b, id + 6);
 }
 
 static void put_layer(Buf* b, int id, const PdnSpec* s, int i)
@@ -225,12 +243,20 @@ static void put_layer(Buf* b, int id, const PdnSpec* s, int i)
                                      "PaintDotNet.Layer+LayerProperties" };
 
     put_class(b, 5, id, "PaintDotNet.BitmapLayer", 6, names, types, prims, classes);
-    put_bitmap_props(b, id + 4, blend_mode(s, i));
-    put_surface(b, id + 6, s, i);
+    put_ref(b, id + 4);
+    put_ref(b, id + 6);
     put_int(b, 1, 0);
     put_int(b, 8, layer_w(s, i));
     put_int(b, 8, layer_h(s, i));
+    put_ref(b, id + 1);
+
+    put_bitmap_props(b, id + 4, blend_mode(s, i));
+    put_surface(b, id + 6, s, i);
     put_props(b, id + 1, s, i);
+    put_blend_op(b, id + 5, blend_mode(s, i));
+    put_blend_mode(b, id + 3, blend_mode(s, i));
+    put_metadata(b, id + 7);
+    put_block(b, id + 12, layer_length(s, i));
 }
 
 static void put_layer_list(Buf* b, int id, const PdnSpec* s)
@@ -242,14 +268,15 @@ static void put_layer_list(Buf* b, int id, const PdnSpec* s)
 
     put_class(b, 5, id, "PaintDotNet.LayerList", 4, names, types, prims, classes);
     put_ref(b, 1);
+    put_ref(b, 7);
+    put_int(b, 8, s->layers);
+    put_int(b, 8, 0);
 
     put_byte(b, 16);                       /* ArraySingleObject */
     put_u32(b, 7u);
     put_u32(b, (unsigned)s->layers);
+    for (int i = 0; i < s->layers; ++i) put_ref(b, 10 + 16 * i);
     for (int i = 0; i < s->layers; ++i) put_layer(b, 10 + 16 * i, s, i);
-
-    put_int(b, 8, s->layers);
-    put_int(b, 8, 0);
 }
 
 static void put_version(Buf* b, int id)
@@ -268,16 +295,23 @@ static void put_version(Buf* b, int id)
 
 static void put_document(Buf* b, const PdnSpec* s)
 {
-    static const char* names[] = { "isDisposed", "layers", "width", "height", "savedWith" };
-    static const unsigned char types[] = { 0, 4, 0, 0, 3 };
-    static const unsigned char prims[] = { 1, 0, 8, 8, 0 };
-    static const char* classes[] = { "", "PaintDotNet.LayerList", "", "", "System.Version" };
+    static const char* names[] = { "isDisposed", "layers", "width", "height", "savedWith",
+                                   "userMetadataItems" };
+    static const unsigned char types[] = { 0, 4, 0, 0, 3, 3 };
+    static const unsigned char prims[] = { 1, 0, 8, 8, 0, 0 };
+    static const char* classes[] = { "", "PaintDotNet.LayerList", "", "", "System.Version",
+                                     META_ITEMS_TYPE };
 
-    put_class(b, 5, 1, "PaintDotNet.Document", 5, names, types, prims, classes);
+    put_class(b, 5, 1, "PaintDotNet.Document", 6, names, types, prims, classes);
     put_int(b, 1, 0);
-    put_layer_list(b, 3, s);
+    put_ref(b, 3);
     put_int(b, 8, s->w);
     put_int(b, 8, s->h);
+    put_ref(b, 4);
+    put_ref(b, 5);
+
+    put_layer_list(b, 3, s);
+    put_metadata(b, 5);
     put_version(b, 4);
 }
 
@@ -381,7 +415,7 @@ static void put_surfaces(Buf* b, const PdnSpec* s)
         if (chunk <= 0) continue;
 
         put_byte(b, (unsigned char)s->format);
-        put_be32(b, (unsigned)s->chunk);
+        put_be32(b, (unsigned)chunk);
 
         if (s->bad_index) {
             put_be32(b, (unsigned)(length / chunk + 1));
@@ -531,7 +565,7 @@ const PdnSpec PDN_CLIP = {
     32, 0, false, false, 0, 0, 0, false
 };
 
-/* A declared chunk size of 0 means the surface is one chunk. */
+/* chunk 0: the surface is sent as one chunk of its full length. */
 const PdnSpec PDN_WHOLE = {
     "pdn_whole.pdn", 10, 8, 1,
     { { 546, -1, 255, PDN_NORMAL, true, false, 0, 0, 0 } },

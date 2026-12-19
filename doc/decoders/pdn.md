@@ -99,7 +99,9 @@ libpng cannot read is not an error: no thumbnail is offered.
 
 `write_pdn(spec)` builds the header, a graph of `PaintDotNet.Document`,
 `PaintDotNet.LayerList`, one `BitmapLayer` per layer (properties, blend mode or
-blend-op class, surface, `MemoryBlock`) and the deferred blocks. Every layer's
+blend-op class, surface, `MemoryBlock`) and the deferred blocks. Object-valued
+members are written as member references and the records they point at follow the
+record that names them, the way Paint.NET's own writer does. Every layer's
 surface bytes come from `fixture_expected_pixel(seed, x, y)`, so a layer with
 `alpha = -1` carries the seed's own alpha. `fixture_pdn_pixel(spec, x, y)` is the
 composited colour: the same blend formula, applied bottom-up to the visible
@@ -120,7 +122,7 @@ a header, record, index, stride or length that refuses itself.
 | `pdn_order.pdn` | 8x6, chunks with descending indices | T34.15 |
 | `pdn_stride.pdn` | 8x6, rows padded to 40 bytes | T34.13 |
 | `pdn_clip.pdn` | 10x8, a 6x4 layer and a 12x10 one | T34.12 |
-| `pdn_whole.pdn` | 10x8, a declared chunk size of 0 | T34.17 |
+| `pdn_whole.pdn` | 10x8, the surface sent as one chunk | T34.17 |
 | `pdn_no_thumb.pdn`, `pdn_bad_thumb.pdn` | no preview, and one whose base64 is three bytes | T34.5 |
 | `pdn_bad_magic.pdn`, `pdn_bad_xml.pdn`, `pdn_bad_format.pdn`, `pdn_bad_index.pdn`, `pdn_bad_stride.pdn`, `pdn_bad_length.pdn`, `pdn_bad_record.pdn`, `pdn_cut.pdn` | documents that refuse themselves | T34.18 |
 | `pdn_odd.bin`, `pdn_as_txt.txt` | a document under an unknown or text name | T34.2 |
