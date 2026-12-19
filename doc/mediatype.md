@@ -1,10 +1,10 @@
 # Media type detection (`src/app/mediatype.c`)
 
 Answers "what is this file?" before any decoder is touched, from the first 64
-bytes (`MEDIATYPE_HEAD_BYTES`) and the path. Some rules pre-read more through the
-probe's open handle: camera raw to `MEDIATYPE_HEAD_PROBE_BYTES` (2048) before
-LibRaw's `identify()` runs, PCX to 128 bytes (its header size), SGI to 512 and DDS
-to 128.
+bytes (`MEDIATYPE_HEAD_BYTES`) and the path. Only rules with no magic extend the
+head through the probe's open handle: camera raw to `MEDIATYPE_HEAD_PROBE_BYTES`
+(2048) before LibRaw's `identify()` runs, PCX to 66 bytes (the plane count sits at
+offset 65). A format settled by a signature never extends the head.
 
 ## Kinds and formats
 
@@ -33,7 +33,7 @@ kind is handed to FFmpeg by name.
    no magic the head can show (its sync byte sits 188 bytes in), so a `.ts`/`.mts`/
    `.m2ts` file whose bytes are plain text is treated as text.
 3. **"Looks like plain text"** — when 1 gave nothing and 2 has nothing to confirm,
-   so `README` is text, `app.ts` holding source code is text, while a truncated
+   so `README` is text, `app.ts` holding source code is text, while a one-byte
    `one_byte.ppm` is still PPM. This sets `format = FMT_TXT` with `conclusive = 0`:
    text has no magic and never overrides a signature.
 4. Otherwise `KIND_UNKNOWN`.
@@ -46,37 +46,37 @@ exempt — an SVG file is text.
 
 | Bytes | Format | Notes |
 |---|---|---|
-| `BM` | bmp | needs 26 bytes |
+| `BM` | bmp | |
 | `89 50 4E 47 0D 0A 1A 0A` | png | |
 | `FF D8 FF` | jpg | `.jpe`, `.jif`, `.jfif` and `.jfi` are the same container |
 | `GIF87a` / `GIF89a` | gif | |
-| `59 A6 6A 95` at offset 0 | sun raster | the big-endian Sun Raster magic; a little-endian head is none. `min_header_bytes` is 32, so the whole header must be readable before the format is trusted |
-| `01 DA` at offset 0 | sgi | the big-endian SGI magic; `DA 01` is none. `min_header_bytes` is 512, so the whole header is pre-read before the format is trusted |
-| `DDS ` + `7C 00 00 00` at offset 0 | dds | the ascii magic followed by the little-endian header size 124; plain text starting with "DDS " is none. `min_header_bytes` is 128 |
+| `59 A6 6A 95` at offset 0 | sun raster | the big-endian Sun Raster magic; a little-endian head is none |
+| `01 DA` at offset 0 | sgi | the big-endian SGI magic; `DA 01` is none |
+| `DDS ` + `7C 00 00 00` at offset 0 | dds | the ascii magic followed by the little-endian header size 124; plain text starting with "DDS " is none |
 | `8BPS` | psd | |
-| `1A 45 DF A3` | mkv | EBML top-level tag, so `.webm` and `.mk3d` land here too; 16 bytes minimum |
-| `ftyp` at offset 4 with brand `avif`/`avis` at offset 8 | avif | checked before the generic MP4 rule; 12 bytes minimum |
+| `1A 45 DF A3` | mkv | EBML top-level tag, so `.webm` and `.mk3d` land here too |
+| `ftyp` at offset 4 with brand `avif`/`avis` at offset 8 | avif | checked before the generic MP4 rule |
 | `ftyp` at offset 4 | mp4 | also `.mov`, `.m4v`, `.3gp`, `.3g2` |
 | `RIFF` + `AVI ` at offset 8 | avi | |
 | `FLV` | flv | |
 | `30 26 B2 75` | asf | ASF header GUID; also `.wmv` |
 | `00 00 01 BA` / `00 00 01 B3` | mpeg | MPEG-1/2 program stream sequence or GOP header |
 | `OggS` | ogv | Ogg page header |
-| `RIFF` + `WEBP` at offset 8 | webp | 12 bytes minimum |
+| `RIFF` + `WEBP` at offset 8 | webp | |
 | — | mpegts | no signature fits in 64 bytes: the packets are 188 bytes wide, so only the extension identifies `.ts`, `.mts`, `.m2ts` |
-| `00 00 01 00` + non-zero entry count | ico | 6 bytes minimum; the count keeps a JBIG picture header (no resolution layers, one plane), which starts with the same four bytes, out |
-| `00 00 02 00` + non-zero entry count | cur | 6 bytes minimum; the count keeps a raw TGA header out, which starts with the same bytes |
-| `RIFF` + `ACON` at offset 8 | ani | 12 bytes minimum |
+| `00 00 01 00` + non-zero entry count | ico | the count keeps a JBIG picture header (no resolution layers, one plane), which starts with the same four bytes, out |
+| `00 00 02 00` + non-zero entry count | cur | the count keeps a raw TGA header out, which starts with the same bytes |
+| `RIFF` + `ACON` at offset 8 | ani | |
 | `B1 68 DE 3A` | pcx | DCX container magic |
-| `0A` + version 0..5 + compression 1 + plane bits 1/2/4/8, ordered corners, 1..4 planes | pcx | a plain PCX header; the head is pre-read to 128 bytes to check it |
+| `0A` + version 0..5 + compression 1 + plane bits 1/2/4/8, ordered corners, 1..4 planes | pcx | a plain PCX header; the head is extended to 66 bytes so the corners and the plane count are inside it |
 | `P2`/`P5` | pgm | |
 | `P3`/`P6` | ppm | |
 | `P1`/`P4` | — | PBM: unsupported, decisive header |
 | structural 18-byte TGA header | tga | as `stbi__tga_info` accepts: colour-map flag 0/1; paletted ⇒ type 1/9, palette bits 8/15/16/24/32, non-empty palette, bpp 8/16; unpaletted ⇒ type 2/3/10/11, bpp 8/15/16/24/32; non-zero w/h |
-| LibRaw's `identify()` picks a decoder for the head | raw | camera raw: before the check the head is pre-read to 2048 bytes through the probe's handle. The head is handed to `is_raw_image_header()` (`src/external/libraw/src/src/utils/raw_header_probe.cpp`), which runs it through a buffer datastream; a set decoder means the head is a raw format LibRaw knows. The extension table maps every extension a known raw format uses (`.3fr`, `.arw`, `.dng`, `.nef`, `.raw`, ...) to `raw`; without a matching header the extension alone identifies it (`from_header` false) |
-| `II` + `BC` at offset 2 | jxr | the HD Photo container marker; 4 bytes minimum; libjxr rejects a big-endian head |
-| `II`/`MM` + version 42 (classic) or 43 (BigTIFF), version read in the file's own byte order | tiff | 8 bytes minimum; raw formats are TIFF containers too, so LibRaw's verdict wins only when the extension does not already say `tif`/`tiff` or `txt` |
-| BIH: `DL <= D`, non-zero planes, reserved 0, non-zero xd/yd/L0, `MX <= 127`, legal SDE order, options below 0x80 | jbig | a JBIG picture header; the head is pre-read to 20 bytes to check it |
+| LibRaw's `identify()` picks a decoder for the head | raw | camera raw: before the check the head is extended to 2048 bytes through the probe's handle. The head is handed to `is_raw_image_header()` (`src/external/libraw/src/src/utils/raw_header_probe.cpp`), which runs it through a buffer datastream; a set decoder means the head is a raw format LibRaw knows. The extension table maps every extension a known raw format uses (`.3fr`, `.arw`, `.dng`, `.nef`, `.raw`, ...) to `raw`; without a matching header the extension alone identifies it (`from_header` false) |
+| `II` + `BC` at offset 2 | jxr | the HD Photo container marker; libjxr rejects a big-endian head |
+| `II`/`MM` + version 42 (classic) or 43 (BigTIFF), version read in the file's own byte order | tiff | raw formats are TIFF containers too, so LibRaw's verdict wins only when the extension does not already say `tif`/`tiff` or `txt` |
+| BIH: `DL <= D`, non-zero planes, reserved 0, non-zero xd/yd/L0, `MX <= 127`, legal SDE order, options below 0x80 | jbig | a JBIG picture header; needs 20 bytes, which the head always holds by then |
 | type byte `0`, extended header `00`, then non-zero width and height septets inside the head | wbmp | WBMP has no magic; septets carry 7 bits per byte (bit 7 = "another follows"), so the header is checked byte by byte instead of matched. Width and height take at most five septets each and have no leading zero septet. Tried after every rule whose head starts with a zero byte, so ico, cur, mpeg, jbig and tga win |
 | `Lerc2 ` at offset 0 | lerc | a Lerc 2.x blob key |
 | `CntZImage ` at offset 0 | lerc | a Lerc 1.0 blob key |
@@ -84,7 +84,7 @@ exempt — an SVG file is text.
 | `FF 4F` at offset 0 | jp2 | the SOC marker of a JPEG 2000 codestream |
 | `FF 0A` at offset 0 | jxl | the codestream marker of a JPEG XL codestream |
 | `00 00 00 0C 'J' 'X' 'L' ' ' 0D 0A 87 0A` at offset 0 | jxl | the JXL container signature box |
-| `farbfeld` at offset 0 | ff | a farbfeld picture; 16 bytes minimum |
+| `farbfeld` at offset 0 | ff | a farbfeld picture |
 | `<svg` after optional BOM/whitespace | svg | |
 | `<?xml` + `svg` element | svg | XML without `svg` ⇒ unknown |
 | printable bytes, or NULs shaped like UTF-16/UTF-32 | txt | weak rule |
@@ -102,10 +102,9 @@ Animation is not part of the sniff: `header` carries no frame information.
 
 ## Truncation
 
-`min_header_bytes()` is how many bytes a format needs before its header is
-trustworthy. A shorter head reports `the header is truncated (N of M bytes
-readable)`; an empty file reports `the file is empty`. Detection still names the
-format so the error view can show it; the decode error comes from the loader.
+The probe never judges a file's completeness. A header that matches a magic is
+trusted as far as it goes; a file too short for its own header is identified by
+that magic and the decoder reports the broken read.
 
 ## The probe
 
@@ -123,7 +122,7 @@ which passes the running test's config.
 
 `path`, `detail`, `extension` and `head` are heap-allocated; there are no fixed
 buffers. `head` holds `head_len` bytes and is grown in place while sniffing
-(`head_preload`); `mediatype_detect()` never grows it, since its caller supplies
+(`head_need_bytes`); `mediatype_detect()` never grows it, since its caller supplies
 the bytes. The handle stays in `stream` and is adopted by `source_open`
 (`doc/decoders.md`), which takes `head` over as well (the probe's fields become
 NULL), so no decoder reopens the file; `mediatype_probe_fini` closes the handle
@@ -141,7 +140,7 @@ directory is one such failure: the head read uses `CreateFileW` without
 
 ```
 image (png) identified by PNG signature 89 50 4E 47 0D 0A 1A 0A; the extension 'txt' says txt, but the header wins
-image (bmp) identified by the file extension; the header is truncated (3 of 26 bytes readable)
+image (png) identified by the file extension; the file is empty
 text (txt) identified by content looks like plain text; the extension 'ts' says mpegts, but the contents are plain text
 unrecognised file type: Netpbm bitmap magic 'P1'/'P4' (PBM) is not supported; the extension '.ppm' (ppm) is supported, but the header rules it out
 ```
@@ -154,7 +153,7 @@ list the supported extensions in table order.
 ## Tests
 
 T3.1–T3.13 (`src/app/tests/test_phase3.c`): magic table, header beats extension,
-unknown types, truncated/empty headers, view-order pattern, loader routing,
+unknown types, short/empty heads, view-order pattern, loader routing,
 handler capabilities, real fixtures, text encodings, unreadable files, the
 binary-head gate, the raw rule's dynamic head pre-read. `T17.1`/`T17.2`
 (`src/app/tests/test_phase17_cur_ani.c`) cover
@@ -185,9 +184,9 @@ beating another format's header and WBMP bytes behind a text extension; `T31.2`/
 `T31.4`/`T31.16` (`src/app/tests/test_phase31.c`) the `59 A6 6A 95` magic, a
 little-endian head that is none, raster bytes under an unknown or text extension and
 a real signature under a `.ras` name; `T32.1`/`T32.2`/`T32.4` (`src/app/tests/
-test_phase32.c`) the `01 DA` magic and its 512-byte preload, the `.sgi`/`.rgb`/
+test_phase32.c`) the `01 DA` magic, the `.sgi`/`.rgb`/
 `.rgba`/`.bw`/`.int`/`.inta` extensions, SGI bytes under an unknown or text extension
 and a little-endian head that is none; `T33.1`/`T33.2` (`src/app/tests/test_phase33.c`)
-the `DDS ` + `7C 00 00 00` magic and its 128-byte preload, the `.dds` extension, a
+the `DDS ` + `7C 00 00 00` magic, the `.dds` extension, a
 surface under an unknown or text name and a PNG header under a `.dds` name.
 See `doc/selftest.md`.

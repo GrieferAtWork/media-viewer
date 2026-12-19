@@ -49,48 +49,6 @@ static bool head_contains_ci(const unsigned char* h, size_t len, const char* lit
     return false;
 }
 
-/* Bytes a conclusive header needs for the format to be trusted. */
-static int min_header_bytes(MediaFormat fmt)
-{
-    switch (fmt) {
-        case FMT_BMP: return 26;
-        case FMT_PNG: return 8;
-        case FMT_JPG: return 3;
-        case FMT_GIF: return 13;
-        case FMT_PSD: return 26;
-        case FMT_MKV: return 16;
-        case FMT_MP4: return 12;
-        case FMT_AVI: return 12;
-        case FMT_FLV: return 3;
-        case FMT_ASF: return 4;
-        case FMT_MPEG: return 4;
-        case FMT_OGG: return 4;
-        case FMT_WEBP: return 12;
-        case FMT_TGA: return 18;
-        case FMT_PPM: return 2;
-        case FMT_PGM: return 2;
-        case FMT_ICO: return 4;
-        case FMT_CUR: return 6;
-        case FMT_ANI: return 12;
-        case FMT_SVG: return 4;
-        case FMT_RAW: return 64;
-        case FMT_PCX: return 128;
-        case FMT_TIFF: return 8;
-        case FMT_JBIG: return 20;
-        case FMT_LERC: return 10;
-        case FMT_JP2:  return 12;
-        case FMT_FF:   return 16;
-        case FMT_JXR:  return 4;
-        case FMT_AVIF: return 12;
-        case FMT_WBMP: return 4;
-        case FMT_RAST: return 32;
-        case FMT_SGI:  return 512;
-        case FMT_DDS:  return 128;
-        case FMT_TXT:  return 1;
-        default:      return 0;
-    }
-}
-
 static HeaderProbe probe_result(MediaFormat fmt, const char* rule)
 {
     HeaderProbe r;
@@ -351,10 +309,11 @@ static bool looks_like_text(const unsigned char* h, size_t len)
     return true;
 }
 
-/* Read more of the file into the probe's head buffer, up to `want` bytes. Does
-   nothing without a handle or when the head already reaches `want`; a file
-   shorter than `want` yields what it has. */
-static void head_preload(MediaProbe* p, FILE* stream, size_t want)
+/* Extend the head to `want` bytes so a rule without a magic can reach the fields
+   it needs. Used only while the format is still undecided; a format settled by a
+   magic is never extended. Does nothing without a handle or when the head already
+   reaches `want`; a file shorter than `want` yields what it has. */
+static void head_need_bytes(MediaProbe* p, FILE* stream, size_t want)
 {
     if (!stream || !p->head || p->head_len >= want) return;
 
@@ -417,18 +376,13 @@ static HeaderProbe mediatype_probe_header(MediaProbe* p, FILE* stream)
         if (head_has_n(head, head_len, 0, (const unsigned char*)"\x59\xA6\x6A\x95", 4))
             return probe_result(FMT_RAST, "Sun Raster magic 59 A6 6A 95");
 
-        /* SGI: the magic is big-endian 01 DA; DA 01 is not one. The header is
-           512 bytes, so all of it is read before the format is trusted. */
-        if (head_has_n(head, head_len, 0, (const unsigned char*)"\x01\xDA", 2)) {
-            head_preload(p, stream, 512);
+        /* SGI: the magic is big-endian 01 DA; DA 01 is not one. */
+        if (head_has_n(head, head_len, 0, (const unsigned char*)"\x01\xDA", 2))
             return probe_result(FMT_SGI, "SGI magic 01 DA");
-        }
 
         /* DDS: the ascii magic "DDS " followed by its 124-byte header size. */
-        if (head_has_n(head, head_len, 0, (const unsigned char*)"DDS \x7C\x00\x00\x00", 8)) {
-            head_preload(p, stream, 128);
+        if (head_has_n(head, head_len, 0, (const unsigned char*)"DDS \x7C\x00\x00\x00", 8))
             return probe_result(FMT_DDS, "magic 'DDS ' with a 124-byte header");
-        }
 
         if (head_has(head, head_len, 0, "8BPS"))
             return probe_result(FMT_PSD, "magic '8BPS'");
@@ -485,12 +439,13 @@ static HeaderProbe mediatype_probe_header(MediaProbe* p, FILE* stream)
             (head[4] || head[5]))
             return probe_result(FMT_CUR, "cursor header 00 00 02 00");
 
-        /* PCX: the container magic of a multi-page .dcx, or a page header. The
-           whole 128-byte header is read before the fields are checked. */
+        /* PCX: the container magic of a multi-page .dcx, or a page header. A lone
+           0A byte is not a signature, so the head is extended to the byte holding
+           the plane count (offset 65) before the header is checked. */
         if (head_has_n(head, head_len, 0, (const unsigned char*)"\xB1\x68\xDE\x3A", 4))
             return probe_result(FMT_PCX, "DCX container magic B1 68 DE 3A");
         if (head[0] == 0x0A) {
-            head_preload(p, stream, 128);
+            head_need_bytes(p, stream, 66);
             head     = p->head;
             head_len = p->head_len;
             if (looks_like_pcx(head, head_len))
@@ -516,10 +471,10 @@ static HeaderProbe mediatype_probe_header(MediaProbe* p, FILE* stream)
         /* LibRaw's own identify(): it picks a decoder for the header it was
            handed, so a picked decoder means the head is a raw format LibRaw
            understands. identify() walks the tables after the magic, so the head
-           is pre-read to its probe size first. Raw formats are TIFF containers,
-           so the verdict counts only when the name does not already name TIFF or
-           text: a plain `.tif` is a TIFF. */
-        head_preload(p, stream, MEDIATYPE_HEAD_PROBE_BYTES);
+           is extended to the sniff's probe size first. Raw formats are TIFF
+           containers, so the verdict counts only when the name does not already
+           name TIFF or text: a plain `.tif` is a TIFF. */
+        head_need_bytes(p, stream, MEDIATYPE_HEAD_PROBE_BYTES);
         head     = p->head;
         head_len = p->head_len;
         MediaFormat ext_format = mediatype_format_from_extension(p->path);
@@ -545,11 +500,6 @@ static HeaderProbe mediatype_probe_header(MediaProbe* p, FILE* stream)
         }
 
         /* JBIG: no magic, so the 20-byte BIH of the first BIE decides. */
-#if MEDIATYPE_HEAD_PROBE_BYTES < 20
-        head_preload(p, stream, 20);
-        head     = p->head;
-        head_len = p->head_len;
-#endif /* MEDIATYPE_HEAD_PROBE_BYTES < 20 */
         if (looks_like_jbig(head, head_len))
             return probe_result(FMT_JBIG, "JBIG picture header (BIH) with picture geometry");
 
@@ -729,10 +679,9 @@ static bool mediatype_probe_stream(const char* path, const unsigned char* head,
     MediaFormat ext = mediatype_format_from_extension(path);
 
     /* MPEG-TS is the one format the head can never confirm - its sync byte sits
-       188 bytes in - so there plainly-text bytes outweigh the extension:
+       188 bytes in - so plainly-text bytes outweigh the extension:
        'app.ts' is TypeScript, not a transport stream. */
-    bool text_displaces_extension = ext != FMT_UNKNOWN && ext != FMT_TXT &&
-                                    min_header_bytes(ext) == 0 &&
+    bool text_displaces_extension = ext == FMT_MPEGTS &&
                                     head_is_unambiguous_text(head, head_len);
 
     if (out->header.conclusive) {
@@ -798,15 +747,6 @@ static bool mediatype_probe_stream(const char* path, const unsigned char* head,
             buf_append_str(&b, " (");
             buf_append_str(&b, out->header.rule);
             buf_append_str(&b, "), so the extension decides");
-        }
-
-        int need = min_header_bytes(out->format);
-        if (need > 0 && head_len > 0 && head_len < (size_t)need) {
-            char* n = heap_format("%u of %u", (unsigned)head_len, (unsigned)need);
-            buf_append_str(&b, "; the header is truncated (");
-            buf_append_str(&b, n);
-            buf_append_str(&b, " bytes readable)");
-            free(n);
         }
     }
 

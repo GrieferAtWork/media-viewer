@@ -206,14 +206,15 @@ static void t33_2_the_magic_identifies_the_surface(void)
         mediatype_probe_fini(&p);
     }
 
-    /* The short head is conclusive about the magic but not about the header. */
+    /* A file holding only part of the header is still settled by the magic. */
     char* path = fixture_path("dds_short.dds");
     MediaProbe p;
     expect(test_mediatype_probe_file(path, &p),
            "dds_short.dds could not be probed: %s", mediatype_error_text(&p));
     free(path);
-    expect(strstr(mediatype_error_text(&p), "header is truncated") != NULL,
-           "the probe of dds_short.dds says '%s'", mediatype_error_text(&p));
+    expect(p.format == FMT_DDS && p.from_header,
+           "dds_short.dds is read as %s: %s", mediatype_format_name(p.format),
+           mediatype_error_text(&p));
     mediatype_probe_fini(&p);
 
     /* A PNG under a dds name stays a PNG. */

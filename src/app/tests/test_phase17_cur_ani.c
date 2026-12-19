@@ -779,8 +779,6 @@ static void t17_23_step_tables_are_heap_allocated(void)
            mediatype_error_text(&p));
     expect(!p.header.conclusive, "an 8-byte head was called conclusive: %s", p.header.rule);
     expect(p.format == FMT_ANI, "a cut .ani head probes as %s", mediatype_format_name(p.format));
-    expect(text_contains(p.detail, "truncated"),
-           "the cut head is described as: %s", p.detail);
     mediatype_probe_fini(&p);
     free(path);
 }

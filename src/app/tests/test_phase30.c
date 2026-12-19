@@ -198,9 +198,6 @@ static void t30_2_the_septet_header_is_recognised(void)
         expect(p.from_header, "%s was identified by its extension", cases[i].name);
         expect(p.kind == KIND_IMAGE, "%s is kind %s", cases[i].name,
                mediatype_kind_name(p.kind));
-        expect(!strstr(mediatype_error_text(&p), "truncated"),
-               "%s's header was reported truncated: %s", cases[i].name,
-               mediatype_error_text(&p));
         mediatype_probe_fini(&p);
     }
 }
