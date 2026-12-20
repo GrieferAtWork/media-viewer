@@ -73,7 +73,9 @@ Every fixture has a `require_fixture_<name>()` function, declared in
 `src/app/tests/fixtures.h` and defined in the family file that writes it
 (`seed8.png` -> `require_fixture_seed8_png()`). A test calls it before touching the
 file; `InitOnceExecuteOnce` runs the writer exactly once, so tests on different
-threads never race on it. Nothing is read from disk to know what a fixture
+threads never race on it. Writers of different fixtures run side by side, so a writer
+keeps its scratch in local storage: a `static` buffer it fills is shared with the
+other writers. Nothing is read from disk to know what a fixture
 contains: expected pixels come from the same seed function the writer used. Fixture
 files stay read-only; a test that has to modify one copies it into its private
 directory first. The fixtures of a format are documented with its decoder
@@ -144,24 +146,6 @@ overlay state of the shown item.
 
 The view-order loader thread writes the current entry while the drop handler is
 setting it.
-
-### T34.12
-
-```
-  FAIL  T34.12   the clipped layers pixel 0,0 is (2,18,50,255); the layers composite to (23,69,115,255)
-```
-
-Seen once in a full run, passing on its own and on the next full run: another test
-writing a `.pdn` fixture in the same fixture directory while this one reads it.
-
-### T35.2
-
-```
-  FAIL  T35.2    both layers painted pixel 0,0 is (246,226,206,255); the layers composite to (236,198,162,255)
-```
-
-`require_fixture_pdn_two()` writes `pdn_two.pdn` while a test running on the other
-harness thread is reading the same fixture.
 
 ## Solo tests
 

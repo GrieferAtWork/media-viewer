@@ -138,13 +138,6 @@ static void put_string_record(Buf* b, int id, const char* s)
     put_string(b, s);
 }
 
-static const char* blend_class(int mode)
-{
-    static char cls[64];
-    sprintf(cls, "PaintDotNet.UserBlendOps+%s", g_blend_names[mode]);
-    return cls;
-}
-
 /* The type Paint.NET writes for a document's or layer's user metadata. */
 #define META_TYPE "System.Collections.Generic.KeyValuePair`2[[System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089],[System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089]]"
 #define META_ITEMS_TYPE META_TYPE "[]"
@@ -186,7 +179,9 @@ static void put_blend_mode(Buf* b, int id, int mode)
 
 static void put_blend_op(Buf* b, int id, int mode)
 {
-    put_class(b, 5, id, blend_class(mode), 0, NULL, NULL, NULL, NULL);
+    char cls[64];
+    sprintf(cls, "PaintDotNet.UserBlendOps+%s", g_blend_names[mode]);
+    put_class(b, 5, id, cls, 0, NULL, NULL, NULL, NULL);
 }
 
 static void put_props(Buf* b, int id, const PdnSpec* s, int i)
