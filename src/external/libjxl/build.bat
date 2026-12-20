@@ -50,8 +50,13 @@ for %%i in ("%ROOT%") do set ROOT=%%~fi
 
 rem Variant: the default is the debug one (matches out\media-viewer-d.exe),
 rem --release builds the one the optimized app links against.
+rem Both variants are optimized: the highway units are one-line templates that
+rem collapse to a call per operation without optimization, which makes the
+rem spline/render pipeline ~100x slower. The debug variant keeps the debug CRT,
+rem /Zi and the assertions (no NDEBUG); it only drops /GL, which needs a /GL
+rem link.
 set VAR=d
-set MODEFLAGS=/Od /MTd
+set MODEFLAGS=/O2 /Oi /Ob2 /Ot /MTd
 set VARIANTFLAGS=
 for %%A in (%*) do (
     if "%%A"=="--release" (
