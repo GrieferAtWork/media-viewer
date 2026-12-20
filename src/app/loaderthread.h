@@ -60,19 +60,22 @@ typedef struct LoaderWorker LoaderWorker;
    frames from it. */
 typedef struct MediaStage {
     bool          is_thumbnail; /* true: a preview (embedded or from the shell
-                                   thumbnail cache), not the media */
+                                thumbnail cache), not the media */
     char*         path;         /* [0..1] [owned] the file this stage came from */
     char*         error;        /* [0..1] [owned] NULL when the stage carries pixels */
     TextDoc       text;         /* a text media: UTF-8, LF line endings;
-                                   data NULL for every other kind */
+                                data NULL for every other kind */
     Image         pixels;       /* [owned] empty for an error stage */
     MediaFormat   format;
     MediaKind     kind;
     LoaderInfo    info;         /* geometry the handler reported at open */
     int           first_delay;  /* how long frame 0 is held, in ms */
+    LayerState*   layers;       /* [0..1] [owned] [0..layer_count] the layers of the
+                                media, as the handler composed them */
+    int           layer_count;
     const Loader* loader;       /* [0..1] the handler; NULL when no format matches */
     LoaderCtx*    ctx;          /* [0..1] [owned] open for animated media, closed
-                                   by loader_clear_stage */
+                                by loader_clear_stage */
     bool          keep_frames;  /* playback caches every frame it reads */
 } MediaStage;
 
@@ -84,53 +87,56 @@ typedef struct LoaderThread {
     Window*          _owner_window;                    /* [1..1] [const] the window the nudges go to */
     char*            _path;                            /* [1..1] [const] [owned] the one file this loader decodes */
     Video*           _video;                           /* [0..1] [owned] [lock(_lock)] the playback object of a
-                                                      video item: made by the worker, released at fini */
+                                                       video item: made by the worker, released at fini */
     struct LoaderWorker* _worker;                      /* [0..1] [valid_if(_thread_is_up)] the
-                                                      worker running this loader: handed back to
-                                                      the pool at fini, not owned here */
+                                                       worker running this loader: handed back to
+                                                       the pool at fini, not owned here */
     HANDLE           _queue_event;                     /* [0..1] [owned] [valid_if(_thread_is_up)] a
-                                                      wake-up for the pump or the stop */
+                                                       wake-up for the pump or the stop */
     HANDLE           _state_event;                     /* [0..1] [owned] [valid_if(_thread_is_up)] set
-                                                      at every state change */
+                                                       at every state change */
     HANDLE           _finished_event;                  /* [0..1] [owned] manual reset: a worker body of this
-                                                      ended; the worker may still be parked */
+                                                       ended; the worker may still be parked */
     HANDLE           _first_frame_event;               /* [0..1] [owned] manual reset: frame 0 of the
-                                                      media is decodable */
+                                                       media is decodable */
     LoaderStatus     _status;                          /* [lock(_lock)] the state of the decode */
     long long        _started_ms;                      /* [lock(_lock)] when the decode began */
     bool             _preview_published;               /* [lock(_lock)] an embedded preview was
-                                                      handed over */
+                                                       handed over */
     bool             _overlay_armed;                   /* [lock(_lock)] the decode ran past
-                                                      `loading-overlay-ms` */
+                                                       `loading-overlay-ms` */
     bool             _first_frame_ready;               /* [lock(_lock)] frame 0 is in a stage */
+    bool             _layered_still;                   /* [lock(_lock)] the decode left a layered
+                                                       picture whose recompose runs on its own
+                                                       thread: this loader has no pump to run */
     bool             _thread_is_up;                    /* [lock(_lock)] the worker is running */
     int              _bodies;                          /* [lock(_lock)] worker bodies of this
-                                                      loader in flight: one per claim. Each
-                                                      claim runs a body that ends by setting
-                                                      `_finished_event` when it ends */
+                                                       loader in flight: one per claim. Each
+                                                       claim runs a body that ends by setting
+                                                       `_finished_event` when it ends */
     bool             _displayed;                       /* [lock(_lock)] this item is on screen:
-                                                      every pipeline side starts true, a cached
-                                                      preload item is taken out of it */
+                                                       every pipeline side starts true, a cached
+                                                       preload item is taken out of it */
     bool             _stop_requested;                  /* [lock(_lock)] the loader is being
-                                                      shut down */
+                                                       shut down */
     bool             _abandoned;                       /* [lock(_lock)] the decode is no
-                                                      longer wanted by the UI */
+                                                       longer wanted by the UI */
 #ifndef WITHOUT_TESTS
     bool             _held;                            /* [lock(_lock)] the decode waits at a
-                                                      unit boundary until released */
+                                                       unit boundary until released */
     int              _hold_passes;                     /* [lock(_lock)] units of work a held
-                                                      decode is still allowed to pass */
+                                                       decode is still allowed to pass */
     HANDLE           _hold_gate;                       /* [0..1] [owned] auto reset: set to
-                                                      wake a held decode */
+                                                       wake a held decode */
     HANDLE           _hold_sitting;                    /* [0..1] [owned] auto reset: set while
-                                                      the held decode waits at a boundary */
+                                                       the held decode waits at a boundary */
 #endif // !WITHOUT_TESTS
     MediaStage       _stage_queue[LOADER_STAGE_QUEUE]; /* [owned] [lock(_lock)] ring of stages
-                                                      awaiting the UI thread */
+                                                       awaiting the UI thread */
     int              _stage_head;                      /* [lock(_lock)] ring slot of the oldest
-                                                      stage: 0..LOADER_STAGE_QUEUE-1 */
+                                                       stage: 0..LOADER_STAGE_QUEUE-1 */
     int              _stage_count;                     /* [lock(_lock)] stages waiting in the
-                                                      ring: at most LOADER_STAGE_QUEUE */
+                                                       ring: at most LOADER_STAGE_QUEUE */
     LARGE_INTEGER    _qpc_frequency;                   /* [1..1] [const] the tick size of this clock */
 } LoaderThread;
 

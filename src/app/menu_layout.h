@@ -19,6 +19,8 @@ typedef struct MenuEntry {
     int          icon_id;     /* glyph id from icon_ids.h; 0 = none; ICON_ID_MAX = max */
     bool         optional;    /* hidden when the entry would be greyed */
     bool         spacer;      /* a separator line */
+    int          layer_index; /* -1: an ordinary entry; >= 0: a layer of the media,
+                               the entry that toggles its visibility */
     struct MenuEntry* children;    /* [0..child_count] [owned] the sub-menu */
     int          child_count; /* count in children */
 

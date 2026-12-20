@@ -39,7 +39,7 @@ typedef void (*ThumbnailSinkFn)(void* cookie, Image* thumb);
 typedef struct LoaderOptions {
     Application* app;       /* [1..1] [const] the app a handler's Images belong to */
     bool stream_frames;     /* true: the loader keeps frame 0 + current frame.
-                             false: the caller caches every frame itself. */
+                            false: the caller caches every frame itself. */
 } LoaderOptions;
 
 /* Everything the UI needs before a single pixel is decoded. */
@@ -49,17 +49,33 @@ typedef struct LoaderInfo {
     int  frames;            /* 1 for a still, 0 while unknown */
     int  loops;             /* 0 = forever, 1 = once, N = N passes then pause */
     bool can_seek;          /* the byte source can be re-wound, so frames
-                             can be streamed from it */
+                            can be streamed from it */
 } LoaderInfo;
 
-typedef struct FrameInfo {
-    int index;              /* 0-based position of the delivered frame */
-    int delay_ms;           /* how long this frame stays on screen */
-} FrameInfo;
+/* One layer of a layered picture: its own name and whether it is painted. */
+typedef struct LayerState {
+    char* name;           /* [0..1] [owned by the array's owner] the name the file gives;
+                          NULL when it gives none */
+    bool  visible;        /* the layer is composited */
+} LayerState;
 
 /* A frame that never advances: media whose frames all carry this delay has no
    play state. */
 #define FRAME_DELAY_FOREVER INT_MAX
+
+/* Layers travel with the frame: on entry `layers` may hold `layer_count` entries
+   whose `visible` the decoder applies to its picture (names are ignored); a
+   decoder without layers ignores the field. On exit it holds one entry per layer
+   of the file, in file order, with the visibility that was composited. The
+   decoder that reports layers allocates that array, and the caller of the frame
+   owns it. The caller zeroes the struct. */
+typedef struct FrameInfo {
+    int index;              /* 0-based position of the delivered frame */
+    int delay_ms;           /* how long this frame stays on screen */
+
+    LayerState* layers;     /* [0..1] [owned] [0..layer_count] */
+    int         layer_count;
+} FrameInfo;
 
 /* Destination geometry for a format rasterized on demand: the handler fills a
    dst_w x dst_h raster whose pixel (x, y) shows the vector point
@@ -141,5 +157,8 @@ bool          loader_decoder_ready(const Loader* l); /* text, or open && close &
    frame 0 for looping. Returns false when the refill could not be allocated. */
 bool          loader_hand_over_frame(Image* out, Image* frame0,
                                      bool last_call, bool streaming);
+
+/* Release a layer array a decoder handed out: every entry's name, then the array. */
+void          loader_layers_free(LayerState* layers, int count);
 
 #endif

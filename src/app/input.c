@@ -15,6 +15,7 @@
 #include "vieworder.h"
 #include "split.h"
 #include "ui_bar.h"
+#include "ui_menu.h"
 #include "anim.h"
 #include "reference.h"
 #include "trash.h"
@@ -577,6 +578,17 @@ bool input_handle_command(Window* win, int control_id, int notification)
     /* A menu item's id is MENU_COMMAND_BASE + the command: it has no HWND, the
        id alone decides what runs. A bar button reports its own id. Scroll bars
        arrive through WM_HSCROLL, not WM_COMMAND. */
+    /* A layer entry's id is MENU_LAYER_ID_BASE + the layer index: it flips that
+       layer and reads the picture again with the visibility just chosen. */
+    if (control_id >= MENU_LAYER_ID_BASE) {
+        Media* item = render_media(window_render(win));
+        if (!item) return false;
+        if (!media_toggle_layer(item, control_id - MENU_LAYER_ID_BASE)) return false;
+        input_return_focus_to_window(win);
+        render_reload(window_render(win));
+        return true;
+    }
+
     if (control_id >= MENU_COMMAND_BASE) {
         Command cmd = (Command)(control_id - MENU_COMMAND_BASE);
         if (cmd <= 0 || cmd >= CMD_COUNT) return false;

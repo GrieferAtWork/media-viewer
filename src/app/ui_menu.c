@@ -67,6 +67,7 @@ const char* ui_menu_label(Command cmd)
         case CMD_PAN_RIGHT:         return "Pan right";
         case CMD_PAN_UP:            return "Pan up";
         case CMD_PAN_DOWN:          return "Pan down";
+        case CMD_LAYERS:            return "Layers";
         case CMD_AUTO_SEPARATOR:    return "Position the separator";
         case CMD_PLAY_PAUSE:        return "Play / pause";
         case CMD_PREV_FRAME:        return "Previous frame";
@@ -108,6 +109,10 @@ static bool menu_action_shown(const UIMenu* m, Command cmd)
         case CMD_VOLUME_UP:
         case CMD_VOLUME_DOWN:
         case CMD_VOLUME_MUTE:  return ui_bar_has_audio(window_bar(m->_owner_window));
+        case CMD_LAYERS: {
+            Media* item = render_media(window_render(m->_owner_window));
+            return item && media_layer_count(item) > 0;
+        }
         default:               return true;
     }
 }
@@ -327,6 +332,35 @@ static void node_register(UIMenu* m, MenuEntry* e, HMENU parent, UINT_PTR id, in
     m->_nodes[m->_node_count++] = e;
 }
 
+/* The entries of the "Layers" sub-menu: one per layer of the media on screen,
+   in the order the file lists them. A painted layer carries the tick glyph; a
+   hidden one carries none. The name comes from the file, or from the layer's
+   position when the file gives none. */
+static MenuEntry* menu_layer_entries(UIMenu* m, int* out_count)
+{
+    app_assert(m != NULL);
+    app_assert(out_count != NULL);
+
+    Media* item = render_media(window_render(m->_owner_window));
+    int n = item ? media_layer_count(item) : 0;
+    if (n <= 0) { *out_count = 0; return NULL; }
+
+    MenuEntry* kids = (MenuEntry*)heap_alloc_zero((size_t)n * sizeof(MenuEntry));
+    if (!kids) { util_set_error("out of memory while listing the layers");
+                 *out_count = 0; return NULL; }
+
+    for (int i = 0; i < n; ++i) {
+        const char* name = media_layer_name(item, i);
+        kids[i].label      = (name && name[0]) ? heap_strdup(name)
+                                              : heap_format("Layer %d", i + 1);
+        kids[i].icon_id    = media_layer_visible(item, i) ? CMD_ICON_LAYER_ON : 0;
+        kids[i].layer_index = i;
+    }
+
+    *out_count = n;
+    return kids;
+}
+
 /* Append one level of the layout. An optional entry that the current state
    cannot carry - and everything under it - is left out entirely. */
 static HMENU menu_build_level(UIMenu* m, MenuEntry* entries, int count)
@@ -353,6 +387,10 @@ static HMENU menu_build_level(UIMenu* m, MenuEntry* entries, int count)
         bool usable = menu_action_usable(m, e->cmd);
 
         HMENU sub = NULL;
+        if (e->cmd == CMD_LAYERS && e->child_count == 0) {
+            e->children    = menu_layer_entries(m, &e->child_count);
+            e->item_id     = 0;
+        }
         if (e->child_count > 0) {
             sub = menu_build_level(m, e->children, e->child_count);
             e->submenu = sub;
@@ -368,6 +406,8 @@ static HMENU menu_build_level(UIMenu* m, MenuEntry* entries, int count)
             id = (UINT_PTR)sub;
         } else if (e->cmd != CMD_NONE) {
             id = (UINT_PTR)(MENU_COMMAND_BASE + e->cmd);
+        } else if (e->layer_index >= 0) {
+            id = (UINT_PTR)(MENU_LAYER_ID_BASE + e->layer_index);
         } else {
             id = (UINT_PTR)(MENU_LABEL_ID_BASE + m->_next_label_id++);
         }
@@ -795,6 +835,15 @@ bool test_ui_menu_invoke_at(UIMenu* m, int parent, int index)
     if (!e || e->spacer) return false;
     if (e->submenu) return false;               /* a header: its id is the sub-menu handle */
     if (!menu_action_usable(m, e->cmd)) return false;
+
+    if (e->layer_index >= 0) {
+        gle_warnif(!PostMessageW(window_handle(m->_owner_window), WM_COMMAND,
+                                 (WPARAM)(MENU_LAYER_ID_BASE + e->layer_index),
+                                 (LPARAM)0));
+        test_input_pump(m->_owner_window);
+        return true;
+    }
+
     if (e->cmd == CMD_NONE) return true;    /* a label-only entry: nothing runs */
 
     gle_warnif(!PostMessageW(window_handle(m->_owner_window), WM_COMMAND,

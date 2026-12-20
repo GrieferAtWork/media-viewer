@@ -223,9 +223,13 @@ value is rejected and the previous layout is kept, with a warning.
 The default: `play_pause?:{seek_back, seek_forward, prev_frame, next_frame},
 volume_mute?:{volume_up, volume_down}, prev, next, enter_fullscreen?,
 exit_fullscreen?, zoom_cycle:{zoom_in, zoom_out, -, zoom_auto, zoom_fit,
-zoom_fill, zoom_hundred}, 36."Pan":{pan_left, pan_right, pan_up, pan_down}, -,
-show_in_explorer, open_externally, copy_filename, copy_reference, -, reload,
-rename, move_to_trash, -, settings, close`.
+zoom_fill, zoom_hundred}, 36."Pan":{pan_left, pan_right, pan_up, pan_down},
+layers?, -, show_in_explorer, open_externally, copy_filename, copy_reference, -,
+reload, rename, move_to_trash, -, settings, close`.
+
+`layers` is the one entry whose sub-menu is not written in the layout: it is built
+from the media on screen, one entry per layer (`doc/rendering.md`), and `?` hides
+it when the media has no layers.
 
 ## Bindings
 

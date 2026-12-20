@@ -84,8 +84,21 @@ directory-change-notification stream): `first` decodes the frame at the cursor, 
 continues it, `seek` answers `LOAD_ERROR`. `open` decides it, every entry point
 respects it.
 
-`FrameInfo { index, delay_ms }` describes a delivered frame. `FRAME_DELAY_FOREVER`
-(`INT_MAX`) means playback of that media is permanently paused (`doc/anim.md`).
+`FrameInfo { index, delay_ms, layers, layer_count }` describes a delivered frame.
+`FRAME_DELAY_FOREVER` (`INT_MAX`) means playback of that media is permanently paused
+(`doc/anim.md`). `layers` is the layer list of a layered picture:
+
+```c
+typedef struct LayerState { char* name; bool visible; } LayerState;
+```
+
+The caller zeroes the struct. In: `layers`/`layer_count` are the visibility the caller
+wants (NULL for none); the array belongs to the caller and a handler never writes into
+it. Out: a handler with layers replaces them with its own array - the layers it
+composited, in file order, names NULL when the file gives none - which the caller
+frees with `loader_layers_free(layers, count)`. A handler without layers leaves both
+fields exactly as they arrived. A handler must accept meaningless input (a count past
+the last layer, a negative count, NULL entries) and always report sane output.
 `RasterRequest` carries the zoom, the raster size to produce (`dst_w, dst_h`) and the
 vector region it shows (`sub_x, sub_y`): raster pixel `(x, y)` samples
 `(sub_x + x/zoom, sub_y + y/zoom)`.
@@ -158,6 +171,7 @@ bool          loader_is_animated(l);     /* next exists */
 bool          loader_is_text(l);         /* text exists */
 bool          loader_decoder_ready(l);   /* decodable */
 bool          loader_hand_over_frame(out, frame0, last_call, streaming);
+void          loader_layers_free(layers, count);   /* releases a handler's out array */
 ```
 
 The capability probes answer false for a NULL handler. Adding a format = one row in the

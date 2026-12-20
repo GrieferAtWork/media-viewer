@@ -157,6 +157,16 @@ static void media_clear(Media* m)
     media_overlay_hide_error_buttons(&m->_overlay);
 }
 
+/* The layers of the item's picture. They belong to the item, not to the pixels:
+   a preview stage carries none, so the visibility the user chose survives it. */
+static void media_set_layers(Media* m, LayerState* layers, int count)
+{
+    app_assert(m != NULL);
+    loader_layers_free(m->_layers, m->_layer_count);
+    m->_layers      = layers;
+    m->_layer_count = layers ? count : 0;
+}
+
 /* The watch callback of an item's file, running on the watch thread of that
    file's directory: the notification becomes a message to the window the item
    is shown in. */
@@ -167,7 +177,8 @@ static void media_watch_notice(void* cookie, WatchAction action, const char* pat
     if (hwnd) gle_warnif(!PostMessageW(hwnd, WM_CHANGE_WATCH, (WPARAM)action, (LPARAM)heap_strdup(path)));
 }
 
-Media* media_create(Window* owner_window, const char* path, bool displayed)
+Media* media_create(Window* owner_window, const char* path, bool displayed,
+                    const Media* inherit_from)
 {
     app_assert(owner_window != NULL);
     app_assert(path != NULL);
@@ -175,6 +186,11 @@ Media* media_create(Window* owner_window, const char* path, bool displayed)
 
     Media* m = media_new(owner_window);
     if (!m) { util_set_error("out of memory"); return NULL; }
+
+    /* The view and the layer visibility of the object this one replaces are set
+       before its decode starts, so the first picture it reads is composed the way
+       the screen already shows it. */
+    if (inherit_from) media_inherit_view(m, inherit_from);
 
     /* The file is registered with its directory's watch before the decode starts,
        so a change while the loader thread is reading it is noticed. */
@@ -210,6 +226,7 @@ void media_destroy(Media* media)
     }
     media_refine_fini(&media->_refine);   /* the cached cells go with the item */
     media_overlay_fini(&media->_overlay); /* the buttons go with the item */
+    media_set_layers(media, NULL, 0);     /* the layer list goes with the item */
 
     free(media);
 }
@@ -291,6 +308,56 @@ void media_inherit_view(Media* m, const Media* replaced)
     if (!replaced) return;
     transform_copy(&m->_view, &replaced->_view);
     m->_inherited = true;
+
+    /* A list the item already holds came from its own decode: its pixels are
+       composed with it, so a visibility taken over afterwards would not match. */
+    if (!m->_layers && replaced->_layers) {
+        LayerState* copy = (LayerState*)heap_alloc_zero((size_t)replaced->_layer_count *
+                                                        sizeof(LayerState));
+        if (copy) {
+            for (int i = 0; i < replaced->_layer_count; ++i)
+                copy[i].visible = replaced->_layers[i].visible;
+            m->_layers      = copy;
+            m->_layer_count = replaced->_layer_count;
+        }
+    }
+}
+
+int media_layer_count(Media* m)
+{
+    app_assert(m != NULL);
+    return m->_layer_count;
+}
+
+const char* media_layer_name(Media* m, int index)
+{
+    app_assert(m != NULL);
+    if (index < 0 || index >= m->_layer_count) return NULL;
+    return m->_layers[index].name;
+}
+
+bool media_layer_visible(Media* m, int index)
+{
+    app_assert(m != NULL);
+    if (index < 0 || index >= m->_layer_count) return false;
+    return m->_layers[index].visible;
+}
+
+/* Flip one layer. false when the index names no layer of this item. */
+bool media_toggle_layer(Media* m, int index)
+{
+    app_assert(m != NULL);
+    if (index < 0 || index >= m->_layer_count) return false;
+    m->_layers[index].visible = !m->_layers[index].visible;
+    return true;
+}
+
+const LayerState* media_layer_request(Media* m, int* out_count)
+{
+    app_assert(m != NULL);
+    app_assert(out_count != NULL);
+    *out_count = m->_layer_count;
+    return m->_layers;
 }
 MediaOverlay*   media_overlay(Media* m)   { app_assert(m != NULL); return &m->_overlay; }
 LoaderThread*   media_loader(Media* m)    { app_assert(m != NULL); return &m->_loader; }
@@ -395,6 +462,13 @@ static void media_apply_stage(Media* m, MediaStage* s)
     m->_frames  = s->info.frames;
     m->_loops   = s->info.loops;
     if (has_content) m->_preview = s->is_thumbnail;
+
+    /* The layers the decode composed come with the stage; a preview carries none. */
+    if (s->layers) {
+        media_set_layers(m, s->layers, s->layer_count);
+        s->layers      = NULL;
+        s->layer_count = 0;
+    }
 
     /* A preview stage carries the media's geometry without its pixels. */
     m->_preview_w = s->info.width  > 0 ? s->info.width  : m->_pixels.w;
@@ -548,7 +622,7 @@ void test_media_clear(Media* media) { if (media) media_clear(media); }
 /* The item, with its decode waited for and its stages applied. */
 Media* test_media_create(Window* owner_window, const char* path)
 {
-    Media* m = media_create(owner_window, path, true);
+    Media* m = media_create(owner_window, path, true, NULL);
     if (!m) return NULL;
 
     test_media_wait_loaded(m, 4000);

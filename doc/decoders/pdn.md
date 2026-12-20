@@ -34,7 +34,8 @@ follow. Reading stops at `MessageEnd`; an unknown record type is an error.
 The document is the root object of the header record. Layers come from its
 `layers` member, a `LayerList` whose `ArrayList+_size` counts the entries of
 `ArrayList+_items`; padded slots of the item array are skipped. Each layer takes
-`Layer+width`/`Layer+height`, and from `Layer+properties`: `visible`, `opacity`
+`Layer+width`/`Layer+height`, and from `Layer+properties`: `name` (the layer's own
+name, empty when the file gives none), `visible`, `opacity`
 (clamped to 0..255) and `blendMode.value__`. `properties.blendOp` — a class name
 such as `PaintDotNet.UserBlendOps+MultiplyBlendOp` — is used when no numeric
 blend mode is present. `surface` gives `stride`, and `scan0`'s `length64` the
@@ -66,7 +67,11 @@ picture is decided by scanning it once.
 
 `open` reads the header and the graph, reports `frames = 1`, `loops = 1` and
 `can_seek` from the handle. `load` hands the header preview to the thumbnail sink
-and decodes every surface into frame 0. Frame 0 is kept in the context and handed
+and decodes every surface. Frame 0 is composited by `first`: the visibility the
+caller put in `FrameInfo.layers` (entries past the last layer are dropped, layers
+the request does not mention keep the file's own) is applied to the layers before
+the canvas is built, and `first` reports back the layers it composited - name, and
+whether it was painted - in file order. Frame 0 is kept in the context and handed
 over with `loader_hand_over_frame`; `close` closes the handle, frees the XML, the
 surfaces and the frame. Cancellation is checked before the header, before every
 record and before every chunk.
@@ -123,6 +128,7 @@ a header, record, index, stride or length that refuses itself.
 | `pdn_stride.pdn` | 8x6, rows padded to 40 bytes | T34.13 |
 | `pdn_clip.pdn` | 10x8, a 6x4 layer and a 12x10 one | T34.12 |
 | `pdn_whole.pdn` | 10x8, the surface sent as one chunk | T34.17 |
+| `pdn_names.pdn` | 8x6, three layers named `Bottom`, (none), `Top` (seeds 600..602) | T35.1, T35.3, T35.6, T35.7, T35.8, T35.9 |
 | `pdn_no_thumb.pdn`, `pdn_bad_thumb.pdn` | no preview, and one whose base64 is three bytes | T34.5 |
 | `pdn_bad_magic.pdn`, `pdn_bad_xml.pdn`, `pdn_bad_format.pdn`, `pdn_bad_index.pdn`, `pdn_bad_stride.pdn`, `pdn_bad_length.pdn`, `pdn_bad_record.pdn`, `pdn_cut.pdn` | documents that refuse themselves | T34.18 |
 | `pdn_odd.bin`, `pdn_as_txt.txt` | a document under an unknown or text name | T34.2 |
@@ -137,4 +143,5 @@ header preview as a thumbnail, a missing or unreadable preview, a single surface
 bottom-up compositing, all fourteen blend modes, a blend op named by its class,
 opacity, invisible layers, clipping, padded stride rows, raw chunks, out-of-order
 chunks, a surface in one chunk, documents that refuse themselves, cancellation,
-on-screen still media). Full catalogue: `doc/selftest.md`.
+on-screen still media). Layer names and visibility: T35.1, T35.3. Full catalogue:
+`doc/selftest.md`.

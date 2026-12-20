@@ -56,6 +56,13 @@
 #define CMD_ICON_PAN               36
 
 /* Highest icon resource id; the glyph cache in icons.c is sized by it. */
-#define ICON_ID_MAX               36
+#define ICON_ID_MAX               38
+
+/* The glyph of the "Layers" menu entry: three stacked sheets. */
+#define CMD_ICON_LAYERS           37
+
+/* The mark of a layer that is painted: a tick. It belongs to no command; the
+   layer entries of the menu use it, and a hidden layer has no glyph at all. */
+#define CMD_ICON_LAYER_ON         38
 
 #endif

@@ -173,3 +173,10 @@ bool loader_hand_over_frame(Image* out, Image* frame0, bool last_call, bool stre
     /* The context keeps frame 0 for the loop; the caller's buffer is refilled. */
     return image_copy(out, frame0);
 }
+
+void loader_layers_free(LayerState* layers, int count)
+{
+    if (!layers) return;
+    for (int i = 0; i < count; ++i) free(layers[i].name);
+    free(layers);
+}

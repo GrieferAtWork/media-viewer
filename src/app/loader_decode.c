@@ -10,6 +10,7 @@
 #include "util.h"
 #include "mediatype.h"
 #include "loader.h"
+#include "media.h"
 #include "image.h"
 #include "video.h"
 #include "thumbcache.h"
@@ -303,8 +304,31 @@ int decode_media(Config* cfg, Application* app, const char* path, MediaProbe* pr
 
                 if (st == LOAD_OK) {
                     FrameInfo frame;
-                    frame.index    = 0;
-                    frame.delay_ms = 0;
+                    memset(&frame, 0, sizeof frame);
+
+                    /* A layered format composes its picture with the visibility the
+                       item carries. The request is a copy the decode owns; the
+                       decoder hands back its own array, which the stage takes over. */
+                    LayerState* request = NULL;
+                    int request_count = 0;
+                    if (dc && dc->loader) {
+                        const LayerState* want = media_layer_request(dc->loader->_media,
+                                                                     &request_count);
+                        if (want && request_count > 0) {
+                            request = (LayerState*)heap_alloc_zero((size_t)request_count *
+                                                                   sizeof(LayerState));
+                            if (request) {
+                                for (int i = 0; i < request_count; ++i)
+                                    request[i].visible = want[i].visible;
+                            } else {
+                                request_count = 0;
+                            }
+                        }
+                    }
+                    frame.layers      = request;
+                    frame.layer_count = request_count;
+                    frame.index       = 0;
+                    frame.delay_ms    = 0;
 
                     /* A streamed animation keeps the context open: playback pulls
                        one frame at a time from it. A full load keeps it open too,
@@ -322,6 +346,11 @@ int decode_media(Config* cfg, Application* app, const char* path, MediaProbe* pr
                                event are released before the remaining frames are read. */
                             if (dc) mark_first_frame_ready(dc->loader);
 
+                            if (frame.layers && frame.layers != request) {
+                                out->layers      = frame.layers;
+                                out->layer_count = frame.layer_count;
+                            }
+
                             if (animated) {
                                 out->ctx         = ctx;
                                 out->keep_frames = !streamed;
@@ -334,6 +363,8 @@ int decode_media(Config* cfg, Application* app, const char* path, MediaProbe* pr
                         out->ctx = ctx;
                         if (dc) mark_first_frame_ready(dc->loader);
                     }
+
+                    loader_layers_free(request, request_count);
                 }
 
                 /* An opened context is closed unless a streamed animation takes it

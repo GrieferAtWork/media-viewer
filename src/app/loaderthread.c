@@ -81,6 +81,7 @@ void loader_clear_stage(MediaStage* s)
     free(s->path);
     free(s->error);
     free(s->text.data);
+    loader_layers_free(s->layers, s->layer_count);
 
     /* The emptied image is carried over the memset: it stays empty and keeps
       the app its pixels belonged to. */

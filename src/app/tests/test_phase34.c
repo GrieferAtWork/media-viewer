@@ -94,6 +94,7 @@ static bool pdn_picture(const char* fixture, Image* out)
     LoaderCtx* ctx;
     LoaderInfo info;
     FrameInfo fi;
+    memset(&fi, 0, sizeof fi);
 
     expect(pdn_open(fixture, true, NULL, NULL, &ctx, &info) == LOAD_OK,
            "%s could not be opened: %s", fixture, util_last_error());
@@ -104,6 +105,9 @@ static bool pdn_picture(const char* fixture, Image* out)
 
     if (ok) ok = (l->first(ctx, out, true, &fi, NULL, NULL) == LOAD_OK);
     if (!ok) expect(false, "%s produced no frame: %s", fixture, util_last_error());
+    loader_layers_free(fi.layers, fi.layer_count);
+    fi.layers = NULL;
+    fi.layer_count = 0;
 
     l->close(ctx);
     return ok;

@@ -159,9 +159,9 @@ static void icon_rename(Glyph* g)
        upper right. `u` runs along the axis, `n` perpendicular to it; every part
        is built from the axis. The gaps between the parts make it read as a
        pencil. */
-    const double ax = 2.4,  ay = 12.0;             /* the tip                */
-    const double ux = 0.7071, uy = -0.7071;        /* tip -> eraser          */
-    const double nx = 0.7071, ny = 0.7071;         /* across the pencil      */
+    const double ax = 2.4,  ay = 12.0;             /* the tip */
+    const double ux = 0.7071, uy = -0.7071;        /* tip -> eraser */
+    const double nx = 0.7071, ny = 0.7071;         /* across the pencil */
 
     double cone[6] = {
         ax, ay,
@@ -186,7 +186,7 @@ static void icon_rename(Glyph* g)
     };
     g_poly(g, eraser, 4);
 
-    g_seg(g, 2.2, 13.4, 10.4, 13.4, 1.4);          /* the line it writes on  */
+    g_seg(g, 2.2, 13.4, 10.4, 13.4, 1.4);          /* the line it writes on */
 }
 
 static void icon_folder(Glyph* g)
@@ -209,7 +209,7 @@ static void icon_zoom_cycle(Glyph* g)
 
     double end = 75.0 * PI / 180.0;
     double ex = cx + ar * cos(end), ey = cy + ar * sin(end);
-    double tx = sin(end), ty = -cos(end);      /* direction of travel         */
+    double tx = sin(end), ty = -cos(end);      /* direction of travel */
     double nx = -ty, ny = tx;
     double pts[6] = {
         ex + tx * 1.4,            ey + ty * 1.4,
@@ -272,9 +272,9 @@ static void icon_zoom_hundred(Glyph* g)
 {
     /* "100" inside the area: the media at its own pixels. */
     g_pane(g);
-    g_rect(g, 3.6, 6.4, 1.2, 3.3, 0.2);     /* the one, with its flag    */
+    g_rect(g, 3.6, 6.4, 1.2, 3.3, 0.2);     /* the one, with its flag */
     g_seg(g, 3.6, 7.2, 4.35, 6.3, 0.7);
-    g_ring(g, 7.0, 8.05, 1.25, 0.8);        /* the two zeros             */
+    g_ring(g, 7.0, 8.05, 1.25, 0.8);        /* the two zeros */
     g_ring(g, 10.95, 8.05, 1.25, 0.8);
 }
 
@@ -301,7 +301,7 @@ static void icon_pan(Glyph* g, int dir)   /* 0=left 1=right 2=up 3=down */
 /* The four-way pan arrow: a cross with a head on each end. */
 static void icon_pan_all(Glyph* g)
 {
-    g_seg(g, 5.2, 8.0, 10.8, 8.0, 2.0);          /* the cross   */
+    g_seg(g, 5.2, 8.0, 10.8, 8.0, 2.0);          /* the cross */
     g_seg(g, 8.0, 5.2, 8.0, 10.8, 2.0);
 
     g_arrow(g, 8.0, 8.0, 8.0,  2.4, 1.6);
@@ -438,14 +438,14 @@ static void icon_copy_reference(Glyph* g)
 static void icon_move_to_trash(Glyph* g)
 {
     static const double handle[] = { 6.4, 3.6, 6.4, 1.7, 9.6, 1.7, 9.6, 3.6 };
-    g_path(g, handle, 4, 1.3);                  /* the handle       */
-    g_seg(g, 3.6, 3.6, 12.4, 3.6, 1.6);         /* the lid          */
+    g_path(g, handle, 4, 1.3);                  /* the handle */
+    g_seg(g, 3.6, 3.6, 12.4, 3.6, 1.6);         /* the lid */
 
-    g_seg(g, 4.4, 3.8, 5.4, 13.4, 1.5);         /* the sides        */
+    g_seg(g, 4.4, 3.8, 5.4, 13.4, 1.5);         /* the sides */
     g_seg(g, 11.6, 3.8, 10.6, 13.4, 1.5);
-    g_seg(g, 5.4, 13.4, 10.6, 13.4, 1.5);       /* the base         */
+    g_seg(g, 5.4, 13.4, 10.6, 13.4, 1.5);       /* the base */
 
-    g_seg(g, 6.8, 5.8, 7.0, 11.0, 1.1);         /* the ribs         */
+    g_seg(g, 6.8, 5.8, 7.0, 11.0, 1.1);         /* the ribs */
     g_seg(g, 9.2, 5.8, 9.0, 11.0, 1.1);
 }
 
@@ -456,10 +456,10 @@ static void icon_reload(Glyph* g)
     double cx = 8.0, cy = 8.0, ar = 5.4;
     g_arc(g, cx, cy, ar, 70.0, -300.0, 1.8);
 
-    double end = (70.0 - 300.0) * PI / 180.0;   /* the arc's end           */
+    double end = (70.0 - 300.0) * PI / 180.0;   /* the arc's end */
     double ex = cx + ar * cos(end), ey = cy + ar * sin(end);
-    double tx = sin(end), ty = -cos(end);        /* direction of travel     */
-    double nx = -ty, ny = tx;                    /* across the head         */
+    double tx = sin(end), ty = -cos(end);        /* direction of travel */
+    double nx = -ty, ny = tx;                    /* across the head */
     double pts[6] = {
         ex + tx * 3.1,            ey + ty * 3.1,
         ex + nx * 2.0, ey + ny * 2.0,
@@ -484,15 +484,15 @@ static void icon_close(Glyph* g)
 
 static void icon_app(Glyph* g)
 {
-    g_rect(g, 0.6, 0.6, 14.8, 14.8, 3.0);          /* the bezel      */
+    g_rect(g, 0.6, 0.6, 14.8, 14.8, 3.0);          /* the bezel */
     g_ink(g, 0x2E, 0x3E, 0x52);
-    g_rect(g, 1.8, 1.8, 12.4, 12.4, 2.0);          /* the display    */
+    g_rect(g, 1.8, 1.8, 12.4, 12.4, 2.0);          /* the display */
     g_ink(g, 0x11, 0x18, 0x22);
 
-    g_seg(g, 8.0, 2.4, 8.0, 13.6, 0.7);            /* the separator  */
+    g_seg(g, 8.0, 2.4, 8.0, 13.6, 0.7);            /* the separator */
     g_ink(g, 0x3A, 0x4A, 0x5E);
 
-    g_disc(g, 4.4, 4.6, 1.6);                      /* the sun        */
+    g_disc(g, 4.4, 4.6, 1.6);                      /* the sun */
     g_ink(g, 0xFF, 0xC2, 0x4B);
 
     static const double mountains[] = {
@@ -514,6 +514,21 @@ static void icon_app(Glyph* g)
     static const double play[] = { 9.4, 10.2, 9.4, 13.6, 13.6, 11.9 };
     g_poly(g, play, 3);
     g_ink(g, 0xFF, 0x6A, 0x3C);
+}
+
+/* Three sheets stacked: the layers of a picture. */
+static void icon_layers(Glyph* g)
+{
+    g_rect_outline(g, 2.4, 2.0, 11.2, 3.4, 0.8, 1.4);
+    g_rect_outline(g, 2.4, 6.3, 11.2, 3.4, 0.8, 1.4);
+    g_rect_outline(g, 2.4, 10.6, 11.2, 3.4, 0.8, 1.4);
+}
+
+/* The mark of a layer that is painted: a tick. */
+static void icon_layer_on(Glyph* g)
+{
+    static const double tick[] = { 3.4, 8.4, 6.8, 11.8, 12.8, 4.4 };
+    g_path(g, tick, 3, 2.2);
 }
 
 /* Every builder takes the direction argument, so the table is uniform. */
@@ -549,6 +564,8 @@ static void build_copyfilename(Glyph* g, int d)    { (void)d; icon_copy_filename
 static void build_copyreference(Glyph* g, int d)   { (void)d; icon_copy_reference(g); }
 static void build_movetrash(Glyph* g, int d)       { (void)d; icon_move_to_trash(g); }
 static void build_close(Glyph* g, int d)           { (void)d; icon_close(g); }
+static void build_layers(Glyph* g, int d)          { (void)d; icon_layers(g); }
+static void build_layeron(Glyph* g, int d)         { (void)d; icon_layer_on(g); }
 static void build_app(Glyph* g, int d)             { (void)d; icon_app(g); }
 
 /* The file names double as the resource names embedded in media-viewer.exe by
@@ -593,6 +610,8 @@ const IconDef ICONS[] = {
     { "cmd-copy-reference",   "Copy reference",          0, NULL,           build_copyreference  },
     { "cmd-move-to-trash",    "Move to trash",           0, NULL,           build_movetrash      },
     { "cmd-close",            "Close",                   0, NULL,           build_close    },
+    { "cmd-layers",           "Layers",                  0, NULL,           build_layers   },
+    { "cmd-layer-on",         "Layer shown",             0, NULL,           build_layeron  },
 };
 
 const int ICON_COUNT = (int)(sizeof(ICONS) / sizeof(ICONS[0]));

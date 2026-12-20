@@ -18,12 +18,14 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
    carries MENU_LABEL_ID_BASE + n and runs nothing. An entry that opens a
    sub-menu is a header: MF_POPUP gives it the sub-menu handle as its id, so
    clicking it only opens the sub-menu; a header written as a command repeats
-   that command as the first entry of its own sub-menu. In self-test mode the
+   that command as the first entry of its own sub-menu. A layer entry carries
+   MENU_LAYER_ID_BASE + its index and flips that layer. In self-test mode the
    popup is not shown but the menu is built and inspected. doc/rendering.md.
    -------------------------------------------------------------------------- */
 
 #define MENU_COMMAND_BASE    0x1000
 #define MENU_LABEL_ID_BASE   (MENU_COMMAND_BASE + CMD_COUNT)
+#define MENU_LAYER_ID_BASE   (MENU_COMMAND_BASE + 0x1000)   /* above every label id */
 
 /* Logical px an entry that opens a sub-menu keeps free at its right edge for the
    arrow the system paints there. */

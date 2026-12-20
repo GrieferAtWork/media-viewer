@@ -588,6 +588,7 @@ void require_fixture_pdn_order(void);
 void require_fixture_pdn_stride(void);
 void require_fixture_pdn_clip(void);
 void require_fixture_pdn_whole(void);
+void require_fixture_pdn_names(void);
 void require_fixture_pdn_no_thumb(void);
 void require_fixture_pdn_bad_thumb(void);
 void require_fixture_pdn_bad_magic(void);

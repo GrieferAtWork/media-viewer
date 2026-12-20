@@ -63,3 +63,5 @@ CMD_ICON_MOVE_TO_TRASH      ICON "tools/icon-generator/icons/cmd-move-to-trash.i
 CMD_ICON_CLOSE              ICON "tools/icon-generator/icons/cmd-close.ico"
 CMD_ICON_SEEK_BACK          ICON "tools/icon-generator/icons/cmd-seek-back.ico"
 CMD_ICON_SEEK_FORWARD       ICON "tools/icon-generator/icons/cmd-seek-forward.ico"
+CMD_ICON_LAYERS             ICON "tools/icon-generator/icons/cmd-layers.ico"
+CMD_ICON_LAYER_ON           ICON "tools/icon-generator/icons/cmd-layer-on.ico"

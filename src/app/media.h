@@ -34,18 +34,33 @@ typedef struct Media Media;
 typedef struct PaneRect { int x, y, w, h; } PaneRect;
 
 /* The media item for the file `path` in the window `window`: its decode thread
-   comes up with it and starts decoding that file at once. `displayed` says
+   comes up with it and starts decoding that file at once. `inherit_from` - the
+   item being replaced, or NULL - hands over its zoom, pan and layer visibility
+   before the decode begins. `displayed` says
    whether the item is on screen: an item kept only in the preload cache decodes
    but paints nothing, opens no pane and runs no pump. NULL when the thread could
    not be created; the reason lands in the calling thread's last-error slot.
    media_destroy stops the thread and releases what the item holds, never the
    object's storage. */
-Media* media_create(Window* owner_window, const char* path, bool displayed);
+Media* media_create(Window* owner_window, const char* path, bool displayed,
+                    const Media* inherit_from);
 void   media_destroy(Media* media);
 
 /* Hand the view of `replaced` - its zoom, its pan, its zoom rule - to `media`,
-   the object that takes its place on screen. */
+   the object that takes its place on screen. Its layer visibility is taken over
+   only when `media` has none of its own yet. */
 void media_inherit_view(Media* media, const Media* replaced);
+
+/* The layers of this item's picture: how many its decoder reported, the name of
+   one (NULL when the file gives none), whether it is painted. Flipping one
+   returns false when the index names no layer. */
+int             media_layer_count(Media* media);
+const char*     media_layer_name(Media* media, int index);
+bool            media_layer_visible(Media* media, int index);
+bool            media_toggle_layer(Media* media, int index);
+
+/* The layer visibility the next decode of this item composes. */
+const LayerState* media_layer_request(Media* media, int* out_count);
 
 /* Record in the window's position store where this item's playback or reading
    stopped: the offset of a video or animation, the caret line and top line of a

@@ -69,6 +69,9 @@ struct Media {
                                           decoded while it was only in the preload
                                           cache; empty once the pane holds it */
     Transform           _view;            /* the zoom/pan of the pane */
+    LayerState*         _layers;          /* [0..1] [owned] [0.._layer_count] the layers of
+                                          this item's picture, as its decoder composed them */
+    int                 _layer_count;
     bool                _inherited;       /* _view was taken over from the object this one
                                           replaces; cleared by the first stage */
     bool                _text_pending;    /* the saved reading place is put back as soon

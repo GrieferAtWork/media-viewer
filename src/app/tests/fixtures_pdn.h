@@ -39,6 +39,7 @@ typedef struct PdnLayerSpec {
     bool by_name;         /* the blend lives in properties/blendOp's class name */
     int w, h;             /* 0: the document's size */
     int stride_extra;     /* padding bytes after each row */
+    const char* name;     /* the layer's name in its properties; NULL: an empty one */
 } PdnLayerSpec;
 
 typedef struct PdnSpec {
@@ -77,5 +78,6 @@ extern const PdnSpec PDN_ORDER;      /* 8x6, chunks with descending indices */
 extern const PdnSpec PDN_STRIDE;     /* 8x6, rows padded to 40 bytes */
 extern const PdnSpec PDN_CLIP;       /* 10x8, a 6x4 layer and a 12x10 one */
 extern const PdnSpec PDN_WHOLE;      /* 10x8, one chunk covering a whole surface */
+extern const PdnSpec PDN_NAMES;      /* 8x6, three layers named, unnamed and named again */
 
 #endif

@@ -87,6 +87,7 @@ typedef struct PdnMember {
 typedef struct PdnObject {
     int            id;
     char*          cls;      /* [0..1] [owned] the class name */
+    char*          text;     /* [0..1] [owned] the value of a string record */
     int            count;
     PdnMember*     members;  /* [0..1] [owned] [0..count] */
     unsigned char* btype;    /* [0..1] [owned] [0..count] BinaryType of every member */
@@ -131,5 +132,8 @@ PdnObject*   pdn_obj_find(PdnGraph* g, int id);
    member is missing or holds a reference), and the object a reference points at. */
 long long    pdn_member_num(const PdnObject* o, const char* name, long long fallback);
 PdnObject*   pdn_member_object(PdnGraph* g, const PdnObject* o, const char* name);
+
+/* The string a member holds, NULL when the member is missing or is not one. */
+const char*  pdn_member_string(PdnGraph* g, const PdnObject* o, const char* name);
 
 #endif

@@ -35,7 +35,27 @@ toggle each layer's visibility from it.
 
 **Tests**
 
-- `T35.1 <name>` — <observable assertion>. <!-- TODO: Implementer must fill; don't fill when writing tasks -->
-- ...
+- `T35.1 the reader names its layers` — `dec_pdn` reports one `LayerState` per layer, in
+  file order, with the name from `Layer+properties.name` (NULL when the file has none) and
+  the visibility the file gives.
+- `T35.2 a requested visibility is composited` — a `FrameInfo` request hides the layers it
+  marks invisible; the picture matches the composite of the visible layers only.
+- `T35.3 a meaningless request still decodes` — a request longer than the layer count, a
+  shorter one, and a negative count all decode; the reported list is the file's layers and
+  unmentioned layers keep the file's visibility.
+- `T35.4 media without layers reports none` — a handler with no layers leaves the request
+  array and count untouched and reports none.
+- `T35.5 the Layers entry appears with layers` — the entry is absent for a layerless image,
+  present for a layered one with the `CMD_ICON_LAYERS` glyph, and its sub-menu has one entry
+  per layer, all enabled.
+- `T35.6 the sub-menu names and marks every layer` — entries carry the layer name or the
+  `Layer N` fallback, and the tick glyph where the layer is visible, none where it is not.
+- `T35.7 a layer click composites the layer out` — invoking a layer entry hides it, the
+  recomposed picture matches the file with that layer left out, and invoking it again
+  restores it.
+- `T35.8 a reload keeps the chosen visibility` — `CMD_RELOAD` after a toggle rebuilds the
+  item with the same visibility.
+- `T35.9 navigation resets the visibility` — navigating to another file and back decodes the
+  layered file again: the layers read as the file describes them, not as the user left them.
 
 **Commit.**

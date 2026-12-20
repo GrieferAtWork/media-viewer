@@ -48,6 +48,9 @@ typedef enum Command {
     CMD_PAN_UP,
     CMD_PAN_DOWN,
 
+    /* The layers of the media on screen */
+    CMD_LAYERS,              /* the menu entry whose sub-menu lists them */
+
     /* Split screen */
     CMD_AUTO_SEPARATOR,      /* double-click on the separator: place it so the
                                 media pane matches the media's aspect ratio */

@@ -7,9 +7,10 @@ the loader hands back. The result is full-resolution heap BGRA, an `AVFrame` han
 by FFmpeg, a rasterized-per-paint vector, or a technical error string the composite
 renders where the media would have been.
 
-`Media` is opaque: `media_create(window, path, displayed)` makes one for one file —
-its decode thread comes up with it and starts immediately — and `media_destroy(media)`
-releases the thread, pane and buffers. `displayed` says whether the item is on screen:
+`Media` is opaque: `media_create(window, path, displayed, inherit_from)` makes one for
+one file — its decode thread comes up with it and starts immediately — and
+`media_destroy(media)` releases the thread, pane and buffers. `inherit_from` is the item
+being replaced, whose view and layer visibility the new item takes over. `displayed` says whether the item is on screen:
 an item kept only in the preload cache decodes, but composites nothing, arms no overlay,
 opens no pane and runs no pump. `test_media_create(window, path)` is the self-test
 constructor and returns once the decode is terminal. `render.c` holds the window's one
@@ -47,6 +48,9 @@ struct Media {                      /* members are private to media.c (_) */
     TextView            _textview;  /* [valid_if(_kind == KIND_TEXT)] [owned] the pane
                                       of a text item */
     Transform           _view;      /* the zoom/pan of the pane */
+    LayerState*         _layers;    /* [0..1] [owned] [0.._layer_count] the layers of
+                                       this item's picture, as its decoder composed them */
+    int                 _layer_count;
     TextDoc             _text;      /* [0..1] [owned] the document a text item holds while
                                        it sits in the preload cache; empty once its pane
                                        takes it */
@@ -95,7 +99,7 @@ there is no handle (`doc/watch.md`).
 
 | entry point | what it does |
 |---|---|
-| `media_create(window, path, displayed)` / `media_destroy(media)` | the item for one file, decode starting at once / clear the item, stop its loader thread and release everything. The loader thread probes the file itself (`doc/mediatype.md`): a `KIND_VIDEO` is played by that thread (`doc/video.md`), every other kind is decoded by a handler |
+| `media_create(window, path, displayed, inherit_from)` / `media_destroy(media)` | the item for one file, decode starting at once / clear the item, stop its loader thread and release everything. The loader thread probes the file itself (`doc/mediatype.md`): a `KIND_VIDEO` is played by that thread (`doc/video.md`), every other kind is decoded by a handler |
 | `media_set_displayed(media, displayed)` | put the item on or off the screen: an item taken off it paints nothing, its pane is hidden, its document kept and its error-view controls are hidden; a text document decoded while it was off is handed to the pane the first time the item is composed, and coming back resets the view to the configured default zoom rule |
 | `test_media_create(window, path)` | the same item, with the decode waited for |
 | `media_poll(media)` | apply one stage the loader thread published; true when one was applied |
@@ -106,7 +110,9 @@ there is no handle (`doc/watch.md`).
 | `test_media_wait_loaded(media, ms)` | block until the decode is loaded, failed or abandoned |
 | `test_media_loading(media)` | true while the decode is pending or in flight |
 | `test_media_clear(media)` | retire the item: pixels, error, vector context, pane. The frame a video shows belongs to the playback object its loader thread runs, so clearing the item only drops the view of it (`media_clear`, static to `media.c`, is what `media_destroy` and the stage harvest call) |
-| `media_inherit_view(media, replaced)` | take the zoom, pan and zoom rule of the item being replaced, so the first stage doesn't reset them |
+| `media_inherit_view(media, replaced)` | take the zoom, pan and zoom rule of the item being replaced, so the first stage doesn't reset them; a layered item also takes the layer visibility the replaced item had |
+| `media_layer_count(media)` / `media_layer_name(media, i)` / `media_layer_visible(media, i)` | the layers of the item's picture, their names (NULL when the file gives none) and their visibility |
+| `media_toggle_layer(media, index)` | flip one layer's visibility; false for an out-of-range index |
 | `media_remember_position(media)` | write the item's stop to the window's position store: a video's offset, an animation's frame, a text pane's caret and top line |
 
 An item decodes exactly one file; an item that must show a different file is a

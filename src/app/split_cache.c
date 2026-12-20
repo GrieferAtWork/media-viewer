@@ -89,7 +89,7 @@ static int cache_running(const MediaSplit* s)
 /* A media object for a slot: decoded, but not on screen. */
 static Media* cache_media(MediaSplit* s, const char* path)
 {
-    return media_create(s->_owner_window, path, false);
+    return media_create(s->_owner_window, path, false, NULL);
 }
 
 /* A file the pipeline already owns as one of the unit's sides or as a backdrop:
@@ -227,6 +227,17 @@ Media* split_cache_take(MediaSplit* s, const char* path)
             if (!slot->_media || !same_path(slot->_path, path)) continue;
 
             Media* m = slot->_media;
+            if (media_layer_count(m) > 0) {
+                /* The visibility of a layered picture belongs to the unit it was
+                   chosen in. A cached decode holds it, and only a fresh read of
+                   the file puts the layers back the way the file describes them. */
+                release(m);
+                slot->_media = NULL;
+                free(slot->_path);
+                slot->_path = NULL;
+                continue;
+            }
+
             slot->_media = NULL;
             free(slot->_path);
             slot->_path = NULL;

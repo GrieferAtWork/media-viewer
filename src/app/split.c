@@ -135,8 +135,11 @@ static void set_pair(MediaSplit* s, char* a, char* b, bool restart)
         }
 
         /* Built while the object it replaces is still alive: a side rebuilt from
-           the same file takes that object's zoom, pan and zoom rule. */
-        if (!made && paths[i]) made = media_create(s->_owner_window, paths[i], true);
+           the same file takes that object's zoom, pan, zoom rule and layer
+           visibility. An object taken from the cache has already decoded, so only
+           its view is taken over. */
+        if (!made && paths[i])
+            made = media_create(s->_owner_window, paths[i], true, restart ? old : NULL);
         if (made && old && restart) media_inherit_view(made, old);
 
         if (old) {

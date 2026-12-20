@@ -182,10 +182,21 @@ PdnObject* pdn_member_object(PdnGraph* g, const PdnObject* o, const char* name)
     return m ? pdn_obj_find(g, m->ref) : NULL;
 }
 
+const char* pdn_member_string(PdnGraph* g, const PdnObject* o, const char* name)
+{
+    app_assert(g != NULL);
+    app_assert(o != NULL);
+    const PdnMember* m = pdn_member(o, name);
+    if (!m) return NULL;
+    PdnObject* s = pdn_obj_find(g, m->ref);
+    return s ? s->text : NULL;
+}
+
 void pdn_obj_free(PdnObject* o)
 {
     app_assert(o != NULL);
     free(o->cls);
+    free(o->text);
     if (o->members) {
         for (int i = 0; i < o->count; ++i) free(o->members[i].name);
         free(o->members);
@@ -475,7 +486,9 @@ static bool pdn_record(PdnGraph* g, int* out_id, bool* ended)
             int id;
             char* s;
             if (!pdn_i32(g, &id) || !pdn_string(g, &s)) return false;
-            free(s);
+            PdnObject* o = pdn_obj_add(g, id, NULL, 0);
+            if (o) o->text = s;
+            else   free(s);
             *out_id = id;
             return true;
         }

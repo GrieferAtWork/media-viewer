@@ -383,14 +383,22 @@ file"/"Copy filename"/"Copy reference"/"Move to trash". An item written with a t
 `?` is left out entirely instead of greyed, together with its sub-menu. A greyed entry
 gets no click from the system, is painted with ink dimmed towards the menu background,
 and `test_ui_menu_item_enabled(menu, index)` reports it. Item ids are `MENU_COMMAND_BASE +
-Command` for command entries and `MENU_LABEL_ID_BASE + n` for label-only ones (both
-outside the ids `input_handle_command` maps, so they dispatch nothing), as are the error
-view's "Open Externally" and "Retry" buttons. Entries with key triggers letter the
+Command` for command entries, `MENU_LABEL_ID_BASE + n` for label-only ones and
+`MENU_LAYER_ID_BASE + index` for a layer entry. A label-only entry and the error
+view's "Open Externally" and "Retry" buttons dispatch nothing; a layer entry flips
+that layer's visibility and reads the file again. Entries with key triggers letter the
 triggers right-aligned in a second column, titlecased ("Ctrl+Shift+F11", underscores
 shown as spaces); an entry that opens a sub-menu keeps
 `MENU_ARROW_LOGICAL` (12) logical px free at its right edge for the arrow the system
 paints there, so the column sits to the left of it. The glyph of the zoom-rule entry whose rule the
 media is under sits on a tinted square (`doc/icons.md`).
+
+The `layers` entry is the one whose sub-menu the layout does not write: it is built
+from the media on screen, one entry per layer in file order, lettered with the layer's
+name (or `Layer N` when the file gives none) and carrying `CMD_ICON_LAYER_ON` when the
+layer is painted, no glyph when it is not. Its visibility is the media's own
+(`media_layer_count`, `media_layer_name`, `media_layer_visible`, `media_toggle_layer`,
+`doc/media.md`).
 
 - "Copy filename" writes `heap_absolute_path(media_current_path(render_media()))` to the
   clipboard as `CF_UNICODETEXT` via `copy_to_clipboard()` (`stubs.c`).

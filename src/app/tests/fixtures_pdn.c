@@ -199,7 +199,7 @@ static void put_props(Buf* b, int id, const PdnSpec* s, int i)
                                      "PaintDotNet.LayerBlendMode" };
 
     put_class(b, 5, id, "PaintDotNet.Layer+LayerProperties", 6, names, types, prims, classes);
-    put_string_record(b, 1000 + i, "Layer");
+    put_string_record(b, 1000 + i, s->layer[i].name ? s->layer[i].name : "");
     put_ref(b, id + 6);
     put_int(b, 1, s->layer[i].visible ? 1 : 0);
     put_int(b, 1, 0);
@@ -572,6 +572,15 @@ const PdnSpec PDN_WHOLE = {
     0, 0, false, false, 0, 0, 0, false
 };
 
+/* Three layers: a named one, one whose name member is empty, a named one again. */
+const PdnSpec PDN_NAMES = {
+    "pdn_names.pdn", 8, 6, 3,
+    { { 600, -1, 255, PDN_NORMAL, true,  false, 0, 0, 0, "Bottom" },
+      { 601, -1, 255, PDN_NORMAL, true,  false, 0, 0, 0, NULL     },
+      { 602, -1, 255, PDN_NORMAL, true,  false, 0, 0, 0, "Top"    } },
+    16, 0, false, false, 0, 0, 0, false
+};
+
 const PdnSpec PDN_NO_THUMB = {
     "pdn_no_thumb.pdn", 6, 5, 1,
     { { 536, -1, 255, PDN_NORMAL, true, false, 0, 0, 0 } },
@@ -651,6 +660,7 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_pdn_order)      { write_pdn(&PDN_ORDER); 
 DEFINE_REQUIRE_FIXTURE(require_fixture_pdn_stride)     { write_pdn(&PDN_STRIDE); }
 DEFINE_REQUIRE_FIXTURE(require_fixture_pdn_clip)       { write_pdn(&PDN_CLIP); }
 DEFINE_REQUIRE_FIXTURE(require_fixture_pdn_whole)      { write_pdn(&PDN_WHOLE); }
+DEFINE_REQUIRE_FIXTURE(require_fixture_pdn_names)      { write_pdn(&PDN_NAMES); }
 DEFINE_REQUIRE_FIXTURE(require_fixture_pdn_no_thumb)   { write_pdn(&PDN_NO_THUMB); }
 DEFINE_REQUIRE_FIXTURE(require_fixture_pdn_bad_thumb)  { write_pdn(&PDN_BAD_THUMB); }
 DEFINE_REQUIRE_FIXTURE(require_fixture_pdn_bad_magic)  { write_pdn(&PDN_BAD_MAGIC); }

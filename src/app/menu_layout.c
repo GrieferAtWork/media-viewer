@@ -43,6 +43,7 @@ static const char* g_cmd_names[CMD_COUNT] = {
     "pan_right",           /* CMD_PAN_RIGHT */
     "pan_up",              /* CMD_PAN_UP */
     "pan_down",            /* CMD_PAN_DOWN */
+    "layers",              /* CMD_LAYERS */
     "auto_separator",      /* CMD_AUTO_SEPARATOR */
     "play_pause",          /* CMD_PLAY_PAUSE */
     "prev_frame",          /* CMD_PREV_FRAME */
@@ -148,6 +149,7 @@ static bool parse_items(Ctx* c, bool nested, MenuEntry** out, int* out_count);
 static bool parse_item(Ctx* c, MenuEntry* out)
 {
     memset(out, 0, sizeof(*out));
+    out->layer_index = -1;
 
     char ch = c->s[c->pos];
 
@@ -236,6 +238,7 @@ static bool parse_item(Ctx* c, MenuEntry* out)
             memmove(wider + 1, wider, (size_t)kn * sizeof(MenuEntry));
             memset(&wider[0], 0, sizeof(MenuEntry));
             wider[0].cmd = out->cmd;
+            wider[0].layer_index = -1;
             kids = wider;
             ++kn;
         }
