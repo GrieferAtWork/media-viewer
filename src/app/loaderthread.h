@@ -109,18 +109,18 @@ typedef struct LoaderThread {
     bool             _layered_still;                   /* [lock(_lock)] the decode left a layered
                                                        picture whose recompose runs on its own
                                                        thread: this loader has no pump to run */
-    const Loader*    _handler;                         /* [0..1] [const] [lock(_lock)] the handler of
-                                                       `_ctx`; NULL while no context is kept */
-    LoaderCtx*       _ctx;                             /* [0..1] [owned] [lock(_lock)]
+    const Loader*    _layer_handler;                   /* [0..1] [const] [lock(_lock)] the handler of
+                                                       `_layer_ctx`; NULL while no context is kept */
+    LoaderCtx*       _layer_ctx;                       /* [0..1] [owned] [lock(_lock)]
                                                        [valid_if(_layered_still)] the decode context of a
                                                        layered picture, kept open so a visibility flip
                                                        recomposes it without reading the file again */
-    LoaderInfo       _info;                            /* [lock(_lock)] the geometry that handler read at open */
-    MediaFormat      _format;                          /* [lock(_lock)] the kind the sniff found */
-    MediaKind        _kind;                            /* [lock(_lock)] likewise */
-    LayerState*      _request;                         /* [0.._request_count] [owned] [lock(_lock)]
+    LoaderInfo       _layer_info;                      /* [lock(_lock)] the geometry the handler read at open */
+    MediaFormat      _layer_format;                    /* [lock(_lock)] the format the sniff found */
+    MediaKind        _layer_kind;                      /* [lock(_lock)] the kind that format holds */
+    LayerState*      _wanted_layers;                   /* [0.._wanted_layer_count] [owned] [lock(_lock)]
                                                        the visibility the queued recompose composes with */
-    int              _request_count;                   /* [lock(_lock)] entries of `_request` */
+    int              _wanted_layer_count;              /* [lock(_lock)] entries of `_wanted_layers` */
     int              _recompose_asked;                 /* [lock(_lock)] recomposes asked for */
     int              _recompose_done;                  /* [lock(_lock)] recomposes run */
     DWORD            _recompose_thread;                /* [lock(_lock)] the worker a recompose last ran on */

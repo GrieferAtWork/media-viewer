@@ -147,6 +147,27 @@ overlay state of the shown item.
 The view-order loader thread writes the current entry while the drop handler is
 setting it.
 
+### T8.75
+
+```
+  FAIL  T8.75    the frame step did not settle
+  FAIL  T8.75    the 1th Next frame landed on frame 0
+  FAIL  T8.75    the frame step did not settle
+  FAIL  T8.75    the 2th Next frame landed on frame 0
+  FAIL  T8.75    the frame step did not settle
+  FAIL  T8.75    the frame step did not settle
+  FAIL  T8.75    the 4th Next frame landed on frame 0
+  FAIL  T8.75    the step back did not settle
+      Re-running a slow test is allowed and does not count as a failure, but it should be avoided: fix the test so it fits the budget.
+      Re-running a slow test is allowed and does not count as a failure, but it should be avoided: fix the test so it fits the budget.
+      Re-running a slow test is allowed and does not count as a failure, but it should be avoided: fix the test so it fits the budget.
+E:\c\_vibe\media-viewer\media-viewer\src\app\loaderthread.c(516): loader_body_impl: assertion failure during test <before first test / after last test / in other thread>: loader != NULL
+```
+
+In a full release run, alongside an `loader_body_impl: assertion failure ... loader
+!= NULL` reported for another thread: a worker body starts while the loader it was
+claimed for is already gone.
+
 ## Solo tests
 
 A test that counts a process-wide resource sees the resources held by the tests

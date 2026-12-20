@@ -153,11 +153,12 @@ for it.
 
 ## Recomposing a layered still
 
-A layered picture's context lives in the loader (`_handler`, `_ctx`, `_info`, `_format`,
-`_kind`) and `_layered_still` is true: there is no pump to run, so no worker is held for
-it. `loader_recompose(loader, want, count)` copies the request under `_lock` (the newest
+A layered picture's context lives in the loader (`_layer_handler`, `_layer_ctx`,
+`_layer_info`, `_layer_format`, `_layer_kind`) and `_layered_still` is true: there is no
+pump to run, so no worker is held for it. `loader_recompose(loader, want, count)` copies
+the visibility into `_wanted_layers`/`_wanted_layer_count` under `_lock` (the newest
 request wins), raises `_recompose_asked`, claims a worker when none is up and wakes it.
-The pump takes the request with `take_recompose_request`, calls `handler->first(ctx,
+The pump takes it with `take_wanted_layers`, calls `handler->first(ctx,
 &pixels, true, &frame, decode_cancel, cookie)` — the request travels in `frame.layers` —
 and publishes a stage carrying the recomposed pixels, the geometry, the handler and the
 layers the handler reported. `_overlay_armed` is cleared, `_recompose_done` and

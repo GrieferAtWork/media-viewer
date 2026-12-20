@@ -366,7 +366,7 @@ static bool pump_needed(LoaderThread* loader)
 
 /* Take the recompose the UI thread queued, if one is waiting. The caller owns the
    array this returns. Caller does not hold loader->_lock. */
-static bool take_recompose_request(LoaderThread* loader, LayerState** out, int* out_count)
+static bool take_wanted_layers(LoaderThread* loader, LayerState** out, int* out_count)
 {
     app_assert(loader != NULL);
     app_assert(out != NULL);
@@ -377,10 +377,10 @@ static bool take_recompose_request(LoaderThread* loader, LayerState** out, int* 
         ReleaseSRWLockExclusive(&loader->_lock);
         return false;
     }
-    *out          = loader->_request;
-    *out_count    = loader->_request_count;
-    loader->_request      = NULL;
-    loader->_request_count = 0;
+    *out          = loader->_wanted_layers;
+    *out_count    = loader->_wanted_layer_count;
+    loader->_wanted_layers      = NULL;
+    loader->_wanted_layer_count = 0;
     ReleaseSRWLockExclusive(&loader->_lock);
     return true;
 }
@@ -393,8 +393,8 @@ static void recompose_picture(LoaderThread* loader, LayerState* want, int want_c
     app_assert(loader != NULL);
 
     AcquireSRWLockExclusive(&loader->_lock);
-    const Loader* handler = loader->_handler;
-    LoaderCtx* ctx        = loader->_ctx;
+    const Loader* handler = loader->_layer_handler;
+    LoaderCtx* ctx        = loader->_layer_ctx;
     ReleaseSRWLockExclusive(&loader->_lock);
 
     if (!handler || !ctx || !handler->first) {
@@ -424,9 +424,9 @@ static void recompose_picture(LoaderThread* loader, LayerState* want, int want_c
         memset(&stage, 0, sizeof stage);
         stage.path        = heap_strdup(loader->_path);
         stage.pixels      = pixels;
-        stage.format      = loader->_format;
-        stage.kind        = loader->_kind;
-        stage.info        = loader->_info;
+        stage.format      = loader->_layer_format;
+        stage.kind        = loader->_layer_kind;
+        stage.info        = loader->_layer_info;
         stage.first_delay = frame.delay_ms;
         stage.loader      = handler;
         if (frame.layers && frame.layers != want) {
@@ -450,7 +450,7 @@ static void loader_pump_loop(LoaderThread* loader)
     while (!loader->_stop_requested && pump_needed(loader)) {
         LayerState* want  = NULL;
         int count = 0;
-        if (take_recompose_request(loader, &want, &count)) {
+        if (take_wanted_layers(loader, &want, &count)) {
             recompose_picture(loader, want, count);
             continue;
         }
@@ -678,13 +678,13 @@ void loader_thread_fini(LoaderThread* loader)
         loader_clear_stage(&loader->_stage_queue[i]);
     Video* video       = loader->_video;
     loader->_video     = NULL;
-    LoaderCtx* ctx     = loader->_ctx;
-    const Loader* ctx_handler = loader->_handler;
-    loader->_ctx       = NULL;
-    loader->_handler   = NULL;
-    loader_layers_free(loader->_request, loader->_request_count);
-    loader->_request      = NULL;
-    loader->_request_count = 0;
+    LoaderCtx* ctx     = loader->_layer_ctx;
+    const Loader* ctx_handler = loader->_layer_handler;
+    loader->_layer_ctx       = NULL;
+    loader->_layer_handler   = NULL;
+    loader_layers_free(loader->_wanted_layers, loader->_wanted_layer_count);
+    loader->_wanted_layers      = NULL;
+    loader->_wanted_layer_count = 0;
     loader->_stage_head    = 0;
     loader->_stage_count   = 0;
     loader->_thread_is_up  = false;
@@ -776,11 +776,11 @@ void loader_hold_layers(LoaderThread* loader, const Loader* handler, LoaderCtx* 
     app_assert(info != NULL);
 
     AcquireSRWLockExclusive(&loader->_lock);
-    loader->_handler      = handler;
-    loader->_ctx          = ctx;
-    loader->_info         = *info;
-    loader->_format       = format;
-    loader->_kind         = kind;
+    loader->_layer_handler      = handler;
+    loader->_layer_ctx          = ctx;
+    loader->_layer_info         = *info;
+    loader->_layer_format       = format;
+    loader->_layer_kind         = kind;
     loader->_layered_still = true;   /* no playback: only recomposes run here */
     ReleaseSRWLockExclusive(&loader->_lock);
 }
@@ -795,22 +795,22 @@ bool loader_recompose(LoaderThread* loader, const LayerState* want, int count)  
     app_assert(want != NULL || count <= 0);
 
     AcquireSRWLockExclusive(&loader->_lock);
-    if (loader->_stop_requested || !loader->_ctx ||
-        !loader->_handler || !loader->_handler->first) {
+    if (loader->_stop_requested || !loader->_layer_ctx ||
+        !loader->_layer_handler || !loader->_layer_handler->first) {
         ReleaseSRWLockExclusive(&loader->_lock);
         return false;
     }
 
     /* The newest request wins: an older one queued but not yet run is replaced. */
-    loader_layers_free(loader->_request, loader->_request_count);
-    loader->_request      = NULL;
-    loader->_request_count = 0;
+    loader_layers_free(loader->_wanted_layers, loader->_wanted_layer_count);
+    loader->_wanted_layers      = NULL;
+    loader->_wanted_layer_count = 0;
     if (want && count > 0) {
         LayerState* copy = (LayerState*)heap_alloc_zero((size_t)count * sizeof(LayerState));
         if (copy) {
             for (int i = 0; i < count; ++i) copy[i].visible = want[i].visible;
-            loader->_request      = copy;
-            loader->_request_count = count;
+            loader->_wanted_layers      = copy;
+            loader->_wanted_layer_count = count;
         }
     }
     loader->_recompose_asked++;
@@ -833,11 +833,11 @@ bool loader_recompose(LoaderThread* loader, const LayerState* want, int count)  
     }
 
     /* No worker could be claimed: the recompose runs on the calling thread. */
-    LayerState* run  = loader->_request;
-    int run_count    = loader->_request_count;
+    LayerState* run  = loader->_wanted_layers;
+    int run_count    = loader->_wanted_layer_count;
     AcquireSRWLockExclusive(&loader->_lock);
-    loader->_request      = NULL;
-    loader->_request_count = 0;
+    loader->_wanted_layers      = NULL;
+    loader->_wanted_layer_count = 0;
     ReleaseSRWLockExclusive(&loader->_lock);
     recompose_picture(loader, run, run_count);
     return true;
@@ -1003,7 +1003,7 @@ LoaderCtx* test_loader_layer_ctx(LoaderThread* loader)                        //
 {
     app_assert(loader != NULL);
     AcquireSRWLockExclusive(&loader->_lock);
-    LoaderCtx* ctx = loader->_ctx;
+    LoaderCtx* ctx = loader->_layer_ctx;
     ReleaseSRWLockExclusive(&loader->_lock);
     return ctx;
 }
