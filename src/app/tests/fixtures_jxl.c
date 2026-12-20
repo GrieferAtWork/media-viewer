@@ -57,6 +57,42 @@ static bool add_frame(JxlEncoderFrameSettings* fs, const unsigned char* px,
     return true;
 }
 
+static bool set_layer_header(JxlEncoderFrameSettings* fs, const JxlSpec* spec,
+                             const JxlLayerSpec* layer)
+{
+    JxlFrameHeader header;
+    JxlEncoderInitFrameHeader(&header);
+    if (spec->frames > 1) {
+        header.duration = (unsigned int)(spec->frame_delay_ms > 0 ?
+                                        spec->frame_delay_ms : 100);
+    }
+
+    int lw = layer->w > 0 ? layer->w : spec->w;
+    int lh = layer->h > 0 ? layer->h : spec->h;
+    header.layer_info.have_crop = (lw != spec->w || lh != spec->h ||
+                                   layer->x0 != 0 || layer->y0 != 0) ? JXL_TRUE
+                                                                   : JXL_FALSE;
+    header.layer_info.crop_x0 = layer->x0;
+    header.layer_info.crop_y0 = layer->y0;
+    header.layer_info.xsize   = (unsigned int)lw;
+    header.layer_info.ysize   = (unsigned int)lh;
+    header.layer_info.blend_info.blendmode = (JxlBlendMode)layer->blend;
+    header.layer_info.blend_info.source    = 0;
+    header.layer_info.blend_info.alpha     = 0;
+    header.layer_info.blend_info.clamp     = JXL_TRUE;
+
+    if (JxlEncoderSetFrameHeader(fs, &header) != JXL_ENC_SUCCESS) {
+        util_set_error("the JPEG XL encoder rejected the header of layer \"%s\"",
+                       layer->name ? layer->name : "");
+        return false;
+    }
+    if (layer->name && JxlEncoderSetFrameName(fs, layer->name) != JXL_ENC_SUCCESS) {
+        util_set_error("the JPEG XL encoder rejected the name \"%s\"", layer->name);
+        return false;
+    }
+    return true;
+}
+
 bool fixture_write_jxl(const JxlSpec* spec)
 {
     app_assert(spec != NULL);
@@ -136,10 +172,20 @@ bool fixture_write_jxl(const JxlSpec* spec)
     }
 
     int frames = spec->frames > 1 ? spec->frames : 1;
+    if (spec->layers && spec->layer_count > 0) frames = spec->layer_count;
     for (int i = 0; ok && i < frames; ++i) {
-        fill_pixels(spec->seed + (unsigned int)i, spec->w, spec->h,
-                    spec->channels, px);
-        ok = add_frame(fs, px, spec->w, spec->h, spec->channels, false);
+        int lw = spec->w, lh = spec->h;
+        unsigned int seed = spec->seed + (unsigned int)i;
+        if (spec->layers && i < spec->layer_count) {
+            const JxlLayerSpec* layer = &spec->layers[i];
+            lw = layer->w > 0 ? layer->w : spec->w;
+            lh = layer->h > 0 ? layer->h : spec->h;
+            seed = layer->seed;
+            ok = set_layer_header(fs, spec, layer);
+        }
+        if (!ok) break;
+        fill_pixels(seed, lw, lh, spec->channels, px);
+        ok = add_frame(fs, px, lw, lh, spec->channels, false);
     }
     free(px);
 
@@ -265,6 +311,113 @@ static bool write_container(const char* name, const char* source)
     return ok;
 }
 
+static int fixture_clamp255(double v)
+{
+    if (v < 0) v = 0;
+    if (v > 255) v = 255;
+    return (int)(v + 0.5);
+}
+
+/* The pixel the picture composites to at (x, y) after the frames up to `up_to`
+   (-1: all of them), painted with `visible` (NULL: every one painted). The same
+   blend arithmetic dec_jxl.c uses. */
+pixel_bgra fixture_jxl_composite(const JxlSpec* spec, int up_to,
+                                 const bool* visible, int x, int y)
+{
+    app_assert(spec != NULL);
+
+    int count = spec->layers ? spec->layer_count : (spec->frames > 1 ? spec->frames : 1);
+    if (up_to < 0 || up_to >= count) up_to = count - 1;
+
+    pixel_bgra out = pixel_bgra_of(0, 0, 0, 0);
+
+    for (int i = 0; i <= up_to; ++i) {
+        if (visible && !visible[i]) continue;
+
+        int x0 = 0, y0 = 0, lw = spec->w, lh = spec->h, blend = 0;
+        unsigned int seed = spec->seed + (unsigned int)i;
+        if (spec->layers) {
+            const JxlLayerSpec* layer = &spec->layers[i];
+            x0 = layer->x0; y0 = layer->y0;
+            lw = layer->w > 0 ? layer->w : spec->w;
+            lh = layer->h > 0 ? layer->h : spec->h;
+            blend = layer->blend;
+            seed = layer->seed;
+        }
+        if (x < x0 || y < y0 || x >= x0 + lw || y >= y0 + lh) continue;
+
+        pixel_bgra src = fixture_expected_pixel(seed, x - x0, y - y0);
+        double a = (spec->channels == 4) ? pixel_bgra_geta(src) / 255.0 : 1.0;
+
+        switch (blend) {
+            case 1:   /* add */
+                out = pixel_bgra_of(fixture_clamp255(pixel_bgra_getb(out) + pixel_bgra_getb(src)),
+                                    fixture_clamp255(pixel_bgra_getg(out) + pixel_bgra_getg(src)),
+                                    fixture_clamp255(pixel_bgra_getr(out) + pixel_bgra_getr(src)),
+                                    fixture_clamp255(pixel_bgra_geta(out) + pixel_bgra_geta(src)));
+                break;
+            case 2:   /* blend with the layer's own alpha */
+                if (spec->channels == 4) {
+                    out = pixel_bgra_of(
+                        fixture_clamp255(pixel_bgra_getb(out) * (1 - a) + pixel_bgra_getb(src) * a),
+                        fixture_clamp255(pixel_bgra_getg(out) * (1 - a) + pixel_bgra_getg(src) * a),
+                        fixture_clamp255(pixel_bgra_getr(out) * (1 - a) + pixel_bgra_getr(src) * a),
+                        fixture_clamp255(pixel_bgra_geta(out) + pixel_bgra_geta(src) -
+                                        pixel_bgra_geta(out) * pixel_bgra_geta(src) / 255.0));
+                } else {
+                    out = src;
+                }
+                break;
+            case 3:   /* alpha-weighted add */
+                if (spec->channels == 4) {
+                    out = pixel_bgra_of(
+                        fixture_clamp255(pixel_bgra_getb(out) * a + pixel_bgra_getb(src)),
+                        fixture_clamp255(pixel_bgra_getg(out) * a + pixel_bgra_getg(src)),
+                        fixture_clamp255(pixel_bgra_getr(out) * a + pixel_bgra_getr(src)),
+                        fixture_clamp255(pixel_bgra_geta(out) * a + pixel_bgra_geta(src)));
+                } else {
+                    out = pixel_bgra_of(fixture_clamp255(pixel_bgra_getb(out) + pixel_bgra_getb(src)),
+                                       fixture_clamp255(pixel_bgra_getg(out) + pixel_bgra_getg(src)),
+                                       fixture_clamp255(pixel_bgra_getr(out) + pixel_bgra_getr(src)),
+                                       fixture_clamp255(pixel_bgra_geta(out) + pixel_bgra_geta(src)));
+                }
+                break;
+            case 4:   /* multiply */
+                out = pixel_bgra_of(
+                    fixture_clamp255(pixel_bgra_getb(out) * pixel_bgra_getb(src) / 255.0),
+                    fixture_clamp255(pixel_bgra_getg(out) * pixel_bgra_getg(src) / 255.0),
+                    fixture_clamp255(pixel_bgra_getr(out) * pixel_bgra_getr(src) / 255.0),
+                    fixture_clamp255(pixel_bgra_geta(out) * pixel_bgra_geta(src) / 255.0));
+                break;
+            default:  /* replace */
+                out = src;
+                break;
+        }
+    }
+    return out;
+}
+
+const JxlLayerSpec JXL_LAYERS[] = {
+    { "Bottom",  0, 0, 0, 0, 0, 80 },
+    { "Middle",  2, 2, 8, 6, 0, 81 },
+    { "Top",     5, 0, 4, 4, 0, 82 },
+};
+
+const JxlLayerSpec JXL_LAYERS_ADD[] = {
+    { "Base",    0, 0, 0, 0, 0, 83 },
+    { "Added",   1, 1, 5, 5, 1, 84 },
+};
+
+const JxlLayerSpec JXL_LAYERS_ANIM[] = {
+    { "First",   0, 0, 0, 0, 0, 85 },
+    { "Second",  4, 4, 6, 6, 0, 86 },
+    { "Third",   8, 0, 4, 8, 0, 87 },
+};
+
+const JxlSpec JXL_LAYERS_SPEC      = { "jxl_layers.jxl",      16, 12, 80, 3, 0, 0, 0, 1, 0, JXL_LAYERS,      3 };
+const JxlSpec JXL_LAYERS_ADD_SPEC  = { "jxl_layers_add.jxl",  8,  8,  83, 3, 0, 0, 0, 1, 0, JXL_LAYERS_ADD,  2 };
+const JxlSpec JXL_LAYERS_ANIM_SPEC = { "jxl_layers_anim.jxl", 20, 16, 85, 3, 0, 0, 0, 3, 100, JXL_LAYERS_ANIM, 3 };
+
 static const JxlSpec jxl_rgb        = { "jxl_rgb.jxl",       40, 30, 70, 3, 0,  0,  0,  1, 0 };
 static const JxlSpec jxl_gray       = { "jxl_gray.jxl",      24, 18, 71, 1, 0,  0,  0,  1, 0 };
 static const JxlSpec jxl_rgba       = { "jxl_rgba.jxl",      20, 16, 72, 4, 0,  0,  0,  1, 0 };
@@ -306,6 +459,24 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_jxl_anim_thumb_jxl)
 {
     if (!fixture_write_jxl(&jxl_anim_thumb))
         printf("[fixtures] jxl_anim_thumb.jxl: %s\n", util_last_error());
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_jxl_layers_jxl)
+{
+    if (!fixture_write_jxl(&JXL_LAYERS_SPEC))
+        printf("[fixtures] jxl_layers.jxl: %s\n", util_last_error());
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_jxl_layers_add_jxl)
+{
+    if (!fixture_write_jxl(&JXL_LAYERS_ADD_SPEC))
+        printf("[fixtures] jxl_layers_add.jxl: %s\n", util_last_error());
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_jxl_layers_anim_jxl)
+{
+    if (!fixture_write_jxl(&JXL_LAYERS_ANIM_SPEC))
+        printf("[fixtures] jxl_layers_anim.jxl: %s\n", util_last_error());
 }
 
 DEFINE_REQUIRE_FIXTURE(require_fixture_jxl_container_jxl)

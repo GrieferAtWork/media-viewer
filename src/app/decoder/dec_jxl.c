@@ -20,13 +20,21 @@ extern void JxlClearDebugMessage(void);
 /* --------------------------------------------------------------------------
    libjxl (JPEG XL): the codestream - bare or inside a container - is fed to the
    decoder in JXL_READ_BLOCK blocks as the byte source yields them, so a large
-   file is never held in memory whole. libjxl coalesces layers and disposal, so
-   every JXL_DEC_FULL_IMAGE is a complete frame; it arrives as 8-bit RGBA and
-   becomes a BGRA raster. A decoder event, and the input block that feeds it, is
-   the unit of work the cancel predicate is consulted at. doc/decoders/jxl.md.
+   file is never held in memory whole. Coalescing is off, so every
+   JXL_DEC_FULL_IMAGE is one codestream frame - a layer - taken uncoalesced, as
+   8-bit RGBA, converted to BGRA and blended onto the handler's own canvas with
+   the visibility the caller asked for. A decoder event, and the input block that
+   feeds it, is the unit of work the cancel predicate is consulted at.
+   doc/decoders/jxl.md.
    -------------------------------------------------------------------------- */
 
 #define JXL_READ_BLOCK 4096
+
+/* One codestream frame taken uncoalesced: a layer of the picture. */
+typedef struct JxlLayer {
+    char* name;    /* [0..1] [owned] the name the codestream gives the frame, NULL when it has none */
+    bool  painted; /* the visibility this walk composited the layer with */
+} JxlLayer;
 
 /* What one turn of the decoder produced. */
 typedef enum JxlStep {
@@ -64,6 +72,15 @@ typedef struct JxlCtx {
     unsigned char* out;           /* [0..1] [owned] the RGBA buffer the decoder is filling; NULL between frames */
     size_t       out_size;        /* [valid_if(out)] bytes of `out` */
     Image        frame0;          /* [owned] the first frame, kept for looping */
+    pixel_bgra*  canvas;          /* [0..1] [owned] [valid_if(canvas)] w*h composite of the frames walked so far */
+    JxlFrameHeader header;        /* [valid_if(header_seen)] the frame whose pixels come next */
+    bool         header_seen;     /* the frame header of the frame being decoded is in `header` */
+    JxlLayer*    layers;          /* [0..1] [owned] [0..layer_count] the frames walked, in file order */
+    int          layer_count;     /* entries of `layers` */
+    int          layer_capacity;  /* slots allocated in `layers` */
+    const LayerState* want;       /* [0..1] [valid_if(want_count > 0)] the visibility the call in progress asks for */
+    int          want_count;      /* entries of `want`; layers past it keep the visibility the file gives */
+    bool         has_alpha;       /* the codestream carries an alpha component */
     CancelCheckFn cancel;         /* [0..1] the predicate of the call in progress */
     void*        cancel_cookie;   /* [0..1] handed to it */
 } JxlCtx;
@@ -110,11 +127,218 @@ static void jxl_release(JxlCtx* c)
 {
     app_assert(c != NULL);
     if (c->out) free(c->out);
+    if (c->canvas) free(c->canvas);
+    if (c->layers) {
+        for (int i = 0; i < c->layer_count; ++i) free(c->layers[i].name);
+        free(c->layers);
+    }
     if (c->dec) JxlDecoderDestroy(c->dec);
     source_close(&c->src);
     image_fini(&c->frame0);
     free(c);
     JxlClearDebugMessage();
+}
+
+/* ------------------------------------------------------------ the layer canvas */
+
+/* The composite buffer, allocated once for the image's size. A walk of the
+   codestream starts clean; each frame blends onto what the frames before it left. */
+static bool jxl_canvas_prepare(JxlCtx* c)
+{
+    app_assert(c != NULL);
+
+    if (c->canvas) return true;
+
+    size_t count = (size_t)c->w * (size_t)c->h;
+    c->canvas = (pixel_bgra*)heap_alloc_zero(count * sizeof(pixel_bgra));
+    if (!c->canvas) {
+        util_set_error("out of memory for the JPEG XL composite %dx%d", c->w, c->h);
+        return false;
+    }
+    return true;
+}
+
+/* A layer's visibility: the request where it reaches, the file's own elsewhere. */
+static bool jxl_layer_visible(const JxlCtx* c, int index)
+{
+    if (c->want && index < c->want_count) return c->want[index].visible;
+    return true;   /* the codestream paints every frame it carries */
+}
+
+static int clamp_255(double v)
+{
+    if (v < 0) v = 0;
+    if (v > 255) v = 255;
+    return (int)(v + 0.5);
+}
+
+/* One pixel of a layer blended onto the canvas. `a` is the layer's own alpha. */
+static void jxl_blend_pixel(pixel_bgra* dst, pixel_bgra src, JxlBlendMode mode, bool has_alpha)
+{
+    double a = has_alpha ? pixel_bgra_geta(src) / 255.0 : 1.0;
+
+    switch (mode) {
+        case JXL_BLEND_ADD:
+            *dst = pixel_bgra_of(clamp_255(pixel_bgra_getb(*dst) + pixel_bgra_getb(src)),
+                                 clamp_255(pixel_bgra_getg(*dst) + pixel_bgra_getg(src)),
+                                 clamp_255(pixel_bgra_getr(*dst) + pixel_bgra_getr(src)),
+                                 clamp_255(pixel_bgra_geta(*dst) + pixel_bgra_geta(src)));
+            break;
+
+        case JXL_BLEND_BLEND:
+            if (!has_alpha) { *dst = src; break; }
+            *dst = pixel_bgra_of(
+                clamp_255(pixel_bgra_getb(*dst) * (1 - a) + pixel_bgra_getb(src) * a),
+                clamp_255(pixel_bgra_getg(*dst) * (1 - a) + pixel_bgra_getg(src) * a),
+                clamp_255(pixel_bgra_getr(*dst) * (1 - a) + pixel_bgra_getr(src) * a),
+                clamp_255(pixel_bgra_geta(*dst) + pixel_bgra_geta(src) -
+                          pixel_bgra_geta(*dst) * pixel_bgra_geta(src) / 255.0));
+            break;
+
+        case JXL_BLEND_MULADD:
+            if (!has_alpha) {
+                *dst = pixel_bgra_of(clamp_255(pixel_bgra_getb(*dst) + pixel_bgra_getb(src)),
+                                     clamp_255(pixel_bgra_getg(*dst) + pixel_bgra_getg(src)),
+                                     clamp_255(pixel_bgra_getr(*dst) + pixel_bgra_getr(src)),
+                                     clamp_255(pixel_bgra_geta(*dst) + pixel_bgra_geta(src)));
+                break;
+            }
+            *dst = pixel_bgra_of(
+                clamp_255(pixel_bgra_getb(*dst) * a + pixel_bgra_getb(src)),
+                clamp_255(pixel_bgra_getg(*dst) * a + pixel_bgra_getg(src)),
+                clamp_255(pixel_bgra_getr(*dst) * a + pixel_bgra_getr(src)),
+                clamp_255(pixel_bgra_geta(*dst) * a + pixel_bgra_geta(src)));
+            break;
+
+        case JXL_BLEND_MUL:
+            *dst = pixel_bgra_of(
+                clamp_255(pixel_bgra_getb(*dst) * pixel_bgra_getb(src) / 255.0),
+                clamp_255(pixel_bgra_getg(*dst) * pixel_bgra_getg(src) / 255.0),
+                clamp_255(pixel_bgra_getr(*dst) * pixel_bgra_getr(src) / 255.0),
+                clamp_255(pixel_bgra_geta(*dst) * pixel_bgra_geta(src) / 255.0));
+            break;
+
+        default:   /* JXL_BLEND_REPLACE */
+            *dst = src;
+            break;
+    }
+}
+
+/* Blend one layer's pixels onto the canvas, inside the crop the frame gives it. */
+static void jxl_paint_layer(JxlCtx* c, const pixel_bgra* px)
+{
+    app_assert(c != NULL);
+    app_assert(px != NULL);
+
+    const JxlLayerInfo* li = &c->header.layer_info;
+    int x0 = li->have_crop ? (int)li->crop_x0 : 0;
+    int y0 = li->have_crop ? (int)li->crop_y0 : 0;
+    int fw = li->have_crop ? (int)li->xsize : c->w;
+    int fh = li->have_crop ? (int)li->ysize : c->h;
+    if (fw <= 0 || fh <= 0) return;
+
+    int lo_x = x0 > 0 ? x0 : 0;
+    int lo_y = y0 > 0 ? y0 : 0;
+    int hi_x = x0 + fw < c->w ? x0 + fw : c->w;
+    int hi_y = y0 + fh < c->h ? y0 + fh : c->h;
+    if (lo_x >= hi_x || lo_y >= hi_y) return;
+
+    JxlBlendMode mode = li->blend_info.blendmode;
+
+    for (int y = lo_y; y < hi_y; ++y) {
+        pixel_bgra* dst = c->canvas + (size_t)y * (size_t)c->w;
+        const pixel_bgra* src = px + (size_t)(y - y0) * (size_t)fw;
+        for (int x = lo_x; x < hi_x; ++x)
+            jxl_blend_pixel(dst + x, src[x - x0], mode, c->has_alpha);
+    }
+}
+
+/* A copy of the canvas lands in `into`. */
+static bool jxl_canvas_into(JxlCtx* c, Image* into)
+{
+    app_assert(c != NULL);
+    app_assert(into != NULL);
+    app_assert(c->canvas != NULL);
+
+    size_t count = (size_t)c->w * (size_t)c->h;
+    pixel_bgra* copy = (pixel_bgra*)heap_alloc(count * sizeof(pixel_bgra));
+    if (!copy) {
+        util_set_error("out of memory for a JPEG XL frame %dx%d", c->w, c->h);
+        return false;
+    }
+    memcpy(copy, c->canvas, count * sizeof(pixel_bgra));
+    return image_set(into, c->w, c->h, copy, c->opaque ? ALPHA_NO : ALPHA_UNKNOWN);
+}
+
+/* The frame header just read: its name joins the layer list. */
+static bool jxl_note_layer(JxlCtx* c)
+{
+    app_assert(c != NULL);
+
+    if (c->layer_count == c->layer_capacity) {
+        int bigger = c->layer_capacity ? c->layer_capacity * 2 : 4;
+        JxlLayer* grown = (JxlLayer*)realloc(c->layers, (size_t)bigger * sizeof(JxlLayer));
+        if (!grown) {
+            util_set_error("out of memory for the layers of the JPEG XL codestream");
+            return false;
+        }
+        c->layers        = grown;
+        c->layer_capacity = bigger;
+    }
+
+    JxlLayer* L = &c->layers[c->layer_count];
+    L->name    = NULL;
+    L->painted = true;
+
+    unsigned int name_len = c->header.name_length;
+    if (name_len > 0) {
+        char* name = (char*)heap_alloc(name_len + 1);
+        if (!name) {
+            util_set_error("out of memory for the name of a JPEG XL layer");
+            return false;
+        }
+        JxlClearDebugMessage();
+        if (JxlDecoderGetFrameName(c->dec, name, name_len + 1) == JXL_DEC_SUCCESS) {
+            name[name_len] = '\0';
+            L->name = name;
+        } else {
+            free(name);
+        }
+    }
+
+    ++c->layer_count;
+    return true;
+}
+
+/* The layers walked so far, with the visibility this walk painted them with. A
+   codestream whose last frame is still ahead has more than one frame, so even
+   the first one is a layer; a single-frame codestream has none to report. */
+static bool jxl_report_layers(const JxlCtx* c, FrameInfo* info)
+{
+    app_assert(c != NULL);
+    app_assert(info != NULL);
+
+    info->layers      = NULL;
+    info->layer_count = 0;
+
+    if (c->layer_count <= 0) return true;
+    if (c->layer_count == 1 && c->header.is_last) return true;
+
+    LayerState* out = (LayerState*)heap_alloc_zero((size_t)c->layer_count * sizeof(LayerState));
+    if (!out) {
+        util_set_error("out of memory for the %d JPEG XL layers", c->layer_count);
+        return false;
+    }
+
+    for (int i = 0; i < c->layer_count; ++i) {
+        out[i].visible      = c->layers[i].painted;
+        out[i].file_visible = true;
+        if (c->layers[i].name) out[i].name = heap_strdup(c->layers[i].name);
+    }
+
+    info->layers      = out;
+    info->layer_count = c->layer_count;
+    return true;
 }
 
 /* A decoder ready to walk the codestream from its start. 1: ready; 0: failed
@@ -144,6 +368,12 @@ static int jxl_restart(JxlCtx* c)
         jxl_report("libjxl does not support the decoder events");
         return 0;
     }
+    /* Frames arrive uncoalesced: every one is a layer the handler composites
+       itself, so a visibility the caller asks for can leave a layer out. */
+    if (JxlDecoderSetCoalescing(c->dec, JXL_FALSE) != JXL_DEC_SUCCESS) {
+        jxl_report("libjxl cannot read the codestream uncoalesced");
+        return 0;
+    }
 
     c->left         = 0;
     c->eof          = false;
@@ -151,19 +381,35 @@ static int jxl_restart(JxlCtx* c)
     c->input_closed = false;
     c->finished     = false;
     c->header_read  = false;
+    c->header_seen  = false;
     c->cursor       = -1;
     c->delay_ms     = 0;
+    for (int i = 0; i < c->layer_count; ++i) free(c->layers[i].name);
+    c->layer_count  = 0;
+    if (c->canvas)
+        memset(c->canvas, 0, (size_t)c->w * (size_t)c->h * sizeof(pixel_bgra));
     return 1;
+}
+
+/* The frame header libjxl just reported: it joins the layer list. */
+static bool jxl_note_frame(JxlCtx* c)
+{
+    app_assert(c != NULL);
+
+    JxlClearDebugMessage();
+    if (JxlDecoderGetFrameHeader(c->dec, &c->header) != JXL_DEC_SUCCESS) {
+        jxl_report("libjxl could not read the JPEG XL frame header");
+        return false;
+    }
+    c->header_seen = true;
+    return jxl_note_layer(c);
 }
 
 /* How long the frame the decoder just reported is held on screen. */
 static int jxl_frame_delay(JxlCtx* c)
 {
-    JxlFrameHeader header;
-    if (JxlDecoderGetFrameHeader(c->dec, &header) != JXL_DEC_SUCCESS) {
-        return FRAME_DELAY_FOREVER;
-    }
-    if (header.duration == 0) return FRAME_DELAY_FOREVER;
+    const JxlFrameHeader header = c->header;
+    if (!c->header_seen || header.duration == 0) return FRAME_DELAY_FOREVER;
 
     JxlBasicInfo basic;
     if (JxlDecoderGetBasicInfo(c->dec, &basic) != JXL_DEC_SUCCESS) return FRAME_DELAY_FOREVER;
@@ -239,6 +485,7 @@ static JxlStep jxl_step(JxlCtx* c, Image* into)
             c->w          = (int)basic.xsize;
             c->h          = (int)basic.ysize;
             c->opaque     = (basic.alpha_bits == 0);
+            c->has_alpha  = (basic.alpha_bits > 0);
             c->animated   = (basic.have_animation != 0);
             c->frames     = c->animated ? 0 : 1;
             c->loops      = c->animated ? (int)basic.animation.num_loops : 1;
@@ -250,6 +497,7 @@ static JxlStep jxl_step(JxlCtx* c, Image* into)
         }
 
         if (st == JXL_DEC_FRAME) {
+            if (!jxl_note_frame(c)) return JXL_STEP_ERROR;
             c->delay_ms = jxl_frame_delay(c);
             return JXL_STEP_FRAME_HDR;   /* the pixels of this frame come next */
         }
@@ -335,14 +583,31 @@ static JxlStep jxl_step(JxlCtx* c, Image* into)
                 util_set_error("libjxl decoded a JPEG XL frame with no output buffer");
                 return JXL_STEP_ERROR;
             }
-            pixels_to_bgra((pixel_bgra*)c->out, c->out_size / 4);
-            pixel_bgra* bgra = (pixel_bgra*)c->out;
+            if (!c->header_seen || c->out_size % 4 != 0 || c->layer_count == 0) {
+                util_set_error("libjxl read a JPEG XL frame of %zu bytes", c->out_size);
+                return JXL_STEP_ERROR;
+            }
+
+            pixel_bgra* px = (pixel_bgra*)c->out;
+            pixels_to_bgra(px, c->out_size / 4);
+
+            if (!jxl_canvas_prepare(c)) {
+                free(c->out);
+                c->out      = NULL;
+                c->out_size = 0;
+                return JXL_STEP_ERROR;
+            }
+
+            int layer = c->layer_count - 1;
+            c->layers[layer].painted = jxl_layer_visible(c, layer);
+            if (c->layers[layer].painted) jxl_paint_layer(c, px);
+
+            free(c->out);
             c->out      = NULL;
             c->out_size = 0;
 
-            if (!image_set(into, c->w, c->h, bgra,
-                           c->opaque ? ALPHA_NO : ALPHA_UNKNOWN))
-                return JXL_STEP_ERROR;
+            if (!jxl_canvas_into(c, into)) return JXL_STEP_ERROR;
+
             ++c->cursor;
             return JXL_STEP_FRAME;
         }
@@ -473,6 +738,11 @@ LoadStatus dec_jxl_first(LoaderCtx* ctx_, Image* out, bool last_call, FrameInfo*
     c->cancel        = cancel;
     c->cancel_cookie = cancel_cookie;
 
+    const LayerState* want       = info ? info->layers : NULL;
+    int               want_count = info ? info->layer_count : 0;
+    c->want      = want;
+    c->want_count = want_count;
+
     /* A re-windable handle starts the walk over; a one-pass handle keeps
        walking, so its first frame is the one already reached. */
     if (!c->sequential && c->cursor >= 0) {
@@ -481,11 +751,17 @@ LoadStatus dec_jxl_first(LoaderCtx* ctx_, Image* out, bool last_call, FrameInfo*
         if (st == 0)  return LOAD_ERROR;
     }
 
-    JxlStep st = jxl_fetch_frame(c, &c->frame0);
-    if (st == JXL_STEP_CANCELLED) return LOAD_CANCELLED;
-    if (st != JXL_STEP_FRAME) {
-        jxl_report("libjxl produced no JPEG XL frame");
-        return LOAD_ERROR;
+    /* A still is the composite of every frame its codestream carries; an
+       animation hands over the first frame and the rest follow one by one. */
+    for (;;) {
+        JxlStep st = jxl_fetch_frame(c, &c->frame0);
+        if (st == JXL_STEP_CANCELLED) return LOAD_CANCELLED;
+        if (st == JXL_STEP_END)       break;
+        if (st != JXL_STEP_FRAME) {
+            jxl_report("libjxl produced no JPEG XL frame");
+            return LOAD_ERROR;
+        }
+        if (c->animated) break;
     }
 
     if (!loader_hand_over_frame(out, &c->frame0, last_call, c->streaming)) {
@@ -495,6 +771,7 @@ LoadStatus dec_jxl_first(LoaderCtx* ctx_, Image* out, bool last_call, FrameInfo*
     if (info) {
         info->index    = 0;
         info->delay_ms = c->delay_ms;
+        if (!jxl_report_layers(c, info)) return LOAD_ERROR;
     }
     return LOAD_OK;
 }
@@ -511,6 +788,8 @@ LoadStatus dec_jxl_next(LoaderCtx* ctx_, Image* inout, FrameInfo* info,
 
     c->cancel        = cancel;
     c->cancel_cookie = cancel_cookie;
+    c->want          = info ? info->layers : NULL;
+    c->want_count    = info ? info->layer_count : 0;
 
     JxlStep st = jxl_fetch_frame(c, inout);
     if (st == JXL_STEP_CANCELLED) return LOAD_CANCELLED;
@@ -520,6 +799,7 @@ LoadStatus dec_jxl_next(LoaderCtx* ctx_, Image* inout, FrameInfo* info,
     if (info) {
         info->index    = c->cursor;
         info->delay_ms = c->delay_ms;
+        if (!jxl_report_layers(c, info)) return LOAD_ERROR;
     }
     return LOAD_OK;
 }
@@ -545,6 +825,8 @@ LoadStatus dec_jxl_seek(LoaderCtx* ctx_, int frame_index, Image* out, FrameInfo*
 
     c->cancel        = cancel;
     c->cancel_cookie = cancel_cookie;
+    c->want          = info ? info->layers : NULL;
+    c->want_count    = info ? info->layer_count : 0;
 
     /* The walk only moves forward, so an index at or behind the cursor starts
        it over and runs up to the frame asked for. */
@@ -567,6 +849,7 @@ LoadStatus dec_jxl_seek(LoaderCtx* ctx_, int frame_index, Image* out, FrameInfo*
     if (info) {
         info->index    = c->cursor;
         info->delay_ms = c->delay_ms;
+        if (!jxl_report_layers(c, info)) return LOAD_ERROR;
     }
     return LOAD_OK;
 }

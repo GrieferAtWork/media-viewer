@@ -83,13 +83,22 @@ static LoadStatus jxl_open(const char* fixture, bool streaming,
     return st;
 }
 
+/* A handler that reports layers hands the test the array it built: the test owns
+   it and releases it after each frame. */
+static void jxl_release_layers(FrameInfo* fi)
+{
+    loader_layers_free(fi->layers, fi->layer_count);
+    fi->layers      = NULL;
+    fi->layer_count = 0;
+}
+
 /* Decode a fixture into `out`; returns false when the decode failed. */
 static bool jxl_decode_fixture(const char* fixture, Image* out)
 {
     const Loader* l = jxl_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
-    FrameInfo fi;
+    FrameInfo fi; memset(&fi, 0, sizeof fi);
 
     expect(jxl_open(fixture, true, NULL, NULL, &ctx, &info) == LOAD_OK,
            "%s could not be opened: %s", fixture, util_last_error());
@@ -326,7 +335,7 @@ static void t26_8_cut_codestream_reports_it(void)
 
     Image out;
     image_init(&out, test_app());
-    FrameInfo fi;
+    FrameInfo fi; memset(&fi, 0, sizeof fi);
     expect(l->first(ctx, &out, true, &fi, NULL, NULL) == LOAD_ERROR,
            "jxl_cut.jxl delivered a frame");
     expect(strstr(util_last_error(), "JPEG XL") != NULL,
@@ -429,7 +438,7 @@ static void t26_11_cancellation_stops_the_decode(void)
 
     Image out;
     image_init(&out, test_app());
-    FrameInfo fi;
+    FrameInfo fi; memset(&fi, 0, sizeof fi);
     long long before = test_image_live_bytes();
     CancelProbe stop_now;
     stop_now.calls     = 0;
@@ -458,7 +467,7 @@ static void t26_12_a_still_is_held_and_has_no_next(void)
 
     Image out;
     image_init(&out, test_app());
-    FrameInfo fi;
+    FrameInfo fi; memset(&fi, 0, sizeof fi);
 
     expect(l->first(ctx, &out, true, &fi, NULL, NULL) == LOAD_OK,
            "the picture could not be handed over: %s", util_last_error());
@@ -516,7 +525,7 @@ static void t26_13_no_preview_offers_no_thumbnail(void)
     /* The picture is still decodable after the preview pass. */
     Image out;
     image_init(&out, test_app());
-    FrameInfo fi;
+    FrameInfo fi; memset(&fi, 0, sizeof fi);
     expect(l->first(ctx, &out, true, &fi, NULL, NULL) == LOAD_OK,
            "the frame after the preview pass could not be decoded: %s", util_last_error());
     expect(out.w == 40 && out.h == 30, "the picture after the preview pass is %dx%d",
@@ -568,7 +577,7 @@ static void t26_15_a_preview_is_a_thumbnail(void)
 
     /* The frames are still decodable after the preview pass. */
     Image out; image_init(&out, test_app());
-    FrameInfo fi;
+    FrameInfo fi; memset(&fi, 0, sizeof fi);
     expect(l->first(ctx, &out, true, &fi, NULL, NULL) == LOAD_OK,
            "the frame after the preview pass could not be decoded: %s", util_last_error());
     expect_jxl_rgb(&out, 70, false, "jxl_thumb.jxl");
@@ -596,13 +605,14 @@ static void t26_16_an_animation_walks_its_frames(void)
     expect(info.loops == 0, "jxl_anim.jxl loops %d times", info.loops);
 
     Image out; image_init(&out, test_app());
-    FrameInfo fi;
+    FrameInfo fi; memset(&fi, 0, sizeof fi);
 
     expect(l->first(ctx, &out, true, &fi, NULL, NULL) == LOAD_OK,
            "the first frame of jxl_anim.jxl failed: %s", util_last_error());
     expect(fi.index == 0, "the first frame is numbered %d", fi.index);
     expect(fi.delay_ms == 100, "frame 0 is held %d ms", fi.delay_ms);
     expect_jxl_rgb(&out, 74, false, "jxl_anim.jxl frame 0");
+    jxl_release_layers(&fi);
 
     LoadStatus st = LOAD_OK;
     for (int i = 1; st == LOAD_OK && i < 3; ++i) {
@@ -612,10 +622,12 @@ static void t26_16_an_animation_walks_its_frames(void)
         expect(fi.index == i, "frame %d is numbered %d", i, fi.index);
         expect(fi.delay_ms == 100, "frame %d is held %d ms", i, fi.delay_ms);
         expect_jxl_rgb(&out, 74 + (unsigned)i, false, "jxl_anim.jxl frame");
+        jxl_release_layers(&fi);
     }
 
     expect(l->next(ctx, &out, &fi, NULL, NULL) == LOAD_END,
            "next() past the last frame returned %d", (int)st);
+    jxl_release_layers(&fi);
 
     /* Rewinding through first() replays the same frames. */
     expect(l->first(ctx, &out, true, &fi, NULL, NULL) == LOAD_OK,
@@ -623,6 +635,7 @@ static void t26_16_an_animation_walks_its_frames(void)
     expect(fi.index == 0 && fi.delay_ms == 100,
            "the replayed first frame is index %d held %d ms", fi.index, fi.delay_ms);
     expect_jxl_rgb(&out, 74, false, "the replayed frame 0");
+    jxl_release_layers(&fi);
 
     image_fini(&out);
     l->close(ctx);
@@ -651,7 +664,7 @@ static void t26_17_seek_lands_on_the_right_frame(void)
            check.w, check.h);
 
     Image out; image_init(&out, test_app());
-    FrameInfo fi;
+    FrameInfo fi; memset(&fi, 0, sizeof fi);
 
     const int wanted[] = { 2, 0, 1 };
     for (int i = 0; i < 3; ++i) {
@@ -660,6 +673,7 @@ static void t26_17_seek_lands_on_the_right_frame(void)
         expect(fi.index == wanted[i], "seek(%d) reports index %d", wanted[i], fi.index);
         expect(fi.delay_ms == 100, "frame %d is held %d ms", wanted[i], fi.delay_ms);
         expect_jxl_rgb(&out, 74 + (unsigned)wanted[i], false, "the sought frame");
+        jxl_release_layers(&fi);
     }
 
     /* Walking on from a seek continues where the seek stopped. */
@@ -667,10 +681,12 @@ static void t26_17_seek_lands_on_the_right_frame(void)
            "next() after seek(1) failed: %s", util_last_error());
     expect(fi.index == 2, "next() after seek(1) reports index %d", fi.index);
     expect_jxl_rgb(&out, 76, false, "the frame after seek(1)");
+    jxl_release_layers(&fi);
 
     expect(l->seek(ctx, 3, &out, &fi, NULL, NULL) == LOAD_ERROR,
            "seek() past the last frame returned %d", (int)l->seek(ctx, 3, &out, &fi,
                                                                    NULL, NULL));
+    jxl_release_layers(&fi);
 
     image_fini(&out);
     l->close(ctx);

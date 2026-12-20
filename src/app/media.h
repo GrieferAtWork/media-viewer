@@ -66,6 +66,10 @@ bool            media_toggle_layer(Media* media, int index);
 /* The layer visibility the next decode of this item composes. */
 const LayerState* media_layer_request(Media* media, int* out_count);
 
+/* The item takes over a layer array a decode of it reported: it becomes the list
+   the layer menu shows. */
+void media_take_layers(Media* media, LayerState* layers, int count);
+
 /* Put every layer back to the visibility the file itself gives. True when at least
    one of them was different, so a recompose is due; false when the picture already
    shows what the file says. */

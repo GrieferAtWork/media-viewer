@@ -29,6 +29,17 @@ struct Anim {
     LoaderCtx*    _decode_context;     /* [0..1] [lock(_lock)] [owned] open decode of the file */
     bool          _decoding;           /* [lock(_lock)] a pump pass is reading a frame */
 
+    LayerState*   _layers;             /* [0..1] [owned] [0.._layer_count] the visibility each
+                                       frame of the run is composited with; only the pump
+                                       replaces it, so a decode can read it unlocked */
+    int           _layer_count;        /* [lock(_lock)] entries of _layers */
+    LayerState*   _pending;            /* [0..1] [owned] [0.._pending_count] a visibility the
+                                       UI thread queued; taken over by the next pump pass */
+    int           _pending_count;      /* [lock(_lock)] entries of _pending */
+    LayerState*   _reported;           /* [0..1] [owned] [0.._reported_count] the layers the
+                                       last decoded frame reported, from its own array */
+    int           _reported_count;     /* [lock(_lock)] entries of _reported */
+
     int           _frame_count;        /* [lock(_lock)] frames of the item */
     int           _declared_loops;     /* [const] loops the file declares */
     int           _passes_left;        /* [lock(_lock)] 0: forever */
@@ -56,6 +67,24 @@ struct Anim {
 
 static bool frames_are_cached(Anim* anim)   /* caller holds _lock */
 { return anim->_cached_frames != NULL; }
+
+/* The layer array the handler handed back, taken over for the screen; the
+   request array belongs to the caller and is never taken. */
+static void take_reported(const FrameInfo* fi, const LayerState* want,
+                          LayerState** out_layers, int* out_count)
+{
+    app_assert(fi != NULL);
+    app_assert(out_layers != NULL);
+    app_assert(out_count != NULL);
+
+    if (fi->layers && fi->layers != want) {
+        *out_layers = fi->layers;
+        *out_count  = fi->layer_count;
+    } else {
+        *out_layers = NULL;
+        *out_count  = 0;
+    }
+}
 
 /* How long frame `index` is held. */
 static int frame_delay(Anim* anim, int index)   /* caller holds _lock */
@@ -98,6 +127,9 @@ static void anim_destroy(Anim* anim)
     }
     free(anim->_cached_delays);
     image_fini(&anim->_decode_slot);
+    loader_layers_free(anim->_layers, anim->_layer_count);
+    loader_layers_free(anim->_pending, anim->_pending_count);
+    loader_layers_free(anim->_reported, anim->_reported_count);
     image_fini(&anim->_screen_buffer);
     if (anim->_decode_context && anim->_loader) anim->_loader->close(anim->_decode_context);
     if (anim->_quiet_event) gle_warnif(!CloseHandle(anim->_quiet_event));
@@ -107,8 +139,11 @@ static void anim_destroy(Anim* anim)
 /* ------------------------------------------------------ taking the item over */
 
 /* Grow the cache until frame `index` is in it; its delay comes out through
-   `out_delay`. The loader thread only. */
-static LoadStatus cache_reach(Anim* anim, int index, LoaderCtx* ctx, int* out_delay)
+   `out_delay`. The layer array the handler reports comes out through
+   `out_layers`/`out_count`. The loader thread only. */
+static LoadStatus cache_reach(Anim* anim, int index, LoaderCtx* ctx, int* out_delay,
+                              const LayerState* want, int want_count,
+                              LayerState** out_layers, int* out_count)
 {
     for (;;) {
         AcquireSRWLockExclusive(&anim->_lock);
@@ -145,11 +180,14 @@ static LoadStatus cache_reach(Anim* anim, int index, LoaderCtx* ctx, int* out_de
         ReleaseSRWLockExclusive(&anim->_lock);
 
         FrameInfo fi;
-        fi.index    = slot;
-        fi.delay_ms = 0;
+        fi.index       = slot;
+        fi.delay_ms    = 0;
+        fi.layers      = (LayerState*)want;   /* read-only for the handler */
+        fi.layer_count = want_count;
         LoadStatus st = anim->_loader->next(ctx, &anim->_cached_frames[slot],
                                            &fi, NULL, NULL);
         if (st != LOAD_OK) return st;
+        take_reported(&fi, want, out_layers, out_count);
 
         AcquireSRWLockExclusive(&anim->_lock);
         anim->_cached_delays[slot] = fi.delay_ms;
@@ -163,15 +201,21 @@ static LoadStatus cache_reach(Anim* anim, int index, LoaderCtx* ctx, int* out_de
    decode is safe even if the harvest swaps buffers while it runs. `ctx` is the
    context the pump holds, `previous` the frame the pump was at. */
 static LoadStatus produce_frame(Anim* anim, int index, LoaderCtx* ctx,
-                                int previous, int* out_delay)
+                                int previous, int* out_delay,
+                                const LayerState* want, int want_count,
+                                LayerState** out_layers, int* out_count)
 {
-    if (frames_are_cached(anim)) return cache_reach(anim, index, ctx, out_delay);
+    if (frames_are_cached(anim))
+        return cache_reach(anim, index, ctx, out_delay, want, want_count,
+                           out_layers, out_count);
 
     if (!ctx) return LOAD_ERROR;
 
     FrameInfo fi;
-    fi.index    = index;
-    fi.delay_ms = 0;
+    fi.index       = index;
+    fi.delay_ms    = 0;
+    fi.layers      = (LayerState*)want;   /* read-only for the handler */
+    fi.layer_count = want_count;
 
     LoadStatus st;
     if (index == 0) {
@@ -184,11 +228,51 @@ static LoadStatus produce_frame(Anim* anim, int index, LoaderCtx* ctx,
         return LOAD_ERROR;
     }
 
-    if (st == LOAD_OK) *out_delay = fi.delay_ms;
+    if (st == LOAD_OK) {
+        *out_delay = fi.delay_ms;
+        take_reported(&fi, want, out_layers, out_count);
+    }
     return st;
 }
 
+/* A copy of a layer list: the pump owns what a decode is composed with. NULL
+   `out_count` is 0 then. */
+static LayerState* layers_copy(const LayerState* src, int count, int* out_count)
+{
+    app_assert(out_count != NULL);
+
+    if (!src || count <= 0) { *out_count = 0; return NULL; }
+
+    LayerState* copy = (LayerState*)calloc((size_t)count, sizeof(LayerState));
+    if (!copy) {
+        util_set_error("out of memory for the layers of the animation");
+        *out_count = 0;
+        return NULL;
+    }
+    for (int i = 0; i < count; ++i) {
+        copy[i].visible      = src[i].visible;
+        copy[i].file_visible = src[i].file_visible;
+        copy[i].name         = src[i].name ? heap_strdup(src[i].name) : NULL;
+    }
+    *out_count = count;
+    return copy;
+}
+
 /* ------------------------------------------------------------- the pump */
+
+/* The visibility the UI thread queued becomes the one the run composites with.
+   Only the pump touches `_layers`, so a decode can read it without the lock.
+   The caller holds `_lock`. */
+static void apply_pending_layers(Anim* anim)
+{
+    if (!anim->_pending) return;
+
+    loader_layers_free(anim->_layers, anim->_layer_count);
+    anim->_layers      = anim->_pending;
+    anim->_layer_count = anim->_pending_count;
+    anim->_pending     = NULL;
+    anim->_pending_count = 0;
+}
 
 /* The loader thread's pump: runs while the accumulator has a frame to ask for.
    Nothing else decodes. The caller holds a reference for the whole pass. */
@@ -229,14 +313,23 @@ void anim_pump(Anim* anim)
         }
 
         LoaderCtx* ctx = anim->_decode_context;
+        apply_pending_layers(anim);
+        const LayerState* want      = anim->_layers;
+        int               want_count = anim->_layer_count;
         anim->_decoding = true;
         ReleaseSRWLockExclusive(&anim->_lock);
 
-        LoadStatus st = produce_frame(anim, target, ctx, previous, &delay);
+        LayerState* reported  = NULL;
+        int         reported_count = 0;
+        LoadStatus st = produce_frame(anim, target, ctx, previous, &delay,
+                                     want, want_count, &reported, &reported_count);
 
         AcquireSRWLockExclusive(&anim->_lock);
         anim->_decoding = false;
         if (st == LOAD_OK) anim->_delivered_delay_ms = delay;
+        loader_layers_free(anim->_reported, anim->_reported_count);
+        anim->_reported       = reported;
+        anim->_reported_count = reported_count;
 
         /* The item left the screen while the frame was being read: the decode
            wrote into buffers this object still owns, and they go with it. */
@@ -278,9 +371,11 @@ void anim_pump(Anim* anim)
             return;
         }
 
-        /* Every frame of a cached run is resident: the decoder is done. */
+        /* Every frame of a cached run is resident: the decoder is done, unless
+           the picture has layers, whose visibility changes ask for a re-walk. */
         if (frames_are_cached(anim) && anim->_decode_context && anim->_frame_count > 0 &&
-            anim->_cache_filled >= anim->_frame_count) {
+            anim->_cache_filled >= anim->_frame_count &&
+            anim->_layer_count <= 1 && anim->_reported_count <= 1) {
             LoaderCtx* done = anim->_decode_context;
             anim->_decode_context = NULL;
             anim->_loader->close(done);
@@ -327,6 +422,14 @@ static bool harvest_locked(Anim* anim)
     anim->_delivered_frame  = -1;
     anim->_current_frame    = index;
     anim->_current_delay_ms = delay;
+
+    /* Layers the run discovered beyond the list the item has: the item takes
+       them over so the layer menu names every frame of the file. */
+    if (anim->_reported && anim->_reported_count > media_layer_count(anim->_media)) {
+        media_take_layers(anim->_media, anim->_reported, anim->_reported_count);
+        anim->_reported       = NULL;
+        anim->_reported_count = 0;
+    }
 
     /* A frame that never ends has no play state: the pump holds it there. */
     if (delay >= FRAME_DELAY_FOREVER) anim->_playing = false;
@@ -390,6 +493,12 @@ Anim* anim_create(struct Media* media, MediaStage* stage, Image* display,
     anim->_run_finished      = false;
     anim->_display           = display;         /* playback owns its buffer */
     image_init(&anim->_decode_slot, window_app(owner_window));
+
+    /* The visibility the item's picture is composed with travels with every
+       frame the pump reads. */
+    int request_count = 0;
+    anim->_layers      = layers_copy(media_layer_request(media, &request_count),
+                                     request_count, &anim->_layer_count);
 
     if (stage->keep_frames) {
         /* The frame the decode produced is the first entry of the cache, and it
@@ -652,6 +761,47 @@ void anim_seek_ms(Anim* anim, int ms)   // [lock]
     ReleaseSRWLockExclusive(&anim->_lock);
 
     anim_seek(anim, index);
+}
+
+/* The visibility every frame of the run composites with. The frame on screen is
+   read again with it; frames held in the cache were composed with the previous
+   one, so they are dropped. */
+void anim_set_layers(Anim* anim, const LayerState* want, int count)   // [lock]
+{
+    app_assert(anim != NULL);
+
+    AcquireSRWLockExclusive(&anim->_lock);
+
+    int copied = 0;
+    LayerState* copy = layers_copy(want, count, &copied);
+    if (!copy && count > 0) {
+        ReleaseSRWLockExclusive(&anim->_lock);
+        return;
+    }
+    loader_layers_free(anim->_pending, anim->_pending_count);
+    anim->_pending     = copy;
+    anim->_pending_count = copied;
+
+    if (!anim->_retired && anim->_current_frame >= 0) {
+        if (anim->_cached_frames) {
+            /* The buffer the screen views belongs to the display from here on;
+               the rest of the cache goes, so the frames are read again. */
+            for (int i = 0; i < anim->_cache_filled; ++i) {
+                if (i == anim->_current_frame) continue;
+                image_fini(&anim->_cached_frames[i]);
+            }
+            free(anim->_cached_frames);
+            free(anim->_cached_delays);
+            anim->_cached_frames  = NULL;
+            anim->_cached_delays  = NULL;
+            anim->_cache_capacity = 0;
+            anim->_cache_filled   = 0;
+        }
+        anim->_requested_frame = anim->_current_frame;
+    }
+    ReleaseSRWLockExclusive(&anim->_lock);
+
+    loader_wake(media_loader(anim->_media));
 }
 
 int anim_current_frame(Anim* anim)   // [lock]

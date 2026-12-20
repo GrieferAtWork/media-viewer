@@ -390,6 +390,13 @@ const LayerState* media_layer_request(Media* m, int* out_count)
     return m->_layers;
 }
 
+/* The item takes over a layer array a decode of it reported. */
+void media_take_layers(Media* m, LayerState* layers, int count)
+{
+    app_assert(m != NULL);
+    media_set_layers(m, layers, count);
+}
+
 /* Every layer back to the visibility the file gives. True when at least one of
    them was painted differently: only then is there something to recompose. */
 bool media_layers_put_back(Media* m)
@@ -406,10 +413,18 @@ bool media_layers_put_back(Media* m)
 }
 
 /* Recompose this item's picture with `want` (NULL: what the file gives): the
-   context its decoder left open is driven again on its loader thread. */
+   context its decoder left open is driven again on its loader thread. An
+   animated item takes the visibility into its playback, which reads the frames
+   again with it. */
 bool media_recompose(Media* m, const LayerState* want, int count)
 {
     app_assert(m != NULL);
+
+    Anim* anim = media_anim(m);
+    if (anim) {
+        anim_set_layers(anim, want, count);
+        return true;
+    }
     return loader_recompose(&m->_loader, want, count);
 }
 MediaOverlay*   media_overlay(Media* m)   { app_assert(m != NULL); return &m->_overlay; }

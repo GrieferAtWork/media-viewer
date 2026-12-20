@@ -101,6 +101,21 @@ the buffer rather than decoding again. A handler whose frames cannot advance on
 their own reports `loops = 1` with `FRAME_DELAY_FOREVER` delays
 (`doc/decoders/ico.md`, `doc/decoders/pcx.md`).
 
+## Layers
+
+`anim_set_layers(anim, want, count)` is the recompose entry point for an animated
+item: the visibility becomes `_pending`, which the pump swaps into `_layers` at the
+top of a pass, so every frame it produces is composed with it. The queued copy is a
+`strdup`'d clone; only the pump touches `_layers`. A flip while a frame is on screen
+drops the frame cache - every cached `Image` except the one the display aliases - and
+queues the frame already on screen, so it is read again with the new visibility. The
+full-load decoder stays open while the handler reports layers, since a flip needs a
+fresh walk.
+
+What the handler reports for a frame is kept in `_reported`; on harvest, a longer
+list than the item has is handed to the item with `media_take_layers`, so the layer
+menu names every frame the run has walked (`doc/decoders/jxl.md`).
+
 ## Looping
 
 `_passes_left = loop_animations ? info.loops : 1`; 0 = forever. `next_frame_index`

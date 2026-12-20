@@ -47,6 +47,7 @@ tests the optimized build).
 | 34 | T34.1 – T34.20 | Paint.NET: routing, magic, geometry, the header preview, layer surfaces, blend modes, opacity, invisible layers, chunk order, cancellation |
 | 35 | T35.1 – T35.15 | Layer visibility: names, defaults and the file's own visibility reported by a decoder, requested compositing, meaningless requests, decoders without layers, the "Layers" menu entry, its sub-menu, toggling, reload, navigation, the recompose re-using the open context on a loader worker, worker release for a resting layered still, a preloaded layered file decoded once, a back-and-forth step that recomposes nothing |
 | 36 | T36.1 – T36.11 | The layer list on the band: the button only with layered media and its glyph, its far-end placement and the gap around it for every band position and alignment, the list carrying the sub-menu's entries, its box facing the window centre, a release over an entry flipping that layer and recomposing, a release on the button keeping the list open, a press elsewhere closing it without swallowing the click, the highlight following the pointer, the entries following the media on screen, a narrow band dropping the button, a list that cannot fit staying closed |
+| 37 | T37.1 – T37.10 | Layers in JPEG XL: every codestream frame a named layer in file order, all layers painted reproducing the picture the file displays, a layer left out, a crop and an add blend, a request past the last frame, the visibility carried by every frame of a run, the "Layers" menu entry and its entries, a click recomposing a still, a flip holding while frames advance, the band's layer button over a run |
 
 ## Waiting for asynchronous work
 
@@ -246,3 +247,7 @@ budget: the host is down-clocked, not the code.
 - T15.75
 - T15.76
 - T16.10
+- T26.15, T26.16, T26.17, T37.1, T37.2, T37.4, T37.5, T37.6
+
+The JPEG XL fixtures are encoded by libjxl, so the test that first writes one of
+them spends the encoder's warm-up inside its own attempt.

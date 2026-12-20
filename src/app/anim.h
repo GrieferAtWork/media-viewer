@@ -71,6 +71,10 @@ int anim_frame_count(Anim* anim);       // [lock]
    of FRAME_DELAY_FOREVER (a frame that never advances) counts as nothing. */
 int anim_total_ms(Anim* anim);          // [lock]
 
+/* The UI thread: the visibility the frames of the run composite with. The frame
+   on screen is read again with it. */
+void anim_set_layers(Anim* anim, const LayerState* want, int count);  // [lock]
+
 
 
 #ifndef WITHOUT_TESTS

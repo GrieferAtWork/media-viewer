@@ -12,12 +12,26 @@ tail of the block for the next turn.
 |---|---|
 | codestream | starts with `FF 0A`; `JXL_DEC_BASIC_INFO` gives `xsize`/`ysize`, `alpha_bits`, `have_animation` and the animation's `tps_numerator`/`tps_denominator`/`num_loops` |
 | container | the signature box `00 00 00 0C 'J' 'X' 'L' ' ' 0D 0A 87 0A`, then an `ftyp` box and the `jxlc`/`jxlp` boxes whose bodies are the codestream |
-| frames | `JXL_DEC_FRAME` reports the frame header (`duration`), `JXL_DEC_FULL_IMAGE` the composited frame |
+| frames | coalescing is off (`JxlDecoderSetCoalescing(JXL_FALSE)`), so `JXL_DEC_FRAME` reports the header of one codestream frame - `duration`, `is_last`, the name and `layer_info` (crop, blend mode) - and `JXL_DEC_FULL_IMAGE` delivers that frame's pixels, cropped to `layer_info` when it has a crop |
 
 - `open` subscribes to basic info, frames, full images and the preview, reads the
   basic info and reports `width`/`height`, `frames = 1` for a still and `0` while
   an animation is being walked, `loops` from the animation header (0 = forever),
   and `can_seek` from the handle.
+- **Layers.** Every frame of the codestream is a layer of the picture. The handler
+  keeps its own `w`-by-`h` BGRA canvas, cleared by `jxl_restart` and left as the
+  last frame left it otherwise: each frame is blended onto it in file order with
+  the blend mode its header carries (`replace` copies, `add` sums clamped,
+  `blend` mixes with the frame's own alpha - a frame without alpha is copied,
+  `muladd` weights the background by that alpha and adds, `mul` multiplies), and
+  the canvas is the delivered picture. The visibility the caller put in
+  `FrameInfo.layers`/`layer_count` decides which frames are blended; entries past
+  the last frame are ignored, a count of 0 or less paints them all.
+  `first`, `next` and `seek` report one `LayerState` per frame walked so far, in
+  file order, carrying the visibility this walk painted it with and `file_visible`
+  = true (a codestream has no per-frame visibility flag), named by
+  `JxlDecoderGetFrameName` when the frame has a name. A codestream whose last
+  frame is the only one reports no layers.
 - Each frame is delivered as 8-bit RGBA, converted to BGRA by `pixels_to_bgra`.
   A codestream with `alpha_bits == 0` is recorded `ALPHA_NO`; anything else is
   `ALPHA_UNKNOWN`, settled by the first read.
@@ -54,8 +68,11 @@ encoder (`libjxlenc-d.lib` / `libjxlenc-r.lib`, built by
 `src\external\libjxl\build.bat`) in lossless
 mode, so a fixture reproduces the seeded pixels bit for bit. A bare codestream
 is written; `spec->thumb_w/thumb_h/thumb_seed` add an embedded preview frame and
-`spec->frames/frame_delay_ms` make it an animation. `write_container` wraps an
-existing codestream in a JXL container.
+`spec->frames/frame_delay_ms` make it an animation. `spec->layers` gives each
+frame a name, a crop (`x0, y0, w, h`; 0 = the whole picture), a blend mode and its
+own seed, written with `JxlEncoderSetFrameHeader` and `JxlEncoderSetFrameName`.
+`fixture_jxl_composite(spec, up_to, visible, x, y)` is the pixel the layers
+composite to. `write_container` wraps an existing codestream in a JXL container.
 
 | name | shape | used by |
 |---|---|---|
@@ -65,6 +82,9 @@ existing codestream in a JXL container.
 | `jxl_thumb.jxl` | 40x30 RGB (seed 70) with a 10x8 preview (seed 73) | T26.15 |
 | `jxl_anim.jxl` | 20x16 RGB, 3 frames seeded 74, 75, 76, 100 ms each, loops forever | T26.16 |
 | `jxl_anim_thumb.jxl` | that animation plus a 5x4 preview (seed 75) | T26.17, T26.18 |
+| `jxl_layers.jxl` | 16x12 RGB: "Bottom" (seed 80) whole, "Middle" (81) at 2,2 8x6, "Top" (82) at 5,0 4x4 | T37.1, T37.2, T37.3, T37.5, T37.7, T37.8 |
+| `jxl_layers_add.jxl` | 8x8 RGB: "Base" (83) whole, "Added" (84) at 1,1 5x5 added | T37.4 |
+| `jxl_layers_anim.jxl` | 20x16 RGB, 100 ms frames: "First" (85) whole, "Second" (86) at 4,4 6x6, "Third" (87) at 8,0 4x8 | T37.6, T37.9, T37.10 |
 | `jxl_container.jxl` | `jxl_rgb.jxl`'s codestream in a container: signature box, `ftyp` box, `jxlc` box | T26.3, T26.7 |
 | `jxl_head_only.jxl` | the first 2 bytes of `jxl_rgb.jxl`, the codestream marker only | T26.8 |
 | `jxl_cut.jxl` | the first 40 bytes of `jxl_rgb.jxl` | T26.8 |
@@ -75,5 +95,9 @@ existing codestream in a JXL container.
 
 T26.1–T26.18 (routing, codestream and container signatures, geometry, RGB/gray/alpha
 frames, a codestream in a container, cut and non-JXL files, cancellation, embedded
-previews, animations and frame seeking, on-screen still and animated media). Full
-catalogue: `doc/selftest.md`.
+previews, animations and frame seeking, on-screen still and animated media) and
+T37.1–T37.10 (named layers in file order, the composite of all layers equals the
+picture the file displays, a layer left out, a crop and an add blend, a request
+past the last frame, the visibility of every frame of a run, the layer menu, a
+layer click on a still, a layer flip while frames advance, the band's layer button
+over a run). Full catalogue: `doc/selftest.md`.

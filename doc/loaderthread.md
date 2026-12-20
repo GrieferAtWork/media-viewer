@@ -199,6 +199,8 @@ worker then hands itself back to the pool: the recompose claims a worker only fo
 as it runs. When no worker can be claimed, the recompose runs on the calling thread. A
 recompose on a loader that keeps no context returns false and does nothing.
 `loader_thread_fini` closes the context through its handler and frees the queued request.
+An animated item keeps no layer context: its recompose reaches the playback object
+(`doc/anim.md`), whose pump carries the visibility into every frame it decodes.
 
 ## Nudging the UI thread
 
