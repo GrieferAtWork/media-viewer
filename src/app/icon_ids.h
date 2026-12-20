@@ -49,14 +49,11 @@
 
 /* The glyph of "Enter fullscreen": four arrows diverging towards the monitor's
    corners. It belongs to no control-bar button, only to the menu entry. */
-#define CMD_ICON_ENTER_FULLSCREEN  35
+#define CMD_ICON_ENTER_FULLSCREEN 35
 
 /* The glyph of a label-only menu entry that groups the pan commands: the
    four-way arrow. It belongs to no command. */
-#define CMD_ICON_PAN               36
-
-/* Highest icon resource id; the glyph cache in icons.c is sized by it. */
-#define ICON_ID_MAX               38
+#define CMD_ICON_PAN              36
 
 /* The glyph of the "Layers" menu entry: three stacked sheets. */
 #define CMD_ICON_LAYERS           37
@@ -64,5 +61,8 @@
 /* The mark of a layer that is painted: a tick. It belongs to no command; the
    layer entries of the menu use it, and a hidden layer has no glyph at all. */
 #define CMD_ICON_LAYER_ON         38
+
+/* Highest icon resource id; the glyph cache in icons.c is sized by it. */
+#define ICON_ID_MAX               38
 
 #endif

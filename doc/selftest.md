@@ -103,6 +103,21 @@ Files that exist only to feed the type probe: `clip.mp4/mkv/avi/flv` and
 container magic: the extension alone identifies it), `empty.png` (0 B),
 `truncated_bmp.bmp` ("BMx"), `mystery.dat`.
 
+## Solo tests
+
+A test that counts a process-wide resource sees the resources held by the tests
+running beside it. Such a test is registered with `SOLO_UNIT_TEST`/`SOLO_INTEGRATION_TEST`:
+it is handed out only when no other test is running, and no other test starts while
+it runs (`doc/harness.md`).
+
+`test_app()` is a per-thread context (`test_context.c`: `static __declspec(thread)
+TestContext g_test_context`, one `Application` per test), so `test_image_live_buffers()`,
+`test_failure_count()` and the per-thread last error are each a test's own - counting
+them needs no solo registration. Process-wide means the loader worker pool, the window/GDI
+state and the debug heap tracker.
+
+- T8.5 — animation residency across the shared loader pool
+
 
 ## Known flaky tests
 
@@ -131,6 +146,15 @@ the issue starts.
 
 ---
 
+### T2.19
+
+```
+  FAIL  T2.19    the view order has no current file after the drop
+```
+
+The view-order loader thread writes the current entry while the drop handler is
+setting it.
+
 ### T2.24
 
 ```
@@ -140,24 +164,6 @@ the issue starts.
 The `WM_DROPFILES` handler reads the dropped name through `DragQueryFileW` while
 other tests are still opening and closing windows on their loader threads; in a
 full release run the query occasionally returns an empty name.
-
-### T16.22
-
-```
-  FAIL  T16.22   the shown item's overlay state changed
-```
-
-A cached decode on a loader thread reaches its overlay arm while the test reads the
-overlay state of the shown item.
-
-### T2.19
-
-```
-  FAIL  T2.19    the view order has no current file after the drop
-```
-
-The view-order loader thread writes the current entry while the drop handler is
-setting it.
 
 ### T8.75
 
@@ -180,21 +186,14 @@ In a full release run, alongside an `loader_body_impl: assertion failure ... loa
 != NULL` reported for another thread: a worker body starts while the loader it was
 claimed for is already gone.
 
-## Solo tests
+### T16.22
 
-A test that counts a process-wide resource sees the resources held by the tests
-running beside it. Such a test is registered with `SOLO_UNIT_TEST`/`SOLO_INTEGRATION_TEST`:
-it is handed out only when no other test is running, and no other test starts while
-it runs (`doc/harness.md`).
+```
+  FAIL  T16.22   the shown item's overlay state changed
+```
 
-`test_app()` is a per-thread context (`test_context.c`: `static __declspec(thread)
-TestContext g_test_context`, one `Application` per test), so `test_image_live_buffers()`,
-`test_failure_count()` and the per-thread last error are each a test's own - counting
-them needs no solo registration. Process-wide means the loader worker pool, the
-`.ini` beside the exe, the posstore database, the window/GDI state and the debug heap
-tracker.
-
-- T8.5 — animation residency across the shared loader pool
+A cached decode on a loader thread reaches its overlay arm while the test reads the
+overlay state of the shown item.
 
 ## Budget issues
 
