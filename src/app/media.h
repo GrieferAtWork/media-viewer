@@ -84,11 +84,11 @@ void media_remember_position(Media* media);   // [lock]
 void media_set_displayed(Media* media, bool displayed);   // [lock]
 
 /* Apply a stage the loader thread published. True when one was applied. The
-    frames of a playing item are taken by media_harvest_frame, never here. */
+   frames of a playing item are taken by media_harvest_frame, never here. */
 bool media_poll(Media* media);
 
 /* The UI thread's frame step: take the frame the item's playback produced since
-    the last pass. True when the screen's frame changed. */
+   the last pass. True when the screen's frame changed. */
 bool media_harvest_frame(Media* media);
 
 /* true while this item's frames advance with time: a running animation or video. */
