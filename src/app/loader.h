@@ -138,7 +138,7 @@ typedef struct Loader {
 
     LoaderOpenFn   open;
     LoaderLoadFn   load;    /* NULL when the format has no embedded preview */
-    LoaderFirstFn  first;
+    LoaderFirstFn  first;   /* NULL => not a regular image */
     LoaderNextFn   next;    /* NULL => not animated */
     LoaderSeekFn   seek;    /* NULL => frames cannot be addressed by index */
     LoaderRasterFn raster;  /* NULL => a bitmap format */
