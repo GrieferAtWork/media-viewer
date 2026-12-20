@@ -126,11 +126,11 @@ char*       win_error_text_dbg(DWORD code LEAK_DBG__PARAMS);
 #define win_error_text(code) win_error_text_dbg(code LEAK_DBG__HERE)
 
 /* Modal dialog on the calling thread. The message is formatted printf-style,
-    widened and released inside the call. */
+   widened and released inside the call. */
 void        show_messagebox(const char* fmt, ...);
 
 /* Attaches the console of the process that launched this GUI-subsystem process.
-    Returns true when output has somewhere to go. */
+   Returns true when output has somewhere to go. */
 bool        util_attach_console(void);
 
 /* DPI-aware pixel sizing helper: logical (96dpi) value -> device pixels. */
