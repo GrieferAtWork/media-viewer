@@ -29,18 +29,22 @@ composite pass.
 | `loader_thread_init` | pops and claims a parked worker, or creates a new thread when the pool is empty. The worker belongs to that `LoaderThread` until its decode has nothing left to do |
 | `loader_thread_fini` | waits for the worker's body to end, then hands the worker back: parks it if there is room, otherwise tells it to exit, joins it and closes its handles |
 | idle | a parked worker waits for the next claim for `loader-thread-worker-timeout-ms` (30000), then removes itself from the pool (a claim arriving while it leaves is served instead), closes its handles and ends |
-| `loader_pool_clear()` | every parked worker exits, is joined and freed. Called at exit (`shutdown_all`) and by the harness before each test |
+| `loader_pool_clear()` | every live worker — parked or still running a loader — exits, is joined and freed. Called at exit (`shutdown_all`) and by the harness before each test |
 
 A worker is a `LoaderWorker` (`_thread`, `_claim` — auto-reset event —, the
-`LoaderThread` it is claimed for (NULL while it sits in the pool), the idle
-timeout it waits with, an exit flag, and the `_sta` flag marking the
-COM (STA) context it opened for the shell thumbnail cache — `doc/thumbcache.md`).
+`LoaderThread` it is claimed for (NULL while it sits in the pool), `_next` in the
+list of live workers, the idle timeout it waits with, an exit flag, and the `_sta`
+flag marking the COM (STA) context it opened for the shell thumbnail cache —
+`doc/thumbcache.md`).
 `worker_loop` waits on `_claim`, runs `loader_thread_body` for the claimed loader,
 then parks again. Claiming, parking and retiring all happen under `g_pool_lock`,
 so "in the pool" is the whole story of who is idle: a worker gives up its loader
-before it is put in the pool, never after. Joining a worker that must
-exit happens outside that lock. Before a worker thread ends — retired by itself
-or joined by the pool owner — `thumbcache_thread_release()` ends its COM context.
+before it is put in the pool, never after. Every worker that exists — parked or
+running a loader — is chained through `_next` on `g_workers`, registered before its
+thread is created and unregistered by the thread that ends on its own. Joining a
+worker that must exit happens outside that lock. Before a worker thread ends —
+retired by itself or joined by the pool owner — `thumbcache_thread_release()` ends
+its COM context.
 
 A worker whose loader has no pump left to run hands itself back to the pool
 (`worker_self_park`); a full pool makes room for it by dropping an idle parked
@@ -50,12 +54,14 @@ seen at rest has already released its worker. The body goes on using the loader
 after the park, so `loader_thread_fini` waits for `_finished_event` — set by the
 body at its end — whenever a worker was ever claimed for it. A parked worker
 holds no loader at all: it keeps only the idle timeout read from the config when
-it came back.
+it came back. A worker detached from a loader that has been retired keeps the
+timeout it last used: that loader has no window left to read the config from.
 
 | entry point | what it does |
 |---|---|
 | `loader_thread_init(loader, media, window, path, displayed)` / `loader_thread_fini(loader)` | prepare/retire the object, its events and worker; `fini` also destroys the `Video` the worker made. false plus a last-error message if the events or thread can't be created |
-| `loader_pool_clear()` | empty the pool |
+| `loader_pool_clear()` | end every live worker thread |
+| `loader_take_media(loader, media)` | stop this loader's item without waiting for its worker: `_stop_requested` is set, the pump, the decode gate and `_state_event` are woken, and the item is held in `_media_owned`. true when a body is in flight — the loader owns the item and frees it when its last body ends; false when none is, leaving the object to the caller |
 | `loader_abandon(loader)` | the item is no longer on screen: the decode stops at its next unit of work and publishes nothing; the worker stays up for playback |
 | `loader_wake(loader)` | wake the worker so it runs its pump |
 | `loader_set_displayed(loader, displayed)` / `loader_displayed(loader)` | put the loader's item on or off the screen; going on wakes the pump and, when the worker is down, claims one again |
@@ -68,6 +74,16 @@ it came back.
 | `test_loader_thread_id(loader)` | the loader's thread id, 0 while it is down |
 | `test_loader_pending_stages(loader)` | published stages not yet harvested |
 | `test_loader_preview(loader)` / `test_loader_first_frame(loader)` | a preview was handed over / frame 0 is decodable |
+
+## Retiring an item
+
+`media_destroy` never waits for a decode (`doc/media.md`). With no body in flight it
+closes the loader and frees the item on the calling thread. With one running, the
+item's window, watch, overlay, pane and buffers are released there first, and
+`loader_take_media` hands the storage to `_media_owned`: the last body of that
+loader takes the item, detaches the worker it runs on, closes the loader and frees
+the item with `media_release`. A body claimed by a stopped loader decodes nothing,
+and a retired loader posts no `WM_APP` nudge: its window is gone.
 
 ## Stages
 
@@ -200,11 +216,13 @@ still answers `test_loader_first_frame` before its terminal state.
 
 ## Locking
 
-- `_lock` (an `SRWLOCK`) protects status, flags, the stage queue and head/count; API
-  functions touching them are marked `// [lock]` in the header.
+- `_lock` (an `SRWLOCK`) protects status, flags, the stage queue, head/count and the
+  retired item in `_media_owned`; API functions touching them are marked `// [lock]`
+  in the header.
 - The terminal hand-over of a decode (queueing its stage, clearing `_overlay_armed`,
   writing the status) runs with `_lock` held.
-- `g_pool`/`g_pool_count` and the `_claim` events are guarded by `g_pool_lock`.
+- `g_pool`/`g_pool_count`, the live-worker list `g_workers` and the `_claim` events are
+  guarded by `g_pool_lock`.
 - Config reads from the loader thread use `config_rlock()`/`config_runlock()`.
 - `loader_thread_fini(loader)` sets `_stop_requested`, wakes the pump, waits for
   `_finished_event` (always, once a worker was claimed for the loader: a worker that

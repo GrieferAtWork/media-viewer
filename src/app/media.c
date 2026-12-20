@@ -219,7 +219,6 @@ void media_destroy(Media* media)
        destroys. */
     media_clear(media);
 
-    loader_thread_fini(&media->_loader);    /* the decode stops before the item goes */
     if (media->_watch) {                    /* its file stops being watched */
         watch_manager_remove(window_change_manager(media->_owner_window), media->_watch);
         media->_watch = NULL;
@@ -228,6 +227,24 @@ void media_destroy(Media* media)
     media_overlay_fini(&media->_overlay); /* the buttons go with the item */
     media_set_layers(media, NULL, 0);     /* the layer list goes with the item */
 
+    /* A NULL owner window says the same thing as the emptied parts around it:
+       everything but `_loader` is gone and the item belongs to its loader thread. */
+    media->_owner_window = NULL;
+
+    /* A worker still running its decode is told to stop and keeps the object: it
+       closes its loader and frees the item when its body ends. The calling thread
+       never waits for a decode. */
+    if (loader_take_media(&media->_loader, media)) return;
+
+    loader_thread_fini(&media->_loader);
+    free(media);
+}
+
+/* The storage of an item the calling thread has already emptied, released by the
+   loader thread that was still running its decode. */
+void media_release(Media* media)
+{
+    app_assert(media != NULL);
     free(media);
 }
 

@@ -134,6 +134,10 @@ typedef struct LoaderThread {
                                                        preload item is taken out of it */
     bool             _stop_requested;                  /* [lock(_lock)] the loader is being
                                                        shut down */
+    struct Media*    _media_owned;                     /* [0..1] [owned] [lock(_lock)] the item the UI
+                                                       thread retired while a body of this loader was
+                                                       still running: the last body to end closes this
+                                                       loader and frees the item with it */
     bool             _abandoned;                       /* [lock(_lock)] the decode is no
                                                        longer wanted by the UI */
 #ifndef WITHOUT_TESTS
@@ -164,6 +168,11 @@ typedef struct LoaderThread {
 bool loader_thread_init(LoaderThread* loader, struct Media* media,
                         Window* owner_window, const char* path, bool displayed);
 void loader_thread_fini(LoaderThread* loader);
+
+/* Stop this loader's item without waiting for its worker. true when a worker body
+   is still running: the loader takes ownership of `media` and releases it when its
+   last body ends. false when no body is in flight, leaving the object to the caller. */
+bool loader_take_media(LoaderThread* loader, struct Media* media);   // [lock]
 
 /* Empty the worker pool (every parked worker exits, is joined and freed). */
 void loader_pool_clear(void);

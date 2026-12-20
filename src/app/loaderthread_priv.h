@@ -23,6 +23,7 @@ typedef struct LoaderWorker {
     HANDLE            _claim;    /* [1..1] [owned] auto-reset: a loader is attached */
     LoaderThread*     _loader;   /* [0..1] the loader this thread runs; NULL while the
                                   worker sits in the pool, holding no loader */
+    struct LoaderWorker* _next;   /* [0..1] [lock(g_pool_lock)] the next live worker */
     DWORD             _idle_ms;  /* how long a parked worker waits for the next claim */
     bool              _quit;     /* the joining thread wants this one to end, not to park */
     bool              _sta;      /* this thread has a COM (STA) context for the shell

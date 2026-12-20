@@ -46,6 +46,10 @@ Media* media_create(Window* owner_window, const char* path, bool displayed,
                     const Media* inherit_from);
 void   media_destroy(Media* media);
 
+/* Release the storage of an item whose parts are already released: the loader
+   thread that was still running its decode frees it when its body ends. */
+void   media_release(Media* media);
+
 /* Hand the view of `replaced` - its zoom, its pan, its zoom rule - to `media`,
    the object that takes its place on screen. Its layer visibility is taken over
    only when `media` has none of its own yet. */

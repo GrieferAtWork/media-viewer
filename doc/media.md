@@ -9,8 +9,10 @@ renders where the media would have been.
 
 `Media` is opaque: `media_create(window, path, displayed, inherit_from)` makes one for
 one file — its decode thread comes up with it and starts immediately — and
-`media_destroy(media)` releases the thread, pane and buffers. `inherit_from` is the item
-being replaced, whose view and layer visibility the new item takes over. `displayed` says whether the item is on screen:
+`media_destroy(media)` empties the item and releases its pane, buffers and loader
+thread. A destroy that meets a decode still in flight does not wait for it: the item's
+storage goes to that loader thread, which frees it when its last body ends.
+`inherit_from` is the item being replaced, whose view and layer visibility the new item takes over. `displayed` says whether the item is on screen:
 an item kept only in the preload cache decodes, but composites nothing, arms no overlay,
 opens no pane and runs no pump. `test_media_create(window, path)` is the self-test
 constructor and returns once the decode is terminal. `render.c` holds the window's one
@@ -22,7 +24,9 @@ of a unit is a separate `Media` with its own loader thread.
 
 ```c
 struct Media {                      /* members are private to media.c (_) */
-    Window*             _owner_window;  /* [1..1] [const] the window the item is shown in */
+    Window*             _owner_window;  /* [1..1] [const] the window the item is shown in; NULL
+                                          once `media_destroy` has emptied the item and handed
+                                          it to `_loader` */
     LoaderThread        _loader;    /* [owned] the thread that decodes and plays this item */
     Image               _pixels;    /* the pixels currently displayed: this item's own
                                        buffer, empty while a video shows a frame */
@@ -101,7 +105,8 @@ there is no handle (`doc/watch.md`).
 
 | entry point | what it does |
 |---|---|
-| `media_create(window, path, displayed, inherit_from)` / `media_destroy(media)` | the item for one file, decode starting at once / clear the item, stop its loader thread and release everything. The loader thread probes the file itself (`doc/mediatype.md`): a `KIND_VIDEO` is played by that thread (`doc/video.md`), every other kind is decoded by a handler |
+| `media_create(window, path, displayed, inherit_from)` / `media_destroy(media)` | the item for one file, decode starting at once / clear the item and release everything. When a body of the item's loader is still running, `destroy` stops it and leaves the storage to that thread; otherwise it closes the loader and frees the item itself. The loader thread probes the file itself (`doc/mediatype.md`): a `KIND_VIDEO` is played by that thread (`doc/video.md`), every other kind is decoded by a handler |
+| `media_release(media)` | free the storage of an item whose parts are already released: called by the loader thread that was still running its decode |
 | `media_set_displayed(media, displayed)` | put the item on or off the screen: an item taken off it paints nothing, its pane is hidden, its document kept and its error-view controls are hidden; a text document decoded while it was off is handed to the pane the first time the item is composed, and coming back resets the view to the configured default zoom rule |
 | `test_media_create(window, path)` | the same item, with the decode waited for |
 | `media_poll(media)` | apply one stage the loader thread published; true when one was applied |
@@ -290,10 +295,13 @@ from `text-color` (`media_overlay_shadow_color()`: black when text luminance is 
 white below). Arming and clearing both post a `WM_APP` nudge (`doc/loaderthread.md`), so
 the text appears and disappears without user input.
 
-`media_destroy(media)` clears the item, then stops its loader thread (destroying a
-playback object it runs and returning the worker to the pool), releases the watch
-registration, and releases the refine cache, overlay and text pane; `MediaSplit` does the
-same for the unit's sides and their backdrops (`doc/split.md`).
+`media_destroy(media)` clears the item, releases the watch registration, the refine
+cache, the overlay and the text pane, and drops its layer list. Its loader is the last
+thing left: with no body in flight, `destroy` closes it (destroying a playback object it
+runs and returning the worker to the pool) and frees the item; with one running, `_owner_window`
+is set to NULL and the item is handed to that thread, which closes its loader and frees
+the item when its body ends. `MediaSplit` does the same for the unit's sides and their
+backdrops (`doc/split.md`).
 
 ## Tests
 

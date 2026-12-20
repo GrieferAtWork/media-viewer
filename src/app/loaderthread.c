@@ -22,6 +22,8 @@
    loader-thread-worker-timeout-ms leaves it and ends. */
 static LoaderWorker* g_pool[LOADER_WORKER_POOL];  /* [0..LOADER_WORKER_POOL] [lock(g_pool_lock)] parked workers */
 static int           g_pool_count = 0;            /* [lock(g_pool_lock)] how many are parked */
+static LoaderWorker* g_workers  = NULL;           /* [0..1] [lock(g_pool_lock)] every worker thread that
+                                                   exists, chained through _next */
 static SRWLOCK       g_pool_lock  = SRWLOCK_INIT;
 
 static void loader_thread_body(LoaderThread* loader, LoaderWorker* worker);
@@ -53,6 +55,8 @@ long long loader_now_ms(LoaderThread* loader)
    that carries LOADER_NUDGE_PRELOAD. Caller holds loader->_lock. */
 void loader_nudge_locked(LoaderThread* loader, int reason)
 {
+    /* A retired loader has no window to talk to: its item is gone. */
+    if (loader->_stop_requested) return;
     if (reason != LOADER_NUDGE_PRELOAD && !loader->_displayed) return;
 
     HWND hwnd = window_handle(loader->_owner_window);
@@ -151,6 +155,22 @@ bool loader_take_stage(LoaderThread* loader, MediaStage* out)   // [lock]
 
 /* ----------------------------------------------------------- the worker pool */
 
+/* The list of live workers: parked ones and the ones still running a loader.
+   Caller holds g_pool_lock. */
+static void worker_link_locked(LoaderWorker* w)
+{
+    w->_next   = g_workers;
+    g_workers  = w;
+}
+
+static void worker_unlink_locked(LoaderWorker* w)
+{
+    LoaderWorker** slot = &g_workers;
+    while (*slot && *slot != w) slot = &(*slot)->_next;
+    if (*slot) *slot = w->_next;
+    w->_next = NULL;
+}
+
 /* Take a parked worker out of the pool and attach a loader to it. The claim
    happens under the pool lock: a worker that is not in the pool is claimed. */
 static void worker_claim_locked(LoaderWorker* w, LoaderThread* loader)
@@ -178,14 +198,20 @@ static void worker_join_and_free(LoaderWorker* w)
     gle_warnif(WaitForSingleObject(w->_thread, INFINITE) == WAIT_FAILED);
     gle_warnif(!CloseHandle(w->_thread));
     gle_warnif(!CloseHandle(w->_claim));
+
+    AcquireSRWLockExclusive(&g_pool_lock);
+    worker_unlink_locked(w);
+    ReleaseSRWLockExclusive(&g_pool_lock);
+
     free(w);
 }
 
 /* A parked worker belongs to no loader: it keeps only the idle timeout it was
-   given when it came back to the pool. */
+   given when it came back to the pool. A retired loader has no window left to read
+   the config from, so the timeout it last used stands. */
 static void worker_detach(LoaderWorker* w, LoaderThread* loader)
 {
-    w->_idle_ms = worker_idle_ms(window_config(loader->_owner_window));
+    if (loader && !loader->_stop_requested) w->_idle_ms = worker_idle_ms(window_config(loader->_owner_window));
     w->_loader  = NULL;
 }
 
@@ -270,6 +296,10 @@ static DWORD WINAPI worker_loop(LPVOID arg)
     /* A retired worker closes its own handles and frees itself; a quit one is
        joined and freed by the pool owner. */
     if (!w->_quit) {
+        AcquireSRWLockExclusive(&g_pool_lock);
+        worker_unlink_locked(w);
+        ReleaseSRWLockExclusive(&g_pool_lock);
+
         gle_warnif(!CloseHandle(w->_claim));
         gle_warnif(!CloseHandle(w->_thread));
         free(w);
@@ -309,34 +339,50 @@ static LoaderWorker* worker_take(LoaderThread* loader)
 
     w->_loader   = loader;
     w->_idle_ms  = worker_idle_ms(window_config(loader->_owner_window));
-    w->_thread   = CreateThread(NULL, 0, worker_loop, w, 0, NULL);
+
+    /* Registered before the thread exists: the pool owner joins every live
+       worker, and a thread that ends on its own unregisters itself. */
+    AcquireSRWLockExclusive(&g_pool_lock);
+    worker_link_locked(w);
+    ReleaseSRWLockExclusive(&g_pool_lock);
+
+    w->_thread = CreateThread(NULL, 0, worker_loop, w, 0, NULL);
     if (!w->_thread) {
         char* why = win_error_text(GetLastError());
         util_set_error("worker_take: the worker thread could not be created (error %s)", why);
         free(why);
         gle_warnif(!CloseHandle(w->_claim));
+
+        AcquireSRWLockExclusive(&g_pool_lock);
+        worker_unlink_locked(w);
+        ReleaseSRWLockExclusive(&g_pool_lock);
+
         free(w);
         return NULL;
     }
 
     gle_warnif(!SetEvent(w->_claim));
+
     return w;
 }
 
-/* Empty the pool: every parked worker exits and its handle goes with it. */
+/* End every worker thread: the parked ones and the ones still running a loader.
+   A worker running a retired loader releases the item its loader took over and
+   then sees the quit flag and ends. One worker is taken out of the list per pass,
+   under the lock, so a worker retiring on its own never races the drain. */
 void loader_pool_clear(void)   // [lock]
 {
-    LoaderWorker* idle[LOADER_WORKER_POOL];
-    int n;
+    for (;;) {
+        AcquireSRWLockExclusive(&g_pool_lock);
+        LoaderWorker* w = g_workers;
+        if (w) {
+            g_workers  = w->_next;
+            w->_next   = NULL;
+        }
+        g_pool_count = 0;
+        ReleaseSRWLockExclusive(&g_pool_lock);
+        if (!w) break;
 
-    AcquireSRWLockExclusive(&g_pool_lock);
-    n = g_pool_count;
-    memcpy(idle, g_pool, (size_t)n * sizeof(LoaderWorker*));
-    g_pool_count = 0;
-    ReleaseSRWLockExclusive(&g_pool_lock);
-
-    for (int i = 0; i < n; ++i) {
-        LoaderWorker* w = idle[i];
         w->_quit = true;
         gle_warnif(!SetEvent(w->_claim));
         gle_warnif(WaitForSingleObject(w->_thread, INFINITE) == WAIT_FAILED);
@@ -500,15 +546,34 @@ static int loader_body_count(LoaderThread* loader)                              
 }
 
 /* Every claim of a worker runs a body on it; the count of bodies in flight is
-   what `loader_thread_fini` waits for. */
+   what `loader_thread_fini` waits for. The last body of a loader whose item the UI
+   thread retired closes the loader and releases that item with it. */
 static void loader_thread_body(LoaderThread* loader, LoaderWorker* worker)
 {
     loader_body_impl(loader, worker);
 
     AcquireSRWLockExclusive(&loader->_lock);
     if (loader->_bodies > 0) loader->_bodies--;
+    /* Only the last body of the loader releases the item: one ending while
+       another is still running leaves the ownership where it is. */
+    Media* retired = (loader->_bodies == 0) ? loader->_media_owned : NULL;
+    if (retired) loader->_media_owned = NULL;
+    /* The worker this body runs on still belongs to the loader being closed: it
+       is taken off it here, so the close never joins the thread it is called on. */
+    LoaderWorker* self = (retired && loader->_worker == worker) ? worker : NULL;
+    if (self) {
+        loader->_worker       = NULL;
+        loader->_thread_is_up = false;
+    }
     ReleaseSRWLockExclusive(&loader->_lock);
     gle_warnif(!SetEvent(loader->_finished_event));
+
+    if (self) worker_self_park(self);
+
+    if (retired) {
+        loader_thread_fini(loader);
+        media_release(retired);
+    }
 }
 
 static void loader_body_impl(LoaderThread* loader, LoaderWorker* worker)
@@ -520,9 +585,11 @@ static void loader_body_impl(LoaderThread* loader, LoaderWorker* worker)
     cookie.worker = worker;
 
     /* A claimed worker decodes the file once. A loader whose decode ended and
-       whose item came back on screen is claimed again, for the pump alone. */
+       whose item came back on screen is claimed again, for the pump alone. A loader
+       already stopped - its item retired before this body got to it - decodes
+       nothing: its window is gone. */
     AcquireSRWLockExclusive(&loader->_lock);
-    bool fresh = loader->_status == LOADER_PENDING;
+    bool fresh = loader->_status == LOADER_PENDING && !loader->_stop_requested;
     ReleaseSRWLockExclusive(&loader->_lock);
 
     if (fresh) {
@@ -643,6 +710,35 @@ bool loader_thread_init(LoaderThread* loader, struct Media* media,
     }
 #endif // !WITHOUT_TESTS
     ReleaseSRWLockExclusive(&loader->_lock);
+    return true;
+}
+
+/* Retire the item this loader decodes from the calling thread: everything it holds
+   that the UI thread owns is gone already, so only the stop needs to be signalled.
+   A body still running keeps the object: it closes the loader and frees the item
+   when it ends. false: nothing is in flight, the caller frees the item itself. */
+bool loader_take_media(LoaderThread* loader, struct Media* media)   // [lock]
+{
+    app_assert(loader != NULL);
+    app_assert(media != NULL);
+
+    AcquireSRWLockExclusive(&loader->_lock);
+    app_assert(loader->_media_owned == NULL);
+    if (loader->_bodies == 0) {
+        ReleaseSRWLockExclusive(&loader->_lock);
+        return false;
+    }
+    loader->_stop_requested = true;
+    loader->_media_owned    = media;
+    ReleaseSRWLockExclusive(&loader->_lock);
+
+    /* The pump wakes and finds the stop; the decode stops at its next unit of work. */
+    if (loader->_queue_event) gle_warnif(!SetEvent(loader->_queue_event));
+    gle_warnif(!SetEvent(loader->_state_event));
+#ifndef WITHOUT_TESTS
+    /* A decode held at a boundary only leaves it through the gate. */
+    if (loader->_hold_gate) gle_warnif(!SetEvent(loader->_hold_gate));
+#endif // !WITHOUT_TESTS
     return true;
 }
 

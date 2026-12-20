@@ -25,7 +25,10 @@
    -------------------------------------------------------------------------- */
 
 struct Media {
-    Window*             _owner_window;    /* [1..1] [const] the window the item is shown in */
+    Window*             _owner_window;    /* [1..1] [const] the window the item is shown in
+                                          Set to NULL by media_destroy when ownership handed
+                                          to _loader. When that happened, everything but _loader
+                                          has been trashed. */
     LoaderThread        _loader;          /* [owned] the thread that decodes and plays this item */
 
     Image               _pixels;          /* the pixels currently displayed: this item's own
