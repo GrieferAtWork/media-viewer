@@ -227,16 +227,11 @@ Media* split_cache_take(MediaSplit* s, const char* path)
             if (!slot->_media || !same_path(slot->_path, path)) continue;
 
             Media* m = slot->_media;
-            if (media_layer_count(m) > 0) {
-                /* The visibility of a layered picture belongs to the unit it was
-                   chosen in. A cached decode holds it, and only a fresh read of
-                   the file puts the layers back the way the file describes them. */
-                release(m);
-                slot->_media = NULL;
-                free(slot->_path);
-                slot->_path = NULL;
-                continue;
-            }
+
+            /* The visibility of a layered picture belongs to the unit it was chosen
+               in: coming back to it composes the layers the way the file describes
+               them, from the context its decode left open. */
+            if (media_layer_count(m) > 0) media_recompose(m, NULL, 0);
 
             slot->_media = NULL;
             free(slot->_path);

@@ -62,6 +62,12 @@ bool            media_toggle_layer(Media* media, int index);
 /* The layer visibility the next decode of this item composes. */
 const LayerState* media_layer_request(Media* media, int* out_count);
 
+/* Recompose this item's picture on its loader thread with the visibility `want`
+   names (NULL: the visibility the file itself gives). The context its decoder
+   left open is driven again; the file is not read. false when this item has no
+   open context: nothing runs then. */
+bool media_recompose(Media* media, const LayerState* want, int count);
+
 /* Record in the window's position store where this item's playback or reading
    stopped: the offset of a video or animation, the caret line and top line of a
    text document. */

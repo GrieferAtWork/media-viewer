@@ -72,6 +72,10 @@ bool split_show(MediaSplit* split, const char* item);
    their own again, decoding the files they name from the first byte. */
 void split_reload(MediaSplit* split);
 
+/* Compose the layered pictures of the unit on screen with the visibility their
+   items carry: their decode contexts stay open, so no file is read again. */
+void split_recompose(MediaSplit* split);
+
 /* The unit's two media objects: side A and side B. */
 Media* split_side_a(const MediaSplit* split);
 Media* split_side_b(const MediaSplit* split);

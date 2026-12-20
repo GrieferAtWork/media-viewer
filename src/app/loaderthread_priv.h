@@ -57,6 +57,12 @@ int decode_media(Config* cfg, Application* app, const char* path, MediaProbe* pr
                  MediaStage* out, CancelCheckFn cancel, void* cancel_cookie,
                  bool publish_preview);
 
+/* Take ownership of the open context of a layered picture: the loader keeps it,
+   its handler and the geometry that handler read, so a visibility flip recomposes
+   the picture without reading the file again. Caller does not hold loader->_lock. */
+void loader_hold_layers(LoaderThread* loader, const Loader* handler, LoaderCtx* ctx,
+                        const LoaderInfo* info, MediaFormat format, MediaKind kind);
+
 /* Run the FFmpeg video decode on this loader's worker until the loader stops. */
 void video_loader_body(LoaderThread* loader, MediaProbe* probe,
                        LoaderWorker* worker, DecodeCookie* cookie);

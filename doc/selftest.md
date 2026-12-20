@@ -45,7 +45,7 @@ tests the optimized build).
 | 32 | T32.1 – T32.22 | SGI: routing, magic, geometry, plane order, alpha, RLE, cancellation |
 | 33 | T33.1 – T33.18 | DDS: routing, magic, geometry, mask-driven channels, luminance/alpha formats, BC1/BC2/BC3, DX10 headers, mip levels, cancellation |
 | 34 | T34.1 – T34.20 | Paint.NET: routing, magic, geometry, the header preview, layer surfaces, blend modes, opacity, invisible layers, chunk order, cancellation |
-| 35 | T35.1 – T35.9 | Layer visibility: names and defaults reported by a decoder, requested compositing, meaningless requests, decoders without layers, the "Layers" menu entry, its sub-menu, toggling, reload, navigation |
+| 35 | T35.1 – T35.14 | Layer visibility: names and defaults reported by a decoder, requested compositing, meaningless requests, decoders without layers, the "Layers" menu entry, its sub-menu, toggling, reload, navigation, the recompose re-using the open context on a loader worker, worker release for a resting layered still, a preloaded layered file decoded once |
 
 ## Waiting for asynchronous work
 
@@ -144,6 +144,24 @@ overlay state of the shown item.
 
 The view-order loader thread writes the current entry while the drop handler is
 setting it.
+
+### T34.12
+
+```
+  FAIL  T34.12   the clipped layers pixel 0,0 is (2,18,50,255); the layers composite to (23,69,115,255)
+```
+
+Seen once in a full run, passing on its own and on the next full run: another test
+writing a `.pdn` fixture in the same fixture directory while this one reads it.
+
+### T35.2
+
+```
+  FAIL  T35.2    both layers painted pixel 0,0 is (246,226,206,255); the layers composite to (236,198,162,255)
+```
+
+`require_fixture_pdn_two()` writes `pdn_two.pdn` while a test running on the other
+harness thread is reading the same fixture.
 
 ## Solo tests
 

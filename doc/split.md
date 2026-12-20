@@ -55,6 +55,7 @@ typedef struct MediaSplit {            /* members are private to split.c (_) */
 | `split_init(split, window)` / `split_clear(split)` / `split_fini(split)` | prepare the caller's storage / release the unit's media objects, both backdrops, the item and the two paths, leaving the pipeline usable / clear the unit and end the instance |
 | `split_show(split, item)` | put the entry `item` on the pipeline; an entry already in the unit on screen changes nothing |
 | `split_reload(split)` | the unit already on the pipeline read from the start: the same two files, each side a new `Media` with a new loader thread taking over the view of the side it replaces, the retired sides kept as backdrops |
+| `split_recompose(split)` | re-composite each side of the unit that has layers, with the visibility that side's media now holds |
 | `split_poll(split)` | re-read the order around the entry and apply every stage the pipeline holds; true when something on screen changed |
 | `split_harvest_frames(split)` | take the frame each side's playback produced, the retired sides included; true when a frame changed |
 | `split_active(split)` | the unit is shown side by side: both sides exist and side B carries no error of its own |
@@ -155,7 +156,7 @@ the objects inside the window instead of destroying them.
 | starting a decode | only when `preload-threads` is above 0 and fewer than that many cached loaders hold a worker, nearest slot first; a slot stays empty until a worker frees |
 | a worker claim | a still image hands its worker back when the decode ends; a cached video keeps one for as long as it is cached (its loader is its decoder and its pump); a cached animation keeps one while its frames are still being read |
 | what a cached item does | nothing on screen: it is created with `displayed` false, so it composites never, arms no overlay, posts no `WM_APP` and its harvested stages are not a change (`cache_poll()` in `split_poll()`); an item the cursor leaves behind gets the same through `media_set_displayed(m, false)`, which also hides its error-view controls. A text item keeps its document in `Media._text` until its pane is first placed (`doc/media.md`) |
-| navigation onto a cached entry | `split_cache_take()` removes the object from its slot, `media_set_displayed(m, true)` re-claims a worker for it, re-opens the text document it held and resets its view to the configured default zoom rule; a slot holding a layered picture is released instead, so that file is decoded again and its layers read as the file describes them. Both sides of the new unit are taken out of the slots before the leaving side takes its slot |
+| navigation onto a cached entry | `split_cache_take()` removes the object from its slot, recomposes a layered picture with the visibility the file gives (`media_recompose(m, NULL, 0)`, `doc/loaderthread.md`), `media_set_displayed(m, true)` re-claims a worker for it, re-opens the text document it held and resets its view to the configured default zoom rule. Both sides of the new unit are taken out of the slots before the leaving side takes its slot |
 | the leaving side fits no slot | it becomes `_prev_a` and its decode is abandoned |
 | the counts changing | `cache_reserve()` sizes both caches to `preload-prev-count` / `preload-next-count`; slots past the count are destroyed, a count of 0 allocates nothing |
 

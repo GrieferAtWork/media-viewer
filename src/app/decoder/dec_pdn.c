@@ -51,7 +51,7 @@ typedef struct PdnLayer {
     int            w, h;
     int            stride;        /* bytes in one surface row */
     long long      length;        /* bytes in the deferred block */
-    bool           visible;
+    bool           visible;       /* the visibility the document gives this layer */
     int            opacity;       /* 0..255 */
     int            blend;         /* BLEND_* */
     char*          name;          /* [0..1] [owned] the name the document gives; NULL for none */
@@ -411,7 +411,16 @@ static pixel_bgra pdn_blend_pixel(pixel_bgra dst, pixel_bgra src, int blend, int
     return pixel_bgra_of(out[0], out[1], out[2], na);
 }
 
-static bool pdn_composite(PdnCtx* c, pixel_bgra** out)
+/* The visibility a layer is painted with: the caller's request where it reaches,
+   the visibility the document gives beyond it. */
+static bool pdn_layer_visible(const PdnCtx* c, int index, const LayerState* want, int want_count)
+{
+    app_assert(c != NULL);
+    if (want && want_count > 0 && index < want_count) return want[index].visible;
+    return c->layers[index].visible;
+}
+
+static bool pdn_composite(PdnCtx* c, const LayerState* want, int want_count, pixel_bgra** out)
 {
     app_assert(c != NULL);
     app_assert(out != NULL);
@@ -424,7 +433,7 @@ static bool pdn_composite(PdnCtx* c, pixel_bgra** out)
 
     for (int i = 0; i < c->count; ++i) {
         const PdnLayer* L = &c->layers[i];
-        if (!L->visible || !L->px || L->opacity == 0) continue;
+        if (!pdn_layer_visible(c, i, want, want_count) || !L->px || L->opacity == 0) continue;
 
         int rows = L->h < c->h ? L->h : c->h;
         int cols = L->w < c->w ? L->w : c->w;
@@ -734,12 +743,12 @@ LoadStatus dec_pdn_load(LoaderCtx* ctx_, ThumbnailSinkFn sink, void* sink_cookie
     return LOAD_OK;
 }
 
-/* The canvas of the document as the layers stand right now: every visible layer
-   with a non-zero opacity, bottom-up. */
-static bool pdn_compose(PdnCtx* c)
+/* The canvas of the document composed with the visibility the caller asks for:
+   every painted layer with a non-zero opacity, bottom-up. */
+static bool pdn_compose(PdnCtx* c, const LayerState* want, int want_count)
 {
     pixel_bgra* raster = NULL;
-    if (!pdn_composite(c, &raster)) return false;
+    if (!pdn_composite(c, want, want_count, &raster)) return false;
 
     bool alpha = false;
     for (size_t i = 0; i < (size_t)c->w * (size_t)c->h; ++i) {
@@ -751,20 +760,10 @@ static bool pdn_compose(PdnCtx* c)
     return true;
 }
 
-/* The visibility the caller asked for, layer by layer. Entries past the last
-   layer of the document are dropped; layers it does not mention keep the
-   visibility the file gives them. */
-static void pdn_apply_visibility(PdnCtx* c, const FrameInfo* info)
-{
-    app_assert(c != NULL);
-    if (!info || !info->layers || info->layer_count <= 0) return;
-
-    int n = info->layer_count < c->count ? info->layer_count : c->count;
-    for (int i = 0; i < n; ++i) c->layers[i].visible = info->layers[i].visible;
-}
-
-/* The layers of the document, in file order, as they are composited. */
-static bool pdn_report_layers(const PdnCtx* c, FrameInfo* info)
+/* The layers of the document, in file order, with the visibility they were
+   composited with. */
+static bool pdn_report_layers(const PdnCtx* c, const LayerState* want, int want_count,
+                              FrameInfo* info)
 {
     app_assert(c != NULL);
     app_assert(info != NULL);
@@ -776,7 +775,7 @@ static bool pdn_report_layers(const PdnCtx* c, FrameInfo* info)
     }
 
     for (int i = 0; i < c->count; ++i) {
-        out[i].visible = c->layers[i].visible;
+        out[i].visible = pdn_layer_visible(c, i, want, want_count);
         if (c->layers[i].name) out[i].name = heap_strdup(c->layers[i].name);
     }
 
@@ -794,8 +793,10 @@ LoadStatus dec_pdn_first(LoaderCtx* ctx_, Image* out, bool last_call, FrameInfo*
 
     if (cancel && cancel(cancel_cookie)) return LOAD_CANCELLED;
 
-    pdn_apply_visibility(c, info);
-    if (!pdn_compose(c)) return LOAD_ERROR;
+    const LayerState* want      = info ? info->layers : NULL;
+    int               want_count = info ? info->layer_count : 0;
+
+    if (!pdn_compose(c, want, want_count)) return LOAD_ERROR;
 
     if (!loader_hand_over_frame(out, &c->frame0, last_call, c->streaming)) {
         util_set_error("out of memory for the first pdn frame");
@@ -805,7 +806,7 @@ LoadStatus dec_pdn_first(LoaderCtx* ctx_, Image* out, bool last_call, FrameInfo*
     if (info) {
         info->index    = 0;
         info->delay_ms = FRAME_DELAY_FOREVER;
-        if (!pdn_report_layers(c, info)) return LOAD_ERROR;
+        if (!pdn_report_layers(c, want, want_count, info)) return LOAD_ERROR;
     }
     return LOAD_OK;
 }

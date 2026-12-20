@@ -114,6 +114,14 @@ void render_reload(Render* r)
     split_reload(&r->_pipeline);
 }
 
+/* The layered pictures of the unit on screen composed with the visibility their
+   items carry, on their loader threads. */
+void render_recompose(Render* r)
+{
+    app_assert(r != NULL);
+    split_recompose(&r->_pipeline);
+}
+
 /* Step along the view-order. A navigation puts a different unit on the pipeline:
    the sides it leaves behind have their decodes abandoned at their next unit of
    work and keep painting their panes until the sides that replace them are ready.

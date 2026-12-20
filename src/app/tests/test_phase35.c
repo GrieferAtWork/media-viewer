@@ -18,12 +18,13 @@
 #include "../split.h"
 #include "../ui_menu.h"
 #include "../util.h"
+#include "../vieworder.h"
 #include "../window.h"
 
 /* --------------------------------------------------------------------------
    Phase 35 (layer selection): FrameInfo carries the visibility the caller
    wants and the layers the reader composited; the right-click menu lists them
-   and flipping one reads the picture again with it painted or not.
+   and flipping one recomposes the picture from the context the decode left open.
 
            pdn_names.pdn      8x6, three layers: "Bottom", an unnamed one, "Top".
            pdn_two.pdn        12x9, two layers, the top one multiplies.
@@ -388,21 +389,28 @@ static void t35_7_a_layer_click_composites_the_layer_out(Window* win)
     require_fixture_pdn_names();
 
     Frame* f = test_scene(win, "pdn_names.pdn", 500, 400);
-    Media* item = render_media(window_render(win));
+    Render* r = window_render(win);
+    Media* item = render_media(r);
+    LoaderThread* loader = media_loader(item);
     UIMenu* m = window_menu(win);
 
     int header = -1;
     expect(test_ui_menu_header_of(m, CMD_LAYERS, &header), "the Layers entry is missing");
     expect(media_layer_visible(item, 1), "the middle layer starts hidden");
 
-    expect(test_ui_menu_invoke_at(m, header, 1), "the layer entry could not be invoked");
-    test_split_wait_loaded(render_split(window_render(win)));
-    ui_invalidate(window_render(win));
+    LoaderCtx* ctx_before = test_loader_layer_ctx(loader);
+    expect(ctx_before != NULL, "a layered picture has no open decode context");
 
-    Media* after = render_media(window_render(win));
-    expect(after != item, "the layer change did not rebuild the item");
+    expect(test_ui_menu_invoke_at(m, header, 1), "the layer entry could not be invoked");
+    expect(test_loader_wait_recomposed(loader, 2000), "the recompose never came to rest");
+    render_apply_stages(r);
+    ui_invalidate(r);
+
+    Media* after = render_media(r);
+    expect(after == item, "the layer change rebuilt the item");
+    expect(test_loader_layer_ctx(loader) == ctx_before, "the recompose opened a new context");
     expect(!media_layer_visible(after, 1), "layer 1 still reads visible");
-    expect(media_layer_count(after) == 3, "the rebuilt item reports %d layers",
+    expect(media_layer_count(after) == 3, "the recomposed item reports %d layers",
            media_layer_count(after));
     expect(media_layer_name(after, 1) == NULL, "layer 1 is named \"%s\"",
            media_layer_name(after, 1) ? media_layer_name(after, 1) : "");
@@ -416,9 +424,9 @@ static void t35_7_a_layer_click_composites_the_layer_out(Window* win)
     int header2 = -1;
     expect(test_ui_menu_header_of(m, CMD_LAYERS, &header2), "the Layers entry is gone");
     expect(test_ui_menu_invoke_at(m, header2, 1), "the layer entry could not be invoked again");
-    test_split_wait_loaded(render_split(window_render(win)));
-    expect(media_layer_visible(render_media(window_render(win)), 1),
-           "the second click left the layer hidden");
+    expect(test_loader_wait_recomposed(loader, 2000), "the second recompose never came to rest");
+    render_apply_stages(r);
+    expect(media_layer_visible(render_media(r), 1), "the second click left the layer hidden");
 
     test_frame_free(f);
 }
@@ -505,6 +513,175 @@ static void t35_9_navigation_resets_the_visibility(Window* win)
     free(other);
 }
 
+/* --------------------------------- T35.10 the recompose re-uses the open context */
+
+static void t35_10_the_recompose_reuses_the_open_context(Window* win)
+{
+    require_fixture_pdn_names();
+
+    Frame* f = test_scene(win, "pdn_names.pdn", 500, 400);
+    Render* r = window_render(win);
+    Media* item = render_media(r);
+    LoaderThread* loader = media_loader(item);
+
+    LoaderCtx* before = test_loader_layer_ctx(loader);
+    expect(before != NULL, "the layered picture holds no open context");
+
+    expect(media_toggle_layer(item, 2), "layer 2 could not be flipped");
+    render_recompose(r);
+    expect(test_loader_wait_recomposed(loader, 2000), "the recompose never came to rest");
+    render_apply_stages(r);
+
+    expect(render_media(r) == item, "the flip put a new item on the pipeline");
+    expect(test_loader_layer_ctx(loader) == before, "the recompose opened a new context");
+    expect(loader_status(loader) == LOADER_LOADED, "the recompose left the loader at %d",
+           (int)loader_status(loader));
+
+    const bool down[3] = { true, true, false };
+    const Image* shown = test_media_image(item);
+    expect(shown != NULL && image_is_valid(shown), "the recomposed picture has no pixels");
+    if (shown) expect_composite(shown, PDN_NAMES, down, "the recomposed picture");
+
+    test_frame_free(f);
+}
+
+/* ------------------------- T35.11 the recompose runs on a loader worker thread */
+
+static void t35_11_the_recompose_runs_on_a_loader_worker(Window* win)
+{
+    require_fixture_pdn_names();
+
+    Frame* f = test_scene(win, "pdn_names.pdn", 500, 400);
+    Render* r = window_render(win);
+    LoaderThread* loader = media_loader(render_media(r));
+
+    expect(media_toggle_layer(render_media(r), 0), "layer 0 could not be flipped");
+    render_recompose(r);
+    expect(test_loader_wait_recomposed(loader, 2000), "the recompose never came to rest");
+
+    DWORD ran = test_loader_recompose_thread(loader);
+    expect(ran != 0, "no thread ran the recompose");
+    expect(ran != GetCurrentThreadId(), "the recompose ran on the calling thread (%lu)",
+           GetCurrentThreadId());
+
+    test_frame_free(f);
+}
+
+/* --------------------------- T35.12 a resting layered still holds no worker */
+
+static void t35_12_a_resting_layered_still_holds_no_worker(Window* win)
+{
+    require_fixture_pdn_names();
+
+    Frame* f = test_scene(win, "pdn_names.pdn", 500, 400);
+    Render* r = window_render(win);
+    LoaderThread* loader = media_loader(render_media(r));
+
+    expect(test_loader_wait_terminal(loader, 2000), "the decode never came to rest");
+    expect(!loader_holds_worker(loader), "the layered still keeps a worker after its decode");
+
+    expect(media_toggle_layer(render_media(r), 1), "layer 1 could not be flipped");
+    render_recompose(r);
+    expect(test_loader_wait_recomposed(loader, 2000), "the recompose never came to rest");
+    expect(!loader_holds_worker(loader), "the recompose left its worker claimed");
+
+    test_frame_free(f);
+}
+
+/* -------------------------------- T35.13 a preloaded layered file is read once */
+
+static void t35_13_a_preloaded_layered_file_is_decoded_once(Window* win)
+{
+    require_fixture_pdn_names();
+    require_fixture_seed64_png();
+
+    Config* cfg = app_config(test_app());
+    test_config_set_int(cfg, "preload-prev-count", 0);
+    test_config_set_int(cfg, "preload-next-count", 1);
+    test_config_set_int(cfg, "preload-threads", 2);
+
+    char* start   = fixture_path("seed64.png");
+    char* layered = fixture_path("pdn_names.pdn");
+    const char* order[2] = { start, layered };
+
+    Render* r = window_render(win);
+    MediaSplit* pipe = render_split(r);
+
+    window_set_size(win, 600, 400);
+    vo_seed(window_view_order(win), order, 2, start);
+    render_show(r, start);
+    expect(test_render_wait_idle(r, 2000), "the first unit never came to rest");
+    test_split_wait_loaded(pipe);
+    expect(test_split_wait_cached(pipe, 4000), "the neighbour's decode never came to rest");
+
+    Media* cached = test_split_cached_side(pipe, 1);
+    expect(cached != NULL, "the layered neighbour was not preloaded");
+    LoaderThread* loader = media_loader(cached);
+    LoaderCtx* ctx = test_loader_layer_ctx(loader);
+    expect(ctx != NULL, "the preloaded layered picture holds no open context");
+
+    render_go_next(r);
+    expect(render_media(r) == cached, "stepping onto the cached file decoded it again");
+    expect(test_loader_layer_ctx(loader) == ctx, "the adopted picture opened a new context");
+    render_apply_stages(r);
+
+    const bool up[3] = { true, true, true };
+    const Image* shown = test_media_image(cached);
+    if (shown) expect_composite(shown, PDN_NAMES, up, "the preloaded picture");
+
+    free(start);
+    free(layered);
+}
+
+/* ------------------------- T35.14 a revisited item reads the file's visibility */
+
+static void t35_14_a_revisited_item_puts_the_visibility_back(Window* win)
+{
+    require_fixture_pdn_names();
+    require_fixture_seed64_png();
+
+    Config* cfg = app_config(test_app());
+    test_config_set_int(cfg, "preload-prev-count", 1);
+    test_config_set_int(cfg, "preload-next-count", 1);
+    test_config_set_int(cfg, "preload-threads", 2);
+
+    char* layered = fixture_path("pdn_names.pdn");
+    char* other   = fixture_path("seed64.png");
+    const char* order[2] = { layered, other };
+
+    Render* r = window_render(win);
+    MediaSplit* pipe = render_split(r);
+
+    window_set_size(win, 600, 400);
+    vo_seed(window_view_order(win), order, 2, layered);
+    render_show(r, layered);
+    test_split_wait_loaded(pipe);
+
+    Media* item = render_media(r);
+    LoaderThread* loader = media_loader(item);
+    expect(media_toggle_layer(item, 1), "layer 1 could not be flipped");
+    render_recompose(r);
+    expect(test_loader_wait_recomposed(loader, 2000), "the recompose never came to rest");
+    render_apply_stages(r);
+    expect(!media_layer_visible(item, 1), "the flip left layer 1 painted");
+
+    render_go_next(r);
+    test_split_wait_loaded(pipe);
+
+    render_go_prev(r);
+    expect(render_media(r) == item, "stepping back decoded the file again");
+    expect(test_loader_wait_recomposed(loader, 2000), "the revisit recompose never came to rest");
+    render_apply_stages(r);
+
+    expect(media_layer_visible(item, 1), "the revisit left layer 1 hidden");
+    const bool up[3] = { true, true, true };
+    const Image* shown = test_media_image(item);
+    if (shown) expect_composite(shown, PDN_NAMES, up, "the picture the revisit brought back");
+
+    free(layered);
+    free(other);
+}
+
 /* --------------------------------------------------------- registration */
 
 const Test phase35_layer_tests[] = {
@@ -517,5 +694,10 @@ const Test phase35_layer_tests[] = {
     INTEGRATION_TEST("T35.7", "a layer click composites the layer out",                  t35_7_a_layer_click_composites_the_layer_out),
     INTEGRATION_TEST("T35.8", "a reload keeps the chosen visibility",                    t35_8_a_reload_keeps_the_chosen_visibility),
     INTEGRATION_TEST("T35.9", "navigation puts the file's visibility back",              t35_9_navigation_resets_the_visibility),
+    INTEGRATION_TEST("T35.10", "the recompose re-uses the open context",                 t35_10_the_recompose_reuses_the_open_context),
+    INTEGRATION_TEST("T35.11", "the recompose runs on a loader worker",                  t35_11_the_recompose_runs_on_a_loader_worker),
+    INTEGRATION_TEST("T35.12", "a resting layered still holds no worker",                t35_12_a_resting_layered_still_holds_no_worker),
+    INTEGRATION_TEST("T35.13", "a preloaded layered file is decoded once",               t35_13_a_preloaded_layered_file_is_decoded_once),
+    INTEGRATION_TEST("T35.14", "a revisited item reads the file's visibility",           t35_14_a_revisited_item_puts_the_visibility_back),
     TEST_TABLE_END,
 };

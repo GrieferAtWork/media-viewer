@@ -359,6 +359,14 @@ const LayerState* media_layer_request(Media* m, int* out_count)
     *out_count = m->_layer_count;
     return m->_layers;
 }
+
+/* Recompose this item's picture with `want` (NULL: what the file gives): the
+   context its decoder left open is driven again on its loader thread. */
+bool media_recompose(Media* m, const LayerState* want, int count)
+{
+    app_assert(m != NULL);
+    return loader_recompose(&m->_loader, want, count);
+}
 MediaOverlay*   media_overlay(Media* m)   { app_assert(m != NULL); return &m->_overlay; }
 LoaderThread*   media_loader(Media* m)    { app_assert(m != NULL); return &m->_loader; }
 TextView*       media_textview(Media* m)  { app_assert(m != NULL); return m->_kind == KIND_TEXT ? &m->_textview : NULL; }

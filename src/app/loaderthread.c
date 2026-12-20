@@ -351,19 +351,110 @@ void loader_pool_clear(void)   // [lock]
 
 /* Does this loader still have a pump to run? The decoder of a video lives in its
    loader thread, and the frames of an animation are read there while the item is
-   on screen. An item kept only in the preload cache has neither. Caller does not
-   hold loader->_lock. */
+   on screen. An item kept only in the preload cache has neither, and neither has
+   a layered still: its recompose is a request, not a loop. A request waiting for
+   a recompose needs a thread of its own. Caller does not hold loader->_lock. */
 static bool pump_needed(LoaderThread* loader)
 {
     AcquireSRWLockExclusive(&loader->_lock);
-    bool needed = loader->_video != NULL || loader->_displayed;
+    bool needed = loader->_video != NULL ||
+                  loader->_recompose_asked > loader->_recompose_done ||
+                  (loader->_displayed && !loader->_layered_still);
     ReleaseSRWLockExclusive(&loader->_lock);
     return needed;
+}
+
+/* Take the recompose the UI thread queued, if one is waiting. The caller owns the
+   array this returns. Caller does not hold loader->_lock. */
+static bool take_recompose_request(LoaderThread* loader, LayerState** out, int* out_count)
+{
+    app_assert(loader != NULL);
+    app_assert(out != NULL);
+    app_assert(out_count != NULL);
+
+    AcquireSRWLockExclusive(&loader->_lock);
+    if (loader->_recompose_asked <= loader->_recompose_done) {
+        ReleaseSRWLockExclusive(&loader->_lock);
+        return false;
+    }
+    *out          = loader->_request;
+    *out_count    = loader->_request_count;
+    loader->_request      = NULL;
+    loader->_request_count = 0;
+    ReleaseSRWLockExclusive(&loader->_lock);
+    return true;
+}
+
+/* Compose the layered picture of an open context once more, with the visibility
+   the UI thread asked for: only the handler's frame entry point runs, the file is
+   not read again. `want` is the caller's request array; it is released here. */
+static void recompose_picture(LoaderThread* loader, LayerState* want, int want_count)
+{
+    app_assert(loader != NULL);
+
+    AcquireSRWLockExclusive(&loader->_lock);
+    const Loader* handler = loader->_handler;
+    LoaderCtx* ctx        = loader->_ctx;
+    ReleaseSRWLockExclusive(&loader->_lock);
+
+    if (!handler || !ctx || !handler->first) {
+        loader_layers_free(want, want_count);
+        return;
+    }
+
+    DecodeCookie cookie;
+    cookie.loader = loader;
+    cookie.worker = NULL;
+
+    Image pixels;
+    image_init(&pixels, window_app(loader->_owner_window));
+
+    FrameInfo frame;
+    memset(&frame, 0, sizeof frame);
+    frame.layers      = want;
+    frame.layer_count = want_count;
+
+    LoadStatus st = handler->first(ctx, &pixels, true, &frame, decode_cancel, &cookie);
+
+    AcquireSRWLockExclusive(&loader->_lock);
+    loader->_recompose_done   = loader->_recompose_asked;
+    loader->_recompose_thread = GetCurrentThreadId();
+    if (st == LOAD_OK) {
+        MediaStage stage;
+        memset(&stage, 0, sizeof stage);
+        stage.path        = heap_strdup(loader->_path);
+        stage.pixels      = pixels;
+        stage.format      = loader->_format;
+        stage.kind        = loader->_kind;
+        stage.info        = loader->_info;
+        stage.first_delay = frame.delay_ms;
+        stage.loader      = handler;
+        if (frame.layers && frame.layers != want) {
+            stage.layers      = frame.layers;
+            stage.layer_count = frame.layer_count;
+        }
+        loader->_overlay_armed = false;
+        publish_stage_locked(loader, &stage);
+        loader_nudge_locked(loader, LOADER_NUDGE_STAGE);
+    } else {
+        image_fini(&pixels);
+    }
+    ReleaseSRWLockExclusive(&loader->_lock);
+
+    gle_warnif(!SetEvent(loader->_state_event));
+    loader_layers_free(want, want_count);
 }
 
 static void loader_pump_loop(LoaderThread* loader)
 {
     while (!loader->_stop_requested && pump_needed(loader)) {
+        LayerState* want  = NULL;
+        int count = 0;
+        if (take_recompose_request(loader, &want, &count)) {
+            recompose_picture(loader, want, count);
+            continue;
+        }
+
         gle_warnif(WaitForSingleObject(loader->_queue_event, INFINITE) == WAIT_FAILED);
         if (loader->_stop_requested) break;
         if (!pump_needed(loader)) break;
@@ -376,25 +467,24 @@ static void loader_pump_loop(LoaderThread* loader)
     }
 }
 
-/* A cached item has no pump to run: its worker goes back to the pool before the
-   decode is declared finished, so the pool sees the worker released at the same
-   moment the loader does. The body of the worker keeps touching the loader after
-   that; `loader_thread_fini` waits for `_finished_event` before letting the
-   loader go. */
-static void release_worker_if_cached(LoaderThread* loader)
+/* A loader with nothing left to run gives its worker back before it is seen at
+   rest: the decode ended and the item is off screen, or its picture is a layered
+   still whose recompose claims a worker only when a layer is flipped. The body of
+   the worker keeps touching the loader after that; `loader_thread_fini` waits for
+   `_finished_event` before letting the loader go. */
+static void release_worker_if_no_pump(LoaderThread* loader)
 {
     AcquireSRWLockExclusive(&loader->_lock);
-    bool cached = !loader->_displayed && loader->_video == NULL && !loader->_stop_requested;
-    LoaderWorker* w = cached ? loader->_worker : NULL;
-    ReleaseSRWLockExclusive(&loader->_lock);
-
+    bool park = loader->_worker && !loader->_stop_requested && loader->_video == NULL &&
+                (!loader->_displayed || loader->_layered_still);
+    LoaderWorker* w = park ? loader->_worker : NULL;
     if (w) {
-        worker_self_park(w);
-        AcquireSRWLockExclusive(&loader->_lock);
         loader->_worker       = NULL;
         loader->_thread_is_up = false;
-        ReleaseSRWLockExclusive(&loader->_lock);
     }
+    ReleaseSRWLockExclusive(&loader->_lock);
+
+    if (w) worker_self_park(w);
 }
 
 static void loader_body_impl(LoaderThread* loader, LoaderWorker* worker);
@@ -459,7 +549,7 @@ static void loader_body_impl(LoaderThread* loader, LoaderWorker* worker)
 
         /* Hand the worker back before the decode is declared finished: whoever
            sees the loader at rest sees the worker free too. */
-        release_worker_if_cached(loader);
+        release_worker_if_no_pump(loader);
 
         AcquireSRWLockExclusive(&loader->_lock);
         if (st < 0) {
@@ -486,7 +576,8 @@ static void loader_body_impl(LoaderThread* loader, LoaderWorker* worker)
 
     /* Nothing is left to pump: the worker this body ran on is offered back to the
        pool, so the loader holds no thread once its item comes back on screen. */
-    release_worker_if_cached(loader);
+    release_worker_if_no_pump(loader);
+    gle_warnif(!SetEvent(loader->_state_event));
 
     /* A decode that ended in the cache tells the UI thread to start the next slot. */
     if (!loader->_stop_requested) loader_nudge(loader, LOADER_NUDGE_PRELOAD);
@@ -587,12 +678,20 @@ void loader_thread_fini(LoaderThread* loader)
         loader_clear_stage(&loader->_stage_queue[i]);
     Video* video       = loader->_video;
     loader->_video     = NULL;
+    LoaderCtx* ctx     = loader->_ctx;
+    const Loader* ctx_handler = loader->_handler;
+    loader->_ctx       = NULL;
+    loader->_handler   = NULL;
+    loader_layers_free(loader->_request, loader->_request_count);
+    loader->_request      = NULL;
+    loader->_request_count = 0;
     loader->_stage_head    = 0;
     loader->_stage_count   = 0;
     loader->_thread_is_up  = false;
     ReleaseSRWLockExclusive(&loader->_lock);
 
     if (video) video_destroy(video);   /* the decoder's buffers go with the thread */
+    if (ctx && ctx_handler) ctx_handler->close(ctx);
 
     if (loader->_queue_event)       gle_warnif(!CloseHandle(loader->_queue_event));
     if (loader->_state_event)       gle_warnif(!CloseHandle(loader->_state_event));
@@ -628,9 +727,11 @@ void loader_set_displayed(LoaderThread* loader, bool displayed)                /
     loader->_displayed = displayed;
 
     /* A cached item that comes back on screen needs a worker again: the one that
-       ended its decode went back to the pool. */
+       ended its decode went back to the pool. A layered still does not: it has no
+       pump, and a recompose claims a worker when one is asked for. */
     LoaderWorker* w = NULL;
-    if (displayed && !loader->_thread_is_up && !loader->_stop_requested) {
+    if (displayed && !loader->_thread_is_up && !loader->_stop_requested &&
+        !loader->_layered_still) {
         w = worker_take(loader);
         if (w) {
             loader->_worker       = w;
@@ -662,6 +763,84 @@ bool loader_holds_worker(LoaderThread* loader)                                 /
     bool up = loader->_thread_is_up;
     ReleaseSRWLockExclusive(&loader->_lock);
     return up;
+}
+
+/* Take the open context of a layered picture into the loader: everything a
+   recompose needs is here, so a visibility flip never reads the file again. */
+void loader_hold_layers(LoaderThread* loader, const Loader* handler, LoaderCtx* ctx,
+                        const LoaderInfo* info, MediaFormat format, MediaKind kind)
+{
+    app_assert(loader != NULL);
+    app_assert(handler != NULL);
+    app_assert(ctx != NULL);
+    app_assert(info != NULL);
+
+    AcquireSRWLockExclusive(&loader->_lock);
+    loader->_handler      = handler;
+    loader->_ctx          = ctx;
+    loader->_info         = *info;
+    loader->_format       = format;
+    loader->_kind         = kind;
+    loader->_layered_still = true;   /* no playback: only recomposes run here */
+    ReleaseSRWLockExclusive(&loader->_lock);
+}
+
+/* Queue a recompose of the layered picture this loader decoded, then make a
+   worker run it: the open context is driven again, the file is not read. A worker
+   is claimed when none is up; the recompose hands it back when it is the only
+   work left. false when no context is open, so nothing runs. */
+bool loader_recompose(LoaderThread* loader, const LayerState* want, int count)  // [lock]
+{
+    app_assert(loader != NULL);
+    app_assert(want != NULL || count <= 0);
+
+    AcquireSRWLockExclusive(&loader->_lock);
+    if (loader->_stop_requested || !loader->_ctx ||
+        !loader->_handler || !loader->_handler->first) {
+        ReleaseSRWLockExclusive(&loader->_lock);
+        return false;
+    }
+
+    /* The newest request wins: an older one queued but not yet run is replaced. */
+    loader_layers_free(loader->_request, loader->_request_count);
+    loader->_request      = NULL;
+    loader->_request_count = 0;
+    if (want && count > 0) {
+        LayerState* copy = (LayerState*)heap_alloc_zero((size_t)count * sizeof(LayerState));
+        if (copy) {
+            for (int i = 0; i < count; ++i) copy[i].visible = want[i].visible;
+            loader->_request      = copy;
+            loader->_request_count = count;
+        }
+    }
+    loader->_recompose_asked++;
+
+    LoaderWorker* w = loader->_worker;
+    if (!loader->_thread_is_up) {
+        w = worker_take(loader);
+        if (w) {
+            loader->_worker       = w;
+            loader->_thread_is_up = true;
+            loader->_bodies++;
+        }
+    }
+    bool up = loader->_thread_is_up;
+    ReleaseSRWLockExclusive(&loader->_lock);
+
+    if (up) {
+        gle_warnif(!SetEvent(loader->_queue_event));
+        return true;
+    }
+
+    /* No worker could be claimed: the recompose runs on the calling thread. */
+    LayerState* run  = loader->_request;
+    int run_count    = loader->_request_count;
+    AcquireSRWLockExclusive(&loader->_lock);
+    loader->_request      = NULL;
+    loader->_request_count = 0;
+    ReleaseSRWLockExclusive(&loader->_lock);
+    recompose_picture(loader, run, run_count);
+    return true;
 }
 
 void loader_abandon(LoaderThread* loader)                                     // [lock]
@@ -816,6 +995,43 @@ DWORD test_loader_thread_id(LoaderThread* loader)                             //
     DWORD id = worker ? GetThreadId(worker->_thread) : 0;
     ReleaseSRWLockExclusive(&loader->_lock);
     return id;
+}
+
+/* The decode context this loader kept open for a layered picture, NULL when none
+   is kept. */
+LoaderCtx* test_loader_layer_ctx(LoaderThread* loader)                        // [lock]
+{
+    app_assert(loader != NULL);
+    AcquireSRWLockExclusive(&loader->_lock);
+    LoaderCtx* ctx = loader->_ctx;
+    ReleaseSRWLockExclusive(&loader->_lock);
+    return ctx;
+}
+
+/* The worker thread the last recompose ran on, 0 when none ran. */
+DWORD test_loader_recompose_thread(LoaderThread* loader)                      // [lock]
+{
+    app_assert(loader != NULL);
+    AcquireSRWLockExclusive(&loader->_lock);
+    DWORD id = loader->_recompose_thread;
+    ReleaseSRWLockExclusive(&loader->_lock);
+    return id;
+}
+
+static bool pred_recomposed_resting(LoaderThread* l)
+{
+    AcquireSRWLockExclusive(&l->_lock);
+    bool at_rest = l->_recompose_asked > 0 && l->_recompose_done >= l->_recompose_asked &&
+                   !l->_thread_is_up;
+    ReleaseSRWLockExclusive(&l->_lock);
+    return at_rest;
+}
+
+/* Block until every recompose asked for has run and its worker is back in the
+    pool. */
+bool test_loader_wait_recomposed(LoaderThread* loader, int timeout_ms)        // [lock]
+{
+    return loader_wait(loader, pred_recomposed_resting, timeout_ms);
 }
 
 int test_loader_pending_stages(LoaderThread* loader)                           // [lock]

@@ -579,13 +579,13 @@ bool input_handle_command(Window* win, int control_id, int notification)
        id alone decides what runs. A bar button reports its own id. Scroll bars
        arrive through WM_HSCROLL, not WM_COMMAND. */
     /* A layer entry's id is MENU_LAYER_ID_BASE + the layer index: it flips that
-       layer and reads the picture again with the visibility just chosen. */
+       layer and composes the picture again from the context still open. */
     if (control_id >= MENU_LAYER_ID_BASE) {
         Media* item = render_media(window_render(win));
         if (!item) return false;
         if (!media_toggle_layer(item, control_id - MENU_LAYER_ID_BASE)) return false;
         input_return_focus_to_window(win);
-        render_reload(window_render(win));
+        render_recompose(window_render(win));
         return true;
     }
 

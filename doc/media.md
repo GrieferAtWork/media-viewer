@@ -113,6 +113,8 @@ there is no handle (`doc/watch.md`).
 | `media_inherit_view(media, replaced)` | take the zoom, pan and zoom rule of the item being replaced, so the first stage doesn't reset them; a layered item also takes the layer visibility the replaced item had |
 | `media_layer_count(media)` / `media_layer_name(media, i)` / `media_layer_visible(media, i)` | the layers of the item's picture, their names (NULL when the file gives none) and their visibility |
 | `media_toggle_layer(media, index)` | flip one layer's visibility; false for an out-of-range index |
+| `media_layer_request(media, &count)` | the visibility the next decode of this item composes with (NULL when the item has no layers) |
+| `media_recompose(media, want, count)` | recompose the item's picture on its loader thread with the visibility `want` names (NULL: the visibility the file gives); false when the item keeps no open context |
 | `media_remember_position(media)` | write the item's stop to the window's position store: a video's offset, an animation's frame, a text pane's caret and top line |
 
 An item decodes exactly one file; an item that must show a different file is a

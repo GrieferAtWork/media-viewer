@@ -94,7 +94,8 @@ typedef struct LayerState { char* name; bool visible; } LayerState;
 
 The caller zeroes the struct. In: `layers`/`layer_count` are the visibility the caller
 wants (NULL for none); the array belongs to the caller and a handler never writes into
-it. Out: a handler with layers replaces them with its own array - the layers it
+it, and layers the request does not reach keep the visibility the file gives them.
+Out: a handler with layers replaces them with its own array - the layers it
 composited, in file order, names NULL when the file gives none - which the caller
 frees with `loader_layers_free(layers, count)`. A handler without layers leaves both
 fields exactly as they arrived. A handler must accept meaningless input (a count past

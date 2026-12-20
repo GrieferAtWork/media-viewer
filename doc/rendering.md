@@ -117,7 +117,9 @@ Each pane is painted by the unit's own side as soon as that side has something t
 while it does not. `render_media()`, `render_split()` and `render_textview()` hand out
 the media in the media pane, the pipeline, and the pane's text view. `render_reload()`
 reads the unit on the pipeline from the start again (`split_reload()`): each side gets a
-fresh media object and loader thread. Every media object registers the file it decodes
+fresh media object and loader thread. `render_recompose()` composes the layered sides of
+the unit again with the visibility their media now carries (`split_recompose()`), without
+reading a file. Every media object registers the file it decodes
 with its window's change watch before its loader thread starts and releases the
 registration when the object goes (`doc/watch.md`).
 
@@ -386,7 +388,8 @@ and `test_ui_menu_item_enabled(menu, index)` reports it. Item ids are `MENU_COMM
 Command` for command entries, `MENU_LABEL_ID_BASE + n` for label-only ones and
 `MENU_LAYER_ID_BASE + index` for a layer entry. A label-only entry and the error
 view's "Open Externally" and "Retry" buttons dispatch nothing; a layer entry flips
-that layer's visibility and reads the file again. Entries with key triggers letter the
+that layer's visibility and recomposes the picture on the media's loader thread
+(`render_recompose`, `doc/loaderthread.md`). Entries with key triggers letter the
 triggers right-aligned in a second column, titlecased ("Ctrl+Shift+F11", underscores
 shown as spaces); an entry that opens a sub-menu keeps
 `MENU_ARROW_LOGICAL` (12) logical px free at its right edge for the arrow the system

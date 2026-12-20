@@ -50,7 +50,7 @@ chunk size of 0 means the whole surface is one chunk. A chunk of a gzip block ma
 be longer than the chunk size, so the scratch buffer grows to it; the inflated
 size must equal the bytes the chunk covers.
 
-The canvas starts empty and each visible layer with a non-zero opacity is blended
+The canvas starts empty and each painted layer with a non-zero opacity is blended
 bottom-up, clipped to the document. With `a` the canvas alpha, `b` the layer alpha
 times its opacity and `F` the blend of the two channel values:
 
@@ -68,13 +68,13 @@ picture is decided by scanning it once.
 `open` reads the header and the graph, reports `frames = 1`, `loops = 1` and
 `can_seek` from the handle. `load` hands the header preview to the thumbnail sink
 and decodes every surface. Frame 0 is composited by `first`: the visibility the
-caller put in `FrameInfo.layers` (entries past the last layer are dropped, layers
-the request does not mention keep the file's own) is applied to the layers before
-the canvas is built, and `first` reports back the layers it composited - name, and
-whether it was painted - in file order. Frame 0 is kept in the context and handed
-over with `loader_hand_over_frame`; `close` closes the handle, frees the XML, the
-surfaces and the frame. Cancellation is checked before the header, before every
-record and before every chunk.
+caller put in `FrameInfo.layers` decides which layers are painted (entries past the
+last layer are dropped, layers the request does not mention keep the visibility the
+file gives them); the layer records themselves are never written to. `first` then
+reports back the layers it composited - name, and whether it was painted - in file
+order. Frame 0 is kept in the context and handed over with `loader_hand_over_frame`;
+`close` closes the handle, frees the XML, the surfaces and the frame. Cancellation
+is checked before the header, before every record and before every chunk.
 
 Failures: `the media stream is closed`, `the pdn header is shorter than 7 bytes`,
 `the pdn magic "PDN3" is missing`, `the pdn header declares an XML block of 0
@@ -128,7 +128,7 @@ a header, record, index, stride or length that refuses itself.
 | `pdn_stride.pdn` | 8x6, rows padded to 40 bytes | T34.13 |
 | `pdn_clip.pdn` | 10x8, a 6x4 layer and a 12x10 one | T34.12 |
 | `pdn_whole.pdn` | 10x8, the surface sent as one chunk | T34.17 |
-| `pdn_names.pdn` | 8x6, three layers named `Bottom`, (none), `Top` (seeds 600..602) | T35.1, T35.3, T35.6, T35.7, T35.8, T35.9 |
+| `pdn_names.pdn` | 8x6, three layers named `Bottom`, (none), `Top` (seeds 600..602) | T35.1, T35.3, T35.6–T35.10, T35.12–T35.14 |
 | `pdn_no_thumb.pdn`, `pdn_bad_thumb.pdn` | no preview, and one whose base64 is three bytes | T34.5 |
 | `pdn_bad_magic.pdn`, `pdn_bad_xml.pdn`, `pdn_bad_format.pdn`, `pdn_bad_index.pdn`, `pdn_bad_stride.pdn`, `pdn_bad_length.pdn`, `pdn_bad_record.pdn`, `pdn_cut.pdn` | documents that refuse themselves | T34.18 |
 | `pdn_odd.bin`, `pdn_as_txt.txt` | a document under an unknown or text name | T34.2 |
@@ -143,5 +143,5 @@ header preview as a thumbnail, a missing or unreadable preview, a single surface
 bottom-up compositing, all fourteen blend modes, a blend op named by its class,
 opacity, invisible layers, clipping, padded stride rows, raw chunks, out-of-order
 chunks, a surface in one chunk, documents that refuse themselves, cancellation,
-on-screen still media). Layer names and visibility: T35.1, T35.3. Full catalogue:
-`doc/selftest.md`.
+on-screen still media). Layer names, visibility and recompositing: T35.1, T35.3,
+T35.7, T35.10–T35.12, T35.14. Full catalogue: `doc/selftest.md`.

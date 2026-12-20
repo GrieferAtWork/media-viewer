@@ -64,6 +64,7 @@ it came back.
 | `loader_status(loader)` | `LOADER_PENDING` / `LOADER_RUNNING` / `LOADER_LOADED` / `LOADER_FAILED` |
 | `loader_running(loader)` / `loader_idle(loader)` | decode in flight / terminal |
 | `loader_overlay_armed(loader)` | the decode ran at least `loading-overlay-ms` (10 by default) |
+| `loader_recompose(loader, want, count)` | recompose the layered picture this loader decoded with the visibility `want` names (NULL: the visibility the file gives); false when no context is kept |
 | `test_loader_thread_id(loader)` | the loader's thread id, 0 while it is down |
 | `test_loader_pending_stages(loader)` | published stages not yet harvested |
 | `test_loader_preview(loader)` / `test_loader_first_frame(loader)` | a preview was handed over / frame 0 is decodable |
@@ -92,6 +93,12 @@ keeps reading with `first`/`next`/`seek`. Otherwise the stage carries the contex
 closing the context once the file is read. A stage never carries a frame list. A
 raster-only handler publishes no pixels: the stage carries the context, kept open for
 the paints that follow (`doc/media.md`).
+
+A single-frame media **with layers** keeps its context in the loader instead of in a
+stage: `loader_hold_layers(loader, handler, ctx, info, format, kind)` stores the handler,
+the context, the geometry and the kind, and sets `_layered_still`. Nothing is read from
+the file again; a visibility flip runs `first` on that context (`loader_recompose`,
+below).
 
 ## The decode
 
@@ -134,14 +141,31 @@ size: the item displays the preview at that size (`doc/media.md`).
 ## The playback pump
 
 After the decode the worker keeps going as long as the item needs it: the pump runs
-while the loader has a `Video` or its item is displayed. It waits on `_queue_event`
-and runs the item's pump — `anim_pump()` for an animation, `video_work()` for a
-video. `loader_wake(loader)` sets that event. Before each pass the thread takes a
-reference with `media_anim_ref(media)` and releases it afterwards, so a frame is never
-freed while the pump is decoding it. The pump touches no window or bar state — it only
-fills the delivery slot (`doc/anim.md`). A loader created for a preload slot is not
-displayed and has no video, so its worker parks as soon as the decode is done;
-`loader_set_displayed(loader, true)` claims a worker again for it.
+while the loader has a `Video`, a queued recompose to run, or a displayed item that is
+not a resting layered still. It waits on `_queue_event` and runs the item's pump —
+`anim_pump()` for an animation, `video_work()` for a video. `loader_wake(loader)` sets
+that event. Before each pass the thread takes a reference with `media_anim_ref(media)`
+and releases it afterwards, so a frame is never freed while the pump is decoding it. The
+pump touches no window or bar state — it only fills the delivery slot (`doc/anim.md`). A
+loader created for a preload slot is not displayed and has no video, so its worker parks
+as soon as the decode is done; `loader_set_displayed(loader, true)` claims a worker again
+for it.
+
+## Recomposing a layered still
+
+A layered picture's context lives in the loader (`_handler`, `_ctx`, `_info`, `_format`,
+`_kind`) and `_layered_still` is true: there is no pump to run, so no worker is held for
+it. `loader_recompose(loader, want, count)` copies the request under `_lock` (the newest
+request wins), raises `_recompose_asked`, claims a worker when none is up and wakes it.
+The pump takes the request with `take_recompose_request`, calls `handler->first(ctx,
+&pixels, true, &frame, decode_cancel, cookie)` — the request travels in `frame.layers` —
+and publishes a stage carrying the recomposed pixels, the geometry, the handler and the
+layers the handler reported. `_overlay_armed` is cleared, `_recompose_done` and
+`_recompose_thread` (the worker's thread id) are written, `_state_event` is set, and the
+worker then hands itself back to the pool: the recompose claims a worker only for as long
+as it runs. When no worker can be claimed, the recompose runs on the calling thread. A
+recompose on a loader that keeps no context returns false and does nothing.
+`loader_thread_fini` closes the context through its handler and frees the queued request.
 
 ## Nudging the UI thread
 
@@ -165,6 +189,7 @@ that the worker sets at each state change:
 loader_wait_idle(loader, ms);            test_loader_wait_running(loader, ms);
 test_loader_wait_terminal(loader, ms);   test_loader_wait_thumbnail(loader, ms);
 test_loader_wait_overlay(loader, ms);    test_loader_wait_first_frame(loader, ms);
+test_loader_wait_recomposed(loader, ms);
 ```
 
 They return true when the state is reached; the timeout is a safety net, not a sleep.

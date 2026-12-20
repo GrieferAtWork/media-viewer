@@ -32,6 +32,18 @@ toggle each layer's visibility from it.
   - its current visibility as the entry's icon: blank when hidden, a checkmark when shown.
 - The "Layers" entry has a new custom icon.
 - Layer support is implemented for `dec_pdn.c/h`. Other decoders are out of scope.
+- Layer visibility always comes from the caller of the entry point: a decoder keeps no
+  visibility of its own between calls.
+- Flipping a layer does not read the file again: the `LoaderCtx` of a layered media stays
+  open and is re-used, so only the `Image*`-producing loader entry point runs again.
+- A layered media that should have been preloaded is taken from the preload cache like any
+  other: it is not decoded from scratch when the cursor lands on it.
+- The recompose still runs on a loader worker thread, never on the UI thread.
+- While a layered still rests, its loader holds no worker: one is claimed only for the
+  recompose itself (unlike animation/video, whose thread stays claimed).
+- The design also allows layered animations / multi-frame images: the visibility request
+  travels with every frame the handler produces, and the recompose is handled by the same
+  loop that drives playback.
 
 **Tests**
 
@@ -55,7 +67,18 @@ toggle each layer's visibility from it.
   restores it.
 - `T35.8 a reload keeps the chosen visibility` — `CMD_RELOAD` after a toggle rebuilds the
   item with the same visibility.
-- `T35.9 navigation resets the visibility` — navigating to another file and back decodes the
-  layered file again: the layers read as the file describes them, not as the user left them.
+- `T35.9 navigation puts the file's visibility back` — navigating to another file and back
+  takes the cached layered item: the layers read as the file describes them, not as the
+  user left them.
+- `T35.10 the recompose re-uses the open context` — after a flip the shown item is the same
+  object and its loader still holds the same context; the picture is the new composite.
+- `T35.11 the recompose runs on a loader worker` — the thread that recomposed is not the
+  thread that asked for it.
+- `T35.12 a resting layered still holds no worker` — its loader holds no worker after the
+  decode and after a recompose.
+- `T35.13 a preloaded layered file is decoded once` — stepping onto a cached layered item
+  adopts the cached object instead of restarting its decode.
+- `T35.14 a revisited item reads the file's visibility` — the item left the
+  screen with a layer hidden, coming back composites it as the file describes.
 
 **Commit.**

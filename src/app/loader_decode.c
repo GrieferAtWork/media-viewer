@@ -283,6 +283,7 @@ int decode_media(Config* cfg, Application* app, const char* path, MediaProbe* pr
             if (st == LOAD_OK) {
                 out->info = info;
                 const DecodeCookie* dc = (const DecodeCookie*)cancel_cookie;
+                bool ctx_kept = false;   /* the loader holds the context, not the stage */
 
                 /* The shell's cached picture lands before the media's own pixels,
                    carrying the geometry the handler read from the header. */
@@ -354,6 +355,12 @@ int decode_media(Config* cfg, Application* app, const char* path, MediaProbe* pr
                             if (animated) {
                                 out->ctx         = ctx;
                                 out->keep_frames = !streamed;
+                            } else if (frame.layer_count > 0 && dc && dc->loader) {
+                                /* A layered picture keeps its context in the loader:
+                                   a visibility flip recomposes it there. */
+                                loader_hold_layers(dc->loader, out->loader, ctx, &info,
+                                                   out->format, out->kind);
+                                ctx_kept = true;
                             }
                         }
                     } else {
@@ -367,9 +374,9 @@ int decode_media(Config* cfg, Application* app, const char* path, MediaProbe* pr
                     loader_layers_free(request, request_count);
                 }
 
-                /* An opened context is closed unless a streamed animation takes it
-                   over: an abandoned decode still owns its buffers. */
-                if (!out->ctx) out->loader->close(ctx);
+                /* An opened context is closed unless playback or a layered still
+                   takes it over: an abandoned decode still owns its buffers. */
+                if (!out->ctx && !ctx_kept) out->loader->close(ctx);
             }
         }
 

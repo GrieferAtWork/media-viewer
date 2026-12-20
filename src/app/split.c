@@ -232,6 +232,21 @@ void split_reload(MediaSplit* split)
     sync_unit(split, true);
 }
 
+/* The layered sides of the unit on screen composed again with the visibility their
+   items carry. Their contexts stay open: no file is read. */
+void split_recompose(MediaSplit* split)
+{
+    app_assert(split != NULL);
+    Media* sides[2] = { split->_a, split->_b };
+
+    for (int i = 0; i < 2; ++i) {
+        if (!sides[i]) continue;
+        int count = 0;
+        const LayerState* want = media_layer_request(sides[i], &count);
+        if (count > 0) media_recompose(sides[i], want, count);
+    }
+}
+
 void split_fini(MediaSplit* split)
 {
     app_assert(split != NULL);

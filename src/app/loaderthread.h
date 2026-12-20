@@ -109,6 +109,21 @@ typedef struct LoaderThread {
     bool             _layered_still;                   /* [lock(_lock)] the decode left a layered
                                                        picture whose recompose runs on its own
                                                        thread: this loader has no pump to run */
+    const Loader*    _handler;                         /* [0..1] [const] [lock(_lock)] the handler of
+                                                       `_ctx`; NULL while no context is kept */
+    LoaderCtx*       _ctx;                             /* [0..1] [owned] [lock(_lock)]
+                                                       [valid_if(_layered_still)] the decode context of a
+                                                       layered picture, kept open so a visibility flip
+                                                       recomposes it without reading the file again */
+    LoaderInfo       _info;                            /* [lock(_lock)] the geometry that handler read at open */
+    MediaFormat      _format;                          /* [lock(_lock)] the kind the sniff found */
+    MediaKind        _kind;                            /* [lock(_lock)] likewise */
+    LayerState*      _request;                         /* [0.._request_count] [owned] [lock(_lock)]
+                                                       the visibility the queued recompose composes with */
+    int              _request_count;                   /* [lock(_lock)] entries of `_request` */
+    int              _recompose_asked;                 /* [lock(_lock)] recomposes asked for */
+    int              _recompose_done;                  /* [lock(_lock)] recomposes run */
+    DWORD            _recompose_thread;                /* [lock(_lock)] the worker a recompose last ran on */
     bool             _thread_is_up;                    /* [lock(_lock)] the worker is running */
     int              _bodies;                          /* [lock(_lock)] worker bodies of this
                                                        loader in flight: one per claim. Each
@@ -173,6 +188,13 @@ bool loader_displayed(LoaderThread* loader);                     // [lock]
    ended and has nothing to pump hands the worker back to the pool. */
 bool loader_holds_worker(LoaderThread* loader);                  // [lock]
 
+/* Recompose the layered picture this loader decoded with the visibility `want`
+   names (NULL: the visibility the file itself gives). The context the decode left
+   open is driven again, so the file is not read. A worker is claimed when none is
+   up and handed back once the recompose is done. false when this loader has no
+   kept context: nothing runs then. */
+bool loader_recompose(LoaderThread* loader, const LayerState* want, int count); // [lock]
+
 /* The item this loader decodes is no longer the one on screen: its decode stops
    at the next unit of work and publishes nothing. The worker stays up for
    playback. */
@@ -212,6 +234,12 @@ void test_loader_release(LoaderThread* loader);       // [lock] let a held decod
 bool test_loader_held(LoaderThread* loader);          // [lock] the decode waits at a boundary
 
 DWORD test_loader_thread_id(LoaderThread* loader);              // [lock]  its worker thread id, 0 while down
+
+/* The decode context this loader kept open for a layered picture, NULL when none
+   is kept. */
+LoaderCtx* test_loader_layer_ctx(LoaderThread* loader);         // [lock]
+DWORD test_loader_recompose_thread(LoaderThread* loader);       // [lock] the worker a recompose last ran on
+bool test_loader_wait_recomposed(LoaderThread* loader, int timeout_ms); // [lock] every asked recompose ran
 
 int  test_loader_pending_stages(LoaderThread* loader);          // [lock]
 bool test_loader_preview(LoaderThread* loader);                 // [lock] a preview was handed over
