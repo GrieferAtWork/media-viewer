@@ -46,6 +46,7 @@ tests the optimized build).
 | 33 | T33.1 – T33.18 | DDS: routing, magic, geometry, mask-driven channels, luminance/alpha formats, BC1/BC2/BC3, DX10 headers, mip levels, cancellation |
 | 34 | T34.1 – T34.20 | Paint.NET: routing, magic, geometry, the header preview, layer surfaces, blend modes, opacity, invisible layers, chunk order, cancellation |
 | 35 | T35.1 – T35.15 | Layer visibility: names, defaults and the file's own visibility reported by a decoder, requested compositing, meaningless requests, decoders without layers, the "Layers" menu entry, its sub-menu, toggling, reload, navigation, the recompose re-using the open context on a loader worker, worker release for a resting layered still, a preloaded layered file decoded once, a back-and-forth step that recomposes nothing |
+| 36 | T36.1 – T36.11 | The layer list on the band: the button only with layered media and its glyph, its far-end placement and the gap around it for every band position and alignment, the list carrying the sub-menu's entries, its box facing the window centre, a release over an entry flipping that layer and recomposing, a release on the button keeping the list open, a press elsewhere closing it without swallowing the click, the highlight following the pointer, the entries following the media on screen, a narrow band dropping the button, a list that cannot fit staying closed |
 
 ## Waiting for asynchronous work
 

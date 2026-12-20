@@ -8,6 +8,7 @@
 #include "application.h"    /* Application: the app a window is created from */
 #include "ui_menu.h"
 #include "ui_bar.h"
+#include "ui_layer_menu.h"
 #include "render.h"
 #include "dialog/ui_about.h"
 #include "dialog/ui_settings.h"
@@ -80,6 +81,9 @@ void    window_menu_show(Window* window, int x, int y);   /* client coordinates 
 
 /* The control bar this window owns: built with it, emptied with it. */
 UIBar*  window_bar(Window* window);
+
+/* The layer list this window's Layers button opens: closed with the window. */
+LayerMenu* window_layer_menu(Window* window);
 
 /* The display pipeline this window owns: built with it, emptied with it. */
 Render* window_render(Window* window);

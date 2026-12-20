@@ -31,6 +31,7 @@ typedef enum BarSlot {
     SLOT_ZOOMIN,
     SLOT_ZOOMOUT,
     SLOT_VOLUME,
+    SLOT_LAYERS,    /* the button that opens the layer list, kept apart at the end */
     SLOT_COUNT
 } BarSlot;
 
@@ -181,6 +182,10 @@ int  ui_bar_volume(UIBar* bar);                      /* the level the slider sho
 /* Percent one Volume up/down action moves the thumb. */
 #define UI_BAR_VOLUME_STEP 10
 
+/* Clear space (logical px) between the layer button and the controls that fill
+   the rest of the band. */
+#define UI_BAR_LAYER_GAP_LOGICAL 24
+
 int  ui_bar_volume_step(UIBar* bar, int delta_percent);  /* +/- one step, clamped to 0..100 */
 int  ui_bar_toggle_mute(UIBar* bar);                     /* the effective volume afterwards */
 
@@ -189,12 +194,20 @@ int  ui_bar_effective_volume(UIBar* bar);          /* 0 while muted, the level o
 HWND  ui_bar_control(UIBar* bar, BarSlot slot);            /* the control of a band slot, or NULL */
 Command ui_bar_command_for_id(UIBar* bar, int control_id); /* command of a bar control id */
 
+/* The box the last layout gave a shown control, in client px; false when the
+   control is not in the band. */
+bool  ui_bar_control_box(UIBar* bar, BarSlot slot, int* x, int* y, int* w, int* h);
+
 /* WM_DRAWITEM for one of the bar's buttons. */
 void  ui_bar_draw_item(UIBar* bar, const DRAWITEMSTRUCT* dis);
 
 
 #ifndef WITHOUT_TESTS
 int  test_ui_bar_seek_position(UIBar* bar);
+
+/* Hold a press on a band button at a client point, exactly as the pointer does:
+   the message goes to the control itself. */
+void test_ui_bar_press(UIBar* bar, BarSlot slot, int client_x, int client_y);
 
 /* Mute is an override over the level, not a level of its own. */
 bool test_ui_bar_volume_muted(UIBar* bar);

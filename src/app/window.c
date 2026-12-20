@@ -33,6 +33,7 @@ struct Window {
     HWND            _hwnd;                 /* [0..1] [owned] the top-level window: NULL once it is destroyed */
     UIMenu          _right_click_menu;     /* [owned] the shortcut menu this window displays */
     UIBar           _control_bar;          /* [owned] the band of controls along the bottom */
+    LayerMenu       _layer_menu;           /* [owned] the layer list the bar's Layers button opens */
     Render          _pipeline;             /* [owned] the off-screen composite blitted to the client area */
     TouchpadMotion  _gesture_session;      /* [owned] the pad whose reports this window receives */
     ViewOrder       _media_order;          /* [owned] the order Prev/Next walks */
@@ -158,6 +159,9 @@ UIMenu* window_menu(Window* w) { app_assert(w != NULL); return &w->_right_click_
 
 /* The control bar this window owns: built with it, emptied with it. */
 UIBar* window_bar(Window* w) { app_assert(w != NULL); return &w->_control_bar; }
+
+/* The layer list this window's Layers button opens: closed with the window. */
+LayerMenu* window_layer_menu(Window* w) { app_assert(w != NULL); return &w->_layer_menu; }
 
 /* The display pipeline this window owns: built with it, emptied with it. */
 Render* window_render(Window* w) { app_assert(w != NULL); return &w->_pipeline; }
@@ -631,7 +635,8 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             /* A pointer on the window keeps the touchpad hook open. */
             request_leave_tracking(w);
             touchpad_motion_open(window_touchpad(w));
-            input_handle_mouse_move(w, coord_x(lp), coord_y(lp));
+            if (!layer_menu_pointer_move(window_layer_menu(w), coord_x(lp), coord_y(lp)))
+                input_handle_mouse_move(w, coord_x(lp), coord_y(lp));
             return 0;
 
         case WM_SETCURSOR:
@@ -670,6 +675,8 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             /* Capture keeps the whole press-move-release cycle in this window:
                a pointer that wanders out of the client area still drags the
                media, and a release outside the window still ends the drag. */
+            if (layer_menu_pointer_down(window_layer_menu(w), coord_x(lp), coord_y(lp)))
+                return 0;
             input_handle_mouse_down(w, coord_x(lp), coord_y(lp));
             SetCapture(hwnd);
             /* WM_SETCURSOR is never sent while the mouse is captured, so the
@@ -678,6 +685,10 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             return 0;
 
         case WM_LBUTTONUP:
+            if (layer_menu_pointer_up(window_layer_menu(w), coord_x(lp), coord_y(lp))) {
+                if (GetCapture() == hwnd) gle_warnif(!ReleaseCapture());
+                return 0;
+            }
             input_handle_mouse_up(w, coord_x(lp), coord_y(lp));
             /* A middle-button hold still needs the pointer's moves: the capture
                goes only when nothing else is held. */
@@ -848,8 +859,10 @@ Window* window_create(Application* app, const char* title)
        reference it from its constructor. */
     ui_bar_init(window_bar(w), w);
     ui_menu_init(window_menu(w), w);
+    layer_menu_init(window_layer_menu(w), w);
     if (!vieworder_init(window_view_order(w), w)) {
         vieworder_fini(window_view_order(w));
+        layer_menu_fini(window_layer_menu(w));
         ui_menu_fini(window_menu(w));
         ui_bar_fini(window_bar(w));
         gle_warnif(!DestroyWindow(w->_hwnd));
@@ -861,6 +874,7 @@ Window* window_create(Application* app, const char* title)
     if (!render_init(window_render(w), w)) {
         render_fini(window_render(w));
         vieworder_fini(window_view_order(w));
+        layer_menu_fini(window_layer_menu(w));
         ui_menu_fini(window_menu(w));
         ui_bar_fini(window_bar(w));
         gle_warnif(!DestroyWindow(w->_hwnd));
@@ -920,6 +934,7 @@ void window_destroy(Window* w)
     while (PeekMessageW(&pending, w->_hwnd, WM_CHANGE_WATCH, WM_CHANGE_WATCH, PM_REMOVE))
         free((void*)pending.lParam);
     if (w->_hwnd) {
+        layer_menu_fini(window_layer_menu(w));      /* the popup is a child of this window */
         gle_warnif(!DestroyWindow(w->_hwnd));      /* destroys the child controls with it */
         w->_hwnd = NULL;
     }

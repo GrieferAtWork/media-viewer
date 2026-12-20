@@ -16,6 +16,7 @@
 #include "split.h"
 #include "ui_bar.h"
 #include "ui_menu.h"
+#include "ui_layer_menu.h"
 #include "anim.h"
 #include "reference.h"
 #include "trash.h"
@@ -291,6 +292,14 @@ void input_execute_command(Window* win, Command cmd)
         case CMD_PLAY_PAUSE:
             ui_bar_toggle_play_pause(window_bar(win));
             break;
+        case CMD_LAYERS: {
+            /* The keyboard or a click on the button: the list stands at the
+               button, no pointer press to carry into it. */
+            int bx = 0, by = 0, bw = 0, bh = 0;
+            if (ui_bar_control_box(window_bar(win), SLOT_LAYERS, &bx, &by, &bw, &bh))
+                layer_menu_open(window_layer_menu(win), bx + bw / 2, by + bh / 2);
+            break;
+        }
         case CMD_PREV_FRAME:
             if (anim)   anim_step(anim, -1);
             else if (video) video_step_frame(video, -1);

@@ -27,9 +27,22 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
 #define MENU_LABEL_ID_BASE   (MENU_COMMAND_BASE + CMD_COUNT)
 #define MENU_LAYER_ID_BASE   (MENU_COMMAND_BASE + 0x1000)   /* above every label id */
 
+/* Logical sizes of an owner-drawn menu entry. */
+#define MENU_ICON_LOGICAL      20
+#define MENU_ITEM_PAD_LOGICAL  4
+#define MENU_LEFT_LOGICAL      8
+#define MENU_GAP_LOGICAL       8
+#define MENU_SHORTCUT_GAP      16
+#define MENU_RIGHT_LOGICAL     8
+
 /* Logical px an entry that opens a sub-menu keeps free at its right edge for the
    arrow the system paints there. */
 #define MENU_ARROW_LOGICAL   12
+
+/* The square drawn behind the glyph of a zoom rule that is in effect: `pad`
+   logical px of clearance around the glyph, tinted `tint` percent towards the ink. */
+#define MENU_ACTIVE_PAD_LOGICAL 2
+#define MENU_ACTIVE_TINT        30
 
 /* A menu instance: the popup it holds, the entries it was built from, the font
    its entries are lettered in and the window the popup is tracked on. */
@@ -64,6 +77,20 @@ void ui_menu_show(UIMenu* menu, int x, int y);
 /* The label a command carries in the menu (a static ASCII literal); NULL for a
    command that is not in the current layout. */
 const char* ui_menu_label(Command cmd);
+
+/* The entries of the "Layers" sub-menu for the media on screen: one per layer,
+   in the order the file lists them. The caller frees the array with
+   menu_layout_free. */
+MenuEntry* ui_menu_layer_entries(UIMenu* menu, int* out_count);
+
+/* The size an entry of this menu needs, in device px. */
+bool    ui_menu_entry_size(UIMenu* menu, MenuEntry* entry, int* out_w, int* out_h);
+
+/* The font its entries are lettered in: the config ui-font at the owner's DPI. */
+HFONT   ui_menu_entry_font(UIMenu* menu);
+
+/* `a` mixed `percent_b` percent towards `b`. */
+COLORREF ui_menu_mix(COLORREF a, COLORREF b, int percent_b);
 
 /* WM_MEASUREITEM / WM_DRAWITEM for the owner-drawn entries: each one shows the
    glyph of its command, the command name, and its key bindings right-aligned. */

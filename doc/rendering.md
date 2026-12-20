@@ -210,6 +210,7 @@ NULL and the face is a flat `COLOR_3DFACE` fill framed in `COLOR_3DSHADOW`
 | `SLOT_ZOOMFIT` | button, labelled "Auto-fit", "Fit", "Fill", "100%" or the current percentage; its glyph is the zoom rule in effect (`cmd-zoom-auto`, `-fit`, `-fill`, `-hundred`), and a custom level adds that level's number lettered to the right of the custom glyph | `CMD_ZOOM_CYCLE` |
 | `SLOT_ZOOMIN` / `SLOT_ZOOMOUT` | buttons "+"/"-" | `CMD_ZOOM_IN` / `CMD_ZOOM_OUT` |
 | `SLOT_VOLUME` | horizontal track bar | volume; `CMD_VOLUME_UP`/`CMD_VOLUME_DOWN` step it, `CMD_VOLUME_MUTE` silences it without moving it |
+| `SLOT_LAYERS` | button, glyph `cmd-layers`, labelled "Layers" | `CMD_LAYERS` |
 
 A control's `WM_COMMAND` id is `UI_BAR_CONTROL_ID(slot)` = `slot + 1`.
 
@@ -237,7 +238,9 @@ whose current frame has a finite delay); Seek for any animated media; the Time l
 playable media only (a multi-resolution icon has a seek bar for its entries but no run);
 the three zoom controls for anything not pure text; Volume only when the item on screen is
 a video with a sound stream — `ui_bar_has_audio()` asks that item's decoder, so the
-control follows the media rather than outliving it.
+control follows the media rather than outliving it. The layer button appears only when
+the item on screen has layers (`media_layer_count(item) > 0`), the same rule that puts
+the `layers` entry in the right-click menu.
 
 The Time label reads `mm:ss / mm:ss` — whole seconds, truncated — with the length of the
 run after the slash (`video_duration_ms()` / `anim_total_ms()`) and, before it, either the
@@ -264,8 +267,10 @@ the client edge and hangs into the media area. The Time label takes the width of
 text plus `LABEL_PAD_LOGICAL` = 6 logical px on each side (never less than
 `BUTTON_MIN_LOGICAL`); a bar too short **shrinks the buttons** (down to
 `BUTTON_MIN_LOGICAL` = 24 logical px) and, when even that doesn't fit, drops controls
-from the end of the band — Volume, Zoom-, Zoom+, Zoom, Time, Seek, Play/Pause,
-Fullscreen, Next, Prev — keeping navigation. Track bars share the length left after
+from the end of the band — Layers, Volume, Zoom-, Zoom+, Zoom, Time, Seek, Play/Pause,
+Fullscreen, Next, Prev — keeping navigation. The layer button is not part of that
+fill: it is placed at the far end of the band, `UI_BAR_LAYER_GAP_LOGICAL` = 24 logical
+px clear of the controls that fill it. Track bars share the length left after
 the buttons; the volume bar is capped at `volume-slider-max-width` logical px and the
 seek bar takes the length that frees up. `button-width`/`button-height` stay width and
 height whatever the orientation; a vertical band gives the sliders a vertical track
@@ -293,6 +298,33 @@ Whether a control is shown is its `WS_VISIBLE` style bit — `IsWindowVisible()`
 false for every child of a window never `ShowWindow`'d, so the style bit is what both
 the app and the tests check. `ui_bar_fini()` (on `window_destroy()`) ends the instance,
 so `test_ui_click_button()` on a control of a closed window returns false.
+
+## The layer list
+
+`ui_layer_menu.c` builds the list the layer button opens: a `LayerMenu` inlined in the
+window, reached through `window_layer_menu(win)`, shown as a pop-up window owned by the
+main window. Its entries are the `layers` sub-menu of the right-click menu
+(`ui_menu_layer_entries()`), painted like menu items: a `COLOR_MENU` face, the entry
+the pointer stands on tinted 40% towards `COLOR_HIGHLIGHT` (`ui_menu_mix()`), the layer
+glyph in `COLOR_MENUTEXT` and its name lettered in `ui_menu_entry_font()`.
+
+The box is placed by the band. Along the band its edge lines up with the edge of the
+button that faces away from the other controls — the right edge for a bottom band
+filled from the start, the left one when the band fills from the end. Across the band
+it starts at the pointer and grows towards the window centre. The position is kept
+inside the client area when the client area is big enough for the list; otherwise the
+list hangs out of the window.
+
+`WM_LBUTTONDOWN` on the layer button is answered by the bar's own proc, which does not
+call the stock one, so no `BN_CLICKED` arrives. The list is built, given the focus, and
+handed the press; the main window takes the capture, so the pointer's moves and the
+release reach the list through the window's `WM_MOUSEMOVE` / `WM_LBUTTONUP` routing.
+A release inside the list flips that entry — the same `MENU_LAYER_ID_BASE + index`
+dispatch the menu uses — and closes it. A release on the button leaves the list open. A
+press anywhere else closes the list and is passed on to the normal handler. While the
+list has the focus `Up`/`Down` walk the entries, `Enter`/`Space` flips the one the
+cursor stands on and `ESC` closes it. When the media on screen changes, the entries are
+rebuilt.
 
 ## Input dispatch and the right-click menu
 

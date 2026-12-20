@@ -26,7 +26,8 @@ level of its own; the four rule commands carry them in the right-click menu.
 = **36** belongs to no command: `icon_id_for_command()` returns 0 for it, and it is the
 glyph of the label-only "Pan" header of the menu layout - a cross with an arrow head on
 each end (`icon_pan_all` in `src/tools/icon-generator/glyphs.c`). `CMD_ICON_LAYERS` = **37**
-is the "Layers" header: three stacked sheets. `CMD_ICON_LAYER_ON` = **38** belongs to no
+is the "Layers" header of the menu and the glyph of the band's layer button: three
+stacked sheets. `CMD_ICON_LAYER_ON` = **38** belongs to no
 command either: it is the tick drawn beside a layer that is painted, and a hidden layer
 gets no glyph at all.
 

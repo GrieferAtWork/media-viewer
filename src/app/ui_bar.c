@@ -15,6 +15,7 @@
 #include "transform.h"
 #include "anim.h"
 #include "video.h"
+#include "ui_layer_menu.h"
 
 /* --------------------------------------------------------------------------
    The control bar: real GDI child windows (buttons, track bars), so accessibility
@@ -380,6 +381,9 @@ static bool slot_wants(UIBar* bar, BarSlot slot)
             return item && media_kind(item) != KIND_TEXT;
         case SLOT_VOLUME:
             return ui_bar_has_audio(bar);
+        case SLOT_LAYERS:
+            /* Only media whose picture is built from layers has a layer list. */
+            return item && media_layer_count(item) > 0;
         default:
             return false;
     }
@@ -450,6 +454,7 @@ static void update_labels(UIBar* bar)
               zoom_button_label(bar, zoom_label, sizeof(zoom_label)));
     set_label(&bar->_controls[SLOT_ZOOMIN],    "+");
     set_label(&bar->_controls[SLOT_ZOOMOUT],   "-");
+    set_label(&bar->_controls[SLOT_LAYERS],    "Layers");
 }
 
 /* Subclasses of the stock control procs: they run for the instance recorded in
@@ -552,7 +557,9 @@ void ui_bar_init(UIBar* bar, Window* owner_window)
                 case SLOT_TIME:       c->_command = CMD_TIME_LABEL_MODE; break;
                 case SLOT_ZOOMFIT:    c->_command = CMD_ZOOM_CYCLE;   break;
                 case SLOT_ZOOMIN:     c->_command = CMD_ZOOM_IN;      break;
-                default:              c->_command = CMD_ZOOM_OUT;     break;
+                case SLOT_ZOOMOUT:    c->_command = CMD_ZOOM_OUT;     break;
+                case SLOT_LAYERS:     c->_command = CMD_LAYERS;       break;
+                default:              c->_command = CMD_NONE;         break;
             }
 
             c->_hwnd = CreateWindowExW(0, L"BUTTON", L"",
@@ -616,6 +623,21 @@ Command ui_bar_command_for_id(UIBar* bar, int control_id)
     return c->_command;
 }
 
+bool ui_bar_control_box(UIBar* bar, BarSlot slot, int* x, int* y, int* w, int* h)
+{
+    app_assert(bar != NULL);
+    if (slot < 0 || slot >= SLOT_COUNT) return false;
+
+    const UIBarControl* c = &bar->_controls[slot];
+    if (!control_is_shown(c->_hwnd)) return false;
+
+    if (x) *x = c->_x;
+    if (y) *y = c->_y;
+    if (w) *w = c->_w;
+    if (h) *h = c->_h;
+    return true;
+}
+
 /* An owner-drawn button has no built-in pointer tracking, so the hot state is
    recorded here and the face repainted when the pointer leaves. The second press
    of a double-click goes to the stock control as a plain press, so the button
@@ -627,6 +649,25 @@ static LRESULT CALLBACK bar_button_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
 
     /* The face is painted in one piece over the whole button. */
     if (msg == WM_ERASEBKGND) return 1;
+
+    if (msg == WM_LBUTTONDOWN) {
+        LayerMenu* list = window_layer_menu(bar->_owner_window);
+        UIBarControl* c = bar_find_by_hwnd(bar, hwnd);
+
+        if (c && c->_command == CMD_LAYERS &&
+            control_is_shown(c->_hwnd) && IsWindowEnabled(c->_hwnd)) {
+            /* The press is handed to the list: the pointer carries it onto an
+               entry and releases there. The window takes the capture, so the
+               pointer keeps reporting moves over the list. */
+            layer_menu_open(list, c->_x + LOWORD(lp), c->_y + HIWORD(lp));
+            HWND parent = window_handle(bar->_owner_window);
+            if (parent) gle_warnif(!SetCapture(parent));
+            return 0;
+        }
+
+        /* A press on any other control is a click outside the list. */
+        if (layer_menu_is_open(list)) layer_menu_close(list);
+    }
 
     if (msg == WM_LBUTTONDBLCLK)
         return CallWindowProcW(bar->_stock_button_proc, hwnd, WM_LBUTTONDOWN, MK_LBUTTON, lp);
@@ -673,6 +714,8 @@ static LRESULT CALLBACK bar_slider_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
     if (!bar || !bar->_stock_slider_proc) return DefWindowProcW(hwnd, msg, wp, lp);
 
     if (msg == WM_LBUTTONDOWN) {
+        LayerMenu* list = window_layer_menu(bar->_owner_window);
+        if (layer_menu_is_open(list)) layer_menu_close(list);
         slider_start_drag(bar, hwnd, LOWORD(lp), HIWORD(lp));
         return 0;
     }
@@ -868,8 +911,11 @@ void ui_bar_composite_band(UIBar* bar, int client_w, int client_h, BarAreas* are
         }
         if (!slots) break;
 
+        /* The layer button stands at the far end of the band, kept apart from
+           the controls that fill it. */
+        int gap   = shown[SLOT_LAYERS] ? dpi_scale(UI_BAR_LAYER_GAP_LOGICAL, dpi) : 0;
         int pads  = pad * (slots - 1);
-        int taken = pads + label_w;
+        int taken = pads + label_w + gap;
         if (buttons > 0) {
             int fit = (inner - taken - min_slider * sliders) / buttons;
             if (fit >= along) break;          /* everything fits as configured */
@@ -935,8 +981,8 @@ void ui_bar_composite_band(UIBar* bar, int client_w, int client_h, BarAreas* are
         UIBarControl* c = &bar->_controls[i];
         if (!c->_hwnd) continue;
 
-        if (!shown[i]) {
-            if (control_is_shown(c->_hwnd)) ShowWindow(c->_hwnd, SW_HIDE);
+        if (!shown[i] || i == SLOT_LAYERS) {
+            if (!shown[i] && control_is_shown(c->_hwnd)) ShowWindow(c->_hwnd, SW_HIDE);
             continue;
         }
 
@@ -961,6 +1007,32 @@ void ui_bar_composite_band(UIBar* bar, int client_w, int client_h, BarAreas* are
 
         if (!control_is_shown(c->_hwnd)) ShowWindow(c->_hwnd, SW_SHOW);
         if (IsWindowEnabled(c->_hwnd) != en) EnableWindow(c->_hwnd, en);
+    }
+
+    /* The layer button stands at the end of the band opposite the controls that
+       fill it, with the gap kept between them. */
+    if (shown[SLOT_LAYERS]) {
+        UIBarControl* c = &bar->_controls[SLOT_LAYERS];
+        int len = along;
+        if (len < 1) len = 1;
+
+        int along_pos = from_end ? pad : axis - pad - len;
+        if (along_pos < 0) along_pos = 0;
+        if (along_pos + len > axis) along_pos = axis - len;
+        if (along_pos < 0) along_pos = 0;
+
+        int x = vertical ? perp : along_pos;
+        int y = vertical ? along_pos : perp;
+        int w = vertical ? across : len;
+        int h = vertical ? len : across;
+
+        if (c->_x != x || c->_y != y || c->_w != w || c->_h != h) {
+            gle_warnif(!SetWindowPos(c->_hwnd, NULL, x, y, w, h, SWP_NOZORDER));
+            c->_x = x; c->_y = y; c->_w = w; c->_h = h;
+        }
+
+        if (!control_is_shown(c->_hwnd)) ShowWindow(c->_hwnd, SW_SHOW);
+        if (IsWindowEnabled(c->_hwnd)) EnableWindow(c->_hwnd, true);
     }
 
     update_labels(bar);
@@ -1052,13 +1124,21 @@ int test_ui_bar_zoom_boxes(UIBar* bar, int* gx, int* gy, int* gs,
 
 bool test_ui_bar_control_geometry(UIBar* bar, BarSlot slot, int* x, int* y, int* w, int* h)
 {
-    if (slot < 0 || slot >= SLOT_COUNT) return false;
+    return ui_bar_control_box(bar, slot, x, y, w, h);
+}
+
+void test_ui_bar_press(UIBar* bar, BarSlot slot, int client_x, int client_y)
+{
+    app_assert(bar != NULL);
+    if (slot < 0 || slot >= SLOT_COUNT) return;
+
     UIBarControl* c = &bar->_controls[slot];
-    if (!control_is_shown(c->_hwnd)) return false;
-    if (x) *x = c->_x;
-    if (y) *y = c->_y;
-    if (w) *w = c->_w;
-    if (h) *h = c->_h;
-    return true;
+    if (!control_is_shown(c->_hwnd)) return;
+
+    int lx = client_x - c->_x;
+    int ly = client_y - c->_y;
+    if (lx < 0) lx = 0;
+    if (ly < 0) ly = 0;
+    gle_warnif(!PostMessageW(c->_hwnd, WM_LBUTTONDOWN, MK_LBUTTON, MAKELONG(lx, ly)));
 }
 #endif // !WITHOUT_TESTS

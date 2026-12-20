@@ -31,20 +31,6 @@
    Greying and coverage: doc/rendering.md.
    -------------------------------------------------------------------------- */
 
-/* Logical sizes of an owner-drawn menu entry. */
-#define MENU_ICON_LOGICAL      20
-#define MENU_ITEM_PAD_LOGICAL  4
-#define MENU_LEFT_LOGICAL      8
-#define MENU_GAP_LOGICAL       8
-#define MENU_SHORTCUT_GAP      16
-#define MENU_RIGHT_LOGICAL     8
-
-/* The square drawn behind the glyph of a zoom rule that is in effect: `pad`
-   logical px of clearance around the glyph, tinted `tint` percent towards the
-   ink. */
-#define MENU_ACTIVE_PAD_LOGICAL 2
-#define MENU_ACTIVE_TINT        30
-
 /* Labels are ASCII: every one is a static literal handed out as-is. */
 const char* ui_menu_label(Command cmd)
 {
@@ -247,7 +233,7 @@ static bool menu_rule_is_active(const UIMenu* m, Command cmd)
 }
 
 /* The font the entries are lettered in: config ui-font at the owner's DPI. */
-static HFONT menu_font(UIMenu* m)
+HFONT ui_menu_entry_font(UIMenu* m)
 {
     int size = dpi_scale(window_config(m->_owner_window)->ui_font_size, (UINT)menu_dpi(m));
     if (m->_entry_font && m->_entry_font_size == size) return m->_entry_font;
@@ -272,7 +258,7 @@ static int menu_text_width(UIMenu* m, const char* text)
     if (!dc) return 0;
 
     int w = 0;
-    HFONT old = SelectObject(dc, menu_font(m));
+    HFONT old = SelectObject(dc, ui_menu_entry_font(m));
     gle_warnif(old == HGDI_ERROR);
     SIZE sz;
     if (GetTextExtentPoint32A(dc, text, (int)strlen(text), &sz)) w = sz.cx;
@@ -292,7 +278,7 @@ static int menu_arrow_px(UIMenu* m, const MenuEntry* e)
 
 /* The size an entry needs: glyph, label, and the binding column when there is
    one. */
-static bool menu_item_size(UIMenu* m, const MenuEntry* e, int* out_w, int* out_h)
+bool ui_menu_entry_size(UIMenu* m, MenuEntry* e, int* out_w, int* out_h)
 {
     int dpi = menu_dpi(m);
 
@@ -336,7 +322,7 @@ static void node_register(UIMenu* m, MenuEntry* e, HMENU parent, UINT_PTR id, in
    in the order the file lists them. A painted layer carries the tick glyph; a
    hidden one carries none. The name comes from the file, or from the layer's
    position when the file gives none. */
-static MenuEntry* menu_layer_entries(UIMenu* m, int* out_count)
+MenuEntry* ui_menu_layer_entries(UIMenu* m, int* out_count)
 {
     app_assert(m != NULL);
     app_assert(out_count != NULL);
@@ -388,7 +374,7 @@ static HMENU menu_build_level(UIMenu* m, MenuEntry* entries, int count)
 
         HMENU sub = NULL;
         if (e->cmd == CMD_LAYERS && e->child_count == 0) {
-            e->children    = menu_layer_entries(m, &e->child_count);
+            e->children    = ui_menu_layer_entries(m, &e->child_count);
             e->item_id     = 0;
         }
         if (e->child_count > 0) {
@@ -526,7 +512,7 @@ void ui_menu_measure_item(UIMenu* m, MEASUREITEMSTRUCT* mis)
     if (!e) return;
 
     int w = 0, h = 0;
-    if (menu_item_size(m, e, &w, &h)) {
+    if (ui_menu_entry_size(m, e, &w, &h)) {
         mis->itemWidth  = (size_t)w;
         mis->itemHeight = (size_t)h;
     }
@@ -537,7 +523,7 @@ static int colour_luminance(COLORREF c)
     return ((c & 0xFF) * 114 + ((c >> 8) & 0xFF) * 587 + ((c >> 16) & 0xFF) * 299) / 1000;
 }
 
-static COLORREF mix_colors(COLORREF a, COLORREF b, int percent_b)
+COLORREF ui_menu_mix(COLORREF a, COLORREF b, int percent_b)
 {
     int ar = (int)(a & 0xFF), ag = (int)((a >> 8) & 0xFF), ab = (int)((a >> 16) & 0xFF);
     int br = (int)(b & 0xFF), bg = (int)((b >> 8) & 0xFF), bb = (int)((b >> 16) & 0xFF);
@@ -563,7 +549,7 @@ void ui_menu_draw_item(UIMenu* m, const DRAWITEMSTRUCT* dis)
 
     COLORREF bg = GetSysColor(COLOR_MENU);
     if (dis->itemState & ODS_SELECTED)
-        bg = mix_colors(bg, GetSysColor(COLOR_HIGHLIGHT), 40);
+        bg = ui_menu_mix(bg, GetSysColor(COLOR_HIGHLIGHT), 40);
 
     HBRUSH br = CreateSolidBrush(bg);
     gle_warnif(!br);
@@ -574,7 +560,7 @@ void ui_menu_draw_item(UIMenu* m, const DRAWITEMSTRUCT* dis)
     if (colour_luminance(bg) >= 128 && colour_luminance(ink) >= 192) ink = RGB(0, 0, 0);
     if (colour_luminance(bg) <  128 && colour_luminance(ink) <  128) ink = RGB(255, 255, 255);
     /* A greyed entry is drawn dimmed towards the menu background. */
-    if (dis->itemState & ODS_DISABLED) ink = mix_colors(ink, bg, DISABLED_INK_DIM);
+    if (dis->itemState & ODS_DISABLED) ink = ui_menu_mix(ink, bg, DISABLED_INK_DIM);
 
     int dpi = menu_dpi(m);
     int gs = dpi_scale(MENU_ICON_LOGICAL, dpi);
@@ -589,7 +575,7 @@ void ui_menu_draw_item(UIMenu* m, const DRAWITEMSTRUCT* dis)
     if (menu_rule_is_active(m, e->cmd)) {
         int pad = dpi_scale(MENU_ACTIVE_PAD_LOGICAL, dpi);
         RECT face = { gx - pad, gy - pad, gx + gs + pad, gy + gs + pad };
-        HBRUSH face_brush = CreateSolidBrush(mix_colors(bg, ink, MENU_ACTIVE_TINT));
+        HBRUSH face_brush = CreateSolidBrush(ui_menu_mix(bg, ink, MENU_ACTIVE_TINT));
         if (face_brush) {
             gle_warnif(!FillRect(dis->hDC, &face, face_brush));
             gle_warnif(!DeleteObject(face_brush));
@@ -601,7 +587,7 @@ void ui_menu_draw_item(UIMenu* m, const DRAWITEMSTRUCT* dis)
         icon_draw_id(dis->hDC, icon_id, gx, gy, gs, ink);
 
     int text_x = gx + gs + dpi_scale(MENU_GAP_LOGICAL, dpi);
-    HFONT old = SelectObject(dis->hDC, menu_font(m));
+    HFONT old = SelectObject(dis->hDC, ui_menu_entry_font(m));
     gle_warnif(old == HGDI_ERROR);
 
     const char* text = menu_entry_label(e);
@@ -808,7 +794,7 @@ bool test_ui_menu_item_glyph_at(UIMenu* m, int parent, int index, int* x, int* y
     if (!e || menu_entry_icon(e) <= 0) return false;
 
     int w = 0, h = 0;
-    if (!menu_item_size(m, e, &w, &h)) return false;
+    if (!ui_menu_entry_size(m, e, &w, &h)) return false;
 
     int dpi = menu_dpi(m);
     int gs = dpi_scale(MENU_ICON_LOGICAL, dpi);
