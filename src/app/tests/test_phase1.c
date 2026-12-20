@@ -870,6 +870,7 @@ static DWORD WINAPI shared_reader_first(void* arg)
 
 static void t1_17_lock_serializes_reads_and_writes(void)
 {
+    g_shared_held = 0; /* Reset for `--repeat` */
     Config* cfg = app_config(test_app());
     test_config_here("t1-17.ini");
 
