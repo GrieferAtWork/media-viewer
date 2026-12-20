@@ -28,6 +28,8 @@ typedef struct CliOptions {
     bool  perf_log;         /* perf_trace() lines go to a log file next to the exe */
     char* settings_shot;    /* [0..1] [owned] --settings-shot=<tab>: save PNGs of the
                             settings window and exit */
+    char* test_decode_file; /* [0..1] [owned] --test-decode <file>: decode that file
+                            through its handler and exit */
 #endif // !WITHOUT_TESTS
 } CliOptions;
 

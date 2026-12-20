@@ -12,6 +12,7 @@ test.bat                  build + run whole suite (debug binary)
 test.bat --release        same, against the release binary
 media-viewer.exe --selftest [--list | --only <ID>[,<ID>...] | --phase <N>[,<N>...]] [--verbose] [--times <N>] [--threads <N>]
 media-viewer.exe --settings-shot=<tab>   save build\selftest\settings-<tab>.png and exit (`all` captures every tab)
+media-viewer.exe --test-decode <file>    decode <file> headlessly, print every step, exit (`doc/decodetest.md`)
 media-viewer.exe [file] [--perf-log] [--vo-seed=<file> | --vo-seed-and-delete=<file>]
 media-viewer.exe --preload-ffmpeg-dlls      loads the FFmpeg dlls and exits
 ```

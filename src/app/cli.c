@@ -69,6 +69,8 @@ void cli_print_usage(void)
     printf("  --perf-log                 write perf_trace() lines to media-viewer-perf.log next to the exe\n");
     printf("  --settings-shot=<tab>      open the settings window, select <tab> (or `all-tabs` for every tab),\n");
     printf("                             save build\\selftest\\settings-<tab>.png and exit\n");
+    printf("  --test-decode <file>       decode <file> through its handler without opening a window,\n");
+    printf("                             printing every step of the decode, and exit\n");
 #endif // !WITHOUT_TESTS
     printf("  --vo-seed=<file>           build the view-order from <file> (one absolute path per line)\n");
     printf("  --vo-seed-and-delete=<file> the same, and delete <file> after it has been read\n");
@@ -207,6 +209,20 @@ bool cli_init(int argc, char** argv, CliOptions* out, bool quiet)
             }
             free(out->settings_shot);
             out->settings_shot = heap_strdup(a + 16);
+        } else if (strcmp(a, "--test-decode") == 0 || strncmp(a, "--test-decode=", 14) == 0) {
+            /* One file name: in the same argument after '=', or in the next one. */
+            bool in_one = (a[13] == '=');
+            if (in_one && a[14] == '\0') {
+                if (!quiet) printf("--test-decode needs a file name\n");
+                return false;
+            }
+            if (!in_one && (i + 1 >= argc || !argv[i + 1] || argv[i + 1][0] == '-')) {
+                if (!quiet) printf("--test-decode needs a file name\n");
+                return false;
+            }
+
+            free(out->test_decode_file);
+            out->test_decode_file = heap_strdup(in_one ? a + 14 : argv[++i]);
         } else
 #endif // !WITHOUT_TESTS
         if (strncmp(a, "--vo-seed-and-delete=", 21) == 0) {
@@ -252,6 +268,7 @@ void cli_fini(CliOptions* o)
     free(o->only_ids);
     free(o->phases);
     free(o->settings_shot);
+    free(o->test_decode_file);
 #endif // !WITHOUT_TESTS
     DBG_memset(o, sizeof(CliOptions));
 }

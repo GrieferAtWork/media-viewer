@@ -18,6 +18,7 @@
 #include "stubs.h"
 #include "util.h"
 #include "cli.h"
+#include "decodetest.h"
 #include "dialog/ui_settings.h"
 
 #ifndef WITHOUT_TESTS
@@ -89,6 +90,15 @@ int main(void)
         opt.settings_shot = NULL;
         cli_fini(&opt);
         int result = run_settings_shot(tab);
+        shutdown_globals();
+        return result;
+    }
+
+    if (opt.test_decode_file) {
+        char* file = opt.test_decode_file;
+        opt.test_decode_file = NULL;
+        cli_fini(&opt);
+        int result = decode_test_run(file);
         shutdown_globals();
         return result;
     }
