@@ -62,6 +62,11 @@ bool            media_toggle_layer(Media* media, int index);
 /* The layer visibility the next decode of this item composes. */
 const LayerState* media_layer_request(Media* media, int* out_count);
 
+/* Put every layer back to the visibility the file itself gives. True when at least
+   one of them was different, so a recompose is due; false when the picture already
+   shows what the file says. */
+bool media_layers_put_back(Media* media);
+
 /* Recompose this item's picture on its loader thread with the visibility `want`
    names (NULL: the visibility the file itself gives). The context its decoder
    left open is driven again; the file is not read. false when this item has no

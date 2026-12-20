@@ -71,8 +71,9 @@ and decodes every surface. Frame 0 is composited by `first`: the visibility the
 caller put in `FrameInfo.layers` decides which layers are painted (entries past the
 last layer are dropped, layers the request does not mention keep the visibility the
 file gives them); the layer records themselves are never written to. `first` then
-reports back the layers it composited - name, and whether it was painted - in file
-order. Frame 0 is kept in the context and handed over with `loader_hand_over_frame`;
+reports back the layers it composited - name, the visibility it painted with, and the
+visibility the file gives - in file order. Frame 0 is kept in the context and handed
+over with `loader_hand_over_frame`;
 `close` closes the handle, frees the XML, the surfaces and the frame. Cancellation
 is checked before the header, before every record and before every chunk.
 

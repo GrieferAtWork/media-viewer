@@ -49,7 +49,9 @@ struct Media {                      /* members are private to media.c (_) */
                                       of a text item */
     Transform           _view;      /* the zoom/pan of the pane */
     LayerState*         _layers;    /* [0..1] [owned] [0.._layer_count] the layers of
-                                       this item's picture, as its decoder composed them */
+                                       this item's picture: `visible` is what the picture
+                                       is composited with, `file_visible` what the file
+                                       gives */
     int                 _layer_count;
     TextDoc             _text;      /* [0..1] [owned] the document a text item holds while
                                        it sits in the preload cache; empty once its pane
@@ -114,6 +116,7 @@ there is no handle (`doc/watch.md`).
 | `media_layer_count(media)` / `media_layer_name(media, i)` / `media_layer_visible(media, i)` | the layers of the item's picture, their names (NULL when the file gives none) and their visibility |
 | `media_toggle_layer(media, index)` | flip one layer's visibility; false for an out-of-range index |
 | `media_layer_request(media, &count)` | the visibility the next decode of this item composes with (NULL when the item has no layers) |
+| `media_layers_put_back(media)` | set every layer's visibility to the one the file gives; true when at least one of them was different, false when the picture already shows what the file says |
 | `media_recompose(media, want, count)` | recompose the item's picture on its loader thread with the visibility `want` names (NULL: the visibility the file gives); false when the item keeps no open context |
 | `media_remember_position(media)` | write the item's stop to the window's position store: a video's offset, an animation's frame, a text pane's caret and top line |
 

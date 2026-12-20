@@ -70,7 +70,9 @@ struct Media {
                                           cache; empty once the pane holds it */
     Transform           _view;            /* the zoom/pan of the pane */
     LayerState*         _layers;          /* [0..1] [owned] [0.._layer_count] the layers of
-                                          this item's picture, as its decoder composed them */
+                                          this item's picture: `visible` is what the picture
+                                          is composited with, `file_visible` what the file
+                                          gives */
     int                 _layer_count;
     bool                _inherited;       /* _view was taken over from the object this one
                                           replaces; cleared by the first stage */

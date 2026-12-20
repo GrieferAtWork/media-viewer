@@ -775,7 +775,8 @@ static bool pdn_report_layers(const PdnCtx* c, const LayerState* want, int want_
     }
 
     for (int i = 0; i < c->count; ++i) {
-        out[i].visible = pdn_layer_visible(c, i, want, want_count);
+        out[i].visible      = pdn_layer_visible(c, i, want, want_count);
+        out[i].file_visible = c->layers[i].visible;
         if (c->layers[i].name) out[i].name = heap_strdup(c->layers[i].name);
     }
 
@@ -793,7 +794,7 @@ LoadStatus dec_pdn_first(LoaderCtx* ctx_, Image* out, bool last_call, FrameInfo*
 
     if (cancel && cancel(cancel_cookie)) return LOAD_CANCELLED;
 
-    const LayerState* want      = info ? info->layers : NULL;
+    const LayerState* want       = info ? info->layers : NULL;
     int               want_count = info ? info->layer_count : 0;
 
     if (!pdn_compose(c, want, want_count)) return LOAD_ERROR;

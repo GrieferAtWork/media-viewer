@@ -360,6 +360,21 @@ const LayerState* media_layer_request(Media* m, int* out_count)
     return m->_layers;
 }
 
+/* Every layer back to the visibility the file gives. True when at least one of
+   them was painted differently: only then is there something to recompose. */
+bool media_layers_put_back(Media* m)
+{
+    app_assert(m != NULL);
+
+    bool changed = false;
+    for (int i = 0; i < m->_layer_count; ++i) {
+        if (m->_layers[i].visible == m->_layers[i].file_visible) continue;
+        m->_layers[i].visible = m->_layers[i].file_visible;
+        changed = true;
+    }
+    return changed;
+}
+
 /* Recompose this item's picture with `want` (NULL: what the file gives): the
    context its decoder left open is driven again on its loader thread. */
 bool media_recompose(Media* m, const LayerState* want, int count)

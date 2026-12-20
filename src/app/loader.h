@@ -52,11 +52,12 @@ typedef struct LoaderInfo {
                             can be streamed from it */
 } LoaderInfo;
 
-/* One layer of a layered picture: its own name and whether it is painted. */
+/* One layer of a layered picture: its own name and how it is painted. */
 typedef struct LayerState {
     char* name;           /* [0..1] [owned by the array's owner] the name the file gives;
                           NULL when it gives none */
     bool  visible;        /* the layer is composited */
+    bool  file_visible;   /* the visibility the file itself gives this layer */
 } LayerState;
 
 /* A frame that never advances: media whose frames all carry this delay has no
@@ -66,9 +67,10 @@ typedef struct LayerState {
 /* Layers travel with the frame: on entry `layers` may hold `layer_count` entries
    whose `visible` the decoder applies to its picture (names are ignored); a
    decoder without layers ignores the field. On exit it holds one entry per layer
-   of the file, in file order, with the visibility that was composited. The
-   decoder that reports layers allocates that array, and the caller of the frame
-   owns it. The caller zeroes the struct. */
+   of the file, in file order, with `visible` the visibility that was composited
+   and `file_visible` the one the file gives. The decoder that reports layers
+   allocates that array, and the caller of the frame owns it. The caller zeroes
+   the struct. */
 typedef struct FrameInfo {
     int index;              /* 0-based position of the delivered frame */
     int delay_ms;           /* how long this frame stays on screen */

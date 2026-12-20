@@ -682,7 +682,65 @@ static void t35_14_a_revisited_item_puts_the_visibility_back(Window* win)
     free(other);
 }
 
-/* --------------------------------------------------------- registration */
+/* ------------------- T35.15 a back-and-forth step recomposes nothing */
+
+static void t35_15_a_back_and_forth_step_recomposes_nothing(Window* win)
+{
+    require_fixture_pdn_names();
+    require_fixture_pdn_two();
+    require_fixture_seed64_png();
+
+    Config* cfg = app_config(test_app());
+    test_config_set_int(cfg, "preload-prev-count", 2);
+    test_config_set_int(cfg, "preload-next-count", 2);
+    test_config_set_int(cfg, "preload-threads", 3);
+
+    char* left   = fixture_path("pdn_two.pdn");
+    char* middle = fixture_path("pdn_names.pdn");
+    char* right  = fixture_path("seed64.png");
+    const char* order[3] = { left, middle, right };
+
+    Render* r = window_render(win);
+    MediaSplit* pipe = render_split(r);
+
+    window_set_size(win, 600, 400);
+    vo_seed(window_view_order(win), order, 3, middle);
+    render_show(r, middle);
+    expect(test_render_wait_idle(r, 2000), "the first unit never came to rest");
+    test_split_wait_loaded(pipe);
+    expect(test_split_wait_cached(pipe, 4000), "the neighbours' decodes never came to rest");
+
+    Media* layered = render_media(r);
+    LoaderThread* loader = media_loader(layered);
+    expect(media_layer_count(layered) == 3, "the item under the cursor reports %d layers",
+           media_layer_count(layered));
+
+    /* right, then straight back onto the layered item */
+    render_go_next(r);
+    test_split_wait_loaded(pipe);
+    render_go_prev(r);
+    expect(render_media(r) == layered, "stepping back decoded the file again");
+    render_apply_stages(r);
+    expect(test_loader_recompose_thread(loader) == 0,
+           "the step back recomposed a picture nobody changed");
+
+    /* left, then straight back the other way */
+    render_go_prev(r);
+    test_split_wait_loaded(pipe);
+    render_go_next(r);
+    expect(render_media(r) == layered, "the second step back decoded the file again");
+    render_apply_stages(r);
+    expect(test_loader_recompose_thread(loader) == 0,
+           "the second step back recomposed a picture nobody changed");
+
+    const bool up[3] = { true, true, true };
+    const Image* shown = test_media_image(layered);
+    if (shown) expect_composite(shown, PDN_NAMES, up, "the picture the back and forth left");
+
+    free(left);
+    free(middle);
+    free(right);
+}
 
 const Test phase35_layer_tests[] = {
     UNIT_TEST("T35.1",  "the reader names its layers",               t35_1_the_reader_names_its_layers),
@@ -699,5 +757,6 @@ const Test phase35_layer_tests[] = {
     INTEGRATION_TEST("T35.12", "a resting layered still holds no worker",                t35_12_a_resting_layered_still_holds_no_worker),
     INTEGRATION_TEST("T35.13", "a preloaded layered file is decoded once",               t35_13_a_preloaded_layered_file_is_decoded_once),
     INTEGRATION_TEST("T35.14", "a revisited item reads the file's visibility",           t35_14_a_revisited_item_puts_the_visibility_back),
+    INTEGRATION_TEST("T35.15", "a back and forth step recomposes nothing",               t35_15_a_back_and_forth_step_recomposes_nothing),
     TEST_TABLE_END,
 };
