@@ -30,12 +30,12 @@ typedef enum alpha_state {
 typedef struct Image {
     int         w;
     int         h;
-    pixel_bgra* bgra;                   /* [0..w * h] [owned] the pixels; NULL when
-                                        the image is empty */
-    alpha_state _alpha;                 /* private: read with image_has_alpha() */
+    pixel_bgra* bgra;    /* [0..w * h] [owned] the pixels; NULL when
+                         the image is empty */
+    alpha_state _alpha;  /* private: read with image_has_alpha() */
 #ifndef WITHOUT_TESTS
-    Application*   _app;                  /* [1..1] [const] the app whose pixel counters
-                                          these pixels are booked on */
+    Application*   _app; /* [1..1] [const] the app whose pixel counters
+                         these pixels are booked on */
 #endif // !WITHOUT_TESTS
 } Image;
 

@@ -295,12 +295,17 @@ from `text-color` (`media_overlay_shadow_color()`: black when text luminance is 
 white below). Arming and clearing both post a `WM_APP` nudge (`doc/loaderthread.md`), so
 the text appears and disappears without user input.
 
-`media_destroy(media)` clears the item, releases the watch registration, the refine
-cache, the overlay and the text pane, and drops its layer list. Its loader is the last
-thing left: with no body in flight, `destroy` closes it (destroying a playback object it
-runs and returning the worker to the pool) and frees the item; with one running, `_owner_window`
-is set to NULL and the item is handed to that thread, which closes its loader and frees
-the item when its body ends. `MediaSplit` does the same for the unit's sides and their
+`media_destroy(media)` records where playback or reading stopped (`media_remember_position`:
+the video offset, the animation frame, the text caret — all through the window's position
+store, while that window is still there), then clears the item, releases the watch
+registration, the refine cache and the overlay, and empties the text pane. A playback
+object the loader still runs has its window taken away first (`video_detach_window`). Its
+loader is the last thing left:
+with no body in flight, `destroy` drops the layer list, closes the loader (destroying a
+playback object it runs and returning the worker to the pool) and frees the item; with
+one running, `_owner_window` is set to NULL and the item — layer list included — is
+handed to that thread, which closes its loader and frees the item with `media_release`
+when its body ends. `MediaSplit` does the same for the unit's sides and their
 backdrops (`doc/split.md`).
 
 ## Tests

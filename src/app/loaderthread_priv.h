@@ -17,13 +17,18 @@
 /* A worker thread of the pool and the events driving it. It sits in the pool
    until a LoaderThread claims it; the pool never holds a worker in use, and a
    parked worker with no claim within loader-thread-worker-timeout-ms leaves the
-   pool and ends. */
+   pool and ends. A claimed worker stands on the live list of the app that
+   claimed it. */
 typedef struct LoaderWorker {
     HANDLE            _thread;   /* [1..1] [owned] the OS thread */
     HANDLE            _claim;    /* [1..1] [owned] auto-reset: a loader is attached */
+    HANDLE            _retired;  /* [1..1] [owned] auto-reset: a loader body of this
+                                  worker ended and it went back to the pool */
     LoaderThread*     _loader;   /* [0..1] the loader this thread runs; NULL while the
                                   worker sits in the pool, holding no loader */
-    struct LoaderWorker* _next;   /* [0..1] [lock(g_pool_lock)] the next live worker */
+    struct LoaderWorker* _next;   /* [0..1] [lock(_app->_worker_lock)] the next live worker of
+                                  the app that claimed this one */
+    struct Application* _app;    /* [0..1] the app whose live list this worker is on */
     DWORD             _idle_ms;  /* how long a parked worker waits for the next claim */
     bool              _quit;     /* the joining thread wants this one to end, not to park */
     bool              _sta;      /* this thread has a COM (STA) context for the shell

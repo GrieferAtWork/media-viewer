@@ -37,6 +37,10 @@ typedef struct Video Video;
 Video* video_create(Window* owner_window, LoaderThread* loader, const char* path);
 void   video_destroy(Video* video);
 
+/* Drop the window this playback is shown in: the app keeps serving its settings.
+   Called by the media owning the item while that window is still alive. */
+void   video_detach_window(Video* video);   // [lock]
+
 /* The loader thread: open the container and its decoders. false when the file has
    no picture, with the reason in video_error. */
 bool   video_open(Video* video);

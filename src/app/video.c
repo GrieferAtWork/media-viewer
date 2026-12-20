@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "config.h"
+#include "application.h"
 #include "posstore.h"
 #include "util.h"
 #include "window.h"
@@ -140,6 +141,7 @@ Video* video_create(Window* owner_window, LoaderThread* loader, const char* path
     InitializeSRWLock(&v->_lock);
     buf_init(&v->_pcm);
     v->_owner_window = owner_window;
+    v->_app          = window_app(owner_window);
     v->_loader       = loader;
     v->_ffmpeg       = ff;
     v->_path         = heap_strdup(path);
@@ -169,15 +171,21 @@ Video* video_create(Window* owner_window, LoaderThread* loader, const char* path
     return v;
 }
 
+/* The window this playback was shown in is closing: the app stays. The media that
+   owns the item calls this before its window goes. */
+void video_detach_window(Video* video)
+{
+    app_assert(video != NULL);
+
+    AcquireSRWLockExclusive(&video->_lock);
+    video->_owner_window = NULL;
+    ReleaseSRWLockExclusive(&video->_lock);
+}
+
 void video_destroy(Video* video)
 {
     Video* v = video;
     app_assert(v != NULL);
-
-    /* The spot playback stopped at is remembered for the next opening. */
-    PosStore* store = window_posstore(v->_owner_window);
-    if (store && v->_path)
-        posstore_save_play(store, v->_path, video_position_ms(v), video_duration_ms(v));
 
     /* Teardown: the object is no longer reachable from any thread, so nothing here
        needs the lock beyond the helper that expects it. */
@@ -217,7 +225,7 @@ bool video_open(Video* video)
     /* A file watched before starts where it left off. The seek lands before the
        first frame is handed to the screen. */
     PlayPos saved;
-    PosStore* store = window_posstore(v->_owner_window);
+    PosStore* store = v->_owner_window ? window_posstore(v->_owner_window) : NULL;
     if (store && posstore_load_play(store, v->_path, &saved)) video_seek(v, saved.position_ms);
 
     return true;
@@ -338,7 +346,7 @@ bool video_harvest(Video* video)   // [lock]
                    v->_play_ms >= v->_duration_ms;
     bool restart = false;
     if (v->_playing && drained) {
-        if (window_config(v->_owner_window)->loop_videos) {
+        if (app_config(v->_app)->loop_videos) {
             v->_play_ms = 0;
             pcm_clear(v);
             if (v->_audio_up) {
@@ -356,7 +364,7 @@ bool video_harvest(Video* video)   // [lock]
     }
 
     if (v->_ready) {
-        UIBar* bar = window_bar(v->_owner_window);
+        UIBar* bar = v->_owner_window ? window_bar(v->_owner_window) : NULL;
         if (bar) {
             ui_bar_set_seek_range(bar, 0, v->_duration_ms);
             ui_bar_set_seek(bar, (int)v->_play_ms);

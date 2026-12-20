@@ -170,8 +170,8 @@ unwinds to `main.c`'s `__try/__except`, which prints the code and stops the run.
   workers blocked on it wait on the pool's `drain` event, which is set when the last
   running test finishes.
 
-Before every test attempt `test_attempt()` clears the worker pool (`loader_pool_clear()`)
-and rebuilds the app (`test_context_reset()`), which starts from a fresh config holding
+Before every test attempt `test_attempt()` rebuilds the app (`test_context_reset()`),
+which starts from a fresh config holding
 the documented defaults; it then pins every `default-zoom-*` key to
 `100` and pins `preload-prev-count`, `preload-next-count` and `preload-threads` to
 `0`, so no test sees a background decode it did not ask for. It also pins

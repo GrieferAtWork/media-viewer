@@ -1,7 +1,8 @@
 #include "definc.h"
 
 #include "video_decoder.h"
-#include "window.h"   /* window_config */
+#include "window.h"   /* window_bar */
+#include "application.h"
 
 #include <stdarg.h>
 #include <stdio.h>
@@ -332,7 +333,7 @@ static AVCodecContext* open_video_decoder(const LibFFmpeg* ff, Decoder* d,
         return NULL;
     }
 
-    Config* cfg = window_config(d->_video->_owner_window);
+    Config* cfg = app_config(d->_video->_app);
     config_rlock(cfg);
     int choice = cfg->video_hw_decode;
     config_runlock(cfg);
@@ -557,7 +558,7 @@ static bool loop_rewind(Decoder* d)
     const LibFFmpeg* ff = d->_ff;
     app_assert(d != NULL);
 
-    Config* cfg = window_config(v->_owner_window);
+    Config* cfg = app_config(v->_app);
     config_rlock(cfg);
     bool looping = cfg->loop_videos;
     config_runlock(cfg);

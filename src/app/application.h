@@ -23,6 +23,11 @@ typedef struct AboutWindow AboutWindow;         /* opaque: defined by ui_about.c
 typedef struct Window Window;                   /* opaque: defined by window.c */
 #endif /* APP_WINDOW_FWD */
 
+#ifndef APP_LOADERTHREAD_WORKER_FWD
+#define APP_LOADERTHREAD_WORKER_FWD
+typedef struct LoaderWorker LoaderWorker;       /* opaque: defined by loaderthread_priv.h */
+#endif /* APP_LOADERTHREAD_WORKER_FWD */
+
 /* --------------------------------------------------------------------------
    application.c - the object a process runs everything through. It owns the
    app-level singletons: the settings model, and the settings and About dialogs
@@ -34,6 +39,10 @@ typedef struct Application {
     Config _config;      /* [1..1] the settings of this run, set up by app_init */
     HWND   _settings;    /* [0..1] this app's settings dialog: NULL while it is closed */
     HWND   _about;       /* [0..1] this app's About window: NULL while it is closed */
+
+    SRWLOCK        _worker_lock;   /* guards the list of this app's live loader workers */
+    LoaderWorker*  _workers;       /* [0..1] [lock(_worker_lock)] the loader workers of this
+                                    app that are still attached to a loader */
 
 #ifndef WITHOUT_TESTS
     /* Recorded side effects (stubs.c): in self-test mode the real action is

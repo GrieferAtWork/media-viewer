@@ -168,7 +168,10 @@ ended. A seek clears `_run_ms` outright.
 
 The loader thread owns the `Video`: it makes it, and `loader_thread_fini` joins the
 worker and only then calls `video_destroy` - sink, FFmpeg contexts, frame ring,
-PCM buffer, error text. `media_destroy` clears the item first, dropping its view of the
+PCM buffer, error text. `video_destroy` touches no window: `media_destroy` records the
+playback position in the position store and calls `video_detach_window` first, so
+`_owner_window` is NULL by then and the settings the playback reads come from
+`_app`. `media_destroy` clears the item first, dropping its view of the
 frame while the playback object still owns the buffer; `media_video(media)` hands out the
 object, `media_clear` never frees its pixels. A video whose container will not open keeps
 its `Video` around so `video_error()` can name the failure, and the loader publishes the

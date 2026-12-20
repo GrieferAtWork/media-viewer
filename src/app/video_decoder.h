@@ -34,8 +34,7 @@ typedef struct Decoder {
     AVCodecContext*   _acodec;         /* [0..1] [owned] [valid_if(_astream >= 0)] the audio decoder */
     AVFrame*          _frame;          /* [0..1] [owned] scratch frame for the audio decoder */
     AVPacket*         _pkt;            /* [0..1] [owned] scratch packet */
-    enum AVPixelFormat _hw_format;     /* format the GPU hands over, NONE when the decoder
-                                        works in software */
+    enum AVPixelFormat _hw_format;     /* format the GPU hands over, NONE when the decoder works in software */
     SwrContext*       _swr;            /* [0..1] [owned] decoder audio -> s16 stereo */
     short*            _pcm;            /* [0..1] [owned] resampled audio scratch */
     size_t            _pcm_space;      /* [valid_if(_pcm)] samples the scratch holds */
@@ -47,7 +46,9 @@ typedef struct Decoder {
 } Decoder;
 
 struct Video {
-    Window*       _owner_window;   /* [1..1] [const] the window this item is shown in */
+    Window*       _owner_window;   /* [0..1] [lock(_lock)] the window this item is shown in;
+                                   NULL once its media was destroyed */
+    Application*  _app;            /* [1..1] [const] the app whose settings this playback reads */
     LoaderThread* _loader;         /* [1..1] [const] the thread that runs the decoder */
     char*         _path;           /* [1..1] [const] [owned] the video file */
     LibFFmpeg*    _ffmpeg;         /* [1..1] [const] the bound FFmpeg singleton */
@@ -71,36 +72,35 @@ struct Video {
     bool          _eof;            /* [lock(_lock)] the container is exhausted */
     int64_t       _play_ms;        /* [lock(_lock)] playback position inside the file */
     int64_t       _run_ms;         /* [lock(_lock)] display-time offset of the run being
-                                    read: 0 for the first pass, one duration per loop.
-                                    Stamps, the position and the audio clock all carry it;
-                                    the soft rewind takes it back to 0. */
+                                   read: 0 for the first pass, one duration per loop.
+                                   Stamps, the position and the audio clock all carry it;
+                                   the soft rewind takes it back to 0. */
 
     VideoFrame*   _frames;         /* [owned] [0.._frame_count] [owned] [lock(_lock)] frames
-                                    decoded ahead of the screen, oldest first */
+                                   decoded ahead of the screen, oldest first */
     int           _frame_count;    /* [lock(_lock)] frames in _frames */
     int           _frame_space;    /* [lock(_lock)] slots allocated in _frames */
     AVFrame*      _shown;          /* [0..1] [owned] [lock(_lock)] the frame the screen
-                                    shows: taken out of _frames */
+                                   shows: taken out of _frames */
     int64_t       _shown_ms;       /* [lock(_lock)] display time of the frame on screen: -1
-                                    when that frame is not one the decoder produced (none
-                                    yet, or one left over from before a seek) */
+                                   when that frame is not one the decoder produced (none
+                                   yet, or one left over from before a seek) */
 
     Buf           _pcm;            /* [lock(_lock)] [owned] decoded samples: packed s16 stereo */
     size_t        _pcm_taken;      /* [lock(_lock)] samples of _pcm handed to the sink:
-                                    at most _pcm.len / 2 */
-    int64_t       _pcm_base_ms;    /* [lock(_lock)] display time of the first sample sitting
-                                    in _pcm */
+                                   at most _pcm.len / 2 */
+    int64_t       _pcm_base_ms;    /* [lock(_lock)] display time of the first sample sitting in _pcm */
 
     int64_t       _audio_anchor_ms;/* [lock(_lock)] [valid_if(_audio_up)] file time of the
-                                    first sample the sink took in after its clock was reset */
+                                   first sample the sink took in after its clock was reset */
     bool          _audio_new;      /* [lock(_lock)] the anchor is not settled yet */
 
     int64_t       _video_to_ms;    /* [lock(_lock)] display time of the last frame the decoder
-                                    read: how far the frame buffer reaches */
+                                   read: how far the frame buffer reaches */
     int64_t       _audio_to_ms;    /* [lock(_lock)] [valid_if(_has_audio)] display time of the
-                                    last audio frame the decoder read */
+                                   last audio frame the decoder read */
     int64_t       _audio_end_ms;   /* [lock(_lock)] [valid_if(_has_audio)] display time the
-                                    decoded audio runs up to: the end of that frame */
+                                   decoded audio runs up to: the end of that frame */
 
     int           _seek_ms;        /* [lock(_lock)] pending seek target, -1 while none */
 

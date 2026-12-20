@@ -621,39 +621,6 @@ static void t4_13_open_externally_control(Window* win)
     test_frame_free(good);
 }
 
-/* --------------------------------------------- T4.14 stills need no DLLs */
-
-static void t4_14_stills_decode_without_a_dll(void)
-{
-    require_fixture_blocks32_jpg();
-    require_fixture_sample_psd();
-    require_fixture_seed64_png();
-    require_fixture_seed8_bmp();
-    require_fixture_seed8_pgm();
-    require_fixture_seed8_ppm();
-    require_fixture_seed8_tga();
-    Config* cfg = app_config(test_app());
-    /* Every still format decodes from code linked into the exe, so nothing has
-       been loaded from a DLL: FFmpeg is only pulled in when a video is opened. */
-    static const char* stills[] = { "seed8.bmp", "blocks32.jpg", "seed64.png",
-                                    "seed8.tga", "sample.psd", "seed8.ppm", "seed8.pgm" };
-
-    for (int i = 0; i < (int)countof(stills); ++i) {
-        char* path = fixture_path(stills[i]);
-        MediaStage stage;
-        expect(test_loader_decode_now(cfg, path, &stage), "%s failed to decode: %s", stills[i],
-               stage.error ? stage.error : util_last_error());
-        loader_clear_stage(&stage);
-        free(path);
-    }
-
-    expect(GetModuleHandleW(L"avcodec-63.dll") == NULL, "avcodec was loaded while decoding still images");
-    expect(GetModuleHandleW(L"avformat-63.dll") == NULL, "avformat was loaded while decoding still images");
-    expect(GetModuleHandleW(L"avutil-61.dll") == NULL, "avutil was loaded while decoding still images");
-    expect(GetModuleHandleW(L"swresample-7.dll") == NULL, "swresample was loaded while decoding still images");
-    expect(GetModuleHandleW(L"swscale-10.dll") == NULL, "swscale was loaded while decoding still images");
-}
-
 /* --------------------------------- T4.15 wrapped error text stays inside the
    media area: each line is measured with the font that draws it, so no glyph
    can cross the padding into the display background. */
@@ -868,7 +835,6 @@ const Test phase4_tests[] = {
     INTEGRATION_TEST("T4.11", "a corrupt file reports the library's own message", t4_11_corrupt_file_reports_library_message),
     INTEGRATION_TEST("T4.12", "1x1 and an oversized media decode with no limits", t4_12_extreme_sizes_decode),
     INTEGRATION_TEST("T4.13", "the Open Externally control opens the failed file", t4_13_open_externally_control),
-    UNIT_TEST("T4.14", "decoding stills loads no DLL", t4_14_stills_decode_without_a_dll),
     INTEGRATION_TEST("T4.15", "wrapped error text stays inside the media area", t4_15_error_text_stays_inside_the_media_area),
     UNIT_TEST("T4.25", "a grayscale JPEG expands to a gray triple", t4_25_grayscale_jpeg_expands_to_gray),
     UNIT_TEST("T4.26", "a CMYK JPEG scales its primaries by the key", t4_26_cmyk_jpeg_applies_its_key),

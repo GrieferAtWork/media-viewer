@@ -83,8 +83,12 @@ typedef struct MediaStage {
    [lock(_lock)] move only while _lock is held. */
 typedef struct LoaderThread {
     SRWLOCK          _lock;                            /* guards the state, the flags and the stages */
-    struct Media*    _media;                           /* [1..1] [const] the item this thread decodes */
-    Window*          _owner_window;                    /* [1..1] [const] the window the nudges go to */
+    struct Media*    _media;                           /* [0..1] [lock(_lock)] the item this thread decodes;
+                                                        NULL once its body was handed to `_media_owned` */
+    Application*     _app;                             /* [1..1] [const] the app whose settings and
+                                                      pixel buffers this loader works with */
+    Window*          _owner_window;                    /* [0..1] [lock(_lock)] the window the nudges go
+                                                       to; NULL once the item was retired */
     char*            _path;                            /* [1..1] [const] [owned] the one file this loader decodes */
     Video*           _video;                           /* [0..1] [owned] [lock(_lock)] the playback object of a
                                                        video item: made by the worker, released at fini */

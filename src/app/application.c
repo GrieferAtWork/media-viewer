@@ -7,6 +7,8 @@
 #include "config.h"
 #include "util.h"
 #include "stubs.h"
+#include "loaderthread.h"
+#include "loaderthread_priv.h"
 #include "dialog/ui_settings.h"
 #include "dialog/ui_about.h"
 
@@ -22,12 +24,31 @@ void app_init(Application* app)
     app_assert(app != NULL);
 
     memset(app, 0, sizeof(Application));
+    InitializeSRWLock(&app->_worker_lock);
     config_init(&app->_config);
+}
+
+/* Every item of this app is destroyed before the app closes, so a worker still
+   attached to a loader ends its body and hands itself back to the pool. Nothing
+   is joined here: the pool holds the retired workers, and only `loader_pool_clear()`
+   joins them. */
+static void app_retire_workers(Application* app)
+{
+    for (;;) {
+        AcquireSRWLockExclusive(&app->_worker_lock);
+        LoaderWorker* w = app->_workers;
+        ReleaseSRWLockExclusive(&app->_worker_lock);
+        if (!w) return;
+
+        loader_wake(w->_loader);   /* the pump sees the stop */
+        gle_warnif(WaitForSingleObject(w->_retired, INFINITE) == WAIT_FAILED);
+    }
 }
 
 void app_fini(Application* app)
 {
     app_assert(app != NULL);
+    app_retire_workers(app);
     config_fini(&app->_config);
 
 #ifndef WITHOUT_TESTS

@@ -48,11 +48,10 @@ database up:
 ## When positions are written
 
 - `media_remember_position` (called by `split.c` when a side of the pipeline is
-  replaced): the video's `video_position_ms`, else the animation's current frame,
-  else the text pane's caret and top line. It runs before the replacement item
-  is created, so the new object reads the value the old one just wrote.
-- `video_destroy` and `anim_destroy` write the same values again as their objects
-  are released, which covers the app closing.
+  replaced, and by `media_destroy` before the item is handed to its loader thread):
+  the video's `video_position_ms`, else the animation's current frame, else the text
+  pane's caret and top line. It runs while the item's window is still there, so the
+  write is done before the object that plays the media is closed.
 
 `saved_at` is the unix time of the write.
 

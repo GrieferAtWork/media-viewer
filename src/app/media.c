@@ -214,6 +214,15 @@ void media_destroy(Media* media)
 {
     app_assert(media != NULL);
 
+    /* Where playback or reading stopped is recorded here, while the window and its
+       store are still there: the playback objects may be closed by the loader thread
+       long after this one is gone. */
+    media_remember_position(media);
+
+    /* The playback of a video keeps running with the app alone from here on. */
+    Video* video = media_video(media);
+    if (video) video_detach_window(video);
+
     /* The item releases its view of the frames before the thread that owns them
        stops: for a video the pixels belong to the playback object the loader
        destroys. */
@@ -225,26 +234,30 @@ void media_destroy(Media* media)
     }
     media_refine_fini(&media->_refine);   /* the cached cells go with the item */
     media_overlay_fini(&media->_overlay); /* the buttons go with the item */
-    media_set_layers(media, NULL, 0);     /* the layer list goes with the item */
 
     /* A NULL owner window says the same thing as the emptied parts around it:
        everything but `_loader` is gone and the item belongs to its loader thread. */
     media->_owner_window = NULL;
 
-    /* A worker still running its decode is told to stop and keeps the object: it
-       closes its loader and frees the item when its body ends. The calling thread
-       never waits for a decode. */
+    /* A worker still running its decode reads the item's layer list: the layers
+       and the storage go with it, and it releases them when its last body ends.
+       The calling thread never waits for a decode. */
     if (loader_take_media(&media->_loader, media)) return;
 
+    media_set_layers(media, NULL, 0);     /* the layer list goes with the item */
     loader_thread_fini(&media->_loader);
     free(media);
 }
 
 /* The storage of an item the calling thread has already emptied, released by the
-   loader thread that was still running its decode. */
+   loader thread that was still running its decode. Its layer list is the last
+   thing a decode of this item can still read. */
 void media_release(Media* media)
 {
     app_assert(media != NULL);
+    loader_layers_free(media->_layers, media->_layer_count);
+    media->_layers      = NULL;
+    media->_layer_count = 0;
     free(media);
 }
 

@@ -91,16 +91,6 @@ static int passes_of(const Anim* anim)
    decode is running. */
 static void anim_destroy(Anim* anim)
 {
-    /* Where the run stopped is remembered for the next time this file opens. */
-    const char* path = anim->_media ? media_current_path(anim->_media) : NULL;
-    PosStore* store = anim->_owner_window ? window_posstore(anim->_owner_window) : NULL;
-    if (store && path && path[0]) {
-        FramePos held;
-        held.frame_index = anim->_current_frame;
-        held.frame_count = anim->_frame_count;
-        posstore_save_frame(store, path, &held);
-    }
-
     if (anim->_cached_frames) {
         for (int i = 0; i < anim->_cache_filled; ++i)
             image_fini(&anim->_cached_frames[i]);

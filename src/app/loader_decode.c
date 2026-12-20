@@ -7,6 +7,7 @@
 #include <stdlib.h>
 
 #include "config.h"
+#include "application.h"
 #include "util.h"
 #include "mediatype.h"
 #include "loader.h"
@@ -25,7 +26,7 @@
 /* How long a decode must be in flight before it arms the "Loading..." overlay. */
 static int overlay_delay_ms(LoaderThread* loader)
 {
-    Config* cfg = window_config(loader->_owner_window);
+    Config* cfg = app_config(loader->_app);
     int ms;
     config_rlock(cfg);
     ms = cfg->loading_overlay_ms;
@@ -130,8 +131,8 @@ static void publish_cached_preview(LoaderThread* loader, LoaderWorker* worker,
     app_assert(worker != NULL);
 
     Image thumb;
-    image_init(&thumb, window_app(loader->_owner_window));
-    if (!thumbcache_lookup(window_app(loader->_owner_window), loader->_path,
+    image_init(&thumb, loader->_app);
+    if (!thumbcache_lookup(loader->_app, loader->_path,
                            &worker->_sta, &thumb)) return;
 
     LoaderInfo info;
@@ -186,11 +187,11 @@ static void preview_sink(void* cookie, Image* thumb)
 
     MediaStage s;
     memset(&s, 0, sizeof(s));
-    image_init(&s.pixels, c->loader ? window_app(c->loader->_owner_window) : NULL);
+    image_init(&s.pixels, c->loader->_app);
     s.is_thumbnail = true;
     s.path         = heap_strdup(c->path);
     s.pixels       = *thumb;      /* the sink owns the buffer from here on */
-    image_init(thumb, c->loader ? window_app(c->loader->_owner_window) : NULL);
+    image_init(thumb, c->loader->_app);
     s.format       = c->format;
     s.kind         = c->kind;
     s.loader       = c->handler;
@@ -313,8 +314,13 @@ int decode_media(Config* cfg, Application* app, const char* path, MediaProbe* pr
                     LayerState* request = NULL;
                     int request_count = 0;
                     if (dc && dc->loader) {
-                        const LayerState* want = media_layer_request(dc->loader->_media,
-                                                                     &request_count);
+                        LoaderThread* l = dc->loader;
+                        Media* media;
+                        AcquireSRWLockExclusive(&l->_lock);
+                        media = l->_media;
+                        ReleaseSRWLockExclusive(&l->_lock);
+
+                        const LayerState* want = media ? media_layer_request(media, &request_count) : NULL;
                         if (want && request_count > 0) {
                             request = (LayerState*)heap_alloc_zero((size_t)request_count *
                                                                    sizeof(LayerState));
@@ -431,7 +437,7 @@ void video_loader_body(LoaderThread* loader, MediaProbe* probe,
 
     MediaStage stage;
     memset(&stage, 0, sizeof(stage));
-    image_init(&stage.pixels, window_app(loader->_owner_window));
+    image_init(&stage.pixels, loader->_app);
     stage.path   = heap_strdup(loader->_path);
     stage.format = format;
     stage.kind   = KIND_VIDEO;
