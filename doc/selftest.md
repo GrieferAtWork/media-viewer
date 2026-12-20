@@ -27,7 +27,7 @@ tests the optimized build).
 | 13 | T13.1 – T13.26, T13.30 – T13.37 | FFmpeg video, position store |
 | 14 | T14.1 – T14.13 | rename popup, pair rename, Explorer stub |
 | 15 | T15.1 – T15.67 | settings window, widgets, scrolling |
-| 16 | T16.1 – T16.45 | preload cache slots, thread cap, cached decodes |
+| 16 | T16.1 – T16.46 | preload cache slots, thread cap, cached decodes |
 | 17 | T17.1 – T17.25 | cursors, animated cursors |
 | 18 | T18.1 – T18.13 | fallback view order, sorting modes |
 | 19 | T19.1 – T19.13 | WebP decoding, canvas compositing, seeking, playback |

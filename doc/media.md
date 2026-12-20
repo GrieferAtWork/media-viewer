@@ -267,7 +267,9 @@ the right of "Open Externally", separated by `ERROR_BUTTON_GAP_LOGICAL` = 8 logi
 to the config button dimensions (shrunk when the pair doesn't fit), and re-created when
 their window is gone. `media_overlay_hide_error_buttons()` turns them off; every composite
 that paints an item without an error view calls it, as does an item taken off the screen
-(`media_set_displayed(m, false)`) and a `media_clear`.
+(`media_set_displayed(m, false)`) and a `media_clear`. `media_overlay_draw_error(..., controls)`
+puts them on screen only for an item that is on screen (`media_is_displayed(m)`): an item
+painting the area as a backdrop draws the text alone and leaves both controls hidden.
 
 **The controls' face:** they are `BS_OWNERDRAW` — the owner window answers their
 `WM_DRAWITEM` with `media_overlay_draw_button()`, exactly like a band button: the

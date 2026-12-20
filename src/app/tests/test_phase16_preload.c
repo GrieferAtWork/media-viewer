@@ -1024,9 +1024,11 @@ static void t16_46_error_controls_follow_the_item(Window* win)
     char* next   = still("p16_after_error.png", 31);
     const char* order[2] = { broken, next };
 
+    test_loader_hold_upcoming(true);   /* the neighbour's decode stays in flight */
     window_set_size(win, 600, 400);
     vo_seed(window_view_order(win), order, 2, broken);
     render_show(rd(win), broken);
+    test_loader_release(media_loader(render_media(rd(win))));
     expect(settle_unit(win, 2000), "the error view never came up");
     render_stage(rd(win));
     render_commit(rd(win));
@@ -1039,15 +1041,19 @@ static void t16_46_error_controls_follow_the_item(Window* win)
     expect(test_ui_control_is_shown(open) && test_ui_control_is_shown(retry),
            "the error view's controls are hidden");
 
+    /* The navigation's own repaint still shows the item the cursor left: its side A
+       has no pixels yet, so the parked item paints the media area from its slot. */
     render_go_next(rd(win));
+    Media* parked = test_split_cached_side(un(win), -1);
+    expect(parked == failed, "the item the cursor left is not in a cache slot");
+    expect(render_media(rd(win)) == parked, "the parked item does not paint the media area");
+    expect(!test_ui_control_is_shown(open) && !test_ui_control_is_shown(retry),
+           "the controls of the item the cursor left are still on screen");
+
+    test_loader_release(media_loader(split_side_a(un(win))));
     expect(settle_unit(win, 2000), "the item ahead never came up");
     render_stage(rd(win));
     render_commit(rd(win));
-
-    Media* parked = test_split_cached_side(un(win), -1);
-    expect(parked == failed, "the item the cursor left is not in a cache slot");
-    expect(!test_ui_control_is_shown(open) && !test_ui_control_is_shown(retry),
-           "the controls of the item the cursor left are still on screen");
 
     render_go_prev(rd(win));
     expect(settle_unit(win, 2000), "the failed item never came back");

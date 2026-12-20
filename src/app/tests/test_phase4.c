@@ -789,8 +789,8 @@ static void t4_30_two_overlays_own_their_own_buttons(Window* win)
     media_overlay_init(&a);
     media_overlay_init(&b);
 
-    media_overlay_draw_error(&a, win, dc, 200, 120, 0, 0, "the first item failed");
-    media_overlay_draw_error(&b, win, dc, 200, 120, 0, 0, "the second item failed");
+    media_overlay_draw_error(&a, win, dc, 200, 120, 0, 0, "the first item failed", true);
+    media_overlay_draw_error(&b, win, dc, 200, 120, 0, 0, "the second item failed", true);
 
     HWND btn_a = test_media_open_button(&a);
     HWND btn_b = test_media_open_button(&b);

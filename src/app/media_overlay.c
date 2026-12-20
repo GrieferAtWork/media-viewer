@@ -281,9 +281,13 @@ static int wrap_lines(const Config* cfg, const wchar_t* wide, int len, HDC dc,
     return n;
 }
 
+/* The error text of a failed load, drawn centred in the area. `controls` decides
+   whether the "Open Externally" and "Retry" buttons under it are put on screen:
+   they belong to the item that is on screen, so an item painting as a backdrop
+   leaves them hidden. */
 void media_overlay_draw_error(MediaOverlay* overlay, Window* window, HDC dc,
-                                  int area_w, int area_h, int ox, int oy,
-                                  const char* error_text)
+                              int area_w, int area_h, int ox, int oy,
+                              const char* error_text, bool controls)
 {
     app_assert(overlay != NULL);
     app_assert(error_text != NULL);
@@ -358,18 +362,22 @@ void media_overlay_draw_error(MediaOverlay* overlay, Window* window, HDC dc,
     int row_left = (area_w - (2 * bw + bgap)) / 2;
     if (row_left < 0) row_left = 0;
 
-    HWND open  = ensure_button(overlay, &overlay->_open_externally_button, window,
-                               CMD_OPEN_EXTERNALLY, "open-externally");
-    HWND retry = ensure_button(overlay, &overlay->_retry_button, window,
-                               CMD_RELOAD, "retry");
+    if (!controls) {
+        media_overlay_hide_error_buttons(overlay);
+    } else {
+        HWND open  = ensure_button(overlay, &overlay->_open_externally_button, window,
+                                   CMD_OPEN_EXTERNALLY, "open-externally");
+        HWND retry = ensure_button(overlay, &overlay->_retry_button, window,
+                                   CMD_RELOAD, "retry");
 
-    if (open && IsWindow(open)) {
-        ShowWindow(open, SW_SHOW);
-        gle_warnif(!SetWindowPos(open, NULL, row_left, button_top, bw, bh, SWP_NOZORDER));
-    }
-    if (retry && IsWindow(retry)) {
-        ShowWindow(retry, SW_SHOW);
-        gle_warnif(!SetWindowPos(retry, NULL, row_left + bw + bgap, button_top, bw, bh, SWP_NOZORDER));
+        if (open && IsWindow(open)) {
+            gle_warnif(!SetWindowPos(open, NULL, row_left, button_top, bw, bh, SWP_NOZORDER));
+            ShowWindow(open, SW_SHOW);
+        }
+        if (retry && IsWindow(retry)) {
+            gle_warnif(!SetWindowPos(retry, NULL, row_left + bw + bgap, button_top, bw, bh, SWP_NOZORDER));
+            ShowWindow(retry, SW_SHOW);
+        }
     }
 
     gle_warnif(!SelectClipRgn(dc, NULL));

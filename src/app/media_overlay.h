@@ -42,11 +42,12 @@ void media_overlay_init(MediaOverlay* overlay);
 /* Destroy the buttons; the storage belongs to the caller. */
 void media_overlay_fini(MediaOverlay* overlay);
 
-/* The error text of a failed load, with its "Open Externally" and "Retry"
-   buttons attached to `window`, side by side under the text. */
+/* The error text of a failed load. `controls` says whether the item that failed
+   is on screen: only then do its "Open Externally" and "Retry" buttons appear
+   under the text, side by side; otherwise both are hidden. */
 void media_overlay_draw_error(MediaOverlay* overlay, Window* window, HDC dc,
                               int area_w, int area_h, int ox, int oy,
-                              const char* error_text);
+                              const char* error_text, bool controls);
 
 /* Hide both buttons: they are shown only while an item failed to decode. */
 void media_overlay_hide_error_buttons(MediaOverlay* overlay);

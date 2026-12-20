@@ -140,7 +140,8 @@ ahead of the cursor that the unit on screen does not own, `_cache_prev` slot `i`
 file behind it. The media object the cursor left takes the slot its own entry sits in:
 the nearest prev slot after a step right, the nearest next slot after a step left;
 that object is what paints the media pane while side A decodes (`split_cache_backdrop()`),
-and it keeps decoding in its slot. A text item is never the media pane's backdrop:
+and it keeps decoding in its slot; an error view it paints carries no controls, since those
+belong to the item on screen. A text item is never the media pane's backdrop:
 it has no media to show.
 
 `split_cache_sync()` realigns both caches with the cursor before anything else: every

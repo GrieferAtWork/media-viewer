@@ -87,6 +87,9 @@ void media_remember_position(Media* media);   // [lock]
    back. Nothing a non-displayed item produces reaches the window. */
 void media_set_displayed(Media* media, bool displayed);   // [lock]
 
+/* true while this item is the one the pipeline shows. */
+bool media_is_displayed(Media* media);
+
 /* Apply a stage the loader thread published. True when one was applied. The
    frames of a playing item are taken by media_harvest_frame, never here. */
 bool media_poll(Media* media);

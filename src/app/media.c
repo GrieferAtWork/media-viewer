@@ -594,6 +594,12 @@ void media_set_displayed(Media* m, bool displayed)
     media_background_reset(m);
 }
 
+bool media_is_displayed(Media* m)
+{
+    app_assert(m != NULL);
+    return loader_displayed(&m->_loader);
+}
+
 /* Apply a stage the loader thread published. */
 bool media_poll(Media* m)
 {
