@@ -129,6 +129,16 @@ the issue starts.
 
 ---
 
+### T2.24
+
+```
+  FAIL  T2.24    the shell drop opened ''
+```
+
+The `WM_DROPFILES` handler reads the dropped name through `DragQueryFileW` while
+other tests are still opening and closing windows on their loader threads; in a
+full release run the query occasionally returns an empty name.
+
 ### T16.22
 
 ```
