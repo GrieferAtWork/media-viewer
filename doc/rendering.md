@@ -240,7 +240,9 @@ the three zoom controls for anything not pure text; Volume only when the item on
 a video with a sound stream — `ui_bar_has_audio()` asks that item's decoder, so the
 control follows the media rather than outliving it. The layer button appears only when
 the item on screen has layers (`media_layer_count(item) > 0`), the same rule that puts
-the `layers` entry in the right-click menu.
+the `layers` entry in the right-click menu. When that item's visibility differs from the
+file's own (`media_layers_differ_from_file()`), the button's glyph carries the
+`cmd-layer-mark` disc in its top-right corner; `ui_bar_layer_marked(bar)` reports it.
 
 The Time label reads `mm:ss / mm:ss` — whole seconds, truncated — with the length of the
 run after the slash (`video_duration_ms()` / `anim_total_ms()`) and, before it, either the
@@ -306,7 +308,9 @@ window, reached through `window_layer_menu(win)`, shown as a pop-up window owned
 main window. Its entries are the `layers` sub-menu of the right-click menu
 (`ui_menu_layer_entries()`), painted like menu items: a `COLOR_MENU` face, the entry
 the pointer stands on tinted 40% towards `COLOR_HIGHLIGHT` (`ui_menu_mix()`), the layer
-glyph in `COLOR_MENUTEXT` and its name lettered in `ui_menu_entry_font()`.
+glyph in `COLOR_MENUTEXT` and its name lettered in `ui_menu_entry_font()`. An entry
+whose visibility differs from the one the file gives carries the layer mark: the
+`cmd-layer-mark` disc blended over the glyph's top-right corner.
 
 The box is placed by the band. Along the band its edge lines up with the edge of the
 button that faces away from the other controls — the right edge for a bottom band
@@ -324,7 +328,9 @@ dispatch the menu uses — and closes it. A release on the button leaves the lis
 press anywhere else closes the list and is passed on to the normal handler. While the
 list has the focus `Up`/`Down` walk the entries, `Enter`/`Space` flips the one the
 cursor stands on and `ESC` closes it. When the media on screen changes, the entries are
-rebuilt.
+rebuilt. `WM_MBUTTONDOWN` on the layer button closes the list and runs
+`CMD_RESET_LAYERS`, which puts every layer back to the visibility the file gives; the
+command has no binding by default (`bind-reset-layers`, `doc/config.md`).
 
 ## Input dispatch and the right-click menu
 
@@ -431,7 +437,9 @@ media is under sits on a tinted square (`doc/icons.md`).
 The `layers` entry is the one whose sub-menu the layout does not write: it is built
 from the media on screen, one entry per layer in file order, lettered with the layer's
 name (or `Layer N` when the file gives none) and carrying `CMD_ICON_LAYER_ON` when the
-layer is painted, no glyph when it is not. Its visibility is the media's own
+layer is painted, no glyph when it is not. An entry - and the `layers` header itself -
+whose visibility differs from the one the file gives carries the `cmd-layer-mark` disc
+over its glyph (`doc/icons.md`). Its visibility is the media's own
 (`media_layer_count`, `media_layer_name`, `media_layer_visible`, `media_toggle_layer`,
 `doc/media.md`).
 

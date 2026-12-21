@@ -61,6 +61,7 @@ bool      test_layer_menu_rect(LayerMenu* menu, int* x, int* y, int* w, int* h);
 int       test_layer_menu_entry_count(LayerMenu* menu);
 const char* test_layer_menu_entry_text(LayerMenu* menu, int index);
 int       test_layer_menu_entry_icon(LayerMenu* menu, int index);
+bool      test_layer_menu_entry_marked(LayerMenu* menu, int index);
 int       test_layer_menu_hot_entry(LayerMenu* menu);
 #endif // !WITHOUT_TESTS
 #endif

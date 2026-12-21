@@ -133,6 +133,7 @@ static const struct { const char* key; const char* def; } g_documented[] = {
     {"window-title",             "basename"},
     {"remember-video-position",  "true"},
     {"remember-text-position",   "true"},
+    {"remember-layer-visibility","true"},
     {"loading-overlay-ms",       "10"},
     {"window-x",              "-1"},
     {"window-y",              "-1"},
@@ -196,6 +197,7 @@ static const struct { const char* key; const char* def; } g_documented[] = {
     {"bind-settings-close",   "none"},
     {"bind-about",            "f1"},
     {"bind-open-menu",        "apps"},
+    {"bind-reset-layers",     "none"},
 };
 
 static void t1_1_defaults(void)

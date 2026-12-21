@@ -79,6 +79,7 @@ static const ConfigKey g_keys[] = {
     {"preserve-access-time",  "Do not update a media file's access time", CFG_BOOL, "true", OFF(preserve_access_time), 0, 0, false, false, {NULL}, 0, 0, "general", "Behaviour", NULL},
     {"remember-video-position","Remember where a video stopped", CFG_BOOL, "true",   OFF(remember_video_position), 0,   0,     false, false, {NULL}, 0, 0, "general", "Behaviour", NULL},
     {"remember-text-position","Remember the caret line of a text file", CFG_BOOL, "true", OFF(remember_text_position), 0, 0, false, false, {NULL}, 0, 0, "general", "Behaviour", NULL},
+    {"remember-layer-visibility","Remember which layers of a layered file were shown", CFG_BOOL, "true", OFF(remember_layer_visibility), 0, 0, false, false, {NULL}, 0, 0, "general", "Behaviour", NULL},
     {"loading-overlay-ms",    "Loading overlay delay",     CFG_INT,     "10",      OFF(loading_overlay_ms),      0,      60000, true,  true,  {NULL}, 0, 0, "general", "Behaviour", NULL},
 
     {"bar-position",          "Control bar position",      CFG_ENUM,    "bottom",  OFF(bar_position),          0,      3,     true, false,
@@ -174,6 +175,7 @@ static const ConfigKey g_keys[] = {
     {"bind-pan-down",         "Pan down",                  CFG_BINDING, "s",                                           OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_PAN_DOWN, "bindings", "View", NULL},
     {"bind-pan-right",        "Pan right",                 CFG_BINDING, "d",                                           OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_PAN_RIGHT, "bindings", "View", NULL},
     {"bind-auto-separator",   "Auto-place separator",      CFG_BINDING, "double_click_on_split_divider",         OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_AUTO_SEPARATOR, "bindings", "View", NULL},
+    {"bind-reset-layers",     "Reset layer visibility",    CFG_BINDING, "none",                                        OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_RESET_LAYERS, "bindings", "Layers", NULL},
     {"bind-volume-up",        "Volume up",                 CFG_BINDING, "volume_up",                                   OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_VOLUME_UP, "bindings", "Audio", NULL},
     {"bind-volume-down",      "Volume down",               CFG_BINDING, "volume_down",                                 OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_VOLUME_DOWN, "bindings", "Audio", NULL},
     {"bind-mute",             "Mute",                      CFG_BINDING, "m, volume_mute",                          OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_VOLUME_MUTE, "bindings", "Audio", NULL},

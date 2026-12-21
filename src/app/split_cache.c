@@ -229,10 +229,11 @@ Media* split_cache_take(MediaSplit* s, const char* path)
             Media* m = slot->_media;
 
             /* The visibility of a layered picture belongs to the unit it was chosen
-               in: coming back to it composes the layers the way the file describes
-               them, from the context its decode left open. Only when the item is
-               painted differently than the file says is there a recompose to run. */
-            if (media_layers_put_back(m)) {
+               in: coming back to it composes the layers the way the file was last
+               left with, or the way the file describes them when nothing is stored.
+               Only when the item is painted differently than it stands is there a
+               recompose to run. */
+            if (media_layers_restore(m)) {
                 int count = 0;
                 const LayerState* want = media_layer_request(m, &count);
                 media_recompose(m, want, count);

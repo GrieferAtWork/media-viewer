@@ -50,6 +50,7 @@ typedef enum Command {
 
     /* The layers of the media on screen */
     CMD_LAYERS,              /* the menu entry whose sub-menu lists them */
+    CMD_RESET_LAYERS,        /* every layer back to the visibility the file gives */
 
     /* Split screen */
     CMD_AUTO_SEPARATOR,      /* double-click on the separator: place it so the

@@ -672,6 +672,18 @@ static LRESULT CALLBACK bar_button_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
     if (msg == WM_LBUTTONDBLCLK)
         return CallWindowProcW(bar->_stock_button_proc, hwnd, WM_LBUTTONDOWN, MK_LBUTTON, lp);
 
+    /* The middle button on the layer button puts every layer back to the
+       visibility the file gives it. */
+    if (msg == WM_MBUTTONDOWN) {
+        UIBarControl* c = bar_find_by_hwnd(bar, hwnd);
+        if (c && c->_command == CMD_LAYERS &&
+            control_is_shown(c->_hwnd) && IsWindowEnabled(c->_hwnd)) {
+            layer_menu_close(window_layer_menu(bar->_owner_window));
+            input_execute_command(bar->_owner_window, CMD_RESET_LAYERS);
+            return 0;
+        }
+    }
+
     if (msg == WM_MOUSEMOVE) {
         UIBarControl* c = bar_find_by_hwnd(bar, hwnd);
         if (c && !c->_hot) {
@@ -1140,5 +1152,20 @@ void test_ui_bar_press(UIBar* bar, BarSlot slot, int client_x, int client_y)
     if (lx < 0) lx = 0;
     if (ly < 0) ly = 0;
     gle_warnif(!PostMessageW(c->_hwnd, WM_LBUTTONDOWN, MK_LBUTTON, MAKELONG(lx, ly)));
+}
+
+void test_ui_bar_middle_press(UIBar* bar, BarSlot slot, int client_x, int client_y)
+{
+    app_assert(bar != NULL);
+    if (slot < 0 || slot >= SLOT_COUNT) return;
+
+    UIBarControl* c = &bar->_controls[slot];
+    if (!control_is_shown(c->_hwnd)) return;
+
+    int lx = client_x - c->_x;
+    int ly = client_y - c->_y;
+    if (lx < 0) lx = 0;
+    if (ly < 0) ly = 0;
+    gle_warnif(!PostMessageW(c->_hwnd, WM_MBUTTONDOWN, 0, MAKELONG(lx, ly)));
 }
 #endif // !WITHOUT_TESTS

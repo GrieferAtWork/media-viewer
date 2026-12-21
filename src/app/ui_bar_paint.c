@@ -107,13 +107,26 @@ static HDC button_face_dc(HDC target, UIBarControl* c, int w, int h)
     return c->_face_dc;
 }
 
+/* true when the layer button's glyph carries the top-right mark: the picture on
+   screen is composited with a visibility its file does not give. */
+bool ui_bar_layer_marked(UIBar* bar)
+{
+    app_assert(bar != NULL);
+    if (bar->_controls[SLOT_LAYERS]._command != CMD_LAYERS) return false;
+
+    Media* item = render_media(window_render(bar->_owner_window));
+    return item && media_layers_differ_from_file(item);
+}
+
 /* Everything a face was painted for: its size, whether it is on the band,
-   enabled, hovered, and - for a lettered button - the text it carries. */
-static unsigned long long control_stamp(const UIBarControl* c)
+   enabled, hovered, and - for a lettered button - the text it carries. The
+   layer button adds whether its glyph carries the differ-from-file mark. */
+static unsigned long long control_stamp(UIBar* bar, const UIBarControl* c)
 {
     return (unsigned long long)(control_is_shown(c->_hwnd) ? 1 : 0)
          | (unsigned long long)(IsWindowEnabled(c->_hwnd) ? 2 : 0)
          | (unsigned long long)(c->_hot ? 4 : 0)
+         | ((unsigned long long)((c->_command == CMD_LAYERS && ui_bar_layer_marked(bar)) ? 8 : 0))
          | ((unsigned long long)c->_w << 8)
          | ((unsigned long long)c->_h << 20)
          | ((unsigned long long)c->_label_hash << 32);
@@ -462,9 +475,11 @@ static void paint_button(UIBar* bar, HDC dc, int w, int h,
     }
 
     int gx, gy, gs;
-    if (c->_command != CMD_NONE && ui_bar_glyph_box(bar, w, h, &gx, &gy, &gs))
+    if (c->_command != CMD_NONE && ui_bar_glyph_box(bar, w, h, &gx, &gy, &gs)) {
         icon_draw_contrast(window_config(bar->_owner_window), dc, c->_command, gx, gy, gs,
                            state == PBS_DISABLED ? DISABLED_INK_DIM : 0);
+        if (c->_command == CMD_LAYERS && ui_bar_layer_marked(bar)) icon_draw_layer_mark(dc, gx, gy, gs);
+    }
 }
 
 void ui_bar_draw_item(UIBar* bar, const DRAWITEMSTRUCT* dis)
@@ -488,7 +503,7 @@ void ui_bar_draw_item(UIBar* bar, const DRAWITEMSTRUCT* dis)
     } else {
         paint_button(bar, dis->hDC, w, h, c, dis);
     }
-    c->_face_stamp = control_stamp(c);
+    c->_face_stamp = control_stamp(bar, c);
 }
 
 void ui_bar_repaint(UIBar* bar)
@@ -496,7 +511,7 @@ void ui_bar_repaint(UIBar* bar)
     for (int i = 0; i < SLOT_COUNT; ++i) {
         UIBarControl* c = &bar->_controls[i];
         if (!c->_hwnd || c->_is_slider) continue;
-        if (control_stamp(c) == c->_face_stamp) continue;
+        if (control_stamp(bar, c) == c->_face_stamp) continue;
         RedrawWindow(c->_hwnd, NULL, NULL, RDW_INVALIDATE | RDW_UPDATENOW);
     }
 }

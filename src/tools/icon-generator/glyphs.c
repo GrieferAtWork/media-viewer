@@ -531,6 +531,14 @@ static void icon_layer_on(Glyph* g)
     g_path(g, tick, 3, 2.2);
 }
 
+/* The mark of a layer selection that differs from the file's own: a solid disc
+   tangent to the top and right edges of the grid, drawn over another glyph. */
+static void icon_layer_mark(Glyph* g)
+{
+    g_disc(g, 11.3, 4.7, 4.68);
+    g_ink(g, 0x2F, 0x6F, 0xD0);
+}
+
 /* Every builder takes the direction argument, so the table is uniform. */
 static void build_prev(Glyph* g, int d)             { (void)d; icon_prev(g); }
 static void build_next(Glyph* g, int d)            { (void)d; icon_next(g); }
@@ -566,6 +574,7 @@ static void build_movetrash(Glyph* g, int d)       { (void)d; icon_move_to_trash
 static void build_close(Glyph* g, int d)           { (void)d; icon_close(g); }
 static void build_layers(Glyph* g, int d)          { (void)d; icon_layers(g); }
 static void build_layeron(Glyph* g, int d)         { (void)d; icon_layer_on(g); }
+static void build_layermark(Glyph* g, int d)       { (void)d; icon_layer_mark(g); }
 static void build_app(Glyph* g, int d)             { (void)d; icon_app(g); }
 
 /* The file names double as the resource names embedded in media-viewer.exe by
@@ -612,6 +621,7 @@ const IconDef ICONS[] = {
     { "cmd-close",            "Close",                   0, NULL,           build_close    },
     { "cmd-layers",           "Layers",                  0, NULL,           build_layers   },
     { "cmd-layer-on",         "Layer shown",             0, NULL,           build_layeron  },
+    { "cmd-layer-mark",       "Layer mark",              0, NULL,           build_layermark},
 };
 
 const int ICON_COUNT = (int)(sizeof(ICONS) / sizeof(ICONS[0]));

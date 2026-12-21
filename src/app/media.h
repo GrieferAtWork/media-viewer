@@ -75,6 +75,16 @@ void media_take_layers(Media* media, LayerState* layers, int count);
    shows what the file says. */
 bool media_layers_put_back(Media* media);
 
+/* true when layer `index` - or any layer at all - of this item is composited with
+   a visibility its file does not give. */
+bool media_layer_differs(Media* media, int index);
+bool media_layers_differ_from_file(Media* media);
+
+/* Put the layers of an item coming back on screen to the state the file was last
+   left with, or to the file's own when nothing is stored. True when a layer
+   changed, so a recompose is due. */
+bool media_layers_restore(Media* media);   // [lock]
+
 /* Recompose this item's picture on its loader thread with the visibility `want`
    names (NULL: the visibility the file itself gives). The context its decoder
    left open is driven again; the file is not read. false when this item has no
@@ -85,6 +95,7 @@ bool media_recompose(Media* media, const LayerState* want, int count);
    stopped: the offset of a video or animation, the caret line and top line of a
    text document. */
 void media_remember_position(Media* media);   // [lock]
+void media_remember_layers(Media* media);     // [lock]
 
 /* Say whether this item is the one the pipeline shows: a preload-cache item is
    taken off the screen before it decodes, and the cursor landing on it puts it

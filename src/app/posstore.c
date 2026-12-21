@@ -53,6 +53,14 @@ static const char* const k_migrations[] = {
     "  frame_index INTEGER NOT NULL,"
     "  frame_count INTEGER NOT NULL,"
     "  saved_at    INTEGER NOT NULL"
+    ");",
+
+    /* The layer visibility a layered file was left with: one character per
+       layer, in the order the file lists its layers. */
+    "CREATE TABLE IF NOT EXISTS layer_states ("
+    "  path        TEXT PRIMARY KEY,"
+    "  visibility  TEXT NOT NULL,"
+    "  saved_at    INTEGER NOT NULL"
     ");"
 };
 
@@ -224,6 +232,14 @@ bool posstore_wants_text_positions(Config* cfg)   // [lock]
 {
     config_rlock(cfg);
     bool on = cfg->remember_text_position;
+    config_runlock(cfg);
+    return on;
+}
+
+bool posstore_wants_layer_states(Config* cfg)   // [lock]
+{
+    config_rlock(cfg);
+    bool on = cfg->remember_layer_visibility;
     config_runlock(cfg);
     return on;
 }
@@ -470,6 +486,124 @@ bool posstore_load_frame(PosStore* store, const char* path, FramePos* out)   // 
     return found;
 }
 
+bool posstore_save_layers(PosStore* store, const char* path,
+                          const LayerState* layers, int count)   // [lock]
+{
+    app_assert(store != NULL);
+    app_assert(path != NULL);
+    app_assert(layers != NULL);
+    app_assert(count > 0);
+
+    if (!posstore_wants_layer_states(store->_config)) return false;
+
+    char* text = (char*)heap_alloc((size_t)count + 1);
+    if (!text) { util_set_error("out of memory for the layer states"); return false; }
+    for (int i = 0; i < count; ++i) text[i] = layers[i].visible ? '1' : '0';
+    text[count] = '\0';
+
+    AcquireSRWLockExclusive(&store->_lock);
+    bool ok = false;
+    sqlite3* db = store_db(store);
+
+    if (db) {
+        char* key = store_key(path);
+        if (key) {
+            sqlite3_stmt* st = NULL;
+            const char* sql =
+                "INSERT INTO layer_states (path, visibility, saved_at)"
+                " VALUES (?, ?, ?)"
+                " ON CONFLICT(path) DO UPDATE SET"
+                "   visibility = excluded.visibility,"
+                "   saved_at   = excluded.saved_at";
+
+            if (sqlite3_prepare_v2(db, sql, -1, &st, NULL) == SQLITE_OK) {
+                sqlite3_bind_text(st, 1, key, -1, SQLITE_TRANSIENT);
+                sqlite3_bind_text(st, 2, text, count, SQLITE_TRANSIENT);
+                sqlite3_bind_int64(st, 3, (sqlite3_int64)time(NULL));
+                ok = sqlite3_step(st) == SQLITE_DONE;
+                if (!ok) util_set_error("could not store the layers of %s: %s",
+                                        path_basename(key), sqlite3_errmsg(db));
+                sqlite3_finalize(st);
+            }
+            free(key);
+        }
+    }
+
+    free(text);
+    ReleaseSRWLockExclusive(&store->_lock);
+    return ok;
+}
+
+bool posstore_load_layers(PosStore* store, const char* path, LayerVis* out)   // [lock]
+{
+    app_assert(store != NULL);
+    app_assert(path != NULL);
+    app_assert(out != NULL);
+
+    out->visible = NULL;
+    out->count   = 0;
+
+    if (!posstore_wants_layer_states(store->_config)) return false;
+
+    AcquireSRWLockExclusive(&store->_lock);
+    bool found = false;
+    sqlite3* db = store_db(store);
+
+    if (db) {
+        char* key = store_key(path);
+        if (key) {
+            sqlite3_stmt* st = NULL;
+            if (sqlite3_prepare_v2(db, "SELECT visibility FROM layer_states WHERE path = ?",
+                                   -1, &st, NULL) == SQLITE_OK) {
+                sqlite3_bind_text(st, 1, key, -1, SQLITE_TRANSIENT);
+                if (sqlite3_step(st) == SQLITE_ROW) {
+                    const char* text = (const char*)sqlite3_column_text(st, 0);
+                    int n = text ? (int)strlen(text) : 0;
+                    bool* bits = (bool*)heap_alloc_zero((size_t)(n > 0 ? n : 1) * sizeof(bool));
+                    if (bits) {
+                        for (int i = 0; i < n; ++i) bits[i] = (text[i] == '1');
+                        out->visible = bits;
+                        out->count   = n;
+                        found = true;
+                    }
+                }
+                sqlite3_finalize(st);
+            }
+            free(key);
+        }
+    }
+
+    ReleaseSRWLockExclusive(&store->_lock);
+    return found;
+}
+
+bool posstore_delete_layers(PosStore* store, const char* path)   // [lock]
+{
+    app_assert(store != NULL);
+    app_assert(path != NULL);
+
+    AcquireSRWLockExclusive(&store->_lock);
+    bool ok = false;
+    sqlite3* db = store_db(store);
+
+    if (db) {
+        char* key = store_key(path);
+        if (key) {
+            sqlite3_stmt* st = NULL;
+            if (sqlite3_prepare_v2(db, "DELETE FROM layer_states WHERE path = ?",
+                                   -1, &st, NULL) == SQLITE_OK) {
+                sqlite3_bind_text(st, 1, key, -1, SQLITE_TRANSIENT);
+                ok = sqlite3_step(st) == SQLITE_DONE;
+                sqlite3_finalize(st);
+            }
+            free(key);
+        }
+    }
+
+    ReleaseSRWLockExclusive(&store->_lock);
+    return ok;
+}
+
 #ifndef WITHOUT_TESTS
 static int count_rows(PosStore* store, const char* table)   // [lock]
 {
@@ -496,6 +630,7 @@ static int count_rows(PosStore* store, const char* table)   // [lock]
 int test_posstore_play_count(PosStore* store)      { return count_rows(store, "play_positions"); }
 int test_posstore_text_count(PosStore* store)      { return count_rows(store, "text_positions"); }
 int test_posstore_frame_count(PosStore* store)     { return count_rows(store, "animation_frames"); }
+int test_posstore_layer_count(PosStore* store)     { return count_rows(store, "layer_states"); }
 int test_posstore_migration_count(PosStore* store) { return count_rows(store, "schema_migrations"); }
 
 int test_posstore_migration_total(void) { return MIGRATION_TOTAL; }
@@ -512,7 +647,8 @@ bool test_posstore_clear(PosStore* store)   // [lock]
         ok = sqlite3_exec(db,
                           "DELETE FROM play_positions;"
                           "DELETE FROM text_positions;"
-                          "DELETE FROM animation_frames;",
+                          "DELETE FROM animation_frames;"
+                          "DELETE FROM layer_states;",
                           NULL, NULL, &err) == SQLITE_OK;
         if (err) sqlite3_free(err);
     }

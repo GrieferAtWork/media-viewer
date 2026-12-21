@@ -62,7 +62,11 @@
    layer entries of the menu use it, and a hidden layer has no glyph at all. */
 #define CMD_ICON_LAYER_ON         38
 
+/* The mark of a layer selection that differs from the file's own: a solid disc
+   in the top-right corner of a glyph. It belongs to no command. */
+#define CMD_ICON_LAYER_MARK       39
+
 /* Highest icon resource id; the glyph cache in icons.c is sized by it. */
-#define ICON_ID_MAX               38
+#define ICON_ID_MAX               39
 
 #endif

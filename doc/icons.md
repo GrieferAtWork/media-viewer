@@ -29,7 +29,13 @@ each end (`icon_pan_all` in `src/tools/icon-generator/glyphs.c`). `CMD_ICON_LAYE
 is the "Layers" header of the menu and the glyph of the band's layer button: three
 stacked sheets. `CMD_ICON_LAYER_ON` = **38** belongs to no
 command either: it is the tick drawn beside a layer that is painted, and a hidden layer
-gets no glyph at all.
+gets no glyph at all. `CMD_ICON_LAYER_MARK` = **39** belongs to no command either: it is
+the solid disc tangent to the top and right edges of the 16-unit grid - centre at grid
+units 11.3, 4.7, radius 4.68 - drawn over the glyph of a
+layer entry or of the band's layer button when the visibility shown differs from the
+visibility the file itself gives. `icon_layer_mark_ink()` is its blue
+(`0xD0,0x6F,0x2F` BGR), `icon_layer_mark_centre(x, y, size, &cx, &cy)` gives the centre
+of the disc at that glyph's box.
 
 ## The zoom-rule glyphs
 

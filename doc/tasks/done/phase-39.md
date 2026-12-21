@@ -39,7 +39,35 @@ button.
 
 **Tests**
 
-- `T39.1 <name>` — <observable assertion>. <!-- TODO: Implementer must fill; don't fill when writing tasks -->
-- ...
+- `T39.1 the store round-trips a layer state` — a saved visibility string comes back layer
+  by layer, a second save of the same path leaves one row, and the delete empties it.
+- `T39.2 the switch keeps layer states out of the store` — with `remember-layer-visibility`
+  off, neither a save nor a read touches the table.
+- `T39.3 the mark fills the top-right of its box` — the mark glyph has ink at its reported
+  centre and at the corner of the 16-grid, and none in the opposite corners.
+- `T39.4 a file nobody touched stores nothing` — `pdn_names.pdn` opens matching its own
+  visibility and leaves the screen with no row written.
+- `T39.5 a changed selection is written when the item goes away` — one flipped layer is
+  stored as `101` when the item is replaced.
+- `T39.6 a reopened file composes the remembered visibility` — the same file opened again
+  paints the stored layers, its first picture is the composite of them, its loader runs no
+  recompose, and the differing layer reports itself as differing from the file.
+- `T39.7 a selection put back leaves no record` — a file whose layers were changed and then
+  put back to the file's own writes a row and then has it deleted.
+- `T39.8 the band button is marked when the layers differ` — the layer button carries no
+  mark for a file at its defaults and the mark ink after a flip.
+- `T39.9 a middle click puts every layer back` — the middle press on the layer button runs
+  `CMD_RESET_LAYERS` once, every layer is painted again, the button loses its mark and
+  nothing is stored when the item leaves.
+- `T39.10 the menu marks the differing layers` — the `layers` header and its entries carry
+  no mark at the file's own visibility, and the header plus the flipped entry carry it after
+  a flip.
+- `T39.11 the layer list marks its own entries` — the opened list marks exactly the flipped
+  entry, and that entry loses its checkmark glyph.
+- `T39.12 a remembered selection is marked on the next opening` — the reopened file shows
+  the remembered layer, marks it against the file, and its band button carries the mark.
+- `T39.13 the reset command is unbound by default and can be bound` — `bind-reset-layers`
+  defaults to `none`, its command runs on no key, and pressing the key after binding it
+  runs it.
 
 **Commit.**

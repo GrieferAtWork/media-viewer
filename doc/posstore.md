@@ -3,8 +3,8 @@
 `src/app/posstore.c`, `src/app/posstore.h`
 
 Where each file was last left: the offset a video stopped at, the frame an
-animation stopped on, and the caret line, caret column and top-most visible line
-of a text document.
+animation stopped on, the caret line, caret column and top-most visible line of a
+text document, and which layers of a layered picture were shown.
 
 ## The object
 
@@ -26,10 +26,13 @@ debug build. Rows are keyed on the file's absolute path, resolved with
 | `play_positions` | `path`, `position_ms`, `duration_ms`, `saved_at` |
 | `text_positions` | `path`, `caret_line`, `caret_column`, `first_visible_line`, `saved_at` |
 | `animation_frames` | `path`, `frame_index`, `frame_count`, `saved_at` |
+| `layer_states` | `path`, `visibility` (one `0`/`1` character per layer), `saved_at` |
 
 Lines, columns and frames are 0-based. A video's stop is a millisecond offset; a
 streamed animation holds only the frame it is showing, so its stop is a frame
-index.
+index. A layer row exists only for a picture whose visibility differs from what
+the file itself describes; putting the layers back to the file's own deletes the
+row.
 
 ## Migrations
 
@@ -52,6 +55,10 @@ database up:
   the video's `video_position_ms`, else the animation's current frame, else the text
   pane's caret and top line. It runs while the item's window is still there, so the
   write is done before the object that plays the media is closed.
+- `media_remember_layers` (called at the same two moments): the visibility of every
+  layer of a layered picture. An item whose layers were never touched writes
+  nothing; one whose layers came back to the file's own deletes its row; otherwise
+  the row is written.
 
 `saved_at` is the unix time of the write.
 
@@ -62,6 +69,11 @@ database up:
 - `anim_create`: `anim_seek` to the stored frame.
 - `media_apply_stage`: after a text document lands in its pane,
   `textview_set_view_position` puts the caret and the top line back.
+- `loader_decode`: before the first picture of a layered file is composed, a stored
+  visibility is passed to the decoder as the load's own layer request, so the very
+  first picture already shows it. An item taken back out of a preload slot gets the
+  same through `media_layers_restore`, which recomposes only when the stored state
+  differs from what the item already carries.
 
 A stored offset counts only when it is `> 0` and, if the file reports a duration,
 strictly less than it; a stored frame only when it is `> 0` and below the frame
@@ -70,9 +82,9 @@ clamped by the text pane.
 
 ## Config switches
 
-`remember-video-position` and `remember-text-position` (both `true` by default)
-gate writes and reads of the respective kind. With a switch off, the store is
-never opened and nothing is written. The self-test suite pins both to `false`
-before every test and points every test window's store at `positions.db` in its
+`remember-video-position`, `remember-text-position` and
+`remember-layer-visibility` (all `true` by default) gate writes and reads of the
+respective kind. With a switch off, the store is never opened and nothing is
+written. The self-test suite pins all three to `false` before every test and points every test window's store at `positions.db` in its
 private directory (`build\selftest\media\private-<test id>-<thread id>`) through
 `test_posstore_set_path()`, so the sidecar beside the exe is never used by a run.

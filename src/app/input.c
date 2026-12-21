@@ -300,6 +300,14 @@ void input_execute_command(Window* win, Command cmd)
                 layer_menu_open(window_layer_menu(win), bx + bw / 2, by + bh / 2);
             break;
         }
+        case CMD_RESET_LAYERS: {
+            Media* item = render_media(window_render(win));
+            if (item && media_layers_put_back(item)) {
+                layer_menu_close(window_layer_menu(win));
+                render_recompose(window_render(win));
+            }
+            break;
+        }
         case CMD_PREV_FRAME:
             if (anim)   anim_step(anim, -1);
             else if (video) video_step_frame(video, -1);

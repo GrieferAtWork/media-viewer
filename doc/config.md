@@ -120,6 +120,7 @@ An enum whose first value is `none` also accepts `false/0/no/off` for `none` and
 | `window-title` | `basename` | basename, full-path, fixed | reject |
 | `remember-video-position` | true | bool | reject |
 | `remember-text-position` | true | bool | reject |
+| `remember-layer-visibility` | true | bool | reject |
 | `window-x` / `window-y` | -1 (none) | int | — |
 | `window-maximized` | false | bool | reject |
 | `upscale-image` / `upscale-animation` / `upscale-video` | `nearest` | nearest, linear | reject |
@@ -273,6 +274,7 @@ wheel is not a binding: it always zooms about the cursor.
 | `bind-zoom-cycle` / `bind-zoom-in` / `bind-zoom-out` | `o` / `plus` / `minus` | zoom |
 | `bind-pan-up` / `bind-pan-down` / `bind-pan-left` / `bind-pan-right` | `w` / `s` / `a` / `d` | pan |
 | `bind-auto-separator` | `double_click_on_split_divider` | place the split separator at the media's aspect ratio |
+| `bind-reset-layers` | `none` | put every layer of a layered picture back to the visibility the file gives |
 | `bind-volume-up` / `bind-volume-down` / `bind-mute` | `volume_up` / `volume_down` / `m, volume_mute` | volume |
 | `bind-rename` / `bind-explorer` / `bind-copy-filename` / `bind-copy-reference` / `bind-move-to-trash` | `f2` / `u` / `ctrl+c` / `ctrl+shift+c` / `delete` | file actions |
 | `bind-open-externally` / `bind-reload` / `bind-settings` / `bind-close-app` / `bind-about` | `e` / `f5, ctrl+r` / `ctrl+p` / `ctrl+w` / `f1` | open / reload / settings / quit / About |

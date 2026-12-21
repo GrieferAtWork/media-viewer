@@ -5,6 +5,7 @@
 
 #include <stdbool.h>
 #include "config.h"   /* Config: which positions are remembered */
+#include "loader.h"   /* LayerState: the visibility of one layer of a picture */
 
 /* --------------------------------------------------------------------------
    posstore.c - where each file was last left: the playback position of a video
@@ -41,6 +42,13 @@ typedef struct FramePos {
     int frame_count;
 } FramePos;
 
+/* The layer visibility a layered file was left with: one byte per layer, in the
+   order the file lists its layers. */
+typedef struct LayerVis {
+    bool* visible;    /* [1..1] [owned] [0..count] */
+    int   count;
+} LayerVis;
+
 /* A store for one database. `path` NULL takes the sidecar named after the exe
    (`<exe>.db`). NULL when the object cannot be allocated. */
 PosStore* posstore_create(const char* path, Config* cfg);
@@ -62,9 +70,19 @@ bool posstore_load_play(PosStore* store, const char* path, PlayPos* out);  // [l
 bool posstore_load_text(PosStore* store, const char* path, TextPos* out);  // [lock]
 bool posstore_load_frame(PosStore* store, const char* path, FramePos* out); // [lock]
 
+/* Record, read back and forget the layer visibility a layered file was left
+   with. `layers` are the layers in file order; only their `visible` member is
+   stored. A stored visibility that equals the file's own is no different from
+   having none, so it is deleted rather than saved. */
+bool posstore_save_layers(PosStore* store, const char* path,
+                          const LayerState* layers, int count);   // [lock]
+bool posstore_load_layers(PosStore* store, const char* path, LayerVis* out); // [lock]
+bool posstore_delete_layers(PosStore* store, const char* path);   // [lock]
+
 /* true when remembering that kind of position is switched on in the config. */
 bool posstore_wants_video_positions(Config* cfg);   // [lock]
 bool posstore_wants_text_positions(Config* cfg);    // [lock]
+bool posstore_wants_layer_states(Config* cfg);      // [lock]
 
 
 #ifndef WITHOUT_TESTS
@@ -72,6 +90,7 @@ bool posstore_wants_text_positions(Config* cfg);    // [lock]
 int  test_posstore_play_count(PosStore* store);    // [lock]
 int  test_posstore_text_count(PosStore* store);    // [lock]
 int  test_posstore_frame_count(PosStore* store);   // [lock]
+int  test_posstore_layer_count(PosStore* store);   // [lock]
 
 /* Rows of the migration table. */
 int  test_posstore_migration_count(PosStore* store); // [lock]

@@ -59,6 +59,7 @@
 #include "test_phase36.h"
 #include "test_phase37.h"
 #include "test_phase38.h"
+#include "test_phase39.h"
 
 #include <intrin.h>
 #include <stdio.h>
@@ -192,6 +193,7 @@ static const struct { int phase; const Test* tests; } g_tables[] = {
     { 36, phase36_layer_list_tests },
     { 37, phase37_jxl_layer_tests },
     { 38, phase38_psd_tests },
+    { 39, phase39_layer_memory_tests },
 };
 
 
@@ -626,6 +628,7 @@ void test_posstore_on(void)
     Config* cfg = app_config(test_app());
     config_set(cfg, "remember-video-position", "true");
     config_set(cfg, "remember-text-position",  "true");
+    config_set(cfg, "remember-layer-visibility", "true");
 }
 
 /* One database per test thread, in that test's private directory: doc/harness.md.
@@ -695,6 +698,7 @@ static bool test_attempt(const Test *test, long long *elapsed_out)
     /* No test touches the position database unless it asks for it. */
     config_set(cfg, "remember-video-position", "false");
     config_set(cfg, "remember-text-position",  "false");
+    config_set(cfg, "remember-layer-visibility", "false");
     config_set(cfg, "preserve-access-time", "false");
     /* Every test starts from a lone file: the ones that walk a folder set their
        own fallback order. */

@@ -77,6 +77,9 @@ struct Media {
                                           is composited with, `file_visible` what the file
                                           gives */
     int                 _layer_count;
+    bool                _layers_dirty;    /* the visibility differs from the one this
+                                           item was loaded with: worth keeping for the
+                                           file when it leaves the screen */
     bool                _inherited;       /* _view was taken over from the object this one
                                           replaces; cleared by the first stage */
     bool                _text_pending;    /* the saved reading place is put back as soon

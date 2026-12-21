@@ -54,6 +54,7 @@ const char* ui_menu_label(Command cmd)
         case CMD_PAN_UP:            return "Pan up";
         case CMD_PAN_DOWN:          return "Pan down";
         case CMD_LAYERS:            return "Layers";
+        case CMD_RESET_LAYERS:      return "Reset layers";
         case CMD_AUTO_SEPARATOR:    return "Position the separator";
         case CMD_PLAY_PAUSE:        return "Play / pause";
         case CMD_PREV_FRAME:        return "Previous frame";
@@ -95,7 +96,8 @@ static bool menu_action_shown(const UIMenu* m, Command cmd)
         case CMD_VOLUME_UP:
         case CMD_VOLUME_DOWN:
         case CMD_VOLUME_MUTE:  return ui_bar_has_audio(window_bar(m->_owner_window));
-        case CMD_LAYERS: {
+        case CMD_LAYERS:
+        case CMD_RESET_LAYERS: {
             Media* item = render_media(window_render(m->_owner_window));
             return item && media_layer_count(item) > 0;
         }
@@ -340,6 +342,7 @@ MenuEntry* ui_menu_layer_entries(UIMenu* m, int* out_count)
         kids[i].label      = (name && name[0]) ? heap_strdup(name)
                                               : heap_format("Layer %d", i + 1);
         kids[i].icon_id    = media_layer_visible(item, i) ? CMD_ICON_LAYER_ON : 0;
+        kids[i].mark       = media_layer_differs(item, i);
         kids[i].layer_index = i;
     }
 
@@ -376,6 +379,8 @@ static HMENU menu_build_level(UIMenu* m, MenuEntry* entries, int count)
         if (e->cmd == CMD_LAYERS && e->child_count == 0) {
             e->children    = ui_menu_layer_entries(m, &e->child_count);
             e->item_id     = 0;
+            Media* layered = render_media(window_render(m->_owner_window));
+            e->mark        = layered && media_layers_differ_from_file(layered);
         }
         if (e->child_count > 0) {
             sub = menu_build_level(m, e->children, e->child_count);
@@ -585,6 +590,8 @@ void ui_menu_draw_item(UIMenu* m, const DRAWITEMSTRUCT* dis)
     int icon_id = menu_entry_icon(e);
     if (gs > 0 && icon_id > 0)
         icon_draw_id(dis->hDC, icon_id, gx, gy, gs, ink);
+    if (gs > 0 && e->mark)
+        icon_draw_layer_mark(dis->hDC, gx, gy, gs);
 
     int text_x = gx + gs + dpi_scale(MENU_GAP_LOGICAL, dpi);
     HFONT old = SelectObject(dis->hDC, ui_menu_entry_font(m));
@@ -743,6 +750,19 @@ int test_ui_menu_item_icon_at(UIMenu* m, int parent, int index)
     app_assert(m != NULL);
     MenuEntry* e = menu_entry_at(m, parent, index);
     return e ? menu_entry_icon(e) : 0;
+}
+
+bool test_ui_menu_item_mark_at(UIMenu* m, int parent, int index)
+{
+    app_assert(m != NULL);
+    menu_current(m);
+    MenuEntry* e = menu_entry_at(m, parent, index);
+    return e && e->mark;
+}
+
+bool test_ui_menu_item_mark(UIMenu* m, int index)
+{
+    return test_ui_menu_item_mark_at(m, -1, index);
 }
 
 /* true when entry `index` opens a sub-menu. */

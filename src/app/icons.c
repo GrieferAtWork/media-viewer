@@ -38,6 +38,7 @@ static const int g_icon_ids[CMD_COUNT] = {
     CMD_ICON_PAN_UP,         /* CMD_PAN_UP */
     CMD_ICON_PAN_DOWN,       /* CMD_PAN_DOWN */
     CMD_ICON_LAYERS,         /* CMD_LAYERS */
+    0,                       /* CMD_RESET_LAYERS */
     0,                       /* CMD_AUTO_SEPARATOR */
     CMD_ICON_PLAY_PAUSE,     /* CMD_PLAY_PAUSE */
     CMD_ICON_PREV_FRAME,     /* CMD_PREV_FRAME */
@@ -318,6 +319,24 @@ bool icon_draw(HDC dc, Command cmd, int x, int y, int size, color_bgr ink)
 {
     if (cmd <= 0 || cmd >= CMD_COUNT) return false;
     return icon_draw_id(dc, g_icon_ids[cmd], x, y, size, ink);
+}
+
+/* The mark of a layer selection that differs from the file's: the disc glyph of
+   CMD_ICON_LAYER_MARK, inked blue. Its disc is tangent to the top and right edges
+   of the 16-unit glyph box, so its centre sits at grid units 11.3, 4.7. */
+static const color_bgr k_layer_mark_ink = color_bgr_of(0xD0, 0x6F, 0x2F);
+
+color_bgr icon_layer_mark_ink(void) { return k_layer_mark_ink; }
+
+void icon_layer_mark_centre(int x, int y, int size, int* cx, int* cy)
+{
+    if (cx) *cx = x + (113 * size) / 160;
+    if (cy) *cy = y + (47 * size) / 160;
+}
+
+bool icon_draw_layer_mark(HDC dc, int x, int y, int size)
+{
+    return icon_draw_id(dc, CMD_ICON_LAYER_MARK, x, y, size, k_layer_mark_ink);
 }
 
 bool icon_draw_contrast_id(const Config* cfg, HDC dc, int icon_id, int x, int y, int size, int dim)

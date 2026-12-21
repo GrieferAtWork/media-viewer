@@ -98,6 +98,23 @@ void media_remember_position(Media* m)
     if (m->_kind == KIND_TEXT) note_text_position(m);
 }
 
+/* The layer visibility this item leaves behind: stored when it differs from the
+   file's own, forgotten when it came back to it. An item whose layers were never
+   touched writes nothing. */
+void media_remember_layers(Media* m)
+{
+    app_assert(m != NULL);
+    if (!m->_layers_dirty) return;
+
+    PosStore* store = m->_owner_window ? window_posstore(m->_owner_window) : NULL;
+    if (!store || !m->_path) return;
+
+    if (media_layers_differ_from_file(m))
+        posstore_save_layers(store, m->_path, m->_layers, m->_layer_count);
+    else
+        posstore_delete_layers(store, m->_path);
+}
+
 /* Retire everything the item currently holds, leaving the object usable. Private
    to media.c: the self-test suite reaches it through test_media_clear. */
 static void media_clear(Media* m)
@@ -218,6 +235,7 @@ void media_destroy(Media* media)
        store are still there: the playback objects may be closed by the loader thread
        long after this one is gone. */
     media_remember_position(media);
+    media_remember_layers(media);
 
     /* The playback of a video keeps running with the app alone from here on. */
     Video* video = media_video(media);
@@ -379,6 +397,7 @@ bool media_toggle_layer(Media* m, int index)
     app_assert(m != NULL);
     if (index < 0 || index >= m->_layer_count) return false;
     m->_layers[index].visible = !m->_layers[index].visible;
+    m->_layers_dirty = true;
     return true;
 }
 
@@ -409,6 +428,56 @@ bool media_layers_put_back(Media* m)
         m->_layers[i].visible = m->_layers[i].file_visible;
         changed = true;
     }
+    if (changed) m->_layers_dirty = true;
+    return changed;
+}
+
+/* true when layer `index` of this item is composited differently than the file
+   describes it. */
+bool media_layer_differs(Media* m, int index)
+{
+    app_assert(m != NULL);
+    if (index < 0 || index >= m->_layer_count) return false;
+    return m->_layers[index].visible != m->_layers[index].file_visible;
+}
+
+/* true when any layer of this item is composited differently than the file
+   describes it. */
+bool media_layers_differ_from_file(Media* m)
+{
+    app_assert(m != NULL);
+    for (int i = 0; i < m->_layer_count; ++i)
+        if (m->_layers[i].visible != m->_layers[i].file_visible) return true;
+    return false;
+}
+
+/* The visibility an item coming back on screen composes with: the state stored
+   for the file when there is one, the visibility it already carries when there is
+   none. With remembering switched off, every layer comes back to the visibility
+   the file itself gives. True when a layer changed, so a recompose is due. */
+bool media_layers_restore(Media* m)
+{
+    app_assert(m != NULL);
+    if (m->_layer_count <= 0) return false;
+
+    Config* cfg = m->_owner_window ? window_config(m->_owner_window) : NULL;
+    if (!cfg || !posstore_wants_layer_states(cfg)) return media_layers_put_back(m);
+
+    PosStore* store = window_posstore(m->_owner_window);
+    LayerVis saved = { NULL, 0 };
+    if (!store || !m->_path || !posstore_load_layers(store, m->_path, &saved))
+        return false;
+
+    bool changed = false;
+    for (int i = 0; i < m->_layer_count; ++i) {
+        bool want = (i < saved.count) ? saved.visible[i] : m->_layers[i].file_visible;
+        if (m->_layers[i].visible == want) continue;
+        m->_layers[i].visible = want;
+        changed = true;
+    }
+    free(saved.visible);
+
+    if (changed) m->_layers_dirty = true;
     return changed;
 }
 

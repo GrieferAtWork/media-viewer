@@ -129,9 +129,11 @@ static void set_pair(MediaSplit* s, char* a, char* b, bool restart)
                pane holds is what it really shows. */
             media_poll(old);
 
-            /* The side being replaced leaves the screen: its position is
-               remembered before the object that takes its place opens. */
+            /* The side being replaced leaves the screen: its position and its
+               layer visibility are remembered before the object that takes its
+               place opens. */
             media_remember_position(old);
+            media_remember_layers(old);
         }
 
         /* Built while the object it replaces is still alive: a side rebuilt from

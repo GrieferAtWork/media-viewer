@@ -47,6 +47,15 @@ bool icon_draw_id(HDC dc, int icon_id, int x, int y, int size, color_bgr ink);
    already shows there. [lock] */
 bool icon_draw(HDC dc, Command cmd, int x, int y, int size, color_bgr ink);
 
+/* The mark that says a layer selection differs from the visibility the file
+   gives: a solid disc in the top-right corner of the glyph box at (x, y) of
+   side `size`, drawn over whatever glyph is already there. [lock] */
+bool icon_draw_layer_mark(HDC dc, int x, int y, int size);
+
+/* The ink of that mark, and the centre of its disc inside the box. */
+color_bgr icon_layer_mark_ink(void);
+void      icon_layer_mark_centre(int x, int y, int size, int* cx, int* cy);
+
 /* Same, with the ink chosen so it contrasts with the pixels already in the
    rectangle: dark ink on a light face, light ink on a dark one. `dim` mixes
    that ink `dim` percent towards the face - 0 for full strength, 60 is the

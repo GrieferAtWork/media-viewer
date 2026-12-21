@@ -205,6 +205,7 @@ typedef struct Config {
     TitleMode title_mode;             /* what the title bar shows for the item on screen */
     bool remember_video_position;     /* the frame a video or animation stopped at */
     bool remember_text_position;      /* the caret line and top line of a text file */
+    bool remember_layer_visibility;   /* which layers of a layered file were shown */
     bool window_placement_known;      /* false: window-x/window-y/window-maximized are placeholders */
     int window_x;                     /* [valid_if(window_placement_known)] outer origin of the restored window */
     int window_y;                     /* [valid_if(window_placement_known)] likewise */

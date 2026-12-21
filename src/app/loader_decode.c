@@ -15,6 +15,7 @@
 #include "image.h"
 #include "video.h"
 #include "thumbcache.h"
+#include "posstore.h"
 
 /* --------------------------------------------------------------------------
    The decode: the file the worker sniffs, the preview stages it hands over, the
@@ -316,12 +317,30 @@ int decode_media(Config* cfg, Application* app, const char* path, MediaProbe* pr
                     if (dc && dc->loader) {
                         LoaderThread* l = dc->loader;
                         Media* media;
+                        Window* window;
                         AcquireSRWLockExclusive(&l->_lock);
-                        media = l->_media;
+                        media  = l->_media;
+                        window = l->_owner_window;
                         ReleaseSRWLockExclusive(&l->_lock);
 
                         const LayerState* want = media ? media_layer_request(media, &request_count) : NULL;
-                        if (want && request_count > 0) {
+                        if (!want || request_count <= 0) {
+                            /* The item carries no visibility of its own yet: the one
+                               this file was last left with composes its first picture.
+                               A handler without layers ignores the request. */
+                            LayerVis saved = { NULL, 0 };
+                            PosStore* store = window ? window_posstore(window) : NULL;
+                            if (store && posstore_load_layers(store, path, &saved) && saved.count > 0) {
+                                request = (LayerState*)heap_alloc_zero((size_t)saved.count *
+                                                                       sizeof(LayerState));
+                                if (request) {
+                                    for (int i = 0; i < saved.count; ++i)
+                                        request[i].visible = saved.visible[i];
+                                    request_count = saved.count;
+                                }
+                            }
+                            free(saved.visible);
+                        } else {
                             request = (LayerState*)heap_alloc_zero((size_t)request_count *
                                                                    sizeof(LayerState));
                             if (request) {

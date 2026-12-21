@@ -116,6 +116,10 @@ bool        test_ui_menu_item_spacer(UIMenu* menu, int index);
 bool        test_ui_menu_item_spacer_at(UIMenu* menu, int parent, int index);
 UINT_PTR    test_ui_menu_item_id(UIMenu* menu, int parent, int index);          /* the id WM_DRAWITEM reports */
 int         test_ui_menu_item_icon_at(UIMenu* menu, int parent, int index);
+/* true when the entry's glyph carries the top-right mark: its layer selection
+   differs from the visibility the file gives. */
+bool        test_ui_menu_item_mark_at(UIMenu* menu, int parent, int index);
+bool        test_ui_menu_item_mark(UIMenu* menu, int index);
 
 /* The key bindings shown beside an entry (heap string, NULL when it has none).
    The caller frees it. */

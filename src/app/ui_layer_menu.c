@@ -322,6 +322,7 @@ static LRESULT CALLBACK layer_menu_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
                     int gy = r.top + (menu->_item_h - gs) / 2;
                     int icon = menu->_entries[i].icon_id;
                     if (icon > 0) icon_draw_id(dc, icon, gx, gy, gs, ink);
+                    if (menu->_entries[i].mark) icon_draw_layer_mark(dc, gx, gy, gs);
 
                     const char* text = menu->_entries[i].label;
                     if (text) {
@@ -417,6 +418,13 @@ int test_layer_menu_entry_icon(LayerMenu* menu, int index)
     app_assert(menu != NULL);
     if (index < 0 || index >= menu->_count) return 0;
     return menu->_entries[index].icon_id;
+}
+
+bool test_layer_menu_entry_marked(LayerMenu* menu, int index)
+{
+    app_assert(menu != NULL);
+    if (index < 0 || index >= menu->_count) return false;
+    return menu->_entries[index].mark;
 }
 
 int test_layer_menu_hot_entry(LayerMenu* menu)

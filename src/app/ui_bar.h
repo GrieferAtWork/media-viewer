@@ -153,6 +153,10 @@ void  ui_bar_composite_band(UIBar* bar, int client_w, int client_h, BarAreas* ar
 
 void ui_bar_repaint(UIBar* bar);               /* force controls to redraw */
 
+/* true when the layer button's glyph carries the mark of a layer selection that
+   differs from the visibility the file itself gives. */
+bool ui_bar_layer_marked(UIBar* bar);
+
 bool  ui_bar_has_audio(UIBar* bar);          /* true when the media on screen plays sound */
 
 /* A new media item: the seek thumb starts at the first frame. */
@@ -208,6 +212,9 @@ int  test_ui_bar_seek_position(UIBar* bar);
 /* Hold a press on a band button at a client point, exactly as the pointer does:
    the message goes to the control itself. */
 void test_ui_bar_press(UIBar* bar, BarSlot slot, int client_x, int client_y);
+
+/* A middle-button press on a band control, in client coordinates. */
+void test_ui_bar_middle_press(UIBar* bar, BarSlot slot, int client_x, int client_y);
 
 /* Mute is an override over the level, not a level of its own. */
 bool test_ui_bar_volume_muted(UIBar* bar);
