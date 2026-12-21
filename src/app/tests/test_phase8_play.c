@@ -1091,7 +1091,7 @@ const Test phase8_play_tests[] = {
     INTEGRATION_TEST("T8.2",  "a frame boundary moves the frame and the pixels follow", t8_2_frame_boundaries),
     INTEGRATION_TEST("T8.3",  "pause stops the frames and the band follows",   t8_3_pause_stops_the_frames),
     INTEGRATION_TEST("T8.4",  "looping ends a run; Play restarts it",            t8_4_loop_and_no_loop),
-    SOLO_INTEGRATION_TEST("T8.5", "streamed frames stay bounded, full ones are N", t8_5_streaming_residency),
+    INTEGRATION_TEST("T8.5", "streamed frames stay bounded, full ones are N", t8_5_streaming_residency),
     INTEGRATION_TEST("T8.6",  "playback starts before the file is read to the end", t8_6_first_frame_early),
     INTEGRATION_TEST("T8.7",  "the seek bar selects the frame it is set to",     t8_7_seek_bar_selects_the_frame),
     INTEGRATION_TEST("T8.8",  "transparent GIF pixels show the media background",t8_8_gif_transparency),

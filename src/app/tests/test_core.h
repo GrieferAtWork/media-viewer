@@ -45,7 +45,10 @@ typedef struct Test {
 #define INTEGRATION_TEST(id, name, fn) { id, name, (void (*)(void))&fn, TEST_KIND_INTEGRATION, false }
 
 /* SOLO_*: the test counts a process-wide resource, so it is handed out only when
-   no other test is running, and nothing else starts while it runs. */
+   no other test is running, and nothing else starts while it runs. Every SOLO_*
+   registration needs a rationale in the `Solo tests` table of doc/selftest.md; a
+   test that only reads per-test state (the thread-local test_app() counters, its
+   own window, its own private files) is registered normally. */
 #define SOLO_UNIT_TEST(id, name, fn)        { id, name, &fn, TEST_KIND_UNIT, true }
 #define SOLO_INTEGRATION_TEST(id, name, fn) { id, name, (void (*)(void))&fn, TEST_KIND_INTEGRATION, true }
 

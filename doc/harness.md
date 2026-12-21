@@ -173,7 +173,8 @@ unwinds to `main.c`'s `__try/__except`, which prints the code and stops the run.
 - `SOLO_UNIT_TEST(...)` / `SOLO_INTEGRATION_TEST(...)` — the same, but the pool hands
   the test out only when no other test is running and hands out nothing while it runs;
   workers blocked on it wait on the pool's `drain` event, which is set when the last
-  running test finishes.
+  running test finishes. Each one is justified in the `Solo tests` table of
+  `doc/selftest.md`.
 
 Before every test attempt `test_attempt()` rebuilds the app (`test_context_reset()`),
 which starts from a fresh config holding
