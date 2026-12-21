@@ -252,6 +252,14 @@ typedef struct Config {
        since that file was read, and the values it refused. */
     char*            _path;         /* [0..1] [owned] the .ini this model uses */
     bool             _dirty;        /* a value changed since that file was written */
+    bool             _dirty_geometry; /* the window placement or size moved since then */
+    bool             _dirty_other;    /* any other key moved since then */
+    int              _loaded_x;       /* the placement this model read from its file */
+    int              _loaded_y;       /* likewise */
+    int              _loaded_w;       /* likewise */
+    int              _loaded_h;       /* likewise */
+    bool             _loaded_maximized; /* likewise */
+    bool             _loaded_known;     /* whether that file carried a placement at all */
     ConfigWarnings   _warnings;     /* [owned] rejected values, one message each */
     SRWLOCK _lock;                  /* [1..1] guards every field above: built by
                                      config_init() or config_snapshot() */
@@ -325,6 +333,9 @@ int config_key_count(void);
 /* window-x, window-y and window-maximized describe one remembered placement:
    they are written as a group and mean nothing without it. */
 bool config_is_placement_key(const ConfigKey* key);
+/* true for the keys that describe where the window sits and how big it is: the
+   placement keys plus window-width/window-height. */
+bool config_is_window_geometry_key(const ConfigKey* key);
 
 /* --------------------------------------------------------------------------
    Staging: a settings dialog works on a copy of the config and commits it when
@@ -381,6 +392,10 @@ bool config_load_file(Config* cfg, const char* path); // [lock]
 
 /* true when a file was written, false when nothing changed. */
 bool config_save(Config* cfg); // [lock]
+/* The session-end write: nothing happens when only the window's placement or
+   size changed since the file was read; otherwise the geometry written is the
+   one read from the file. true when a file was written. */
+bool config_save_at_session_end(Config* cfg); // [lock]
 
 /* Set a key from text exactly as the .ini parser would: invalid text is rejected
    (previous value kept) and warned about. true on success. */
@@ -410,6 +425,8 @@ bool config_preserve_access_time(Config* cfg);   // [lock]
 
 #ifndef WITHOUT_TESTS
 bool test_config_dirty(Config* cfg); // [lock]
+/* true when every change since the .ini was read is a window placement/size change */
+bool test_config_dirty_window_only(Config* cfg); // [lock]
 
 bool test_config_set_bool(Config* cfg, const char* key, bool value);        // [lock]
 bool test_config_set_int(Config* cfg, const char* key, int value);          // [lock]

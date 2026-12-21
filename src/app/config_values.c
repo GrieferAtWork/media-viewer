@@ -221,6 +221,14 @@ bool config_is_placement_key(const ConfigKey* key)
            _stricmp(key->name, "window-maximized") == 0;
 }
 
+/* The keys that describe where the window sits and how big it is. */
+bool config_is_window_geometry_key(const ConfigKey* key)
+{
+    return config_is_placement_key(key) ||
+           _stricmp(key->name, "window-width") == 0 ||
+           _stricmp(key->name, "window-height") == 0;
+}
+
 /* Derived rules: values that follow from other keys, recomputed over the whole
    model. Returns true when one of them moved a value. */
 bool config_normalize(Config* cfg)

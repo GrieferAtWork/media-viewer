@@ -55,9 +55,9 @@ of windows can exist.
   `WatchAction`; the handler reloads the unit or steps off a file that is gone
   (`doc/watch.md`).
 - `WM_CLOSE` takes the window and its controls with it; `WM_DESTROY` ends the loop.
-  `WM_QUERYENDSESSION` saves a dirty config, writes the view-order to a seed file and
-  registers a restart when `reopen-after-restart` is on, then returns `TRUE`
-  (`doc/vieworder.md`).
+  `WM_QUERYENDSESSION` writes the session file (geometry, shown media, view order) when
+  `reopen-after-restart` is on, saves the config only when a key other than the window
+  geometry changed, and returns `TRUE` (`doc/session.md`).
 - `WM_MOUSEMOVE`/`WM_MOUSELEAVE` open/close the touchpad raw-input hook; `WM_INPUT`
   passes the raw report to `touchpad.c` (`doc/touchpad.md`).
 - `WM_DROPFILES` hands the shell's file list to `drop_shell_files()`; the window is

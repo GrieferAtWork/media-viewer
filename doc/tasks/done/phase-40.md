@@ -36,7 +36,28 @@ was showing, the view-order it had, and the window at the position and state it 
 
 **Tests**
 
-- `T40.1 <name>` — <observable assertion>. <!-- TODO: Implementer must fill; don't fill when writing tasks -->
-- ...
+- `T40.1 the session file name carries this process's id` — `heap_session_filename()` is
+  `<temp>\media-viewer-session-<pid>.bin`, inside the temp directory.
+- `T40.2 a session round-trips geometry, media and order` — the written file starts with the
+  `MVS1` magic; reading it back gives the same maximized state, origin, client size, shown
+  path, no description, and the order entry by entry in order.
+- `T40.3 a split unit is recorded as a pair` — the shown path is the media pane's file and the
+  description is the text beside it.
+- `T40.4 restoring fills the order and shows the media` — into a window whose order and media
+  were emptied, `session_restore()` puts the order back (closed, cursor on the shown file) and
+  decodes that media.
+- `T40.5 the session end writes the session file` — `WM_QUERYENDSESSION` creates the app's
+  session file with the order and the shown media, registers no restart, and reading the file
+  with `delete_after` removes it.
+- `T40.6 no session file when the switch is off` — with `reopen-after-restart` false the
+  handler writes nothing.
+- `T40.7 the settings dialog arms and disarms the restart` — applying `reopen-after-restart=false`
+  unregisters; applying it back registers a command line naming the session file.
+- `T40.8 a geometry-only change is not saved at session end` — placement/size notes alone leave
+  the `.ini` untouched.
+- `T40.9 a saved config keeps the geometry it read` — with another key changed, the `.ini` is
+  written, but with the placement loaded from the file rather than the live one.
+- `T40.10 a foreign or truncated session is refused` — a file without the magic, and one cut
+  after the magic, are rejected; both are deleted when asked.
 
 **Commit.**

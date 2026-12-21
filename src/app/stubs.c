@@ -211,9 +211,9 @@ bool move_to_trash(Application* app, const char* path)
     return ok;
 }
 
-/* Re-register the process so the OS starts it again when the session ends; the
-   command line names the seed file the view-order is restored from. A crash or
-   hang does not trigger the restart. */
+/* Ask the OS to start this process again when the session ends: the command
+   line names the session file to restore from. A crash or hang does not trigger
+   the restart. */
 bool register_restart(Application* app, const char* command_line)
 {
     app_assert(app != NULL);
@@ -224,6 +224,7 @@ bool register_restart(Application* app, const char* command_line)
         free(app->last_restart);
         app->last_restart = heap_strdup(command_line);
         ++app->restart_count;
+        app->restart_armed = true;
         return true;
     }
 #else // WITHOUT_TESTS
@@ -235,6 +236,24 @@ bool register_restart(Application* app, const char* command_line)
     bool ok = RegisterApplicationRestart(wide, RESTART_NO_CRASH | RESTART_NO_HANG) == S_OK;
     free(wide);
     return ok;
+}
+
+/* Drop the restart registration made by register_restart. */
+bool unregister_restart(Application* app)
+{
+    app_assert(app != NULL);
+
+#ifndef WITHOUT_TESTS
+    if (stubs_active()) {
+        ++app->unregister_count;
+        app->restart_armed = false;
+        return true;
+    }
+#else // WITHOUT_TESTS
+    (void)app;
+#endif // !WITHOUT_TESTS
+
+    return UnregisterApplicationRestart() == S_OK;
 }
 
 #ifndef WITHOUT_TESTS
@@ -256,6 +275,8 @@ const char* test_last_explorer(void) { return test_app()->last_explorer; }
 const char* test_last_clipboard(void){ return test_app()->last_clipboard; }
 const char* test_last_restart_command(void) { return test_app()->last_restart; }
 int         test_restart_count(void)        { return test_app()->restart_count; }
+int         test_unregister_count(void)     { return test_app()->unregister_count; }
+bool        test_restart_armed(void)        { return test_app()->restart_armed; }
 
 /* The yes/no popup and the Recycle Bin: how often they were asked, what they
    were asked about, and in which order paths were moved. */

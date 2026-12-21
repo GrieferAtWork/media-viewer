@@ -12,11 +12,11 @@
    -------------------------------------------------------------------------- */
 
 typedef struct CliOptions {
-    char* initial_file;     /* [0..1] [owned] the file to open */
-    char* vo_seed_file;     /* [0..1] [owned] --vo-seed= / --vo-seed-and-delete= operand */
-    bool  vo_seed_delete;   /* the seed file is deleted after being read */
+    char* initial_file;            /* [0..1] [owned] the file to open */
+    char* restore_session_file;    /* [0..1] [owned] --restore-session= operand */
 #ifndef WITHOUT_TESTS
-    bool  selftest;         /* run the harness instead of the GUI */
+    char* vo_seed_file;            /* [0..1] [owned] --vo-seed= operand */
+    bool  selftest;                /* run the harness instead of the GUI */
     bool  list;             /* print the registered tests and exit */
     int*  phases;           /* [owned] [0..phase_count] --phase values */
     int   phase_count;      /* 0 = every phase */

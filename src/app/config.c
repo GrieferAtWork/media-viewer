@@ -21,6 +21,27 @@ static void clear_warnings_locked(Config* cfg)   /* caller holds the config writ
     config_warnings_clear(&cfg->_warnings);
 }
 
+/* The caller holds the config write lock: the window's placement and size are
+   recorded separately from every other key. */
+static void mark_dirty_locked(Config* cfg, const ConfigKey* key)
+{
+    cfg->_dirty = true;
+    if (key && config_is_window_geometry_key(key)) cfg->_dirty_geometry = true;
+    else                                          cfg->_dirty_other    = true;
+}
+
+/* The placement and size this model read from its file: the geometry a session
+   end writes back is this one, never the live one. */
+static void remember_loaded_geometry_locked(Config* cfg)   /* caller holds the config write lock */
+{
+    cfg->_loaded_x        = cfg->window_x;
+    cfg->_loaded_y        = cfg->window_y;
+    cfg->_loaded_w        = cfg->logical_w;
+    cfg->_loaded_h        = cfg->logical_h;
+    cfg->_loaded_maximized = cfg->window_maximized;
+    cfg->_loaded_known    = cfg->window_placement_known;
+}
+
 void config_clear_warnings(Config* cfg)   // [lock]
 {
     config_wlock(cfg);
@@ -86,9 +107,46 @@ bool config_save(Config* cfg)   // [lock]
         return false;
     }
     free(text);
-    cfg->_dirty = false;
+    cfg->_dirty          = false;
+    cfg->_dirty_geometry = false;
+    cfg->_dirty_other    = false;
     config_wunlock(cfg);
     return true;
+}
+
+/* Write the .ini at a session end. The window's placement and size belong to
+   the session file, so they are not part of what is written here: nothing is
+   written when only they changed, and when something else did, the geometry
+   written is the one this model read from the file. false when nothing was
+   written. */
+bool config_save_at_session_end(Config* cfg)   // [lock]
+{
+    app_assert(cfg != NULL);
+
+    config_wlock(cfg);
+    if (!cfg->_dirty_other) {
+        config_wunlock(cfg);
+        return false;
+    }
+
+    cfg->window_x             = cfg->_loaded_x;
+    cfg->window_y             = cfg->_loaded_y;
+    cfg->logical_w            = cfg->_loaded_w;
+    cfg->logical_h            = cfg->_loaded_h;
+    cfg->window_maximized     = cfg->_loaded_maximized;
+    cfg->window_placement_known = cfg->_loaded_known;
+
+    char* text = serialize_locked(cfg);
+    bool wrote = text && heap_write_file(config_path(cfg), text, strlen(text));
+    free(text);
+
+    if (wrote) {
+        cfg->_dirty          = false;
+        cfg->_dirty_geometry = false;
+        cfg->_dirty_other    = false;
+    }
+    config_wunlock(cfg);
+    return wrote;
 }
 
 char* config_serialize(Config* cfg)   // [lock]
@@ -188,7 +246,10 @@ bool config_load_file(Config* cfg, const char* path)   // [lock]
     /* Every key has been read, so the derived rules see the whole file: their
        result does not depend on the order of the lines. */
     config_normalize(cfg);
-    cfg->_dirty = false;
+    cfg->_dirty          = false;
+    cfg->_dirty_geometry = false;
+    cfg->_dirty_other    = false;
+    remember_loaded_geometry_locked(cfg);
     config_wunlock(cfg);
     return true;
 }
@@ -213,7 +274,10 @@ static void config_reset_locked(Config* cfg)   /* caller holds the config write 
         config_value_set(cfg, key, key->def, NULL, NULL, false);
     }
     config_normalize(cfg);
-    cfg->_dirty = false;
+    cfg->_dirty          = false;
+    cfg->_dirty_geometry = false;
+    cfg->_dirty_other    = false;
+    remember_loaded_geometry_locked(cfg);
 }
 
 void config_reset(Config* cfg)   // [lock]
@@ -245,7 +309,7 @@ static bool config_set_locked(Config* cfg, const char* key_name, const char* val
     bool moved = false;
     if (!config_value_set(cfg, k, value ? value : "", &cfg->_warnings, &moved, true))
         return false;
-    if (moved) cfg->_dirty = true;
+    if (moved) mark_dirty_locked(cfg, k);
     return true;
 }
 
@@ -411,13 +475,16 @@ bool config_apply(Config* cfg, const Config* stage)   // [lock]
         char* text = config_value_text(work, key);
         if (text) {
             bool moved = false;
-            if (config_value_set(cfg, key, text, &cfg->_warnings, &moved, false) && moved)
+            if (config_value_set(cfg, key, text, &cfg->_warnings, &moved, false) && moved) {
                 ++changed_keys;
+                mark_dirty_locked(cfg, key);
+            }
             free(text);
         }
     }
     /* A value the stage brought in is a change, whatever the derived rules do. */
     bool derived = config_normalize(cfg);
+    if (derived) cfg->_dirty_other = true;
     if (changed_keys > 0 || derived) cfg->_dirty = true;
 
     config_wunlock(cfg);
@@ -502,5 +569,15 @@ bool test_config_dirty(Config* cfg)   // [lock]
     bool dirty = cfg->_dirty;
     config_runlock(cfg);
     return dirty;
+}
+
+/* true when the model is dirty and every change since the file was read is a
+   window placement or size change. */
+bool test_config_dirty_window_only(Config* cfg)   // [lock]
+{
+    config_rlock(cfg);
+    bool only_window = cfg->_dirty && !cfg->_dirty_other;
+    config_runlock(cfg);
+    return only_window;
 }
 #endif // !WITHOUT_TESTS

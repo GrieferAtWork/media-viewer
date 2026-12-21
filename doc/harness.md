@@ -13,7 +13,7 @@ test.bat --release        same, against the release binary
 media-viewer.exe --selftest [--list | --only <ID>[,<ID>...] | --phase <N>[,<N>...]] [--verbose] [--times <N>] [--threads <N>]
 media-viewer.exe --settings-shot=<tab>   save build\selftest\settings-<tab>.png and exit (`all` captures every tab)
 media-viewer.exe --test-decode <file>    decode <file> headlessly, print every step, exit (`doc/decodetest.md`)
-media-viewer.exe [file] [--perf-log] [--vo-seed=<file> | --vo-seed-and-delete=<file>]
+media-viewer.exe [file] [--perf-log] [--vo-seed=<file>]
 media-viewer.exe --preload-ffmpeg-dlls      loads the FFmpeg dlls and exits
 ```
 
@@ -110,9 +110,9 @@ the runtime state the harness keeps lives in the `TestContext` object
 `test_context_fini()` set it up and release it. `test_app()` is the thread-local
 suite `Application` (`static __declspec(thread) TestContext g_test_context`), so
 those counters are per-test: a test running beside other tests counts only its own
-buffers. A test that needs a session end to seed the view order gives its
-app a file of its own with `app_set_seed_file()`; without one the process temp
-seed file is used.
+buffers. A test that drives a session end gives its app a session file of its own
+with `app_set_session_file()`; without one the process temp session file is used
+(`doc/session.md`).
 
 Settings are read through the window the test drives: `window_config(win)`.
 `app_config(test_app())` appears only where the test has no `Window` in scope
@@ -130,7 +130,7 @@ Settings are read through the window the test drives: `window_config(win)`.
 | `test_frame.c` | captured frame: `test_frame_capture()`, `test_frame_px()`, `test_frame_free()` |
 | `test_phase<N>_<part>.c` | every phase source file carries the phase number and the part of the phase it covers (`test_phase20_raw.c`, `test_phase15_settings.c`) |
 | `fixtures*.c` | seed-derived media writers: text in every encoding, GIF, APNG, SVG, icons. Each fixture is written by its `require_fixture_<name>()` on the first call (`doc/selftest.md`, per format in `doc/decoders/`) |
-| `mediatype.c`, `vieworder.c`, `vieworder_explorer.c`, `stream.c`, `anim.c`, `loader.c/.h`, `image.c`, `dec_*.c`, `media.c`, `media_overlay.c`, `media_paint.c`, `media_refine.c`, `split.c`, `split_cache.c`, `textview.c`, `transform.c`, `scale.c`, `config.c`, `util.c`, `window.c`, `render.c`, `ui_bar.c`, `ui_menu.c`, `ui_about.c`, `icons.c`, `input.c`, `reference.c`, `trash.c`, `watch.c`, `stubs.c` | application subsystems — each documented in `doc/` (see the index) |
+| `mediatype.c`, `vieworder.c`, `vieworder_explorer.c`, `stream.c`, `anim.c`, `loader.c/.h`, `image.c`, `dec_*.c`, `media.c`, `media_overlay.c`, `media_paint.c`, `media_refine.c`, `split.c`, `split_cache.c`, `textview.c`, `transform.c`, `scale.c`, `config.c`, `util.c`, `window.c`, `render.c`, `ui_bar.c`, `ui_menu.c`, `ui_about.c`, `icons.c`, `input.c`, `reference.c`, `trash.c`, `watch.c`, `stubs.c`, `session.c` | application subsystems — each documented in `doc/` (see the index) |
 
 Artifacts: `build\selftest\` (fixtures in `build\selftest\media\`, failure dumps as
 `fail-<ID>.png`).

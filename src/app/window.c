@@ -14,6 +14,7 @@
 #include "util.h"
 #include "stubs.h"
 #include "vieworder.h"
+#include "session.h"
 #include "textview.h"
 #include "watch.h"
 #include "icons.h"
@@ -139,6 +140,52 @@ static void note_window_geometry(Window* w)
         config_note_window_size(app_config(w->_app), device_to_logical(client.right - client.left, dpi),
                                 device_to_logical(client.bottom - client.top, dpi));
     }
+}
+
+/* What a session records about this window: the origin it restores to and its
+   show state. A snapped window has no normal position of its own, so its live
+   rectangle is recorded; its client size is taken from the window as it stands.
+   Sizes are logical (96 dpi) px, 0 when there is no client area to measure. */
+void window_session_geometry(Window* w, int* x, int* y, bool* maximized,
+                             int* logical_w, int* logical_h)
+{
+    app_assert(w != NULL);
+    if (x)         *x         = 0;
+    if (y)         *y         = 0;
+    if (maximized) *maximized = false;
+    if (logical_w) *logical_w = 0;
+    if (logical_h) *logical_h = 0;
+    if (!w->_hwnd) return;
+
+    WINDOWPLACEMENT place;
+    place.length = sizeof(place);
+    place.flags  = 0;
+    if (!GetWindowPlacement(w->_hwnd, &place)) return;
+
+    const bool maximized_state = (place.showCmd == SW_SHOWMAXIMIZED);
+    const bool minimized       = IsIconic(w->_hwnd) != FALSE;
+    const bool snapped         = window_is_arranged(w->_hwnd);
+
+    if (snapped) {
+        RECT outer;
+        gle_warnif(!GetWindowRect(w->_hwnd, &outer));
+        if (x) *x = outer.left;
+        if (y) *y = outer.top;
+    } else {
+        if (x) *x = place.rcNormalPosition.left;
+        if (y) *y = place.rcNormalPosition.top;
+    }
+    if (maximized) *maximized = maximized_state;
+
+    /* Only a window in its restored state has a client area of its own: a
+       maximized or snapped one covers the monitor, a minimized one has none. */
+    if (maximized_state || minimized) return;
+
+    RECT client;
+    gle_warnif(!GetClientRect(w->_hwnd, &client));
+    UINT dpi = GetDpiForWindow(w->_hwnd);
+    if (logical_w) *logical_w = device_to_logical(client.right - client.left, dpi);
+    if (logical_h) *logical_h = device_to_logical(client.bottom - client.top, dpi);
 }
 
 HWND window_handle(const Window* w)
@@ -448,16 +495,6 @@ static void react_to_change(Window* w, WatchAction action, const char* path)
     ui_invalidate(render);
 }
 
-/* The file a session end seeds the view order into: the file this app was given,
-   otherwise the process temp file. */
-static char* end_session_seed_file(Application* app)
-{
-#ifndef WITHOUT_TESTS
-    if (stubs_active() && app_seed_file(app)) return heap_strdup(app_seed_file(app));
-#endif // !WITHOUT_TESTS
-    return heap_vo_seed_filename();
-}
-
 static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
     Window* w = window_of(hwnd);
@@ -731,37 +768,20 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             return 0;
 
         case WM_QUERYENDSESSION: {
-            /* Session ending (a reboot): write the view-order to a seed file and
-               ask the OS to relaunch the viewer with it plus the media on screen.
+            /* Session ending (a reboot): the state the restarted app comes back
+               with is written to the session file registered at app start.
                Best-effort: nothing here may hinder the shutdown. */
-            config_save(app_config(w->_app));     /* nothing is written when it is clean */
-
             if (app_config(w->_app)->reopen_after_restart) {
-                const char* shown = vo_current_path(window_view_order(w));
-                Media* item = render_media(window_render(w));
-                if (!shown && item) shown = media_current_path(item);
-
-                char* restore_cli = NULL;
-                if (vo_count(window_view_order(w)) > 0) {
-                    char* seed_filename = end_session_seed_file(w->_app);
-                    if (seed_filename) {
-                        if (vo_write_seed_file(window_view_order(w), seed_filename)) {
-                            restore_cli = shown
-                                ? heap_format("\"--vo-seed-and-delete=%s\" \"%s\"",
-                                            seed_filename, shown)
-                                : heap_format("\"--vo-seed-and-delete=%s\"", seed_filename);
-                        }
-                        free(seed_filename);
-                    }
+                char* session = session_file_for(w->_app);
+                if (session) {
+                    session_write(w, session);
+                    free(session);
                 }
-                /* An empty view-order carries nothing to restore: the restarted
-                   app just opens the file that was on screen. */
-                if (!restore_cli) restore_cli = shown ? heap_format("\"%s\"", shown)
-                                                      : heap_strdup("");
-
-                if (restore_cli) register_restart(window_app(w), restore_cli);
-                free(restore_cli);
             }
+
+            /* Window geometry belongs to the session file: a config write here
+               is skipped when only that geometry changed. */
+            config_save_at_session_end(app_config(w->_app));
             return TRUE;
         }
 

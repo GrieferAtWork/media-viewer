@@ -57,6 +57,12 @@ Config* window_config(Window* window);
 void    window_set_title(Window* window, const char* utf8);
 
 void    window_get_client_size(Window* window, int* w, int* h);
+/* The placement and logical (96 dpi) client size a session records for this
+   window: the origin it restores to and its show state, or - for a snapped
+   window - the rectangle it currently occupies. */
+void    window_session_geometry(Window* window, int* x, int* y, bool* maximized,
+                                int* logical_w, int* logical_h);
+
 /* Make the client area exactly w x h device pixels. Degenerate values are
    clamped to 1; WM_SIZE then drives the render pipeline. */
 void    window_set_size(Window* window, int w, int h);

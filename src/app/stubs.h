@@ -16,20 +16,22 @@
    -------------------------------------------------------------------------- */
 
 void open_externally(Application* app, const char* path);
-                                              /* default program for `path` */
+                                               /* default program for `path` */
 void show_in_explorer(Application* app, const char* file, HWND origin_window);
-                                              /* focus the view that launched us
-                                                 if it is still open, otherwise
-                                                 open the folder and select `file` */
+                                               /* focus the view that launched us
+                                                  if it is still open, otherwise
+                                                  open the folder and select `file` */
 void copy_to_clipboard(Application* app, const char* text);
-                                              /* CF_UNICODETEXT onto the clipboard */
+                                               /* CF_UNICODETEXT onto the clipboard */
 bool confirm_yes_no(Application* app, HWND owner, const char* title, const char* text);
-                                              /* the modal yes/no popup the user answers */
+                                               /* the modal yes/no popup the user answers */
 bool move_to_trash(Application* app, const char* path);
-                                              /* `path` into the shell's Recycle Bin */
+                                               /* `path` into the shell's Recycle Bin */
 bool register_restart(Application* app, const char* command_line);
-                                              /* RegisterApplicationRestart for
-                                                 the next session start */
+                                               /* RegisterApplicationRestart for
+                                                  the next session start */
+bool unregister_restart(Application* app);
+                                               /* drop that registration again */
 
 #ifdef WITHOUT_TESTS
 #define stubs_active() false
@@ -48,7 +50,9 @@ long        test_audio_sample_count(void);
 int         test_audio_peak(void);
 short       test_audio_sample_at(long index);   /* the sample the null sink recorded there */
 const char* test_last_restart_command(void);  /* NULL when nothing was registered */
-int         test_restart_count(void);
+int         test_restart_count(void);         /* register_restart calls recorded */
+int         test_unregister_count(void);      /* unregister_restart calls recorded */
+bool        test_restart_armed(void);         /* which of the two was the last one */
 int         test_confirm_count(void);         /* yes/no popups the code asked about */
 const char* test_last_confirm_text(void);     /* "title: text" of the last one */
 size_t      test_trash_count(void);           /* paths move_to_trash was asked for */

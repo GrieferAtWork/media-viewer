@@ -42,7 +42,7 @@ typedef struct Application {
 
     SRWLOCK        _worker_lock;   /* guards the list of this app's live loader workers */
     LoaderWorker*  _workers;       /* [0..1] [lock(_worker_lock)] the loader workers of this
-                                    app that are still attached to a loader */
+                                   app that are still attached to a loader */
 
 #ifndef WITHOUT_TESTS
     /* Recorded side effects (stubs.c): in self-test mode the real action is
@@ -50,8 +50,10 @@ typedef struct Application {
     char*   last_open;        /* [0..1] [owned] last external-open request */
     char*   last_explorer;    /* [0..1] [owned] last "show in Explorer" call */
     char*   last_clipboard;   /* [0..1] [owned] last reference copied */
-    char*   last_restart;     /* [0..1] [owned] last restart request */
-    int     restart_count;
+    char*   last_restart;     /* [0..1] [owned] command line the last register_restart used */
+    int     restart_count;    /* register_restart calls the stub recorded */
+    int     unregister_count; /* unregister_restart calls it recorded */
+    bool    restart_armed;    /* the last of those calls armed the restart */
     long    audio_samples;    /* samples the null audio sink was handed */
     int     audio_peak;       /* largest absolute value among them */
     Buf     audio_pcm;        /* [owned] every sample the null sink was handed */
@@ -63,8 +65,8 @@ typedef struct Application {
     int     confirm_count;
     bool    confirm_answer;   /* what the test answers the popup with */
     bool    decode_hold;      /* decodes created while set start held at their first unit of work */
-    char*   seed_file;        /* [0..1] [owned] where a session end writes the view-order seed:
-                              this app's own file instead of the process temp one */
+    char*   session_file;     /* [0..1] [owned] where this app's session end writes its
+                              session: this app's own file instead of the process temp one */
 
     /* Pixel buffers this app's Images hold. Both counters move atomically, so a
        decoder thread and the UI thread each read a consistent number. */
@@ -82,11 +84,11 @@ void app_fini(Application* app);
 Config* app_config(Application* app);
 
 #ifndef WITHOUT_TESTS
-/* Where a session end of this app seeds the view order: the path set here, or
-   the process temp file when nothing was set. Setting it replaces the previous
-   one; NULL clears it. */
-void        app_set_seed_file(Application* app, const char* path);
-const char* app_seed_file(Application* app);
+/* The session file a session end of this app writes: the path set here, or the
+   process temp file when nothing was set. Setting it replaces the previous one;
+   NULL clears it. */
+void        app_set_session_file(Application* app, const char* path);
+const char* app_session_file(Application* app);
 #endif // !WITHOUT_TESTS
 
 /* The handle of the settings dialog / About window this app has open: NULL while

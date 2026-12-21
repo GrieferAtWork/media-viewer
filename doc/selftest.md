@@ -21,7 +21,7 @@ tests the optimized build).
 | 7 | T7.1 – T7.97 | control bar, input dispatch, menu, zoom rules, glyphs/labels |
 | 8 | T8.1 – T8.79 | animation decoding, streaming, on-screen playback |
 | 9 | T9.1 – T9.9 | SVG |
-| 10 | T10.1 – T10.21 | view-order loading, Explorer integration, seed files |
+| 10 | T10.1 – T10.16 | view-order loading, Explorer integration, seed files |
 | 11 | T11.1 – T11.39 | text pane, split unit, panes, backdrops |
 | 12 | T12.1 – T12.30 | change watch, clipboard reference, trash, reload |
 | 13 | T13.1 – T13.26, T13.30 – T13.37 | FFmpeg video, position store |
@@ -50,6 +50,7 @@ tests the optimized build).
 | 37 | T37.1 – T37.10 | Layers in JPEG XL: every codestream frame a named layer in file order, all layers painted reproducing the picture the file displays, a layer left out, a crop and an add blend, a request past the last frame, the visibility carried by every frame of a run, the "Layers" menu entry and its entries, a click recomposing a still, a flip holding while frames advance, the band's layer button over a run |
 | 38 | T38.1 – T38.16 | PSD/PSB: `.psd` and `.psb` routing by extension and header, a one-layer document, the layer list in display order with group-path names and the file's visibility, a layer left out, a layer hidden in the file, every blend mode, dissolve, a layer clipped to the canvas, a large-format `.psb`, the flattened composite as the thumbnail, a missing composite, a document with no layers, cancellation, the band's layer button, a hidden group hiding its layers |
 | 39 | T39.1 – T39.13 | Remembered layer visibility: the `layer_states` round trip, the switch keeping it shut, the mark glyph's coverage, nothing written for an untouched file, a changed selection written when the item leaves the screen, a reopened file composing the remembered visibility with its first picture and no recompose, a selection put back leaving no row, the band button marked when the layers differ, a middle click on it putting every layer back, the menu and the layer list marking the entries that differ, a remembered selection marked on the next opening, `bind-reset-layers` unbound by default and runnable once bound |
+| 40 | T40.1 – T40.10 | Session restore after a reboot: the session file name carrying the process id, a round trip of geometry + media + order, the split pair, restoring into an empty window, the session end writing the file and registering nothing, nothing written when the switch is off, the settings dialog arming and disarming the restart, a geometry-only config change not saved, a saved config keeping the geometry it read, foreign and truncated files refused |
 
 ## Waiting for asynchronous work
 

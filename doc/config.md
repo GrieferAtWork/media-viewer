@@ -173,9 +173,9 @@ the middle button is held on the media — `doc/rendering.md`);
 `seek-step-seconds` in `input.c` (the size of a seek jump: a video is seeked by
 that many milliseconds, an animation lands on the frame covering that time, and a
 jump past either end of the run stops at that end);
-`reopen-after-restart` at session end (`WM_QUERYENDSESSION` writes the view-order
-to a seed file and registers the process with `RegisterApplicationRestart` —
-`doc/vieworder.md`); `shell-thumbnail-cache` in `thumbcache.c` (a loader thread
+`reopen-after-restart` at session end (`WM_QUERYENDSESSION` writes the session file
+holding the view order and the window geometry; the restart was registered at app
+start — `doc/session.md`); `shell-thumbnail-cache` in `thumbcache.c` (a loader thread
 asks the shell's thumbnail cache for a stored picture of the file before decoding
 it; the lookup is skipped in self-test mode — `doc/thumbcache.md`);
 `preserve-access-time` in `util.c`: the handle `file_open_read` gives a media file
@@ -333,6 +333,13 @@ confused with "none". `window_create()` uses the remembered origin or
 `CW_USEDEFAULT`, and shows the window with `SW_SHOWMAXIMIZED` when the remembered
 show state says maximized. These keys are read once at creation: changing them later
 does not move or resize a live window.
+
+At a session end `config_save_at_session_end()` skips the write entirely when only
+the geometry changed (`config_is_window_geometry_key()` covers `window-x`,
+`window-y`, `window-maximized`, `window-width`, `window-height`); when anything else
+changed, the write carries the geometry the model read from the file, not the live
+one. `test_config_dirty_window_only()` reports whether every pending change is
+geometry. The live geometry of a session goes to the session file (`doc/session.md`).
 
 ## Serialisation
 

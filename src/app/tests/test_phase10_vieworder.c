@@ -405,7 +405,7 @@ static void t10_11_seed_file_verbatim(Window* win)
            util_last_error());
     free(text);
 
-    expect(vo_seed_from_file(window_view_order(win), seed, b, false), "the seed file was not read: %s",
+    expect(vo_seed_from_file(window_view_order(win), seed, b), "the seed file was not read: %s",
            util_last_error());
 
     expect(vo_count(window_view_order(win)) == 3, "the seed file produced %d entries, expected 3", vo_count(window_view_order(win)));
@@ -418,14 +418,14 @@ static void t10_11_seed_file_verbatim(Window* win)
 
     /* With an initial file that is not in the file, the cursor starts at the
        first entry. */
-    expect(vo_seed_from_file(window_view_order(win), seed, "C:\\nowhere.png", false), "the seed file was not read again");
+    expect(vo_seed_from_file(window_view_order(win), seed, "C:\\nowhere.png"), "the seed file was not read again");
     expect(vo_index(window_view_order(win)) == 0, "the cursor is not at the start of the order");
-    expect(vo_seed_from_file(window_view_order(win), seed, a, false) && vo_index(window_view_order(win)) == 0, "the cursor did not land on the launched file");
+    expect(vo_seed_from_file(window_view_order(win), seed, a) && vo_index(window_view_order(win)) == 0, "the cursor did not land on the launched file");
 
     /* A file that is not there is not read. */
     char* missing = test_private_path("no-such-seed.txt");
-    expect(!vo_seed_from_file(window_view_order(win), missing, a, false), "a missing seed file reported success");
-    expect(!vo_seed_from_file(window_view_order(win), NULL, a, false), "no seed file reported success");
+    expect(!vo_seed_from_file(window_view_order(win), missing, a), "a missing seed file reported success");
+    expect(!vo_seed_from_file(window_view_order(win), NULL, a), "no seed file reported success");
 
     vo_shutdown(window_view_order(win));
     free(a); free(b); free(seed); free(missing);
@@ -433,9 +433,8 @@ static void t10_11_seed_file_verbatim(Window* win)
 
 /* --------------------------------------------------------------- T10.12 */
 
-/* CRLF line endings, a last line with no terminator, and the file being gone
-   once it has been read in full. */
-static void t10_12_seed_file_crlf_and_delete(Window* win)
+/* CRLF line endings and a last line with no terminator. */
+static void t10_12_seed_file_crlf(Window* win)
 {
     char* a = test_private_path("seed2-a.png");
     test_write_png("seed2-a.png", 8, 8, 93);
@@ -445,105 +444,25 @@ static void t10_12_seed_file_crlf_and_delete(Window* win)
     expect(heap_write_file(seed, text, strlen(text)), "could not write the seed file");
     free(text);
 
-    expect(vo_seed_from_file(window_view_order(win), seed, a, true), "the seed file was not read");
+    expect(vo_seed_from_file(window_view_order(win), seed, a), "the seed file was not read");
     expect(vo_count(window_view_order(win)) == 2, "the seed file produced %d entries, expected 2", vo_count(window_view_order(win)));
     expect(strcmp(vo_current_path(window_view_order(win)), a) == 0, "the carriage return is part of the first entry");
     expect(vo_find(window_view_order(win), "D:\\gone.png") == 1, "the last line was not read");
 
-    wchar_t* w = wide_from_utf8(seed);
-    expect(w && GetFileAttributesW(w) == INVALID_FILE_ATTRIBUTES,
-           "the seed file survived being read");
-    free(w);
-
-    /* Reading a file that is gone reports failure. */
-    expect(!vo_seed_from_file(window_view_order(win), seed, a, true), "a deleted seed file was read again");
+    /* Reading a file that is not there reports failure. */
+    char* gone = test_private_path("no-such-seed2.txt");
+    expect(!vo_seed_from_file(window_view_order(win), gone, a), "a missing seed file reported success");
 
     vo_shutdown(window_view_order(win));
-    free(a); free(seed);
+    free(a); free(seed); free(gone);
 }
 
 /* --------------------------------------------------------------- T10.13 */
 
-/* The seed file is written from the order as it stands: an order that is still
-   being populated is not waited for and keeps growing after the write. */
-static void t10_13_seed_file_written_now(Window* win)
-{
-    char* a = test_private_path("wseed-a.png");
-    char* b = test_private_path("wseed-b.png");
-    char* c = test_private_path("wseed-c.png");
-    test_write_png("wseed-a.png", 8, 8, 94);
-    test_write_png("wseed-b.png", 8, 8, 95);
-    test_write_png("wseed-c.png", 8, 8, 96);
-
-    char* seed = test_private_path("vo-seed3.txt");
-
-    vo_rebuild_start(window_view_order(win));
-    vo_append(window_view_order(win), a);
-    vo_append(window_view_order(win), b);
-
-    expect(vo_write_seed_file(window_view_order(win), seed), "the seed file was not written: %s", util_last_error());
-    expect(!test_vo_is_complete(window_view_order(win)), "writing a seed file closed the order");
-
-    char* text = heap_read_file(seed, NULL);
-    char* want = heap_format("%s\n%s\n", a, b);
-    expect(text && strcmp(text, want) == 0, "the seed file holds '%s', expected '%s'",
-           text ? text : "(null)", want);
-    free(text); free(want);
-
-    /* The order is still open: it grows, and a later write holds the new entry. */
-    expect(vo_append(window_view_order(win), c) == 2, "the open order stopped growing");
-    expect(vo_write_seed_file(window_view_order(win), seed), "the second write failed");
-    text = heap_read_file(seed, NULL);
-    want = heap_format("%s\n%s\n%s\n", a, b, c);
-    expect(text && strcmp(text, want) == 0, "the rewritten seed file is wrong");
-    free(text); free(want);
-
-    /* An empty order writes an empty file. */
-    vo_rebuild_start(window_view_order(win));
-    size_t len = 0;
-    expect(vo_write_seed_file(window_view_order(win), seed), "an empty order could not be written");
-    text = heap_read_file(seed, &len);
-    expect(len == 0, "an empty order wrote %lu bytes", (unsigned long)len);
-    free(text);
-
-    expect(!vo_write_seed_file(window_view_order(win), NULL), "no path given still wrote something");
-
-    vo_shutdown(window_view_order(win));
-    free(a); free(b); free(c); free(seed);
-}
-
-/* --------------------------------------------------------------- T10.14 */
-
-/* heap_temp_path() and heap_vo_seed_filename():
-   <temp>\media-viewer-seed-<pid>.txt */
-static void t10_14_seed_filename(void)
-{
-    char* temp = heap_temp_path();
-    expect(temp && temp[0], "heap_temp_path() returned nothing");
-    expect(temp && temp[strlen(temp) - 1] == '\\', "the temp path does not end in a separator");
-
-    wchar_t* wtemp = temp ? wide_from_utf8(temp) : NULL;
-    expect(wtemp && GetFileAttributesW(wtemp) != INVALID_FILE_ATTRIBUTES,
-           "the temp path is not a directory");
-    free(wtemp);
-
-    char* name = heap_vo_seed_filename();
-    char* want = heap_format("media-viewer-seed-%lu.txt", (unsigned long)GetCurrentProcessId());
-    expect(name != NULL, "heap_vo_seed_filename() returned nothing");
-    expect(temp && name && strncmp(name, temp, strlen(temp)) == 0,
-           "the seed path '%s' is not inside the temp directory", name ? name : "(null)");
-    expect(name && strcmp(name + strlen(temp), want) == 0,
-           "the seed file name is '%s', expected '%s'", name ? name : "(null)", want);
-
-    free(temp); free(name); free(want);
-}
-
-/* --------------------------------------------------------------- T10.15 */
-
-/* --vo-seed=<file> and --vo-seed-and-delete=<file> on the command line, plus
+/* --vo-seed=<file> and --restore-session=<file> on the command line, plus
    --verbose and the auto-enable by --only/--phase. The parser runs quietly
    here: its usage text would end up in the report. */
-static void t10_15_cli_arguments(void)
+static void t10_13_cli_arguments(void)
 {
     char* argv[] = { "media-viewer.exe", "C:\\pic.png", "--vo-seed=order.txt", "--selftest" };
     CliOptions o;
@@ -553,22 +472,22 @@ static void t10_15_cli_arguments(void)
            "the file argument was lost");
     expect(o.vo_seed_file && strcmp(o.vo_seed_file, "order.txt") == 0,
            "--vo-seed= did not give the seed file");
-    expect(!o.vo_seed_delete, "--vo-seed= asks for the file to be deleted");
+    expect(!o.restore_session_file, "--vo-seed= also asked for a session file");
     cli_fini(&o);
 
-    char* argv2[] = { "media-viewer.exe", "--vo-seed-and-delete=order.txt", "C:\\pic.png" };
+    char* argv2[] = { "media-viewer.exe", "--restore-session=session.bin", "C:\\pic.png" };
     expect(cli_init(3, argv2, &o, true), "a valid command line was rejected");
-    expect(o.vo_seed_file && strcmp(o.vo_seed_file, "order.txt") == 0,
-           "--vo-seed-and-delete= did not give the seed file");
-    expect(o.vo_seed_delete, "--vo-seed-and-delete= does not delete the seed file");
+    expect(o.restore_session_file && strcmp(o.restore_session_file, "session.bin") == 0,
+           "--restore-session= did not give the session file");
+    expect(!o.vo_seed_file, "--restore-session= also set a seed file");
     expect(!o.selftest, "--selftest was set without being asked for");
     cli_fini(&o);
 
     /* An operand-less form is an unknown option; an empty one a usage error. */
     char* argv3[] = { "media-viewer.exe", "--vo-seed" };
     expect(!cli_init(2, argv3, &o, true), "--vo-seed without '=' was accepted");
-    char* argv4[] = { "media-viewer.exe", "--vo-seed-and-delete=" };
-    expect(!cli_init(2, argv4, &o, true), "an empty seed file name was accepted");
+    char* argv4[] = { "media-viewer.exe", "--restore-session=" };
+    expect(!cli_init(2, argv4, &o, true), "an empty session file name was accepted");
     char* argv5[] = { "media-viewer.exe", "--only" };
     expect(!cli_init(2, argv5, &o, true), "--only without an id was accepted");
     cli_fini(&o);
@@ -593,133 +512,6 @@ static void t10_15_cli_arguments(void)
     expect(o.phase_count == 1 && o.phases[0] == 2, "--phase 2 did not set the phase");
     expect(o.verbose, "--phase does not imply --verbose");
     cli_fini(&o);
-}
-
-/* --------------------------------------------------------------- T10.16 */
-
-/* WM_QUERYENDSESSION registers the restart and writes the order to the seed
-   file the restarted process will read; with the config off, nothing is
-   registered. */
-static void t10_16_query_end_session(Window* win)
-{
-    Config* cfg = window_config(win);
-    test_config_here("t10-16.ini");
-    char* seed = test_private_path("end-seed.txt");   /* this app's own seed file */
-    app_set_seed_file(window_app(win), seed);
-
-    char* a = test_private_path("end-a.png");
-    char* b = test_private_path("end-b.png");
-    test_write_png("end-a.png", 8, 8, 101);
-    test_write_png("end-b.png", 8, 8, 102);
-
-    const char* order[2] = { a, b };
-    vo_seed(window_view_order(win), order, 2, b);
-
-    HWND hwnd = window_handle(win);
-    expect(hwnd != NULL, "the self-test has no window to query");
-
-    int before = test_restart_count();
-    SendMessageW(hwnd, WM_QUERYENDSESSION, 0, 0);
-    expect(test_restart_count() == before + 1, "the session-end query registered no restart");
-
-    char* want = heap_format("\"--vo-seed-and-delete=%s\" \"%s\"", seed, b);
-    expect(test_last_restart_command() && strcmp(test_last_restart_command(), want) == 0,
-           "the restart command is '%s', expected '%s'",
-           test_last_restart_command() ? test_last_restart_command() : "(null)", want);
-    free(want);
-
-    /* The session end wrote the order there: one path per line, in order. */
-    char* text = heap_read_file(seed, NULL);
-    char* want_text = heap_format("%s\n%s\n", a, b);
-    expect(text && strcmp(text, want_text) == 0,
-           "the seed file holds '%s', expected '%s'", text ? text : "(null)", want_text);
-    free(text); free(want_text);
-
-    /* Reading it back gives the identical order, and --vo-seed-and-delete
-       removes the file with it. */
-    expect(vo_seed_from_file(window_view_order(win), seed, b, true), "the seed file did not restore the order");
-    expect(vo_count(window_view_order(win)) == 2 && vo_find(window_view_order(win), a) == 0 && vo_find(window_view_order(win), b) == 1,
-          "the restored order is not the one that was written");
-    expect(strcmp(vo_current_path(window_view_order(win)), b) == 0, "the restored cursor is not on the file");
-    expect(test_vo_is_complete(window_view_order(win)), "the restored order is not closed");
-
-    wchar_t* w = wide_from_utf8(seed);
-    expect(w && GetFileAttributesW(w) == INVALID_FILE_ATTRIBUTES,
-           "the seed file was not deleted when it was read");
-    free(w);
-
-    /* With the config off the query answers, but registers nothing. */
-    config_set(cfg, "reopen-after-restart", "false");
-    before = test_restart_count();
-    SendMessageW(hwnd, WM_QUERYENDSESSION, 0, 0);
-    expect(test_restart_count() == before, "a restart was registered with the config off");
-
-    vo_shutdown(window_view_order(win));
-    free(a); free(b); free(seed);
-}
-
-/* --------------------------------------------------------------- T10.17 */
-
-/* An order with no entries has nothing to seed: the restart command names only
-   the file on screen and no seed file is written. */
-static void t10_17_empty_order_seeds_nothing(Window* win)
-{
-    test_config_here("t10-17.ini");
-
-    char* a = test_private_path("end-empty.png");
-    char* seed = test_private_path("end-empty-seed.txt");   /* this app's own seed file */
-    app_set_seed_file(window_app(win), seed);
-    test_write_png("end-empty.png", 8, 8, 103);
-
-    test_vo_clear(window_view_order(win));
-    test_media_clear(render_media(window_render(win)));
-    render_show(window_render(win), a);
-    expect(test_media_wait_loaded(render_media(window_render(win)), 2000), "the media never finished loading");
-    render_apply_stages(window_render(win));
-    expect(media_item_present(render_media(window_render(win))), "the loaded media was not applied");
-
-    int before = test_restart_count();
-    SendMessageW(window_handle(win), WM_QUERYENDSESSION, 0, 0);
-    expect(test_restart_count() == before + 1, "an empty order registered no restart");
-
-    char* want = heap_format("\"%s\"", a);
-    expect(test_last_restart_command() && strcmp(test_last_restart_command(), want) == 0,
-           "the restart command is '%s', expected '%s'",
-           test_last_restart_command() ? test_last_restart_command() : "(null)", want);
-
-    wchar_t* w = wide_from_utf8(seed);
-    expect(w && GetFileAttributesW(w) == INVALID_FILE_ATTRIBUTES,
-           "an empty order wrote a seed file");
-    free(w);
-
-    vo_shutdown(window_view_order(win));
-    free(a); free(seed); free(want);
-}
-
-/* --------------------------------------------------------------- T10.18 */
-
-/* A changed configuration is written to its file when the session ends. */
-static void t10_18_config_saved_at_session_end(Window* win)
-{
-    Config* cfg = window_config(win);
-    test_config_here("t10-18.ini");
-
-    config_set(cfg, "autoplay", "false");
-    expect(test_config_dirty(cfg), "config_set did not mark the config dirty");
-
-    SendMessageW(window_handle(win), WM_QUERYENDSESSION, 0, 0);
-    expect(!test_config_dirty(cfg), "the session end left the config unsaved");
-
-    char* text = heap_read_file(config_path(cfg), NULL);
-    expect(text && strstr(text, "autoplay=false") != NULL,
-           "the saved config does not hold autoplay=false");
-    free(text);
-
-    /* A clean config writes nothing. */
-    wchar_t* w = wide_from_utf8(config_path(cfg));
-    expect(w && GetFileAttributesW(w) != INVALID_FILE_ATTRIBUTES,
-           "the config file disappeared");
-    free(w);
 }
 
 /* --------------------------------------------------------------- T10.19 */
@@ -834,16 +626,11 @@ const Test phase10_tests[] = {
     INTEGRATION_TEST("T10.9", "neighbours appear while the order grows",     t10_9_neighbours_while_growing),
     INTEGRATION_TEST("T10.10","a closed window stops the enumeration",       t10_10_close_stops_enumeration),
     INTEGRATION_TEST("T10.11","a seed file becomes the order verbatim",      t10_11_seed_file_verbatim),
-    INTEGRATION_TEST("T10.12","CRLF lines and the deleted seed file",        t10_12_seed_file_crlf_and_delete),
-    INTEGRATION_TEST("T10.13","the order is written to a seed file at once", t10_13_seed_file_written_now),
-    UNIT_TEST("T10.14","the seed file lives in the temp directory",   t10_14_seed_filename),
-    UNIT_TEST("T10.15","the --vo-seed and --verbose flags parse",   t10_15_cli_arguments),
-    INTEGRATION_TEST("T10.16","the session end registers a restart",         t10_16_query_end_session),
-    INTEGRATION_TEST("T10.17","an empty order seeds nothing",                t10_17_empty_order_seeds_nothing),
-    INTEGRATION_TEST("T10.18","a dirty config is saved at the session end",  t10_18_config_saved_at_session_end),
-    UNIT_TEST("T10.19","every description pattern is admitted by the filter",
-                                                          t10_19_text_patterns_are_admitted_by_the_filter),
-    INTEGRATION_TEST("T10.20","two orders are independent objects",          t10_20_two_orders_are_independent),
-    UNIT_TEST("T10.21","a minimized view is restored before it is shown",  t10_21_restore_minimized_window),
+    INTEGRATION_TEST("T10.12","CRLF line endings in a seed file",           t10_12_seed_file_crlf),
+    UNIT_TEST("T10.13","the --vo-seed and --restore-session flags parse",   t10_13_cli_arguments),
+    UNIT_TEST("T10.14","every description pattern is admitted by the filter",
+                                                           t10_19_text_patterns_are_admitted_by_the_filter),
+    INTEGRATION_TEST("T10.15","two orders are independent objects",          t10_20_two_orders_are_independent),
+    UNIT_TEST("T10.16","a minimized view is restored before it is shown",    t10_21_restore_minimized_window),
     TEST_TABLE_END
 };

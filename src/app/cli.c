@@ -71,9 +71,10 @@ void cli_print_usage(void)
     printf("                             save build\\selftest\\settings-<tab>.png and exit\n");
     printf("  --test-decode <file>       decode <file> through its handler without opening a window,\n");
     printf("                             printing every step of the decode, and exit\n");
-#endif // !WITHOUT_TESTS
     printf("  --vo-seed=<file>           build the view-order from <file> (one absolute path per line)\n");
-    printf("  --vo-seed-and-delete=<file> the same, and delete <file> after it has been read\n");
+#endif // !WITHOUT_TESTS
+    printf("  --restore-session=<file>   restore the session written to <file> when the OS ended the\n");
+    printf("                             previous run: its window, its media and its view-order\n");
     printf("  --preload-ffmpeg-dlls      load the FFmpeg DLLs and exit: warms the OS link cache\n");
 }
 
@@ -223,24 +224,22 @@ bool cli_init(int argc, char** argv, CliOptions* out, bool quiet)
 
             free(out->test_decode_file);
             out->test_decode_file = heap_strdup(in_one ? a + 14 : argv[++i]);
-        } else
-#endif // !WITHOUT_TESTS
-        if (strncmp(a, "--vo-seed-and-delete=", 21) == 0) {
-            if (a[21] == '\0') {
-                if (!quiet) printf("--vo-seed-and-delete needs a file name\n");
-                return false;
-            }
-            free(out->vo_seed_file);
-            out->vo_seed_file    = heap_strdup(a + 21);
-            out->vo_seed_delete  = true;
         } else if (strncmp(a, "--vo-seed=", 10) == 0) {
             if (a[10] == '\0') {
                 if (!quiet) printf("--vo-seed needs a file name\n");
                 return false;
             }
             free(out->vo_seed_file);
-            out->vo_seed_file    = heap_strdup(a + 10);
-            out->vo_seed_delete  = false;
+            out->vo_seed_file = heap_strdup(a + 10);
+        } else
+#endif // !WITHOUT_TESTS
+        if (strncmp(a, "--restore-session=", 18) == 0) {
+            if (a[18] == '\0') {
+                if (!quiet) printf("--restore-session needs a file name\n");
+                return false;
+            }
+            free(out->restore_session_file);
+            out->restore_session_file = heap_strdup(a + 18);
         } else if (strcmp(a, "--preload-ffmpeg-dlls") == 0) {
             ffmpeg_require();
             exit(0); // Don't care about leaks here - windows'll clean everything up
@@ -262,8 +261,9 @@ void cli_fini(CliOptions* o)
 {
     app_assert(o != NULL);
     free(o->initial_file);
-    free(o->vo_seed_file);
+    free(o->restore_session_file);
 #ifndef WITHOUT_TESTS
+    free(o->vo_seed_file);
     for (int i = 0; i < o->only_count; ++i) free(o->only_ids[i]);
     free(o->only_ids);
     free(o->phases);

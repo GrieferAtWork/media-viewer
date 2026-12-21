@@ -204,45 +204,9 @@ int vo_seed(ViewOrder* order, const char** paths, int count, const char* initial
 
 /* --------------------------------------------------------------- seed files */
 
-/* <temp>\media-viewer-seed-<pid>.txt: the file this process writes when the
-   session ends, so the order survives a reboot. */
-char* heap_vo_seed_filename_dbg(LEAK_DBG_PARAMS)
-{
-    char* temp = heap_temp_path_dbg(LEAK_DBG_ARGS);
-    if (!temp) return NULL;
-
-    char* name = heap_format_dbg(LEAK_DBG_HERE_ "media-viewer-seed-%lu.txt",
-                                 (unsigned long)GetCurrentProcessId());
-    if (!name) { free(temp); return NULL; }
-
-    char* path = heap_join_path_dbg(temp, name LEAK_DBG__ARGS);
-    free(temp);
-    free(name);
-    return path;
-}
-
-bool vo_write_seed_file(ViewOrder* order, const char* path)   // [lock]
-{
-    app_assert(order != NULL);
-    if (!path) return false;
-
-    AcquireSRWLockExclusive(&order->_lock);
-    Buf b; buf_init(&b);
-    for (int i = 0; i < order->_path_count; ++i) {
-        if (!order->_path_entries[i].path) continue;
-        buf_append_str(&b, order->_path_entries[i].path);
-        buf_append_str(&b, "\n");
-    }
-    char* text = buf_take(&b);
-    ReleaseSRWLockExclusive(&order->_lock);
-
-    bool ok = text && heap_write_file(path, text, strlen(text));
-    free(text);
-    return ok;
-}
-
-bool vo_seed_from_file(ViewOrder* order, const char* path, const char* initial,
-                       bool delete_after)   // [lock]
+#ifndef WITHOUT_TESTS
+/* Read a seed file and make its lines the order. */
+bool vo_seed_from_file(ViewOrder* order, const char* path, const char* initial)   // [lock]
 {
     app_assert(order != NULL);
     if (!path) return false;
@@ -250,12 +214,6 @@ bool vo_seed_from_file(ViewOrder* order, const char* path, const char* initial,
     size_t len = 0;
     char* text = heap_read_file(path, &len);
     if (!text) return false;
-
-    /* The whole file has been read: it is no longer needed. */
-    if (delete_after) {
-        wchar_t* w = wide_from_utf8(path);
-        if (w) { gle_warnif(!DeleteFileW(w)); free(w); }
-    }
 
     AcquireSRWLockExclusive(&order->_lock);
     clear_locked(order);
@@ -289,6 +247,7 @@ bool vo_seed_from_file(ViewOrder* order, const char* path, const char* initial,
     free(text);
     return seeded;
 }
+#endif // !WITHOUT_TESTS
 
 /* ---------------------------------------------------------------- queries */
 

@@ -18,6 +18,7 @@
 #include "stubs.h"
 #include "util.h"
 #include "cli.h"
+#include "session.h"
 #include "decodetest.h"
 #include "dialog/ui_settings.h"
 
@@ -108,26 +109,60 @@ int main(void)
     app_init(&app);
     config_load(app_config(&app));
 
+    /* MSDN: the initial registration for restart must occur before the
+       application meets an unhandled exception or becomes unresponsive. The
+       session file is not written yet: its name carries this process's id, so
+       no two runs of the app share one. */
+    if (app_config(&app)->reopen_after_restart) {
+        char* session = heap_session_filename();
+        if (session) {
+            char* cli = heap_format("--restore-session=\"%s\"", session);
+            if (cli) register_restart(&app, cli);
+            free(cli);
+            free(session);
+        }
+    }
+
+    /* A reboot-relaunch comes back with the session the previous process wrote:
+       its window geometry, its view-order and the media it showed. */
+    SessionSnapshot snap;
+    const bool restored = session_read(opt.restore_session_file, &snap, true);
+
+    if (restored) {
+        config_note_window_placement(app_config(&app), snap.x, snap.y, snap.maximized);
+        if (snap.client_w > 0 && snap.client_h > 0)
+            config_note_window_size(app_config(&app), snap.client_w, snap.client_h);
+    }
+
     /* The title bar names the file the viewer opened with as `window-title` says;
        with no file it shows the message the empty media area carries. */
-    char* title = config_window_title(app_config(&app), opt.initial_file);
+    char* title = config_window_title(app_config(&app),
+                                      restored ? snap.shown : opt.initial_file);
     Window* win = window_create(&app, title);
     free(title);
     if (!win) {
         show_messagebox("Media viewer could not open its window.\n\n%s",
                         util_last_error());
         cli_fini(&opt);
+        session_fini(&snap);
         app_fini(&app);
         return 1;
     }
 
-    if (opt.initial_file) {
+    if (restored) {
+        /* The order the session carried is the order this run walks: no
+           Explorer enumeration takes place. */
+        session_restore(win, &snap);
+    } else if (opt.initial_file) {
         const char* file = opt.initial_file;
 
         /* A seed file gives the order verbatim: the Explorer enumeration is
-           skipped, so a restarted app walks exactly the order it had before. */
-        bool seeded = opt.vo_seed_file &&
-                      vo_seed_from_file(window_view_order(win), opt.vo_seed_file, file, opt.vo_seed_delete);
+           skipped. It is a self-test facility. */
+        bool seeded = false;
+#ifndef WITHOUT_TESTS
+        seeded = opt.vo_seed_file &&
+                 vo_seed_from_file(window_view_order(win), opt.vo_seed_file, file);
+#endif // !WITHOUT_TESTS
 
         if (!seeded) {
             const char* alone[1] = { file };
@@ -143,20 +178,6 @@ int main(void)
 
     ui_invalidate(window_render(win));
 
-    /* MSDN: Your initial registration for restart must occur before the application
-             encounters an unhandled exception or becomes unresponsive. */
-    if (app_config(&app)->reopen_after_restart) {
-        if (opt.initial_file) {
-            char* cli = heap_format("\"%s\"", opt.initial_file);
-            wchar_t* wide = wide_from_utf8(cli);
-            free(cli);
-            if (wide) RegisterApplicationRestart(wide, RESTART_NO_CRASH | RESTART_NO_HANG);
-            free(wide);
-        } else {
-            RegisterApplicationRestart(L"", RESTART_NO_CRASH | RESTART_NO_HANG);
-        }
-    }
-
     /* The UI thread's loop: message pump plus the frame timing of whatever is
        playing. */
     window_loop(win);
@@ -164,6 +185,7 @@ int main(void)
     /* Written only when something actually changed. */
     config_save(app_config(&app));
     window_destroy(win);   /* bar, pipeline, order and pad go with it */
+    session_fini(&snap);
     app_fini(&app);
     shutdown_globals();
     cli_fini(&opt);

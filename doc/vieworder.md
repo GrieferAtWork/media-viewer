@@ -162,30 +162,20 @@ it needs no collection step.
 
 ## Seed files
 
-The order can be handed to another process as plain text: one path per line.
+The order can be handed to another process as plain text: one path per line. Only
+the self-test builds read one.
 
 | entry point | behaviour |
 |---|---|
 | `heap_temp_path()` (`util.c`) | `GetTempPathW` as a heap UTF-8 string, ending in `\` |
-| `heap_vo_seed_filename()` | `<temp>\media-viewer-seed-<pid>.txt` |
-| `app_set_seed_file(app, path)` / `app_seed_file(app)` (self-test builds) | a seed file of the app's own; unset by default |
-| `vo_write_seed_file(path)` | writes one line per entry the list holds at that moment, in order. A still-running enumeration is neither waited for nor closed by the write |
-| `vo_seed_from_file(path, initial, delete_after)` | replaces the order with the file's lines, verbatim: no filtering, no path resolution, no existence check. The line terminator (`\n`, with an optional preceding `\r`) is the only thing removed; an empty line is skipped. The order is closed and the cursor lands on `initial` (index 0 when it is absent). `delete_after` removes the file once it has been read in full. false when the file cannot be read or holds no path |
+| `vo_seed_from_file(path, initial)` (self-test builds) | replaces the order with the file's lines, verbatim: no filtering, no path resolution, no existence check. The line terminator (`\n`, with an optional preceding `\r`) is the only thing removed; an empty line is skipped. The order is closed and the cursor lands on `initial` (index 0 when it is absent). false when the file cannot be read or holds no path |
 
-`WM_QUERYENDSESSION` in `window.c` uses them when `reopen-after-restart` is on:
-the order is written to the app's seed file - `app_seed_file()` when the app has
-one, `heap_vo_seed_filename()` otherwise - and the process registers
-`"--vo-seed-and-delete=<seed>" "<file on screen>"` with
-`RegisterApplicationRestart(..., RESTART_NO_CRASH | RESTART_NO_HANG)`
-(`register_restart` in `stubs.c`). An order with no entries writes no seed file:
-the command line then holds only the quoted file on screen. The handler also
-calls `config_save()`, which writes nothing when the config is clean. Every step
-is best-effort: a failure is ignored and the handler returns `TRUE`.
+`--vo-seed=<file>` (`src/app/cli.c`, self-test builds) makes the viewer take its
+order from such a file instead of enumerating Explorer; when the file cannot be
+read the normal enumeration runs.
 
-`--vo-seed=<file>` and `--vo-seed-and-delete=<file>` (`src/app/cli.c`) make the
-viewer take its order from such a file instead of enumerating Explorer; when the
-file cannot be read the normal enumeration runs.
-
+A session end carries the order through a session file instead: see
+`doc/session.md`.
 
 ## Tests
 
@@ -193,8 +183,8 @@ T3.5 (wildcards, default pattern covers every supported extension), T5.5/T5.8
 (navigation via `vo_move` on a seeded list), T10.1–T10.10 (pattern filter, lazy
 growth, closed order, always-included launched file, deleted siblings, loop
 boundaries, "Show in Explorer", thread exit, neighbours while growing, a closed
-window ending the enumeration), T10.20 (two orders are independent objects),
-T10.11–T10.16 (seed files), T17.3 (`*.cur` and `*.ani` are pattern material),
+window ending the enumeration), T10.15 (two orders are independent objects),
+T10.11–T10.12 (seed files), T17.3 (`*.cur` and `*.ani` are pattern material),
 T17.22 (a `.cur` and an `.ani` navigate with prev/next), T18.1–T18.13 (the
 fallback modes, the Explorer switch, the folder walk end to end). See
 `doc/selftest.md`.

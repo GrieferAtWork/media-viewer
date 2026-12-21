@@ -3,6 +3,7 @@
 #include "../window.h"
 #include "../icons.h"
 #include "../dialogs.h"
+#include "../session.h"
 #include "../stubs.h"
 #include "../util.h"
 
@@ -337,8 +338,26 @@ static void settings_apply(SettingsWindow* s)
 {
     app_assert(s != NULL);
 
+    const bool reopen_before = app_config(s->_app)->reopen_after_restart;
+
     settings_sync_geometry(s);
     bool changed = config_apply(app_config(s->_app), &s->_stage);
+
+    /* Arming or disarming the reboot relaunch is a process-wide decision: the
+       command line always names this process's session file. */
+    if (app_config(s->_app)->reopen_after_restart != reopen_before) {
+        if (app_config(s->_app)->reopen_after_restart) {
+            char* session = heap_session_filename();
+            if (session) {
+                char* cli = heap_format("--restore-session=\"%s\"", session);
+                if (cli) register_restart(s->_app, cli);
+                free(cli);
+                free(session);
+            }
+        } else {
+            unregister_restart(s->_app);
+        }
+    }
 
     config_warnings_clear(&s->_warnings);
     settings_update_changed(s);

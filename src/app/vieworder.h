@@ -57,31 +57,21 @@ void vieworder_fini(ViewOrder* order);
 int vo_seed(ViewOrder* order, const char** paths, int count, const char* initial);  // [lock]
 
 /* --------------------------------------------------------------------------
-   Seed files: the order as plain text, one path per line, so a process can
-   hand its exact view-order to the next one (see the WM_QUERYENDSESSION
-   handler in window.c and --vo-seed on the command line).
+    Seed files: the order as plain text, one path per line. Reading one is a
+    self-test facility (--vo-seed on the command line); a session end hands the
+    state of a run to the next process through a session file (doc/session.md).
 
-   A seed file's lines are taken verbatim: they are not filtered, resolved or
-   rewritten. A line's terminator ('\n', with an optional preceding '\r') is
-   the only thing removed; an empty line carries no path and is skipped.
+    A seed file's lines are taken verbatim: they are not filtered, resolved or
+    rewritten. A line's terminator ('\n', with an optional preceding '\r') is
+    the only thing removed; an empty line carries no path and is skipped.
    -------------------------------------------------------------------------- */
 
+#ifndef WITHOUT_TESTS
 /* Read a seed file and make its lines the order (closed, as with vo_seed).
-   `initial` is where the cursor lands; it need not be one of the lines.
-   `delete_after` removes the file once it has been read in full. false when
-   the file cannot be read or holds no path. */
-bool vo_seed_from_file(ViewOrder* order, const char* path, const char* initial,  // [lock]
-                       bool delete_after);
-
-/* Write one line per entry this order holds. A walk that is still running is
-   not waited for - whatever the list holds at that moment is written, and it
-   keeps growing afterwards. false when the file could not be written. */
-bool vo_write_seed_file(ViewOrder* order, const char* path);   // [lock]
-
-/* The seed file this process uses when the session ends:
-   <temp>\media-viewer-seed-<pid>.txt. Heap-allocated; the caller frees it. */
-char* heap_vo_seed_filename_dbg(LEAK_DBG_PARAMS);
-#define heap_vo_seed_filename() heap_vo_seed_filename_dbg(LEAK_DBG_HERE)
+   `initial` is where the cursor lands; it need not be one of the lines. false
+   when the file cannot be read or holds no path. */
+bool vo_seed_from_file(ViewOrder* order, const char* path, const char* initial); // [lock]
+#endif // !WITHOUT_TESTS
 
 /* true when a file name passes the view-order filter: the ';' separated
    wildcard list of the view-order-pattern config ('*' any run of characters,
