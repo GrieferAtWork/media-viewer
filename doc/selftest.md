@@ -128,6 +128,12 @@ table; anything else is registered normally.
 | T11.31 | `test_textview_instance_count()` is the process-wide `g_pane_count`; "two panes alive" and "none left" are only decidable while no other pane exists. |
 | T11.32 | Scintilla's window class is registered with the first pane and unregistered with the last one, process-wide: probing the class proves nothing while another test's pane keeps it alive. |
 
+A process-wide GDI total is read only with no window of the test alive, and after one
+window has been built and destroyed. The first window of a run takes objects that stay
+for the whole run: the icon handles `LoadImage` hands out with `LR_SHARED` are cached by
+the system, and the first window that must be redrawn gets the paint surface the system
+builds for it. Both are released with the process.
+
 
 ## Known flaky tests
 

@@ -216,27 +216,43 @@ static void t1_13_negative_position(void)
 /* --------------------------------------------------------------- T1.16 */
 
 /* Recreating the window must not accumulate GDI objects. */
+static size_t gdi_now(void)
+{
+    return (size_t)GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS);
+}
+
 static void t1_16_window_recreation_leak(void)
 {
-    Window* win = window_create(test_app(), NULL);
-    if (!win) {
-        expect(false, "the test window could not be created");
+    /* The first window built in a process takes objects that stay for the whole
+       run: the icon handles LoadImage hands out with LR_SHARED are cached by the
+       system, and the first window that has to be redrawn gets the paint surface
+       the system builds for it. Those are released with the process, so the count
+       is compared only after a window is gone, and only once they are in place. */
+    Window* warm = window_create(test_app(), NULL);
+    if (!warm) {
+        expect(false, "the test window could not be created: %s", util_last_error());
         return;
     }
-    size_t before = GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS);
+    window_destroy(warm);
 
-    window_destroy(win);
-    win = window_create(test_app(), NULL);
-    window_destroy(win);
-    win = window_create(test_app(), NULL);
+    size_t baseline = gdi_now();
 
-    size_t after = GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS);
-    expect(after <= before, "two window recreations leaked %zu GDI objects",
-           after - before);
+    for (int round = 0; round < 3; ++round) {
+        Window* win = window_create(test_app(), NULL);
+        expect(win != NULL, "round %d: the window could not be created: %s",
+               round, util_last_error());
+        if (!win) return;
 
-    /* The last creation is the window this test hands back. */
-    expect(window_handle(win) != NULL, "the recreated window is not there");
-    window_destroy(win);
+        size_t live = gdi_now();
+        expect(live > baseline, "round %d: the window owns no GDI objects of its own");
+
+        window_destroy(win);
+        size_t after = gdi_now();
+        expect(after <= baseline,
+               "round %d: a window recreation left %zu GDI objects behind",
+               round, after - baseline);
+        baseline = after;
+    }
 }
 
 /* --------------------------------------------------------------- T1.20 */
