@@ -596,3 +596,12 @@ __pycache__/
 /src/external/reference-implementations/pypdn/setup.py
 /src/external/reference-implementations/pypdn/tests
 
+/src/external/libopenpsd/include/*.h
+/src/external/libopenpsd/include/openpsd/*.h
+/src/external/libopenpsd/lib/*.lib
+/src/external/libopenpsd/src/API_USAGE.md
+/src/external/libopenpsd/src/CMakeLists.txt
+/src/external/libopenpsd/src/demo
+/src/external/libopenpsd/src/openpsdConfig.cmake.in
+/src/external/libopenpsd/src/tests
+
