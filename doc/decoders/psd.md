@@ -1,6 +1,8 @@
 # `dec_psd.c` — Photoshop documents
 
-`src/app/decoder/dec_psd.c`, `src/app/decoder/dec_psd_blend.c`, `src/app/decoder/dec_psd_blend.h`
+`src/app/decoder/dec_psd.c`, `src/app/decoder/dec_psd_blend.c`, `src/app/decoder/dec_psd_blend.h`,
+`src/app/decoder/dec_psd_extra.c`, `src/app/decoder/dec_psd_extra.h`,
+`src/app/decoder/dec_psd_path.c`, `src/app/decoder/dec_psd_path.h`
 
 `8BPS`, the header, the colour-mode data, the image resources, the layer and mask
 section, and the flattened composite. Version 1 is `.psd`, version 2 `.psb`: the
@@ -23,18 +25,37 @@ blocks and never held whole.
 The flag byte's bit `0x02` marks a layer the file hides. Extra data
 starts with the layer mask length and the blending range length; after them come
 the legacy Pascal name (padded to a multiple of 4) and the tagged blocks
-`8BIM` + key + length + data, padded to an even length. `luni` holds the UTF-16
-name, `lsct` the group markers.
+`8BIM` + key + length + data, padded to an even length.
+
+| extra block | contents |
+|---|---|
+| mask header | top, left, bottom, right (4 signed 4-byte values), default value (1 byte), flags (1 byte: bit 0 the rectangle is layer-relative, bit 1 disabled, bit 2 inverted), then the mask density and feather when the flags say the parameters are present |
+| blending ranges | pairs of four signed 2-byte values: source low, source high, destination low, destination high; pair 0 is the composite's grey channel and is ignored, pair 1 maps the record's first channel, pair 2 the second, and so on |
+| `luni` | the UTF-16 layer name |
+| `lsct` | the group markers |
+| `vmsk` / `vsms` | version (4 bytes), flags (4 bytes: bit 0 invert, bit 2 disable) and the path records |
+| `SoCo` | version (4 bytes) and an action descriptor holding `R`, `G`, `B` (or `C`, `M`, `Y`, `K`) doubles |
+
+`psd_extra_read` (`dec_psd_extra.c`) walks a record's extra data with a bounds
+check per block and fills a `PsdMask`, a `PsdBlendIf`, a `PsdFill` and a
+`PsdVectorMask`; a record that cannot be walked yields none of them.
+`psd_path_mask` (`dec_psd_path.c`) rasterizes a vector mask: the path records are
+scanned for subpaths, knots and the fill rule, then every row is swept at its
+centre against the knot crossings, using even-odd or non-zero winding as the
+record says, and the initial fill of the path. Coordinates are 8.24 fixed point
+relative to the record's bounds.
 
 Records run bottom-up: the first record is the bottom layer. The decoder's layer
 list is the display order - top layer first. A record counts as a layer of the
-picture when it carries channel data; group markers, adjustment layers and other
-records without planes are left out of the reported list entirely.
+picture when it carries channel data or a solid-colour fill; group markers,
+adjustment layers and other records without planes are left out of the reported
+list entirely.
 
 `lsct` markers of type 1 or 2 open a group, type 3 closes it. A reported layer's
 name is its group path joined with `/` (`Group/Hidden`); a layer inside a group is
-hidden by the file when itself hidden **or** any group around it is. Groups
-themselves never appear in the layer list and cannot be toggled.
+hidden by the file when itself hidden **or** any group around it is, and its
+opacity is its own times the opacity of every group around it. Groups themselves
+never appear in the layer list and cannot be toggled.
 
 ## Compositing
 
@@ -46,6 +67,17 @@ divided by 255, and `F` the blend of the two channel values:
 out = (a - a*b) * canvas + (b - a*b) * layer + a*b * F(canvas, layer)
 alpha = a + b - a*b
 ```
+
+Before the blend, the layer's own alpha passes through, in order: the opacity
+(byte 41 of the record, scaled by the groups around it), the raster mask, the
+vector mask, and - for a record marked as clipped - the coverage the base layer
+below it left at that pixel. Coverage is the highest alpha any layer painted at a
+pixel so far, so a clipped layer only shows where its base is. Each step is
+rounded.
+
+A record with no planes but a `SoCo` block paints its solid colour over its bounds.
+Blending ranges move each of the record's first three channels from its source
+range to its destination range before the blend.
 
 Each result is clamped to 0..255 and rounded. A document with no layers at all is
 shown as its flattened composite plane. The alpha state of the picture is decided
@@ -84,35 +116,43 @@ the hash's low byte is below the layer's alpha.
 ## Entry points
 
 `open` parses the document, reads its dimensions and collects the pixel layers -
-name, blend mode, file visibility - and reports `frames = 1`, `loops = 1` and
-`can_seek` from the handle. `load` renders the flattened composite plane and hands
-it to the thumbnail sink before any layer is decoded; a document with no composite
-section offers no thumbnail, which is not an error. `first` composites the picture
+name, blend mode, file visibility, opacity, clipping, masks, blending ranges and
+solid fill - and reports `frames = 1`, `loops = 1` and `can_seek` from the handle.
+`load` hands a preview to the thumbnail sink before any layer is decoded: the
+flattened composite plane when the document carries one, otherwise the embedded
+thumbnail image resource (1036 raw RGB, 1033 raw BGR, or a JFIF block); a document
+with neither offers no thumbnail, which is not an error. `first` composites the
+picture
 with the visibility in `FrameInfo.layers` (layers the request does not mention keep
 the visibility the file gives them) and reports back one entry per pixel layer in
 display order, top layer first: the group path as its name, the visibility it was
 painted with, and the visibility the file gives it. There is no `next` or `seek`.
-`close` frees the document, the stream, the layer names and the handle.
+`close` frees the document, the stream, the layer names, the blending ranges and
+the handle.
+
+Samples reach 8 bits through libopenpsd: 16-bit samples are scaled by
+`(v * 255 + 32767) / 65535`, 32-bit samples are big-endian floats clamped to
+0..1, 1-bit planes are read MSB-first out of each row's packed bytes. Indexed
+records use the 768-byte colour table from the colour mode data, CMYK records
+convert as `255 - min(255, c + k)`, Lab records convert through D50, and
+multichannel records take their first three planes as red, green and blue.
 
 Cancellation is checked before every 4096-byte block the library reads: a stopped
 read returns `LOAD_CANCELLED` and sets no error text.
 
 ## Not handled
 
-- Layer masks (the mask field of a record and the section's global mask) and
-  vector masks (`vmsk`/`vmns`) are parsed as lengths and skipped; a masked layer
-  paints in full.
-- The clipping byte of a record: a layer clipped to a base layer still covers the
-  whole canvas area it spans.
-- Blending ranges ("blend if"), layer effects (`cdef`/`efct`) and fill or
-  adjustment records (solid colour, gradient, pattern) - records without channel
-  data are dropped from the layer list and contribute nothing.
-- Groups carry no opacity of their own; only their visibility propagates.
-- 32-bit depth documents fail (`openpsd could not decode ...`); 16-bit samples
-  are read as their high byte. Multichannel files report an unsupported colour
-  mode. RGB, grayscale, indexed, CMYK and Lab at 1, 8 or 16 bits composite.
-- Image resources (ICC profile, EXIF, embedded thumbnails) are never read; the
-  thumbnail comes only from the flattened composite plane.
+- The mask density and feather parameters of a mask header are read and
+  discarded: a mask edge is hard. The section's global layer mask is not applied.
+- Gradient fills (`GdFl`), pattern fills (`PtFl`), adjustment records and layer
+  effects (`cdef`/`efct`) are not painted: a record that carries none of a solid
+  fill, planes, a mask or a path is left out of the layer list.
+- The composite blending range (pair 0) has no effect; only the ranges of the
+  record's own channels are applied.
+- Duotone files are treated as grayscale; the duotone specification itself is not
+  parsed.
+- Image resources other than the thumbnail (ICC profile, EXIF, clipping paths,
+  xMP) are never read.
 
 ## Failures
 
@@ -132,13 +172,18 @@ and the out-of-memory message for the decoder context.
 `PsdLayerSpec` per record, top first, written as records bottom-up. A layer with
 `seed` 0 is a solid `r,g,b`;
 otherwise its pixels are `fixture_expected_pixel(seed, x, y)`. A transparency
-plane is written only when `alpha < 255`. `group` writes a record with no channels
-and an `lsct` open-folder marker, `group_close` the matching type-3 marker; a
-group's layers are the records listed between them. `preview_seed` writes the
-flattened composite. `fixture_psd_layer_pixel(spec, i, x, y)` is one layer's own
-pixel (transparent outside its bounds) and `fixture_psd_pixel(spec, x, y, painted)`
-the normal-blend composite of the layers painted bottom-up - `painted` is indexed
-by the reported pixel layers and overrides the file's visibility when given.
+plane is written only when `alpha < 255`, a mask plane (`-2`) only when the record
+carries a mask. `group` writes a record with no channels and an `lsct` open-folder
+marker, `group_close` the matching type-3 marker; a group's layers are the records
+listed between them. `preview_seed` writes the flattened composite, `thumb_seed` an
+embedded raw RGB thumbnail resource. `mode` picks the colour mode and `depth` the
+bit depth (1, 8, 16 or 32). `fixture_psd_layer_pixel(spec, i, x, y)` is one layer's
+own pixel (transparent outside its bounds), `fixture_psd_groups(spec, i, &opacity,
+&hidden)` the groups a record sits in, and `fixture_psd_pixel(spec, x, y, painted)`
+the normal-blend composite of the layers painted bottom-up with their opacity,
+raster mask, vector mask, blending ranges and clipping coverage - `painted` is
+indexed by the reported pixel layers and overrides the file's visibility when
+given.
 
 | name | shape | used by |
 |---|---|---|
@@ -151,8 +196,18 @@ by the reported pixel layers and overrides the file's visibility when given.
 | `psd_psb.psb` | 40x30 version 2, two named layers, preview | T38.1, T38.9 |
 | `psd_nolayer.psd` | 6x6, empty layer section, composite only | T38.12 |
 | `blend_<fourcc>.psd` | 8x8, a solid `(60,180,140)` layer over a solid `(200,120,80)` canvas | T38.6 |
-| `psd_clip.psd` | 10x10, a layer at -3,6..14,13 over a solid canvas | T38.8 |
+| `psd_clip.psd` | 10x10, a clipped layer over a half-width base and an orphan clip | T41.6; T38.8 writes its own record at -3,6..14,13 to the same name |
 | `psd_big.psd` | 200x200, one layer | T38.13 |
+| `psd_mask.psd` | 18x10, a half mask, an inverted mask, a disabled mask over a green base | T41.1–T41.4, T41.17 |
+| `psd_vmask.psd` | 10x10, two layers cut by rectangular paths | T41.5 |
+| `psd_blendif.psd` | 10x8, a red channel remapped from 0..125 to 200..250 | T41.7 |
+| `psd_gopacity.psd` | 10x8, a 128-opacity group holding a black layer over white | T41.8 |
+| `psd_fill.psd` | 12x10, a plane-less solid-colour record over a solid base | T41.9 |
+| `psd_gray.psd`, `psd_bitmap.psd` | 6x6 grayscale and 8x6 1-bit | T41.12 |
+| `psd_indexed.psd`, `psd_cmyk.psd`, `psd_lab.psd`, `psd_multi.psd` | 6x6 in each mode | T41.13 |
+| `psd_depth16.psd`, `psd_depth32.psd` | 6x6 RGB at 16 and 32 bits | T41.10, T41.11 |
+| `psd_thumb.psd` | 10x8, no layers, an embedded thumbnail | T41.15 |
+| `psd_psb_mask.psb` | 40x30 version 2 with a masked layer | T41.14 |
 | `sample.psd`, `preview.psd` | `fixture_write_psd`: one layer over the whole canvas | T4.10, T5.9 |
 
 ## Tests
@@ -161,4 +216,9 @@ T38.1–T38.16 (extension and header routing of `.psd` and `.psb`, a flat docume
 the layer list order and names, caller visibility, the file's own visibility, every
 blend mode, dissolve, clipping, `.psb`, the composite as the thumbnail, a missing
 composite, a layer-less document, cancellation, the band's layer button, group
-names, a hidden group's layers). Full catalogue: `doc/selftest.md`.
+names, a hidden group's layers) and T41.1–T41.17 (raster masks and their default,
+inversion and disable flags, vector masks, clipping to a base layer, blending
+ranges, group opacity, solid-colour records, 16- and 32-bit samples, bitmap and
+grayscale, indexed, CMYK, Lab and multichannel, a masked `.psb` layer, the embedded
+thumbnail as the preview, the composite beating it, and the band toggling a masked
+layer). Full catalogue: `doc/selftest.md`.

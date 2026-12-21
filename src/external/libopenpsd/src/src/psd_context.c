@@ -2177,6 +2177,43 @@ PSD_API psd_status_t psd_document_get_layer_channel_count(
     return PSD_OK;
 }
 
+PSD_API psd_status_t psd_document_get_layer_clipping(const psd_document_t *doc,
+                                                     int32_t index,
+                                                     uint8_t *clipping) {
+    if (!doc || !clipping) {
+        return PSD_ERR_NULL_POINTER;
+    }
+
+    if (index < 0 || index >= doc->layers.layer_count) {
+        return PSD_ERR_OUT_OF_RANGE;
+    }
+
+    *clipping = doc->layers.layers[index].clipping;
+    return PSD_OK;
+}
+
+PSD_API psd_status_t psd_document_get_layer_extra_data(const psd_document_t *doc,
+                                                       int32_t index,
+                                                       const uint8_t **data,
+                                                       uint64_t *length) {
+    if (!doc) {
+        return PSD_ERR_NULL_POINTER;
+    }
+
+    if (index < 0 || index >= doc->layers.layer_count) {
+        return PSD_ERR_OUT_OF_RANGE;
+    }
+
+    const psd_layer_record_t *layer = &doc->layers.layers[index];
+
+    if (data)
+        *data = layer->additional_data;
+    if (length)
+        *length = layer->additional_length;
+
+    return PSD_OK;
+}
+
 /**
  * @brief Get layer name
  *

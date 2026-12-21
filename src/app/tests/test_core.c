@@ -37,6 +37,7 @@
 #include "test_phase14_rename.h"
 #include "test_phase15_settings.h"
 #include "test_phase40_session.h"
+#include "test_phase41_psd.h"
 #include "test_phase16_preload.h"
 #include "test_phase17_cursors.h"
 #include "test_phase18_fallback.h"
@@ -196,6 +197,7 @@ static const struct { int phase; const Test* tests; } g_tables[] = {
     { 38, phase38_psd_tests },
     { 39, phase39_layer_memory_tests },
     { 40, phase40_session_tests },
+    { 41, phase41_psd_tests },
 };
 
 

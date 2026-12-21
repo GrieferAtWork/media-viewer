@@ -389,6 +389,31 @@ PSD_API psd_status_t psd_document_get_layer_channel_count(
 );
 
 /**
+ * @brief Get a layer record's clipping byte (0 = base, 1 = clipped to the
+ * base layer below it)
+ */
+PSD_API psd_status_t psd_document_get_layer_clipping(
+    const psd_document_t *doc,
+    int32_t index,
+    uint8_t *clipping
+);
+
+/**
+ * @brief Get the raw extra data of a layer record
+ *
+ * The bytes following the extra-data length field: the layer mask data, the
+ * layer blending ranges, the Pascal name and the tagged blocks of the
+ * additional layer information. The pointer is valid only while the document
+ * exists.
+ */
+PSD_API psd_status_t psd_document_get_layer_extra_data(
+    const psd_document_t *doc,
+    int32_t index,
+    const uint8_t **data,
+    uint64_t *length
+);
+
+/**
  * @brief Get layer name
  *
  * Returns the layer name as a UTF-8 string. The name may contain null bytes

@@ -41,12 +41,17 @@ static inline uint16_t read_be_u16(const uint8_t *p)
     return (uint16_t)((uint16_t)p[0] << 8) | (uint16_t)p[1];
 }
 
-static inline uint8_t sample_to_u8(const uint8_t *p, uint16_t depth_bits)
+static inline uint32_t read_be_u32(const uint8_t *p)
 {
-    if (depth_bits == 8) return p[0];
-    if (depth_bits == 16) return p[0]; /* MSB of big-endian 16-bit */
-    if (depth_bits == 32) return p[0]; /* TODO: float conversion */
-    return p[0];
+    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) |
+           ((uint32_t)p[2] << 8) | (uint32_t)p[3];
+}
+
+static inline float read_be_float(const uint8_t *p)
+{
+    union { uint32_t u; float f; } cvt;
+    cvt.u = read_be_u32(p);
+    return cvt.f;
 }
 
 static inline float clamp01f(float v)
@@ -63,6 +68,23 @@ static inline uint8_t float_to_u8(float v)
     if (iv < 0) iv = 0;
     if (iv > 255) iv = 255;
     return (uint8_t)iv;
+}
+
+static inline uint8_t sample_to_u8(const uint8_t *p, uint16_t depth_bits)
+{
+    if (depth_bits == 8) return p[0];
+    if (depth_bits == 16) {
+        /* Big-endian 16-bit sample scaled to 8 bits. */
+        uint32_t v = read_be_u16(p);
+        return (uint8_t)((v * 255u + 32767u) / 65535u);
+    }
+    if (depth_bits == 32) {
+        /* Big-endian float sample in the 0..1 range. */
+        union { uint32_t u; float f; } cvt;
+        cvt.u = read_be_u32(p);
+        return float_to_u8(cvt.f);
+    }
+    return p[0];
 }
 
 static inline float srgb_compand(float v)
@@ -176,7 +198,7 @@ static psd_status_t render_planar_to_rgba8(
         return PSD_OK;
     }
 
-    if (!(depth_bits == 1 || depth_bits == 8 || depth_bits == 16)) {
+    if (!(depth_bits == 1 || depth_bits == 8 || depth_bits == 16 || depth_bits == 32)) {
         return PSD_ERR_UNSUPPORTED_FEATURE;
     }
 
@@ -243,6 +265,17 @@ static psd_status_t render_planar_to_rgba8(
                     a = p4 ? sample_to_u8(p4, depth_bits) : 255;
                     break;
                 }
+                case PSD_COLOR_MULTICHANNEL: {
+                    /* No composite is defined for multichannel images: the
+                       first three channels are taken as red, green and blue. */
+                    if (p0) {
+                        r = sample_to_u8(p0, depth_bits);
+                        g = p1 ? sample_to_u8(p1, depth_bits) : r;
+                        b = p2 ? sample_to_u8(p2, depth_bits) : r;
+                    }
+                    a = p3 ? sample_to_u8(p3, depth_bits) : 255;
+                    break;
+                }
                 case PSD_COLOR_LAB: {
                     if (!p0 || !p1 || !p2) {
                         return PSD_ERR_CORRUPT_DATA;
@@ -255,6 +288,10 @@ static psd_status_t render_planar_to_rgba8(
                         L = ((float)Lv * 100.0f) / 255.0f;
                         aa = (float)((int)av - 128);
                         bb = (float)((int)bv - 128);
+                    } else if (depth_bits == 32) {
+                        L = read_be_float(p0);
+                        aa = read_be_float(p1);
+                        bb = read_be_float(p2);
                     } else {
                         uint16_t Lv = read_be_u16(p0);
                         uint16_t av = read_be_u16(p1);
@@ -456,6 +493,13 @@ PSD_API psd_status_t psd_document_render_layer_rgba8(
         ordered[3] = planes[3];
         if (planes[4]) ordered[4] = planes[4];
         plane_count = planes[4] ? 5 : 4;
+        break;
+    case PSD_COLOR_MULTICHANNEL:
+        ordered[0] = planes[0];
+        ordered[1] = planes[1];
+        ordered[2] = planes[2];
+        if (planes[4]) ordered[3] = planes[4];
+        plane_count = planes[4] ? 4 : 3;
         break;
     case PSD_COLOR_LAB:
         ordered[0] = planes[0];

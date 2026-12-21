@@ -236,7 +236,6 @@ psd_status_t psd_layer_channel_decode(
         }
 
         case 2: { /* ZIP - zlib compression */
-            printf("Attempting to decode ZIP channel data\n");
             /* Allocate buffer for decoded data */
             uint8_t *decoded = (uint8_t *)psd_alloc_malloc(allocator, expected_decoded_size);
             if (!decoded) {
@@ -267,12 +266,10 @@ psd_status_t psd_layer_channel_decode(
             channel->decoded_length = expected_decoded_size;
             channel->is_decoded = true;
 
-            printf("Successfully decoded ZIP channel data\n");
             return PSD_OK;
         }
 
         case 3: { /* ZIP with prediction */
-            printf("Attempting to decode ZIP with prediction channel data\n");
             /* Allocate buffer for decoded data */
             uint8_t *decoded = (uint8_t *)psd_alloc_malloc(allocator, expected_decoded_size);
             if (!decoded) {
@@ -305,7 +302,6 @@ psd_status_t psd_layer_channel_decode(
             channel->decoded_length = expected_decoded_size;
             channel->is_decoded = true;
 
-            printf("Successfully decoded ZIP with prediction channel data\n");
             return PSD_OK;
         }
 
