@@ -153,44 +153,44 @@ list the supported extensions in table order.
 
 ## Tests
 
-T3.1–T3.13 (`src/app/tests/test_phase3.c`): magic table, header beats extension,
+T3.1–T3.13 (`src/app/tests/test_phase3_formats.c`): magic table, header beats extension,
 unknown types, short/empty heads, view-order pattern, loader routing,
 handler capabilities, real fixtures, text encodings, unreadable files, the
 binary-head gate, the raw rule's dynamic head pre-read. `T17.1`/`T17.2`
 (`src/app/tests/test_phase17_cur_ani.c`) cover
 the cursor and animated-cursor signatures. `T21.1`/`T21.15`
-(`src/app/tests/test_phase21.c`) cover the PCX and DCX signatures and the
+(`src/app/tests/test_phase21_pcx.c`) cover the PCX and DCX signatures and the
 extension mapping; `T22.1`/`T22.11`/`T22.16`
-(`src/app/tests/test_phase22.c`) the TIFF and BigTIFF signatures, the `.tif`/
+(`src/app/tests/test_phase22_tiff.c`) the TIFF and BigTIFF signatures, the `.tif`/
 `.tiff` extensions and a header beating the extension; `T23.1`/`T23.9`/`T23.10`
-(`src/app/tests/test_phase23.c`) the JBIG BIH rule, the `.jbg`/`.jbig` extensions
+(`src/app/tests/test_phase23_jbig.c`) the JBIG BIH rule, the `.jbg`/`.jbig` extensions
 and a JBIG header beating a text extension; `T24.1`/`T24.12`/`T24.13`
-(`src/app/tests/test_phase24.c`) the Lerc blob keys, the `.lerc1`/`.lerc2`
+(`src/app/tests/test_phase24_lerc.c`) the Lerc blob keys, the `.lerc1`/`.lerc2`
 extensions and a Lerc blob key beating a text extension; `T25.1`/`T25.2`/`T25.10`
-(`src/app/tests/test_phase25.c`) the JP2 signature box, the `FF 4F` codestream
+(`src/app/tests/test_phase25_j2k.c`) the JP2 signature box, the `FF 4F` codestream
 marker, the JPEG 2000 extensions and a header beating the extension; `T26.1`/
-`T26.2`/`T26.10` (`src/app/tests/test_phase26.c`) the JXL signature box, the
+`T26.2`/`T26.10` (`src/app/tests/test_phase26_jxl.c`) the JXL signature box, the
 `FF 0A` codestream marker, the `.jxl` extension and a header beating the
-extension; `T27.1`/`T27.2`/`T27.11` (`src/app/tests/test_phase27.c`) the
+extension; `T27.1`/`T27.2`/`T27.11` (`src/app/tests/test_phase27_ff.c`) the
 `farbfeld` magic, the `.ff` extension and a farbfeld header beating a text
 extension; `T28.1`/`T28.2`/`T28.11`/`T28.12`
-(`src/app/tests/test_phase28.c`) the `II` + `BC` container marker, the
+(`src/app/tests/test_phase28_jxr.c`) the `II` + `BC` container marker, the
 `.jxr`/`.hdp`/`.wdp` extensions and a JPEG XR header beating a text extension;
-`T29.1`/`T29.2`/`T29.13`/`T29.14` (`src/app/tests/test_phase29.c`) the `ftyp` +
+`T29.1`/`T29.2`/`T29.13`/`T29.14` (`src/app/tests/test_phase29_avif.c`) the `ftyp` +
 `avif`/`avis` brand rule, the `.avif`/`.avifs` extensions, bytes that name an AVIF
 but are none, and an AVIF header beating a text extension; `T30.2`/`T30.9`/
-`T30.10`/`T30.11`/`T30.12` (`src/app/tests/test_phase30.c`) the WBMP septet rule,
+`T30.10`/`T30.11`/`T30.12` (`src/app/tests/test_phase30_wbmp.c`) the WBMP septet rule,
 a header the rule refuses, bytes named `.wbmp` that are none, the `.wbmp` name
 beating another format's header and WBMP bytes behind a text extension; `T31.2`/
-`T31.4`/`T31.16` (`src/app/tests/test_phase31.c`) the `59 A6 6A 95` magic, a
+`T31.4`/`T31.16` (`src/app/tests/test_phase31_rast.c`) the `59 A6 6A 95` magic, a
 little-endian head that is none, raster bytes under an unknown or text extension and
 a real signature under a `.ras` name; `T32.1`/`T32.2`/`T32.4` (`src/app/tests/
-test_phase32.c`) the `01 DA` magic, the `.sgi`/`.rgb`/
+test_phase32_sgi.c`) the `01 DA` magic, the `.sgi`/`.rgb`/
 `.rgba`/`.bw`/`.int`/`.inta` extensions, SGI bytes under an unknown or text extension
-and a little-endian head that is none; `T33.1`/`T33.2` (`src/app/tests/test_phase33.c`)
+and a little-endian head that is none; `T33.1`/`T33.2` (`src/app/tests/test_phase33_dds.c`)
 the `DDS ` + `7C 00 00 00` magic, the `.dds` extension, a
 surface under an unknown or text name and a PNG header under a `.dds` name;
-`T34.1`/`T34.2` (`src/app/tests/test_phase34.c`) the `PDN3` magic, the `.pdn`
+`T34.1`/`T34.2` (`src/app/tests/test_phase34_pdn.c`) the `PDN3` magic, the `.pdn`
 extension, a document under an unknown or text name and a PNG header under a
 `.pdn` name.
 See `doc/selftest.md`.

@@ -1,6 +1,6 @@
 #include "../definc.h"
 //
-#include "test_phase19.h"
+#include "test_phase19_webp.h"
 #include "test_core.h"
 #include "fixtures.h"
 #include "fixtures_webp.h"

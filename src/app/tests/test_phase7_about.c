@@ -2,7 +2,7 @@
 //
 
 #include "test_core.h"
-#include "test_phase7.h"
+#include "test_phase7_controls.h"
 
 #include "../window.h"
 #include "../dialog/ui_about.h"

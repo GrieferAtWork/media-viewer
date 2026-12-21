@@ -1,7 +1,7 @@
 #include "../definc.h"
 
 #include "test_core.h"
-#include "test_phase13.h"
+#include "test_phase13_video.h"
 #include "fixtures.h"
 #include "fixtures_video.h"
 

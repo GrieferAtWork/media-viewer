@@ -1,7 +1,7 @@
 #include "../definc.h"
 //
 
-#include "test_phase17.h"
+#include "test_phase17_cursors.h"
 #include "test_core.h"
 #include "fixtures.h"
 #include "fixtures_ico.h"

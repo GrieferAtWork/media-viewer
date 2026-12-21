@@ -1,6 +1,6 @@
 #include "../definc.h"
 
-#include "test_phase2.h"
+#include "test_phase2_shell.h"
 #include "test_core.h"
 
 #include <stdio.h>

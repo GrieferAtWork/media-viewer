@@ -1,4 +1,4 @@
-#include "test_phase15.h"
+#include "test_phase15_settings.h"
 
 #include <commctrl.h>
 #include <string.h>

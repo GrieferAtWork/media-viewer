@@ -4,7 +4,7 @@
 
 #include "test_core.h"
 #include "fixtures.h"
-#include "test_phase12.h"
+#include "test_phase12_watchreload.h"
 
 #include "../window.h"
 #include "../render.h"

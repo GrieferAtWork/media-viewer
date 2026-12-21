@@ -4,7 +4,7 @@
 #include "test_core.h"
 #include "fixtures.h"
 #include "fixtures_video.h"
-#include "test_phase11.h"
+#include "test_phase11_split.h"
 
 #include "../window.h"
 #include "../render.h"

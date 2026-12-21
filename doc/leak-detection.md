@@ -100,7 +100,7 @@ reports every block still allocated, hence the `*_shutdown()` functions and the
 ```
 Detected memory leaks!
 Dumping objects ->
-E:\...\src\app\tests\test_phase0.c(640) : {1703} normal block at 0x000001994AE61CE0, 42 bytes long.
+E:\...\src\app\tests\test_phase0_harness.c(640) : {1703} normal block at 0x000001994AE61CE0, 42 bytes long.
 ```
 
 - path/line = allocation call site.

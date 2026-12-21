@@ -73,7 +73,7 @@ Routing, before and after:
     list loses `container.webp`).
 
 **Tests** — `src/app/tests/test_phase19_webp.c`, table `phase19_webp_tests[]`
-registered in `tests/test_core.c` as phase 19 (`src/app/tests/test_phase19.h`).
+registered in `tests/test_core.c` as phase 19 (`src/app/tests/test_phase19_webp.h`).
 
 - `T19.1` — the registry entry for `FMT_WEBP` is named `libwebp`, is `KIND_IMAGE`,
   `loader_decoder_ready`, `loader_is_animated`, has no `raster` and no `load`, and has

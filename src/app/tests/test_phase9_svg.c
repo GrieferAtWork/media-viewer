@@ -1,7 +1,7 @@
 #include "../definc.h"
 //
 
-#include "test_phase9.h"
+#include "test_phase9_svg.h"
 #include "test_core.h"
 #include "fixtures.h"
 #include "fixtures_svg.h"

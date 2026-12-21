@@ -2,7 +2,7 @@
 //
 
 #include "test_core.h"
-#include "test_phase0.h"
+#include "test_phase0_harness.h"
 
 #include "../pixel.h"
 #include "../image.h"

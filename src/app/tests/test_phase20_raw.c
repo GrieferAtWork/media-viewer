@@ -1,6 +1,6 @@
 #include "../definc.h"
 //
-#include "test_phase20.h"
+#include "test_phase20_raw.h"
 #include "test_core.h"
 #include "fixtures.h"
 #include "fixtures_raw.h"

@@ -126,7 +126,7 @@ Settings are read through the window the test drives: `window_config(win)`.
 | `test_context.c` | the `TestContext` singleton: the suite's `Application`, its pending output `Buf`, the harness counters |
 | `test_core.c` | phase tables, `expect()`, failure dumps, report, `test_reset_state()`, shared scene helpers (`test_open_scene`, `test_scene`, `test_press`, `test_display_rect`, `test_control_shown`, `test_window_title`, …) |
 | `test_frame.c` | captured frame: `test_frame_capture()`, `test_frame_px()`, `test_frame_free()` |
-| `test_phase*.c` | one file per phase, named after the subsystem it covers (config, window/bar, media type, decoders, decode interface, async loading, zoom/scale, bar/input/menu/icons/bindings, GIF/APNG/ICO, SVG, view-order, text pane/split, watch/reference/trash/reload) |
+| `test_phase<N>_<part>.c` | every phase source file carries the phase number and the part of the phase it covers (`test_phase20_raw.c`, `test_phase15_settings.c`) |
 | `fixtures*.c` | seed-derived media writers: text in every encoding, GIF, APNG, SVG, icons. Each fixture is written by its `require_fixture_<name>()` on the first call (`doc/selftest.md`, per format in `doc/decoders/`) |
 | `mediatype.c`, `vieworder.c`, `vieworder_explorer.c`, `stream.c`, `anim.c`, `loader.c/.h`, `image.c`, `dec_*.c`, `media.c`, `media_overlay.c`, `media_paint.c`, `media_refine.c`, `split.c`, `split_cache.c`, `textview.c`, `transform.c`, `scale.c`, `config.c`, `util.c`, `window.c`, `render.c`, `ui_bar.c`, `ui_menu.c`, `ui_about.c`, `icons.c`, `input.c`, `reference.c`, `trash.c`, `watch.c`, `stubs.c` | application subsystems — each documented in `doc/` (see the index) |
 
@@ -142,8 +142,10 @@ exit.
 
 ## Tests
 
-A phase has exactly one header, `test_phase<N>.h`, declaring the test tables of every
-source file of that phase. Each phase file exports its own NULL-terminated table:
+A phase has exactly one header, `test_phase<N>_<topic>.h` (the topic is the phase's
+subsystem), declaring the test tables of every source file of that phase. Its include
+guard is `APP_TESTS_TEST_PHASE<N>_<TOPIC>_H`. Each phase file exports its own
+NULL-terminated table:
 
 ```c
 const Test phase0_tests[] = {

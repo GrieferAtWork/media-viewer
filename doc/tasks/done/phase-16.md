@@ -117,7 +117,7 @@ produced any frames yet.
     0 for every test run — preloading is off unless a test turns it on, so no
     existing test sees extra buffers, loader threads or repaints. `preload-threads`
     needs no pin: `config_reset()` already gives it its default of 2.
-    `test_phase1.c`'s `.ini` round-trip table keeps the three keys with their
+    `test_phase1_config.c`'s `.ini` round-trip table keeps the three keys with their
     product defaults (`0` / `1` / `2`): it proves the file reads back, not the
     runtime state. Record the override in `doc/selftest.md` and `doc/harness.md`.
 13. Docs: `doc/split.md` (the cache table, the state block, the backdrop rule),

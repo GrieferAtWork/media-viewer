@@ -3,7 +3,7 @@
 
 #include "test_core.h"
 #include "fixtures.h"
-#include "test_phase7.h"
+#include "test_phase7_controls.h"
 
 #include <commctrl.h>
 
@@ -28,7 +28,7 @@
 /* --------------------------------------------------------------------------
    Phase 7, the input half: what a click, a double-click and a stray release do,
    the media-specific controls, the seek/volume bars and the play state. The bar
-   layout and its buttons are in test_phase7.c, the pad gestures in
+   layout and its buttons are in test_phase7_bar.c, the pad gestures in
    test_phase7_touchpad.c.
    -------------------------------------------------------------------------- */
 
