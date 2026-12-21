@@ -7,7 +7,7 @@
 
 /* --------------------------------------------------------------------------
    dec_stb.c - the single stb_image translation unit: STB_IMAGE_IMPLEMENTATION is
-   defined here, so bmp/tga/psd/ppm/pgm share one compiled decoder. doc/decoders/stb.md.
+   defined here, so bmp/tga/ppm/pgm share one compiled decoder. doc/decoders/stb.md.
    -------------------------------------------------------------------------- */
 
 LoadStatus dec_stb_open(ByteSource* src, const LoaderOptions* opts,

@@ -75,6 +75,7 @@
     <JxrLib>$(ProjectRoot)src\external\libjxr\lib\libjxr$(LibSuffix).lib</JxrLib>
     <AvifLib>$(ProjectRoot)src\external\libavif\lib\libavif$(LibSuffix).lib</AvifLib>
     <Dav1dLib>$(ProjectRoot)src\external\libdav1d\lib\libdav1d$(LibSuffix).lib</Dav1dLib>
+    <PsdLib>$(ProjectRoot)src\external\libopenpsd\lib\libopenpsd$(LibSuffix).lib</PsdLib>
     <SystemLibs>user32.lib;gdi32.lib;kernel32.lib;shell32.lib;ole32.lib;comdlg32.lib;comctl32.lib;imm32.lib;oleaut32.lib;advapi32.lib;uuid.lib</SystemLibs>
   </PropertyGroup>
 
@@ -121,7 +122,7 @@
       <SubSystem>Windows</SubSystem>
       <EntryPointSymbol>mainCRTStartup</EntryPointSymbol>
       <GenerateDebugInformation>true</GenerateDebugInformation>
-      <AdditionalDependencies>$(SystemLibs);$(PngLib);$(ZlibLib);$(JpegLib);$(WebpLib);$(ScintillaLib);$(SqliteLib);$(LibrawLib);$(TiffLib);$(JbigLib);$(LzmaLib);$(ZstdLib);$(LercLib);$(OpenJpegLib);$(JxlLib);$(JxrLib);$(AvifLib);$(Dav1dLib)</AdditionalDependencies>
+      <AdditionalDependencies>$(SystemLibs);$(PngLib);$(ZlibLib);$(JpegLib);$(WebpLib);$(ScintillaLib);$(SqliteLib);$(LibrawLib);$(TiffLib);$(JbigLib);$(LzmaLib);$(ZstdLib);$(LercLib);$(OpenJpegLib);$(JxlLib);$(JxrLib);$(AvifLib);$(Dav1dLib);$(PsdLib)</AdditionalDependencies>
       <AdditionalOptions>$(LinkFlags) %(AdditionalOptions)</AdditionalOptions>
     </Link>
   </ItemDefinitionGroup>

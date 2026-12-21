@@ -10,7 +10,7 @@ offset 65). A format settled by a signature never extends the head.
 
 | Kind | Formats |
 |---|---|
-| `KIND_IMAGE` | bmp, jpg/jpeg/jpe/jif/jfif/jfi, png/apng, webp, gif, svg, psd, tga, ppm, pgm, ico, cur, ani, raw, pcx/pcc/dcx, tif/tiff, jbg/jbig, lerc1/lerc2, jp2/j2c/j2k/jpf/jpm/jpg2/jpc/jpx/jpt, jxl, ff, jxr/hdp/wdp, avif/avifs, wbmp, ras/sun/sunras/im1/im8/im24/im32, sgi/rgb/rgba/bw/int/inta, dds, pdn |
+| `KIND_IMAGE` | bmp, jpg/jpeg/jpe/jif/jfif/jfi, png/apng, webp, gif, svg, psd/psb, tga, ppm, pgm, ico, cur, ani, raw, pcx/pcc/dcx, tif/tiff, jbg/jbig, lerc1/lerc2, jp2/j2c/j2k/jpf/jpm/jpg2/jpc/jpx/jpt, jxl, ff, jxr/hdp/wdp, avif/avifs, wbmp, ras/sun/sunras/im1/im8/im24/im32, sgi/rgb/rgba/bw/int/inta, dds, pdn |
 | `KIND_TEXT`  | txt, md |
 | `KIND_VIDEO` | mp4/mov/m4v/3gp/3g2, mkv/webm/mk3d, avi, flv, asf/wmv, mpeg, mpegts, ogv |
 | `KIND_UNKNOWN` | anything else |
@@ -54,7 +54,7 @@ exempt — an SVG file is text.
 | `01 DA` at offset 0 | sgi | the big-endian SGI magic; `DA 01` is none |
 | `DDS ` + `7C 00 00 00` at offset 0 | dds | the ascii magic followed by the little-endian header size 124; plain text starting with "DDS " is none |
 | `PDN3` | pdn | Paint.NET; plain text starting with "PDN3" is none |
-| `8BPS` | psd | |
+| `8BPS` | psd | version 2 in the header is the large format, still `psd` |
 | `1A 45 DF A3` | mkv | EBML top-level tag, so `.webm` and `.mk3d` land here too |
 | `ftyp` at offset 4 with brand `avif`/`avis` at offset 8 | avif | checked before the generic MP4 rule |
 | `ftyp` at offset 4 | mp4 | also `.mov`, `.m4v`, `.3gp`, `.3g2` |

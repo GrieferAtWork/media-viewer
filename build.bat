@@ -80,6 +80,7 @@ set JXLENCLIB=%ROOT%\src\external\libjxl\lib\libjxlenc-%VAR%.lib
 set JXRLIB=%ROOT%\src\external\libjxr\lib\libjxr-%VAR%.lib
 set AVIFLIB=%ROOT%\src\external\libavif\lib\libavif-%VAR%.lib
 set DAV1DLIB=%ROOT%\src\external\libdav1d\lib\libdav1d-%VAR%.lib
+set PSDLIB=%ROOT%\src\external\libopenpsd\lib\libopenpsd-%VAR%.lib
 
 if "%1"=="--clean" (
     rem --clean rebuilds every external static library from scratch: each build.bat
@@ -121,6 +122,8 @@ if "%1"=="--clean" (
     if errorlevel 1 (echo [error] libavif build failed & exit /b 1)
     call "%ROOT%\src\external\libtiff\build.bat" --clean %MODEARG%
     if errorlevel 1 (echo [error] libtiff build failed & exit /b 1)
+    call "%ROOT%\src\external\libopenpsd\build.bat" --clean %MODEARG%
+    if errorlevel 1 (echo [error] libopenpsd build failed & exit /b 1)
     echo [clean] removing %OBJROOT%
     rd /s /q "%OBJROOT%"
     if not exist "%OBJROOT%" mkdir "%OBJROOT%"
@@ -176,17 +179,18 @@ rem not there. The encoder lib is only linked by the self-test fixtures.
 if not exist "%JXLLIB%" call "%ROOT%\src\external\libjxl\build.bat" %MODEARG%
 if not exist "%JXLENCLIB%" call "%ROOT%\src\external\libjxl\build.bat" %MODEARG%
 
-rem JPEG XR pictures are read by libjxr: build the static library if it is not
-rem there.
+rem JPEG XR pictures are read by libjxr: build the static library if it is not there.
 if not exist "%JXRLIB%" call "%ROOT%\src\external\libjxr\build.bat" %MODEARG%
 
 rem AVIF pictures are read by libavif, which decodes AV1 through libdav1d: its
 rem script builds libdav1d first when that library is missing.
 if not exist "%AVIFLIB%" call "%ROOT%\src\external\libavif\build.bat" %MODEARG%
 
-rem TIFF pictures are read by libtiff: build the static library if it is not
-rem there.
+rem TIFF pictures are read by libtiff: build the static library if it is not there.
 if not exist "%TIFFLIB%" call "%ROOT%\src\external\libtiff\build.bat" %MODEARG%
+
+rem Photoshop documents are read by libopenpsd: build the static library if it is not there.
+if not exist "%PSDLIB%" call "%ROOT%\src\external\libopenpsd\build.bat" %MODEARG%
 
 if not exist "%OBJROOT%" mkdir "%OBJROOT%"
 if not exist "%OUTDIR%" mkdir "%OUTDIR%"

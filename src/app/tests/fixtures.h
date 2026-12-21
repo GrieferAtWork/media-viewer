@@ -5,6 +5,7 @@
 #include <stdbool.h>
 #include <windows.h>
 #include "../pixel.h"   /* pixel_bgra */
+#include "fixtures_psd.h"
 
 /* --------------------------------------------------------------------------
    fixtures.c - deterministic media fixtures for the self-test suite.

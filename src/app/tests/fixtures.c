@@ -337,58 +337,29 @@ static void put_be16(Buf* b, unsigned int v)
 }
 
 bool fixture_write_psd(const char* name, int w, int h, unsigned int seed,
-                      unsigned int preview_seed)
+                       unsigned int preview_seed)
 {
     if (w <= 0 || h <= 0) return false;
 
-    Buf b; buf_init(&b);
+    PsdLayerSpec layer;
+    memset(&layer, 0, sizeof layer);
+    layer.right    = w;
+    layer.bottom   = h;
+    layer.seed     = seed;
+    layer.alpha    = 255;
+    layer.opacity  = 255;
+    layer.visible  = true;
+    layer.name     = "Background";
 
-    buf_append(&b, "8BPS", 4);
-    put_be16(&b, 1);            /* version 1 */
-    buf_append(&b, "\0\0\0\0\0\0", 6);  /* reserved */
-    put_be16(&b, 3);            /* channels: R, G, B */
-    put_be32(&b, (unsigned int)h);
-    put_be32(&b, (unsigned int)w);
-    put_be16(&b, 8);            /* bit depth */
-    put_be16(&b, 3);            /* RGB colour mode */
-    put_be32(&b, 0);            /* colour-mode data */
-    put_be32(&b, 0);            /* image resources */
-    put_be32(&b, 0);            /* reserved data */
-    put_be16(&b, 0);            /* uncompressed */
+    PsdSpec spec;
+    memset(&spec, 0, sizeof spec);
+    spec.w           = w;
+    spec.h           = h;
+    spec.layers      = &layer;
+    spec.layer_count = 1;
+    spec.preview_seed = preview_seed;
 
-    for (int ch = 0; ch < 3; ++ch)
-        for (int y = 0; y < h; ++y)
-            for (int x = 0; x < w; ++x) {
-                pixel_bgra want = fixture_expected_pixel(seed, x, y);
-                unsigned char v = (unsigned char)(ch == 0 ? pixel_bgra_getr(want)
-                                             : (ch == 1 ? pixel_bgra_getg(want)
-                                                       : pixel_bgra_getb(want)));
-                buf_append(&b, &v, 1);
-            }
-
-    if (preview_seed) {
-        /* Photoshop's flattened preview: a length, a compression flag, then one
-           plane per channel at the image's own dimensions. */
-        long long pixels = (long long)w * h;
-        put_be32(&b, (unsigned int)(2 + 3 * pixels));
-        put_be16(&b, 0);
-        for (int ch = 0; ch < 3; ++ch)
-            for (int y = 0; y < h; ++y)
-                for (int x = 0; x < w; ++x) {
-                    pixel_bgra want = fixture_expected_pixel(preview_seed, x, y);
-                    unsigned char v = (unsigned char)(ch == 0 ? pixel_bgra_getr(want)
-                                                 : (ch == 1 ? pixel_bgra_getg(want)
-                                                           : pixel_bgra_getb(want)));
-                    buf_append(&b, &v, 1);
-                }
-    }
-
-    char* path = fixture_path(name);
-    bool ok = heap_write_file(path, b.data, b.len);
-    buf_free(&b);
-    if (!ok) util_set_error("could not write PSD fixture %s", path_basename(path));
-    free(path);
-    return ok;
+    return fixture_write_psd_spec(name, &spec);
 }
 
 bool fixture_write_jpg_blocks(const char* name, int w, int h, unsigned int seed, int quality)

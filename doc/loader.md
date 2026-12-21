@@ -113,7 +113,7 @@ vector region it shows (`sub_x, sub_y`): raster pixel `(x, y)` samples
 | `stb bmp` | image | bmp | open, load, first, close |
 | `libjpeg` | image | jpg/jpeg/jpe/jif/jfif/jfi | open, load, first, close |
 | `stb tga` | image | tga | open, load, first, close |
-| `stb psd` | image | psd | open, load, first, close |
+| `openpsd psd` | image | psd, psb | open, load, first, close |
 | `stb ppm` | image | ppm | open, load, first, close |
 | `stb pgm` | image | pgm | open, load, first, close |
 | `libpng` | image | png (incl. apng) | open, load, first, next, seek, close |

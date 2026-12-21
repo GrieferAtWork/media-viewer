@@ -28,6 +28,7 @@
 #include "decoder/dec_sgi.h"
 #include "decoder/dec_dds.h"
 #include "decoder/dec_pdn.h"
+#include "decoder/dec_psd.h"
 #include "decoder/dec_svg.h"
 #include "decoder/dec_txt.h"
 
@@ -49,8 +50,8 @@ static const Loader g_loaders[] = {
     { "stb tga",   KIND_IMAGE, { FMT_TGA,  FMT_UNKNOWN },
       dec_stb_open, dec_stb_load, dec_stb_first, NULL, NULL, NULL, NULL, dec_stb_close },
 
-    { "stb psd",   KIND_IMAGE, { FMT_PSD,  FMT_UNKNOWN },
-      dec_stb_open, dec_stb_load, dec_stb_first, NULL, NULL, NULL, NULL, dec_stb_close },
+    { "openpsd psd", KIND_IMAGE, { FMT_PSD,  FMT_UNKNOWN },
+      dec_psd_open, dec_psd_load, dec_psd_first, NULL, NULL, NULL, NULL, dec_psd_close },
 
     { "stb ppm",   KIND_IMAGE, { FMT_PPM,  FMT_UNKNOWN },
       dec_stb_open, dec_stb_load, dec_stb_first, NULL, NULL, NULL, NULL, dec_stb_close },

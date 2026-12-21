@@ -3,14 +3,13 @@
 #include "dec_stb.h"
 
 #include <stdio.h>
-#include <string.h>
 
 #include "../util.h"
 #include "../mediatype.h"
 #include "../image.h"
 
 /* --------------------------------------------------------------------------
-   bmp, tga, psd, ppm, pgm through stb, which identifies the format from the
+   bmp, tga, ppm, pgm through stb, which identifies the format from the
    bytes, so one set of entry points covers them all. The probe's handle stays in
    the context: open reads the header through it, load/first decode frame 0
    through it, close releases it; a handle that cannot be re-wound is decoded in
@@ -81,11 +80,6 @@ typedef struct StbCtx {
     int           w, h;          /* geometry read from the header */
     bool          streaming;     /* LoaderOptions.stream_frames: the caller streams frames */
     Image         frame0;        /* [owned] decoded frame 0 until it is handed over */
-
-    /* PSD only: where Photoshop's flattened preview plane starts. preview_at is
-       0 when the file has no readable preview. */
-    long long     preview_at;
-    int           preview_planes;
 } StbCtx;
 
 /* Move the stream to an absolute offset: forward by skipping, otherwise by
@@ -142,143 +136,6 @@ static int stb_frame0(StbCtx* c, CancelCheckFn cancel, void* cancel_cookie)
     /* image_set() takes ownership of the buffer and records it as live. */
     pixels_to_bgra((pixel_bgra*)px, (size_t)w * (size_t)h);
     return image_set(&c->frame0, w, h, (pixel_bgra*)px, ALPHA_UNKNOWN);
-}
-
-/* ---------------------------------------------------------------- PSD preview
-
-   Photoshop stores a flattened copy after the channel data: 4-byte length,
-   2-byte compression flag, then one plane of w*h bytes per channel. An
-   uncompressed block has a declared length, so walking the header finds it; an
-   RLE block has none. The preview uses the image's dimensions. */
-
-static bool read_be32(ByteSource* f, long long* out)
-{
-    unsigned char b[4];
-    if (source_read(f, b, 4) != 4) return false;
-    *out = ((long long)b[0] << 24) | ((long long)b[1] << 16)
-         | ((long long)b[2] << 8)  | (long long)b[3];
-    return true;
-}
-
-static bool read_be16(ByteSource* f, int* out)
-{
-    unsigned char b[2];
-    if (source_read(f, b, 2) != 2) return false;
-    *out = (b[0] << 8) | b[1];
-    return true;
-}
-
-/* Records where the preview plane starts. 0 when the file has none (or when it
-   cannot be located); that is not an error, the media simply has no preview. */
-static void psd_locate_preview(StbCtx* c, CancelCheckFn cancel, void* cancel_cookie)
-{
-    if (cancel && cancel(cancel_cookie)) return;
-    if (!stb_goto(c, 0)) return;
-
-    unsigned char head[26];
-    if (source_read(&c->src, head, 26) != 26) return;
-    if (memcmp(head, "8BPS", 4) != 0) return;
-
-    int channels   = (head[12] << 8) | head[13];
-    long long hh   = ((long long)head[14] << 24) | ((long long)head[15] << 16)
-                   | ((long long)head[16] << 8)  | head[17];
-    long long ww   = ((long long)head[18] << 24) | ((long long)head[19] << 16)
-                   | ((long long)head[20] << 8)  | head[21];
-    int depth      = (head[22] << 8) | head[23];
-    int colormode  = (head[24] << 8) | head[25];
-
-    if (channels < 1 || channels > 16) return;
-    if (ww <= 0 || hh <= 0 || ww > 0x7fff || hh > 0x7fff) return;
-    if (depth != 8 || colormode != 3) return;
-
-    long long pos = 26;                       /* mode data, resources, reserved */
-    for (int section = 0; section < 3; ++section) {
-        if (cancel && cancel(cancel_cookie)) return;
-        if (!stb_goto(c, pos)) return;
-        long long len;
-        if (!read_be32(&c->src, &len) || len < 0) return;
-        pos += 4 + len;
-    }
-
-    if (cancel && cancel(cancel_cookie)) return;
-    if (!stb_goto(c, pos)) return;
-
-    int comp;
-    if (!read_be16(&c->src, &comp) || comp != 0) return;    /* RLE: no fixed-length block */
-
-    long long pixels = ww * hh;
-    pos += 2 + pixels * channels;
-
-    if (cancel && cancel(cancel_cookie)) return;
-    if (!stb_goto(c, pos)) return;
-
-    long long preview_len;
-    if (!read_be32(&c->src, &preview_len) || preview_len < 6) return;
-
-    int preview_comp;
-    if (!read_be16(&c->src, &preview_comp) || preview_comp != 0) return;
-
-    /* The preview is exactly a whole number of channel planes and nothing else.
-       A section whose length does not match `planes * pixels` is some other
-       trailing block, so it is not Photoshop's flattened preview. */
-    long long body   = preview_len - 2;
-    long long planes = body / pixels;
-    if (planes < 3 || planes > 4 || body != planes * pixels) return;
-
-    c->preview_at       = pos + 6;
-    c->preview_planes   = (int)planes;
-}
-
-/* -1 cancelled, 0 no preview, 1: *out holds the preview pixels. */
-static int psd_preview_image(StbCtx* c, Image* out,
-                             CancelCheckFn cancel, void* cancel_cookie)
-{
-    if (c->preview_at <= 0 || c->preview_planes < 3) return 0;
-
-    int w = c->w, h = c->h;
-    size_t pixels = (size_t)w * (size_t)h;
-
-    if (cancel && cancel(cancel_cookie)) return -1;
-    if (!stb_goto(c, c->preview_at)) return 0;
-
-    unsigned char* planes = (unsigned char*)heap_alloc(pixels * (size_t)c->preview_planes);
-    if (!planes) {
-        util_set_error("out of memory for the preview");
-        return 0;
-    }
-
-    size_t total = pixels * (size_t)c->preview_planes;
-    size_t got = 0;
-    while (got < total) {
-        if (cancel && cancel(cancel_cookie)) { free(planes); return -1; }
-        size_t chunk = total - got;
-        if (chunk > 8192) chunk = 8192;
-        size_t n = source_read(&c->src, planes + got, chunk);
-        if (n == 0) { free(planes); util_set_error("the preview is truncated"); return 0; }
-        got += n;
-    }
-
-    pixel_bgra* bgra = (pixel_bgra*)heap_alloc(pixels * 4);
-    if (!bgra) {
-        free(planes);
-        util_set_error("out of memory for the preview");
-        return 0;
-    }
-
-    for (int y = 0; y < h; ++y) {
-        if (cancel && cancel(cancel_cookie)) { free(planes); free(bgra); return -1; }
-        for (int x = 0; x < w; ++x) {
-            size_t src = (size_t)y * (size_t)w + (size_t)x;
-            bgra[src] = pixel_bgra_of(planes[2 * pixels + src],
-                                      planes[pixels + src],
-                                      planes[src],
-                                      c->preview_planes >= 4 ? planes[3 * pixels + src] : 255);
-        }
-    }
-
-    free(planes);
-    image_set(out, w, h, bgra, c->preview_planes >= 4 ? ALPHA_UNKNOWN : ALPHA_NO);
-    return 1;
 }
 
 LoadStatus dec_stb_open(ByteSource* src, const LoaderOptions* opts,
@@ -340,10 +197,6 @@ LoadStatus dec_stb_open(ByteSource* src, const LoaderOptions* opts,
         }
         c->w = r.x;
         c->h = r.y;
-
-        /* Photoshop writes a flattened preview after the channel planes; a file
-           without that header layout simply reports no preview. */
-        psd_locate_preview(c, cancel, cancel_cookie);
     }
 
     if (info) {
@@ -363,18 +216,6 @@ LoadStatus dec_stb_load(LoaderCtx* ctx_, ThumbnailSinkFn sink, void* sink_cookie
 {
     StbCtx* c = (StbCtx*)ctx_;
     app_assert(c != NULL);
-
-    /* Photoshop writes a flattened preview after the channel planes: the only
-       embedded image an stb format carries. */
-    if (sink) {
-        Image thumb; image_init(&thumb, c->app);
-        int p = psd_preview_image(c, &thumb, cancel, cancel_cookie);
-        if (p == -1) return LOAD_CANCELLED;
-        if (p == 1) {
-            sink(sink_cookie, &thumb);   /* the sink owns the buffer afterwards */
-            image_init(&thumb, c->app);
-        }
-    }
 
     int r = stb_frame0(c, cancel, cancel_cookie);
     if (r == -1) return LOAD_CANCELLED;

@@ -80,7 +80,8 @@ JPEG XL, PDN (`<thumb png="...">` in the XML header).
 
 | Document | Decoder source | Formats |
 |---|---|---|
-| `stb.md` | `dec_stb.c` | bmp, tga, psd, ppm, pgm |
+| `psd.md` | `dec_psd.c`, `dec_psd_blend.c` | psd, psb |
+| `stb.md` | `dec_stb.c` | bmp, tga, ppm, pgm |
 | `jpeg.md` | `dec_jpeg.c` | jpg, jpeg, jpe, jif, jfif, jfi |
 | `png.md` | `dec_png.c` | png, apng |
 | `webp.md` | `dec_webp.c` | webp |

@@ -704,7 +704,7 @@ static void t3_7_handler_capabilities(void)
        means no animation, no `raster` means no raster on the fly, and a handler
        with neither `first` nor `raster` cannot decode anything at all. */
 
-    /* Compiled-in decoders: stb (bmp, jpg, tga, psd, ppm, pgm). */
+    /* Compiled-in decoders: stb (bmp, jpg, tga, ppm, pgm), openpsd (psd). */
     static const MediaFormat wired[] = {
         FMT_BMP, FMT_JPG, FMT_TGA, FMT_PSD, FMT_PPM, FMT_PGM
     };

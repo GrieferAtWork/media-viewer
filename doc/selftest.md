@@ -48,6 +48,7 @@ tests the optimized build).
 | 35 | T35.1 – T35.15 | Layer visibility: names, defaults and the file's own visibility reported by a decoder, requested compositing, meaningless requests, decoders without layers, the "Layers" menu entry, its sub-menu, toggling, reload, navigation, the recompose re-using the open context on a loader worker, worker release for a resting layered still, a preloaded layered file decoded once, a back-and-forth step that recomposes nothing |
 | 36 | T36.1 – T36.11 | The layer list on the band: the button only with layered media and its glyph, its far-end placement and the gap around it for every band position and alignment, the list carrying the sub-menu's entries, its box facing the window centre, a release over an entry flipping that layer and recomposing, a release on the button keeping the list open, a press elsewhere closing it without swallowing the click, the highlight following the pointer, the entries following the media on screen, a narrow band dropping the button, a list that cannot fit staying closed |
 | 37 | T37.1 – T37.10 | Layers in JPEG XL: every codestream frame a named layer in file order, all layers painted reproducing the picture the file displays, a layer left out, a crop and an add blend, a request past the last frame, the visibility carried by every frame of a run, the "Layers" menu entry and its entries, a click recomposing a still, a flip holding while frames advance, the band's layer button over a run |
+| 38 | T38.1 – T38.16 | PSD/PSB: `.psd` and `.psb` routing by extension and header, a one-layer document, the layer list in display order with group-path names and the file's visibility, a layer left out, a layer hidden in the file, every blend mode, dissolve, a layer clipped to the canvas, a large-format `.psb`, the flattened composite as the thumbnail, a missing composite, a document with no layers, cancellation, the band's layer button, a hidden group hiding its layers |
 
 ## Waiting for asynchronous work
 
@@ -207,6 +208,13 @@ budget: the host is down-clocked, not the code.
 - T5.15
 - T7.45
 - T7.47
+- T11.20
+- T11.21
+- T11.38
+- T12.3
+- T13.32
+- T13.36
+- T14.7
 - T7.58
 - T7.67
 - T7.68

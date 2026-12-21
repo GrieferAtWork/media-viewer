@@ -106,7 +106,7 @@ static const struct { const char* key; const char* def; } g_documented[] = {
     {"autoplay",              "true"},
     {"view-order-pattern",
         "*.bmp;*.jpg;*.jpeg;*.jpe;*.jif;*.jfif;*.jfi;"
-        "*.png;*.apng;*.gif;*.svg;*.psd;*.tga;*.ppm;*.pgm;"
+        "*.png;*.apng;*.gif;*.svg;*.psd;*.psb;*.tga;*.ppm;*.pgm;"
         "*.ico;*.cur;*.ani;*.txt;*.md;"
         "*.mp4;*.mov;*.m4v;*.3gp;*.3g2;*.mkv;*.mk3d;*.webm;*.avi;*.flv;"
         "*.asf;*.wmv;*.mpg;*.mpeg;*.m2v;*.vob;*.ts;*.mts;*.m2ts;*.ogv;"

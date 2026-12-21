@@ -416,8 +416,8 @@ static void t4_9_16bit_samples_round(Window* win)
 static void t4_10_psd_three_planes(Window* win)
 {
     require_fixture_sample_psd();
-    /* doc/decoders/stb.md describes this fixture: 12x9, three uncompressed
-       8-bit planes (R, G, B), no alpha channel. */
+    /* doc/decoders/psd.md describes this fixture: 12x9, one full-canvas layer
+       with three uncompressed 8-bit planes (R, G, B) and no alpha channel. */
     Frame* f = test_scene(win, "sample.psd", 640, 480);
     const Image* im = test_media_image(render_media(window_render(win)));
     expect_decoded(win, "sample.psd");

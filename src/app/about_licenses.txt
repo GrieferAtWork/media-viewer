@@ -112,8 +112,14 @@ libdav1d - the AV1 decoder (1.5.5)
   2-clause BSD licence: redistribution and use in source and binary forms, with or without modification, are permitted provided the copyright notice, this list of conditions and the disclaimer appear in all source redistributions and are reproduced in the documentation or other materials provided with the distribution; the full text is in src\external\libdav1d\src\COPYING.
 
 
+libopenpsd - the Photoshop document parser (0.1.0)
+  Used for: PSD and PSB decoding (src\app\decoder\dec_psd.c); src\external\libopenpsd\build.bat compiles it to libopenpsd.lib, which is linked statically.
+  Copyright (c) 2025-2026 Warren Galyen
+  MIT licence: use, copy, modify and distribute are granted free of charge, provided the copyright notice and this permission notice appear in all copies; the software is provided "as-is" without warranty; the full text is in src\external\libopenpsd\src\LICENSE.
+
+
 stb_image (v2.32)
-  Used for: BMP, TGA, PSD, PPM and PGM decoding (src\app\decoder\dec_stb.c), EXIF and PSD thumbnail previews, and - in the self-test suite - writing the fixture files back out and reading them for comparison.
+  Used for: BMP, TGA, PPM and PGM decoding (src\app\decoder\dec_stb.c), EXIF thumbnail previews, and - in the self-test suite - writing the fixture files back out and reading them for comparison.
   Copyright (c) 2017 Sean Barrett
   Dual-licensed: MIT licence or public domain (Unlicense), at the user's choice.
 
