@@ -128,7 +128,7 @@ there is no handle (`doc/watch.md`).
 | `media_layers_restore(media)` | put the visibility the store holds for this item's file onto the item; with `remember-layer-visibility` off the layers go back to the file's own, with nothing stored the item keeps what it already carries. true when anything changed, so a recompose is needed |
 | `media_take_layers(media, layers, count)` | replace the item's layer list with the one a decode produced; the item owns it afterwards |
 | `media_recompose(media, want, count)` | recompose the item's picture with the visibility `want` names (NULL: the visibility the file gives); an animated item hands it to its playback object (`doc/anim.md`), a layered still queues it on the loader (`doc/loaderthread.md`) and false is returned when the item keeps no open context |
-| `media_remember_position(media)` | write the item's stop to the window's position store: a video's offset, an animation's frame, a text pane's caret and top line |
+| `media_remember_position(media)` | write the item's stop to the window's position store: a video's offset, an animation's frame, a text pane's top line |
 | `media_remember_layers(media)` | write the item's layer visibility to the window's position store when it differs from the file's own, and delete the stored row when it came back to it; an item whose layers were never touched writes nothing |
 
 An item decodes exactly one file; an item that must show a different file is a
@@ -304,7 +304,7 @@ white below). Arming and clearing both post a `WM_APP` nudge (`doc/loaderthread.
 the text appears and disappears without user input.
 
 `media_destroy(media)` records where playback or reading stopped (`media_remember_position`:
-the video offset, the animation frame, the text caret — all through the window's position
+the video offset, the animation frame, the text pane's top line — all through the window's position
 store, while that window is still there), then clears the item, releases the watch
 registration, the refine cache and the overlay, and empties the text pane. A playback
 object the loader still runs has its window taken away first (`video_detach_window`). Its

@@ -3,8 +3,8 @@
 `src/app/posstore.c`, `src/app/posstore.h`
 
 Where each file was last left: the offset a video stopped at, the frame an
-animation stopped on, the caret line, caret column and top-most visible line of a
-text document, and which layers of a layered picture were shown.
+animation stopped on, the top-most visible line of a text document, and which
+layers of a layered picture were shown.
 
 ## The object
 
@@ -26,15 +26,16 @@ so two spellings of one file are one row.
 |---|---|
 | `schema_migrations` | `migration` (the SQL text, the primary key), `applied_at` |
 | `play_positions` | `path`, `position_ms`, `duration_ms`, `saved_at` |
-| `text_positions` | `path`, `caret_line`, `caret_column`, `first_visible_line`, `saved_at` |
+| `text_positions` | `path`, `first_visible_line`, `saved_at` |
 | `animation_frames` | `path`, `frame_index`, `frame_count`, `saved_at` |
 | `layer_states` | `path`, `visibility` (one `0`/`1` character per layer), `saved_at` |
 
 Lines, columns and frames are 0-based. A video's stop is a millisecond offset; a
 streamed animation holds only the frame it is showing, so its stop is a frame
-index. A layer row exists only for a picture whose visibility differs from what
-the file itself describes; putting the layers back to the file's own deletes the
-row.
+index. A text row exists only for a document whose pane is scrolled past its
+first line. A layer row exists only for a picture whose visibility differs from
+what the file itself describes; putting the layers back to the file's own deletes
+the row.
 
 ## Migrations
 
@@ -54,9 +55,10 @@ database up:
 
 - `media_remember_position` (called by `split.c` when a side of the pipeline is
   replaced, and by `media_destroy` before the item is handed to its loader thread):
-  the video's `video_position_ms`, else the animation's current frame, else the text
-  pane's caret and top line. It runs while the item's window is still there, so the
-  write is done before the object that plays the media is closed.
+  the video's `video_position_ms`, else the animation's current frame, else the
+  text pane's top line. Writing the top line of a text document (line 1, index 0)
+  deletes its row instead of writing one. It runs while the item's window is still
+  there, so the write is done before the object that plays the media is closed.
 - `media_remember_layers` (called at the same two moments): the visibility of every
   layer of a layered picture. An item whose layers were never touched writes
   nothing; one whose layers came back to the file's own deletes its row; otherwise
@@ -70,7 +72,8 @@ database up:
   before the first frame is handed to the screen.
 - `anim_create`: `anim_seek` to the stored frame.
 - `media_apply_stage`: after a text document lands in its pane,
-  `textview_set_view_position` puts the caret and the top line back.
+  `textview_set_top_line` scrolls to the stored line and puts the caret at its
+  start.
 - `loader_decode`: before the first picture of a layered file is composed, a stored
   visibility is passed to the decoder as the load's own layer request, so the very
   first picture already shows it. An item taken back out of a preload slot gets the
@@ -79,8 +82,8 @@ database up:
 
 A stored offset counts only when it is `> 0` and, if the file reports a duration,
 strictly less than it; a stored frame only when it is `> 0` and below the frame
-count: a run watched to its end starts over. Values outside the document are
-clamped by the text pane.
+count: a run watched to its end starts over. A stored text line counts only when
+it is `> 0`; the pane clamps it to the document.
 
 ## Config switches
 

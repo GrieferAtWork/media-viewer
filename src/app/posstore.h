@@ -10,7 +10,7 @@
 
 /* --------------------------------------------------------------------------
    posstore.c - where each file was last left: the playback position of a video
-   or animation, and the caret plus the top-most visible line of a text file.
+   or animation, and the top-most visible line of a text file.
    One sqlite database sits beside the exe, named after it; it is created the
    first time a position is written. Its tables come from an ordered list of
    migrations. doc/posstore.md.
@@ -32,14 +32,6 @@ typedef struct PlayPos {
     int position_ms;
     int duration_ms;
 } PlayPos;
-
-/* Where a text document was last read: the caret's 0-based line and character
-   column, and the 0-based document line at the top of the pane. */
-typedef struct TextPos {
-    int caret_line;
-    int caret_column;
-    int first_visible_line;
-} TextPos;
 
 /* Where an animation's run stopped: the 0-based index of the frame on screen
    and the number of frames in the pass. A streamed run holds only the current
@@ -70,13 +62,16 @@ const char* posstore_path(PosStore* store);   // [lock]
    write failed; a failure never stops the viewer. */
 bool posstore_save_play(PosStore* store, const char* path,
                         int position_ms, int duration_ms);   // [lock]
-bool posstore_save_text(PosStore* store, const char* path, const TextPos* pos); // [lock]
+/* `top_line` is the 0-based document line at the top of the text pane. Line 1 of
+   the document (index 0) is where a file starts anyway, so it stores nothing: it
+   removes any row the file already has. */
+bool posstore_save_text(PosStore* store, const char* path, int top_line); // [lock]
 bool posstore_save_frame(PosStore* store, const char* path, const FramePos* pos); // [lock]
 
 /* true when this file has a stored position. A stored position at or past the
    end of the file is not returned: the file starts from the beginning again. */
 bool posstore_load_play(PosStore* store, const char* path, PlayPos* out);  // [lock]
-bool posstore_load_text(PosStore* store, const char* path, TextPos* out);  // [lock]
+bool posstore_load_text(PosStore* store, const char* path, int* out_top_line);  // [lock]
 bool posstore_load_frame(PosStore* store, const char* path, FramePos* out); // [lock]
 
 /* Record, read back and forget the layer visibility a layered file was left

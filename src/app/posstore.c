@@ -61,7 +61,12 @@ static const char* const k_migrations[] = {
     "  path        TEXT PRIMARY KEY,"
     "  visibility  TEXT NOT NULL,"
     "  saved_at    INTEGER NOT NULL"
-    ");"
+    ");",
+
+    /* A text document is remembered by the line at the top of its pane; the
+       caret columns older databases carry are dropped. */
+    "ALTER TABLE text_positions DROP COLUMN caret_line;"
+    "ALTER TABLE text_positions DROP COLUMN caret_column;"
 };
 
 #define MIGRATION_TOTAL (int)countof(k_migrations)
@@ -284,11 +289,11 @@ bool posstore_save_play(PosStore* store, const char* path,
     return ok;
 }
 
-bool posstore_save_text(PosStore* store, const char* path, const TextPos* pos)   // [lock]
+bool posstore_save_text(PosStore* store, const char* path, int top_line)   // [lock]
 {
     app_assert(store != NULL);
     app_assert(path != NULL);
-    app_assert(pos != NULL);
+    app_assert(top_line >= 0);
 
     if (!posstore_wants_text_positions(store->_config)) return false;
 
@@ -300,21 +305,22 @@ bool posstore_save_text(PosStore* store, const char* path, const TextPos* pos)  
         char* key = store_key(path);
         if (key) {
             sqlite3_stmt* st = NULL;
-            const char* sql =
-                "INSERT INTO text_positions (path, caret_line, caret_column, first_visible_line, saved_at)"
-                " VALUES (?, ?, ?, ?, ?)"
-                " ON CONFLICT(path) DO UPDATE SET"
-                "   caret_line         = excluded.caret_line,"
-                "   caret_column       = excluded.caret_column,"
-                "   first_visible_line = excluded.first_visible_line,"
-                "   saved_at           = excluded.saved_at";
+            /* The top line of the document is where every file starts: there is
+               nothing to remember, so the row is removed instead of written. */
+            const char* sql = top_line > 0
+                ? "INSERT INTO text_positions (path, first_visible_line, saved_at)"
+                  " VALUES (?, ?, ?)"
+                  " ON CONFLICT(path) DO UPDATE SET"
+                  "   first_visible_line = excluded.first_visible_line,"
+                  "   saved_at           = excluded.saved_at"
+                : "DELETE FROM text_positions WHERE path = ?";
 
             if (sqlite3_prepare_v2(db, sql, -1, &st, NULL) == SQLITE_OK) {
                 sqlite3_bind_text(st, 1, key, -1, SQLITE_TRANSIENT);
-                sqlite3_bind_int(st, 2, pos->caret_line);
-                sqlite3_bind_int(st, 3, pos->caret_column);
-                sqlite3_bind_int(st, 4, pos->first_visible_line);
-                sqlite3_bind_int64(st, 5, (sqlite3_int64)time(NULL));
+                if (top_line > 0) {
+                    sqlite3_bind_int(st, 2, top_line);
+                    sqlite3_bind_int64(st, 3, (sqlite3_int64)time(NULL));
+                }
                 ok = sqlite3_step(st) == SQLITE_DONE;
                 if (!ok) util_set_error("could not store the reading position of %s: %s",
                                         path_basename(key), sqlite3_errmsg(db));
@@ -383,11 +389,11 @@ bool posstore_load_play(PosStore* store, const char* path, PlayPos* out)   // [l
     return found;
 }
 
-bool posstore_load_text(PosStore* store, const char* path, TextPos* out)   // [lock]
+bool posstore_load_text(PosStore* store, const char* path, int* out_top_line)   // [lock]
 {
     app_assert(store != NULL);
     app_assert(path != NULL);
-    app_assert(out != NULL);
+    app_assert(out_top_line != NULL);
 
     if (!posstore_wants_text_positions(store->_config)) return false;
 
@@ -396,12 +402,13 @@ bool posstore_load_text(PosStore* store, const char* path, TextPos* out)   // [l
     sqlite3* db = store_db(store);
 
     if (db) {
-        int values[3] = {0, 0, 0};
-        if (load_row(db, path, "text_positions", 3, values)) {
-            out->caret_line         = values[0];
-            out->caret_column       = values[1];
-            out->first_visible_line = values[2];
-            found = true;
+        int values[1] = {0};
+        if (load_row(db, path, "text_positions", 1, values)) {
+            /* A pane at the first line needs no stored place. */
+            if (values[0] > 0) {
+                *out_top_line = values[0];
+                found = true;
+            }
         }
     }
 

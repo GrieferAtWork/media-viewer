@@ -350,43 +350,14 @@ HWND textview_handle(const TextView* tv)
     return tv->_hwnd;
 }
 
-void textview_view_position(const TextView* tv, int* caret_line, int* caret_column,
-                            int* first_visible_line)
+int textview_top_line(const TextView* tv)
 {
     app_assert(tv != NULL);
-    app_assert(caret_line != NULL);
-    app_assert(caret_column != NULL);
-    app_assert(first_visible_line != NULL);
-
-    if (!tv->_has_text) { *caret_line = 0; *caret_column = 0; *first_visible_line = 0; return; }
-
-    sptr_t caret = sci(tv, SCI_GETSELECTIONSTART, 0, 0);
-    *caret_line         = (int)sci(tv, SCI_LINEFROMPOSITION, (uptr_t)caret, 0);
-    *caret_column       = (int)sci(tv, SCI_GETCOLUMN, (uptr_t)caret, 0);
-    *first_visible_line = (int)sci(tv, SCI_GETFIRSTVISIBLELINE, 0, 0);
+    if (!tv->_has_text) return 0;
+    return (int)sci(tv, SCI_GETFIRSTVISIBLELINE, 0, 0);
 }
 
-/* Line and column back to a document position: the characters of the line are
-    walked so a multi-byte character counts as one column. Caller holds no lock;
-    the pane lives on the UI thread. */
-static int position_of_line_column(const TextView* tv, int line, int column)
-{
-    sptr_t start = sci(tv, SCI_POSITIONFROMLINE, (uptr_t)line, 0);
-    sptr_t end   = sci(tv, SCI_LINEEND, (uptr_t)line, 0);
-
-    sptr_t pos = start;
-    int chars = 0;
-    while (pos < end && chars < column) {
-        int b = (int)sci(tv, SCI_GETCHARAT, (uptr_t)pos, 0);
-        /* A UTF-8 continuation byte belongs to the character it follows. */
-        if ((b & 0xC0) != 0x80) ++chars;
-        ++pos;
-    }
-    return (int)pos;
-}
-
-void textview_set_view_position(TextView* tv, int caret_line, int caret_column,
-                                int first_visible_line)
+void textview_set_top_line(TextView* tv, int line)
 {
     app_assert(tv != NULL);
     if (!tv->_has_text) return;
@@ -394,17 +365,14 @@ void textview_set_view_position(TextView* tv, int caret_line, int caret_column,
     int lines = (int)sci(tv, SCI_GETLINECOUNT, 0, 0);
     if (lines <= 0) return;
 
-    if (caret_line < 0) caret_line = 0;
-    if (caret_line >= lines) caret_line = lines - 1;
-    if (caret_column < 0) caret_column = 0;
+    if (line < 0) line = 0;
+    if (line >= lines) line = lines - 1;
 
-    int caret = position_of_line_column(tv, caret_line, caret_column);
-
-    if (first_visible_line < 0) first_visible_line = 0;
-    if (first_visible_line >= lines) first_visible_line = lines - 1;
-
+    /* The caret goes to the start of the line so the line highlight lands on
+       what the pane shows. */
+    sptr_t caret = sci(tv, SCI_POSITIONFROMLINE, (uptr_t)line, 0);
     sci(tv, SCI_SETSEL, (uptr_t)caret, (sptr_t)(intptr_t)caret);
-    sci(tv, SCI_SETFIRSTVISIBLELINE, (uptr_t)first_visible_line, 0);
+    sci(tv, SCI_SETFIRSTVISIBLELINE, (uptr_t)line, 0);
 }
 
 /* Scintilla keeps its own picture of the system (mouse, colours, resolution) and

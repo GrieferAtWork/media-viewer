@@ -22,7 +22,7 @@
 
 /* --------------------------------------------------------------------------
     Phase 13, part 4: remembered positions. Videos and animations resume at the
-    offset they stopped at, text documents at their caret and top line; what is
+    offset they stopped at, text documents at the line their pane is scrolled to; what is
     remembered lives in a sqlite database beside the exe, built from an ordered
     list of migrations. doc/posstore.md.
     -------------------------------------------------------------------------- */
@@ -82,18 +82,28 @@ static void t13_30_position_round_trip(void)
     expect(!posstore_load_play(&store, "video10.mkv", &got),
            "a position at the end of the file was handed back");
 
-    TextPos written = {5, 3, 20};
-    expect(posstore_save_text(&store, "notes.txt", &written),
+    expect(posstore_save_text(&store, "notes.txt", 20),
            "the reading position was not stored: %s", util_last_error());
     expect(test_posstore_text_count(&store) == 1, "the text table holds %d rows, not 1",
            test_posstore_text_count(&store));
 
-    TextPos back;
+    int back = 0;
     expect(posstore_load_text(&store, "notes.txt", &back),
            "the stored reading position did not come back: %s", util_last_error());
-    expect(back.caret_line == 5 && back.caret_column == 3 && back.first_visible_line == 20,
-           "the reading position came back as line %d col %d, top line %d",
-           back.caret_line, back.caret_column, back.first_visible_line);
+    expect(back == 20, "the reading position came back as top line %d, not 20", back);
+
+    /* The first line of the document is where every file starts: writing it
+       removes the row instead of updating it. */
+    expect(posstore_save_text(&store, "notes.txt", 0),
+           "the first-line position was not written: %s", util_last_error());
+    expect(test_posstore_text_count(&store) == 0, "the text table holds %d rows after the first line",
+           test_posstore_text_count(&store));
+    expect(!posstore_load_text(&store, "notes.txt", &back),
+           "the deleted reading position came back as top line %d", back);
+    expect(posstore_save_text(&store, "notes.txt", 7),
+           "a position over a deleted row was not written: %s", util_last_error());
+    expect(test_posstore_text_count(&store) == 1, "the text table holds %d rows after the rewrite",
+           test_posstore_text_count(&store));
 
     /* A streamed animation is remembered by frame, not by millisecond. */
     FramePos held = {2, 4};
@@ -213,9 +223,8 @@ static void t13_33_toggles_gate_the_store(void)
            "the playback table holds %d rows with the switch off",
            test_posstore_play_count(&store));
 
-    TextPos pos = {1, 0, 0};
     config_set(cfg, "remember-text-position", "false");
-    expect(!posstore_save_text(&store, "notes.txt", &pos),
+    expect(!posstore_save_text(&store, "notes.txt", 1),
            "a switched-off store wrote a reading position");
     expect(test_posstore_text_count(&store) == 0,
            "the text table holds %d rows with the switch off", test_posstore_text_count(&store));
@@ -343,11 +352,9 @@ static void t13_36_text_resumes(Window* win)
            "the pane scrolled to line %d, not 120", test_textview_first_visible_line(pane));
 
     expect(test_render_load(window_render(win), away), "seed8.png did not come up");
-    TextPos saved;
+    int saved = 0;
     expect(posstore_load_text(store, text, &saved), "leaving the text stored no position");
-    expect(saved.first_visible_line == 120 && saved.caret_line == 120 && saved.caret_column == 0,
-           "the stored position is line %d col %d, top line %d",
-           saved.caret_line, saved.caret_column, saved.first_visible_line);
+    expect(saved == 120, "the stored position is top line %d, not 120", saved);
 
     expect(test_render_load(window_render(win), text), "scrollpair.txt did not come up again");
     /* The saved place is put back when the pane is laid out, which a composite
@@ -363,6 +370,12 @@ static void t13_36_text_resumes(Window* win)
         expect(test_textview_caret_line(back) == 120,
                "the caret came back on line %d, not 120", test_textview_caret_line(back));
     }
+
+    /* Leaving the pane from its first line stores nothing: the row is removed. */
+    if (back) test_textview_scroll_to_line(back, 0);
+    expect(test_render_load(window_render(win), away), "seed8.png did not come up again");
+    expect(test_posstore_text_count(store) == 0,
+           "the first line of a document stored %d rows", test_posstore_text_count(store));
 
     free(text);
     free(away);

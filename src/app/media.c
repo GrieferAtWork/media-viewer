@@ -53,9 +53,7 @@ static void note_text_position(Media* m)
     PosStore* store = window_posstore(m->_owner_window);
     if (!store || !m->_path || !textview_has_document(tv)) return;
 
-    TextPos pos;
-    textview_view_position(tv, &pos.caret_line, &pos.caret_column, &pos.first_visible_line);
-    posstore_save_text(store, m->_path, &pos);
+    posstore_save_text(store, m->_path, textview_top_line(tv));
 }
 
 void restore_text_position(Media* m)
@@ -64,14 +62,13 @@ void restore_text_position(Media* m)
     PosStore* store = window_posstore(m->_owner_window);
     if (!store || !m->_path || !textview_has_document(tv)) return;
 
-    TextPos pos;
-    if (posstore_load_text(store, m->_path, &pos))
-        textview_set_view_position(tv, pos.caret_line, pos.caret_column,
-                                   pos.first_visible_line);
+    int top_line = 0;
+    if (posstore_load_text(store, m->_path, &top_line))
+        textview_set_top_line(tv, top_line);
 }
 
 /* Remember where this item's playback or reading stopped: the offset a video or
-   animation sits at, the caret and top line of a text document. */
+   animation sits at, the top line of a text document. */
 void media_remember_position(Media* m)
 {
     app_assert(m != NULL);
