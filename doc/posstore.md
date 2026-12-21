@@ -8,15 +8,17 @@ text document, and which layers of a layered picture were shown.
 
 ## The object
 
-One `PosStore` per window, created by `window_create` and released by
-`window_destroy`; `window_posstore(win)` hands it out. Its database file is
-created the first time a position is written, not when the store is created.
-Every entry point takes the store's own `SRWLOCK`, so any thread may call them:
-the UI thread and the item's loader thread both do.
+One `PosStore` per window, held inside the window object: `window_create` sets it
+up with `posstore_init` and `window_destroy` ends it with `posstore_fini`;
+`window_posstore(win)` hands it out. With no path set, the store names its own
+file the first time one is needed - the sidecar named after the exe - and that
+file is created the first time a position is written, not when the store is set
+up. `test_posstore_set_path()` points a store at another file. Every entry point
+takes the store's own `SRWLOCK`, so any thread may call them: the UI thread and
+the item's loader thread both do.
 
-The file sits beside the exe and is named after it: `media-viewer-d.db` for the
-debug build. Rows are keyed on the file's absolute path, resolved with
-`heap_absolute_path`, so two spellings of one file are one row.
+Rows are keyed on the file's absolute path, resolved with `heap_absolute_path`,
+so two spellings of one file are one row.
 
 ## The tables
 

@@ -197,6 +197,17 @@ claimed for is already gone.
 A cached decode on a loader thread reaches its overlay arm while the test reads the
 overlay state of the shown item.
 
+### T16.26
+
+```
+  FAIL  T16.26   2 buffers are live after the cache was emptied
+```
+
+The live-buffer count is process-wide, so a decode still running on a loader thread
+of a test on the other suite thread is counted while this test compares against its
+baseline. (REVIEW: Wrong -- `test_image_live_buffers()` uses `test_app()`, which is
+per-test, so something else must be wrong here)
+
 ## Budget issues
 
 These tests are often seen with the `budget exceeded on all 3 attempts` failure. Report here and move on.

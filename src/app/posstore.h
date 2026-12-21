@@ -6,6 +6,7 @@
 #include <stdbool.h>
 #include "config.h"   /* Config: which positions are remembered */
 #include "loader.h"   /* LayerState: the visibility of one layer of a picture */
+#include "../external/sqlite/include/sqlite3.h"   /* sqlite3: the database handle a store keeps */
 
 /* --------------------------------------------------------------------------
    posstore.c - where each file was last left: the playback position of a video
@@ -16,7 +17,13 @@
    -------------------------------------------------------------------------- */
 
 /* The store for one database. */
-typedef struct PosStore PosStore;
+typedef struct PosStore {
+    char*    _path;   /* [0..1] [owned] [lock(_lock)]  the file this store writes; unset
+                      until a position is written, when it becomes the exe's sidecar */
+    Config*  _config; /* [1..1] [const] the app's settings */
+    sqlite3* _db;     /* [0..1] [owned] [lock(_lock)] open handle, on demand */
+    SRWLOCK  _lock;   /* guards _db and _path */
+} PosStore;
 
 /* Where playback stopped inside a file. `position_ms` is the offset from the
    start; `duration_ms` is what the file reported at that moment (0 when the
@@ -49,13 +56,15 @@ typedef struct LayerVis {
     int   count;
 } LayerVis;
 
-/* A store for one database. `path` NULL takes the sidecar named after the exe
-   (`<exe>.db`). NULL when the object cannot be allocated. */
-PosStore* posstore_create(const char* path, Config* cfg);
-void      posstore_destroy(PosStore* store);
+/* Set up a store the caller already owns. `cfg` decides which kinds of position
+   are kept. The store cannot fail: its database file is named and opened the
+   first time a position is written. */
+void posstore_init(PosStore* store, Config* cfg);
+void posstore_fini(PosStore* store);
 
-/* The database file this store writes to. */
-const char* posstore_path(const PosStore* store);
+/* The database file this store writes to: the sidecar named after the exe, when
+   no other path was set. NULL when that name cannot be built. */
+const char* posstore_path(PosStore* store);   // [lock]
 
 /* Record a position. false when the database could not be brought up or the
    write failed; a failure never stops the viewer. */

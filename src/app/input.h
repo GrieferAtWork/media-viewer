@@ -146,8 +146,8 @@ typedef struct Binding {
 typedef struct Input {
     bool _button_down;                  /* a left-button press is in progress */
     bool _drag_active;                  /* the pointer moved while that press was held */
-    int _drag_x0, _drag_y0;            /* where the press started */
-    int _drag_x1, _drag_y1;            /* where the pointer last was during the drag */
+    int _drag_x0, _drag_y0;             /* where the press started */
+    int _drag_x1, _drag_y1;             /* where the pointer last was during the drag */
 
     bool _separator_down;               /* a press is dragging the split separator */
 

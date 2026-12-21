@@ -36,14 +36,13 @@
            seed64.png         media with no layers at all.
            ---------------------------------------------------------------- */
 
-static PosStore* probe_store(void)
+static void probe_store(PosStore* store)
 {
     test_posstore_on();
-    Config* cfg = app_config(test_app());
+    posstore_init(store, app_config(test_app()));
     char* path = test_posstore_path();
-    PosStore* store = posstore_create(path, cfg);
+    if (path) test_posstore_set_path(store, path);
     free(path);
-    return store;
 }
 
 static void bar_on(Window* win)
@@ -125,11 +124,10 @@ static bool band_mark_pixel(Window* win, pixel_bgra* out)
 
 static void t39_1_the_store_round_trips_a_layer_state(void)
 {
-    PosStore* store = probe_store();
-    expect(store != NULL, "the position store could not be created: %s", util_last_error());
-    if (!store) return;
+    PosStore store;
+    probe_store(&store);
 
-    expect(test_posstore_clear(store), "the position tables could not be emptied");
+    expect(test_posstore_clear(&store), "the position tables could not be emptied");
 
     LayerState layers[3] = {
         { "Bottom", true,  true  },
@@ -137,13 +135,13 @@ static void t39_1_the_store_round_trips_a_layer_state(void)
         { "Top",    true,  false },
     };
 
-    expect(posstore_save_layers(store, "pdn_names.pdn", layers, 3),
+    expect(posstore_save_layers(&store, "pdn_names.pdn", layers, 3),
            "the layer state could not be written: %s", util_last_error());
-    expect(test_posstore_layer_count(store) == 1,
-           "the layer table holds %d rows after one save", test_posstore_layer_count(store));
+    expect(test_posstore_layer_count(&store) == 1,
+           "the layer table holds %d rows after one save", test_posstore_layer_count(&store));
 
     LayerVis back = { NULL, 0 };
-    expect(posstore_load_layers(store, "pdn_names.pdn", &back),
+    expect(posstore_load_layers(&store, "pdn_names.pdn", &back),
            "the stored layer state could not be read back");
     expect(back.count == 3, "the stored state carries %d layers", back.count);
     if (back.count == 3) {
@@ -153,55 +151,54 @@ static void t39_1_the_store_round_trips_a_layer_state(void)
     }
     free(back.visible);
 
-    expect(posstore_save_layers(store, "pdn_names.pdn", layers, 3),
+    expect(posstore_save_layers(&store, "pdn_names.pdn", layers, 3),
            "the layer state could not be written a second time");
-    expect(test_posstore_layer_count(store) == 1,
-           "the layer table holds %d rows after two saves", test_posstore_layer_count(store));
+    expect(test_posstore_layer_count(&store) == 1,
+           "the layer table holds %d rows after two saves", test_posstore_layer_count(&store));
 
-    expect(posstore_delete_layers(store, "pdn_names.pdn"), "the row could not be deleted");
-    expect(test_posstore_layer_count(store) == 0,
+    expect(posstore_delete_layers(&store, "pdn_names.pdn"), "the row could not be deleted");
+    expect(test_posstore_layer_count(&store) == 0,
            "the layer table still holds %d rows after the delete",
-           test_posstore_layer_count(store));
+           test_posstore_layer_count(&store));
 
     LayerVis gone = { NULL, 0 };
-    expect(!posstore_load_layers(store, "pdn_names.pdn", &gone),
+    expect(!posstore_load_layers(&store, "pdn_names.pdn", &gone),
            "a deleted row still reads back");
     free(gone.visible);
 
-    posstore_destroy(store);
+    posstore_fini(&store);
 }
 
 /* ------------------------------------------ T39.2 the switch keeps the table shut */
 
 static void t39_2_the_switch_keeps_layer_states_out(void)
 {
-    PosStore* store = probe_store();
-    expect(store != NULL, "the position store could not be created: %s", util_last_error());
-    if (!store) return;
+    PosStore store;
+    probe_store(&store);
 
     Config* cfg = app_config(test_app());
-    expect(test_posstore_clear(store), "the position tables could not be emptied");
+    expect(test_posstore_clear(&store), "the position tables could not be emptied");
     expect(posstore_wants_layer_states(cfg), "layer remembering is not switched on");
 
     LayerState layers[2] = { { "A", false, true }, { "B", true, true } };
 
     config_set(cfg, "remember-layer-visibility", "false");
     expect(!posstore_wants_layer_states(cfg), "the switch did not take effect");
-    expect(!posstore_save_layers(store, "pdn_names.pdn", layers, 2),
+    expect(!posstore_save_layers(&store, "pdn_names.pdn", layers, 2),
            "a switched-off store wrote a layer state");
-    expect(test_posstore_layer_count(store) == 0,
+    expect(test_posstore_layer_count(&store) == 0,
            "the layer table holds %d rows with the switch off",
-           test_posstore_layer_count(store));
+           test_posstore_layer_count(&store));
 
     LayerVis nothing = { NULL, 0 };
-    expect(!posstore_load_layers(store, "pdn_names.pdn", &nothing),
+    expect(!posstore_load_layers(&store, "pdn_names.pdn", &nothing),
            "a switched-off store read a layer state");
     free(nothing.visible);
 
     config_set(cfg, "remember-layer-visibility", "true");
     expect(posstore_wants_layer_states(cfg), "the switch did not turn back on");
 
-    posstore_destroy(store);
+    posstore_fini(&store);
 }
 
 /* -------------------------------- T39.3 the mark fills the top-right of its box */

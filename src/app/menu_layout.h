@@ -18,13 +18,13 @@ typedef struct MenuEntry {
     char*        label;       /* [0..1] [owned] custom label; NULL uses the command's own */
     int          icon_id;     /* glyph id from icon_ids.h; 0 = none; ICON_ID_MAX = max */
     bool         mark;        /* the glyph carries the top-right mark: the layer
-                               selection this entry stands for differs from the
-                               visibility the file itself gives */
+                              selection this entry stands for differs from the
+                              visibility the file itself gives */
     bool         optional;    /* hidden when the entry would be greyed */
     bool         spacer;      /* a separator line */
     int          layer_index; /* -1: an ordinary entry; >= 0: a layer of the media,
-                               the entry that toggles its visibility */
-    struct MenuEntry* children;    /* [0..child_count] [owned] the sub-menu */
+                              the entry that toggles its visibility */
+    struct MenuEntry* children; /* [0..child_count] [owned] the sub-menu */
     int          child_count; /* count in children */
 
     /* Written by ui_menu.c while the popup is built. */

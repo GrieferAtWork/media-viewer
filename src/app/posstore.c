@@ -66,13 +66,6 @@ static const char* const k_migrations[] = {
 
 #define MIGRATION_TOTAL (int)countof(k_migrations)
 
-struct PosStore {
-    char*    _path;   /* [1..1] [owned] the file this store writes */
-    Config*  _config; /* [1..1] [const] the app's settings */
-    sqlite3* _db;     /* [0..1] [owned] [lock(_lock)] open handle, on demand */
-    SRWLOCK  _lock;   /* guards _db */
-};
-
 static bool exec_sql(sqlite3* db, const char* sql)
 {
     char* err = NULL;
@@ -83,9 +76,19 @@ static bool exec_sql(sqlite3* db, const char* sql)
     return ok;
 }
 
+/* The file this store writes. With no path set, it is the sidecar named after
+   the exe. Caller holds _lock. NULL when that name cannot be built. */
+static const char* store_path_locked(PosStore* store)
+{
+    if (!store->_path) store->_path = heap_module_sidecar("db");
+    return store->_path;
+}
+
 /* Open the file. NULL when it cannot be opened. */
 static sqlite3* open_db(const char* path)
 {
+    if (!path) { util_set_error("could not name the position database"); return NULL; }
+
     /* The path is UTF-8; sqlite reads a wide name the way the rest of the app
        hands file names to the OS. */
     wchar_t* wide = wide_from_utf8(path);
@@ -154,7 +157,7 @@ static sqlite3* store_db(PosStore* store)
     if (store->_db) return store->_db;
 
     for (int attempt = 0; attempt < 2; ++attempt) {
-        sqlite3* db = open_db(store->_path);
+        sqlite3* db = open_db(store_path_locked(store));
         if (!db) return NULL;
 
         if (run_migrations(db)) {
@@ -181,43 +184,36 @@ static char* store_key(const char* path)
     return heap_absolute_path(path);
 }
 
-PosStore* posstore_create(const char* path, Config* cfg)
+void posstore_init(PosStore* store, Config* cfg)
 {
+    app_assert(store != NULL);
     app_assert(cfg != NULL);
-    char* file = (path && path[0]) ? heap_strdup(path) : heap_module_sidecar("db");
-    if (!file) { util_set_error("could not name the position database"); return NULL; }
-
-    PosStore* store = (PosStore*)calloc(1, sizeof(PosStore));
-    if (!store) {
-        free(file);
-        util_set_error("out of memory for the position store");
-        return NULL;
-    }
 
     InitializeSRWLock(&store->_lock);
-    store->_path   = file;
+    store->_path   = NULL;
     store->_config = cfg;
-    return store;
+    store->_db     = NULL;
 }
 
-void posstore_destroy(PosStore* store)
+void posstore_fini(PosStore* store)
 {
     app_assert(store != NULL);
 
     AcquireSRWLockExclusive(&store->_lock);
     if (store->_db) sqlite3_close(store->_db);
-    store->_db = NULL;
     free(store->_path);
     ReleaseSRWLockExclusive(&store->_lock);
 
     DBG_memset(store, sizeof(*store));
-    free(store);
 }
 
-const char* posstore_path(const PosStore* store)
+const char* posstore_path(PosStore* store)   // [lock]
 {
     app_assert(store != NULL);
-    return store->_path;
+    AcquireSRWLockExclusive(&store->_lock);
+    const char* path = store_path_locked(store);
+    ReleaseSRWLockExclusive(&store->_lock);
+    return path;
 }
 
 bool posstore_wants_video_positions(Config* cfg)   // [lock]

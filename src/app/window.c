@@ -42,7 +42,7 @@ struct Window {
     DropTarget        _drop_target;        /* [owned] the shell and OLE drop target of this window */
     Application*      _app;              /* [1..1] [const] the app this window belongs to */
     HWND              _rename_popup;     /* [0..1] this window's open rename popup */
-    PosStore*         _posstore;         /* [0..1] [owned] remembered positions of this window's media */
+    PosStore          _posstore;         /* remembered positions of this window's media */
 
     bool            _fullscreen;           /* the client area covers the whole monitor */
     bool            _leave_tracking_armed; /* a WM_MOUSELEAVE request is outstanding */
@@ -181,7 +181,7 @@ ChangeWatchManager* window_change_manager(Window* w) { app_assert(w != NULL); re
 /* The drop target of this window: prepared with it, ended with it. */
 DropTarget* window_drop_target(Window* w) { app_assert(w != NULL); return &w->_drop_target; }
 
-PosStore* window_posstore(Window* w) { app_assert(w != NULL); return w->_posstore; }
+PosStore* window_posstore(Window* w) { app_assert(w != NULL); return &w->_posstore; }
 
 /* The app this window belongs to. */
 Application* window_app(Window* w) { app_assert(w != NULL); return w->_app; }
@@ -851,7 +851,7 @@ Window* window_create(Application* app, const char* title)
 
     /* The file the window remembers positions in: its database is opened the
        first time one is written. */
-    w->_posstore = posstore_create(NULL, app_config(w->_app));
+    posstore_init(&w->_posstore, app_config(w->_app));
 
     dpi = GetDpiForWindow(w->_hwnd);
 
@@ -918,7 +918,7 @@ void window_destroy(Window* w)
     if (w->_hwnd)
         gle_warnif(!SetWindowLongPtrW(w->_hwnd, GWLP_USERDATA, (LONG_PTR)NULL));
 
-    touchpad_motion_fini(window_touchpad(w));        /* the pad goes with the window */
+    touchpad_motion_fini(window_touchpad(w));      /* the pad goes with the window */
     if (w->_hwnd) drop_target_fini(window_drop_target(w));  /* the target goes with the HWND */
     render_fini(window_render(w));                 /* the media items, their decode threads and their
                                                    panes go with the window; releasing the items
@@ -926,8 +926,7 @@ void window_destroy(Window* w)
     watch_manager_fini(window_change_manager(w));  /* no file is watched any more */
     window_close_about(w);                         /* the About window goes with its owner */
     vieworder_fini(window_view_order(w));          /* the walk stops with the window */
-    posstore_destroy(w->_posstore);                /* remembered positions go with it */
-    w->_posstore = NULL;
+    posstore_fini(&w->_posstore);                  /* remembered positions go with it */
     /* Notifications posted but never dispatched: their path strings are freed
        here, before the queue goes with the HWND. */
     MSG pending;

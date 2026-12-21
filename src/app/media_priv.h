@@ -78,8 +78,8 @@ struct Media {
                                           gives */
     int                 _layer_count;
     bool                _layers_dirty;    /* the visibility differs from the one this
-                                           item was loaded with: worth keeping for the
-                                           file when it leaves the screen */
+                                          item was loaded with: worth keeping for the
+                                          file when it leaves the screen */
     bool                _inherited;       /* _view was taken over from the object this one
                                           replaces; cleared by the first stage */
     bool                _text_pending;    /* the saved reading place is put back as soon
@@ -117,7 +117,7 @@ struct Media {
        displayed size, kernel, window, media background and bar colour stay the same. */
     bool                _scene_valid;     /* every field below describes a real composite */
     const pixel_bgra*  _scene_px;         /* [valid_if(_scene_valid)] the media's own
-                                           pixel buffer the scene was painted from */
+                                          pixel buffer the scene was painted from */
     long long           _scene_gen;       /* [valid_if(_scene_valid)] content generation of those pixels */
     int                 _scene_dw, _scene_dh; /* [valid_if(_scene_valid)] displayed media size */
     ScaleKernel         _scene_kernel;    /* [valid_if(_scene_valid)] kernel the scene was scaled with */
