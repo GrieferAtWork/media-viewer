@@ -107,8 +107,10 @@ counters (`image_live_buffers`, `image_live_bytes`) live on the
 `Application` the stub call is made with (`src/app/application.h`); the rest of
 the runtime state the harness keeps lives in the `TestContext` object
 (`src/app/test_context.c`): `test_context()` returns it, `test_context_init()` /
-`test_context_fini()` set it up and release it. `test_app()` is the suite's
-`Application`. A test that needs a session end to seed the view order gives its
+`test_context_fini()` set it up and release it. `test_app()` is the thread-local
+suite `Application` (`static __declspec(thread) TestContext g_test_context`), so
+those counters are per-test: a test running beside other tests counts only its own
+buffers. A test that needs a session end to seed the view order gives its
 app a file of its own with `app_set_seed_file()`; without one the process temp
 seed file is used.
 

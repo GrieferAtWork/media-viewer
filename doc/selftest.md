@@ -107,16 +107,16 @@ container magic: the extension alone identifies it), `empty.png` (0 B),
 
 ## Solo tests
 
-A test that counts a process-wide resource sees the resources held by the tests
-running beside it. Such a test is registered with `SOLO_UNIT_TEST`/`SOLO_INTEGRATION_TEST`:
-it is handed out only when no other test is running, and no other test starts while
-it runs (`doc/harness.md`).
+`test_app()` is thread-local (`test_context.c`: `static __declspec(thread)
+TestContext g_test_context`), so every running test has its own `Application`.
+`test_image_live_buffers()`, `test_image_live_bytes()`, `test_failure_count()` and the
+thread's last error belong to that app: they are per-test and safe to read while other
+tests run in parallel. Such a test is registered normally (`UNIT_TEST`/`INTEGRATION_TEST`).
 
-`test_app()` is a per-thread context (`test_context.c`: `static __declspec(thread)
-TestContext g_test_context`, one `Application` per test), so `test_image_live_buffers()`,
-`test_failure_count()` and the per-thread last error are each a test's own - counting
-them needs no solo registration. Process-wide means the loader worker pool, the window/GDI
-state and the debug heap tracker.
+Solo registration (`SOLO_UNIT_TEST`/`SOLO_INTEGRATION_TEST`) is only for tests that count
+a genuinely process-wide resource: the loader worker pool, the window/GDI state, the
+debug heap tracker. Such a test is handed out only when no other test is running, and
+no other test starts while it runs (`doc/harness.md`).
 
 - T8.5 — animation residency across the shared loader pool
 
@@ -203,10 +203,9 @@ overlay state of the shown item.
   FAIL  T16.26   2 buffers are live after the cache was emptied
 ```
 
-The live-buffer count is process-wide, so a decode still running on a loader thread
-of a test on the other suite thread is counted while this test compares against its
-baseline. (REVIEW: Wrong -- `test_image_live_buffers()` uses `test_app()`, which is
-per-test, so something else must be wrong here)
+A loader worker that already claimed a preload slot is still decoding when the count is
+dropped to 0: its `Image` reaches the cache - and is released from it - after the test
+has read the live-buffer baseline.
 
 ## Budget issues
 

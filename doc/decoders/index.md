@@ -54,7 +54,8 @@ pixels only: no channel count, no error string; the reason a decode failed belon
 to the media item. `image_init(im, app)` records the app the image belongs to;
 `test_image_live_buffers()`/`test_image_live_bytes()` count the BGRA buffers that
 app's images currently hold (every `image_alloc`/`image_set` increments, every
-`image_clear`/`image_fini` decrements).
+`image_clear`/`image_fini` decrements). Each test has its own app (`test_app()` is
+thread-local), so the counts of tests running in parallel never mix.
 
 ## Error reporting
 
