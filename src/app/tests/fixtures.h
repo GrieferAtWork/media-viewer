@@ -557,6 +557,7 @@ void require_fixture_dds_r10a2(void);
 void require_fixture_dds_bc1(void);
 void require_fixture_dds_bc1_trans(void);
 void require_fixture_dds_bc1_ramp(void);
+void require_fixture_dds_bc1_opaque(void);
 void require_fixture_dds_bc2(void);
 void require_fixture_dds_bc3(void);
 void require_fixture_dds_bc3_ramp(void);

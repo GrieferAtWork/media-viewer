@@ -355,6 +355,7 @@ static void t33_6_bc1_blocks_carry_two_colours(void)
     require_fixture_dds_bc1();
     require_fixture_dds_bc1_ramp();
     require_fixture_dds_bc1_trans();
+    require_fixture_dds_bc1_opaque();
 
     Image im;
     image_init(&im, test_app());
@@ -410,6 +411,25 @@ static void t33_6_bc1_blocks_carry_two_colours(void)
                        pixel_bgra_getb(px), pixel_bgra_geta(px));
             }
         }
+    }
+    image_fini(&im);
+
+    /* A block whose colours are out of order (colour0 > colour1): index 3 is the
+       third interpolation and no texel is transparent, not even a black one. */
+    image_init(&im, test_app());
+    if (dds_picture("dds_bc1_opaque.dds", &im)) {
+        expect_dds_pixels(&im, &DDS_BC1_OPAQUE, "dds_bc1_opaque.dds");
+
+        pixel_bgra black = test_image_px(&im, 1, 0);
+        expect(pixel_bgra_getr(black) == 0 && pixel_bgra_getg(black) == 0 &&
+               pixel_bgra_getb(black) == 0,
+               "index 1 of a block with colour1 0 reads as (%d,%d,%d,%d)",
+               pixel_bgra_getr(black), pixel_bgra_getg(black),
+               pixel_bgra_getb(black), pixel_bgra_geta(black));
+        expect(pixel_bgra_geta(black) == 255,
+               "a black texel of an opaque BC1 block has alpha %d",
+               pixel_bgra_geta(black));
+        expect(!image_has_alpha(&im), "dds_bc1_opaque.dds reports alpha");
     }
     image_fini(&im);
 }

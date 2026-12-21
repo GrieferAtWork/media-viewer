@@ -26,7 +26,8 @@ top level. The whole 128-byte head is read before the header is trusted.
   then the colours at 8 and the indices at 12. Texel `dy * 4 + dx` of the block.
 - Each 5-bit or 6-bit block colour channel is spread to 8 bits before the indices are
   interpolated: index 2 is `(2*c0 + c1) / 3`, index 3 `(c0 + 2*c1) / 3`. In BC1 with
-  `c0 <= c1` index 3 is transparent and index 2 the midpoint. BC2 alpha is the
+  `c0 <= c1` index 3 is transparent (alpha 0) and index 2 the midpoint; every other BC1 texel is
+  opaque, a black one included. BC2 alpha is the
   4-bit nibble times 17; BC3 alpha uses the two endpoints, picking 0 and 255 for
   codes 6 and 7 when the endpoints are in ascending order.
 - `open` validates the header and decodes the picture in one row pass, reporting
@@ -58,8 +59,9 @@ shows: the seeded pixel, `alpha` when the spec sets it, the one channel value fo
 luminance or alpha format, and the block's colour (or its interpolated index) for a
 block format. `fixture_dds_code(value, bits)` is the stored sample, `fixture_dds_quant
 (value, bits)` the 8-bit value it decodes to. A BC block packs its two colours from the
-seed of the block's top-left texel; `transparent` sets every BC1 index to 3, `ramp`
-walks the indices — and the BC3 alpha codes — 0..3 across a block.
+seed of the block's top-left texel; `transparent` sets every BC1 index to 3, `opaque`
+makes colour 1 black, `ramp` walks the indices — and the BC3 alpha codes — 0..3 across
+a block.
 
 | name | shape | used by |
 |---|---|---|
@@ -68,7 +70,7 @@ walks the indices — and the BC3 alpha codes — 0..3 across a block.
 | `dds_565.dds`, `dds_4444.dds` | 9x7 5:6:5 seed 303 / 8x8 4:4:4:4, alpha 128, seed 304 | T33.4 |
 | `dds_lum8.dds`, `dds_lum16.dds`, `dds_a8.dds` | 8x6 / 6x4 / 5x5, one channel, seeds 305, 306, 307 | T33.3, T33.5 |
 | `dds_r10a2.dds` | 8x8, 10:10:10:2, seed 308, alpha 100 | T33.4 |
-| `dds_bc1.dds`, `dds_bc1_trans.dds`, `dds_bc1_ramp.dds` | 8x8 DXT1, seed 309: plain, every index 3, indices 0..3 | T33.6, T33.18 |
+| `dds_bc1.dds`, `dds_bc1_trans.dds`, `dds_bc1_ramp.dds`, `dds_bc1_opaque.dds` | 8x8 DXT1, seed 309 / 327: plain, every index 3, indices 0..3, indices 0..3 with colour1 0 | T33.6, T33.18 |
 | `dds_bc2.dds` | 8x8 DXT3, seed 311, alpha nibbles `255 - 60 * (x % 4)` | T33.2, T33.7 |
 | `dds_bc3.dds`, `dds_bc3_ramp.dds` | 8x8 DXT5, seed 312 / alpha 210, codes 0..3 and alpha1 0 | T33.8, T33.16 |
 | `dds_dx10.dds`, `dds_dx10_bc3.dds` | 8x8 DX10 header, R8G8B8A8 / BC3, seeds 313, 314 | T33.3, T33.9 |

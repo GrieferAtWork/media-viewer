@@ -33,6 +33,7 @@ typedef struct DdsSpec {
     int cut_rows;        /* >= 0: only that many pixel rows are written */
     const char* fourcc;  /* the fourcc to write, when it is not the format's own */
     int ramp;            /* a block's texels use codes 0,1,2,3 in turn */
+    int opaque;          /* BC1 colour 1 is 0, so the block has no transparent index */
 } DdsSpec;
 
 extern const DdsSpec DDS_RGBA;        /* 16x12, 32-bit RGBA, seed 300 */
@@ -47,6 +48,7 @@ extern const DdsSpec DDS_R10A2;       /* 8x8, 10:10:10:2, seed 308 */
 extern const DdsSpec DDS_BC1;         /* 8x8, DXT1, seed 309 */
 extern const DdsSpec DDS_BC1_TRANS;   /* 8x8, DXT1, every texel transparent */
 extern const DdsSpec DDS_BC1_RAMP;    /* 8x8, DXT1, codes 0..3 across a block */
+extern const DdsSpec DDS_BC1_OPAQUE;  /* 8x8, DXT1, colour 1 black: no transparent index */
 extern const DdsSpec DDS_BC2;         /* 8x8, DXT3, seed 311 */
 extern const DdsSpec DDS_BC3;         /* 8x8, DXT5, seed 312 */
 extern const DdsSpec DDS_BC3_RAMP;    /* 8x8, DXT5, codes 0..3, alpha1 = 0 */

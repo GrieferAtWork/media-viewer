@@ -40,7 +40,9 @@ const DdsSpec DDS_BC1       = { "dds_bc1.dds",       8,  8,  1, 0,  0, 0, 0, 0,
 const DdsSpec DDS_BC1_TRANS = { "dds_bc1_trans.dds", 8,  8,  1, 0,  0, 0, 0, 0,
                                 0, 0, 0, 1, 310, -1, 0, 0, 0, 0, 0, -1 };
 const DdsSpec DDS_BC1_RAMP  = { "dds_bc1_ramp.dds",  8,  8,  1, 0,  0, 0, 0, 0,
-                                0, 0, 0, 0, 311, -1, 0, 0, 0, 0, 0, -1, NULL, 1 };
+                                0, 0, 0, 0, 311, -1, 0, 0, 0, 0, 0, -1, NULL, 1, 0 };
+const DdsSpec DDS_BC1_OPAQUE = { "dds_bc1_opaque.dds", 8, 8, 1, 0, 0, 0, 0, 0,
+                                0, 0, 0, 0, 327, -1, 0, 0, 0, 0, 0, -1, NULL, 1, 1 };
 const DdsSpec DDS_BC2       = { "dds_bc2.dds",       8,  8,  2, 0,  0, 0, 0, 0,
                                 0, 0, 0, 0, 311, -1, 0, 0, 0, 0, 0, -1, NULL, 1 };
 const DdsSpec DDS_BC3       = { "dds_bc3.dds",       8,  8,  3, 0,  0, 0, 0, 0,
@@ -147,7 +149,8 @@ pixel_bgra fixture_dds_pixel(const DdsSpec* s, int x, int y)
         unsigned short c0 = pack565(fixture_dds_code(br, 5),
                                    fixture_dds_code(bg, 6),
                                    fixture_dds_code(bb, 5));
-        unsigned short c1 = (s->transparent || s->ramp) ? 0xFFFFu : c0;
+        unsigned short c1 = s->opaque ? 0u
+                    : (s->transparent || s->ramp) ? 0xFFFFu : c0;
 
         int r0, g0, b0, r1, g1, b1;
         unpack565(c0, &r0, &g0, &b0);
@@ -180,7 +183,7 @@ pixel_bgra fixture_dds_pixel(const DdsSpec* s, int x, int y)
             sa = s->ramp ? (code == 0 ? ba : (code == 1 ? 0 : (int)(((8 - code) * ba) / 7)))
                          : ba;
         }
-        else                 sa = (sr | sg | sb) ? 255 : 0;
+        else                 sa = 255;
 
         return pixel_bgra_of(sb, sg, sr, sa);
     }
@@ -334,7 +337,7 @@ static void put_block(Buf* b, const DdsSpec* s, int bx, int by)
                                 fixture_dds_code(bl, 5));
 
     put_le16(b, c0);
-    put_le16(b, (s->transparent || s->ramp) ? 0xFFFFu : c0);
+    put_le16(b, s->opaque ? 0u : ((s->transparent || s->ramp) ? 0xFFFFu : c0));
 
     unsigned idxbits = 0;
     for (int t = 0; t < 16; ++t) {
@@ -399,6 +402,7 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_dds_r10a2)       { Buf b; buf_init(&b); b
 DEFINE_REQUIRE_FIXTURE(require_fixture_dds_bc1)         { Buf b; buf_init(&b); build_dds(&b, &DDS_BC1);       if (!write_buf("dds_bc1.dds", &b)) printf("[fixtures] dds_bc1.dds: %s\n", util_last_error()); buf_free(&b); }
 DEFINE_REQUIRE_FIXTURE(require_fixture_dds_bc1_trans)   { Buf b; buf_init(&b); build_dds(&b, &DDS_BC1_TRANS); if (!write_buf("dds_bc1_trans.dds", &b)) printf("[fixtures] dds_bc1_trans.dds: %s\n", util_last_error()); buf_free(&b); }
 DEFINE_REQUIRE_FIXTURE(require_fixture_dds_bc1_ramp)    { Buf b; buf_init(&b); build_dds(&b, &DDS_BC1_RAMP);  if (!write_buf("dds_bc1_ramp.dds", &b)) printf("[fixtures] dds_bc1_ramp.dds: %s\n", util_last_error()); buf_free(&b); }
+DEFINE_REQUIRE_FIXTURE(require_fixture_dds_bc1_opaque)  { Buf b; buf_init(&b); build_dds(&b, &DDS_BC1_OPAQUE); if (!write_buf("dds_bc1_opaque.dds", &b)) printf("[fixtures] dds_bc1_opaque.dds: %s\n", util_last_error()); buf_free(&b); }
 DEFINE_REQUIRE_FIXTURE(require_fixture_dds_bc2)         { Buf b; buf_init(&b); build_dds(&b, &DDS_BC2);       if (!write_buf("dds_bc2.dds", &b)) printf("[fixtures] dds_bc2.dds: %s\n", util_last_error()); buf_free(&b); }
 DEFINE_REQUIRE_FIXTURE(require_fixture_dds_bc3)         { Buf b; buf_init(&b); build_dds(&b, &DDS_BC3);       if (!write_buf("dds_bc3.dds", &b)) printf("[fixtures] dds_bc3.dds: %s\n", util_last_error()); buf_free(&b); }
 DEFINE_REQUIRE_FIXTURE(require_fixture_dds_bc3_ramp)    { Buf b; buf_init(&b); build_dds(&b, &DDS_BC3_RAMP);  if (!write_buf("dds_bc3_ramp.dds", &b)) printf("[fixtures] dds_bc3_ramp.dds: %s\n", util_last_error()); buf_free(&b); }

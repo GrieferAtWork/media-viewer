@@ -166,9 +166,11 @@ static int chan6(int raw)
 /* The colour of one texel of a BC1/BC2/BC3 block: the 8 bytes at `col` hold two
    16-bit 5:6:5 colours and the 16 2-bit indices follow them. The two colours are
    spread to 8 bits before the indices 2 and 3 are interpolated, so each channel
-   is averaged on its own. BC1 writes index 3 as transparent when colour 0 is not
-   greater than colour 1. */
-static void bc_color(const unsigned char* col, int bc, int idx, int* r, int* g, int* b)
+   is averaged on its own. BC1 has no alpha of its own: index 3 of a block whose
+   colour 0 is not greater than colour 1 is transparent, every other texel is
+   opaque, whatever its colour. */
+static void bc_color(const unsigned char* col, int bc, int idx,
+                     int* r, int* g, int* b, int* a)
 {
     app_assert(col != NULL);
 
@@ -182,12 +184,14 @@ static void bc_color(const unsigned char* col, int bc, int idx, int* r, int* g, 
     int g1 = chan6((int)((c1 >> 5) & 0x3F));
     int b1 = chan5((int)(c1 & 0x1F));
 
+    *a = 255;
+
     if (idx == 0) {
         *r = r0; *g = g0; *b = b0;
     } else if (idx == 1) {
         *r = r1; *g = g1; *b = b1;
     } else if (bc == 1 && c0 <= c1) {
-        if (idx == 3) { *r = 0; *g = 0; *b = 0; return; }
+        if (idx == 3) { *r = 0; *g = 0; *b = 0; *a = 0; return; }
         *r = (r0 + r1) / 2;
         *g = (g0 + g1) / 2;
         *b = (b0 + b1) / 2;
@@ -468,11 +472,10 @@ static bool dds_row(const DdsCtx* c, const unsigned char* row, pixel_bgra* raste
                 int r, g, b, a;
                 int idx = (int)((blk[idx_off + texel / 4] >> ((texel % 4) * 2)) & 3ULL);
 
-                bc_color(blk + col_off, c->pix.bc, idx, &r, &g, &b);
+                bc_color(blk + col_off, c->pix.bc, idx, &r, &g, &b, &a);
 
                 if (c->pix.bc == 2)      a = bc2_alpha(blk, texel);
                 else if (c->pix.bc == 3) a = bc3_alpha(blk, texel);
-                else                     a = (r | g | b) ? 255 : 0;
 
                 if (a < 255) *state = ALPHA_YES;
 
