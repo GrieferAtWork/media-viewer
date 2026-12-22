@@ -480,9 +480,11 @@ static void t2_19_ole_drop_shows_file(Window* win)
     DWORD effect = drop_on_window(win, &obj);
     expect(effect == DROPEFFECT_COPY, "the drop reported %u instead of DROPEFFECT_COPY", effect);
 
+    ViewOrder* vo = window_view_order(win);
+    expect(test_vo_wait_complete(vo, 1000), "the view order never settled after the drop");
     expect(test_render_wait_idle(window_render(win), 1000), "the dropped media never finished loading");
 
-    const char* current = vo_current_path(window_view_order(win));
+    const char* current = vo_current_path(vo);
     expect(current != NULL, "the view order has no current file after the drop");
     if (current) {
         char* pipe = expected_pipe("dropped64.png");
@@ -576,6 +578,7 @@ static void t2_21_drop_contents_as_stream(Window* win)
     DWORD effect = drop_on_window(win, &obj);
     expect(effect == DROPEFFECT_COPY, "the streamed drop reported %u", effect);
 
+    expect(test_vo_wait_complete(window_view_order(win), 1000), "the view order never settled after the streamed drop");
     expect(test_render_wait_idle(window_render(win), 1000), "the streamed media never finished loading");
 
     const char* current = vo_current_path(window_view_order(win));
@@ -668,10 +671,13 @@ static void t2_24_shell_drop_files(Window* win)
 
     SendMessageW(window_handle(win), WM_DROPFILES, (WPARAM)(HDROP)h, 0);
 
-    const char* current = vo_current_path(window_view_order(win));
+    ViewOrder* vo = window_view_order(win);
+    expect(test_vo_wait_complete(vo, 1000), "the view order never settled after the shell drop");
+    expect(test_render_wait_idle(window_render(win), 1000), "the shell drop never finished loading");
+
+    const char* current = vo_current_path(vo);
     expect(current && _stricmp(path_basename(current), "shell-drop.png") == 0,
            "the shell drop opened '%s'", current ? current : "");
-    expect(test_render_wait_idle(window_render(win), 1000), "the shell drop never finished loading");
 
     /* The dropped file is on screen: the media area carries it. */
     MediaRect area = test_display_rect(win);

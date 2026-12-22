@@ -163,29 +163,6 @@ the issue starts.
 
 ---
 
-### T2.19
-
-```
-  FAIL  T2.19    the view order has no current file after the drop
-```
-
-```
-  FAIL  T2.19    the dropped file was opened as '▌▌▌▌▌▌▌▌▌▌▌▌▌▌▌▌▌▌▌▌▌▌▌▌▌▌▌▌▌▌▌▌▌▌▌▌▌▌▌▌▌▌▌▌▌', expected the pipe '\\.\pipe\media-viewer-9744\dropped64.png'
-```
-
-The view-order loader thread writes the current entry while the drop handler is
-setting it.
-
-### T2.24
-
-```
-  FAIL  T2.24    the shell drop opened ''
-```
-
-The `WM_DROPFILES` handler reads the dropped name through `DragQueryFileW` while
-other tests are still opening and closing windows on their loader threads; in a
-full release run the query occasionally returns an empty name.
-
 ### T16.22
 
 ```
