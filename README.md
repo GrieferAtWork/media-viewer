@@ -11,7 +11,7 @@ A general-purpose image/video/text viewer application for Windows.
 
 **Multi-media**:
 
-- Still images
+- Still images (+Visible-layer selection)
 - Animations
 - Video (+Audio)
 - Text (+Split-screen Media+Text pairing)
@@ -61,13 +61,6 @@ A general-purpose image/video/text viewer application for Windows.
 - **No** Internet required (or used)
 - Nothing here touches the web, and you have my promise that won't change
 
-## Building
-
-1. Get FFmpeg's latest [win64 build from here](https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-lgpl-shared.zip)
-2. Extract to `src/external/FFmpeg`
-3. Make sure you have Visual Studio installed (any decently-modern one should do; I'm using Community 2022)
-4. Run `build.bat`
-
 ## Download/Installation
 
 1. Download the latest release [from here](https://github.com/GrieferAtWork/media-viewer/releases)
@@ -79,6 +72,15 @@ A general-purpose image/video/text viewer application for Windows.
 1. Same as *Installation*
 2. Optional: to enable support for newly added file types, open Settings (CTRL+P) -> Media list -> Media view-order filter, reset that config, and save
 
+## Building
+
+1. Make sure you have Visual Studio installed (any decently-modern one should do; I'm using Community 2022)
+2. Run `build.bat`
+3. (Optional)
+	1. Get FFmpeg's latest [win64 build from here](https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-lgpl-shared.zip)
+	2. Extract DLLs to `out` and/or `out/dist`
+	3. Extract `ffmpeg.exe` to `out` (used by tests)
+
 ## Q/A
 
 **Is this vibe-coded?**
@@ -87,5 +89,5 @@ Yes. About 98% of code is written by a self-hosted `Qwen3.8-Flash-Next Q2_0`. Th
 **Is this Readme written by AI?**
 No. Last I checked, I'm still flesh and blood :)
 
-**Will this work on linux?**
+**Will this work on Linux?**
 Sadly, no. The whole point of this project was to create a **properly integrated** replacement for Windows's outdated *Windows Photo Viewer*.
