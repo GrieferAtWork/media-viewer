@@ -338,12 +338,44 @@ void expect_region_is(const Frame* f, int x0, int y0, int x1, int y1,
 void test_probe_begin(void) { TestContext* ctx = test_context(); ctx->probe_depth++; ctx->probe_failures = 0; }
 int  test_probe_end(void)   { TestContext* ctx = test_context(); if (ctx->probe_depth > 0) ctx->probe_depth--; return ctx->probe_failures; }
 
+/* Wall-clock time spent inside a budget freeze (test_budget_pause/resume) is not
+   charged to the running test: the clock reads as if it stood still while frozen. */
 static long long live_elapsed_ms(void)
 {
     TestContext* ctx = test_context();
     LARGE_INTEGER now;
-    gle_warnif(!QueryPerformanceCounter(&now));
-    return (now.QuadPart - ctx->test_start.QuadPart) * 1000 / ctx->qpc_freq.QuadPart;
+    if (ctx->pause_depth > 0) now = ctx->pause_start;
+    else gle_warnif(!QueryPerformanceCounter(&now));
+
+    long long elapsed = (now.QuadPart - ctx->test_start.QuadPart) * 1000 / ctx->qpc_freq.QuadPart;
+    elapsed -= ctx->paused_ms;
+    return elapsed < 0 ? 0 : elapsed;
+}
+
+void test_budget_pause(void)
+{
+    TestContext* ctx = test_try_getcontext();
+    if (!ctx) return;
+
+    LARGE_INTEGER now;
+    BOOL ok = QueryPerformanceCounter(&now);
+    gle_warnif(!ok);
+    if (ctx->pause_depth++ == 0 && ok) ctx->pause_start = now;
+}
+
+void test_budget_resume(void)
+{
+    TestContext* ctx = test_try_getcontext();
+    if (!ctx || ctx->pause_depth == 0) return;
+
+    LARGE_INTEGER now;
+    BOOL ok = QueryPerformanceCounter(&now);
+    gle_warnif(!ok);
+    if (ctx->pause_depth == 1 && ok) {
+        long long frozen = (now.QuadPart - ctx->pause_start.QuadPart) * 1000 / ctx->qpc_freq.QuadPart;
+        if (frozen > 0) ctx->paused_ms += frozen;
+    }
+    ctx->pause_depth--;
 }
 
 long long test_elapsed_ms(void)     { return live_elapsed_ms(); }

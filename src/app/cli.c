@@ -2,7 +2,6 @@
 
 #include "cli.h"
 #include "util.h"
-#include "dynlib/ffmpeg.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -75,7 +74,6 @@ void cli_print_usage(void)
 #endif // !WITHOUT_TESTS
     printf("  --restore-session=<file>   restore the session written to <file> when the OS ended the\n");
     printf("                             previous run: its window, its media and its view-order\n");
-    printf("  --preload-ffmpeg-dlls      load the FFmpeg DLLs and exit: warms the OS link cache\n");
 }
 
 /* quiet: no message is printed, for callers (the self-test) that check the
@@ -240,9 +238,6 @@ bool cli_init(int argc, char** argv, CliOptions* out, bool quiet)
             }
             free(out->restore_session_file);
             out->restore_session_file = heap_strdup(a + 18);
-        } else if (strcmp(a, "--preload-ffmpeg-dlls") == 0) {
-            ffmpeg_require();
-            exit(0); // Don't care about leaks here - windows'll clean everything up
         } else if (a[0] == '-') {
             if (!quiet) {
                 printf("unknown option: %s\n", a);

@@ -48,10 +48,6 @@ the two sets of same-named headers cannot collide.
   of `AV_LOG_ERROR` or worse to a buffer, and `test_ffmpeg_log_text()` returns it
   (caller frees). Off, the default callback is restored and the log goes to stdout.
 
-`--preload-ffmpeg-dlls` on the command line runs `ffmpeg_require()` and exits; the
-OS link cache is cold after every build, and this warms it before the suite runs
-(`test.bat`).
-
 ## Hardware decoding entry points
 
 The binding also resolves `avcodec_find_decoder_by_name`, `avcodec_get_hw_config`,

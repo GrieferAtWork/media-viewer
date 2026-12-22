@@ -766,12 +766,25 @@ unsigned char* fixture_decode_rgba(const char* path, int* w, int* h)
     return rgba;
 }
 
-/* The INIT_ONCE executor behind DEFINE_REQUIRE_FIXTURE: it runs the writer
-   handed to it as parameter exactly once. */
-BOOL fixture_once_exec(PINIT_ONCE once, PVOID parameter, PVOID* context)
+/* The INIT_ONCE executor behind fixture_once: it runs the writer handed to it
+   as parameter exactly once. */
+static BOOL fixture_once_exec(PINIT_ONCE once, PVOID parameter, PVOID* context)
 {
     (void)once;
     (void)context;
     ((void (*)(void))parameter)();
     return TRUE;
+}
+
+/* Run a fixture writer exactly once. The budget is frozen for the whole call,
+   so a thread parked inside InitOnceExecuteOnce - waiting for the thread that is
+   generating the fixture - is not charged for the wait either. */
+void fixture_once(PINIT_ONCE once, void (*impl)(void))
+{
+    app_assert(once != NULL);
+    app_assert(impl != NULL);
+
+    test_budget_pause();
+    (void)InitOnceExecuteOnce(once, fixture_once_exec, impl, NULL);
+    test_budget_resume();
 }

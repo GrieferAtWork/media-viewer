@@ -20,7 +20,9 @@
    harness runs the tables in phase order. `expect()` records a failure for the
    test that is currently running; every test has a 1 second budget. A test that
    runs past the budget is re-run (state reset again), up to two extra times; it
-   counts as a failure only when every attempt is over budget.
+   counts as a failure only when every attempt is over budget. Time inside a
+   `test_budget_pause()`/`test_budget_resume()` pair - fixture generation, which is
+   what `DEFINE_REQUIRE_FIXTURE` wraps - is not part of that budget.
    A crash is caught by the guard around the thread that runs the test (main.c for
    the main thread, `test_pool_worker()` for a pool worker), which prints the
    exception and exits. test_run_all() returns 0 when
@@ -111,6 +113,11 @@ int  test_probe_end(void);              /* failures caught inside the probe */
 
 long long   test_elapsed_ms(void);      /* ms spent so far in that test */
 bool        test_budget_tripped(void);  /* current test over TEST_BUDGET_MS? */
+/* Freeze/unfreeze the running test's budget clock: wall-clock time between pause
+   and resume is not charged to it. Nested pauses are allowed; outside a running
+   test both calls do nothing. */
+void        test_budget_pause(void);
+void        test_budget_resume(void);
 bool        test_budget_would_trip(long long ms);
 bool        test_budget_is_last_attempt(int attempt); /* attempt == TEST_BUDGET_ATTEMPTS? */
 int         test_failure_count(void);

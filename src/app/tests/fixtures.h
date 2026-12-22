@@ -18,24 +18,24 @@
    require_fixture_<name>() function; a test calls the ones it uses.
    -------------------------------------------------------------------------- */
 
-/* The INIT_ONCE executor of DEFINE_REQUIRE_FIXTURE: `Parameter` is the
-   implementation to run. */
-BOOL fixture_once_exec(PINIT_ONCE once, PVOID parameter, PVOID* context);
-
 /* One require function per fixture file. The implementation runs once, no
-   matter how many tests or threads ask for it.
+   matter how many tests or threads ask for it; the time it takes - and the time
+   a thread waiting for it is parked - is not charged to the running test's
+   budget.
 
    DEFINE_REQUIRE_FIXTURE(require_fixture_seed8_png)
    {
        fixture_write_png("seed8.png", 8, 8, 1);
    }
 */
+void fixture_once(PINIT_ONCE once, void (*impl)(void));
+
 #define DEFINE_REQUIRE_FIXTURE(name) \
     static void name##_impl(void); \
     void name(void) \
     { \
         static INIT_ONCE name##_once = INIT_ONCE_STATIC_INIT; \
-        (void)InitOnceExecuteOnce(&name##_once, fixture_once_exec, name##_impl, NULL); \
+        fixture_once(&name##_once, name##_impl); \
     } \
     static void name##_impl(void)
 

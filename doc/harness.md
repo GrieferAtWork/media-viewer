@@ -14,7 +14,6 @@ media-viewer.exe --selftest [--list | --only <ID>[,<ID>...] | --phase <N>[,<N>..
 media-viewer.exe --settings-shot=<tab>   save build\selftest\settings-<tab>.png and exit (`all` captures every tab)
 media-viewer.exe --test-decode <file>    decode <file> headlessly, print every step, exit (`doc/decodetest.md`)
 media-viewer.exe [file] [--perf-log] [--vo-seed=<file>]
-media-viewer.exe --preload-ffmpeg-dlls      loads the FFmpeg dlls and exits
 ```
 
 `build.bat` compiles through msbuild on `.vs\media-viewer.sln`
@@ -43,9 +42,6 @@ that object directory so nothing keeps an stale object compiled with the old
 flags.
 
 All builds emit `.pdb` files. Exit codes: `doc/exit-codes.md`.
-
-`test.bat` runs `--preload-ffmpeg-dlls` before the suite so the first video test
-does not pay for the cold `LoadLibrary` of the (95 MB) avcodec module.
 
 The binaries are GUI-subsystem (`/SUBSYSTEM:WINDOWS`): no command window is opened,
 and `util_attach_console()` attaches the spawning console when none was inherited.
@@ -322,7 +318,11 @@ test attempt). The held decode is in `LOADER_RUNNING` and its overlay arms exact
 that runs past the budget is re-run with a fresh state, up to `TEST_BUDGET_ATTEMPTS`
 (3) attempts in total; the assertions of a discarded attempt are rolled back. Only
 when every attempt is slow is the test failed. A test that passed on a later attempt
-prints a `WARN` line.
+prints a `WARN` line. `test_budget_pause()` / `test_budget_resume()` freeze the clock
+for the running test: wall-clock time between the two calls is not charged to it.
+`fixture_once()` — the body of every `DEFINE_REQUIRE_FIXTURE` — wraps its
+`InitOnceExecuteOnce` in them, so generating a fixture, and waiting for another thread
+that is generating it, costs the test nothing.
 
 ## Heap discipline
 

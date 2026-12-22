@@ -31,6 +31,9 @@ typedef struct TestContext {
     const char* current_id;   /* [0..1] id of the running test, NULL outside one */
     LARGE_INTEGER qpc_freq;   /* QPC ticks per second */
     LARGE_INTEGER test_start; /* clock at the current attempt */
+    int         pause_depth;  /* >0 while the budget clock is frozen */
+    LARGE_INTEGER pause_start; /* [valid_if(pause_depth > 0)] clock at the outer freeze */
+    long long   paused_ms;    /* ms frozen so far in this attempt */
     const char* failure_pred; /* [0..1] the expect() whose message is being built */
     const char* failure_file; /* [0..1] */
     int         failure_line;
