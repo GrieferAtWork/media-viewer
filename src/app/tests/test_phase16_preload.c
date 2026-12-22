@@ -860,6 +860,10 @@ static void t16_26_settings_counts_take_effect_at_once(Window* win)
     expect(test_split_cached_count(un(win), NULL, NULL) == 2, "raising the count filled %d slots",
            test_split_cached_count(un(win), NULL, NULL));
 
+    /* The harvested stages sit in the pipeline's objects: a slot emptied while its
+       decode is still winding down hands those buffers back at once. */
+    render_poll(rd(win));
+
     test_config_set_int(cfg, "preload-next-count", 0);
     render_poll(rd(win));
     expect(test_split_cached_count(un(win), NULL, NULL) == 0, "lowering the count left slots behind");

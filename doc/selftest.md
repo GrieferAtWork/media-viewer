@@ -172,16 +172,6 @@ the issue starts.
 A cached decode on a loader thread reaches its overlay arm while the test reads the
 overlay state of the shown item.
 
-### T16.26
-
-```
-  FAIL  T16.26   2 buffers are live after the cache was emptied
-```
-
-A loader worker that already claimed a preload slot is still decoding when the count is
-dropped to 0: its `Image` reaches the cache - and is released from it - after the test
-has read the live-buffer baseline.
-
 ## Budget issues
 
 These tests are often seen with the `budget exceeded on all 3 attempts` failure. Report here and move on.
