@@ -283,7 +283,9 @@ the last layout gave a control, false when it isn't in the band.
 
 The bar also holds the play state: `ui_bar_restart_play_state()` (called when the file
 on screen changes) sets it from `autoplay`, `ui_bar_toggle_play_pause()` flips it (a
-single click on the media does the same) and the button's label follows. Only media with
+single click on the media does the same), `ui_bar_set_playing(bar, want)` sets it, and
+the button's label and glyph follow: the button draws `CMD_ICON_PAUSE` while the run is
+going and `CMD_ICON_PLAY` when it is stopped. Only media with
 finite frame delays have a playing state: `ui_bar_playable()` is false for a still,
 text, or frames held at `FRAME_DELAY_FOREVER` (icons, PCX pages), and the toggle then does nothing.
 A preview of the same file promoted to full media is not a new file, so the user's choice
@@ -413,7 +415,9 @@ becomes one entry, in the order written, `-` a separator, `item:{...}` an `MF_PO
 header whose id is the sub-menu handle (nesting is unbounded): clicking it opens
 the sub-menu and runs nothing. A command header is written again as the first
 entry of its own sub-menu, where the id is `MENU_COMMAND_BASE +
-Command`. A command entry carries
+Command`; the Play / pause header is the exception - its sub-menu lists `play`
+and `pause` (`CMD_ICON_PLAY`/`CMD_ICON_PAUSE`), and the play state keeps only the
+one of them an action is possible for. A command entry carries
 `ui_menu_label(cmd)` and `icon_id_for_command(cmd)`; a quoted label carries no command
 and clicking it does nothing. An entry is `MF_GRAYED` when the current state cannot run
 it: no view-order neighbour, already in (or not in) fullscreen, nothing on screen to pan

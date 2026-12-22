@@ -37,6 +37,12 @@ visibility the file itself gives. `icon_layer_mark_ink()` is its blue
 (`0xD0,0x6F,0x2F` BGR), `icon_layer_mark_centre(x, y, size, &cx, &cy)` gives the centre
 of the disc at that glyph's box.
 
+`CMD_ICON_PLAY` = **40** and `CMD_ICON_PAUSE` = **41** are the two playback glyphs: a
+triangle and two bars. `CMD_PLAY` and `CMD_PAUSE` carry them, `ui_bar_play_pause_glyph()`
+returns whichever one the play/pause button shows - the pause mark while the media runs,
+the play mark when it is stopped - and the header of the Play / pause sub-menu keeps the
+combined `CMD_ICON_PLAY_PAUSE` glyph.
+
 ## The zoom-rule glyphs
 
 All five draw the outlined square of `g_pane` - the media area - and put the rule

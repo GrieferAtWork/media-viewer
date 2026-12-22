@@ -228,17 +228,24 @@ bool ui_bar_playable(UIBar* bar)
 
 bool ui_bar_toggle_play_pause(UIBar* bar)
 {
+    return ui_bar_set_playing(bar, !ui_bar_playing(bar));
+}
+
+/* Start or stop the run of the media on screen; false when there is nothing to
+   play. Returns the play state afterwards. */
+bool ui_bar_set_playing(UIBar* bar, bool playing)
+{
     if (!ui_bar_playable(bar)) return false;
 
     Media* item = render_media(window_render(bar->_owner_window));
     Video* video = media_video(item);
     if (video) {
-        video_toggle(video);
+        video_set_playing(video, playing);
         return video_playing(video);
     }
 
     Anim* anim = media_anim(item);
-    anim_toggle(anim);
+    anim_set_playing(anim, playing);
     return anim_playing(anim);
 }
 

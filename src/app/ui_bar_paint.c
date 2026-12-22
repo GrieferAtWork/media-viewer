@@ -10,6 +10,7 @@
 #include "config.h"
 #include "util.h"
 #include "icons.h"
+#include "icon_ids.h"
 #include "media.h"
 #include "render.h"
 #include "transform.h"
@@ -118,15 +119,24 @@ bool ui_bar_layer_marked(UIBar* bar)
     return item && media_layers_differ_from_file(item);
 }
 
+/* The glyph of the play/pause button: the action a click on it takes. */
+int ui_bar_play_pause_glyph(UIBar* bar)
+{
+    app_assert(bar != NULL);
+    return ui_bar_playing(bar) ? CMD_ICON_PAUSE : CMD_ICON_PLAY;
+}
+
 /* Everything a face was painted for: its size, whether it is on the band,
    enabled, hovered, and - for a lettered button - the text it carries. The
-   layer button adds whether its glyph carries the differ-from-file mark. */
+   layer button adds whether its glyph carries the differ-from-file mark, the
+   play/pause button the play state its glyph shows. */
 static unsigned long long control_stamp(UIBar* bar, const UIBarControl* c)
 {
     return (unsigned long long)(control_is_shown(c->_hwnd) ? 1 : 0)
          | (unsigned long long)(IsWindowEnabled(c->_hwnd) ? 2 : 0)
          | (unsigned long long)(c->_hot ? 4 : 0)
          | ((unsigned long long)((c->_command == CMD_LAYERS && ui_bar_layer_marked(bar)) ? 8 : 0))
+         | ((unsigned long long)((c->_command == CMD_PLAY_PAUSE && ui_bar_playing(bar)) ? 16 : 0))
          | ((unsigned long long)c->_w << 8)
          | ((unsigned long long)c->_h << 20)
          | ((unsigned long long)c->_label_hash << 32);
@@ -476,8 +486,12 @@ static void paint_button(UIBar* bar, HDC dc, int w, int h,
 
     int gx, gy, gs;
     if (c->_command != CMD_NONE && ui_bar_glyph_box(bar, w, h, &gx, &gy, &gs)) {
-        icon_draw_contrast(window_config(bar->_owner_window), dc, c->_command, gx, gy, gs,
-                           state == PBS_DISABLED ? DISABLED_INK_DIM : 0);
+        int dim = state == PBS_DISABLED ? DISABLED_INK_DIM : 0;
+        if (c->_command == CMD_PLAY_PAUSE)
+            icon_draw_contrast_id(window_config(bar->_owner_window), dc,
+                                  ui_bar_play_pause_glyph(bar), gx, gy, gs, dim);
+        else
+            icon_draw_contrast(window_config(bar->_owner_window), dc, c->_command, gx, gy, gs, dim);
         if (c->_command == CMD_LAYERS && ui_bar_layer_marked(bar)) icon_draw_layer_mark(dc, gx, gy, gs);
     }
 }

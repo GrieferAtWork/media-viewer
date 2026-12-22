@@ -41,6 +41,8 @@ static const int g_icon_ids[CMD_COUNT] = {
     0,                       /* CMD_RESET_LAYERS */
     0,                       /* CMD_AUTO_SEPARATOR */
     CMD_ICON_PLAY_PAUSE,     /* CMD_PLAY_PAUSE */
+    CMD_ICON_PLAY,           /* CMD_PLAY */
+    CMD_ICON_PAUSE,          /* CMD_PAUSE */
     CMD_ICON_PREV_FRAME,     /* CMD_PREV_FRAME */
     CMD_ICON_NEXT_FRAME,     /* CMD_NEXT_FRAME */
     CMD_ICON_SEEK_BACK,      /* CMD_SEEK_BACK */

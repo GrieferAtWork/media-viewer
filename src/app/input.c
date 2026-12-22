@@ -292,6 +292,12 @@ void input_execute_command(Window* win, Command cmd)
         case CMD_PLAY_PAUSE:
             ui_bar_toggle_play_pause(window_bar(win));
             break;
+        case CMD_PLAY:
+            ui_bar_set_playing(window_bar(win), true);
+            break;
+        case CMD_PAUSE:
+            ui_bar_set_playing(window_bar(win), false);
+            break;
         case CMD_LAYERS: {
             /* The keyboard or a click on the button: the list stands at the
                button, no pointer press to carry into it. */

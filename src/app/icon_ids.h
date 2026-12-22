@@ -66,7 +66,13 @@
    in the top-right corner of a glyph. It belongs to no command. */
 #define CMD_ICON_LAYER_MARK       39
 
+/* The glyphs of the two playback commands: the run started (CMD_PLAY) and the
+    run stopped (CMD_PAUSE). The bar's play/pause button and the play/pause
+    sub-menu entries carry one of them, whichever the state calls for. */
+#define CMD_ICON_PLAY             40
+#define CMD_ICON_PAUSE            41
+
 /* Highest icon resource id; the glyph cache in icons.c is sized by it. */
-#define ICON_ID_MAX               39
+#define ICON_ID_MAX               41
 
 #endif

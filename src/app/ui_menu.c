@@ -57,6 +57,8 @@ const char* ui_menu_label(Command cmd)
         case CMD_RESET_LAYERS:      return "Reset layers";
         case CMD_AUTO_SEPARATOR:    return "Position the separator";
         case CMD_PLAY_PAUSE:        return "Play / pause";
+        case CMD_PLAY:              return "Play";
+        case CMD_PAUSE:             return "Pause";
         case CMD_PREV_FRAME:        return "Previous frame";
         case CMD_NEXT_FRAME:        return "Next frame";
         case CMD_SEEK_BACK:         return "Seek back";
@@ -86,6 +88,8 @@ static bool menu_action_shown(const UIMenu* m, Command cmd)
 {
     switch (cmd) {
         case CMD_PLAY_PAUSE:        return ui_bar_playable(window_bar(m->_owner_window));
+        case CMD_PLAY:
+        case CMD_PAUSE:             return ui_bar_playable(window_bar(m->_owner_window));
         case CMD_PREV_FRAME:
         case CMD_NEXT_FRAME:
         case CMD_SEEK_BACK:
@@ -133,6 +137,11 @@ static bool menu_action_clickable(const UIMenu* m, Command cmd)
         case CMD_PAN_UP:
         case CMD_PAN_DOWN:        return viewable;
         case CMD_AUTO_SEPARATOR:  return split_active(render_split(window_render(m->_owner_window)));
+        /* Of the two playback entries, only the one the state calls for runs:
+           a running media has nothing to play, a stopped one nothing to pause. */
+        case CMD_PLAY:            return ui_bar_playable(window_bar(m->_owner_window)) &&
+                                     !ui_bar_playing(window_bar(m->_owner_window));
+        case CMD_PAUSE:           return ui_bar_playing(window_bar(m->_owner_window));
         case CMD_OPEN_EXTERNALLY:
         case CMD_RELOAD:
         case CMD_SHOW_IN_EXPLORER:

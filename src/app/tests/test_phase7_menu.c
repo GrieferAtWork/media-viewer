@@ -128,7 +128,15 @@ static void t7_11_menu_items(Window* win)
            test_ui_menu_submenu_count(m, 0));
     expect(test_ui_menu_submenu_count(m, 1) == 3, "the mute entry has %d sub-entries",
            test_ui_menu_submenu_count(m, 1));
-    expect(test_ui_menu_item_command_at(m, 0, 0) == CMD_PLAY_PAUSE,
+
+    /* The sub-menu lists the playback action the state calls for: the other one
+       is greyed and therefore left out. */
+    bool running = ui_bar_playing(window_bar(win));
+    expect(menu_present(win, running ? CMD_PAUSE : CMD_PLAY),
+           "the Play / pause sub-menu offers neither Play nor Pause");
+    expect(!menu_present(win, running ? CMD_PLAY : CMD_PAUSE),
+           "the Play / pause sub-menu lists an action the state cannot take");
+    expect(test_ui_menu_item_command_at(m, 0, 0) == (running ? CMD_PAUSE : CMD_PLAY),
            "the first sub-entry of Play / pause is command %d",
            (int)test_ui_menu_item_command_at(m, 0, 0));
     expect(test_ui_menu_item_command_at(m, 0, 1) == CMD_SEEK_BACK,
@@ -1049,6 +1057,49 @@ static void t7_97_a_header_runs_its_command_as_the_first_sub_entry(Window* win)
 
 /* ------------------------------------------------------ registration */
 
+/* -------------------------------------------------------------- T7.100 */
+
+/* The sub-menu's playback entry is the one the state calls for, invoking it
+   takes that action, and the entry swaps as the state flips. */
+static void t7_100_play_pause_entries_take_the_action_they_name(Window* win)
+{
+    require_fixture_anim4_gif();
+    p7_bar_always();
+    Frame* f = test_scene(win, "anim4.gif", 600, 400);
+    ui_invalidate(window_render(win));
+
+    ui_bar_set_playing(window_bar(win), false);
+    expect(!ui_bar_playing(window_bar(win)), "the animation is running although it was stopped");
+
+    expect(menu_present(win, CMD_PLAY) && !menu_present(win, CMD_PAUSE),
+           "a stopped media offers %s instead of Play",
+           menu_present(win, CMD_PAUSE) ? "Pause" : "nothing");
+
+    int before = test_input_command_exec_count(win, CMD_PLAY);
+    expect(menu_invoke(win, CMD_PLAY), "the Play entry could not be invoked");
+    expect(test_input_command_exec_count(win, CMD_PLAY) == before + 1,
+           "the Play entry ran %d commands", test_input_command_exec_count(win, CMD_PLAY) - before);
+    expect(ui_bar_playing(window_bar(win)), "Play did not start the run");
+
+    expect(menu_present(win, CMD_PAUSE) && !menu_present(win, CMD_PLAY),
+           "a running media offers %s instead of Pause",
+           menu_present(win, CMD_PLAY) ? "Play" : "nothing");
+
+    before = test_input_command_exec_count(win, CMD_PAUSE);
+    expect(menu_invoke(win, CMD_PAUSE), "the Pause entry could not be invoked");
+    expect(test_input_command_exec_count(win, CMD_PAUSE) == before + 1,
+           "the Pause entry ran %d commands", test_input_command_exec_count(win, CMD_PAUSE) - before);
+    expect(!ui_bar_playing(window_bar(win)), "Pause did not stop the run");
+
+    /* Play on a media that already runs changes nothing. */
+    menu_invoke(win, CMD_PLAY);
+    menu_invoke(win, CMD_PLAY);
+    expect(ui_bar_playing(window_bar(win)), "repeated Play stopped the run");
+
+    config_set(window_config(win), "menu-items", test_config_default_text("menu-items"));
+    test_frame_free(f);
+}
+
 const Test phase7_menu_tests[] = {
     INTEGRATION_TEST("T7.11", "the default layout orders the menu, hides the media-gated entries, and nests sub-menus", t7_11_menu_items),
     INTEGRATION_TEST("T7.27", "the menu's volume entries step the level and mute the media", t7_27_menu_volume_actions),
@@ -1063,5 +1114,6 @@ const Test phase7_menu_tests[] = {
     INTEGRATION_TEST("T7.95", "menu entries show their key bindings in a second column", t7_95_menu_entries_show_their_bindings),
     INTEGRATION_TEST("T7.96", "the keyboard menu key opens the context menu", t7_96_menu_key_opens_the_menu),
     INTEGRATION_TEST("T7.97", "a header runs nothing; only the layout-written repeat inside it does", t7_97_a_header_runs_its_command_as_the_first_sub_entry),
+    INTEGRATION_TEST("T7.100", "the Play and Pause entries take the action they name", t7_100_play_pause_entries_take_the_action_they_name),
     TEST_TABLE_END,
 };

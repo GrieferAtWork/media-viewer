@@ -12,6 +12,7 @@
 #include "../ui_bar.h"
 #include "../ui_menu.h"
 #include "../icons.h"
+#include "../icon_ids.h"
 #include "../input.h"
 #include "../config.h"
 #include "../util.h"
@@ -1184,6 +1185,99 @@ static void t7_98_glyphs_survive_concurrent_draws(void)
     }
 }
 
+/* --------------------------------------------------------------- T7.99 */
+
+/* The play/pause button carries the glyph of the action a click takes: the pause
+   mark while the media runs, the play mark when it is stopped. Its menu header
+   keeps the combined glyph; the entry inside it carries the dedicated one. */
+static void t7_99_play_pause_glyph_follows_the_run(Window* win)
+{
+    require_fixture_anim4_gif();
+    p7_bar_always();
+    Frame* f = test_scene(win, "anim4.gif", 800, 400);
+    ui_invalidate(window_render(win));
+
+    UIMenu* m = window_menu(win);
+    int header = -1;
+    expect(test_ui_menu_header_of(m, CMD_PLAY_PAUSE, &header), "the layout has no Play / pause header");
+    expect(test_ui_menu_item_icon_at(m, -1, header) == CMD_ICON_PLAY_PAUSE,
+           "the header's glyph is %d, expected the combined one",
+           test_ui_menu_item_icon_at(m, -1, header));
+
+    unsigned char mask[96 * 96];
+
+    for (int pass = 0; pass < 2; ++pass) {
+        bool running = pass == 1;
+        Command want_cmd = running ? CMD_PAUSE : CMD_PLAY;
+        int want_glyph   = running ? CMD_ICON_PAUSE : CMD_ICON_PLAY;
+
+        ui_bar_set_playing(window_bar(win), running);
+        expect(ui_bar_playing(window_bar(win)) == running,
+               "the run is %s after setting it to %s",
+               ui_bar_playing(window_bar(win)) ? "going" : "stopped",
+               running ? "going" : "stopped");
+
+        expect(ui_bar_play_pause_glyph(window_bar(win)) == want_glyph,
+               "the play/pause button's glyph is %d, expected %d",
+               ui_bar_play_pause_glyph(window_bar(win)), want_glyph);
+
+        int w = 0, h = 0, gx = 0, gy = 0, gs = 0;
+        expect(test_ui_bar_control_geometry(window_bar(win), SLOT_PLAYPAUSE, NULL, NULL, &w, &h),
+               "the play/pause button is not on the band");
+        expect(test_ui_bar_control_glyph(window_bar(win), SLOT_PLAYPAUSE, &gx, &gy, &gs),
+               "the play/pause button has no glyph box");
+
+        Surface s;
+        expect(surface_open(w, h, 0, 0, 0, &s), "no surface for the play/pause button");
+        draw_bar_button(win, SLOT_PLAYPAUSE, &s);
+
+        expect(test_icon_mask_id(want_glyph, gs, mask), "glyph %d is unavailable at %d px",
+               want_glyph, gs);
+
+        int fr, fg, fb;
+        surface_pixel(&s, gx, gy, &fr, &fg, &fb);
+        int face = lum(fr, fg, fb);
+
+        int stray = 0;
+        for (int y = 0; y < gs; ++y) {
+            for (int x = 0; x < gs; ++x) {
+                if (mask[(size_t)y * gs + x]) continue;
+                int r, g, b;
+                surface_pixel(&s, gx + x, gy + y, &r, &g, &b);
+                int d = lum(r, g, b) - face;
+                if (d < 0) d = -d;
+                if (d >= INK_LUM_DISTANCE) ++stray;
+            }
+        }
+        expect(stray == 0, "the button inks %d cells glyph %d leaves empty", stray, want_glyph);
+
+        int mx0, my0, mx1, my1, ix0, iy0, ix1, iy1, cx, cy;
+        mask_bbox(mask, gs, &mx0, &my0, &mx1, &my1);
+        int ink = ink_extent(&s, gx, gy, gs, face, &ix0, &iy0, &ix1, &iy1, &cx, &cy);
+        expect(ink > 0, "the button paints no glyph");
+        expect(ix0 >= mx0 - 2 && ix1 <= mx1 + 2 && iy0 >= my0 - 2 && iy1 <= my1 + 2,
+               "the button's ink spans (%d,%d) to (%d,%d), glyph %d covers (%d,%d) to (%d,%d)",
+               ix0, iy0, ix1, iy1, want_glyph, mx0, my0, mx1, my1);
+        surface_close(&s);
+
+        /* The sub-menu holds the entry whose action the state calls for, with the
+           dedicated glyph; the other one is gone. */
+        int parent = 0, at = 0;
+        expect(p7_menu_spot(win, want_cmd, &parent, &at),
+              "the sub-menu has no %s entry", running ? "Pause" : "Play");
+        expect(parent == header, "the %s entry sits under header %d, not %d",
+             running ? "Pause" : "Play", parent, header);
+        expect(test_ui_menu_item_icon_at(m, parent, at) == want_glyph,
+              "the sub-menu entry's glyph is %d, expected %d",
+              test_ui_menu_item_icon_at(m, parent, at), want_glyph);
+        expect(!p7_menu_spot(win, running ? CMD_PLAY : CMD_PAUSE, &parent, &at),
+              "the sub-menu lists %s although the media is %s",
+              running ? "Play" : "Pause", running ? "running" : "stopped");
+    }
+
+    test_frame_free(f);
+}
+
 const Test phase7_icon_tests[] = {
     INTEGRATION_TEST("T7.28", "every command with a control carries an embedded glyph", t7_28_embedded_glyphs),
     UNIT_TEST("T7.29", "the glyph size comes from box, margin and DPI", t7_29_glyph_size_rules),
@@ -1200,6 +1294,7 @@ const Test phase7_icon_tests[] = {
     INTEGRATION_TEST("T7.63", "the exe carries an application icon and the window class uses it", t7_63_application_icon_is_registered),
     INTEGRATION_TEST("T7.64", "the window icons match the icon sizes of the monitor DPI", t7_64_window_icons_follow_the_monitor_dpi),
     UNIT_TEST("T7.87", "the seek glyphs point the way the run jumps", t7_87_seek_glyphs_point_the_right_way),
+    INTEGRATION_TEST("T7.99", "the play/pause button and its sub-menu entry show the action a click takes", t7_99_play_pause_glyph_follows_the_run),
     UNIT_TEST("T7.98", "glyphs drawn from several threads at once stay exact", t7_98_glyphs_survive_concurrent_draws),
     TEST_TABLE_END,
 };

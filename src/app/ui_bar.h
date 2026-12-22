@@ -157,6 +157,10 @@ void ui_bar_repaint(UIBar* bar);               /* force controls to redraw */
    differs from the visibility the file itself gives. */
 bool ui_bar_layer_marked(UIBar* bar);
 
+/* The icon resource id of the glyph the play/pause button draws: CMD_ICON_PAUSE
+   while the media on screen runs, CMD_ICON_PLAY when it is stopped. */
+int  ui_bar_play_pause_glyph(UIBar* bar);
+
 bool  ui_bar_has_audio(UIBar* bar);          /* true when the media on screen plays sound */
 
 /* A new media item: the seek thumb starts at the first frame. */
@@ -166,6 +170,7 @@ void  ui_bar_restart_play_state(UIBar* bar);
 bool  ui_bar_playable(UIBar* bar);
 bool  ui_bar_playing(UIBar* bar);
 bool  ui_bar_toggle_play_pause(UIBar* bar);
+bool  ui_bar_set_playing(UIBar* bar, bool playing);
 
 /* Seek and volume, tracked by the bar. A reversed seek range is normalised. */
 void ui_bar_set_seek_range(UIBar* bar, int min_pos, int max_pos);

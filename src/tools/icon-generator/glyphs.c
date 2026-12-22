@@ -318,6 +318,20 @@ static void icon_play_pause(Glyph* g)
     g_rect(g, 13.4, 3.4, 2.2, 9.2, 0.8);
 }
 
+/* The run started: a triangle pointing right, its point at the middle height. */
+static void icon_play(Glyph* g)
+{
+    static const double tri[] = { 3.0, 3.4, 13.0, 8.0, 3.0, 12.6 };
+    g_poly(g, tri, 3);
+}
+
+/* The run stopped: two bars, one on each side of the middle. */
+static void icon_pause(Glyph* g)
+{
+    g_rect(g, 3.4, 3.4, 2.6, 9.2, 0.8);
+    g_rect(g, 10.0, 3.4, 2.6, 9.2, 0.8);
+}
+
 /* One frame stepped across the frame boundary: a solid bar standing for the
    frame edge, a solid triangle pointing at it. */
 static void icon_prev_frame(Glyph* g)
@@ -558,6 +572,8 @@ static void build_zoomout(Glyph* g, int d)         { (void)d; icon_zoom_out(g); 
 static void build_pan(Glyph* g, int d)             { icon_pan(g, d); }
 static void build_panall(Glyph* g, int d)         { (void)d; icon_pan_all(g); }
 static void build_playpause(Glyph* g, int d)       { (void)d; icon_play_pause(g); }
+static void build_play(Glyph* g, int d)            { (void)d; icon_play(g); }
+static void build_pause(Glyph* g, int d)           { (void)d; icon_pause(g); }
 static void build_prevframe(Glyph* g, int d)       { (void)d; icon_prev_frame(g); }
 static void build_nextframe(Glyph* g, int d)       { (void)d; icon_next_frame(g); }
 static void build_seekback(Glyph* g, int d)        { icon_seek(g, d); }
@@ -605,6 +621,8 @@ const IconDef ICONS[] = {
     { "cmd-pan-down",         "Pan down",                3, NULL,           build_pan      },
     { "cmd-pan",              "Pan (four-way arrow)",    0, NULL,           build_panall   },
     { "cmd-play-pause",       "Play / pause",            0, NULL,           build_playpause},
+    { "cmd-play",             "Play",                    0, NULL,           build_play     },
+    { "cmd-pause",            "Pause",                   0, NULL,           build_pause    },
     { "cmd-prev-frame",       "Previous frame",          0, NULL,           build_prevframe},
     { "cmd-next-frame",       "Next frame",              0, NULL,           build_nextframe},
     { "cmd-seek-back",        "Seek back",               0, NULL,           build_seekback },

@@ -47,6 +47,8 @@ static const char* g_cmd_names[CMD_COUNT] = {
     "reset_layers",        /* CMD_RESET_LAYERS */
     "auto_separator",      /* CMD_AUTO_SEPARATOR */
     "play_pause",          /* CMD_PLAY_PAUSE */
+    "play",                /* CMD_PLAY */
+    "pause",               /* CMD_PAUSE */
     "prev_frame",          /* CMD_PREV_FRAME */
     "next_frame",          /* CMD_NEXT_FRAME */
     "seek_back",           /* CMD_SEEK_BACK */

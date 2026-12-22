@@ -17,10 +17,11 @@
 
 #define OFF(field) offsetof(Config, field)
 
-/* The built-in right-click menu: every entry with a sub-menu repeats its own
-   command as the first item of it. See doc/config.md for the grammar. */
+/* The built-in right-click menu: an entry with a sub-menu repeats its own
+   command as the first item of it, except Play / pause, whose sub-menu lists the
+   playback action the state calls for. See doc/config.md for the grammar. */
 #define MENU_LAYOUT_DEFAULT \
-    "play_pause?:{play_pause, seek_back, seek_forward, prev_frame, next_frame}, " \
+    "play_pause?:{play?, pause?, seek_back, seek_forward, prev_frame, next_frame}, " \
     "volume_mute?:{volume_mute, volume_up, volume_down}, " \
     "prev, next, enter_fullscreen?, exit_fullscreen?, " \
     "zoom_cycle:{zoom_cycle, zoom_in, zoom_out, -, zoom_auto, zoom_fit, zoom_fill, zoom_hundred}, " \

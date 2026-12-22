@@ -216,12 +216,15 @@ greyed. `item:{sub-items}` nests a sub-menu, opened on hover; nesting is
 unbounded. An entry with a sub-menu is a header: clicking it opens the sub-menu
 and runs nothing. A command header is written again as the first item of its own
 sub-menu, where it is clickable; a label-only header has no command to write.
+The Play / pause header is the exception: its sub-menu lists `play` and `pause`,
+each with the glyph of its own action, and `?` leaves out whichever one the play
+state cannot take - exactly one of the two is on the menu.
 Names are the enum identifiers without `CMD_`, case-insensitive
 (`prev`, `zoom_fit`, `close`); `close_app` is an alias of `close`. Every
 `CMD_*` has a name and a label, so any command can be listed. An unparseable
 value is rejected and the previous layout is kept, with a warning.
 
-The default: `play_pause?:{play_pause, seek_back, seek_forward, prev_frame,
+The default: `play_pause?:{play?, pause?, seek_back, seek_forward, prev_frame,
 next_frame}, volume_mute?:{volume_mute, volume_up, volume_down}, prev, next,
 enter_fullscreen?, exit_fullscreen?, zoom_cycle:{zoom_cycle, zoom_in, zoom_out,
 -, zoom_auto, zoom_fit, zoom_fill, zoom_hundred}, 36."Pan":{pan_left, pan_right,

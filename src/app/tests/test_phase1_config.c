@@ -122,7 +122,7 @@ static const struct { const char* key; const char* def; } g_documented[] = {
         "*.rw2;*.rwz;*.sr2;*.srf;*.srw;*.x3f"},
     {"view-order-explorer",     "true"},
     {"view-order-fallback",     "modified-desc"},
-    {"menu-items",            "play_pause?:{play_pause, seek_back, seek_forward, prev_frame, next_frame}, volume_mute?:{volume_mute, volume_up, volume_down}, prev, next, enter_fullscreen?, exit_fullscreen?, zoom_cycle:{zoom_cycle, zoom_in, zoom_out, -, zoom_auto, zoom_fit, zoom_fill, zoom_hundred}, 36.\"Pan\":{pan_left, pan_right, pan_up, pan_down}, layers?, -, show_in_explorer, open_externally, copy_filename, copy_reference, -, reload, rename, move_to_trash, -, settings, close"},
+    {"menu-items",            "play_pause?:{play?, pause?, seek_back, seek_forward, prev_frame, next_frame}, volume_mute?:{volume_mute, volume_up, volume_down}, prev, next, enter_fullscreen?, exit_fullscreen?, zoom_cycle:{zoom_cycle, zoom_in, zoom_out, -, zoom_auto, zoom_fit, zoom_fill, zoom_hundred}, 36.\"Pan\":{pan_left, pan_right, pan_up, pan_down}, layers?, -, show_in_explorer, open_externally, copy_filename, copy_reference, -, reload, rename, move_to_trash, -, settings, close"},
     {"split-layout",          "left-right"},
     {"split-separator",       "0.5"},
     {"split-separator-limit", "0.1"},

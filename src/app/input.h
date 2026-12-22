@@ -57,7 +57,9 @@ typedef enum Command {
                                 media pane matches the media's aspect ratio */
 
     /* Playback */
-    CMD_PLAY_PAUSE,
+    CMD_PLAY_PAUSE,          /* flip the run */
+    CMD_PLAY,                /* start the run: does nothing while it is running */
+    CMD_PAUSE,               /* stop the run: does nothing while it is stopped */
     CMD_PREV_FRAME,          /* step one frame back */
     CMD_NEXT_FRAME,          /* step one frame forward */
     CMD_SEEK_BACK,           /* jump back seek-step-seconds */
