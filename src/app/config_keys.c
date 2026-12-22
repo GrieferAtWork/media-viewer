@@ -4,6 +4,7 @@
 #include "input.h"     /* Command: the command a binding key belongs to */
 
 #include <stddef.h>
+#include <limits.h>
 
 /* --------------------------------------------------------------------------
    config_keys.c - the one table every tunable lives in. Order is the order the
@@ -148,7 +149,7 @@ static const ConfigKey g_keys[] = {
         {"none", "alpha-asc", "alpha-desc", "version-asc", "version-desc", "created-asc", "created-desc", "modified-asc", "modified-desc", "size-asc", "size-desc"}, 11, 0, "list", "View order", "Fallback"},
     {"preload-prev-count",    "Cached items behind the cursor", CFG_INT, "0",       OFF(preload_prev_count),    0,      64,    true,  true,  {NULL}, 0, 0, "list", "View order", "Preloading"},
     {"preload-next-count",    "Cached items ahead of the cursor", CFG_INT, "1",     OFF(preload_next_count),    0,      64,    true,  true,  {NULL}, 0, 0, "list", "View order", "Preloading"},
-    {"preload-threads",       "Parallel preload decodes",     CFG_INT,     "2",       OFF(preload_thread_limit),  0,      16,    true,  true,  {NULL}, 0, 0, "list", "View order", "Preloading"},
+    {"preload-threads",       "Parallel preload decodes",     CFG_INT,     "2",       OFF(preload_thread_limit),  0,      INT_MAX, true,  true,  {NULL}, 0, 0, "list", "View order", "Preloading"},
     {"split-layout",          "Split-screen layout",       CFG_ENUM,    "left-right", OFF(split_layout),       0,      4,     true,  false,
         {"left-right", "right-left", "top-bottom", "bottom-top", "none"}, 5, 0, "list", "Split screen", "Layout"},
     {"split-text-pattern",    "Description-file filter",   CFG_STRING,  "*.txt;*.md", OFF(split_text_pattern),  0,      0,     false, false, {NULL}, 0, 0, "list", "Split screen", "Layout"},
