@@ -213,7 +213,7 @@ static void preview_sink(void* cookie, Image* thumb)
    opened again here. The stage owns whatever the decode produced; a bad file's
    stage carries the handler's description. Return: 1 pixels, 0 error, -1 cancelled. */
 int decode_media(Config* cfg, Application* app, const char* path, MediaProbe* probe, MediaStage* out,
-                        CancelCheckFn cancel, void* cancel_cookie, bool publish_preview)
+                 CancelCheckFn cancel, void* cancel_cookie, bool publish_preview)
 {
     app_assert(path != NULL);
     app_assert(probe != NULL);
