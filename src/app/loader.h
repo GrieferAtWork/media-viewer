@@ -19,6 +19,9 @@
 
 #define LOADER_FORMATS_PER_HANDLER 12   /* widest formats[] in the registry (ffmpeg) */
 
+/* Capabilities an entry point cannot express, one bit per flag in `Loader.caps`. */
+#define LOADER_CAP_LAYERS  1u           /* the handler composites layers and reports them */
+
 typedef struct LoaderCtx LoaderCtx;   /* opaque: each decoder defines its own state */
 
 typedef enum LoadStatus {
@@ -135,6 +138,7 @@ typedef struct Loader {
     const char*  name;      /* the library the handler wraps */
     MediaKind    kind;
     MediaFormat  formats[LOADER_FORMATS_PER_HANDLER];  /* FMT_UNKNOWN terminated */
+    unsigned     caps;        /* bit set for each LOADER_CAP_* the handler offers */
 
     LoaderOpenFn   open;
     LoaderLoadFn   load;    /* NULL when the format has no embedded preview */
@@ -150,6 +154,7 @@ const Loader* loader_find_format(MediaFormat fmt);   /* the handler this item ro
 
 bool          loader_is_animated(const Loader* l);   /* next exists */
 bool          loader_is_text(const Loader* l);       /* text exists */
+bool          loader_has_layers(const Loader* l);    /* LOADER_CAP_LAYERS is set */
 bool          loader_decoder_ready(const Loader* l); /* text, or open && close &&
                                                         (first || raster) */
 

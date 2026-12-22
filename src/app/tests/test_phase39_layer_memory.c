@@ -583,6 +583,45 @@ static void t39_13_the_reset_command_is_unbound_by_default(Window* win)
     test_frame_free(f);
 }
 
+/* ---------------- T39.14 a picture without layers never opens the database */
+
+static void t39_14_a_layerless_picture_never_opens_the_database(Window* win)
+{
+    require_fixture_seed64_png();
+
+    test_posstore_on();
+    PosStore* store = window_posstore(win);
+    expect(store != NULL, "the window owns no position store");
+    if (!store) return;
+
+    const char* db = posstore_path(store);
+    expect(db != NULL, "the store has no database path");
+    if (!db) return;
+
+    wchar_t* wide = wide_from_utf8(db);
+    if (wide) {
+        if (!DeleteFileW(wide)) SetLastError(0);
+        free(wide);
+    }
+
+    char* path = fixture_path("seed64.png");
+    expect(test_render_load(window_render(win), path), "seed64.png could not be loaded");
+    test_split_wait_loaded(render_split(window_render(win)));
+
+    Media* item = render_media(window_render(win));
+    expect(!loader_has_layers(loader_find_format(FMT_PNG)),
+           "the png handler advertises layers");
+    expect(media_layer_count(item) == 0, "seed64.png reports %d layers",
+           media_layer_count(item));
+
+    wide = wide_from_utf8(db);
+    expect(wide && GetFileAttributesW(wide) == INVALID_FILE_ATTRIBUTES,
+           "opening a picture with no layers created %s", path_basename(db));
+    if (wide) free(wide);
+
+    free(path);
+}
+
 const Test phase39_layer_memory_tests[] = {
     UNIT_TEST("T39.1",  "the store round-trips a layer state",           t39_1_the_store_round_trips_a_layer_state),
     UNIT_TEST("T39.2",  "the switch keeps layer states out of the store", t39_2_the_switch_keeps_layer_states_out),
@@ -597,5 +636,6 @@ const Test phase39_layer_memory_tests[] = {
     INTEGRATION_TEST("T39.11", "the layer list marks its own entries",           t39_11_the_layer_list_marks_its_own_entries),
     INTEGRATION_TEST("T39.12", "a remembered selection is marked on the next opening", t39_12_a_remembered_selection_is_marked_on_the_next_open),
     INTEGRATION_TEST("T39.13", "the reset command is unbound by default and can be bound", t39_13_the_reset_command_is_unbound_by_default),
+    INTEGRATION_TEST("T39.14", "a picture without layers never opens the database", t39_14_a_layerless_picture_never_opens_the_database),
     TEST_TABLE_END,
 };

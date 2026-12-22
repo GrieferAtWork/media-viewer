@@ -2,7 +2,8 @@
 
 One struct per handler, one opaque context per open file. The consumer drives the
 decode step by step: a handler never spawns a thread, never blocks and never decodes
-more than the caller asks for. Capability is *which entry points exist*, not a flag.
+more than the caller asks for. Capability is *which entry points exist*, plus the bits
+in `caps` for what no entry point can express.
 
 ## Lifecycle
 
@@ -146,6 +147,11 @@ From that table: animated = `next != NULL` (`loader_is_animated`), index-address
 points; the media engine reports "no decoder yet" and the composite draws the technical
 message instead of pixels.
 
+`Loader.caps` carries the capabilities no entry point shows. `LOADER_CAP_LAYERS` is set
+for `openpsd psd`, `libjxl` and `pdn reader`: those handlers composite a layer list and
+report one. Every other handler leaves the bit clear, so a picture it decodes is never
+asked for remembered layer visibility (`doc/posstore.md`).
+
 GIF, APNG, WebP, icons/cursors, animated cursors, PCX/DCX, JPEG XL and Sun Raster are the
 animated decoders: `open`
 already knows `frames` and `loops` (GIF from a header-only walk of the block chain,
@@ -172,6 +178,7 @@ bounds the document, never a terminator (`doc/textview.md`).
 const Loader* loader_find_format(fmt);   /* NULL for FMT_UNKNOWN, and for a format with no handler */
 bool          loader_is_animated(l);     /* next exists */
 bool          loader_is_text(l);         /* text exists */
+bool          loader_has_layers(l);      /* LOADER_CAP_LAYERS is set */
 bool          loader_decoder_ready(l);   /* decodable */
 bool          loader_hand_over_frame(out, frame0, last_call, streaming);
 void          loader_layers_free(layers, count);   /* releases a handler's out array */

@@ -780,6 +780,24 @@ static void t3_7_handler_capabilities(void)
     expect(txt && !txt->open && !txt->close && !txt->first && !txt->raster,
            "the txt handler declares a decoder it does not have");
     expect(loader_decoder_ready(txt), "txt is not reported as decodable");
+
+    /* Layer visibility is remembered only where a handler can composite it: the
+       bit is set for psd, jxl and pdn and for nothing else. */
+    static const MediaFormat layered[] = { FMT_PSD, FMT_JXL, FMT_PDN };
+    for (int i = 0; i < (int)countof(layered); ++i) {
+        expect(loader_has_layers(loader_find_format(layered[i])),
+               "%s has no handler that reports layers", mediatype_format_name(layered[i]));
+    }
+    for (MediaFormat f = 1; f < FMT_COUNT; ++f) {
+        bool asked_for = false;
+        for (int i = 0; i < (int)countof(layered); ++i)
+            if (layered[i] == f) asked_for = true;
+        if (asked_for) continue;
+        expect(!loader_has_layers(loader_find_format(f)),
+               "the handler for %s advertises layers it never composites",
+               mediatype_format_name(f));
+    }
+    expect(!loader_has_layers(NULL), "a missing handler reports layers");
 }
 
 /* --------------------------------------------------- T3.8 real fixture files */

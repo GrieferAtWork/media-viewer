@@ -76,9 +76,11 @@ database up:
   start.
 - `loader_decode`: before the first picture of a layered file is composed, a stored
   visibility is passed to the decoder as the load's own layer request, so the very
-  first picture already shows it. An item taken back out of a preload slot gets the
-  same through `media_layers_restore`, which recomposes only when the stored state
-  differs from what the item already carries.
+  first picture already shows it. Only a handler with `LOADER_CAP_LAYERS` is asked
+  (`doc/loader.md`); for any other media the store is not opened at all. An item
+  taken back out of a preload slot gets the same through `media_layers_restore`,
+  which recomposes only when the stored state differs from what the item already
+  carries.
 
 A stored offset counts only when it is `> 0` and, if the file reports a duration,
 strictly less than it; a stored frame only when it is `> 0` and below the frame

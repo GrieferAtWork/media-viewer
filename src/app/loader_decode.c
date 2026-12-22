@@ -311,10 +311,12 @@ int decode_media(Config* cfg, Application* app, const char* path, MediaProbe* pr
 
                     /* A layered format composes its picture with the visibility the
                        item carries. The request is a copy the decode owns; the
-                       decoder hands back its own array, which the stage takes over. */
+                       decoder hands back its own array, which the stage takes over.
+                       A handler that advertises no layers is handed no request at
+                       all, so nothing is read from the position store for it. */
                     LayerState* request = NULL;
                     int request_count = 0;
-                    if (dc && dc->loader) {
+                    if (dc && dc->loader && loader_has_layers(out->loader)) {
                         LoaderThread* l = dc->loader;
                         Media* media;
                         Window* window;
@@ -326,8 +328,7 @@ int decode_media(Config* cfg, Application* app, const char* path, MediaProbe* pr
                         const LayerState* want = media ? media_layer_request(media, &request_count) : NULL;
                         if (!want || request_count <= 0) {
                             /* The item carries no visibility of its own yet: the one
-                               this file was last left with composes its first picture.
-                               A handler without layers ignores the request. */
+                               this file was last left with composes its first picture. */
                             LayerVis saved = { NULL, 0 };
                             PosStore* store = window ? window_posstore(window) : NULL;
                             if (store && posstore_load_layers(store, path, &saved) && saved.count > 0) {

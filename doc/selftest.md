@@ -49,7 +49,7 @@ tests the optimized build).
 | 36 | T36.1 – T36.11 | The layer list on the band: the button only with layered media and its glyph, its far-end placement and the gap around it for every band position and alignment, the list carrying the sub-menu's entries, its box facing the window centre, a release over an entry flipping that layer and recomposing, a release on the button keeping the list open, a press elsewhere closing it without swallowing the click, the highlight following the pointer, the entries following the media on screen, a narrow band dropping the button, a list that cannot fit staying closed |
 | 37 | T37.1 – T37.10 | Layers in JPEG XL: every codestream frame a named layer in file order, all layers painted reproducing the picture the file displays, a layer left out, a crop and an add blend, a request past the last frame, the visibility carried by every frame of a run, the "Layers" menu entry and its entries, a click recomposing a still, a flip holding while frames advance, the band's layer button over a run |
 | 38 | T38.1 – T38.16 | PSD/PSB: `.psd` and `.psb` routing by extension and header, a one-layer document, the layer list in display order with group-path names and the file's visibility, a layer left out, a layer hidden in the file, every blend mode, dissolve, a layer clipped to the canvas, a large-format `.psb`, the flattened composite as the thumbnail, a missing composite, a document with no layers, cancellation, the band's layer button, a hidden group hiding its layers |
-| 39 | T39.1 – T39.13 | Remembered layer visibility: the `layer_states` round trip, the switch keeping it shut, the mark glyph's coverage, nothing written for an untouched file, a changed selection written when the item leaves the screen, a reopened file composing the remembered visibility with its first picture and no recompose, a selection put back leaving no row, the band button marked when the layers differ, a middle click on it putting every layer back, the menu and the layer list marking the entries that differ, a remembered selection marked on the next opening, `bind-reset-layers` unbound by default and runnable once bound |
+| 39 | T39.1 – T39.14 | Remembered layer visibility: the `layer_states` round trip, the switch keeping it shut, the mark glyph's coverage, nothing written for an untouched file, a changed selection written when the item leaves the screen, a reopened file composing the remembered visibility with its first picture and no recompose, a selection put back leaving no row, the band button marked when the layers differ, a middle click on it putting every layer back, the menu and the layer list marking the entries that differ, a remembered selection marked on the next opening, `bind-reset-layers` unbound by default and runnable once bound, a picture whose handler reports no layers never opening the database |
 | 41 | T41.1 – T41.17 | PSD/PSB layer kinds: a raster mask trimming a layer, the mask's default value outside its rectangle, an inverted mask, a disabled mask, a vector mask path, a layer clipped to its base, blending ranges, a group's opacity, a solid-colour record, 16- and 32-bit samples, grayscale and bitmap, indexed, CMYK, Lab and multichannel, a masked `.psb` layer, the embedded thumbnail as the preview, the composite beating the thumbnail, the band's layer button on a masked file |
 | 40 | T40.1 – T40.10 | Session restore after a reboot: the session file name carrying the process id, a round trip of geometry + media + order, the split pair, restoring into an empty window, the session end writing the file and registering nothing, nothing written when the switch is off, the settings dialog arming and disarming the restart, a geometry-only config change not saved, a saved config keeping the geometry it read, foreign and truncated files refused |
 
@@ -164,6 +164,16 @@ the issue starts.
 ---
 
 *Flaky tests go here*
+
+### T35.9
+
+```
+  FAIL  T35.9    navigation kept the media object
+```
+
+Seen once in a release run of the whole suite (debug and the runs around it pass);
+the media object handed to the render after a navigation step is still the one the
+previous item owned.
 
 ## Budget issues
 
