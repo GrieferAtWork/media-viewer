@@ -17,8 +17,8 @@
      "text"            a label-only entry with no glyph
    Each may end with `?` (hidden when it would be greyed) and with
    `:{ <items> }` (a sub-menu, nested as deep as written). A command carrying a
-   sub-menu is a header: it repeats itself as the first entry of that sub-menu,
-   the only one a click can run. doc/config.md.
+   sub-menu is a header: it runs nothing, so the layout names that command again
+   as the first item of its own sub-menu. doc/config.md.
    -------------------------------------------------------------------------- */
 
 /* The name every command carries in the layout: the enum identifier without
@@ -224,25 +224,6 @@ static bool parse_item(Ctx* c, MenuEntry* out)
         MenuEntry* kids = NULL;
         int kn = 0;
         if (!parse_items(c, true, &kids, &kn)) return false;   /* error recorded */
-
-        /* A command with a sub-menu becomes a header: the system gives a
-           MF_POPUP item the sub-menu handle as its id, so the item itself runs
-           nothing. The command is put first in its own sub-menu, where it is
-           clickable. */
-        if (out->cmd != CMD_NONE && kn > 0) {
-            MenuEntry* wider = (MenuEntry*)realloc(kids, (size_t)(kn + 1) * sizeof(MenuEntry));
-            if (!wider) {
-                ctx_fail(c, "out of memory while nesting the sub-menu");
-                menu_layout_free(kids, kn);
-                return false;
-            }
-            memmove(wider + 1, wider, (size_t)kn * sizeof(MenuEntry));
-            memset(&wider[0], 0, sizeof(MenuEntry));
-            wider[0].cmd = out->cmd;
-            wider[0].layer_index = -1;
-            kids = wider;
-            ++kn;
-        }
 
         out->children = kids;
         out->child_count = kn;

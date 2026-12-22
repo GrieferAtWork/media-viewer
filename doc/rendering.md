@@ -411,8 +411,8 @@ whenever it is shown or inspected, so its entries match the media on screen.
 `ui_menu.c` builds the popup from the `menu-items` layout (`doc/config.md`): each item
 becomes one entry, in the order written, `-` a separator, `item:{...}` an `MF_POPUP`
 header whose id is the sub-menu handle (nesting is unbounded): clicking it opens
-the sub-menu and runs nothing. A header written as a command repeats that command
-as the first entry of its own sub-menu, where the id is `MENU_COMMAND_BASE +
+the sub-menu and runs nothing. A command header is written again as the first
+entry of its own sub-menu, where the id is `MENU_COMMAND_BASE +
 Command`. A command entry carries
 `ui_menu_label(cmd)` and `icon_id_for_command(cmd)`; a quoted label carries no command
 and clicking it does nothing. An entry is `MF_GRAYED` when the current state cannot run

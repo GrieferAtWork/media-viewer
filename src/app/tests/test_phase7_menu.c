@@ -749,9 +749,10 @@ static void t7_94_menu_layout_config(Window* win)
     expect(p7_menu_index_of(win, CMD_NEXT) == 0, "Next is not first");
     expect(p7_menu_index_of(win, CMD_PREV) == 1, "Previous is not second");
 
-    /* A sub-menu nested inside another one: the header's own command comes
-       first inside it, so it is the entry a click can run. */
-    expect(config_set(cfg, "menu-items", "prev:{next, settings:{close}}"), "a nested layout was rejected");
+    /* A sub-menu nested inside another one: the header repeats itself as the
+       first item of its own sub-menu, where a click can run it. */
+    expect(config_set(cfg, "menu-items", "prev:{prev, next, settings:{settings, close}}"),
+           "a nested layout was rejected");
     int prev_at = -1;
     expect(test_ui_menu_header_of(m, CMD_PREV, &prev_at), "the layout has no Previous header");
     expect(test_ui_menu_item_has_submenu(m, prev_at), "the header has no sub-menu");
@@ -986,8 +987,9 @@ static void t7_96_menu_key_opens_the_menu(Window* win)
 /* -------------------------------------------------------------- T7.97 */
 
 /* An entry written with a sub-menu is a header: clicking it opens the sub-menu
-   and runs nothing, and the command it names is the first entry inside it. A
-   label-only header has no command to repeat. */
+   and runs nothing. A command header is written again as the first item of its
+   own sub-menu; a layout that does not write it again leaves the command
+   unreachable there. A label-only header has no command to write. */
 static void t7_97_a_header_runs_its_command_as_the_first_sub_entry(Window* win)
 {
     Config* cfg = window_config(win);
@@ -996,7 +998,8 @@ static void t7_97_a_header_runs_its_command_as_the_first_sub_entry(Window* win)
     ui_invalidate(window_render(win));
 
     UIMenu* m = window_menu(win);
-    expect(config_set(cfg, "menu-items", "zoom_cycle:{zoom_in, zoom_out}"), "the header layout was rejected");
+    expect(config_set(cfg, "menu-items", "zoom_cycle:{zoom_cycle, zoom_in, zoom_out}"),
+           "the header layout was rejected");
 
     int header = -1;
     expect(test_ui_menu_header_of(m, CMD_ZOOM_CYCLE, &header), "the layout has no zoom header");
@@ -1019,6 +1022,15 @@ static void t7_97_a_header_runs_its_command_as_the_first_sub_entry(Window* win)
     expect(test_ui_menu_invoke_at(m, header, 0), "the first sub-entry could not be invoked");
     expect(test_input_command_exec_count(win, CMD_ZOOM_CYCLE) == before + 1,
            "the first sub-entry did not dispatch its command");
+
+    /* Without the repeated entry the header's command is nowhere in the sub-menu. */
+    expect(config_set(cfg, "menu-items", "zoom_cycle:{zoom_in, zoom_out}"),
+           "the short header layout was rejected");
+    expect(test_ui_menu_item_count(m) == 1, "the short layout gives %d top-level entries",
+           test_ui_menu_item_count(m));
+    expect(test_ui_menu_submenu_count(m, header) == 2,
+           "an unrepeated header's sub-menu has %d entries", test_ui_menu_submenu_count(m, header));
+    expect(!menu_present(win, CMD_ZOOM_CYCLE), "the menu offers zoom cycling under an unrepeated header");
 
     /* A label-only header repeats nothing. */
     expect(config_set(cfg, "menu-items", "36.\"Pan\":{pan_left, pan_right}"), "the label header was rejected");
@@ -1050,6 +1062,6 @@ const Test phase7_menu_tests[] = {
     INTEGRATION_TEST("T7.94", "the menu-items layout orders entries, nests sub-menus, and rejects bad text", t7_94_menu_layout_config),
     INTEGRATION_TEST("T7.95", "menu entries show their key bindings in a second column", t7_95_menu_entries_show_their_bindings),
     INTEGRATION_TEST("T7.96", "the keyboard menu key opens the context menu", t7_96_menu_key_opens_the_menu),
-    INTEGRATION_TEST("T7.97", "an entry with a sub-menu is a header; its command runs as the first entry inside", t7_97_a_header_runs_its_command_as_the_first_sub_entry),
+    INTEGRATION_TEST("T7.97", "a header runs nothing; only the layout-written repeat inside it does", t7_97_a_header_runs_its_command_as_the_first_sub_entry),
     TEST_TABLE_END,
 };

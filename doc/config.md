@@ -214,19 +214,19 @@ A trailing `?` on a command makes the entry - and its whole sub-menu - disappear
 when the current state cannot carry it; without `?` an unusable entry stays,
 greyed. `item:{sub-items}` nests a sub-menu, opened on hover; nesting is
 unbounded. An entry with a sub-menu is a header: clicking it opens the sub-menu
-and runs nothing. When the header is a command, that command is repeated as the
-first entry of its sub-menu, where it is clickable; a label-only header has no
-command to repeat. Names are the enum identifiers without `CMD_`, case-insensitive
+and runs nothing. A command header is written again as the first item of its own
+sub-menu, where it is clickable; a label-only header has no command to write.
+Names are the enum identifiers without `CMD_`, case-insensitive
 (`prev`, `zoom_fit`, `close`); `close_app` is an alias of `close`. Every
 `CMD_*` has a name and a label, so any command can be listed. An unparseable
 value is rejected and the previous layout is kept, with a warning.
 
-The default: `play_pause?:{seek_back, seek_forward, prev_frame, next_frame},
-volume_mute?:{volume_up, volume_down}, prev, next, enter_fullscreen?,
-exit_fullscreen?, zoom_cycle:{zoom_in, zoom_out, -, zoom_auto, zoom_fit,
-zoom_fill, zoom_hundred}, 36."Pan":{pan_left, pan_right, pan_up, pan_down},
-layers?, -, show_in_explorer, open_externally, copy_filename, copy_reference, -,
-reload, rename, move_to_trash, -, settings, close`.
+The default: `play_pause?:{play_pause, seek_back, seek_forward, prev_frame,
+next_frame}, volume_mute?:{volume_mute, volume_up, volume_down}, prev, next,
+enter_fullscreen?, exit_fullscreen?, zoom_cycle:{zoom_cycle, zoom_in, zoom_out,
+-, zoom_auto, zoom_fit, zoom_fill, zoom_hundred}, 36."Pan":{pan_left, pan_right,
+pan_up, pan_down}, layers?, -, show_in_explorer, open_externally, copy_filename,
+copy_reference, -, reload, rename, move_to_trash, -, settings, close`.
 
 `layers` is the one entry whose sub-menu is not written in the layout: it is built
 from the media on screen, one entry per layer (`doc/rendering.md`), and `?` hides

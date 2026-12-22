@@ -25,9 +25,9 @@
    Entries are MF_OWNERDRAW (glyph, name, and the key binding in a second
    column) with id MENU_COMMAND_BASE + Command for a command, and
    MENU_LABEL_ID_BASE + n for a label-only entry. Sub-menus are MF_POPUP items
-   whose id is the sub-menu handle, opened on hover or click; a header written
-    as a command repeats that command as the first entry inside. A UIMenu is an
-    instance the caller supplies.
+   whose id is the sub-menu handle, opened on hover or click; the layout writes
+   a command header again as the first entry of its own sub-menu. A UIMenu is an
+   instance the caller supplies.
    Greying and coverage: doc/rendering.md.
    -------------------------------------------------------------------------- */
 

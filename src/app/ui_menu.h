@@ -17,8 +17,8 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
    Command entries carry the id MENU_COMMAND_BASE + Command; a label-only entry
    carries MENU_LABEL_ID_BASE + n and runs nothing. An entry that opens a
    sub-menu is a header: MF_POPUP gives it the sub-menu handle as its id, so
-   clicking it only opens the sub-menu; a header written as a command repeats
-   that command as the first entry of its own sub-menu. A layer entry carries
+   clicking it only opens the sub-menu. The layout names a header command again
+   as the first item of its own sub-menu. A layer entry carries
    MENU_LAYER_ID_BASE + its index and flips that layer. In self-test mode the
    popup is not shown but the menu is built and inspected. doc/rendering.md.
    -------------------------------------------------------------------------- */
@@ -146,8 +146,8 @@ bool test_ui_menu_invoke_at(UIMenu* menu, int parent, int index);
 bool test_ui_menu_find(UIMenu* menu, Command cmd, int* out_parent, int* out_index);
 
 /* true when a top-level entry with a sub-menu carries `cmd`; *out_index is its
-   position in the top level. A header runs nothing: the command it names is the
-   first entry of its sub-menu. */
+   position in the top level. A header runs nothing; a layout that wants its
+   command clickable repeats it as the first entry of that sub-menu. */
 bool test_ui_menu_header_of(UIMenu* menu, Command cmd, int* out_index);
 
 int test_ui_menu_show_count(UIMenu* menu); /* how many times it was opened */
