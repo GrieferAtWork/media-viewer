@@ -395,7 +395,7 @@ static DWORD drop_effect(IDataObject* data)
 }
 
 static HRESULT STDMETHODCALLTYPE drop_drag_enter(IDropTarget* iface, IDataObject* data,
-                                                DWORD key_state, POINTL pt, DWORD* effect)
+                                                 DWORD key_state, POINTL pt, DWORD* effect)
 {
     (void)key_state; (void)pt;
     app_assert(iface != NULL);
@@ -408,7 +408,7 @@ static HRESULT STDMETHODCALLTYPE drop_drag_enter(IDropTarget* iface, IDataObject
 }
 
 static HRESULT STDMETHODCALLTYPE drop_drag_over(IDropTarget* iface,
-                                               DWORD key_state, POINTL pt, DWORD* effect)
+                                                DWORD key_state, POINTL pt, DWORD* effect)
 {
     (void)key_state; (void)pt;
     app_assert(iface != NULL);
@@ -425,7 +425,7 @@ static HRESULT STDMETHODCALLTYPE drop_drag_leave(IDropTarget* iface)
 }
 
 static HRESULT STDMETHODCALLTYPE drop_drop(IDropTarget* iface, IDataObject* data,
-                                          DWORD key_state, POINTL pt, DWORD* effect)
+                                           DWORD key_state, POINTL pt, DWORD* effect)
 {
     (void)key_state; (void)pt;
     app_assert(iface != NULL);
