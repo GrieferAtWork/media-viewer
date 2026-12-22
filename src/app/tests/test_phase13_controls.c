@@ -52,6 +52,7 @@ static void seek_bar_click(Window* win, int percent)
 
 static void t13_14_seek_bar_beyond_16_bits(Window* win)
 {
+    test_bar_on(win);
     require_fixture_video_100s_mkv();
     Video* video = test_video_scene_dry(win, "video_100s.mkv");
     if (!video) return;

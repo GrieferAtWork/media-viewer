@@ -640,6 +640,7 @@ static void t8_74_non_streaming_hands_entry_zero_over(void)
 
 static void t8_75_a_multi_resolution_icon_never_plays(Window* win)
 {
+    test_bar_on(win);
     require_fixture_icon3_ico();
     Frame* f = test_scene(win, "icon3.ico", 400, 300);
 

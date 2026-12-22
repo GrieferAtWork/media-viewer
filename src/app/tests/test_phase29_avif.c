@@ -615,6 +615,7 @@ static void t29_18_an_avif_on_screen_is_a_still(Window* win)
 
 static void t29_19_an_animated_avif_on_screen_plays(Window* win)
 {
+    test_bar_on(win);
     require_fixture_avif_anim_avif();
     Frame* f = test_scene(win, "avif_anim.avif", 400, 300);
     Media* item = render_media(window_render(win));

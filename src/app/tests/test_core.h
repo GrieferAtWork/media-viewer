@@ -76,6 +76,10 @@ int test_band_width(Window* win);
 /* Lays out the band and its controls for the window's current client area. */
 void test_composite_band(Window* win);
 
+/* `test_attempt()` pins `control-bar-visibility` to `never`: a test that needs
+   the band switches it back on with this. */
+void test_bar_on(Window* win);
+
 
 #define TEST_BUDGET_MS 1000
 #define TEST_BUDGET_ATTEMPTS 3   /* one run plus at most two re-runs */

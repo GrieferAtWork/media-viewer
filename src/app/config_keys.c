@@ -110,7 +110,7 @@ static const ConfigKey g_keys[] = {
     {"text-number-pad",       "Number-column gap",         CFG_INT,     "10",      OFF(number_pad),            0,      10000, true,  true,  {NULL}, 0, 0, "text", "Text pane", "Margins"},
     {"text-whitespace-size",  "Visible-whitespace dot size", CFG_INT,   "1",       OFF(whitespace_size),       0,      10,    true,  true,  {NULL}, 0, 0, "text", "Text pane", "Margins"},
 
-    {"control-bar-visibility","Control bar visibility",    CFG_ENUM,    "video+animation", OFF(bar_visibility), 0, 2, true, false,
+    {"control-bar-visibility","Control bar visibility",    CFG_ENUM,    "always",        OFF(bar_visibility), 0, 2, true, false,
         {"never", "video+animation", "always"}, 3, 0, "general", "Control bar", NULL},
     {"fullscreen-bar-visibility","Control bar visibility in fullscreen", CFG_ENUM, "never", OFF(fullscreen_bar_visibility), 0, 2, true, false,
         {"never", "video+animation", "always"}, 3, 0, "general", "Control bar", NULL},

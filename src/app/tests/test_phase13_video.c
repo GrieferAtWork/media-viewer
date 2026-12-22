@@ -405,6 +405,7 @@ static void t13_9_pause_stops_playback(Window* win)
 
 static void t13_10_volume_only_with_audio(Window* win)
 {
+    test_bar_on(win);
     require_fixture_seed8_png();
     require_fixture_video_av_mkv();
     require_fixture_video_noaudio_mkv();
@@ -463,6 +464,7 @@ static int area_pixels_off_colour(const Frame* f, int band_top, int x0, int y0, 
 
 static void t13_11_backdrop_tracks_view(Window* win)
 {
+    test_bar_on(win);
     require_fixture_video_noaudio_mkv();
     Config* cfg = window_config(win);
     Video* video = test_video_scene(win, "video_noaudio.mkv");
@@ -618,6 +620,7 @@ static const color_bgr kTint = color_bgr_of(0xFF, 0x00, 0xFF);
 
 static void t13_13_a_frame_leaves_the_backdrop(Window* win)
 {
+    test_bar_on(win);
     require_fixture_video_noaudio_mkv();
     Config* cfg = window_config(win);
     Video* video = test_video_scene_dry(win, "video_noaudio.mkv");
@@ -769,6 +772,7 @@ static Video* split_video_scene(Window* win, const char* video_name, const char*
 
 static void t13_24_split_video_keeps_its_audio(Window* win)
 {
+    test_bar_on(win);
     require_fixture_video_av_mkv();
     require_fixture_video_av_txt();
     long before = test_audio_sample_count();

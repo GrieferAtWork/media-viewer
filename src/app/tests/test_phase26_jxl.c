@@ -719,6 +719,7 @@ static void t26_14_a_jxl_on_screen_is_a_still(Window* win)
 
 static void t26_18_a_jxl_animation_on_screen_is_animated(Window* win)
 {
+    test_bar_on(win);
     require_fixture_jxl_anim_thumb_jxl();
     Frame* f = test_scene(win, "jxl_anim_thumb.jxl", 400, 300);
     Media* item = render_media(window_render(win));

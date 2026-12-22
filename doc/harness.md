@@ -176,7 +176,10 @@ Before every test attempt `test_attempt()` rebuilds the app (`test_context_reset
 which starts from a fresh config holding
 the documented defaults; it then pins every `default-zoom-*` key to
 `100` and pins `preload-prev-count`, `preload-next-count` and `preload-threads` to
-`0`, so no test sees a background decode it did not ask for. It also pins
+`0`, so no test sees a background decode it did not ask for. It pins
+`control-bar-visibility` to `never`: the bar takes client area from the media, so a
+test that measures the media area from the client size needs it absent unless it
+switches it on itself. It also pins
 `remember-video-position` and `remember-text-position` to `false`: the position
 database is never opened unless a test switches those back on with
 `test_posstore_on()`. `test_posstore_path()` is that test's own `positions.db`, in

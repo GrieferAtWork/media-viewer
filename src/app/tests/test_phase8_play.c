@@ -182,6 +182,7 @@ static void t8_2_frame_boundaries(Window* win)
 
 static void t8_3_pause_stops_the_frames(Window* win)
 {
+    test_bar_on(win);
     require_fixture_anim4_gif();
     Frame* f = test_scene(win, "anim4.gif", 400, 300);
     expect(anim_playing(media_anim(render_media(window_render(win)))), "the animation is not running to pause");
@@ -218,6 +219,7 @@ static void t8_3_pause_stops_the_frames(Window* win)
 
 static void t8_4_loop_and_no_loop(Window* win)
 {
+    test_bar_on(win);
     require_fixture_anim4_gif();
     require_fixture_anim_loop3_gif();
     require_fixture_anim_once_gif();
@@ -380,6 +382,7 @@ static void t8_6_first_frame_early(Window* win)
 
 static void t8_7_seek_bar_selects_the_frame(Window* win)
 {
+    test_bar_on(win);
     require_fixture_anim4_gif();
     Frame* f = test_scene(win, "anim4.gif", 400, 300);
     HWND bar = ui_bar_control(window_bar(win), SLOT_SEEK);
@@ -492,6 +495,7 @@ static void t8_8_gif_transparency(Window* win)
 
 static void t8_10_autoplay_config(Window* win)
 {
+    test_bar_on(win);
     require_fixture_anim4_gif();
     Config* cfg = window_config(win);
     test_config_set_bool(cfg, "autoplay", false);
@@ -792,6 +796,7 @@ static void t8_13_streaming_disabled_if_not_seekable(void)
 
 static void t8_14_drag_holds_and_restores(Window* win)
 {
+    test_bar_on(win);
     require_fixture_anim4_gif();
     Frame* f = test_scene(win, "anim4.gif", 800, 300);
     HWND   bar = ui_bar_control(window_bar(win), SLOT_SEEK);

@@ -72,6 +72,7 @@ static void t2_1_client_size(Window* win)
    configured display background, pixel for pixel. */
 static void t2_2_background_colour(Window* win)
 {
+    test_bar_on(win);
     Config* cfg = window_config(win);
 
     const color_bgr display = color_bgr_of(0x56, 0x34, 0x12);
@@ -112,6 +113,7 @@ static void t2_2_background_colour(Window* win)
    reaches the window when render_commit() blits it. */
 static void t2_3_no_flicker(Window* win)
 {
+    test_bar_on(win);
     Config* cfg = window_config(win);
 
     Frame* before = test_open_scene(win, 600, 400);
@@ -170,6 +172,7 @@ static void t2_3_no_flicker(Window* win)
    says fullscreen may keep the bar. */
 static void t2_4_fullscreen_hides_bar(Window* win)
 {
+    test_bar_on(win);
     Config* cfg = window_config(win);
 
     Frame* normal = test_open_scene(win, 700, 500);
@@ -247,6 +250,7 @@ static void t2_4_fullscreen_hides_bar(Window* win)
    window's actual DPI, and the real child-window geometry matches it. */
 static void t2_5_dpi_scaling(Window* win)
 {
+    test_bar_on(win);
     Config* cfg = window_config(win);
 
     UINT dpi = window_dpi(win);
@@ -359,6 +363,7 @@ static void t2_5_dpi_scaling(Window* win)
    the control bar at the bottom of the new geometry. */
 static void t2_6_resize_reactivity(Window* win)
 {
+    test_bar_on(win);
     const Config* cfg = window_config(win);
     render_set_status_text(window_render(win), NULL);
 
@@ -411,6 +416,7 @@ static void t2_6_resize_reactivity(Window* win)
    must clamp instead of spilling outside the client area. */
 static void t2_7_degenerate_sizes(Window* win)
 {
+    test_bar_on(win);
     const Config* cfg = window_config(win);
     render_set_status_text(window_render(win), NULL);
 
@@ -573,6 +579,7 @@ static void t2_8_bar_visibility_modes(Window* win)
    nowhere when there is no status text. */
 static void t2_9_status_text_in_media_area(Window* win)
 {
+    test_bar_on(win);
     Config* cfg = window_config(win);
     const color_bgr display = color_bgr_of(0x30, 0x20, 0x10);
     expect(test_config_set_colour(cfg, "display-background", display),
@@ -717,6 +724,7 @@ static void t2_11_closed_window_controls(void)
         expect(false, "the test window could not be created");
         return;
     }
+    test_bar_on(win);
     window_set_size(win, 400, 300);
     ui_invalidate(window_render(win));
     test_input_pump(win);
@@ -758,6 +766,7 @@ static void t2_11_closed_window_controls(void)
    composite buffers and the capture in step with the client area. */
 static void t2_16_dpi_change_refits(Window* win)
 {
+    test_bar_on(win);
     const Config* cfg = window_config(win);
     window_set_size(win, 600, 400);
     ui_invalidate(window_render(win));

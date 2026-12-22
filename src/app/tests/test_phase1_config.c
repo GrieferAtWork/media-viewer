@@ -94,7 +94,7 @@ static const struct { const char* key; const char* def; } g_documented[] = {
     {"text-number-pad",       "10"},
     {"text-whitespace-size",  "1"},
 
-    {"control-bar-visibility","video+animation"},
+    {"control-bar-visibility","always"},
     {"fullscreen-bar-visibility","never"},
     {"time-label-mode",       "current"},
     {"default-zoom-image",     "auto-fit"},

@@ -893,6 +893,7 @@ static void t17_25_monochrome_cursor_entry(void)
 
 static void t17_13_ani_on_screen(Window* win)
 {
+    test_bar_on(win);
     require_fixture_ani_spin_ani();
     Frame* f = test_scene(win, "ani_spin.ani", 400, 300);
     Media* m = render_media(window_render(win));
@@ -980,6 +981,7 @@ static void t17_14_loop_off_and_on(Window* win)
 
 static void t17_15_cursor_on_screen(Window* win)
 {
+    test_bar_on(win);
     require_fixture_cursor_arrow_cur();
     Frame* f = test_scene(win, "cursor_arrow.cur", 400, 300);
     Media* m = render_media(window_render(win));

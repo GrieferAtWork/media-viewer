@@ -26,6 +26,7 @@
    entry, not the config's logical size. */
 static void t2_12_fullscreen_toggles(Window* win)
 {
+    test_bar_on(win);
     Config* cfg = window_config(win);
     window_set_size(win, 640, 480);
     ui_invalidate(window_render(win));
@@ -132,6 +133,7 @@ static void t2_13_hidden_controls_are_not_clickable(Window* win)
    clipped at the band instead of painting over it. */
 static void t2_14_status_text_clipped_at_the_band(Window* win)
 {
+    test_bar_on(win);
     Config* cfg = window_config(win);
     test_config_set_colour(cfg, "display-background", color_bgr_of(0x30, 0x20, 0x10));
     test_config_set_colour(cfg, "bar-background", color_bgr_of(0x11, 0xAB, 0xF0));
@@ -175,6 +177,7 @@ static void t2_14_status_text_clipped_at_the_band(Window* win)
    published instead of being left blank. */
 static void t2_15_band_covers_the_whole_window(Window* win)
 {
+    test_bar_on(win);
     Config* cfg = window_config(win);
     test_config_set_colour(cfg, "display-background", color_bgr_of(0x30, 0x20, 0x10));
     test_config_set_colour(cfg, "bar-background", color_bgr_of(0x11, 0xAB, 0xF0));

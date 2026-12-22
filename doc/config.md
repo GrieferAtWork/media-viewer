@@ -95,7 +95,7 @@ An enum whose first value is `none` also accepts `false/0/no/off` for `none` and
 | `text-tab-width` | 4 | 1..1024 | clamp |
 | `text-number-pad` | 10 | 0..10000 | clamp |
 | `text-whitespace-size` | 1 | 0..10 | clamp |
-| `control-bar-visibility` | `video+animation` | never, video+animation, always | reject |
+| `control-bar-visibility` | `always` | never, video+animation, always | reject |
 | `fullscreen-bar-visibility` | `never` | never, video+animation, always | reject |
 | `time-label-mode` | `current` | current, remaining | reject |
 | `default-zoom-image` | `auto-fit` | fit, fill, 100, auto-fit | reject |

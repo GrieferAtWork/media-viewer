@@ -423,10 +423,10 @@ static void t7_8_bar_visibility_modes(Window* win)
     Frame* f = test_scene(win, "seed8.png", 400, 300);
     int band = test_band_top(win);
 
-    /* Default "video+animation": a still image gets no bar at all. */
-    expect(cfg->bar_visibility == BAR_VIDEO_ANIMATION,
-           "the documented default visibility is %d", cfg->bar_visibility);
-    expect(!ui_bar_is_visible(window_bar(win)), "a still image gets a control bar by default");
+    /* "never": no bar at all. */
+    config_set(cfg, "control-bar-visibility", "never");
+    ui_invalidate(window_render(win));
+    expect(!ui_bar_is_visible(window_bar(win)), "'never' shows the bar for a still image");
     expect(band < 0, "the hidden bar still paints a band at row %d", band);
     expect(p7_shown_bar_controls(win) == 0, "a hidden bar still has %d controls shown",
            p7_shown_bar_controls(win));
@@ -446,14 +446,7 @@ static void t7_8_bar_visibility_modes(Window* win)
     expect(p7_shown_bar_controls(win) >= 3, "'always' shows only %d controls", p7_shown_bar_controls(win));
     test_frame_free(g);
 
-    /* "never": no bar for any media type. */
-    config_set(cfg, "control-bar-visibility", "never");
-    ui_invalidate(window_render(win));
-    expect(!ui_bar_is_visible(window_bar(win)), "'never' shows the bar for animated media");
-    expect(p7_shown_bar_controls(win) == 0, "'never' leaves %d controls on the band",
-           p7_shown_bar_controls(win));
-
-    /* And back to the media rule: animated media gets the bar, still media does not. */
+    /* "video+animation": the media on screen decides. */
     config_set(cfg, "control-bar-visibility", "video+animation");
     Frame* animated = test_scene(win, "anim4.gif", 400, 300);
     test_frame_free(animated);

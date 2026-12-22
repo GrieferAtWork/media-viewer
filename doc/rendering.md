@@ -227,8 +227,8 @@ outside it `control-bar-visibility`; both take the same three modes:
 | mode | bar shown when |
 |---|---|
 | `never` | never |
-| `video+animation` (default for `control-bar-visibility`) | no media loaded yet, or the loaded media is animated |
-| `always` | always |
+| `video+animation` | no media loaded yet, or the loaded media is animated |
+| `always` (default for `control-bar-visibility`) | always |
 
 `fullscreen-bar-visibility` defaults to `never`.
 

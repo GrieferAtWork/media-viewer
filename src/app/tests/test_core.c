@@ -116,6 +116,14 @@ void test_composite_band(Window* win)
     test_client_areas(win, &areas);
 }
 
+/* The harness pins `control-bar-visibility` to `never`; a test that needs the
+   band switches it on. */
+void test_bar_on(Window* win)
+{
+    app_assert(win != NULL);
+    config_set(window_config(win), "control-bar-visibility", "always");
+}
+
 
 /* --------------------------------------------------------------------------
    The suite is fixed at build time: every phase file exports its own table of
@@ -728,6 +736,9 @@ static bool test_attempt(const Test *test, long long *elapsed_out)
     config_set(cfg, "default-zoom-animation", "100");
     config_set(cfg, "default-zoom-video",     "100");
     config_set(cfg, "video-hardware-decode",  "none");
+    /* The bar takes client area from the media: tests that measure the media area
+       from the client size set the visibility themselves. */
+    config_set(cfg, "control-bar-visibility", "never");
     test_config_set_int(cfg, "preload-prev-count", 0);
     test_config_set_int(cfg, "preload-next-count", 0);
     test_config_set_int(cfg, "preload-threads", 0);

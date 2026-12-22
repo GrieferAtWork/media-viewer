@@ -67,8 +67,8 @@ typedef enum VideoHardware {
 /* Control-bar visibility modes: parsed and stored here, applied by the bar. */
 typedef enum BarVisibility {
     BAR_NEVER = 0,
-    BAR_VIDEO_ANIMATION = 1,   /* default: bar for video / animation media */
-    BAR_ALWAYS = 2
+    BAR_VIDEO_ANIMATION = 1,   /* bar for video / animation media */
+    BAR_ALWAYS = 2             /* the `control-bar-visibility` default */
 } BarVisibility;
 
 /* Which edge of the client area the control bar runs along. */
