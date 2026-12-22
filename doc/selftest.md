@@ -163,14 +163,7 @@ the issue starts.
 
 ---
 
-### T16.22
-
-```
-  FAIL  T16.22   the shown item's overlay state changed
-```
-
-A cached decode on a loader thread reaches its overlay arm while the test reads the
-overlay state of the shown item.
+*Flaky tests go here*
 
 ## Budget issues
 

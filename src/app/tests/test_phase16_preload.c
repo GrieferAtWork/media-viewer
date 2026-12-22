@@ -725,7 +725,12 @@ static void t16_22_cached_item_arms_no_overlay(Window* win)
     test_loader_release(media_loader(render_media(rd(win))));
     expect(test_loader_wait_terminal(media_loader(render_media(rd(win))), 2000),
            "the shown decode never finished");
-    expect(!media_overlay_wanted(render_media(rd(win))), "the shown item's overlay state changed");
+    /* The decode's stage is on the pipeline: an item that paints itself carries no
+       loading overlay. */
+    expect(render_apply_stages(rd(win)), "the shown item's stage never reached the pipeline");
+    Media* shown_item = render_media(rd(win));
+    expect(media_item_present(shown_item), "the shown item is not whole on screen");
+    expect(!media_overlay_wanted(shown_item), "the shown item's overlay state changed");
     expect(loader_running(media_loader(cached)), "the cached decode finished without being released");
     expect(!media_overlay_wanted(cached), "a held cached decode armed the loading overlay");
     test_loader_release(media_loader(cached));
