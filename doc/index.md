@@ -37,4 +37,5 @@ disagree, the doc is wrong.
 | `selftest.md` | Test-ID catalogue: what each test proves, grouped by phase; fixture conventions and the seed-derived pixel formulae | `tests/*.c` |
 | `leak-detection.md` | Debug heap tracking: automatic `_CRTDBG_MAP_ALLOC` attribution of plain `malloc`/`calloc`/`realloc`, the `LEAK_DBG_*` / `dbg_*` macros for shared helpers, CRT setup, reading a leak dump | `definc.h`, `util.h`, `util.c`, `main.c`, `build.bat` |
 | `perf-tracing.md` | `perf_trace`: `--perf-log`, line format, log location, thread safety | `util.h`, `util.c`, `main.c` |
+| `release-template.md` | Release-note format: heading, section grouping, bullet style, breaking-change marking, what to leave out | release notes |
 | `tools.md` | Text-file conventions (UTF-8, no BOM, LF, trailing newline), pre-commit normalization hook, double-encoding repair script | `tools/git-normalize/*`, `.gitattributes` |
