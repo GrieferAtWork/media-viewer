@@ -35,6 +35,9 @@ typedef struct Decoder {
     AVFrame*          _frame;          /* [0..1] [owned] scratch frame for the audio decoder */
     AVPacket*         _pkt;            /* [0..1] [owned] scratch packet */
     enum AVPixelFormat _hw_format;     /* format the GPU hands over, NONE when the decoder works in software */
+    GpuRenderer*      _gpu;            /* [0..1] [const] the pane renderer whose device the
+                                      decoder shares; NULL when the picture is composed on the CPU */
+    bool              _device_shared;  /* the decoder holds a reference to that renderer's device */
     SwrContext*       _swr;            /* [0..1] [owned] decoder audio -> s16 stereo */
     short*            _pcm;            /* [0..1] [owned] resampled audio scratch */
     size_t            _pcm_space;      /* [valid_if(_pcm)] samples the scratch holds */

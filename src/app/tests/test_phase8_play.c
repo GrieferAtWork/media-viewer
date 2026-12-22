@@ -520,6 +520,7 @@ static void t8_10_autoplay_config(Window* win)
     expect(test_anim_frame_index(media_anim(render_media(window_render(win)))) == 1, "the restarted run started at frame %d", test_anim_frame_index(media_anim(render_media(window_render(win)))));
     test_frame_free(f);
     config_reset(cfg);
+    config_set(cfg, "gpu-rendering", "false");   /* the pane is on by default */
 
     /* The default: autoplay on. */
     expect(cfg->autoplay, "autoplay defaults to false");

@@ -64,6 +64,7 @@ static void t1_10_window_position(void)
 
     /* Reload: the stored position is back. */
     config_reset(cfg);
+    config_set(cfg, "gpu-rendering", "false");   /* the pane is on by default */
     expect(cfg->window_x == -1 && cfg->window_y == -1,
            "config_reset() did not clear the remembered position");
     expect(config_load_file(cfg, config_path(cfg)), "the position file did not reload");

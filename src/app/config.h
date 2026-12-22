@@ -226,6 +226,8 @@ typedef struct Config {
                                              keeps ready: 10..60000 */
     VideoHardware video_hw_decode;        /* none = software decoding; auto =
                                              the first hardware way that works */
+    bool gpu_rendering;                   /* the media rect is painted by a
+                                             Direct3D 11 swap chain */
     bool pan_beyond_edges;            /* the media may be dragged out of the area */
     bool pan_invert;                  /* pan commands move the media the other way */
     int preload_prev_count;           /* view-order entries decoded behind the cursor */

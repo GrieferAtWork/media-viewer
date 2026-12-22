@@ -572,6 +572,7 @@ static void t6_44_a_side_band_survives_a_slide(Window* win)
     test_frame_free(back);
     test_frame_free(fresh2);
     config_reset(cfg);
+    config_set(cfg, "gpu-rendering", "false");   /* the pane is on by default */
     test_frame_free(f);
 }
 

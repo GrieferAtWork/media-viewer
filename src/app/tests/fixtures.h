@@ -280,6 +280,7 @@ void require_fixture_video_av_mkv(void);
 void require_fixture_video_noaudio_mkv(void);
 void require_fixture_video_long_mkv(void);
 void require_fixture_video_100s_mkv(void);
+void require_fixture_video_h264_mkv(void);
 void require_fixture_video_bands_mkv(void);
 void require_fixture_container_webm(void);
 void require_fixture_container_m4v(void);

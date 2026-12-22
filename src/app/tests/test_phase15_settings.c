@@ -813,6 +813,7 @@ static void t15_66_apply_marks_the_config_dirty(void)
 {
     Config* cfg = app_config(test_app());
     config_reset(cfg);
+    config_set(cfg, "gpu-rendering", "false");   /* the pane is on by default */
     expect(!test_config_dirty(cfg), "config_reset() left the config dirty");
 
     test_config_here("settings-phase15-dirty.ini");

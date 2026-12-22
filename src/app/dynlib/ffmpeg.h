@@ -21,6 +21,7 @@
 #include "../../external/FFmpeg/include/libavcodec/packet.h"
 #include "../../external/FFmpeg/include/libavformat/avformat.h"
 #include "../../external/FFmpeg/include/libavutil/channel_layout.h"
+#include "../../external/FFmpeg/include/libavutil/buffer.h"
 #include "../../external/FFmpeg/include/libavutil/frame.h"
 #include "../../external/FFmpeg/include/libavutil/hwcontext.h"
 #include "../../external/FFmpeg/include/libavutil/pixdesc.h"
@@ -35,6 +36,7 @@
 #include "../../external/FFmpeg/include-dyn/libavcodec/avcodec.h"
 #include "../../external/FFmpeg/include-dyn/libavformat/avformat.h"
 #include "../../external/FFmpeg/include-dyn/libavutil/error.h"
+#include "../../external/FFmpeg/include-dyn/libavutil/buffer.h"
 #include "../../external/FFmpeg/include-dyn/libavutil/frame.h"
 #include "../../external/FFmpeg/include-dyn/libavutil/hwcontext.h"
 #include "../../external/FFmpeg/include-dyn/libavutil/log.h"
@@ -58,6 +60,9 @@ typedef struct LibFFmpeg {
     ffmpeg_av_frame_alloc                av_frame_alloc;                // [1..1] [const]
     ffmpeg_av_frame_free                 av_frame_free;                 // [1..1] [const]
     ffmpeg_av_pix_fmt_desc_get           av_pix_fmt_desc_get;           // [1..1] [const]
+    ffmpeg_av_buffer_unref               av_buffer_unref;               // [1..1] [const]
+    ffmpeg_av_hwdevice_ctx_alloc         av_hwdevice_ctx_alloc;         // [1..1] [const]
+    ffmpeg_av_hwdevice_ctx_init          av_hwdevice_ctx_init;          // [1..1] [const]
     ffmpeg_av_hwdevice_ctx_create        av_hwdevice_ctx_create;        // [1..1] [const]
     ffmpeg_av_hwframe_transfer_data      av_hwframe_transfer_data;      // [1..1] [const]
     ffmpeg_avcodec_find_decoder          avcodec_find_decoder;          // [1..1] [const]

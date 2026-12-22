@@ -6,6 +6,7 @@
 #include <windows.h>
 
 #include "image.h"
+#include "gpu.h"
 #include "config.h"      /* Config: the settings a decode reads */
 #include "loader.h"
 #include "mediatype.h"
@@ -65,7 +66,10 @@ typedef struct MediaStage {
     char*         error;        /* [0..1] [owned] NULL when the stage carries pixels */
     TextDoc       text;         /* a text media: UTF-8, LF line endings;
                                 data NULL for every other kind */
-    Image         pixels;       /* [owned] empty for an error stage */
+    Image         pixels;       /* [owned] empty for an error stage, and empty
+                                 once `gpu_texture` holds them */
+    GpuRenderer*  gpu;          /* [0..1] the pane renderer `gpu_texture` belongs to */
+    int           gpu_texture;  /* [0..1] the device texture `pixels` was uploaded to */
     MediaFormat   format;
     MediaKind     kind;
     LoaderInfo    info;         /* geometry the handler reported at open */
@@ -89,6 +93,8 @@ typedef struct LoaderThread {
                                                       pixel buffers this loader works with */
     Window*          _owner_window;                    /* [0..1] [lock(_lock)] the window the nudges go
                                                        to; NULL once the item was retired */
+    GpuRenderer*     _device_ref;                      /* [0..1] [lock(_lock)] the pane whose device a body
+                                                       that took over the item still uses */
     char*            _path;                            /* [1..1] [const] [owned] the one file this loader decodes */
     Video*           _video;                           /* [0..1] [owned] [lock(_lock)] the playback object of a
                                                        video item: made by the worker, released at fini */

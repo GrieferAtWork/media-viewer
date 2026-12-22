@@ -50,6 +50,7 @@ tests the optimized build).
 | 37 | T37.1 – T37.10 | Layers in JPEG XL: every codestream frame a named layer in file order, all layers painted reproducing the picture the file displays, a layer left out, a crop and an add blend, a request past the last frame, the visibility carried by every frame of a run, the "Layers" menu entry and its entries, a click recomposing a still, a flip holding while frames advance, the band's layer button over a run |
 | 38 | T38.1 – T38.16 | PSD/PSB: `.psd` and `.psb` routing by extension and header, a one-layer document, the layer list in display order with group-path names and the file's visibility, a layer left out, a layer hidden in the file, every blend mode, dissolve, a layer clipped to the canvas, a large-format `.psb`, the flattened composite as the thumbnail, a missing composite, a document with no layers, cancellation, the band's layer button, a hidden group hiding its layers |
 | 39 | T39.1 – T39.14 | Remembered layer visibility: the `layer_states` round trip, the switch keeping it shut, the mark glyph's coverage, nothing written for an untouched file, a changed selection written when the item leaves the screen, a reopened file composing the remembered visibility with its first picture and no recompose, a selection put back leaving no row, the band button marked when the layers differ, a middle click on it putting every layer back, the menu and the layer list marking the entries that differ, a remembered selection marked on the next opening, `bind-reset-layers` unbound by default and runnable once bound, a picture whose handler reports no layers never opening the database |
+| 42 | T42.1 – T42.18 | GPU media rendering: the switch off leaves the CPU picture untouched, the media rect being a child window with its own swap chain, a 1:1 view read back from the device, device-drawn backdrop and transparency, no CPU mirror of an uploaded picture, pan/zoom without a re-upload, the refined downsample drawn from its own texture, one upload per animation frame, the loading overlay staying on the CPU, an exact picture after the switch is turned off mid-session, a texture released by an item destroyed mid-decode, a `d3d11va`-decoded video drawn straight from its decoder surface, a zoomed or panned view that matches the CPU picture, a window resize resizing the pane and its swap chain, a frame decoded in memory reaching the pane, the pane's mouse events reaching the window's input handling, the media a navigation lands on being shown, a pane waiting for a decode that outlived its window |
 | 41 | T41.1 – T41.17 | PSD/PSB layer kinds: a raster mask trimming a layer, the mask's default value outside its rectangle, an inverted mask, a disabled mask, a vector mask path, a layer clipped to its base, blending ranges, a group's opacity, a solid-colour record, 16- and 32-bit samples, grayscale and bitmap, indexed, CMYK, Lab and multichannel, a masked `.psb` layer, the embedded thumbnail as the preview, the composite beating the thumbnail, the band's layer button on a masked file |
 | 40 | T40.1 – T40.10 | Session restore after a reboot: the session file name carrying the process id, a round trip of geometry + media + order, the split pair, restoring into an empty window, the session end writing the file and registering nothing, nothing written when the switch is off, the settings dialog arming and disarming the restart, a geometry-only config change not saved, a saved config keeping the geometry it read, foreign and truncated files refused |
 
@@ -191,6 +192,7 @@ budget: the host is down-clocked, not the code.
 - T11.21
 - T11.38
 - T12.3
+- T37.5
 - T13.32
 - T13.36
 - T14.7
@@ -207,6 +209,8 @@ budget: the host is down-clocked, not the code.
 - T11.28
 - T11.34
 - T11.35
+- T42.11
+- T42.12
 - T13.19
 - T15.1
 - T15.2

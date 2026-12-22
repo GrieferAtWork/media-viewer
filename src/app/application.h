@@ -65,6 +65,7 @@ typedef struct Application {
     int     confirm_count;
     bool    confirm_answer;   /* what the test answers the popup with */
     bool    decode_hold;      /* decodes created while set start held at their first unit of work */
+    int     pane_waits;       /* panes put aside while a decode still held their device */
     char*   session_file;     /* [0..1] [owned] where this app's session end writes its
                               session: this app's own file instead of the process temp one */
 

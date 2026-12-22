@@ -10,6 +10,8 @@
 #include <string.h>
 
 #include "config.h"
+#include "render.h"
+#include <libavutil/hwcontext_d3d11va.h>
 #include "util.h"
 
 /* --------------------------------------------------------------------------
@@ -122,6 +124,10 @@ static AVFrame* take_video_frame(Decoder* d, AVFrame* frame)
     const AVPixFmtDescriptor* desc = ff->av_pix_fmt_desc_get((enum AVPixelFormat)frame->format);
 
     if (!desc || !(desc->flags & AV_PIX_FMT_FLAG_HWACCEL)) return frame;
+
+    /* The pane's device is the decoding device: a D3D11 frame is drawn straight
+       from the surface the decoder wrote, with no copy back to memory. */
+    if (d->_gpu && frame->format == (int)AV_PIX_FMT_D3D11) return frame;
 
     AVFrame* mem = ff->av_frame_alloc();
     if (!mem) {
@@ -279,7 +285,37 @@ static AVCodecContext* open_codec_context(const LibFFmpeg* ff, const AVCodec* co
 
     if (hw_format != AV_PIX_FMT_NONE) {
         AVBufferRef* dev = NULL;
-        if (ff->av_hwdevice_ctx_create(&dev, device, NULL, NULL, 0) < 0) {
+        if (device == AV_HWDEVICE_TYPE_D3D11VA && d->_gpu) {
+            /* The device the pane already has: the decoder decodes into surfaces
+               the swap chain draws. FFmpeg releases the interface when the device
+               context is freed, so a reference is added here. */
+            dev = ff->av_hwdevice_ctx_alloc(device);
+            if (dev) {
+                AVHWDeviceContext* base = (AVHWDeviceContext*)dev->data;
+                AVD3D11VADeviceContext* hw = (AVD3D11VADeviceContext*)base->hwctx;
+                ID3D11Device* device_handle = gpu_device(d->_gpu);
+                if (!device_handle) { ff->av_buffer_unref(&dev); dev = NULL; }
+                else {
+                    device_handle->lpVtbl->AddRef(device_handle);
+                    hw->device     = device_handle;
+                    hw->lock       = gpu_ffmpeg_lock;
+                    hw->unlock     = gpu_ffmpeg_unlock;
+                    hw->lock_ctx   = d->_gpu;
+                    if (ff->av_hwdevice_ctx_init(dev) < 0) {
+                        ff->av_buffer_unref(&dev);
+                        device_handle->lpVtbl->Release(device_handle);
+                    } else {
+                        /* The pane's device lives as long as this decoder's
+                           context does: the renderer waits for this reference. */
+                        gpu_share_device(d->_gpu);
+                        d->_device_shared = true;
+                    }
+                }
+            }
+        } else if (ff->av_hwdevice_ctx_create(&dev, device, NULL, NULL, 0) < 0) {
+            dev = NULL;
+        }
+        if (!dev) {
             ff->avcodec_free_context(&ctx);
             util_set_error("this machine has no hardware decoder for %s", codec->name);
             return NULL;
@@ -455,6 +491,12 @@ void decoder_close(Decoder* d)
     if (d->_acodec) ff->avcodec_free_context(&d->_acodec);
     if (d->_fmt)    ff->avformat_close_input(&d->_fmt);
     free(d->_pcm);
+    /* The device context is gone: the pane's renderer no longer has to wait for
+       this decoder. */
+    if (d->_device_shared) {
+        gpu_release_device(d->_gpu);
+        d->_device_shared = false;
+    }
 }
 
 /* Does either relevant buffer still need filling? Both streams are decoded up to

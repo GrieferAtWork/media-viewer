@@ -12,6 +12,7 @@
 #include "posstore.h"
 #include "util.h"
 #include "window.h"
+#include "render.h"
 #include "ui_bar.h"
 
 /* --------------------------------------------------------------------------
@@ -209,23 +210,27 @@ void video_destroy(Video* video)
 
 /* ------------------------------------------------------- the loader thread */
 
-/* Open the container and its decoders; publish what the file reports. */
+/* Open the container and its decoders; publish what the file reports. The item
+   is still attached to its window: its media destroys the playback only after
+   the loader has come to rest. */
 bool video_open(Video* video)
 {
     Video* v = video;
     app_assert(v != NULL);
+    app_assert(v->_owner_window != NULL);
 
     Decoder* d = &v->_decoder;
     memset(d, 0, sizeof(*d));
     d->_video = v;
     d->_ff    = v->_ffmpeg;
     d->_hw_format = AV_PIX_FMT_NONE;
+    d->_gpu = render_gpu(window_render(v->_owner_window));
     if (!decoder_open(d, v)) return false;
 
     /* A file watched before starts where it left off. The seek lands before the
        first frame is handed to the screen. */
     PlayPos saved;
-    PosStore* store = v->_owner_window ? window_posstore(v->_owner_window) : NULL;
+    PosStore* store = window_posstore(v->_owner_window);
     if (store && posstore_load_play(store, v->_path, &saved)) video_seek(v, saved.position_ms);
 
     return true;

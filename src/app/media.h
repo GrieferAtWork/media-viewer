@@ -5,6 +5,7 @@
 
 #include <windows.h>
 #include "image.h"
+#include "gpu.h"
 #include "mediatype.h"
 #include "loaderthread.h"
 #include "anim.h"
@@ -162,6 +163,12 @@ void media_draw_loading(Media* media, HDC dc, const PaneRect* pane, int view_x, 
 
 const char*   media_current_path(Media* media);
 bool          media_has_pixels(Media* media);
+
+/* The item's picture on the pane's device: media_show_texture makes `tex` the
+   item's picture (the item takes over the reference); media_texture names it,
+   0 when the item holds none. */
+void          media_show_texture(Media* media, GpuRenderer* gpu, int tex);
+int           media_texture(Media* media);
 const char*   media_error_text(Media* media);
 MediaKind     media_kind(Media* media);
 

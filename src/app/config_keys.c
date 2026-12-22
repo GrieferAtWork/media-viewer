@@ -84,6 +84,7 @@ static const ConfigKey g_keys[] = {
     {"remember-text-position","Remember the caret line of a text file", CFG_BOOL, "true", OFF(remember_text_position), 0, 0, false, false, {NULL}, 0, 0, "general", "Behaviour", NULL},
     {"remember-layer-visibility","Remember which layers of a layered file were shown", CFG_BOOL, "true", OFF(remember_layer_visibility), 0, 0, false, false, {NULL}, 0, 0, "general", "Behaviour", NULL},
     {"loading-overlay-ms",    "Loading overlay delay",     CFG_INT,     "10",      OFF(loading_overlay_ms),      0,      60000, true,  true,  {NULL}, 0, 0, "general", "Behaviour", NULL},
+    {"gpu-rendering",         "Media pane drawn by the GPU", CFG_BOOL,  "true",    OFF(gpu_rendering),           0,      0,     false, false, {NULL}, 0, 0, "general", "Rendering", NULL},
 
     {"bar-position",          "Control bar position",      CFG_ENUM,    "bottom",  OFF(bar_position),          0,      3,     true, false,
         {"top", "left", "right", "bottom"}, 4, 0, "layout", "Bar", NULL},

@@ -254,6 +254,24 @@ visible rect — its memory follows the window, not the media — and cells the 
 already averaged are carried over, so a pan samples only cells that came into view
 (`doc/scale.md`).
 
+## Composite through the media pane
+
+With `gpu-rendering` on and the window's renderer available (`doc/gpu.md`),
+`media_composite()` takes a different route: `media_composite_texture()` paints the
+band and the display background around the media rect on the CPU, resets the cached
+scene, and hands the media rect to the pane. The item's picture is one texture
+(`_gpu_tex`, referenced through `media_take_texture`/`media_drop_texture`); the view
+rect, the clipping and the nearest-vs-refined choice are computed on the CPU, the
+sampling itself is done by the device. A video frame decoded into a `AV_PIX_FMT_D3D11`
+surface is queued as that surface, not as a texture. Once the picture is on the
+device `_pixels` is cleared, and `_preview_w`/`_preview_h` fall back to
+`gpu_size()` so the transform still knows the source resolution.
+
+An item whose picture is on the device but which must show an overlay ("Loading...",
+an error view) composites on the CPU for that frame and calls `gpu_hide()` first;
+`media_pixels_from_device()` copies the device picture back into `_pixels` before the
+CPU path paints it.
+
 Each `Media` owns its `Transform` (`media_view(m)`); `transform_note_media()` /
 `transform_note_area()` keep it aware of the media and area before the rect is computed,
 and `transform_reset(view, config_default_zoom(kind, animated))` runs when a *different*

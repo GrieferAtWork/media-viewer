@@ -31,6 +31,10 @@ struct Media {
                                           has been trashed. */
     LoaderThread        _loader;          /* [owned] the thread that decodes and plays this item */
 
+    int                 _gpu_tex;         /* [0..1] the device texture holding the pixels the
+                                           pane shows, while the pane is drawn by Direct3D */
+    GpuRenderer*        _gpu;             /* [0..1] [const] the renderer _gpu_tex belongs to */
+
     Image               _pixels;          /* the pixels currently displayed: this item's own
                                           buffer, empty while a video shows a frame */
     const AVFrame*      _video_frame;     /* [0..1] the frame a video item displays: a view of
@@ -134,5 +138,30 @@ void restore_text_position(Media* m);
 
 /* Give a document decoded while the item was only preloaded to the text pane. */
 void open_deferred_document(Media* m);
+
+/* The media background of the pane: solid, or the checkerboard of the config. */
+void pane_background(const Config* c, Window* window, MediaBg* bg);
+
+/* Paints the media rect through the pane's swap chain: the backdrop around it is
+   still the CPU's. False when the item has nothing the device can draw. */
+bool media_composite_device(Media* m, GpuRenderer* gpu, const PaneRect* pane,
+                            const BarAreas* areas, const Config* c);
+
+/* Draws a device picture of the item: `tex` (or `decoder`, for a frame the
+   decoder keeps on the device) covers the media rect at `mw` x `mh` nominal
+   size. */
+bool media_composite_texture(Media* m, GpuRenderer* gpu, const PaneRect* pane,
+                             const BarAreas* areas, const Config* c,
+                             int tex, ID3D11Texture2D* decoder, int subresource,
+                             int sw, int sh, int mw, int mh);
+
+/* The item takes over `tex`, releasing the one it held; media_drop_texture
+   leaves it with none. */
+void media_take_texture(Media* m, GpuRenderer* gpu, int tex);
+void media_drop_texture(Media* m);
+/* The CPU composite needs the picture in memory: bring it back from the device. */
+bool media_pixels_from_device(Media* m);
+/* The item's hardware-decoded video frame copied into its pixel buffer. */
+bool media_hwframe_to_pixels(Media* m);
 
 #endif /* APP_MEDIA_PRIV_H */

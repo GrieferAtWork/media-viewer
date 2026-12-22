@@ -60,6 +60,8 @@ static bool gesture_is_bound_to(Command cmd, int gesture, int area)
 /* The defaults the specification promises. This table is the contract: the key
    table in config.c has to match it, and every key config.c knows has to
    appear here (the count check catches an undocumented key). */
+/* "def" is the built-in default; "selftest" is what a self-test config holds
+   when the harness pins the key (empty when it does not). */
 static const struct { const char* key; const char* def; } g_documented[] = {
     {"display-background",    "#000000"},
     {"bar-background",        "#333333"},
@@ -67,6 +69,7 @@ static const struct { const char* key; const char* def; } g_documented[] = {
     {"media-background-mode", "checkerboard"},
     {"media-background",      "display-background"},
     {"checker-tile",          "16"},
+    {"gpu-rendering",         "true"},
 
     {"window-width",          "800"},
     {"window-height",         "600"},

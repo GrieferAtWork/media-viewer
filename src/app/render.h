@@ -8,6 +8,7 @@
 #include "media.h"      /* Media */
 #include "split.h"      /* MediaSplit */
 #include "textview.h"   /* TextView */
+#include "gpu.h"        /* GpuRenderer */
 
 #ifndef APP_WINDOW_FWD
 #define APP_WINDOW_FWD
@@ -54,6 +55,10 @@ typedef struct Render {
     char*          _text_font_name;          /* [0..1] [owned] the face _text_font came from */
     char*          _status_text;             /* [0..1] [owned] UTF-8 text of the media-area message */
     MediaSplit     _pipeline;                /* [owned] the unit under the cursor, emptied by render_clear_display() */
+    CRITICAL_SECTION _gpu_lock;              /* guards _gpu and _gpu_active */
+    GpuRenderer*   _gpu;                     /* [0..1] [owned] [lock(_gpu_lock)] the media pane's swap chain,
+                                             built when Direct3D can be taken */
+    bool           _gpu_active;              /* [lock(_gpu_lock)] the pane is drawn by the device */
 } Render;
 
 /* Build this pipeline for the window it belongs to: its buffers come up at the
@@ -68,8 +73,14 @@ void render_fini(Render* render);                   /* release buffer, font, sta
    loader and its observables are reached through it. */
 Media*      render_media(Render* render);
 Media*      render_paced_media(Render* render);     /* the item the frame boundary advances */
+/* The display pipeline this instance composes. */
 MediaSplit* render_split(Render* render);           /* the pipeline this instance composes */
 TextView*   render_textview(Render* render);        /* the description pane on screen, NULL without one */
+
+/* The media pane's Direct3D renderer, NULL while the media is composed by the CPU.
+ * It comes up when `gpu-rendering` is on and Direct3D can be taken, and goes away
+ * when the setting turns off. */
+GpuRenderer* render_gpu(Render* render);   // [lock]
 
 /* Put the view-order entry `path` on screen: a pipeline for it, decoded on its
    own loader threads. With a description file of the same name directly beside it

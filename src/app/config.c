@@ -273,6 +273,7 @@ static void config_reset_locked(Config* cfg)   /* caller holds the config write 
         const ConfigKey* key = config_key_table() + i;
         config_value_set(cfg, key, key->def, NULL, NULL, false);
     }
+
     config_normalize(cfg);
     cfg->_dirty          = false;
     cfg->_dirty_geometry = false;

@@ -113,6 +113,7 @@ static void t2_28_the_band_sits_on_the_configured_edge(Window* win)
     }
 
     config_reset(cfg);
+    config_set(cfg, "gpu-rendering", "false");   /* the pane is on by default */
 }
 
 /* --------------------------------------------------------------- T2.29 */
@@ -154,6 +155,7 @@ static void t2_29_thickness_is_measured_across_the_bar(Window* win)
     expect(areas.media.right <= areas.media.left, "the band left a media area to paint");
 
     config_reset(cfg);
+    config_set(cfg, "gpu-rendering", "false");   /* the pane is on by default */
 }
 
 /* --------------------------------------------------------------- T2.30 */
@@ -208,6 +210,7 @@ static void t2_30_controls_fill_from_the_configured_end(Window* win)
            py + ph - 1, ch - pad - 1);
 
     config_reset(cfg);
+    config_set(cfg, "gpu-rendering", "false");   /* the pane is on by default */
 }
 
 /* --------------------------------------------------------------- T2.31 */
@@ -272,6 +275,7 @@ static void t2_31_a_side_bar_seeks_vertically(Window* win)
            text, btext);
 
     config_reset(cfg);
+    config_set(cfg, "gpu-rendering", "false");   /* the pane is on by default */
     test_frame_free(f);
 }
 
@@ -313,6 +317,7 @@ static void t2_32_an_end_aligned_bar_seeks_from_that_end(Window* win)
            test_anim_frame_index(anim), s->_max);
 
     config_reset(cfg);
+    config_set(cfg, "gpu-rendering", "false");   /* the pane is on by default */
     test_frame_free(f);
 }
 
@@ -501,6 +506,7 @@ static void t2_33_the_time_label_turns_with_the_bar(Window* win)
            ccw, cw);
 
     config_reset(cfg);
+    config_set(cfg, "gpu-rendering", "false");   /* the pane is on by default */
     test_frame_free(f);
 }
 

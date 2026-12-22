@@ -191,6 +191,7 @@ static void t36_2_the_layer_button_stands_apart_at_the_end(Window* win)
     }
 
     config_reset(cfg);
+    config_set(cfg, "gpu-rendering", "false");   /* the pane is on by default */
     test_frame_free(f);
 }
 
@@ -298,6 +299,7 @@ static void t36_4_the_list_faces_the_window_centre(Window* win)
     }
 
     config_reset(cfg);
+    config_set(cfg, "gpu-rendering", "false");   /* the pane is on by default */
     test_frame_free(f);
 }
 

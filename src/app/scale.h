@@ -91,6 +91,13 @@ void scale_grid_nearest(const Image* src, int dw, int dh, CellGrid* g,
 int  scale_grid_exact(const Image* src, int dw, int dh, CellGrid* g,
                       int dy, int x0, int x1);
 
+/* The same two passes over a bare pixel array of sw x sh whose rows start `stride`
+   pixels apart: the picture the device holds, read back for a refinement pass. */
+void scale_grid_nearest_bits(const pixel_bgra* src, int sw, int sh, int stride,
+                             int dw, int dh, CellGrid* g, int dy, int x0, int x1);
+int  scale_grid_exact_bits(const pixel_bgra* src, int sw, int sh, int stride,
+                           int dw, int dh, CellGrid* g, int dy, int x0, int x1);
+
 /* Blend `count` cells of the grid onto dst at screen position (screen_x,
    screen_y), against the media background. */
 void scale_blend_cells(const pixel_bgra* cells, int count,

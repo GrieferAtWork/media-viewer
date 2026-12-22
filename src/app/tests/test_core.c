@@ -38,6 +38,7 @@
 #include "test_phase15_settings.h"
 #include "test_phase40_session.h"
 #include "test_phase41_psd.h"
+#include "test_phase42_gpu.h"
 #include "test_phase16_preload.h"
 #include "test_phase17_cursors.h"
 #include "test_phase18_fallback.h"
@@ -206,6 +207,7 @@ static const struct { int phase; const Test* tests; } g_tables[] = {
     { 39, phase39_layer_memory_tests },
     { 40, phase40_session_tests },
     { 41, phase41_psd_tests },
+    { 42, phase42_gpu_tests },
 };
 
 
@@ -736,6 +738,9 @@ static bool test_attempt(const Test *test, long long *elapsed_out)
     config_set(cfg, "default-zoom-animation", "100");
     config_set(cfg, "default-zoom-video",     "100");
     config_set(cfg, "video-hardware-decode",  "none");
+    /* The media pane is composed by the CPU in every test but the ones that turn
+       the GPU path on themselves. */
+    config_set(cfg, "gpu-rendering",          "false");
     /* The bar takes client area from the media: tests that measure the media area
        from the client size set the visibility themselves. */
     config_set(cfg, "control-bar-visibility", "never");
@@ -977,7 +982,7 @@ static void test_pool_join(TestPool* pool, HANDLE* workers)
                            pool->tests[i]->id, pool->tests[i]->name);
             fflush(stdout);
             LeaveCriticalSection(&pool->lock);
-            exit(TEST_STALL_EXIT_CODE);
+            ExitProcess(TEST_STALL_EXIT_CODE);
         }
         LeaveCriticalSection(&pool->lock);
 
@@ -1163,7 +1168,7 @@ int _test_exception_filter(const char* thread_name, /*DWORD*/unsigned long code)
         printf("subsequent tests are skipped.\n");
         fflush(stdout);
         if (!IsDebuggerPresent())
-            exit(3);
+            ExitProcess(3);
     } else {
         if (!thread_name) thread_name = "main thread";
         printf("Unhandled exception in thread '%s': exception 0x%08lx (%s)\n",
@@ -1200,7 +1205,7 @@ restart:
         printf("subsequent tests were skipped\n");
         fflush(stdout);
         if (!IsDebuggerPresent())
-            exit(6);
+            ExitProcess(6);
     }
     show_messagebox(MSG_FMT, MSG_ARGS);
     __debugbreak(); /* Let a human attach a debugger */

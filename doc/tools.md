@@ -70,3 +70,22 @@ resolved, no filesystem canonicalization. `src\external\libjxl\build.bat` and
 `src\external\libjxr\build.bat` run it over their copied public headers so those
 headers can be included without putting the include root on the compiler's search
 path.
+
+## `src/tools/shader-embed` — HLSL to a C header
+
+Built by `src/tools/shader-embed/build.bat` into
+`tools/shader-embed/shader-embed.exe` (links `d3dcompiler.lib`).
+
+```
+shader-embed.exe <source.hlsl> <output.h>
+```
+
+Compiles the `VS` entry point as `vs_5_0` and the `PS` entry point as `ps_5_0` with
+`D3DCOMPILE_OPTIMIZATION_LEVEL3` and writes the two DXBC blobs into the output header
+as `g_shader_vs` / `g_shader_vs_size` and `g_shader_ps` / `g_shader_ps_size`, so the
+app never loads `d3dcompiler.dll` at runtime. Regenerating
+`src/app/gpu_shader_code.h` from `src/app/gpu_shader.hlsl` is the only use:
+
+```
+cmd /c "tools\shader-embed\shader-embed.exe src\app\gpu_shader.hlsl src\app\gpu_shader_code.h"
+```

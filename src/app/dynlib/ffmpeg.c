@@ -56,6 +56,9 @@ static bool bind_all(LibFFmpeg* ff)
     FF_BIND(av_frame_alloc,                ff->avutil);
     FF_BIND(av_frame_free,                 ff->avutil);
     FF_BIND(av_pix_fmt_desc_get,           ff->avutil);
+    FF_BIND(av_buffer_unref,               ff->avutil);
+    FF_BIND(av_hwdevice_ctx_alloc,         ff->avutil);
+    FF_BIND(av_hwdevice_ctx_init,          ff->avutil);
     FF_BIND(av_hwdevice_ctx_create,        ff->avutil);
     FF_BIND(av_hwframe_transfer_data,      ff->avutil);
     FF_BIND(avcodec_find_decoder,          ff->avcodec);

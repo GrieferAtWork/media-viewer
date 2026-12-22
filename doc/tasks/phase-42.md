@@ -7,11 +7,10 @@ status) stays as it is.
 
 **Extra requirements**
 
-- A new config key turns it on and off; it is on by default, off by default in a selftest run
-  (`test_attempt()` overrides it like the other test config keys). Off is exactly the current
+- A new config key turns it on and off; it is on by default. Off is exactly the current
   behaviour, pixel for pixel, through the SSE/CPU path.
-- Every existing test keeps running on the CPU path: no existing test is changed, and no
-  existing test enables the switch. Only the Phase 42 tests enable it.
+- Every existing test keeps running on the CPU path: a test that resets the config sets the
+  key to `false` itself. Only the Phase 42 tests enable it.
 - The media area is a window of its own under the main window, presented through a Direct3D
   swap chain created on that window's handle. The band, backdrop, overlays, menus, the About
   and Settings windows, and the Scintilla text pane are not touched.
@@ -40,7 +39,23 @@ status) stays as it is.
 
 **Tests**
 
-- `T42.1` — <observable assertion> <!-- TODO: Implementer must fill; don't fill when writing tasks -->
-- ...
+- `T42.1` — with the switch off (the self-test default) the composite is the ordinary CPU picture, pixel for pixel.
+- `T42.2` — with the switch on the media rect is a child window of the main window, its own swap chain exists, and the pane is hidden whenever nothing is drawn in it.
+- `T42.3` — a 1:1 view of a still image read back from the swap chain equals the file's own pixels; the picture was uploaded once.
+- `T42.4` — the device-drawn media rect and the backdrop around it match the CPU composite (transparent pixels blend onto the same checkerboard).
+- `T42.5` — after the upload the media keeps no ordinary-memory copy of the picture and holds exactly one texture.
+- `T42.6` — panning and zooming an already-uploaded picture draw it again without a second upload.
+- `T42.7` — a downsample first drawn from the nearest texel is replaced, once the averaging pass is done, by the exact averaged rect the CPU would have produced.
+- `T42.8` — with animation streaming off, walking a four-frame animation produces four textures and four uploads; walking the run again uploads nothing.
+- `T42.9` — while the "Loading..." overlay is on screen the pane stays hidden and the overlay is painted by the CPU composite.
+- `T42.10` — turning the switch off mid-session leaves the identical picture, read back from the CPU composite with no tolerance.
+- `T42.11` — an item navigated away while its loader thread is still working leaves no texture behind.
+- `T42.12` — a video decoded with `d3d11va` hands the pane its decoder surface: nothing is copied back to memory, and the swap chain shows frames.
+- `T42.13` — an upscaled, downscaled and panned view read from the device equals the CPU picture at an exact ratio; pan beyond the edges stays off by default.
+- `T42.14` — resizing the window resizes the pane to the new media rect and its swap chain with it, and the picture still matches the CPU composite.
+- `T42.15` — a paused video frame decoded in memory is uploaded and drawn by the pane.
+- `T42.16` — mouse messages sent to the pane window reach the main window's input handling: a drag pans, the wheel zooms.
+- `T42.17` — navigating to another media shows the new picture on the device, at the pane's position, with the expected texels.
+- `T42.18` — a window destroyed while its media's decode is still in flight puts its pane aside only after the decode let go of the device.
 
 **Commit.**

@@ -2,6 +2,7 @@
 
 #include "loaderthread.h"
 #include "window.h"
+#include "render.h"
 #include "loaderthread_priv.h"
 
 #include <string.h>
@@ -75,6 +76,12 @@ void loader_clear_stage(MediaStage* s)
 {
     app_assert(s != NULL);
 
+    if (s->gpu_texture) {
+        if (s->gpu) gpu_release(s->gpu, s->gpu_texture);
+        s->gpu_texture = 0;
+        s->gpu = NULL;
+    }
+
     if (s->ctx) {
         if (s->loader) s->loader->close(s->ctx);
         s->ctx = NULL;
@@ -93,11 +100,34 @@ void loader_clear_stage(MediaStage* s)
     s->pixels = pixels;
 }
 
+/* A stage with a picture goes to the device before it is queued: the decode
+   thread uploads what it produced, the UI thread only draws. No-op when the
+   window has no pane renderer. Caller holds loader->_lock. */
+static void stage_upload(LoaderThread* loader, MediaStage* s)
+{
+    if (!image_is_valid(&s->pixels)) return;
+
+    Window* win = loader->_owner_window;
+    if (!win) return;
+    GpuRenderer* gpu = render_gpu(window_render(win));
+    if (!gpu) return;
+
+    int tex = gpu_upload(gpu, s->pixels.bgra, s->pixels.w, s->pixels.h,
+                          image_has_alpha(&s->pixels));
+    if (!tex) return;
+
+    s->gpu       = gpu;
+    s->gpu_texture = tex;
+    image_clear(&s->pixels);
+}
+
 /* Queues a stage. Caller holds loader->_lock. */
 void publish_stage_locked(LoaderThread* loader, MediaStage* s)
 {
     /* A retired loader publishes nothing: the stage's resources go with it. */
     if (!loader->_owner_window) { loader_clear_stage(s); return; }
+
+    stage_upload(loader, s);
 
     /* If the UI thread has not harvested fast enough the oldest stage is the one
        that gets dropped: the newest stage is always what the user asked for. */
@@ -710,6 +740,16 @@ bool loader_take_media(LoaderThread* loader, struct Media* media)   // [lock]
     /* The item's body is trash to this thread from now on: only `_media_owned`
        refers to it, and only the loader's last body touches it. */
     loader->_media          = NULL;
+    /* A body still running the decode may still work with the pane's device: it
+       holds a reference to it until this loader comes to rest. */
+    Window* win = loader->_owner_window;
+    if (win) {
+        GpuRenderer* gpu = render_gpu(window_render(win));
+        if (gpu) {
+            loader->_device_ref = gpu;
+            gpu_share_device(gpu);
+        }
+    }
     /* Nothing a body still running may read: the window goes with the item. */
     loader->_owner_window   = NULL;
 
@@ -773,6 +813,14 @@ void loader_thread_fini(LoaderThread* loader)
 
     if (video) video_destroy(video);   /* the decoder's buffers go with the thread */
     if (ctx && ctx_handler) ctx_handler->close(ctx);
+
+    /* The device the retired item's pictures lived on: the pane may already be
+       put aside, and waits for this reference to be let go. */
+    if (loader->_device_ref) {
+        GpuRenderer* gpu = loader->_device_ref;
+        loader->_device_ref = NULL;
+        gpu_release_device(gpu);
+    }
 
     if (loader->_queue_event)       gle_warnif(!CloseHandle(loader->_queue_event));
     if (loader->_state_event)       gle_warnif(!CloseHandle(loader->_state_event));

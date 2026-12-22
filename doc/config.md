@@ -128,6 +128,7 @@ An enum whose first value is `none` also accepts `false/0/no/off` for `none` and
 | `downscale-animation` / `downscale-video` | `nearest` | nearest, linear | reject |
 | `video-decode-ahead` | 250 | 10..60000 (ms) | clamp |
 | `video-hardware-decode` | `auto` | none, auto, cuvid, qsv, amf, cuda, d3d11va, dxva2 | reject |
+| `gpu-rendering` | true | bool | reject |
 | `loop-vieworder` / `loop-videos` / `loop-animations` | true | bool | reject |
 | `pan-beyond-edges` | true | bool | reject |
 | `pan-invert` | false | bool | reject |

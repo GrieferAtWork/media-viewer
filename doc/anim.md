@@ -43,6 +43,14 @@ cached. Buffer counts for tests: streamed animations report 2 (display + decode
 slot); a decoder that keeps its own canvas adds it (streamed GIF: 4,
 `doc/decoders/gif.md`).
 
+With the media pane on a device (`doc/gpu.md`) a cached frame is uploaded the moment
+the decode has it: `frame_to_device` puts it in the renderer's texture table and
+clears the `Image`, so the cache holds a texture id per frame (`_cached_tex[]`) and no
+ordinary-memory copy. The frame the pump just decoded is uploaded into `_slot_tex`;
+`anim_harvest` hands that reference to the media item, or draws a cached frame from
+the texture it already has — a revisited frame is never decoded or uploaded again.
+Without a renderer the buffers are held and swapped as before.
+
 `_frame_count` starts at `info.frames`; sequential formats report 0 there and the
 pump learns the real count at `LOAD_END`. `anim_create` sets the seek range when
 the count > 1; each harvest refreshes it.

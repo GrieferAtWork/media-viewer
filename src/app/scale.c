@@ -90,14 +90,14 @@ static int clamp_index(int s, int S)
 
 /* One destination pixel of a row whose source axis is already known. Walking
    the composite row by row is what makes a slow downsample interruptible. */
-static pixel_bgra sample_column(const pixel_bgra* src, int sw, int sh, int dw,
+static pixel_bgra sample_column(const pixel_bgra* src, int sw, int sh, int stride, int dw,
                                 int dx, ScaleKernel kernel, const Axis* ay)
 {
     dx = clamp_index(dx, dw);
 
     if (kernel == KERNEL_NEAREST) {
         int sx = clamp_index((int)(((2LL * dx + 1) * sw) / (2 * dw)), sw);
-        return src[(size_t)ay->first * (size_t)sw + (size_t)sx];
+        return src[(size_t)ay->first * (size_t)stride + (size_t)sx];
     }
 
     Axis ax;
@@ -109,7 +109,7 @@ static pixel_bgra sample_column(const pixel_bgra* src, int sw, int sh, int dw,
     for (int sy = ay->first; sy < ay->last; ++sy) {
         long long wy = axis_weight(ay, sy);
         if (wy <= 0) continue;
-        const pixel_bgra* row = src + (size_t)clamp_index(sy, sh) * (size_t)sw;
+        const pixel_bgra* row = src + (size_t)clamp_index(sy, sh) * (size_t)stride;
 
         for (int sx = ax.first; sx < ax.last; ++sx) {
             long long wx = axis_weight(&ax, sx);
@@ -127,7 +127,7 @@ static pixel_bgra sample_column(const pixel_bgra* src, int sw, int sh, int dw,
 
     if (tot <= 0) {                      /* unreachable; nearest is the fallback */
         int sx = clamp_index((int)(((2LL * dx + 1) * sw) / (2 * dw)), sw);
-        return src[(size_t)ay->first * (size_t)sw + (size_t)sx];
+        return src[(size_t)ay->first * (size_t)stride + (size_t)sx];
     }
 
     return pixel_bgra_of((int)((num[0] + tot / 2) / tot),
@@ -620,23 +620,23 @@ static unsigned char* grid_flag(CellGrid* g, int dy, int x)
     return g->exact + (size_t)(dy - g->y0) * (size_t)g->grid_w + (size_t)(x - g->x0);
 }
 
-void scale_grid_nearest(const Image* src, int dw, int dh, CellGrid* g,
-                        int dy, int x0, int x1)
+void scale_grid_nearest_bits(const pixel_bgra* src, int sw, int sh, int stride,
+                             int dw, int dh, CellGrid* g, int dy, int x0, int x1)
 {
-    if (!image_is_valid(src) || dw <= 0 || dh <= 0) return;
+    if (!src || sw <= 0 || sh <= 0 || dw <= 0 || dh <= 0) return;
     if (!grid_covers(g, dy, x0, x1)) return;
 
-    int sy = clamp_index((int)(((2LL * dy + 1) * src->h) / (2 * dh)), src->h);
-    const pixel_bgra* srow = src->bgra + (size_t)sy * (size_t)src->w;
+    int sy = clamp_index((int)(((2LL * dy + 1) * sh) / (2 * dh)), sh);
+    const pixel_bgra* srow = src + (size_t)sy * (size_t)stride;
 
     pixel_bgra* out = grid_cell(g, dy, x0);
     unsigned char* done = grid_flag(g, dy, x0);
 
     /* The source index runs forward with an accumulator, so no column needs a
        division; the half-cell numerator rounds to the pixel at the cell centre. */
-    const long long step = 2LL * src->w;
+    const long long step = 2LL * sw;
     const long long den  = 2LL * dw;
-    long long first = (2LL * x0 + 1) * src->w;
+    long long first = (2LL * x0 + 1) * sw;
     int sx = (int)(first / den);
     long long rem = first % den;
 
@@ -649,14 +649,21 @@ void scale_grid_nearest(const Image* src, int dw, int dh, CellGrid* g,
     }
 }
 
-int scale_grid_exact(const Image* src, int dw, int dh, CellGrid* g,
-                     int dy, int x0, int x1)
+void scale_grid_nearest(const Image* src, int dw, int dh, CellGrid* g,
+                        int dy, int x0, int x1)
 {
-    if (!image_is_valid(src) || dw <= 0 || dh <= 0) return 0;
+    if (!image_is_valid(src) || dw <= 0 || dh <= 0) return;
+    scale_grid_nearest_bits(src->bgra, src->w, src->h, src->w, dw, dh, g, dy, x0, x1);
+}
+
+int scale_grid_exact_bits(const pixel_bgra* src, int sw, int sh, int stride,
+                          int dw, int dh, CellGrid* g, int dy, int x0, int x1)
+{
+    if (!src || sw <= 0 || sh <= 0 || dw <= 0 || dh <= 0) return 0;
     if (!grid_covers(g, dy, x0, x1)) return 0;
 
     Axis ay;
-    axis_of(dy, src->h, dh, KERNEL_LINEAR, &ay);
+    axis_of(dy, sh, dh, KERNEL_LINEAR, &ay);
 
     pixel_bgra* out = grid_cell(g, dy, x0);
     unsigned char* done = grid_flag(g, dy, x0);
@@ -665,12 +672,18 @@ int scale_grid_exact(const Image* src, int dw, int dh, CellGrid* g,
     for (int x = x0; x < x1; ++x, ++out, ++done) {
         if (*done) continue;
 
-        *out = sample_column(src->bgra, src->w, src->h, dw, x,
-                            KERNEL_LINEAR, &ay);
+        *out = sample_column(src, sw, sh, stride, dw, x, KERNEL_LINEAR, &ay);
         *done = 1;
         ++sampled;
     }
     return sampled;
+}
+
+int scale_grid_exact(const Image* src, int dw, int dh, CellGrid* g,
+                     int dy, int x0, int x1)
+{
+    if (!image_is_valid(src) || dw <= 0 || dh <= 0) return 0;
+    return scale_grid_exact_bits(src->bgra, src->w, src->h, src->w, dw, dh, g, dy, x0, x1);
 }
 
 /* Blends a run of cached cells onto the buffer at (screen_x, screen_y), against
@@ -691,7 +704,7 @@ static pixel_bgra test_sample_px(const pixel_bgra* src, int sw, int sh, int dw, 
 {
     Axis ay;
     axis_of(clamp_index(dy, dh), sh, dh, kernel, &ay);
-    return sample_column(src, sw, sh, dw, dx, kernel, &ay);
+    return sample_column(src, sw, sh, sw, dw, dx, kernel, &ay);
 }
 
 static bool test_run_kernel(const pixel_bgra* src, int sw, int sh,

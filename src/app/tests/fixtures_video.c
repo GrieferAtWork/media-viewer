@@ -293,6 +293,14 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_video_100s_mkv)
         printf("[fixtures] video_100s.mkv: %s\n", util_last_error());
 }
 
+/* Ten h264 frames: the codec whose hardware decoder sits on the same device as
+   the media pane. */
+DEFINE_REQUIRE_FIXTURE(require_fixture_video_h264_mkv)
+{
+    if (!fixture_write_video_container("video_h264.mkv", 32, 24, 10, 10, "libopenh264"))
+        printf("[fixtures] video_h264.mkv: %s\n", util_last_error());
+}
+
 DEFINE_REQUIRE_FIXTURE(require_fixture_video_bands_mkv)
 {
     /* Subsampled chroma: three eight-row bands, so a view clipped at the top

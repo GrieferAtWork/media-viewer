@@ -60,7 +60,15 @@ decoder; `cuvid`, `qsv` and `amf` name a dedicated vendor decoder (`h264_qsv`,
 device's pixel format. `auto` tries cuvid, qsv, amf, cuda, d3d11va, dxva2 in that
 order and takes the first that opens. A dedicated decoder hands frames back in memory;
 a hwaccel frame is brought back with `av_hwframe_transfer_data` into a freshly allocated
-frame, which the decoder then owns.
+frame, which the decoder then owns. When the media pane has a Direct3D device
+(`doc/gpu.md`) and the chosen way is `d3d11va`, that device is the hwaccel device:
+`av_hwdevice_ctx_alloc` is filled with it (AddRef'd, released when the device context
+is freed) instead of `av_hwdevice_ctx_create`, the decoder holds a reference to that
+renderer (`gpu_share_device`/`gpu_release_device`) until its context is closed, and
+`gpu_ffmpeg_lock`/`gpu_ffmpeg_unlock`
+guard its device context. A frame that then comes out as `AV_PIX_FMT_D3D11` is passed on
+unchanged: the pane draws it through its video processor and nothing is copied back to
+memory.
 
 ## Frames
 

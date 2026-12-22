@@ -97,6 +97,10 @@ by `loader_take_media`, and every path that could have used it
 checks for it first. Nothing decodes, publishes or nudges after the stop: a body
 claimed by a stopped loader decodes nothing and posts no `WM_APP`.
 
+The pane of the window that owned the item is referenced by the loader as long as a
+body is in flight (`gpu_share_device`/`gpu_release_device`, `doc/gpu.md`): putting
+the window aside waits for that reference to be let go.
+
 The app is the last thing a retired loader still uses: it holds the app pointer from
 the window that owned the item, and `app_fini()` waits for every worker of its live
 list to park before its settings and buffers are gone.

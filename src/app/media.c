@@ -11,6 +11,7 @@
 #include "config.h"
 #include "util.h"
 #include "image.h"
+#include "gpu.h"
 #include "dynlib/ffmpeg.h"
 #include "loader.h"
 #include "loaderthread.h"
@@ -150,6 +151,7 @@ static void media_clear(Media* m)
         m->_sws = NULL;
     }
     image_clear(&m->_pixels);
+    media_drop_texture(m);
     image_clear(&m->_vec_raster);
     if (m->_vec_ctx) {
         if (m->_handler) m->_handler->close(m->_vec_ctx);
@@ -282,10 +284,23 @@ void media_release(Media* media)
 const char*  media_current_path(Media* m) { app_assert(m != NULL); return m->_path; }
 MediaKind    media_kind(Media* m)         { app_assert(m != NULL); return m->_kind; }
 const char*  media_error_text(Media* m)   { app_assert(m != NULL); return error_get(m->_error); }
-bool media_has_pixels(Media* m)   /* something is on screen: pixels or a video frame */
+bool media_has_pixels(Media* m)   /* something is on screen: pixels, a device
+                                   texture or a video frame */
 {
     app_assert(m != NULL);
-    return image_is_valid(&m->_pixels) || m->_video_frame != NULL;
+    return image_is_valid(&m->_pixels) || m->_gpu_tex != 0 || m->_video_frame != NULL;
+}
+
+void media_show_texture(Media* m, GpuRenderer* gpu, int tex)
+{
+    app_assert(m != NULL);
+    media_take_texture(m, gpu, tex);
+}
+
+int media_texture(Media* m)
+{
+    app_assert(m != NULL);
+    return m->_gpu_tex;
 }
 
 /* A file whose decode failed shows its error text, not media: there is nothing
@@ -537,7 +552,7 @@ void media_frame_changed(Media* m)
 static bool stage_has_content(const MediaStage* s)
 {
     app_assert(s != NULL);
-    return image_is_valid(&s->pixels) || s->ctx != NULL ||
+    return image_is_valid(&s->pixels) || s->gpu_texture != 0 || s->ctx != NULL ||
            s->text.data != NULL      || s->error != NULL;
 }
 
@@ -567,6 +582,13 @@ static void media_apply_stage(Media* m, MediaStage* s)
     if (image_is_valid(&s->pixels)) {
         m->_pixels  = s->pixels;
         image_init(&s->pixels, window_app(m->_owner_window));
+    }
+    if (s->gpu_texture) {
+        /* The decode thread put the picture on the device; the item takes over
+           the reference it holds. */
+        media_take_texture(m, s->gpu, s->gpu_texture);
+        s->gpu_texture = 0;
+        s->gpu = NULL;
     }
 
     m->_format   = s->format;
@@ -605,8 +627,10 @@ static void media_apply_stage(Media* m, MediaStage* s)
     }
 
     /* A preview stage carries the media's geometry without its pixels. */
-    m->_preview_w = s->info.width  > 0 ? s->info.width  : m->_pixels.w;
-    m->_preview_h = s->info.height > 0 ? s->info.height : m->_pixels.h;
+    int pw = 0, ph = 0;
+    if (m->_gpu_tex && m->_gpu) gpu_size(m->_gpu, m->_gpu_tex, &pw, &ph);
+    m->_preview_w = s->info.width  > 0 ? s->info.width  : pw;
+    m->_preview_h = s->info.height > 0 ? s->info.height : ph;
 
     if (s->ctx && m->_handler && m->_handler->raster) {
         m->_vec_ctx = s->ctx;  s->ctx = NULL;

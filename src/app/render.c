@@ -14,6 +14,7 @@
 #include "scale.h"
 #include "config.h"
 #include "util.h"
+#include "gpu.h"
 
 /* --------------------------------------------------------------------------
    Flicker-free pipeline: one off-screen world DIB (the client area plus
@@ -252,6 +253,32 @@ HFONT render_text_font(Render* r)
     return ensure_font(r);
 }
 
+/* The pane renderer follows `gpu-rendering`: it comes up when the setting is on
+   and Direct3D can be taken, and is put aside when it is off. A window that
+   cannot get a device keeps the CPU composite; nothing else changes. The renderer
+   stays allocated once built, so the ids its textures hold remain valid for as
+   long as the window lives. */
+static void ensure_gpu(Render* r)   /* caller holds _gpu_lock */
+{
+    const Config* c = window_config(r->_owner_window);
+    r->_gpu_active = c->gpu_rendering;
+
+    if (!c->gpu_rendering) {
+        if (r->_gpu) gpu_hide(r->_gpu);
+        return;
+    }
+    if (!r->_gpu) r->_gpu = gpu_create(r->_owner_window);
+}
+
+GpuRenderer* render_gpu(Render* render)   // [lock]
+{
+    app_assert(render != NULL);
+    EnterCriticalSection(&render->_gpu_lock);
+    GpuRenderer* gpu = render->_gpu_active ? render->_gpu : NULL;
+    LeaveCriticalSection(&render->_gpu_lock);
+    return gpu;
+}
+
 /* Build this pipeline for the window it belongs to: its split reads that window's
    view order, its buffers come up at the current client size, and the first scene
    is composited and published before the call returns. false when the buffer cannot
@@ -263,6 +290,7 @@ bool render_init(Render* r, Window* owner_window)
 
     memset(r, 0, sizeof(*r));
     r->_owner_window = owner_window;
+    InitializeCriticalSection(&r->_gpu_lock);
 
     split_init(&r->_pipeline, owner_window);
 
@@ -270,6 +298,9 @@ bool render_init(Render* r, Window* owner_window)
     window_get_client_size(owner_window, &w, &h);
     if (!create_buffer(r, w, h)) return false;
 
+    EnterCriticalSection(&r->_gpu_lock);
+    ensure_gpu(r);
+    LeaveCriticalSection(&r->_gpu_lock);
     ensure_font(r);
     r->_status_text = heap_strdup(NO_MEDIA_MESSAGE);
 
@@ -282,7 +313,13 @@ bool render_init(Render* r, Window* owner_window)
 void render_fini(Render* r)
 {
     app_assert(r != NULL);
+    /* The items and the threads that decode them go first: a decode can still
+       hand a picture to the pane, so the renderer outlives them. */
     split_fini(&r->_pipeline);
+    EnterCriticalSection(&r->_gpu_lock);
+    if (r->_gpu) { gpu_destroy(r->_gpu); r->_gpu = NULL; }
+    LeaveCriticalSection(&r->_gpu_lock);
+    DeleteCriticalSection(&r->_gpu_lock);
     destroy_buffer(r);
 
     if (r->_text_font) gle_warnif(!DeleteObject(r->_text_font));
@@ -315,6 +352,11 @@ void render_set_status_text(Render* r, const char* utf8)
 void render_stage(Render* r)
 {
     if (!r->_scene_bits) return;
+
+    /* The pane renderer follows the config before anything is composed. */
+    EnterCriticalSection(&r->_gpu_lock);
+    ensure_gpu(r);
+    LeaveCriticalSection(&r->_gpu_lock);
 
     /* Decodes that finished since the last composite become the items on screen
        here. Only this thread composites, so the stages are taken on the thread
@@ -417,6 +459,10 @@ void render_commit(Render* r)
     }
     r->_scene_pending = false;
     r->_commit_count++;
+
+    /* The media rect the pane owns reaches the screen with the swap chain's
+        own Present. */
+    if (r->_gpu_active && r->_gpu) gpu_present(r->_gpu);
 }
 
 void render_paint(Render* r, HDC dc)
@@ -452,6 +498,47 @@ void render_refine(Render* r)
     MediaRefine* refine = media_refine(item);
     int x0, y0, x1, y1;
     if (!refine || !media_refine_range(refine, &x0, &y0, &x1, &y1)) return;
+
+    if (media_refine_is_device(refine)) {
+        /* The rows are averaged into the pass's own buffer; when every one of
+           them is exact, the rect is uploaded and the pane draws it. */
+        long long sampled = 0;
+        for (int y = y0; y < y1; ++y) {
+            if (render_input_pending()) {
+                r->_refine_abort_count++;
+                return;
+            }
+            int cells = media_refine_row_device(refine, y);
+            if (cells) {
+                r->_refine_rows_sampled++;
+                sampled += cells;
+            }
+        }
+        r->_refine_cells_sampled += sampled;
+
+        GpuRenderer* gpu = render_gpu(r);
+        int w = 0, h = 0;
+        const pixel_bgra* finished = media_refine_finished(refine, &w, &h);
+        if (gpu && finished) {
+            int tex = gpu_upload(gpu, finished, w, h, true);
+            if (tex) {
+                GpuDraw draw;
+                memset(&draw, 0, sizeof draw);
+                draw.texture = tex;
+                draw.src_w   = w;
+                draw.src_h   = h;
+                draw.dst_x1  = w;
+                draw.dst_y1  = h;
+                draw.view_w  = w;
+                draw.view_h  = h;
+                gpu_queue(gpu, &draw);
+                media_refine_keep_texture(refine, tex, w, h);
+                gpu_present(gpu);
+                r->_commit_count++;
+            }
+        }
+        return;
+    }
 
     /* The rows are addresses into the buffer the pass was composited into; a
        resize can only have made that buffer smaller, so the rows are clipped
