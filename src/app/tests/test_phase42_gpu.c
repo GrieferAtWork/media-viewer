@@ -209,7 +209,7 @@ static void t42_6_pan_zoom_no_upload(Window* win)
     test_frame_free(f);
 }
 
-/* ------------------------------------- T42.7 the refined view is uploaded whole */
+/* ------------------------------------- T42.7 the refined view is averaged in place */
 
 static void t42_7_refined_downsample(Window* win)
 {
@@ -234,6 +234,15 @@ static void t42_7_refined_downsample(Window* win)
     gpu_on(win);
     ui_invalidate(window_render(win));
     test_input_pump(win);
+
+    /* The media is one uploaded texture and the refined rect one drawn texture:
+       the source is never copied to the device a second time. */
+    GpuRenderer* gpu = pane_of(win);
+    expect(gpu != NULL, "the window has no media pane");
+    expect(gpu_upload_count(gpu) == 1, "refinement uploaded %d pictures",
+           gpu_upload_count(gpu));
+    expect(gpu_texture_count(gpu) == 2, "the media and its pass hold %d textures",
+           gpu_texture_count(gpu));
 
     int ax0, ay0, ax1, ay1;
     display_area(win, &ax0, &ay0, &ax1, &ay1);
@@ -756,10 +765,10 @@ static void t42_41_resumed_refinement_covers_its_rect(Window* win)
     int half = (py1 - py0) / 2;
     for (int y = py0; y < py0 + half; ++y) media_refine_row_device(refine, y);
 
-    RECT rect;
-    expect(media_refine_finished(refine, &rect) == NULL,
-           "a pass with rows %d..%d still outstanding published a picture",
-           py0 + half, py1);
+    int qx0, qy0, qx1, qy1;
+    expect(media_refine_range(refine, &qx0, &qy0, &qx1, &qy1) && qy0 == py0 + half,
+           "a pass with rows %d..%d still outstanding reported rows %d..%d",
+           py0 + half, py1, qy0, qy1);
 
     render_refine(r);                                  /* the rest, then the upload */
     expect(!media_refine_range(refine, &px0, &py0, &px1, &py1),
@@ -771,9 +780,9 @@ static void t42_41_resumed_refinement_covers_its_rect(Window* win)
 /* ------------------------------------- T42.42 carried cells still paint rows */
 
 /* A pan that clips the media to a smaller rect while every cell of it is already
-   in the cache: nothing is resampled, yet the pass's fresh buffer is written row
-   by row all the same, so the picture it uploads holds the media and not whatever
-   the allocator left in it. */
+   averaged: the pass's fresh texture is filled with the nearest texel and then
+   covered by the carried cells, so no row has to be averaged again and the rect
+   the pane draws holds the averages, not whatever the target started with. */
 static void t42_42_carried_cells_still_paint(Window* win)
 {
     Config* cfg = window_config(win);
@@ -795,17 +804,16 @@ static void t42_42_carried_cells_still_paint(Window* win)
     if (!gpu) return;
 
     MediaRefine* refine = media_refine(render_media(r));
-    expect(test_media_cell_cache_cells(refine) == 80 * 40,
-           "the 80x40 view caches %d cells", test_media_cell_cache_cells(refine));
+    expect(media_refine_is_device(refine), "the 80x40 view has no device pass");
 
     int x0, y0, x1, y1;
     media_rect(win, &x0, &y0, &x1, &y1);
     expect(x1 - x0 == 80 && y1 - y0 == 40, "the media is shown as %dx%d", x1 - x0, y1 - y0);
 
     /* Sliding the media out of the area shortens the rect it covers; the cells
-       that stay are all cached. */
+       that stay are carried from the finished pass. */
     transform_pan(media_view(render_media(r)), 300, 0);
-    int cells0 = test_render_refine_cells(r);
+    int rows0 = test_render_refine_rows(r);
     ui_invalidate(r);
     test_input_pump(win);
 
@@ -814,13 +822,13 @@ static void t42_42_carried_cells_still_paint(Window* win)
     expect(nx0 > x0 && nx1 - nx0 == 60 && ny1 - ny0 == 40,
           "the pan clipped the rect %d,%d..%d,%d to %d,%d..%d,%d",
           x0, y0, x1, y1, nx0, ny0, nx1, ny1);
-    expect(test_render_refine_cells(r) == cells0,
-           "the clipped rect resampled %d cells, all of them cached",
-           test_render_refine_cells(r) - cells0);
+    expect(test_render_refine_rows(r) == rows0,
+           "the clipped rect averaged %d rows although every cell was carried",
+           test_render_refine_rows(r) - rows0);
 
     int px0, py0, px1, py1;
     expect(!media_refine_range(refine, &px0, &py0, &px1, &py1),
-           "the pass over the cached cells left rows %d..%d outstanding", py0, py1);
+           "the pass over the carried cells left rows %d..%d outstanding", py0, py1);
 
     /* The exact 80x40 average of the fixture's pixels, cell by cell. */
     const int sw = 100, sh = 50, dw = 80, dh = 40;
@@ -960,7 +968,7 @@ const Test phase42_gpu_tests[] = {
     INTEGRATION_TEST("T42.4",  "the device paints the media and its backdrop alike",       t42_4_device_matches_cpu),
     INTEGRATION_TEST("T42.5",  "the media's pixels live only on the device",               t42_5_pixels_live_on_the_device),
     INTEGRATION_TEST("T42.6",  "panning and zooming sample the texture already there",     t42_6_pan_zoom_no_upload),
-    INTEGRATION_TEST("T42.7",  "the refined downsample is uploaded and drawn whole",       t42_7_refined_downsample),
+    INTEGRATION_TEST("T42.7",  "the refined downsample is averaged into its own texture",   t42_7_refined_downsample),
     INTEGRATION_TEST("T42.8",  "each frame of an animation is uploaded once",              t42_8_animation_frames_uploaded_once),
     INTEGRATION_TEST("T42.9",  "the loading overlay is painted by the CPU, pane hidden",   t42_9_loading_overlay_untouched),
     INTEGRATION_TEST("T42.10", "turning the device off leaves the same picture",           t42_10_switch_off_is_exact),

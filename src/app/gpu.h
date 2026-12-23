@@ -22,7 +22,6 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
 #endif /* APP_WINDOW_FWD */
 
 typedef struct GpuRenderer GpuRenderer;   /* opaque: the object gpu.c defines */
-typedef struct GpuStage    GpuStage;      /* opaque: mapped texels of a texture */
 typedef struct GpuPicture  GpuPicture;    /* opaque: a picture on the device */
 
 /* One frame request. The source is either a picture the caller holds
@@ -35,17 +34,22 @@ typedef struct GpuPicture  GpuPicture;    /* opaque: a picture on the device */
  * sampled from the grid cells [dst_x0, dst_x1) x [dst_y0, dst_y1) of a display
  * grid of view_w x view_h cells. */
 typedef struct GpuDraw {
-    const GpuPicture* picture;         /* [0..1] the source picture */
+    const GpuPicture* picture;         /* [1..1] the source picture */
     ID3D11Texture2D*  decoder;         /* [0..1] a decoder surface, held by the caller */
     int               subresource;     /* [valid_if(decoder)] array index of the frame */
     int               src_w, src_h;    /* texels of the source, 0 with no source */
-    int               rect_x0, rect_y0;/* [valid_if(picture || decoder)] the media rect, client coords */
+    int               rect_x0, rect_y0;/* [valid_if(picture || decoder)] the rect to paint, client coords */
     int               rect_x1, rect_y1;
     int               dst_x0, dst_y0;  /* the rect's first cell in the grid */
     int               dst_x1, dst_y1;  /* exclusive end of that rect */
     int               view_w, view_h;  /* [1..1] the display grid the rect is cut from */
     bool              linear;          /* bilinear sampler instead of point */
+    bool              area;            /* each cell is the average of the texels it covers */
 } GpuDraw;
+
+/* The shader walks a cell's span with a fixed count, so an average pass only
+ * covers cells of at most GPU_AREA_SPAN texels in each axis. */
+#define GPU_AREA_SPAN 8
 
 /* The pane renderer of a window. NULL when Direct3D cannot be taken: every
  * media then goes through the CPU composite. */
@@ -102,13 +106,19 @@ void gpu_present(GpuRenderer* gpu);
    switch has been turned off. */
 bool gpu_picture_image(GpuRenderer* gpu, const GpuPicture* p, Image* out);
 
-/* The texels of a picture, readable by the CPU while the stage is open. */
-GpuStage* gpu_stage_picture(GpuRenderer* gpu, const GpuPicture* p);
-void      gpu_stage_end(GpuStage* stage);                                 // [lock]
-const pixel_bgra* gpu_stage_bits(const GpuStage* stage);
-int       gpu_stage_width(const GpuStage* stage);
-int       gpu_stage_pitch(const GpuStage* stage);   /* pixels between mapped rows */
-int       gpu_stage_height(const GpuStage* stage);
+/* A picture the app draws into instead of uploading pixels to: a render target
+   and a shader view over the same texture. NULL if the device refuses it. */
+GpuPicture* gpu_picture_target(GpuRenderer* gpu, int w, int h);
+
+/* Draw one quad into a target picture: `draw` names the source and the region of
+   the target to paint, in client coordinates; `origin_x, origin_y` is where the
+   target's first pixel sits on screen, which is what the checker tiles are
+   anchored to. */
+void gpu_paint_target(GpuRenderer* gpu, GpuPicture* target, const GpuDraw* draw,
+                      int origin_x, int origin_y);
+
+/* Draw the queued frame again: the picture it names changed in place. */
+void gpu_refresh(GpuRenderer* gpu);
 
 #ifndef WITHOUT_TESTS
 int  gpu_device_holders(GpuRenderer* gpu);   /* decodes that still use this device */

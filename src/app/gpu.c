@@ -283,33 +283,45 @@ static void draw_decoder(GpuRenderer* gpu, const GpuDraw* draw,
     input->lpVtbl->Release(input);
 }
 
-/* The media rect drawn from a picture: one quad over the whole pane, clipped to
-   the rect by the shader. */
-static void draw_picture(GpuRenderer* gpu, const GpuDraw* draw, const GpuPicture* picture,
-                         int rx0, int ry0, int rx1, int ry1, int src_w, int src_h)
+/* One triangle over the draw's rect of `rt`: the media rect of the pane, or a
+   band of a refinement pass texture. `origin_x, origin_y` is the client position
+   of the target's first pixel, which the checker tiles are anchored to. */
+static void draw_picture(GpuRenderer* gpu, ID3D11RenderTargetView* rt,
+                         const GpuDraw* draw, const GpuPicture* picture,
+                         int rx0, int ry0, int rx1, int ry1, int src_w, int src_h,
+                         int origin_x, int origin_y)
 {
     GpuUniforms uniforms;
     memset(&uniforms, 0, sizeof uniforms);
     uniforms.rect_x0  = rx0;
     uniforms.rect_y0  = ry0;
-    uniforms.rect_x1  = rx1;
-    uniforms.rect_y1  = ry1;
-
     uniforms.tile     = gpu->_background.tile;
-    uniforms.origin_x = gpu->_origin_x;
-    uniforms.origin_y = gpu->_origin_y;
+    uniforms.origin_x = origin_x;
+    uniforms.origin_y = origin_y;
     uniforms.grid_w   = draw->view_w;
     uniforms.grid_h   = draw->view_h;
     uniforms.src_w    = src_w;
     uniforms.src_h    = src_h;
     uniforms.dst_x0   = draw->dst_x0;
     uniforms.dst_y0   = draw->dst_y0;
-    uniforms.nearest  = draw->linear ? 0 : 1;
+    uniforms.area     = draw->area ? 1 : 0;
+    uniforms.nearest  = (draw->linear || draw->area) ? 0 : 1;
     colour_to_rgba(gpu->_background.rgb, uniforms.bg_a);
     colour_to_rgba(partner_colour(gpu->_background.rgb), uniforms.bg_b);
-    colour_to_rgba(gpu->_display, uniforms.display);
 
     ID3D11SamplerState* sampler = draw->linear ? gpu->_linear : gpu->_nearest;
+
+    gpu->_context->lpVtbl->OMSetRenderTargets(gpu->_context, 1, &rt, NULL);
+
+    /* The viewport is the rect: the shader only sees the pixels it paints. */
+    D3D11_VIEWPORT vp;
+    vp.TopLeftX = (FLOAT)rx0;
+    vp.TopLeftY = (FLOAT)ry0;
+    vp.Width    = (FLOAT)(rx1 - rx0);
+    vp.Height   = (FLOAT)(ry1 - ry0);
+    vp.MinDepth = 0.0f;
+    vp.MaxDepth = 1.0f;
+    gpu->_context->lpVtbl->RSSetViewports(gpu->_context, 1, &vp);
 
     gpu->_context->lpVtbl->UpdateSubresource(gpu->_context, (ID3D11Resource*)gpu->_uniforms, 0,
                                              NULL, &uniforms, 0, 0);
@@ -325,6 +337,41 @@ static void draw_picture(GpuRenderer* gpu, const GpuDraw* draw, const GpuPicture
     gpu->_context->lpVtbl->IASetInputLayout(gpu->_context, gpu->_quad_layout);
     gpu->_context->lpVtbl->IASetVertexBuffers(gpu->_context, 0, 1, &gpu->_quad, &stride, &offset);
     gpu->_context->lpVtbl->Draw(gpu->_context, 3, 0);
+}
+
+void gpu_paint_target(GpuRenderer* gpu, GpuPicture* target, const GpuDraw* draw,
+                      int origin_x, int origin_y)
+{
+    app_assert(gpu != NULL);
+    app_assert(target != NULL);
+    app_assert(target->rtv != NULL);
+    app_assert(draw != NULL);
+    app_assert(draw->picture != NULL);
+    app_assert(draw->src_w > 0 && draw->src_h > 0);
+
+    app_assert(draw->picture != target);   /* a texture is never both target and source */
+
+    int rx0 = draw->rect_x0 - origin_x;
+    int ry0 = draw->rect_y0 - origin_y;
+    int rx1 = draw->rect_x1 - origin_x;
+    int ry1 = draw->rect_y1 - origin_y;
+    if (rx0 < 0) rx0 = 0;
+    if (ry0 < 0) ry0 = 0;
+    if (rx1 > target->w) rx1 = target->w;
+    if (ry1 > target->h) ry1 = target->h;
+    if (rx1 <= rx0 || ry1 <= ry0) return;
+
+    draw_picture(gpu, target->rtv, draw, draw->picture,
+                 rx0, ry0, rx1, ry1, draw->src_w, draw->src_h, origin_x, origin_y);
+}
+
+/* The queued frame drawn again into the pane: the picture it names changed in
+   place, so the pane has to sample it once more. */
+void gpu_refresh(GpuRenderer* gpu)
+{
+    app_assert(gpu != NULL);
+    gpu->_pending_new = true;
+    gpu_present(gpu);
 }
 
 void gpu_present(GpuRenderer* gpu)
@@ -370,7 +417,9 @@ void gpu_present(GpuRenderer* gpu)
         if ((draw.decoder || picture) && rx1 > rx0 && ry1 > ry0 &&
             draw.dst_x1 > draw.dst_x0 && draw.dst_y1 > draw.dst_y0) {
             if (draw.decoder) draw_decoder(gpu, &draw, rx0, ry0, rx1, ry1, src_w, src_h);
-            else            draw_picture(gpu, &draw, picture, rx0, ry0, rx1, ry1, src_w, src_h);
+            else            draw_picture(gpu, gpu->_target_view,
+                                         &draw, picture, rx0, ry0, rx1, ry1, src_w, src_h,
+                                         gpu->_origin_x, gpu->_origin_y);
         }
 
         gpu->_context->lpVtbl->Flush(gpu->_context);

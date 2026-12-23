@@ -59,15 +59,18 @@ copy) or a decoder surface the caller keeps alive (`decoder`, `subresource`,
 
 The drawn region is the media rect `[rect_x0, rect_x1) x [rect_y0, rect_y1)` in
 client coordinates, cut from a display grid of `view_w` x `view_h` cells at cells
-`[dst_x0, dst_x1) x [dst_y0, dst_y1)`. Pixels of the pane outside the media rect
-are the display colour; inside it they are sampled from the grid.
+`[dst_x0, dst_x1) x [dst_y0, dst_y1)`. The viewport is that rect, clipped to the
+pane, so every pixel the quad covers belongs to it; the rest of the pane is
+cleared to the display colour before the draw.
 
 The vertex source is a pre-made three-vertex full-screen triangle; the pixel
-shader turns `SV_Position` into the client coordinate, and with `linear` off
-computes the source texel with the same integer arithmetic the CPU nearest pass
-uses (`dst_x0 + (x - rect_x0)`, times `src_w` over `grid_w`), so the two agree
-texel for texel; with `linear` on it samples with the bilinear sampler. Inside the
-media rect, transparent texels are blended onto the two-tone checker background.
+shader turns `SV_Position` into the grid cell, and with `linear` off computes the
+source texel with the same integer arithmetic the CPU nearest pass uses
+(`dst_x0 + (x - rect_x0)`, times `src_w` over `grid_w`), so the two agree texel
+for texel; with `linear` on it samples with the bilinear sampler. With `area` on
+the cell is instead the exact average of the texels it covers, weighted the way
+the CPU pass weights them. Transparent texels are blended onto the two-tone
+checker background, the tiles anchored to the target's client origin.
 
 The shader source is `src/app/gpu_shader.hlsl`; the DXBC blobs in
 `src/app/gpu_shader_code.h` are generated from it and are the only form the app
@@ -94,9 +97,15 @@ of pictures still referenced is `gpu_texture_count`.
 - `gpu_picture_copy(gpu, picture)` — a new reference to the same texture.
 - `gpu_picture_image(gpu, picture, out)` — a copy back into an `Image`, for the
   CPU composite when the switch is off.
-- `gpu_stage_picture(gpu, picture)` — a staging copy whose mapped rows
-  (`gpu_stage_bits`, `gpu_stage_pitch`) the CPU refinement pass reads;
-  `gpu_stage_end` releases it.
+- `gpu_picture_target(gpu, w, h)` — a picture the app draws into rather than
+  uploads pixels to: one texture that is both render target and shader source.
+  Only the picture made for drawing into carries the render-target view; a copy
+  of it carries none.
+- `gpu_paint_target(gpu, target, draw, origin_x, origin_y)` — one quad into a
+  target picture, the region given in client coordinates and clipped to the
+  target; `origin_x, origin_y` is where the target's first pixel sits on screen,
+  which is what the checker tiles are anchored to. A picture is never both the
+  target and the source of the same draw.
 
 Making and destroying pictures touches only the device and is thread-safe; only
 the UI thread draws them. Once a picture is uploaded the ordinary-memory copy is
@@ -105,17 +114,23 @@ upload before they report a stage; the UI thread only draws.
 
 ## Refinement
 
-The rect the pane shows is built from the cached destination cells: a cell already
-averaged is painted with its average, a cell that just came on screen with its
-nearest source texel, blended onto the media background (`media_refine_cells_picture`,
-`media_refine_start_picture`). The source texture is only sampled by the shader when
-no pass can be opened. A cell the cached grid does not cover drops the pass.
-`media_refine_finished(refine, &rect)` returns the pass's buffer and the `RECT` it
-covers - the rect the pass was opened for - once every cell of it is exact, and the
-pane draws that rect whole. While that picture covers the same view, rect and media
-background, `media_composite_picture` draws it directly
-(`media_refine_result_picture`) instead of rebuilding it; a view, rect or background
-change starts a fresh pass.
+The rect the pane shows is a texture the device owns. `media_refine_pass_picture`
+opens the pass: one quad fills every cell with its nearest source texel, and
+`media_refine_row_device` averages one row of cells at a time with the shader's
+`area` mode until the whole rect holds the exact cell averages. The source
+texels never come back to the CPU, so a pass costs the draws only. The shader
+walks a cell's span with a fixed count (`GPU_AREA_SPAN` texels per axis), so a
+pass is opened only for grids whose cells stay inside it; a coarser grid is
+drawn with the bilinear sample of the source.
+
+A pass opened for the same picture at the same zoom keeps the cells its old rect
+and the new one share: the shared cells are copied from the old pass texture, the
+rest start at their nearest texel, and the rows the old pass already averaged are
+marked exact, so a pan moves the refined rect and only the newly exposed cells
+come from the source. While that texture covers the same view, rect and media
+background, `media_composite_picture` draws it directly instead of rebuilding it;
+a view, rect or background change starts a fresh pass. `gpu_refresh` presents the
+frame again after rows have been averaged into the picture it already names.
 
 ## Video decoded on the device
 

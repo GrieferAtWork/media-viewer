@@ -165,13 +165,13 @@ produces the exact averages afterwards, walking the visible media rows of the it
 
 - each row is computed into the composite buffer and marked in the destination-cell
   cache; once the whole rect is exact, one `render_commit()` publishes it;
-- with the pane on (`doc/gpu.md`) the composite paints the rect into the pass's own
-  buffer from the destination-cell cache - cells already averaged keep their value,
-  the rest take their nearest source sample - and the pane draws that buffer; the
-  rows are averaged into it afterwards, and `media_refine_finished(refine, &rect)`
-  returns it together with the `RECT` it covers - the rect the pass was opened for -
-  only when every cell of it is exact, and `render_refine()` uploads and draws that
-  rect whole;
+- with the pane on (`doc/gpu.md`) the composite draws the rect into a texture the
+  device owns: every cell starts at its nearest source texel, and
+  `render_refine()` averages one row at a time with the shader's `area` mode,
+  presenting the frame again with `gpu_refresh()` as rows become exact. Nothing
+  is copied back to the CPU. A pass for the same picture at the same zoom carries
+  the cells its old rect and the new one share, so a pan keeps the rows already
+  averaged and only the newly exposed cells come from the source;
 - before every row `render_input_pending()` looks for a UI message in the queue (keys,
   mouse moves, wheel, button presses, `WM_COMMAND`, `WM_APP`, a pending repaint); if
   input is waiting the pass stops where it is. The UI loop dispatches it and calls

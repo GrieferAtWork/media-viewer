@@ -500,13 +500,14 @@ void render_refine(Render* r)
     if (!refine || !media_refine_range(refine, &x0, &y0, &x1, &y1)) return;
 
     if (media_refine_is_device(refine)) {
-        /* The rows are averaged into the pass's own buffer; when every one of
-           them is exact, the rect is uploaded and the pane draws it. */
+        /* Each row is averaged on the device, into the pass's own texture: the
+           pane already shows that texture, so a refresh presents it again with
+           the rows that have become exact. */
         long long sampled = 0;
         for (int y = y0; y < y1; ++y) {
             if (render_input_pending()) {
                 r->_refine_abort_count++;
-                return;
+                break;
             }
             int cells = media_refine_row_device(refine, y);
             if (cells) {
@@ -516,35 +517,9 @@ void render_refine(Render* r)
         }
         r->_refine_cells_sampled += sampled;
 
-        GpuRenderer* gpu = render_gpu(r);
-        RECT rect;
-        const pixel_bgra* finished = media_refine_finished(refine, &rect);
-        if (gpu && finished) {
-            /* The buffer covers the rect the pass was queued for, not the rows
-               drawn since the last composite: it is drawn over that rect whole. */
-            int fx0 = (int)rect.left,  fy0 = (int)rect.top;
-            int fx1 = (int)rect.right, fy1 = (int)rect.bottom;
-            int w = fx1 - fx0, h = fy1 - fy0;
-            GpuPicture* picture = gpu_picture_create(gpu, finished, w, h);
-            if (picture) {
-                GpuDraw draw;
-                memset(&draw, 0, sizeof draw);
-                draw.picture = picture;      /* borrowed: the pane makes its own copy */
-                draw.src_w   = w;
-                draw.src_h   = h;
-                draw.rect_x0 = fx0;
-                draw.rect_y0 = fy0;
-                draw.rect_x1 = fx1;
-                draw.rect_y1 = fy1;
-                draw.dst_x1  = w;
-                draw.dst_y1  = h;
-                draw.view_w  = w;
-                draw.view_h  = h;
-                gpu_queue(gpu, &draw);
-                media_refine_keep_picture(refine, picture, w, h);   /* the pass owns it */
-                gpu_present(gpu);
-                r->_commit_count++;
-            }
+        if (sampled) {
+            gpu_refresh(render_gpu(r));
+            r->_commit_count++;
         }
         return;
     }

@@ -39,15 +39,15 @@ static const int GPU_REST_TIMEOUT_MS = 10000;
 typedef struct GpuUniforms {
     float bg_a[4];       /* the media background and its checker partner */
     float bg_b[4];
-    float display[4];    /* the colour of the display area outside the media rect */
-    int   rect_x0, rect_y0, rect_x1, rect_y1;  /* the media rect, in pane pixels */
+    int   rect_x0, rect_y0;/* the drawn rect's first pixel, in target pixels */
     int   tile;          /* checker tile in pixels, 0 = plain */
-    int   origin_x, origin_y;                  /* client coords of the pane's first pixel */
+    int   origin_x, origin_y;                  /* client coords of the target's first pixel */
     int   nearest;       /* sample with the CPU's integer indices */
-    int   src_w, src_h;  /* texels of the source the pane samples */
-    int   dst_x0, dst_y0;/* grid cell the media rect's first pixel comes from */
+    int   src_w, src_h;  /* texels of the source the shader samples */
+    int   dst_x0, dst_y0;/* grid cell the rect's first pixel comes from */
     int   grid_w, grid_h;/* the display grid, in cells */
-    int   pad[2];        /* constant buffers are a multiple of 16 bytes */
+    int   area;          /* average each cell instead of sampling one texel */
+    int   pad[3];        /* constant buffers are a multiple of 16 bytes */
 } GpuUniforms;
 
 /* A picture on the device: the texture plus the shader view over it. It is
@@ -57,6 +57,8 @@ typedef struct GpuUniforms {
 struct GpuPicture {
     ID3D11Texture2D*          tex;    /* [1..1] [owned] [const] the device texture */
     ID3D11ShaderResourceView* view;   /* [1..1] [owned] [const] the view over tex */
+    ID3D11RenderTargetView*   rtv;    /* [0..1] [owned] [const] set only for a picture
+                                       made to be drawn into; copies carry none */
     int                       w, h;   /* [1..1] [const] texels of the picture */
 };
 
@@ -108,14 +110,6 @@ struct GpuRenderer {
     /* Only the UI thread uses _context and the swap chain, so the pane itself needs
        no lock; this one serialises the decoder's device-context calls. */
     CRITICAL_SECTION _ffmpeg_lock;
-};
-
-struct GpuStage {
-    GpuRenderer*       _owner;   /* [1..1] [const] the renderer it came from */
-    ID3D11Texture2D*   _tex;     /* [1..1] [owned] staging copy of a texture */
-    pixel_bgra*        _bits;    /* [1..1] mapped rows of _tex */
-    int                _w, _h;   /* [1..1] [const] texels */
-    int                _pitch;   /* [1..1] [const] pixels between rows of _bits */
 };
 
 /* Helpers used by both files. */

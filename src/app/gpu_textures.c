@@ -79,6 +79,7 @@ GpuPicture* gpu_picture_create(GpuRenderer* gpu, const pixel_bgra* bits, int w, 
     GpuPicture* picture = (GpuPicture*)heap_alloc(sizeof *picture);
     picture->tex  = tex;
     picture->view = view;
+    picture->rtv  = NULL;
     picture->w    = w;
     picture->h    = h;
 
@@ -111,6 +112,7 @@ GpuPicture* gpu_picture_copy(GpuRenderer* gpu, const GpuPicture* picture)
     picture_add(picture);
     copy->tex  = picture->tex;
     copy->view = picture->view;
+    copy->rtv  = NULL;
     copy->w    = picture->w;
     copy->h    = picture->h;
     return copy;
@@ -121,9 +123,65 @@ void gpu_picture_destroy(GpuRenderer* gpu, GpuPicture* picture)
 {
     app_assert(gpu != NULL);
     app_assert(picture != NULL);
+    if (picture->rtv) picture->rtv->lpVtbl->Release(picture->rtv);
     picture_drop(gpu, picture);
     DBG_memset(picture, sizeof *picture);
     free(picture);
+}
+
+/* A picture the app draws into rather than uploads pixels to: no data on the
+   device until a quad is painted over it. */
+GpuPicture* gpu_picture_target(GpuRenderer* gpu, int w, int h)
+{
+    app_assert(gpu != NULL);
+    if (w <= 0 || h <= 0) return NULL;
+
+    D3D11_TEXTURE2D_DESC desc;
+    memset(&desc, 0, sizeof desc);
+    desc.Width       = (UINT)w;
+    desc.Height      = (UINT)h;
+    desc.MipLevels   = 1;
+    desc.ArraySize   = 1;
+    desc.Format      = DXGI_FORMAT_B8G8R8A8_UNORM;
+    desc.SampleDesc.Count   = 1;
+    desc.SampleDesc.Quality = 0;
+    desc.Usage       = D3D11_USAGE_DEFAULT;
+    desc.BindFlags   = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+
+    ID3D11Texture2D* tex = NULL;
+    if (FAILED(gpu->_device->lpVtbl->CreateTexture2D(gpu->_device, &desc, NULL, &tex)) || !tex) {
+        util_set_error("could not open a drawing surface on the device");
+        return NULL;
+    }
+
+    ID3D11ShaderResourceView* view = NULL;
+    D3D11_SHADER_RESOURCE_VIEW_DESC srv;
+    memset(&srv, 0, sizeof srv);
+    srv.ViewDimension       = D3D11_SRV_DIMENSION_TEXTURE2D;
+    srv.Texture2D.MipLevels = 1;
+
+    ID3D11RenderTargetView* rtv = NULL;
+    if (FAILED(gpu->_device->lpVtbl->CreateShaderResourceView(gpu->_device,
+                                                               (ID3D11Resource*)tex, &srv, &view)) ||
+        !view ||
+        FAILED(gpu->_device->lpVtbl->CreateRenderTargetView(gpu->_device,
+                                                           (ID3D11Resource*)tex, NULL, &rtv)) ||
+        !rtv) {
+        if (view) view->lpVtbl->Release(view);
+        tex->lpVtbl->Release(tex);
+        util_set_error("could not view a drawing surface on the device");
+        return NULL;
+    }
+
+    GpuPicture* picture = (GpuPicture*)heap_alloc(sizeof *picture);
+    picture->tex  = tex;
+    picture->view = view;
+    picture->rtv  = rtv;
+    picture->w    = w;
+    picture->h    = h;
+
+    InterlockedIncrement64(&gpu->_alive);
+    return picture;
 }
 
 int gpu_picture_width(const GpuPicture* picture)  { app_assert(picture != NULL); return picture->w; }
@@ -188,53 +246,6 @@ bool gpu_picture_image(GpuRenderer* gpu, const GpuPicture* picture, Image* out)
     copy->lpVtbl->Release(copy);
     return ok;
 }
-
-/* The texels of a texture, readable by the CPU while the stage is open. */
-GpuStage* gpu_stage_begin(GpuRenderer* gpu, ID3D11Texture2D* tex, int w, int h)
-{
-    app_assert(gpu != NULL);
-    app_assert(tex != NULL);
-    if (w <= 0 || h <= 0) return NULL;
-
-    D3D11_MAPPED_SUBRESOURCE mapped;
-    ID3D11Texture2D* copy = staged_copy(gpu, tex, w, h, &mapped);
-    if (!copy) return NULL;
-
-    GpuStage* stage = (GpuStage*)calloc(1, sizeof(GpuStage));
-    if (!stage) {
-        gpu->_context->lpVtbl->Unmap(gpu->_context, (ID3D11Resource*)copy, 0);
-        copy->lpVtbl->Release(copy);
-        return NULL;
-    }
-    stage->_owner = gpu;
-    stage->_tex   = copy;
-    stage->_bits  = (pixel_bgra*)mapped.pData;
-    stage->_w     = w;
-    stage->_h     = h;
-    stage->_pitch = (int)(mapped.RowPitch / sizeof(pixel_bgra));
-    return stage;
-}
-
-GpuStage* gpu_stage_picture(GpuRenderer* gpu, const GpuPicture* picture)
-{
-    app_assert(gpu != NULL);
-    app_assert(picture != NULL);
-    return gpu_stage_begin(gpu, picture->tex, picture->w, picture->h);
-}
-
-void gpu_stage_end(GpuStage* stage)
-{
-    app_assert(stage != NULL);
-    stage->_owner->_context->lpVtbl->Unmap(stage->_owner->_context,
-                                          (ID3D11Resource*)stage->_tex, 0);
-    stage->_tex->lpVtbl->Release(stage->_tex);
-    free(stage);
-}
-
-const pixel_bgra* gpu_stage_bits(const GpuStage* stage)  { app_assert(stage != NULL); return stage->_bits; }
-int gpu_stage_width(const GpuStage* stage)  { app_assert(stage != NULL); return stage->_w; }
-int gpu_stage_pitch(const GpuStage* stage)  { app_assert(stage != NULL); return stage->_pitch; }
-int gpu_stage_height(const GpuStage* stage) { app_assert(stage != NULL); return stage->_h; }
 
 #ifndef WITHOUT_TESTS
 /* Pictures the app put on this device and has not released: a picture left over

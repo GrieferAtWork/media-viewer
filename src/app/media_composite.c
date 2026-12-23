@@ -337,11 +337,6 @@ bool media_composite(Media* m, HDC dc, pixel_bgra* dst, int world_w, int world_h
        pane the first time it is painted. */
     open_deferred_document(m);
 
-    /* The refinement belongs to the view being composited. A client with no media area
-       paints nothing and must not leave the previous view's rows queued: they index
-       a buffer that no longer has them. */
-    media_refine_clear(&m->_refine);
-
     if (!dc || !dst || client_w <= 0 || client_h <= 0 ||
         world_w < client_w || world_h < client_h) return false;
     app_assert(areas != NULL);
@@ -390,7 +385,9 @@ bool media_composite(Media* m, HDC dc, pixel_bgra* dst, int world_w, int world_h
     }
 
     /* The CPU paints the media rect: the pane is put out of the way and whatever
-       it holds comes back to memory. */
+       it holds comes back to memory. The refinement of the device pass belongs to
+       a picture the pane no longer shows. */
+    media_refine_clear(&m->_refine);
     if (gpu) gpu_hide(gpu);
     media_pixels_from_device(m);
     if (m->_video_frame && m->_video_frame->format == (int)AV_PIX_FMT_D3D11) {

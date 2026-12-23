@@ -253,7 +253,9 @@ with nearest samples and leaves the exact averages to the item's `MediaRefine` o
 `media_refine_range()` / `media_refine_row()` (`doc/rendering.md`). The grid covers the
 visible rect — its memory follows the window, not the media — and cells the previous view
 already averaged are carried over, so a pan samples only cells that came into view
-(`doc/scale.md`).
+(`doc/scale.md`). Through the media pane the same pass runs on the device:
+`media_refine_pass_picture()` opens a rect-sized render target and
+`media_refine_row_device()` averages one row of it at a time.
 
 ## Composite through the media pane
 
