@@ -105,17 +105,17 @@ upload before they report a stage; the UI thread only draws.
 
 ## Refinement
 
-A downsample drawn by the device first shows the nearest texel. The exact
-area-averaged rect is still computed row by row on the CPU from a staged copy of
-the source picture into the pass's own buffer (`media_refine_cells_picture`,
-`media_refine_start_picture`). Every row of the rect is blended, whether its cells
-were sampled now or carried over by the previous view; a row the cached grid does
-not cover drops the pass. `media_refine_finished(refine, &rect)` returns that
-buffer and the `RECT` it covers - the rect the pass was queued for - once every
-row of it has been written, and the pane draws that rect whole. While that picture
-covers the same view and rect, `media_composite_picture` draws it directly
-(`media_refine_result_picture`) instead of sampling the source again; a view or
-rect change starts a fresh pass.
+The rect the pane shows is built from the cached destination cells: a cell already
+averaged is painted with its average, a cell that just came on screen with its
+nearest source texel, blended onto the media background (`media_refine_cells_picture`,
+`media_refine_start_picture`). The source texture is only sampled by the shader when
+no pass can be opened. A cell the cached grid does not cover drops the pass.
+`media_refine_finished(refine, &rect)` returns the pass's buffer and the `RECT` it
+covers - the rect the pass was opened for - once every cell of it is exact, and the
+pane draws that rect whole. While that picture covers the same view, rect and media
+background, `media_composite_picture` draws it directly
+(`media_refine_result_picture`) instead of rebuilding it; a view, rect or background
+change starts a fresh pass.
 
 ## Video decoded on the device
 

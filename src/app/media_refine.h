@@ -33,20 +33,24 @@ typedef struct MediaRefine {
     int                  _pass_x0, _pass_y0;   /* [valid_if(_pass_pending)] destination rect of the pass */
     int                  _pass_x1, _pass_y1;   /* [valid_if(_pass_pending)] ... [x0,x1) x [y0,y1) */
     int                  _pass_next_row;       /* [valid_if(_pass_pending)] first row not yet drawn */
-    int                  _pass_rows_written;   /* [valid_if(_pass_pending)] device rows blended into _pass_destination */
     bool                 _pass_pending;        /* a pass is outstanding */
 
     /* The same pass drawn through the media pane's renderer: the source texels
-       come from a staging copy of the device texture, the finished rect lands in
-       a buffer the pane uploads when the pass is done. */
+       come from a staging copy of the device texture, the rect is painted into
+       the pass's own buffer from the cached cells, and that buffer is what the
+       pane draws. */
     GpuRenderer*         _pass_gpu;            /* [0..1] [const] the renderer the pass draws through */
     GpuStage*            _pass_stage;          /* [0..1] [owned] the source texels, mapped */
     const pixel_bgra*    _pass_source_bits;    /* [0..1] [valid_if(_pass_stage)] rows of _pass_stage */
     int                  _pass_source_w, _pass_source_h;
     int                  _pass_pitch;          /* [1..1] pixels between rows of _pass_source_bits */
-    pixel_bgra*          _pass_destination;    /* [0..1] [owned] the exact rect, (x1-x0) x (y1-y0) */
-    GpuPicture*          _pass_picture;        /* [0..1] [owned] the finished rect, on the device */
+    pixel_bgra*          _pass_destination;    /* [0..1] [owned] the rect as the pane draws it,
+                                                (x1-x0) x (y1-y0) */
+    GpuPicture*          _pass_picture;        /* [0..1] [owned] _pass_destination, on the device */
     int                  _pass_picture_w, _pass_picture_h;
+    long long            _pass_exact;          /* [valid_if(_pass_destination)] cells of the rect
+                                                whose exact average is in _pass_destination */
+    long long            _pass_cells;          /* [valid_if(_pass_destination)] cells in that rect */
 } MediaRefine;
 
 /* Prepare the storage the caller supplies: no cached cells, no queued pass. */
@@ -81,33 +85,37 @@ void media_refine_start(MediaRefine* refine, const Image* im, const MediaRect* v
                         const MediaBg* bg, int x0, int y0, int x1, int y1);
 
 /* The same pass for a picture the pane's renderer holds: the source texels are
-   read from a staging copy of `source`, and the finished rect is kept in the
-   pass's own buffer until the pane uploads it. */
-void media_refine_start_picture(MediaRefine* refine, GpuRenderer* gpu, const GpuPicture* source,
-                                const MediaRect* view, const MediaBg* bg,
-                                int x0, int y0, int x1, int y1);
+   read from a staging copy of `source`, and the rect is painted into the pass's
+   own buffer from the cached cells - cells already averaged keep their value,
+   the rest take their nearest source sample. Returns that buffer as a device
+   picture, which the pane draws in place of sampling `source` again; the pass
+   owns it, the caller borrows it. NULL when the pass cannot be opened. */
+GpuPicture* media_refine_start_picture(MediaRefine* refine, GpuRenderer* gpu, const GpuPicture* source,
+                                       const MediaRect* view, const MediaBg* bg,
+                                       int x0, int y0, int x1, int y1);
 
 /* Draw row `y` of a device pass into its destination buffer; returns how many
    cells the row sampled. A row the cached grid cannot cover drops the pass: its
    destination buffer would stay unwritten. */
 int media_refine_row_device(MediaRefine* refine, int y);
 
-/* The finished rect of a device pass, once every row of it is drawn: NULL while
-   the pass is outstanding or when a row was never averaged. `rect` is the rect the
-   returned pixels cover - the whole rect the pass was queued for, not the rows
-   drawn since the last composite. */
+/* The device pass's rect once every cell of it holds its exact average: NULL
+   while cells are still outstanding. `rect` is the rect the returned pixels
+   cover - the whole rect the pass was opened for, not the rows drawn since the
+   last composite. */
 const pixel_bgra* media_refine_finished(MediaRefine* refine, RECT* rect);
 
 /* The pass takes over `picture`, destroying the one it held; the caller must
    set its own pointer to NULL. `w`/`h` are the rect the picture covers. */
 void media_refine_keep_picture(MediaRefine* refine, GpuPicture* picture, int w, int h);
 
-/* A copy of the finished device pass's picture, when it still covers exactly
-   this view and rect: the pane draws it instead of sampling the source again.
+/* A copy of the device pass's picture, when it still covers exactly this view,
+   rect and media background: the pane draws it instead of sampling the source
+   again.
    Returns NULL when there is none; the caller owns the picture it returns. */
 GpuPicture* media_refine_result_picture(const MediaRefine* refine, const MediaRect* view,
                                         int x0, int y0, int x1, int y1,
-                                        GpuRenderer* gpu);
+                                        const MediaBg* bg, GpuRenderer* gpu);
 
 /* Drop the queued pass, and with `media_refine_release` the cached grid too. */
 void media_refine_clear(MediaRefine* refine);

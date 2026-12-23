@@ -193,6 +193,25 @@ static void device_draw(GpuRenderer* gpu, const PaneRect* pane, const MediaBg* b
     gpu_present(gpu);
 }
 
+/* Draw a picture that already holds the media rect, one texel per destination
+   cell: the rect the refinement pass painted. */
+static void draw_cells(GpuRenderer* gpu, const PaneRect* pane, const MediaBg* bg,
+                       color_bgr display, int x0, int y0, int x1, int y1,
+                       const GpuPicture* picture)
+{
+    int w = gpu_picture_width(picture), h = gpu_picture_height(picture);
+
+    MediaRect grid;
+    grid.x0     = x0; grid.y0     = y0;
+    grid.x1     = x1; grid.y1     = y1;
+    grid.dw     = w;  grid.dh     = h;
+    grid.zn     = 1;  grid.zd     = 1;
+    grid.clipped = false;
+
+    device_draw(gpu, pane, bg, display, &grid, x0, y0, x1, y1, false,
+                picture, NULL, 0, w, h);
+}
+
 /* The view of the item as the pane shows it, clipped to the media area. */
 static void device_view(Media* m, const PaneRect* pane, const BarAreas* areas,
                         int mw, int mh, MediaRect* view,
@@ -246,15 +265,13 @@ bool media_composite_picture(Media* m, GpuRenderer* gpu, const PaneRect* pane,
     MediaBg bg;
     pane_background(c, m->_owner_window, &bg);
 
-    /* A pass that is already averaged covers this exact view: the pane draws its
-       picture rather than sampling the source again. The pass hands its picture
-       to this function, which destroys it. */
-    GpuPicture* refined = media_refine_result_picture(&m->_refine, &view, x0, y0, x1, y1, gpu);
+    /* A refinement pass that covers this exact view, rect and background: the
+       pane draws its picture rather than sampling the source again. The copy is
+       destroyed here; the pass keeps its own reference. */
+    GpuPicture* refined = media_refine_result_picture(&m->_refine, &view, x0, y0, x1, y1,
+                                                     &bg, gpu);
     if (refined) {
-        if (x1 > x0 && y1 > y0)
-            device_draw(gpu, pane, &bg, c->display_bg, &view, x0, y0, x1, y1, false,
-                        refined, NULL, 0,
-                        gpu_picture_width(refined), gpu_picture_height(refined));
+        draw_cells(gpu, pane, &bg, c->display_bg, x0, y0, x1, y1, refined);
         gpu_picture_destroy(gpu, refined);
         return true;
     }
@@ -283,18 +300,29 @@ bool media_composite_picture(Media* m, GpuRenderer* gpu, const PaneRect* pane,
         return true;
     }
 
-    device_draw(gpu, pane, &bg, c->display_bg, &view, x0, y0, x1, y1,
-                kernel == KERNEL_LINEAR && !refine, picture, decoder, subresource, sw, sh);
-
     if (refine) {
+        /* The rect is painted from the cached cells: the cells the pan carried
+           over keep their exact average, the cells newly on screen take their
+           nearest source sample until the pass averages them. */
         long long zn, zd;
         transform_zoom_rational(&m->_view, &zn, &zd);
-        media_refine_cells_picture(&m->_refine, picture, zn, zd,
-                                   x0 - view.x0, y0 - view.y0,
-                                   x1 - view.x0, y1 - view.y0,
-                                   m->_content_gen);
-        media_refine_start_picture(&m->_refine, gpu, picture, &view, &bg, x0, y0, x1, y1);
+
+        GpuPicture* cells = NULL;
+        if (media_refine_cells_picture(&m->_refine, picture, zn, zd,
+                                       x0 - view.x0, y0 - view.y0,
+                                       x1 - view.x0, y1 - view.y0,
+                                       m->_content_gen))
+            cells = media_refine_start_picture(&m->_refine, gpu, picture, &view, &bg,
+                                              x0, y0, x1, y1);
+
+        if (cells) draw_cells(gpu, pane, &bg, c->display_bg, x0, y0, x1, y1, cells);
+        else       device_draw(gpu, pane, &bg, c->display_bg, &view, x0, y0, x1, y1,
+                               false, picture, NULL, 0, sw, sh);
+        return true;
     }
+
+    device_draw(gpu, pane, &bg, c->display_bg, &view, x0, y0, x1, y1,
+                kernel == KERNEL_LINEAR, picture, decoder, subresource, sw, sh);
     return true;
 }
 

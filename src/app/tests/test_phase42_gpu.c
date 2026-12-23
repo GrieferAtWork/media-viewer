@@ -719,14 +719,18 @@ static void t42_41_resumed_refinement_covers_its_rect(Window* win)
 {
     Config* cfg = window_config(win);
     gpu_on(win);
-    config_set(cfg, "zoom-step", "1");
     config_set(cfg, "downscale-image", "linear");
-    require_fixture_media100x50_ppm();
+    require_fixture_media1200x600_ppm();
 
     Render* r = window_render(win);
-    test_frame_free(test_scene(win, "media100x50.ppm", 640, 480));
-    transform_set_mode(media_view(render_media(r)), ZOOM_FIT);          /* 32/5 */
-    test_press(win, CMD_ZOOM_OUT, 3);                                   /* 4/5: 80x40 */
+    test_frame_free(test_scene(win, "media1200x600.ppm", 400, 300));
+    Media* item = render_media(r);
+    expect(item != NULL, "no media was loaded");
+
+    /* 600x300 of a 1200x600 media: bigger than the display area, so a pan brings
+       in cells the cache has never held. */
+    transform_set_mode(media_view(item), ZOOM_HUNDRED);
+    transform_zoom_ratio(media_view(item), 1, 2);
     ui_invalidate(r);
     test_input_pump(win);
 
@@ -734,29 +738,14 @@ static void t42_41_resumed_refinement_covers_its_rect(Window* win)
     expect(gpu != NULL, "the window has no media pane");
     if (!gpu) return;
 
-    int x0, y0, x1, y1;
-    media_rect(win, &x0, &y0, &x1, &y1);
-    expect(x1 - x0 == 80 && y1 - y0 == 40, "the view is %dx%d, expected 80x40",
-           x1 - x0, y1 - y0);
-
-    /* The same view composited by the CPU: the exact averaged picture. */
-    config_set(cfg, "gpu-rendering", "false");
-    ui_invalidate(r);
-    test_input_pump(win);
-    Frame* ref = test_frame_capture(win, r);
-    config_set(cfg, "gpu-rendering", "true");
-    ui_invalidate(r);
-    test_input_pump(win);
-
-    int ax0, ay0, ax1, ay1;
-    display_area(win, &ax0, &ay0, &ax1, &ay1);
-
-    /* The state an interrupted pass leaves: half its rows averaged, the rest
-       still outstanding. The composite queues the pass again from its first row. */
+    transform_pan(media_view(item), 40, 0);
     render_stage(r);
     render_commit(r);
 
-    MediaRefine* refine = media_refine(render_media(r));
+    int x0, y0, x1, y1;
+    media_rect(win, &x0, &y0, &x1, &y1);
+
+    MediaRefine* refine = media_refine(item);
     int px0, py0, px1, py1;
     expect(media_refine_range(refine, &px0, &py0, &px1, &py1),
            "the composite queued no refinement pass");
@@ -776,14 +765,7 @@ static void t42_41_resumed_refinement_covers_its_rect(Window* win)
     expect(!media_refine_range(refine, &px0, &py0, &px1, &py1),
            "the resumed pass left rows %d..%d outstanding", px0, px1);
 
-    int w = 0, h = 0;
-    pixel_bgra* dev = device_pixels(win, &w, &h);
-    expect(dev != NULL && w == ax1 - ax0 && h == ay1 - ay0,
-           "the pane drew %dx%d of the %dx%d display area", w, h, ax1 - ax0, ay1 - ay0);
-    expect_region_like(ref, ax0, ay0, dev, w, h, 1,
-                       "the resumed pass draws its whole rect");
-    free(dev);
-    test_frame_free(ref);
+    expect_device_like_cpu(win, 1, "the resumed pass draws its whole rect");
 }
 
 /* ------------------------------------- T42.42 carried cells still paint rows */
@@ -893,6 +875,84 @@ static void t42_42_carried_cells_still_paint(Window* win)
     free(want);
 }
 
+/* ------------------------------------- T42.43 a pan keeps the refined picture */
+
+/* A linear downsample refined to completion and then panned at the same zoom:
+   the pane shifts the averaged picture it already holds and paints only the
+   cells the pan brought on screen from their nearest texel. */
+static void t42_43_a_pan_keeps_the_refined_cells(Window* win)
+{
+    Config* cfg = window_config(win);
+    gpu_on(win);
+    config_set(cfg, "downscale-image", "linear");
+    require_fixture_media1200x600_ppm();
+
+    Render* r = window_render(win);
+    test_frame_free(test_scene(win, "media1200x600.ppm", 400, 300));
+    Media* item = render_media(r);
+    expect(item != NULL, "no media was loaded");
+
+    transform_set_mode(media_view(item), ZOOM_HUNDRED);
+    transform_zoom_ratio(media_view(item), 1, 2);      /* 600x300 of a 1200x600 media */
+    ui_invalidate(r);
+    test_input_pump(win);
+
+    GpuRenderer* gpu = pane_of(win);
+    expect(gpu != NULL, "the window has no media pane");
+    if (!gpu) return;
+
+    int ax0, ay0, ax1, ay1;
+    display_area(win, &ax0, &ay0, &ax1, &ay1);
+
+    int w = 0, h = 0;
+    pixel_bgra* before = device_pixels(win, &w, &h);
+    expect(before != NULL && w == ax1 - ax0 && h == ay1 - ay0,
+           "the pane drew %dx%d of the %dx%d display area", w, h, ax1 - ax0, ay1 - ay0);
+
+    MediaRect old_view = test_display_rect(win);
+    int ox0, oy0, ox1, oy1;
+    media_rect(win, &ox0, &oy0, &ox1, &oy1);
+
+    transform_pan(media_view(item), 40, 0);
+    render_stage(r);
+    render_commit(r);
+
+    pixel_bgra* after = device_pixels(win, &w, &h);
+    expect(after != NULL, "the pan drew no picture");
+
+    MediaRect new_view = test_display_rect(win);
+    int nx0, ny0, nx1, ny1;
+    media_rect(win, &nx0, &ny0, &nx1, &ny1);
+
+    int shift = new_view.x0 - old_view.x0;
+    int from  = nx0 > ox0 + shift ? nx0 : ox0 + shift;
+    int to    = nx1 < ox1 + shift ? nx1 : ox1 + shift;
+    expect(shift != 0 && to > from,
+           "the pan moved the rect by %d px and left %d,%d..%d,%d of it to compare",
+           shift, from, ny0, to, ny1);
+
+    int worst = 0, wx = from, wy = ny0;
+    int checked = 0;
+    for (int y = ny0; y < ny1; ++y) {
+        for (int x = from; x < to; ++x) {
+            pixel_bgra kept = dev_pixel(after, w, ax0, ay0, x, y);
+            pixel_bgra aim  = dev_pixel(before, w, ax0, ay0, x - shift, y);
+            int diff = abs((int)pixel_bgra_getr(kept) - (int)pixel_bgra_getr(aim));
+            if (diff > worst) { worst = diff; wx = x; wy = y; }
+            ++checked;
+        }
+    }
+    expect(worst == 0,
+           "the pan repainted %d already refined cells, worst %d at (%d,%d)",
+           checked, worst, wx, wy);
+
+    render_refine(r);
+    expect_device_like_cpu(win, 1, "the pan's exposed cells are averaged too");
+
+    free(before);
+    free(after);
+}
+
 const Test phase42_gpu_tests[] = {
     INTEGRATION_TEST("T42.1",  "the media pane is on the CPU unless a test turns it on",   t42_1_off_by_default),
     INTEGRATION_TEST("T42.2",  "the pane is a child window over the display area",        t42_2_pane_is_a_child_window),
@@ -914,5 +974,6 @@ const Test phase42_gpu_tests[] = {
     INTEGRATION_TEST("T42.18", "a pane waits for a decode that outlived its window",         t42_18_decode_outlives_the_window),
     INTEGRATION_TEST("T42.41", "a resumed refinement pass draws the rect it queued",         t42_41_resumed_refinement_covers_its_rect),
     INTEGRATION_TEST("T42.42", "refined cells carried over by a pan still paint the rect",   t42_42_carried_cells_still_paint),
+    INTEGRATION_TEST("T42.43", "a pan at the same zoom keeps the refined picture",           t42_43_a_pan_keeps_the_refined_cells),
     TEST_TABLE_END,
 };

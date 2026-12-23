@@ -160,7 +160,6 @@ void media_refine_start(MediaRefine* r, const Image* im, const MediaRect* view,
     r->_pass_x0        = x0; r->_pass_y0 = y0;
     r->_pass_x1        = x1; r->_pass_y1 = y1;
     r->_pass_next_row  = y0;
-    r->_pass_rows_written = 0;
     r->_pass_pending   = true;
 }
 
@@ -170,7 +169,6 @@ void media_refine_clear(MediaRefine* r)
     r->_pass_pending  = false;
     r->_pass_x0 = r->_pass_y0 = r->_pass_x1 = r->_pass_y1 = 0;
     r->_pass_next_row = 0;
-    r->_pass_rows_written = 0;
     r->_pass_pixels   = NULL;
 
     if (r->_pass_stage) { gpu_stage_end(r->_pass_stage); r->_pass_stage = NULL; }
@@ -179,6 +177,8 @@ void media_refine_clear(MediaRefine* r)
     r->_pass_pitch = 0;
     free(r->_pass_destination);
     r->_pass_destination = NULL;
+    r->_pass_exact  = 0;
+    r->_pass_cells  = 0;
     if (r->_pass_picture) {
         gpu_picture_destroy(r->_pass_gpu, r->_pass_picture);
         r->_pass_picture = NULL;
@@ -254,12 +254,15 @@ int media_refine_row(MediaRefine* r, int y, pixel_bgra* bits, int stride, int ro
 
 /* ---------------------------------------------------------------- device pass
    The same refinement over a picture the pane's renderer holds: the texels are
-   staged once at the start of the pass, the blended rect is built in its own
-   buffer and uploaded when every row is averaged. */
+   staged once at the start of the pass, the rect is painted into its own buffer
+   from the cached cells - averaged cells as they are, the rest at the nearest
+   source sample - and uploaded every time the whole rect is exact. The pane
+   draws that buffer, never the source, so a picture once averaged is never
+   replaced by its nearest sample. */
 
-void media_refine_start_picture(MediaRefine* r, GpuRenderer* gpu, const GpuPicture* source,
-                                const MediaRect* view, const MediaBg* bg,
-                                int x0, int y0, int x1, int y1)
+GpuPicture* media_refine_start_picture(MediaRefine* r, GpuRenderer* gpu, const GpuPicture* source,
+                                       const MediaRect* view, const MediaBg* bg,
+                                       int x0, int y0, int x1, int y1)
 {
     app_assert(r != NULL);
     app_assert(gpu != NULL);
@@ -268,14 +271,16 @@ void media_refine_start_picture(MediaRefine* r, GpuRenderer* gpu, const GpuPictu
     app_assert(bg != NULL);
 
     media_refine_clear(r);
-    if (x1 <= x0 || y1 <= y0) return;
+    if (x1 <= x0 || y1 <= y0) return NULL;
+    if (!cells_cover(&r->_cell_cache, y0 - view->y0, x0 - view->x0, x1 - view->x0))
+        return NULL;
 
     GpuStage* stage = gpu_stage_picture(gpu, source);
-    if (!stage) return;
+    if (!stage) return NULL;
 
-    size_t n = (size_t)(x1 - x0) * (size_t)(y1 - y0);
-    pixel_bgra* dest = (pixel_bgra*)heap_alloc(n * sizeof(pixel_bgra));
-    if (!dest) { gpu_stage_end(stage); return; }
+    int w = x1 - x0, h = y1 - y0;
+    pixel_bgra* dest = (pixel_bgra*)heap_alloc((size_t)w * (size_t)h * sizeof(pixel_bgra));
+    if (!dest) { gpu_stage_end(stage); return NULL; }
 
     r->_pass_gpu          = gpu;
     r->_pass_stage        = stage;
@@ -288,13 +293,40 @@ void media_refine_start_picture(MediaRefine* r, GpuRenderer* gpu, const GpuPictu
     r->_pass_background   = *bg;
     r->_pass_x0           = x0; r->_pass_y0 = y0;
     r->_pass_x1           = x1; r->_pass_y1 = y1;
-    r->_pass_next_row     = y0;
+    r->_pass_cells        = (long long)w * (long long)h;
     r->_pass_pending      = true;
+
+    int dx0 = x0 - view->x0;
+    long long exact = 0;
+    int open_row = y1;
+
+    for (int row = 0; row < h; ++row) {
+        int dy = y0 - view->y0 + row;
+        scale_grid_nearest_bits(r->_pass_source_bits, r->_pass_source_w, r->_pass_source_h,
+                                r->_pass_pitch, view->dw, view->dh,
+                                &r->_cell_cache, dy, dx0, dx0 + w);
+
+        const unsigned char* flags = r->_cell_cache.exact + (size_t)row * (size_t)w;
+        int done = 0;
+        for (int c = 0; c < w; ++c) done += flags[c];
+        exact += done;
+        if (done < w && open_row > y0 + row) open_row = y0 + row;
+
+        scale_blend_cells_row(media_refine_cell(r, dx0, dy), w,
+                              dest + (size_t)row * (size_t)w, x0, y0 + row, bg);
+    }
+
+    r->_pass_exact     = exact;
+    r->_pass_next_row  = open_row;
+    if (exact == r->_pass_cells) r->_pass_pending = false;
+
+    GpuPicture* picture = gpu_picture_create(gpu, dest, w, h);
+    if (picture) media_refine_keep_picture(r, picture, w, h);
+    return picture;
 }
 
-/* Row y of a device pass, averaged into the pass's own buffer. Every row of the
-   rect is written: cells the cache carried over are blended too, so the buffer
-   never holds a row the pane never painted. */
+/* Row y of a device pass, averaged into the pass's own buffer. A row whose cells
+   are all cached is left alone: the buffer already holds it. */
 int media_refine_row_device(MediaRefine* r, int y)
 {
     app_assert(r != NULL);
@@ -312,39 +344,35 @@ int media_refine_row_device(MediaRefine* r, int y)
     int dx1 = x1 - r->_pass_view.x0;
 
     /* A row outside the cached grid has no cells to blend: the pass can never
-       publish a rect with a row missing, so it is dropped and the nearest
-       texels the pane drew stay on screen. */
+       publish a rect with a row missing, so it is dropped and the buffer the
+       pane is drawing stays as it is. */
     if (!cells_cover(&r->_cell_cache, dy, dx0, dx1)) { media_refine_clear(r); return 0; }
 
     int sampled = scale_grid_exact_bits(r->_pass_source_bits, r->_pass_source_w,
                                         r->_pass_source_h, r->_pass_pitch,
                                         r->_pass_view.dw,
                                         r->_pass_view.dh, &r->_cell_cache, dy, dx0, dx1);
+    if (!sampled) return 0;
 
-    /* The buffer starts at the rect's origin, so the blend's client
-       coordinates are rebased onto it. */
-    pixel_bgra* base = r->_pass_destination -
-                       (size_t)r->_pass_y0 * (size_t)w - (size_t)x0;
-    scale_blend_cells(media_refine_cell(r, dx0, dy), dx1 - dx0,
-                      base, w, x0, y, &r->_pass_background);
-    ++r->_pass_rows_written;
+    r->_pass_exact += sampled;
+    if (r->_pass_exact == r->_pass_cells) r->_pass_pending = false;
+    scale_blend_cells_row(media_refine_cell(r, dx0, dy), dx1 - dx0,
+                          r->_pass_destination + (size_t)(y - r->_pass_y0) * (size_t)w,
+                          x0, y, &r->_pass_background);
     return sampled;
 }
 
-/* The finished rect of a device pass, once every row of it has been drawn: NULL
-   while the pass is outstanding or when a row was never averaged. `rect` is the
-   rect the returned pixels cover. */
+/* The device pass's rect once every cell of it holds its exact average: NULL
+   while cells are still outstanding. `rect` is the rect the returned pixels
+   cover. */
 const pixel_bgra* media_refine_finished(MediaRefine* r, RECT* rect)
 {
     app_assert(r != NULL);
     app_assert(rect != NULL);
-    if (!r->_pass_pending || !r->_pass_destination) return NULL;
-    if (r->_pass_next_row < r->_pass_y1) return NULL;
-    if (r->_pass_rows_written != r->_pass_y1 - r->_pass_y0) return NULL;
+    if (!r->_pass_destination || r->_pass_pending) return NULL;
 
     if (r->_pass_stage) { gpu_stage_end(r->_pass_stage); r->_pass_stage = NULL; }
     r->_pass_source_bits = NULL;
-    r->_pass_pending = false;
     rect->left   = r->_pass_x0;
     rect->top    = r->_pass_y0;
     rect->right  = r->_pass_x1;
@@ -365,20 +393,24 @@ void media_refine_keep_picture(MediaRefine* r, GpuPicture* picture, int w, int h
     r->_pass_picture_h   = h;
 }
 
-/* A copy of a finished pass's picture, when it covers exactly this view and rect:
-   the pane draws it instead of sampling the source again. NULL when there is
-   none; the caller owns the picture it gets. */
+/* A copy of the pass's picture, when it covers exactly this view, rect and
+   media background: the pane draws it instead of sampling the source again.
+   NULL when there is none; the caller owns the picture it gets. */
 GpuPicture* media_refine_result_picture(const MediaRefine* r, const MediaRect* view,
                                        int x0, int y0, int x1, int y1,
-                                       GpuRenderer* gpu)
+                                       const MediaBg* bg, GpuRenderer* gpu)
 {
     app_assert(r != NULL);
     app_assert(view != NULL);
-    if (!r->_pass_picture || r->_pass_pending) return NULL;
+    app_assert(bg != NULL);
+    if (!r->_pass_picture) return NULL;
     if (r->_pass_view.x0 != view->x0 || r->_pass_view.y0 != view->y0 ||
         r->_pass_view.dw  != view->dw  || r->_pass_view.dh  != view->dh) return NULL;
     if (r->_pass_x0 != x0 || r->_pass_y0 != y0 ||
         r->_pass_x1 != x1 || r->_pass_y1 != y1) return NULL;
+    if (r->_pass_background.mode != bg->mode ||
+        r->_pass_background.rgb  != bg->rgb  ||
+        r->_pass_background.tile != bg->tile) return NULL;
     return gpu_picture_copy(gpu, r->_pass_picture);
 }
 

@@ -104,6 +104,12 @@ void scale_blend_cells(const pixel_bgra* cells, int count,
                        pixel_bgra* dst, int dst_w,
                        int screen_x, int screen_y, const MediaBg* bg);
 
+/* The same run of cells blended into a single destination row. `screen_x` and
+   `screen_y` are where that row sits on screen, which decides the checker tiles
+   it is blended against. */
+void scale_blend_cells_row(const pixel_bgra* cells, int count, pixel_bgra* row,
+                           int screen_x, int screen_y, const MediaBg* bg);
+
 
 #ifndef WITHOUT_TESTS
 /* Pure whole-image resampling of a pixel array; dst holds dw*dh pixels. */

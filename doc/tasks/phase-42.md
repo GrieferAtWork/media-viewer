@@ -22,9 +22,10 @@ status) stays as it is.
   error that stops the app.
 - A video whose decoder runs on the GPU keeps its frames on the GPU: they are not copied back
   to memory before being drawn.
-- The refinement pass stays on the CPU. While it is running, the device draws the nearest
-  sample, the same picture the CPU draws today; when the exact area-averaged picture is
-  finished it is uploaded and drawn.
+- The refinement pass stays on the CPU. The rect the pane shows is built from the
+  cached destination cells: averaged cells as they are, cells that just came on screen
+  from their nearest source texel. When the pass is finished the exact area-averaged
+  rect is uploaded and drawn.
 - A media item's pixels live in one place. Once they are uploaded to the device, the copy in
   ordinary memory is released; nothing keeps a CPU mirror of what the device holds.
 - An animation with `animation-streaming` off uploads each of its frames once and keeps them
@@ -62,5 +63,6 @@ status) stays as it is.
 - `T42.27`–`T42.32` — mouse messages the pane receives reach the window: the back/forward buttons navigate, the middle button arms the zoom gesture, a double click toggles fullscreen, a drag pans, and a raw `WM_INPUT` posting reaches the touchpad hook.
 - `T42.33`–`T42.36` — the checkerboard is anchored to the display area and does not move while the media pans or is dragged; an alpha media panned step by step and a layer toggled mid-draw match the CPU composite.
 - `T42.37`–`T42.40` — a long pan uploads no extra textures, a drag lets go of every texture it took, a playing video advances on the pane, and a video frame always covers the media background.
+- `T42.41`–`T42.43` — a refinement pass interrupted and resumed still covers the rect it was opened for, cached cells carried over by a pan paint it whole, and a pan at the same zoom keeps the refined picture and samples only the cells it exposes.
 
 **Commit.**
