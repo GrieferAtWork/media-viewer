@@ -520,19 +520,23 @@ void render_refine(Render* r)
         int w = 0, h = 0;
         const pixel_bgra* finished = media_refine_finished(refine, &w, &h);
         if (gpu && finished) {
-            int tex = gpu_upload(gpu, finished, w, h, true);
-            if (tex) {
+            GpuPicture* picture = gpu_picture_create(gpu, finished, w, h);
+            if (picture) {
                 GpuDraw draw;
                 memset(&draw, 0, sizeof draw);
-                draw.texture = tex;
+                draw.picture = picture;      /* borrowed: the pane makes its own copy */
                 draw.src_w   = w;
                 draw.src_h   = h;
+                draw.rect_x0 = x0;
+                draw.rect_y0 = y0;
+                draw.rect_x1 = x1;
+                draw.rect_y1 = y1;
                 draw.dst_x1  = w;
                 draw.dst_y1  = h;
                 draw.view_w  = w;
                 draw.view_h  = h;
                 gpu_queue(gpu, &draw);
-                media_refine_keep_texture(refine, tex, w, h);
+                media_refine_keep_picture(refine, picture, w, h);   /* the pass owns it */
                 gpu_present(gpu);
                 r->_commit_count++;
             }

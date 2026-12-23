@@ -151,7 +151,7 @@ static void media_clear(Media* m)
         m->_sws = NULL;
     }
     image_clear(&m->_pixels);
-    media_drop_texture(m);
+    media_drop_picture(m);
     image_clear(&m->_vec_raster);
     if (m->_vec_ctx) {
         if (m->_handler) m->_handler->close(m->_vec_ctx);
@@ -285,22 +285,24 @@ const char*  media_current_path(Media* m) { app_assert(m != NULL); return m->_pa
 MediaKind    media_kind(Media* m)         { app_assert(m != NULL); return m->_kind; }
 const char*  media_error_text(Media* m)   { app_assert(m != NULL); return error_get(m->_error); }
 bool media_has_pixels(Media* m)   /* something is on screen: pixels, a device
-                                   texture or a video frame */
+                                   picture or a video frame */
 {
     app_assert(m != NULL);
-    return image_is_valid(&m->_pixels) || m->_gpu_tex != 0 || m->_video_frame != NULL;
+    return image_is_valid(&m->_pixels) || m->_picture != NULL || m->_video_frame != NULL;
 }
 
-void media_show_texture(Media* m, GpuRenderer* gpu, int tex)
+/* The item takes over `picture`; the caller must set its own pointer to NULL. */
+void media_show_picture(Media* m, GpuRenderer* gpu, GpuPicture* picture)
 {
     app_assert(m != NULL);
-    media_take_texture(m, gpu, tex);
+    media_take_picture(m, gpu, picture);
 }
 
-int media_texture(Media* m)
+/* The picture the item shows, borrowed: the item owns it. */
+const GpuPicture* media_picture(Media* m)
 {
     app_assert(m != NULL);
-    return m->_gpu_tex;
+    return m->_picture;
 }
 
 /* A file whose decode failed shows its error text, not media: there is nothing
@@ -552,7 +554,7 @@ void media_frame_changed(Media* m)
 static bool stage_has_content(const MediaStage* s)
 {
     app_assert(s != NULL);
-    return image_is_valid(&s->pixels) || s->gpu_texture != 0 || s->ctx != NULL ||
+    return image_is_valid(&s->pixels) || s->gpu_picture != NULL || s->ctx != NULL ||
            s->text.data != NULL      || s->error != NULL;
 }
 
@@ -583,12 +585,12 @@ static void media_apply_stage(Media* m, MediaStage* s)
         m->_pixels  = s->pixels;
         image_init(&s->pixels, window_app(m->_owner_window));
     }
-    if (s->gpu_texture) {
+    if (s->gpu_picture) {
         /* The decode thread put the picture on the device; the item takes over
-           the reference it holds. */
-        media_take_texture(m, s->gpu, s->gpu_texture);
-        s->gpu_texture = 0;
-        s->gpu = NULL;
+           the picture it owns. */
+        media_take_picture(m, s->gpu, s->gpu_picture);
+        s->gpu_picture = NULL;
+        s->gpu         = NULL;
     }
 
     m->_format   = s->format;
@@ -628,7 +630,7 @@ static void media_apply_stage(Media* m, MediaStage* s)
 
     /* A preview stage carries the media's geometry without its pixels. */
     int pw = 0, ph = 0;
-    if (m->_gpu_tex && m->_gpu) gpu_size(m->_gpu, m->_gpu_tex, &pw, &ph);
+    if (m->_picture) { pw = gpu_picture_width(m->_picture); ph = gpu_picture_height(m->_picture); }
     m->_preview_w = s->info.width  > 0 ? s->info.width  : pw;
     m->_preview_h = s->info.height > 0 ? s->info.height : ph;
 

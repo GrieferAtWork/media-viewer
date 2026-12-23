@@ -195,12 +195,11 @@ static bool composite_vector(Media* m, HDC dc, pixel_bgra* dst, int world_w, int
         GpuRenderer* pane_gpu = render_gpu(window_render(m->_owner_window));
         GpuRenderer* gpu = loading ? NULL : pane_gpu;
         if (!gpu && pane_gpu) gpu_hide(pane_gpu);
-        int tex = gpu ? gpu_upload(gpu, m->_vec_raster.bgra, pane->w, pane->h,
-                              image_has_alpha(&m->_vec_raster)) : 0;
-
-        if (tex) {
-            media_take_texture(m, gpu, tex);
-            if (media_composite_texture(m, gpu, pane, areas, c, tex, NULL, 0,
+        GpuPicture* raster_picture = gpu ? gpu_picture_create(gpu, m->_vec_raster.bgra,
+                                                              pane->w, pane->h) : NULL;
+        if (raster_picture) {
+            media_take_picture(m, gpu, raster_picture);   /* the item owns it */
+            if (media_composite_picture(m, gpu, pane, areas, c, m->_picture, NULL, 0,
                                         pane->w, pane->h, m->_vec_w, m->_vec_h))
                 return true;
         }

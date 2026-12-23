@@ -54,18 +54,23 @@ struct Anim {
     bool          _playing;            /* [lock(_lock)] frames advance with time */
     bool          _run_finished;       /* [lock(_lock)] a finite run reached its last frame */
 
-    Image*        _display;            /* [0..1] [valid_if(!_retired)] [lock(_lock)] the screen */
+    Image*        _display;            /* [0..1] [valid_if(!_retired)] [lock(_lock)] the item's screen
+                                   Image, filled by playback: a view of a cache frame while
+                                   cached, one of the two swapped frame buffers while streaming.
+                                   Playback owns every buffer it puts there; a cached run
+                                   re-points the view and never frees it. */
     Image         _screen_buffer;      /* [owned] [valid_if(_retired)] the display's pixels once retired */
     Image         _decode_slot;        /* [owned] the pump's own decode target */
 
     Image*        _cached_frames;      /* [owned] [0.._cache_capacity] [owned] frames,
-                                      NULL while streaming; empty once the frame is on
-                                      the device */
+                                       NULL while streaming; empty once the frame is on
+                                       the device */
     int*          _cached_delays;      /* [0.._cache_capacity] [owned] delay of each cached frame */
-    int*          _cached_tex;         /* [0.._cache_capacity] [owned] [lock(_lock)] the device
-                                      texture each cached frame holds, 0 for a frame in memory */
+    GpuPicture**  _cached_picture;     /* [0..1] [owned] [0.._cache_capacity] [owned] the picture
+                                       each cached frame holds on the device, NULL for a
+                                       frame still only in memory */
     GpuRenderer*  _gpu;                /* [0..1] [const] the pane renderer frames live on */
-    int           _slot_tex;           /* [lock(_lock)] the texture the pump's last frame went to */
+    GpuPicture*   _slot_picture;       /* [0..1] [owned] the picture the pump's last frame went to */
     int           _cache_capacity;     /* [lock(_lock)] slots allocated in the cache */
     int           _cache_filled;       /* [lock(_lock)] frames resident in the cache */
 
@@ -76,16 +81,23 @@ static bool frames_are_cached(Anim* anim)   /* caller holds _lock */
 { return anim->_cached_frames != NULL; }
 
 /* A decoded frame goes to the device the moment the decode has it: the picture is
-   uploaded once and the memory copy released. `out_tex` takes over the reference
-   the cache or the pump holds for it. Does nothing without a pane renderer. */
-static void frame_to_device(Anim* anim, Image* frame, int* out_tex)   /* caller holds _lock */
+   uploaded once and the memory copy released. `out_picture` takes over the
+   reference the cache or the pump holds for it. Does nothing without a pane
+   renderer. */
+static void frame_to_device(Anim* anim, Image* frame, GpuPicture** out_picture)
 {
     if (!anim->_gpu || !image_is_valid(frame)) return;
-    int tex = gpu_upload(anim->_gpu, frame->bgra, frame->w, frame->h, image_has_alpha(frame));
-    if (!tex) return;
-    if (*out_tex) gpu_release(anim->_gpu, *out_tex);
-    *out_tex = tex;
-    image_clear(frame);
+    void* pixels = frame->bgra;
+    GpuPicture* picture = gpu_picture_from_image(anim->_gpu, frame);
+    if (!picture) return;
+    if (*out_picture)
+        gpu_picture_destroy(anim->_gpu, *out_picture);
+    *out_picture = picture;
+
+    /* The frame's pixels now live on the device. A view of them on the screen is
+       dropped with them: only the cache frees a frame. */
+    if (anim->_display && anim->_display->bgra == pixels)
+        image_init(anim->_display, window_app(anim->_owner_window));
 }
 
 /* The layer array the handler handed back, taken over for the screen; the
@@ -145,13 +157,13 @@ static void anim_destroy(Anim* anim)
             image_fini(&anim->_cached_frames[i]);
         free(anim->_cached_frames);
     }
-    if (anim->_cached_tex) {
-        if (anim->_gpu)
-            for (int i = 0; i < anim->_cache_filled; ++i)
-                if (anim->_cached_tex[i]) gpu_release(anim->_gpu, anim->_cached_tex[i]);
-        free(anim->_cached_tex);
+    if (anim->_cached_picture) {
+        for (int i = 0; i < anim->_cache_filled; ++i)
+            if (anim->_cached_picture[i])
+                gpu_picture_destroy(anim->_gpu, anim->_cached_picture[i]);
+        free(anim->_cached_picture);
     }
-    if (anim->_slot_tex && anim->_gpu) gpu_release(anim->_gpu, anim->_slot_tex);
+    if (anim->_slot_picture) gpu_picture_destroy(anim->_gpu, anim->_slot_picture);
     free(anim->_cached_delays);
     image_fini(&anim->_decode_slot);
     loader_layers_free(anim->_layers, anim->_layer_count);
@@ -189,9 +201,9 @@ static LoadStatus cache_reach(Anim* anim, int index, LoaderCtx* ctx, int* out_de
                                         (size_t)bigger * sizeof(Image));
             int*   nd = (int*)realloc(anim->_cached_delays,
                                       (size_t)bigger * sizeof(int));
-            int*   nt = anim->_cached_tex ? (int*)realloc(anim->_cached_tex,
-                                                          (size_t)bigger * sizeof(int)) : NULL;
-            if (!nc || !nd || (anim->_cached_tex && !nt)) {
+            GpuPicture** nt = anim->_cached_picture ? (GpuPicture**)realloc(anim->_cached_picture,
+                                                                            (size_t)bigger * sizeof(GpuPicture*)) : NULL;
+            if (!nc || !nd || (anim->_cached_picture && !nt)) {
                 if (nc) anim->_cached_frames  = nc;
                 if (nd) anim->_cached_delays  = nd;
                 anim->_cache_capacity = bigger;
@@ -202,8 +214,9 @@ static LoadStatus cache_reach(Anim* anim, int index, LoaderCtx* ctx, int* out_de
             anim->_cached_frames  = nc;
             anim->_cached_delays  = nd;
             if (nt) {
-                anim->_cached_tex = nt;
-                for (int i = anim->_cache_capacity; i < bigger; ++i) anim->_cached_tex[i] = 0;
+                anim->_cached_picture = nt;
+                for (int i = anim->_cache_capacity; i < bigger; ++i)
+                    anim->_cached_picture[i] = NULL;
             }
             for (int i = anim->_cache_capacity; i < bigger; ++i)
                 image_init(&anim->_cached_frames[i], window_app(anim->_owner_window));
@@ -223,7 +236,7 @@ static LoadStatus cache_reach(Anim* anim, int index, LoaderCtx* ctx, int* out_de
         take_reported(&fi, want, out_layers, out_count);
 
         AcquireSRWLockExclusive(&anim->_lock);
-        frame_to_device(anim, &anim->_cached_frames[slot], &anim->_cached_tex[slot]);
+        frame_to_device(anim, &anim->_cached_frames[slot], &anim->_cached_picture[slot]);
         anim->_cached_delays[slot] = fi.delay_ms;
         anim->_cache_filled        = slot + 1;
         ReleaseSRWLockExclusive(&anim->_lock);
@@ -362,7 +375,7 @@ void anim_pump(Anim* anim)
         anim->_decoding = false;
         if (st == LOAD_OK) {
             anim->_delivered_delay_ms = delay;
-            frame_to_device(anim, &anim->_decode_slot, &anim->_slot_tex);
+            frame_to_device(anim, &anim->_decode_slot, &anim->_slot_picture);
         }
         loader_layers_free(anim->_reported, anim->_reported_count);
         anim->_reported       = reported;
@@ -431,6 +444,12 @@ void anim_pump(Anim* anim)
 
 /* ------------------------------------------------------------ the harvest */
 
+/* The screen views a frame the cache owns: the view is replaced, never freed. */
+static void display_view(Anim* anim, const Image* frame)
+{
+    *anim->_display = *frame;
+}
+
 /* The UI thread: the frame the pump produced lands on the screen. The lock is
    held. */
 static bool harvest_locked(Anim* anim)
@@ -446,19 +465,16 @@ static bool harvest_locked(Anim* anim)
     count  = anim->_frame_count;
 
     if (frames_are_cached(anim)) {
-        int tex = anim->_cached_tex ? anim->_cached_tex[index] : 0;
-        if (tex) {
-            /* The frame sits on the device; the item takes its own reference. */
-            media_show_texture(anim->_media, anim->_gpu, gpu_retain(anim->_gpu, tex));
-            image_clear(anim->_display);
-        } else {
-            /* The screen views a buffer of the cache. */
-            *anim->_display = anim->_cached_frames[index];
+        if (anim->_cached_picture && anim->_cached_picture[index]) {
+            /* The item gets its own reference to the frame that is on the device. */
+            GpuPicture* picture = gpu_picture_copy(anim->_gpu, anim->_cached_picture[index]);
+            if (picture) media_show_picture(anim->_media, anim->_gpu, picture);
         }
-    } else if (anim->_slot_tex) {
-        /* The reference the pump holds for the uploaded frame goes to the item. */
-        media_show_texture(anim->_media, anim->_gpu, anim->_slot_tex);
-        anim->_slot_tex = 0;
+        display_view(anim, &anim->_cached_frames[index]);
+    } else if (anim->_slot_picture) {
+        /* The pump hands its picture to the item, which owns it from now on. */
+        media_show_picture(anim->_media, anim->_gpu, anim->_slot_picture);
+        anim->_slot_picture = NULL;
         image_clear(anim->_display);
     } else {
         /* The pump's slot and the screen buffer swap: no pixels are copied. The
@@ -556,15 +572,15 @@ Anim* anim_create(struct Media* media, MediaStage* stage, Image* display,
         anim->_cache_capacity = anim->_frame_count > 1 ? anim->_frame_count : 4;
         anim->_cached_frames  = (Image*)calloc((size_t)anim->_cache_capacity, sizeof(Image));
         anim->_cached_delays  = (int*)calloc((size_t)anim->_cache_capacity, sizeof(int));
-        anim->_cached_tex     = anim->_gpu ? (int*)calloc((size_t)anim->_cache_capacity,
-                                                          sizeof(int)) : NULL;
+        anim->_cached_picture = anim->_gpu ? (GpuPicture**)calloc((size_t)anim->_cache_capacity,
+                                                                  sizeof(GpuPicture*)) : NULL;
         if (!anim->_cached_frames || !anim->_cached_delays) {
             free(anim->_cached_frames);
             free(anim->_cached_delays);
-            free(anim->_cached_tex);
+            free(anim->_cached_picture);
             anim->_cached_frames  = NULL;
             anim->_cached_delays  = NULL;
-            anim->_cached_tex     = NULL;
+            anim->_cached_picture = NULL;
             anim->_cache_capacity = 0;
             util_set_error("out of memory for the frames of the animation");
             anim_destroy(anim);
@@ -572,12 +588,16 @@ Anim* anim_create(struct Media* media, MediaStage* stage, Image* display,
         }
         for (int i = 0; i < anim->_cache_capacity; ++i)
             image_init(&anim->_cached_frames[i], window_app(owner_window));
-        if (anim->_cached_tex && media_texture(media)) {
-            /* Frame 0 is already on the device: the cache takes its own reference. */
-            anim->_cached_tex[0] = gpu_retain(anim->_gpu, media_texture(media));
-        } else {
-            anim->_cached_frames[0] = *display;
+        /* Frame 0 is the buffer the screen views: playback takes it over. */
+        anim->_cached_frames[0] = *display;
+        image_init(display, window_app(owner_window));
+        if (anim->_cached_picture) {
+            if (media_picture(media))
+                anim->_cached_picture[0] = gpu_picture_copy(anim->_gpu, media_picture(media));
+            if (!anim->_cached_picture[0])
+                frame_to_device(anim, &anim->_cached_frames[0], &anim->_cached_picture[0]);
         }
+        display_view(anim, &anim->_cached_frames[0]);
         anim->_cached_delays[0] = stage->first_delay;
         anim->_cache_filled     = 1;
     }

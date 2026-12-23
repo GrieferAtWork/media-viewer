@@ -37,23 +37,28 @@ static const int GPU_REST_TIMEOUT_MS = 10000;
 
 /* The constant buffer the pixel shader reads, packed as declared. */
 typedef struct GpuUniforms {
-    float tex_x0, tex_y0, tex_x1, tex_y1;
-    float bg_a[4];
+    float bg_a[4];       /* the media background and its checker partner */
     float bg_b[4];
-    int   tile;
-    int   origin_x;
-    int   origin_y;
-    float view_w;        /* the pane's size, in pixels */
-    float view_h;
-    float pad[3];        /* constant buffers are a multiple of 16 bytes */
+    float display[4];    /* the colour of the display area outside the media rect */
+    int   rect_x0, rect_y0, rect_x1, rect_y1;  /* the media rect, in pane pixels */
+    int   tile;          /* checker tile in pixels, 0 = plain */
+    int   origin_x, origin_y;                  /* client coords of the pane's first pixel */
+    int   nearest;       /* sample with the CPU's integer indices */
+    int   src_w, src_h;  /* texels of the source the pane samples */
+    int   dst_x0, dst_y0;/* grid cell the media rect's first pixel comes from */
+    int   grid_w, grid_h;/* the display grid, in cells */
+    int   pad[2];        /* constant buffers are a multiple of 16 bytes */
 } GpuUniforms;
 
-typedef struct GpuTexture {
-    ID3D11Texture2D*         _tex;    /* [1..1] the device texture */
-    ID3D11ShaderResourceView* _view;  /* [0..1] [owned] its shader view */
-    int   _w, _h;                     /* [1..1] [const] texels */
-    int   _refs;                      /* [1..1] owners of this entry */
-} GpuTexture;
+/* A picture on the device: the texture plus the shader view over it. It is
+   allocated by gpu_picture_create and released by gpu_picture_destroy, so a
+   picture is never half-made: both COM objects are valid, and the picture owns
+   one reference to each. */
+struct GpuPicture {
+    ID3D11Texture2D*          tex;    /* [1..1] [owned] [const] the device texture */
+    ID3D11ShaderResourceView* view;   /* [1..1] [owned] [const] the view over tex */
+    int                       w, h;   /* [1..1] [const] texels of the picture */
+};
 
 struct GpuRenderer {
     Window*             _owner_window;     /* [1..1] [const] the window the pane belongs to */
@@ -79,25 +84,30 @@ struct GpuRenderer {
     int _processor_in_w, _processor_in_h;  /* [valid_if(_processor)] the sizes it was made for */
     int _processor_out_w, _processor_out_h;/* [valid_if(_processor)] likewise */
 
-    GpuTexture* _textures;                 /* [0..1] [owned] [0.._texture_slots] slots, empty ones have no _tex */
-    int         _texture_count;      /* textures alive in the table */
-    int         _texture_slots;      /* ids ever handed out: _textures[0.._texture_slots-1] */
-    int         _upload_count;       /* pictures ever copied to the device */
-    int         _video_draws;        /* frames drawn from a decoder surface */
-    int         _texture_capacity;
+    /* Pictures this renderer handed out and the ones still on the device:
+       every gpu_picture_create is answered by a gpu_picture_destroy, so a picture
+       left over at the end of a test is a leak. */
+    long long       _made;           /* textures this renderer made */
+    long long       _alive;          /* textures somebody still holds a reference to */
+    int             _video_draws;    /* frames drawn from a decoder surface */
 
-    int         _holders;            /* decodes that still use the device: the pane is
-                                     put aside only when this reaches 0 */
-    HANDLE      _rest_event;         /* [1..1] [owned] manual reset: _holders reached 0 */
+    int             _holders;        /* decodes that still use the device: the pane is
+                                      put aside only when this reaches 0 */
+    HANDLE          _rest_event;     /* [1..1] [owned] manual reset: _holders reached 0 */
 
-    GpuDraw     _pending;                  /* the frame gpu_present draws */
-    int         _origin_x, _origin_y;      /* client coords of the pane: the tile anchor */
-    MediaBg     _background;               /* what the pane's transparent pixels fall into */
-    int         _width, _height;           /* [1..1] client size of the pane window */
-    bool        _visible;                  /* the pane window is shown */
-    long long   _present_count;            /* frames the swap chain showed */
+    GpuPicture*     _pending_picture;  /* [0..1] [owned] the picture the pane holds for the next frame */
+    GpuDraw         _pending;                  /* the frame gpu_present draws */
+    bool            _pending_new;              /* _pending has not been drawn yet */
+    int             _origin_x, _origin_y;      /* client coords of the pane: the tile anchor */
+    MediaBg         _background;               /* what the media's transparent pixels fall into */
+    color_bgr       _display;                  /* the display area around the media rect */
+    int             _width, _height;           /* [1..1] client size of the pane window */
+    bool            _visible;                  /* the pane window is shown */
+    long long       _present_count;            /* frames the swap chain showed */
 
-    CRITICAL_SECTION _lock;                /* guards everything above; recursive */
+    /* Only the UI thread uses _context and the swap chain, so the pane itself needs
+       no lock; this one serialises the decoder's device-context calls. */
+    CRITICAL_SECTION _ffmpeg_lock;
 };
 
 struct GpuStage {
@@ -108,9 +118,7 @@ struct GpuStage {
     int                _pitch;   /* [1..1] [const] pixels between rows of _bits */
 };
 
-/* Helpers used by both files. All of them run with _lock held by the caller. */
-GpuTexture* texture_slot(GpuRenderer* gpu, int id);
-int         texture_add(GpuRenderer* gpu, ID3D11Texture2D* tex, int w, int h);
+/* Helpers used by both files. */
 bool        fit_targets(GpuRenderer* gpu, int w, int h);
 ID3D11Texture2D* staged_copy(GpuRenderer* gpu, ID3D11Texture2D* src, int w, int h,
                              D3D11_MAPPED_SUBRESOURCE* out_map);

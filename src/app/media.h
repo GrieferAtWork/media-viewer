@@ -164,11 +164,12 @@ void media_draw_loading(Media* media, HDC dc, const PaneRect* pane, int view_x, 
 const char*   media_current_path(Media* media);
 bool          media_has_pixels(Media* media);
 
-/* The item's picture on the pane's device: media_show_texture makes `tex` the
-   item's picture (the item takes over the reference); media_texture names it,
-   0 when the item holds none. */
-void          media_show_texture(Media* media, GpuRenderer* gpu, int tex);
-int           media_texture(Media* media);
+/* The item's picture on the pane's device: media_show_picture hands `picture` to
+   the item, which owns it from then on (the caller must set its own pointer to
+   NULL); media_picture returns the item's picture, borrowed, NULL when it has
+   none. */
+void              media_show_picture(Media* media, GpuRenderer* gpu, GpuPicture* picture);
+const GpuPicture* media_picture(Media* media);
 const char*   media_error_text(Media* media);
 MediaKind     media_kind(Media* media);
 

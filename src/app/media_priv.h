@@ -31,12 +31,15 @@ struct Media {
                                           has been trashed. */
     LoaderThread        _loader;          /* [owned] the thread that decodes and plays this item */
 
-    int                 _gpu_tex;         /* [0..1] the device texture holding the pixels the
-                                           pane shows, while the pane is drawn by Direct3D */
-    GpuRenderer*        _gpu;             /* [0..1] [const] the renderer _gpu_tex belongs to */
+    GpuPicture*         _picture;         /* [0..1] [owned] the picture the pane shows, while the
+                                          pane is drawn by Direct3D */
+    GpuRenderer*        _gpu;             /* [0..1] the renderer _picture belongs to */
+    long long           _picture_gen;     /* _content_gen of the picture _picture holds */
 
-    Image               _pixels;          /* the pixels currently displayed: this item's own
-                                          buffer, empty while a video shows a frame */
+    Image               _pixels;          /* the pixels currently displayed: empty while a
+                                          video shows a frame, a view of a playback object's
+                                          frame buffer for an animation, otherwise this item's
+                                          own buffer */
     const AVFrame*      _video_frame;     /* [0..1] the frame a video item displays: a view of
                                           the picture its playback object last queued. It
                                           replaces _pixels for such an item */
@@ -147,18 +150,19 @@ void pane_background(const Config* c, Window* window, MediaBg* bg);
 bool media_composite_device(Media* m, GpuRenderer* gpu, const PaneRect* pane,
                             const BarAreas* areas, const Config* c);
 
-/* Draws a device picture of the item: `tex` (or `decoder`, for a frame the
+/* Draws a device picture of the item: `picture` (or `decoder`, for a frame the
    decoder keeps on the device) covers the media rect at `mw` x `mh` nominal
-   size. */
-bool media_composite_texture(Media* m, GpuRenderer* gpu, const PaneRect* pane,
+   size. The caller keeps ownership of the picture it passes. */
+bool media_composite_picture(Media* m, GpuRenderer* gpu, const PaneRect* pane,
                              const BarAreas* areas, const Config* c,
-                             int tex, ID3D11Texture2D* decoder, int subresource,
+                             const GpuPicture* picture, ID3D11Texture2D* decoder, int subresource,
                              int sw, int sh, int mw, int mh);
 
-/* The item takes over `tex`, releasing the one it held; media_drop_texture
-   leaves it with none. */
-void media_take_texture(Media* m, GpuRenderer* gpu, int tex);
-void media_drop_texture(Media* m);
+/* The item takes over the picture `picture` points at, destroying the one it
+   held before; the caller must set its own pointer to NULL. Passing NULL leaves
+   the item with no picture. media_drop_picture destroys the item's picture. */
+void media_take_picture(Media* m, GpuRenderer* gpu, GpuPicture* picture);
+void media_drop_picture(Media* m);
 /* The CPU composite needs the picture in memory: bring it back from the device. */
 bool media_pixels_from_device(Media* m);
 /* The item's hardware-decoded video frame copied into its pixel buffer. */

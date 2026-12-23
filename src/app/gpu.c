@@ -13,12 +13,12 @@
 #include "image.h"
 
 /* --------------------------------------------------------------------------
-   The media pane of one window: a child window whose client area is the media
-   rect, presented through a Direct3D 11 swap chain. Every picture the device
+   The media pane of one window: a child window that covers the window's display
+   area, presented through a Direct3D 11 swap chain. Every picture the device
    shows is drawn into one off-screen render target of the pane's size, which is
-   copied to the swap chain's back buffer before Present. Textures the app
-   uploads are reference counted in gpu->_textures; decoder surfaces are handed
-   to the draw directly and belong to the caller. doc/gpu.md.
+   copied to the swap chain's back buffer before Present. Pictures are COM
+   objects the app holds by reference; decoder surfaces are handed to the draw
+   directly and belong to the caller. doc/gpu.md.
    -------------------------------------------------------------------------- */
 
 /* The second checkerboard tile: the configured media background shifted by 64
@@ -42,16 +42,18 @@ void colour_to_rgba(color_bgr rgb, float* out)
 
 void pane_hide(GpuRenderer* gpu)
 {
+    app_assert(gpu != NULL);
     if (!gpu->_visible) return;
     /* ShowWindow returns the visibility it left behind, not an error code. */
     ShowWindow(gpu->_pane, SW_HIDE);
     gpu->_visible = false;
 }
 
-/* Make the render target and the swap-chain buffers the pane's size. Caller
-   holds _lock; no view of a swap-chain buffer is kept across a resize. */
+/* Make the render target and the swap-chain buffers the pane's size. Runs only
+   when the pane window is resized. */
 bool fit_targets(GpuRenderer* gpu, int w, int h)
 {
+    app_assert(gpu != NULL);
     if (w <= 0 || h <= 0) return false;
     if (gpu->_target && gpu->_width == w && gpu->_height == h) return true;
 
@@ -60,7 +62,7 @@ bool fit_targets(GpuRenderer* gpu, int w, int h)
     if (gpu->_back) { gpu->_back->lpVtbl->Release(gpu->_back); gpu->_back = NULL; }
 
     HRESULT hr = gpu->_chain->lpVtbl->ResizeBuffers(gpu->_chain, 0, (UINT)w, (UINT)h,
-                                                  DXGI_FORMAT_B8G8R8A8_UNORM, 0);
+                                                    DXGI_FORMAT_B8G8R8A8_UNORM, 0);
     if (FAILED(hr)) {
         char* why = win_error_text((unsigned long)hr);
         util_set_error("could not resize the media pane's swap chain (error %s)", why);
@@ -68,12 +70,15 @@ bool fit_targets(GpuRenderer* gpu, int w, int h)
         return false;
     }
 
+    /* Every view of the render target goes before the target itself: a view left
+       over keeps the texture it looks at alive. */
     if (gpu->_processor_out) { gpu->_processor_out->lpVtbl->Release(gpu->_processor_out); gpu->_processor_out = NULL; }
+    if (gpu->_target_view)   { gpu->_target_view->lpVtbl->Release(gpu->_target_view);     gpu->_target_view = NULL; }
     if (gpu->_target)        { gpu->_target->lpVtbl->Release(gpu->_target);               gpu->_target = NULL; }
 
     ID3D11Texture2D* back = NULL;
     if (FAILED(gpu->_chain->lpVtbl->GetBuffer(gpu->_chain, 0, &g_iid_texture2d,
-                                             (void**)&back)) || !back) {
+                                              (void**)&back)) || !back) {
         util_set_error("could not reach the media pane's back buffer");
         return false;
     }
@@ -112,19 +117,21 @@ bool fit_targets(GpuRenderer* gpu, int w, int h)
 
 /* ------------------------------------------------------------ presentation */
 
-void gpu_place(GpuRenderer* gpu, const RECT* rect, const MediaBg* bg,
-               int area_left, int area_top)   // [lock]
+void gpu_place(GpuRenderer* gpu, const RECT* area, const MediaBg* bg, color_bgr display)
 {
     app_assert(gpu != NULL);
-    app_assert(rect != NULL);
+    app_assert(area != NULL);
+    app_assert(bg != NULL);
 
-    EnterCriticalSection(&gpu->_lock);
+    int w = area->right - area->left;
+    int h = area->bottom - area->top;
 
-    int w = rect->right - rect->left;
-    int h = rect->bottom - rect->top;
+    /* fit_targets changes _width/_height, so the placement is decided first. */
+    bool moved = gpu->_origin_x != area->left || gpu->_origin_y != area->top ||
+                 gpu->_width != w || gpu->_height != h;
+
     if (w <= 0 || h <= 0 || !fit_targets(gpu, w, h)) {
         pane_hide(gpu);
-        LeaveCriticalSection(&gpu->_lock);
         return;
     }
 
@@ -132,25 +139,32 @@ void gpu_place(GpuRenderer* gpu, const RECT* rect, const MediaBg* bg,
         ShowWindow(gpu->_pane, SW_SHOW);
         gpu->_visible = true;
     }
-    gle_warnif(!MoveWindow(gpu->_pane, rect->left, rect->top, w, h, TRUE));
 
-    gpu->_origin_x   = rect->left - area_left;
-    gpu->_origin_y   = rect->top  - area_top;
+    /* The pane is the display area: it moves only when the area does, never
+       while the media pans or zooms. */
+    if (moved) gle_warnif(!MoveWindow(gpu->_pane, area->left, area->top, w, h, TRUE));
+
+    if (gpu->_origin_x   != area->left || gpu->_origin_y   != area->top ||
+        gpu->_background.tile != bg->tile ||
+        gpu->_background.rgb  != bg->rgb  ||
+        gpu->_background.mode != bg->mode ||
+        gpu->_display         != display)
+        gpu->_pending_new = true;
+
+    gpu->_origin_x   = area->left;
+    gpu->_origin_y   = area->top;
     gpu->_background = *bg;
-
-    LeaveCriticalSection(&gpu->_lock);
+    gpu->_display    = display;
 }
 
-void gpu_hide(GpuRenderer* gpu)   // [lock]
+void gpu_hide(GpuRenderer* gpu)
 {
     app_assert(gpu != NULL);
-    EnterCriticalSection(&gpu->_lock);
     pane_hide(gpu);
-    LeaveCriticalSection(&gpu->_lock);
 }
 
 /* The video processor turns a decoder surface into the render target in one
-   pass, scaling as it goes. Caller holds _lock. */
+   pass, scaling as it goes. */
 static bool prepare_processor(GpuRenderer* gpu, int in_w, int in_h)
 {
     if (!gpu->_video_device || !gpu->_video_context || !gpu->_target) return false;
@@ -205,167 +219,205 @@ static bool prepare_processor(GpuRenderer* gpu, int in_w, int in_h)
     return true;
 }
 
-/* The frame the next gpu_present draws. A draw with no source hides the pane. */
-void gpu_queue(GpuRenderer* gpu, const GpuDraw* draw)   // [lock]
+/* The frame the next gpu_present draws. A draw with no source leaves the display
+   area at its background colour. */
+void gpu_queue(GpuRenderer* gpu, const GpuDraw* draw)
 {
     app_assert(gpu != NULL);
     app_assert(draw != NULL);
 
-    EnterCriticalSection(&gpu->_lock);
+    /* The renderer owns its own copy of the picture the draw names. */
+    if (gpu->_pending_picture)
+        gpu_picture_destroy(gpu, gpu->_pending_picture);
+    gpu->_pending_picture = draw->picture ? gpu_picture_copy(gpu, draw->picture) : NULL;
 
-    if (gpu->_pending.texture) gpu_release(gpu, gpu->_pending.texture);
     gpu->_pending = *draw;
-    if (gpu->_pending.texture) gpu->_pending.texture = gpu_retain(gpu, draw->texture);
+    gpu->_pending.picture = gpu->_pending_picture;
 
-    if (!gpu->_pending.texture && !gpu->_pending.decoder) pane_hide(gpu);
-    LeaveCriticalSection(&gpu->_lock);
+    gpu->_pending_new = true;
 }
 
-void gpu_present(GpuRenderer* gpu)   // [lock]
+/* The video processor scales a decoder surface into the media rect. */
+static void draw_decoder(GpuRenderer* gpu, const GpuDraw* draw,
+                         int rx0, int ry0, int rx1, int ry1, int src_w, int src_h)
+{
+    ++gpu->_video_draws;
+    if (!prepare_processor(gpu, src_w, src_h)) return;
+
+    D3D11_VIDEO_PROCESSOR_INPUT_VIEW_DESC view;
+    memset(&view, 0, sizeof view);
+    view.FourCC        = 0;   /* the resource's own format */
+    view.ViewDimension = D3D11_VPIV_DIMENSION_TEXTURE2D;
+    view.Texture2D.MipSlice   = 0;
+    view.Texture2D.ArraySlice = (UINT)draw->subresource;
+
+    ID3D11VideoProcessorInputView* input = NULL;
+    if (FAILED(gpu->_video_device->lpVtbl->CreateVideoProcessorInputView(
+            gpu->_video_device, (ID3D11Resource*)draw->decoder, gpu->_processor_enum, &view,
+            &input)) || !input) return;
+
+    D3D11_RECT src_rect, dst_rect;
+    src_rect.left  = (LONG)((long long)draw->dst_x0 * src_w / draw->view_w);
+    src_rect.top   = (LONG)((long long)draw->dst_y0 * src_h / draw->view_h);
+    src_rect.right = (LONG)((long long)draw->dst_x1 * src_w / draw->view_w);
+    src_rect.bottom = (LONG)((long long)draw->dst_y1 * src_h / draw->view_h);
+    dst_rect.left   = (LONG)rx0;
+    dst_rect.top    = (LONG)ry0;
+    dst_rect.right  = (LONG)rx1;
+    dst_rect.bottom = (LONG)ry1;
+
+    gpu->_video_context->lpVtbl->VideoProcessorSetStreamSourceRect(
+        gpu->_video_context, gpu->_processor, 0, TRUE, &src_rect);
+    gpu->_video_context->lpVtbl->VideoProcessorSetStreamDestRect(
+        gpu->_video_context, gpu->_processor, 0, TRUE, &dst_rect);
+
+    D3D11_VIDEO_PROCESSOR_STREAM stream;
+    memset(&stream, 0, sizeof stream);
+    stream.Enable            = TRUE;
+    stream.OutputIndex       = 0;
+    stream.InputFrameOrField = (UINT)draw->subresource;
+    stream.pInputSurface     = input;
+
+    gle_warnif(gpu->_video_context->lpVtbl->VideoProcessorBlt(
+        gpu->_video_context, gpu->_processor, gpu->_processor_out, 0, 1, &stream) != S_OK);
+    input->lpVtbl->Release(input);
+}
+
+/* The media rect drawn from a picture: one quad over the whole pane, clipped to
+   the rect by the shader. */
+static void draw_picture(GpuRenderer* gpu, const GpuDraw* draw, const GpuPicture* picture,
+                         int rx0, int ry0, int rx1, int ry1, int src_w, int src_h)
+{
+    GpuUniforms uniforms;
+    memset(&uniforms, 0, sizeof uniforms);
+    uniforms.rect_x0  = rx0;
+    uniforms.rect_y0  = ry0;
+    uniforms.rect_x1  = rx1;
+    uniforms.rect_y1  = ry1;
+
+    uniforms.tile     = gpu->_background.tile;
+    uniforms.origin_x = gpu->_origin_x;
+    uniforms.origin_y = gpu->_origin_y;
+    uniforms.grid_w   = draw->view_w;
+    uniforms.grid_h   = draw->view_h;
+    uniforms.src_w    = src_w;
+    uniforms.src_h    = src_h;
+    uniforms.dst_x0   = draw->dst_x0;
+    uniforms.dst_y0   = draw->dst_y0;
+    uniforms.nearest  = draw->linear ? 0 : 1;
+    colour_to_rgba(gpu->_background.rgb, uniforms.bg_a);
+    colour_to_rgba(partner_colour(gpu->_background.rgb), uniforms.bg_b);
+    colour_to_rgba(gpu->_display, uniforms.display);
+
+    ID3D11SamplerState* sampler = draw->linear ? gpu->_linear : gpu->_nearest;
+
+    gpu->_context->lpVtbl->UpdateSubresource(gpu->_context, (ID3D11Resource*)gpu->_uniforms, 0,
+                                             NULL, &uniforms, 0, 0);
+    gpu->_context->lpVtbl->VSSetConstantBuffers(gpu->_context, 0, 1, &gpu->_uniforms);
+    gpu->_context->lpVtbl->PSSetConstantBuffers(gpu->_context, 0, 1, &gpu->_uniforms);
+    gpu->_context->lpVtbl->VSSetShader(gpu->_context, gpu->_vs, NULL, 0);
+    gpu->_context->lpVtbl->PSSetShader(gpu->_context, gpu->_ps, NULL, 0);
+    gpu->_context->lpVtbl->PSSetShaderResources(gpu->_context, 0, 1, &picture->view);
+    gpu->_context->lpVtbl->PSSetSamplers(gpu->_context, 0, 1, &sampler);
+
+    UINT stride = sizeof(float) * 2;
+    UINT offset = 0;
+    gpu->_context->lpVtbl->IASetInputLayout(gpu->_context, gpu->_quad_layout);
+    gpu->_context->lpVtbl->IASetVertexBuffers(gpu->_context, 0, 1, &gpu->_quad, &stride, &offset);
+    gpu->_context->lpVtbl->Draw(gpu->_context, 3, 0);
+}
+
+void gpu_present(GpuRenderer* gpu)
 {
     app_assert(gpu != NULL);
-    EnterCriticalSection(&gpu->_lock);
+
+    /* Nothing new to show: the pane already holds this frame. */
+    if (!gpu->_pending_new) return;
+    gpu->_pending_new = false;
 
     GpuDraw draw = gpu->_pending;
-    GpuTexture* entry = draw.texture ? texture_slot(gpu, draw.texture) : NULL;
-    ID3D11Texture2D* source = draw.decoder ? draw.decoder : (entry ? entry->_tex : NULL);
-    int src_w = draw.decoder ? draw.src_w : (entry ? entry->_w : 0);
-    int src_h = draw.decoder ? draw.src_h : (entry ? entry->_h : 0);
+    const GpuPicture* picture = gpu->_pending_picture;
+    int src_w = draw.decoder ? draw.src_w : (picture ? picture->w : 0);
+    int src_h = draw.decoder ? draw.src_h : (picture ? picture->h : 0);
 
-    if (source && gpu->_target && draw.dst_x1 > draw.dst_x0 && draw.dst_y1 > draw.dst_y0) {
-        if (draw.decoder) {
-            ++gpu->_video_draws;
-            if (prepare_processor(gpu, src_w, src_h)) {
-                D3D11_VIDEO_PROCESSOR_INPUT_VIEW_DESC view;
-                memset(&view, 0, sizeof view);
-                view.FourCC        = 0;   /* the resource's own format */
-                view.ViewDimension = D3D11_VPIV_DIMENSION_TEXTURE2D;
-                view.Texture2D.MipSlice   = 0;
-                view.Texture2D.ArraySlice = (UINT)draw.subresource;
+    /* The media rect in pane pixels: the draw names it in client coordinates. */
+    int rx0 = draw.rect_x0 - gpu->_origin_x;
+    int ry0 = draw.rect_y0 - gpu->_origin_y;
+    int rx1 = draw.rect_x1 - gpu->_origin_x;
+    int ry1 = draw.rect_y1 - gpu->_origin_y;
+    if (rx0 < 0) rx0 = 0;
+    if (ry0 < 0) ry0 = 0;
+    if (rx1 > gpu->_width)  rx1 = gpu->_width;
+    if (ry1 > gpu->_height) ry1 = gpu->_height;
 
-                ID3D11VideoProcessorInputView* input = NULL;
-                if (SUCCEEDED(gpu->_video_device->lpVtbl->CreateVideoProcessorInputView(
-                        gpu->_video_device, (ID3D11Resource*)source, gpu->_processor_enum, &view, &input)) && input) {
-                    D3D11_RECT src_rect, dst_rect;
-                    src_rect.left  = (LONG)((long long)draw.dst_x0 * src_w / draw.view_w);
-                    src_rect.top   = (LONG)((long long)draw.dst_y0 * src_h / draw.view_h);
-                    src_rect.right = (LONG)((long long)draw.dst_x1 * src_w / draw.view_w);
-                    src_rect.bottom = (LONG)((long long)draw.dst_y1 * src_h / draw.view_h);
-                    dst_rect.left   = 0;
-                    dst_rect.top    = 0;
-                    dst_rect.right  = (LONG)gpu->_width;
-                    dst_rect.bottom = (LONG)gpu->_height;
+    if (gpu->_target) {
+        D3D11_VIEWPORT vp;
+        vp.TopLeftX = 0.0f;
+        vp.TopLeftY = 0.0f;
+        vp.Width    = (FLOAT)gpu->_width;
+        vp.Height   = (FLOAT)gpu->_height;
+        vp.MinDepth = 0.0f;
+        vp.MaxDepth = 1.0f;
 
-                    gpu->_video_context->lpVtbl->VideoProcessorSetStreamSourceRect(
-                        gpu->_video_context, gpu->_processor, 0, TRUE, &src_rect);
-                    gpu->_video_context->lpVtbl->VideoProcessorSetStreamDestRect(
-                        gpu->_video_context, gpu->_processor, 0, TRUE, &dst_rect);
+        gpu->_context->lpVtbl->OMSetRenderTargets(gpu->_context, 1, &gpu->_target_view, NULL);
+        gpu->_context->lpVtbl->RSSetViewports(gpu->_context, 1, &vp);
 
-                    D3D11_VIDEO_PROCESSOR_STREAM stream;
-                    memset(&stream, 0, sizeof stream);
-                    stream.Enable            = TRUE;
-                    stream.OutputIndex       = 0;
-                    stream.InputFrameOrField = (UINT)draw.subresource;
-                    stream.pInputSurface     = input;
+        /* The display area around the media rect. */
+        float fill[4];
+        colour_to_rgba(gpu->_display, fill);
+        gpu->_context->lpVtbl->ClearRenderTargetView(gpu->_context, gpu->_target_view, fill);
 
-                    gle_warnif(gpu->_video_context->lpVtbl->VideoProcessorBlt(
-                        gpu->_video_context, gpu->_processor, gpu->_processor_out, 0, 1,
-                        &stream) != S_OK);
-                    input->lpVtbl->Release(input);
-                }
-            }
-        } else {
-            GpuUniforms uniforms;
-            memset(&uniforms, 0, sizeof uniforms);
-            uniforms.tex_x0 = (float)draw.dst_x0 / (float)draw.view_w;
-            uniforms.tex_y0 = (float)draw.dst_y0 / (float)draw.view_h;
-            uniforms.tex_x1 = (float)draw.dst_x1 / (float)draw.view_w;
-            uniforms.tex_y1 = (float)draw.dst_y1 / (float)draw.view_h;
-            uniforms.tile     = gpu->_background.tile;
-            uniforms.origin_x = gpu->_origin_x;
-            uniforms.origin_y = gpu->_origin_y;
-            uniforms.view_w   = (float)(draw.dst_x1 - draw.dst_x0);
-            uniforms.view_h   = (float)(draw.dst_y1 - draw.dst_y0);
-            colour_to_rgba(gpu->_background.rgb, uniforms.bg_a);
-            colour_to_rgba(partner_colour(gpu->_background.rgb), uniforms.bg_b);
-
-            ID3D11SamplerState* sampler = draw.linear ? gpu->_linear : gpu->_nearest;
-
-            D3D11_VIEWPORT vp;
-            vp.TopLeftX = 0.0f;
-            vp.TopLeftY = 0.0f;
-            vp.Width    = (FLOAT)gpu->_width;
-            vp.Height   = (FLOAT)gpu->_height;
-            vp.MinDepth = 0.0f;
-            vp.MaxDepth = 1.0f;
-
-            gpu->_context->lpVtbl->OMSetRenderTargets(gpu->_context, 1,
-                                                      &gpu->_target_view, NULL);
-            gpu->_context->lpVtbl->RSSetViewports(gpu->_context, 1, &vp);
-            gpu->_context->lpVtbl->ClearRenderTargetView(gpu->_context, gpu->_target_view,
-                                                         uniforms.bg_a);
-            gpu->_context->lpVtbl->UpdateSubresource(gpu->_context, (ID3D11Resource*)gpu->_uniforms, 0, NULL,
-                                                     &uniforms, 0, 0);
-            gpu->_context->lpVtbl->VSSetConstantBuffers(gpu->_context, 0, 1, &gpu->_uniforms);
-            gpu->_context->lpVtbl->PSSetConstantBuffers(gpu->_context, 0, 1, &gpu->_uniforms);
-            gpu->_context->lpVtbl->VSSetShader(gpu->_context, gpu->_vs, NULL, 0);
-            gpu->_context->lpVtbl->PSSetShader(gpu->_context, gpu->_ps, NULL, 0);
-            gpu->_context->lpVtbl->PSSetShaderResources(gpu->_context, 0, 1, &entry->_view);
-            gpu->_context->lpVtbl->PSSetSamplers(gpu->_context, 0, 1, &sampler);
-            UINT stride = sizeof(float) * 2;
-            UINT offset   = 0;
-
-            gpu->_context->lpVtbl->IASetInputLayout(gpu->_context, gpu->_quad_layout);
-            gpu->_context->lpVtbl->IASetVertexBuffers(gpu->_context, 0, 1,
-                                                     &gpu->_quad, &stride, &offset);
-
-            gpu->_context->lpVtbl->Draw(gpu->_context, 3, 0);
+        if ((draw.decoder || picture) && rx1 > rx0 && ry1 > ry0 &&
+            draw.dst_x1 > draw.dst_x0 && draw.dst_y1 > draw.dst_y0) {
+            if (draw.decoder) draw_decoder(gpu, &draw, rx0, ry0, rx1, ry1, src_w, src_h);
+            else            draw_picture(gpu, &draw, picture, rx0, ry0, rx1, ry1, src_w, src_h);
         }
 
         gpu->_context->lpVtbl->Flush(gpu->_context);
         if (gpu->_back)
-            gpu->_context->lpVtbl->CopyResource(gpu->_context, (ID3D11Resource*)gpu->_back, (ID3D11Resource*)gpu->_target);
+            gpu->_context->lpVtbl->CopyResource(gpu->_context, (ID3D11Resource*)gpu->_back,
+                                               (ID3D11Resource*)gpu->_target);
         gle_warnif(gpu->_chain->lpVtbl->Present(gpu->_chain, 0, 0) != S_OK);
         ++gpu->_present_count;
     }
-
-    LeaveCriticalSection(&gpu->_lock);
 }
 
 /* The device a hardware decoder shares: the lock FFmpeg's d3d11 device context
    uses for its context calls is the renderer's own, so decoder work and pane
    draws never run at the same time. */
-void gpu_ffmpeg_lock(void* ctx)   { EnterCriticalSection(&((GpuRenderer*)ctx)->_lock); }
-void gpu_ffmpeg_unlock(void* ctx) { LeaveCriticalSection(&((GpuRenderer*)ctx)->_lock); }
+void gpu_ffmpeg_lock(void* ctx)   { EnterCriticalSection(&((GpuRenderer*)ctx)->_ffmpeg_lock); }
+void gpu_ffmpeg_unlock(void* ctx) { LeaveCriticalSection(&((GpuRenderer*)ctx)->_ffmpeg_lock); }
 
 /* A decode that outlived the window it was shown in still touches this pane's
    device: it holds one reference to it while it does. */
-void gpu_share_device(GpuRenderer* gpu)   // [lock]
+void gpu_share_device(GpuRenderer* gpu)
 {
     app_assert(gpu != NULL);
-    EnterCriticalSection(&gpu->_lock);
-    if (gpu->_holders == 0) gle_warnif(!ResetEvent(gpu->_rest_event));
-    ++gpu->_holders;
-    LeaveCriticalSection(&gpu->_lock);
+    if (InterlockedIncrement((LONG*)&gpu->_holders) == 1)
+        gle_warnif(!ResetEvent(gpu->_rest_event));
 }
 
-void gpu_release_device(GpuRenderer* gpu)   // [lock]
+void gpu_release_device(GpuRenderer* gpu)
 {
     app_assert(gpu != NULL);
-    EnterCriticalSection(&gpu->_lock);
-    --gpu->_holders;
-    if (gpu->_holders == 0) gle_warnif(!SetEvent(gpu->_rest_event));
-    LeaveCriticalSection(&gpu->_lock);
+    if (InterlockedDecrement((LONG*)&gpu->_holders) == 0)
+        gle_warnif(!SetEvent(gpu->_rest_event));
 }
 
 #ifndef WITHOUT_TESTS
-int gpu_device_holders(GpuRenderer* gpu)   // [lock]
+int gpu_device_holders(GpuRenderer* gpu)
 {
     app_assert(gpu != NULL);
-    EnterCriticalSection(&gpu->_lock);
-    int count = gpu->_holders;
-    LeaveCriticalSection(&gpu->_lock);
-    return count;
+    return (int)gpu->_holders;
+}
+
+void gpu_tile_anchor(const GpuRenderer* gpu, int* x, int* y)
+{
+    app_assert(gpu != NULL);
+    app_assert(x != NULL);
+    app_assert(y != NULL);
+    *x = gpu->_origin_x;
+    *y = gpu->_origin_y;
 }
 #endif // !WITHOUT_TESTS
 
@@ -377,14 +429,15 @@ static SRWLOCK        g_pane_class_lock = SRWLOCK_INIT;
 
 /* A mouse gesture begun on the pane belongs to the window it sits in: the
    pointer's position is carried from the pane's client area to the window's
-   before the message is handed on. The wheel message names a screen position,
-   which needs no mapping. */
+   before the message is handed on. The wheel message names a screen position
+   and a raw-input report names a device: neither needs mapping. */
 static LRESULT hand_mouse_to_owner(HWND pane, UINT message, WPARAM wParam, LPARAM lParam)
 {
     HWND owner = GetParent(pane);
     if (!owner) return DefWindowProcW(pane, message, wParam, lParam);
 
-    if (message == WM_MOUSEWHEEL) return SendMessageW(owner, message, wParam, lParam);
+    if (message == WM_MOUSEWHEEL || message == WM_MOUSEHWHEEL || message == WM_INPUT)
+        return SendMessageW(owner, message, wParam, lParam);
 
     POINT p;
     p.x = (int)LOWORD(lParam);
@@ -404,15 +457,27 @@ static LRESULT WINAPI pane_window_proc(HWND hwnd, UINT message, WPARAM wParam, L
             EndPaint(hwnd, &ps);
             return 0;
         }
+        case WM_SETCURSOR:
+            /* The pane has no cursor of its own: the owner picks it from the
+               pointer's position, which is the media rect the pane covers. */
+            if (LOWORD(lParam) == HTCLIENT) return hand_mouse_to_owner(hwnd, message, wParam, lParam);
+            return DefWindowProcW(hwnd, message, wParam, lParam);
         case WM_MOUSEMOVE:
+        case WM_MOUSELEAVE:
         case WM_LBUTTONDOWN:
         case WM_LBUTTONUP:
         case WM_LBUTTONDBLCLK:
         case WM_RBUTTONDOWN:
         case WM_RBUTTONDBLCLK:
         case WM_MBUTTONDOWN:
+        case WM_MBUTTONUP:
         case WM_MBUTTONDBLCLK:
+        case WM_XBUTTONDOWN:
+        case WM_XBUTTONUP:
+        case WM_XBUTTONDBLCLK:
         case WM_MOUSEWHEEL:
+        case WM_MOUSEHWHEEL:
+        case WM_INPUT:
             return hand_mouse_to_owner(hwnd, message, wParam, lParam);
         default:
             return DefWindowProcW(hwnd, message, wParam, lParam);
@@ -467,7 +532,7 @@ GpuRenderer* gpu_create(Window* owner_window)   // [lock]
 
     GpuRenderer* gpu = (GpuRenderer*)calloc(1, sizeof(GpuRenderer));
     if (!gpu) { util_set_error("out of memory for the media pane"); return NULL; }
-    InitializeCriticalSection(&gpu->_lock);
+    InitializeCriticalSection(&gpu->_ffmpeg_lock);
     gpu->_rest_event   = CreateEventW(NULL, TRUE, TRUE, NULL);
     gpu->_owner_window = owner_window;
 
@@ -490,9 +555,9 @@ GpuRenderer* gpu_create(Window* owner_window)   // [lock]
     chain.SwapEffect      = DXGI_SWAP_EFFECT_FLIP_DISCARD;
 
     HRESULT hr = d3d->CreateDeviceAndSwapChain(NULL, D3D_DRIVER_TYPE_HARDWARE, NULL, 0,
-                                             NULL, 0, D3D11_SDK_VERSION,
-                                             &chain, &gpu->_chain, &gpu->_device,
-                                             NULL, &gpu->_context);
+                                               NULL, 0, D3D11_SDK_VERSION,
+                                               &chain, &gpu->_chain, &gpu->_device,
+                                               NULL, &gpu->_context);
     if (FAILED(hr) || !gpu->_chain || !gpu->_device || !gpu->_context) {
         char* why = win_error_text((unsigned long)hr);
         util_set_error("no Direct3D 11 device for the media pane (error %s)", why);
@@ -542,8 +607,7 @@ GpuRenderer* gpu_create(Window* owner_window)   // [lock]
                                                                 &gpu->_quad));
 
         D3D11_INPUT_ELEMENT_DESC layout[1] = {
-            { "POSITION", 0, DXGI_FORMAT_R32G32_FLOAT, 0, 0,
-              D3D11_INPUT_PER_VERTEX_DATA, 0 }
+            { "POSITION", 0, DXGI_FORMAT_R32G32_FLOAT, 0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0 }
         };
         shaders &= SUCCEEDED(gpu->_device->lpVtbl->CreateInputLayout(gpu->_device, layout, 1,
                                                      g_shader_vs, g_shader_vs_size,
@@ -565,7 +629,7 @@ GpuRenderer* gpu_create(Window* owner_window)   // [lock]
     return gpu;
 }
 
-void gpu_destroy(GpuRenderer* gpu)   // [lock]
+void gpu_destroy(GpuRenderer* gpu)
 {
     app_assert(gpu != NULL);
 
@@ -573,9 +637,7 @@ void gpu_destroy(GpuRenderer* gpu)   // [lock]
        renderer is put aside only after every reference to it is let go. */
     bool waited = false;
     for (;;) {
-        EnterCriticalSection(&gpu->_lock);
-        int pending = gpu->_holders;
-        LeaveCriticalSection(&gpu->_lock);
+        int pending = (int)gpu->_holders;
         if (pending == 0) break;
         waited = true;
         app_assert(gpu->_rest_event != NULL);
@@ -585,12 +647,8 @@ void gpu_destroy(GpuRenderer* gpu)   // [lock]
     if (waited) window_app(gpu->_owner_window)->pane_waits++;
 #endif // !WITHOUT_TESTS
 
-    for (int i = 0; i < gpu->_texture_slots; ++i) {
-        if (!gpu->_textures[i]._tex) continue;
-        if (gpu->_textures[i]._view) gpu->_textures[i]._view->lpVtbl->Release(gpu->_textures[i]._view);
-        gpu->_textures[i]._tex->lpVtbl->Release(gpu->_textures[i]._tex);
-    }
-    free(gpu->_textures);
+    if (gpu->_pending_picture)
+        gpu_picture_destroy(gpu, gpu->_pending_picture);
 
     if (gpu->_processor_out)    gpu->_processor_out->lpVtbl->Release(gpu->_processor_out);
     if (gpu->_processor)        gpu->_processor->lpVtbl->Release(gpu->_processor);
@@ -612,7 +670,7 @@ void gpu_destroy(GpuRenderer* gpu)   // [lock]
     if (gpu->_device)           gpu->_device->lpVtbl->Release(gpu->_device);
     if (gpu->_pane)             gle_warnif(!DestroyWindow(gpu->_pane));
     if (gpu->_rest_event)       gle_warnif(!CloseHandle(gpu->_rest_event));
-    DeleteCriticalSection(&gpu->_lock);
+    DeleteCriticalSection(&gpu->_ffmpeg_lock);
 
     DBG_memset(gpu, sizeof(GpuRenderer));
     free(gpu);

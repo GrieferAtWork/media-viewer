@@ -23,32 +23,36 @@
    doc/gpu.md.
    -------------------------------------------------------------------------- */
 
-/* The item now shows `tex`: it takes over the reference the caller holds. */
-void media_take_texture(Media* m, GpuRenderer* gpu, int tex)
+/* The item owns `picture` from here on; the caller's pointer is left empty. */
+void media_take_picture(Media* m, GpuRenderer* gpu, GpuPicture* picture)
 {
     app_assert(m != NULL);
     app_assert(gpu != NULL);
-    if (m->_gpu_tex && m->_gpu == gpu) gpu_release(gpu, m->_gpu_tex);
-    m->_gpu_tex = tex;
-    m->_gpu     = tex ? gpu : NULL;
+    media_drop_picture(m);
+    m->_picture     = picture;
+    m->_gpu         = picture ? gpu : NULL;
+    m->_picture_gen = picture ? m->_content_gen : 0;
 }
 
 /* The item holds no device picture any more. */
-void media_drop_texture(Media* m)
+void media_drop_picture(Media* m)
 {
     app_assert(m != NULL);
-    if (m->_gpu_tex && m->_gpu) gpu_release(m->_gpu, m->_gpu_tex);
-    m->_gpu_tex = 0;
+    if (m->_picture)
+        gpu_picture_destroy(m->_gpu, m->_picture);
+    m->_picture = NULL;
     m->_gpu     = NULL;
 }
 
-/* The item's picture is on the device and the CPU has to paint it: copy it back. */
+/* The item's picture is on the device and the CPU has to paint it: copy it back.
+   The frames of a running animation belong to playback, so they are never
+   filled from the device here. */
 bool media_pixels_from_device(Media* m)
 {
     app_assert(m != NULL);
     if (image_is_valid(&m->_pixels)) return true;
-    if (!m->_gpu_tex || !m->_gpu) return false;
-    return gpu_texture_image(m->_gpu, m->_gpu_tex, &m->_pixels);
+    if (!m->_picture || m->_anim) return false;
+    return gpu_picture_image(m->_gpu, m->_picture, &m->_pixels);
 }
 
 /* A frame the decoder left on the device, copied back into the item's pixels for
@@ -107,13 +111,13 @@ static ID3D11Texture2D* frame_surface(const AVFrame* fr, int* index)
 
 /* A frame the decoder put in memory, converted whole and uploaded: the device
    scales it, so only the native-resolution pixels ever leave the decoder. */
-static int upload_video_frame(Media* m, GpuRenderer* gpu, const AVFrame* fr)
+static GpuPicture* upload_video_frame(Media* m, GpuRenderer* gpu, const AVFrame* fr)
 {
     LibFFmpeg* ff = ffmpeg_require();
-    if (!ff) return 0;
+    if (!ff) return NULL;
 
     int sw = fr->width, sh = fr->height;
-    if (sw <= 0 || sh <= 0) return 0;
+    if (sw <= 0 || sh <= 0) return NULL;
 
     if (!m->_sws || m->_sws_src_w != sw || m->_sws_src_h != sh ||
         m->_sws_dst_w != sw || m->_sws_dst_h != sh ||
@@ -126,11 +130,11 @@ static int upload_video_frame(Media* m, GpuRenderer* gpu, const AVFrame* fr)
         m->_sws_dst_w = sw;  m->_sws_dst_h = sh;
         m->_sws_fmt   = (enum AVPixelFormat)fr->format;
         m->_sws_flags = SWS_POINT;
-        if (!m->_sws) { util_set_error("could not set up the frame converter"); return 0; }
+        if (!m->_sws) { util_set_error("could not set up the frame converter"); return NULL; }
     }
 
     pixel_bgra* bits = (pixel_bgra*)heap_alloc((size_t)sw * (size_t)sh * sizeof(pixel_bgra));
-    if (!bits) return 0;
+    if (!bits) return NULL;
 
     const AVPixFmtDescriptor* desc = ff->av_pix_fmt_desc_get((enum AVPixelFormat)fr->format);
     uint8_t* src[4]; int stride[4];
@@ -142,33 +146,39 @@ static int upload_video_frame(Media* m, GpuRenderer* gpu, const AVFrame* fr)
         (void)step;
     }
 
-    uint8_t* out[1] = { (uint8_t*)bits };
-    int out_stride[1] = { sw * 4 };
+    uint8_t* dst[1] = { (uint8_t*)bits };
+    int dst_stride[1] = { sw * 4 };
 
-    int rows = ff->sws_scale(m->_sws, src, stride, 0, sh, out, out_stride);
-    int tex = rows > 0 ? gpu_upload(gpu, bits, sw, sh, true) : 0;
+    int rows = ff->sws_scale(m->_sws, src, stride, 0, sh, dst, dst_stride);
+    GpuPicture* picture = rows > 0 ? gpu_picture_create(gpu, bits, sw, sh) : NULL;
     free(bits);
-    return tex;
+    return picture;
 }
 
-/* Draw `view`'s clipped rect with the device: the pane window covers exactly
-   that rect, the swap chain shows the part of the source it contains. */
-static void device_draw(GpuRenderer* gpu, const BarAreas* areas, const MediaBg* bg,
-                        const MediaRect* view,
+/* Draw `view`'s clipped rect with the device: the pane window is the display
+   area, and the swap chain shows the part of the source the media rect covers. */
+static void device_draw(GpuRenderer* gpu, const PaneRect* pane, const MediaBg* bg,
+                        color_bgr display, const MediaRect* view,
                         int x0, int y0, int x1, int y1, bool linear,
-                        int texture, ID3D11Texture2D* decoder, int subresource, int sw, int sh)
+                        const GpuPicture* picture, ID3D11Texture2D* decoder, int subresource,
+                        int sw, int sh)
 {
-    RECT rect;
-    rect.left = x0; rect.top = y0; rect.right = x1; rect.bottom = y1;
-    gpu_place(gpu, &rect, bg, areas->media.left, areas->media.top);
+    RECT area;
+    area.left  = pane->x; area.top    = pane->y;
+    area.right = pane->x + pane->w; area.bottom = pane->y + pane->h;
+    gpu_place(gpu, &area, bg, display);
 
     GpuDraw draw;
     memset(&draw, 0, sizeof draw);
-    draw.texture     = decoder ? 0 : texture;
+    draw.picture     = picture;
     draw.decoder     = decoder;
     draw.subresource = subresource;
     draw.src_w       = sw;
     draw.src_h       = sh;
+    draw.rect_x0     = x0;
+    draw.rect_y0     = y0;
+    draw.rect_x1     = x1;
+    draw.rect_y1     = y1;
     draw.dst_x0      = x0 - view->x0;
     draw.dst_y0      = y0 - view->y0;
     draw.dst_x1      = x1 - view->x0;
@@ -178,6 +188,9 @@ static void device_draw(GpuRenderer* gpu, const BarAreas* areas, const MediaBg* 
     draw.linear      = linear;
 
     gpu_queue(gpu, &draw);
+    /* The frame is shown as soon as it is queued: the pane never moves, so a
+       frame left in the target would sit on screen at the wrong place. */
+    gpu_present(gpu);
 }
 
 /* The view of the item as the pane shows it, clipped to the media area. */
@@ -201,11 +214,11 @@ static void device_view(Media* m, const PaneRect* pane, const BarAreas* areas,
 }
 
 /* The picture on the device, at `mw` x `mh` nominal size, painted into the media
-   rect. `tex` is 0 when `decoder` is the source. Returns false when the item has
-   nothing the device can draw. */
-bool media_composite_texture(Media* m, GpuRenderer* gpu, const PaneRect* pane,
+   rect. `picture` is NULL when `decoder` is the source; the caller keeps
+   ownership of it. Returns false when the item has nothing the device can draw. */
+bool media_composite_picture(Media* m, GpuRenderer* gpu, const PaneRect* pane,
                              const BarAreas* areas, const Config* c,
-                             int tex, ID3D11Texture2D* decoder, int subresource,
+                             const GpuPicture* picture, ID3D11Texture2D* decoder, int subresource,
                              int sw, int sh, int mw, int mh)
 {
     app_assert(m != NULL);
@@ -213,8 +226,8 @@ bool media_composite_texture(Media* m, GpuRenderer* gpu, const PaneRect* pane,
     app_assert(pane != NULL);
     app_assert(areas != NULL);
 
-    if (!decoder && !tex) return false;
-    if (!decoder) gpu_size(gpu, tex, &sw, &sh);
+    if (!decoder && !picture) return false;
+    if (!decoder) { sw = gpu_picture_width(picture); sh = gpu_picture_height(picture); }
     if (sw <= 0 || sh <= 0) return false;
     if (mw <= 0 || mh <= 0) { mw = sw; mh = sh; }
 
@@ -222,19 +235,27 @@ bool media_composite_texture(Media* m, GpuRenderer* gpu, const PaneRect* pane,
     int x0, y0, x1, y1;
     device_view(m, pane, areas, mw, mh, &view, &x0, &y0, &x1, &y1);
 
-    m->_rect_x0 = x0; m->_rect_y0 = y0;
-    m->_rect_x1 = x1; m->_rect_y1 = y1;
+    /* A view that lies wholly outside the media area clips to an empty rect. */
+    if (x1 > x0 && y1 > y0) {
+        m->_rect_x0 = x0; m->_rect_y0 = y0;
+        m->_rect_x1 = x1; m->_rect_y1 = y1;
+    } else {
+        m->_rect_x0 = m->_rect_y0 = m->_rect_x1 = m->_rect_y1 = 0;
+    }
 
     MediaBg bg;
     pane_background(c, m->_owner_window, &bg);
 
     /* A pass that is already averaged covers this exact view: the pane draws its
-       texture rather than sampling the source again. */
-    int refined = 0, rw = 0, rh = 0;
-    if (media_refine_result_texture(&m->_refine, &view, x0, y0, x1, y1, &refined, &rw, &rh)) {
+       picture rather than sampling the source again. The pass hands its picture
+       to this function, which destroys it. */
+    GpuPicture* refined = media_refine_result_picture(&m->_refine, &view, x0, y0, x1, y1, gpu);
+    if (refined) {
         if (x1 > x0 && y1 > y0)
-            device_draw(gpu, areas, &bg, &view, x0, y0, x1, y1, false,
-                        refined, NULL, 0, rw, rh);
+            device_draw(gpu, pane, &bg, c->display_bg, &view, x0, y0, x1, y1, false,
+                        refined, NULL, 0,
+                        gpu_picture_width(refined), gpu_picture_height(refined));
+        gpu_picture_destroy(gpu, refined);
         return true;
     }
 
@@ -243,29 +264,36 @@ bool media_composite_texture(Media* m, GpuRenderer* gpu, const PaneRect* pane,
     else if (media_is_animated(m))   source = SCALE_ANIMATION;
 
     ScaleKernel kernel = scale_method_for(c, source, sw, sh, view.dw, view.dh);
-    bool refine = kernel == KERNEL_LINEAR && !decoder && tex &&
+    bool refine = kernel == KERNEL_LINEAR && !decoder && picture &&
                   (view.dw < sw || view.dh < sh) &&
                   (long long)view.dw * (long long)view.dh <=
                   (long long)sw * (long long)sh;
 
     if (x1 <= x0 || y1 <= y0) {
+        /* The media is outside the display area: the pane shows its background. */
+        RECT area;
+        area.left  = pane->x; area.top    = pane->y;
+        area.right = pane->x + pane->w; area.bottom = pane->y + pane->h;
+        gpu_place(gpu, &area, &bg, c->display_bg);
+
         GpuDraw none;
         memset(&none, 0, sizeof none);
         gpu_queue(gpu, &none);
+        gpu_present(gpu);
         return true;
     }
 
-    device_draw(gpu, areas, &bg, &view, x0, y0, x1, y1,
-                kernel == KERNEL_LINEAR && !refine, tex, decoder, subresource, sw, sh);
+    device_draw(gpu, pane, &bg, c->display_bg, &view, x0, y0, x1, y1,
+                kernel == KERNEL_LINEAR && !refine, picture, decoder, subresource, sw, sh);
 
     if (refine) {
         long long zn, zd;
         transform_zoom_rational(&m->_view, &zn, &zd);
-        media_refine_cells_texture(&m->_refine, tex, zn, zd,
+        media_refine_cells_picture(&m->_refine, picture, zn, zd,
                                    x0 - view.x0, y0 - view.y0,
                                    x1 - view.x0, y1 - view.y0,
                                    m->_content_gen);
-        media_refine_start_device(&m->_refine, gpu, tex, &view, &bg, x0, y0, x1, y1);
+        media_refine_start_picture(&m->_refine, gpu, picture, &view, &bg, x0, y0, x1, y1);
     }
     return true;
 }
@@ -278,38 +306,33 @@ bool media_composite_device(Media* m, GpuRenderer* gpu, const PaneRect* pane,
     app_assert(m != NULL);
     app_assert(gpu != NULL);
 
-    /* The device holds the picture: a readback copy the CPU composite needed for
-       one frame is dropped here. */
-    if (m->_gpu_tex && image_is_valid(&m->_pixels)) image_clear(&m->_pixels);
+    /* The device draws the picture, so a CPU copy of it is dropped. The frame
+       buffers of a running animation belong to playback: only playback frees
+       them, and it keeps them for the frames still in memory. */
+    if (m->_picture && !m->_anim) image_clear(&m->_pixels);
 
     const AVFrame* fr = m->_video_frame;
     int sub = 0;
     ID3D11Texture2D* decoder = frame_surface(fr, &sub);
 
-    int tex = m->_gpu_tex;
-    int sw = 0, sh = 0;
     int mw = 0, mh = 0;
-
-    if (decoder) {
-        sw = fr->width;
-        sh = fr->height;
-    } else if (!tex && image_is_valid(&m->_pixels)) {
-        sw = m->_pixels.w;
-        sh = m->_pixels.h;
-        tex = gpu_upload(gpu, m->_pixels.bgra, sw, sh, image_has_alpha(&m->_pixels));
-        if (!tex) return false;
-        media_take_texture(m, gpu, tex);
-        image_clear(&m->_pixels);
-    } else if (!tex && fr) {
-        /* A software-decoded frame: converted whole, then handed to the device. */
-        sw = fr->width;
-        sh = fr->height;
-        tex = upload_video_frame(m, gpu, fr);
-        if (!tex) return false;
-        media_take_texture(m, gpu, tex);
-    }
-
     if (m->_preview && m->_preview_w > 0) { mw = m->_preview_w; mh = m->_preview_h; }
 
-    return media_composite_texture(m, gpu, pane, areas, c, tex, decoder, sub, sw, sh, mw, mh);
+    if (!decoder && media_kind(m) == KIND_VIDEO && fr && m->_picture_gen != m->_content_gen) {
+        /* Every frame of a streamed video is its own picture: the picture the
+           item carried - a thumbnail, an earlier frame - is replaced. The item
+           takes ownership of the new one. */
+        media_take_picture(m, gpu, upload_video_frame(m, gpu, fr));
+        if (!m->_picture) return false;
+    } else if (!m->_picture && !m->_anim && image_is_valid(&m->_pixels)) {
+        /* The picture owns the item's pixels; the item is left with none. */
+        media_take_picture(m, gpu, gpu_picture_from_image(gpu, &m->_pixels));
+        if (!m->_picture) return false;
+    }
+
+    int sw = 0, sh = 0;
+    if (decoder && fr) { sw = fr->width; sh = fr->height; }
+
+    return media_composite_picture(m, gpu, pane, areas, c, m->_picture, decoder, sub,
+                                   sw, sh, mw, mh);
 }

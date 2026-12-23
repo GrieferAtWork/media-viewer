@@ -687,7 +687,7 @@ int scale_grid_exact(const Image* src, int dw, int dh, CellGrid* g,
 }
 
 /* Blends a run of cached cells onto the buffer at (screen_x, screen_y), against
-   the media background. */
+   the media background. `dst` is the whole buffer, `dst_w` its width. */
 void scale_blend_cells(const pixel_bgra* cells, int count,
                        pixel_bgra* dst, int dst_w,
                        int screen_x, int screen_y, const MediaBg* bg)
@@ -696,6 +696,16 @@ void scale_blend_cells(const pixel_bgra* cells, int count,
 
     blend_span(dst + (size_t)screen_y * (size_t)dst_w + (size_t)screen_x,
                cells, count, screen_x, screen_y, bg);
+}
+
+/* The same run blended into a buffer that holds one row: `row` is where the
+   cells go, `screen_x`/`screen_y` are where that row sits on screen, which is
+   what decides the checker tiles it is blended against. */
+void scale_blend_cells_row(const pixel_bgra* cells, int count, pixel_bgra* row,
+                           int screen_x, int screen_y, const MediaBg* bg)
+{
+    if (!cells || !row || count <= 0) return;
+    blend_span(row, cells, count, screen_x, screen_y, bg);
 }
 
 #ifndef WITHOUT_TESTS

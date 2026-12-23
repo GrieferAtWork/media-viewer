@@ -130,6 +130,8 @@ void touchpad_motion_close(TouchpadMotion* m) { touchpad_close(&m->_pad); }
 
 void touchpad_motion_handle_input(TouchpadMotion* m, HRAWINPUT raw_input)
 {
+    app_assert(m != NULL);
+    ++m->_input_count;
     touchpad_handle_input(&m->_pad, raw_input);
 }
 
@@ -242,6 +244,12 @@ bool touchpad_motion_apply(TouchpadMotion* m, size_t count,
 bool test_touchpad_hook_is_open(const TouchpadMotion* m)
 {
     return touchpad_is_open(&m->_pad);
+}
+
+long long test_touchpad_input_count(const TouchpadMotion* m)
+{
+    app_assert(m != NULL);
+    return m->_input_count;
 }
 
 void test_touchpad_motion_reset(TouchpadMotion* m)

@@ -20,8 +20,8 @@ typedef struct MediaRefine {
     CellGrid             _cell_cache;          /* [valid_if(_cell_cache.cells)] [owned] the cached cells */
     const pixel_bgra*    _cache_pixels;        /* [valid_if(_cell_cache.cells)] the pixel buffer the
                                                 grid was averaged from, not owned here */
-    int                  _cache_texture;       /* [valid_if(_cell_cache.cells)] the pane texture the
-                                                 grid was averaged from, 0 for a pixel buffer */
+    const GpuPicture*      _cache_picture;       /* [0..1] the device picture the grid was
+                                                averaged from, borrowed, NULL for a pixel buffer */
     long long            _cache_content_gen;   /* [valid_if(_cell_cache.cells)] generation of those pixels */
     long long            _cache_zoom_num;      /* [valid_if(_cell_cache.cells)] the zoom the grid was built for */
     long long            _cache_zoom_den;      /* [valid_if(_cell_cache.cells)] denominator of that zoom */
@@ -44,8 +44,8 @@ typedef struct MediaRefine {
     int                  _pass_source_w, _pass_source_h;
     int                  _pass_pitch;          /* [1..1] pixels between rows of _pass_source_bits */
     pixel_bgra*          _pass_destination;    /* [0..1] [owned] the exact rect, (x1-x0) x (y1-y0) */
-    int                  _pass_texture;        /* [0..1] the uploaded rect, held by the pass */
-    int                  _pass_texture_w, _pass_texture_h;
+    GpuPicture*          _pass_picture;        /* [0..1] [owned] the finished rect, on the device */
+    int                  _pass_picture_w, _pass_picture_h;
 } MediaRefine;
 
 /* Prepare the storage the caller supplies: no cached cells, no queued pass. */
@@ -62,9 +62,10 @@ void media_refine_fini(MediaRefine* refine);
 bool media_refine_cells(MediaRefine* refine, const Image* im, long long zn, long long zd,
                         int dx0, int dy0, int dx1, int dy1, long long content_gen);
 
-/* The same grid for a picture the device holds: the cache is keyed on the pane
-   texture instead of a pixel buffer. */
-bool media_refine_cells_texture(MediaRefine* refine, int texture, long long zn, long long zd,
+/* The same grid for a picture the device holds: the cache is keyed on the
+   picture instead of a pixel buffer. */
+bool media_refine_cells_picture(MediaRefine* refine, const GpuPicture* picture,
+                                long long zn, long long zd,
                                 int dx0, int dy0, int dx1, int dy1, long long content_gen);
 
 /* The grid the call above built, and the cell it holds at destination (dx, dy). */
@@ -79,11 +80,11 @@ void media_refine_start(MediaRefine* refine, const Image* im, const MediaRect* v
                         const MediaBg* bg, int x0, int y0, int x1, int y1);
 
 /* The same pass for a picture the pane's renderer holds: the source texels are
-   read from a staging copy of `texture`, and the finished rect is kept in the
+   read from a staging copy of `source`, and the finished rect is kept in the
    pass's own buffer until the pane uploads it. */
-void media_refine_start_device(MediaRefine* refine, GpuRenderer* gpu, int texture,
-                               const MediaRect* view, const MediaBg* bg,
-                               int x0, int y0, int x1, int y1);
+void media_refine_start_picture(MediaRefine* refine, GpuRenderer* gpu, const GpuPicture* source,
+                                const MediaRect* view, const MediaBg* bg,
+                                int x0, int y0, int x1, int y1);
 
 /* Draw row `y` of a device pass into its destination buffer; returns how many
    cells the row sampled. */
@@ -93,14 +94,16 @@ int media_refine_row_device(MediaRefine* refine, int y);
    pass is outstanding. `w`/`h` are the rect's size. */
 const pixel_bgra* media_refine_finished(MediaRefine* refine, int* w, int* h);
 
-/* Take charge of the texture the pane uploaded for a finished device pass. */
-void media_refine_keep_texture(MediaRefine* refine, int texture, int w, int h);
+/* The pass takes over `picture`, destroying the one it held; the caller must
+   set its own pointer to NULL. `w`/`h` are the rect the picture covers. */
+void media_refine_keep_picture(MediaRefine* refine, GpuPicture* picture, int w, int h);
 
-/* The texture of a finished device pass, when it still covers exactly this view
-   and rect: the pane draws it instead of sampling the source again. */
-bool media_refine_result_texture(const MediaRefine* refine, const MediaRect* view,
-                                 int x0, int y0, int x1, int y1,
-                                 int* texture, int* w, int* h);
+/* A copy of the finished device pass's picture, when it still covers exactly
+   this view and rect: the pane draws it instead of sampling the source again.
+   Returns NULL when there is none; the caller owns the picture it returns. */
+GpuPicture* media_refine_result_picture(const MediaRefine* refine, const MediaRect* view,
+                                        int x0, int y0, int x1, int y1,
+                                        GpuRenderer* gpu);
 
 /* Drop the queued pass, and with `media_refine_release` the cached grid too. */
 void media_refine_clear(MediaRefine* refine);

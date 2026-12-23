@@ -2,6 +2,7 @@
 
 #include "test_core.h"
 #include "fixtures.h"
+#include "test_phase42_helpers.h"
 #include "test_phase42_gpu.h"
 
 #include <stdio.h>
@@ -30,76 +31,6 @@
    These are the only tests that turn `gpu-rendering` on, and the only ones that
    compare pixels with a tolerance.
    -------------------------------------------------------------------------- */
-
-static GpuRenderer* pane_of(Window* win) { return render_gpu(window_render(win)); }
-
-#ifndef WITHOUT_TESTS
-/* Where the pane actually sits, in the window's client coordinates. */
-static void pane_client_rect(Window* win, int* x0, int* y0, int* x1, int* y1)
-{
-    GpuRenderer* gpu = pane_of(win);
-    *x0 = *y0 = *x1 = *y1 = 0;
-    if (!gpu) return;
-    RECT screen;
-    gle_warnif(!GetWindowRect(gpu_window(gpu), &screen));
-    POINT a = { screen.left, screen.top }, b = { screen.right, screen.bottom };
-    gle_warnif(!ScreenToClient(window_handle(win), &a));
-    gle_warnif(!ScreenToClient(window_handle(win), &b));
-    *x0 = a.x; *y0 = a.y; *x1 = b.x; *y1 = b.y;
-}
-#endif // !WITHOUT_TESTS
-
-static void gpu_on(Window* win)
-{
-    config_set(window_config(win), "gpu-rendering", "true");
-}
-
-/* The media rect the composite just used. */
-static void media_rect(Window* win, int* x0, int* y0, int* x1, int* y1)
-{
-    test_media_display_rect(render_media(window_render(win)), x0, y0, x1, y1);
-}
-
-/* The largest per-channel difference between a region of a captured frame and
-   the pixels the device drew into the same rect. */
-static void expect_region_like(const Frame* f, int x0, int y0,
-                               const pixel_bgra* dev, int w, int h,
-                               int tolerance, const char* what)
-{
-    if (!dev) { expect(false, "%s: the device drew no pixels", what); return; }
-
-    int worst = 0, wx = 0, wy = 0;
-    pixel_bgra a = 0, b = 0;
-    for (int y = 0; y < h; ++y) {
-        for (int x = 0; x < w; ++x) {
-            pixel_bgra p = test_frame_px(f, x0 + x, y0 + y);
-            pixel_bgra q = dev[y * w + x];
-            int d = abs((int)pixel_bgra_getr(p) - (int)pixel_bgra_getr(q));
-            int g = abs((int)pixel_bgra_getg(p) - (int)pixel_bgra_getg(q));
-            int c = abs((int)pixel_bgra_getb(p) - (int)pixel_bgra_getb(q));
-            if (g > d) d = g;
-            if (c > d) d = c;
-            if (d > worst) { worst = d; wx = x0 + x; wy = y0 + y; a = p; b = q; }
-        }
-    }
-
-    expect(worst <= tolerance,
-           "%s: the largest difference is %d at (%d,%d): screen %d,%d,%d, "
-           "device %d,%d,%d", what, worst, wx, wy,
-           pixel_bgra_getr(a), pixel_bgra_getg(a), pixel_bgra_getb(a),
-           pixel_bgra_getr(b), pixel_bgra_getg(b), pixel_bgra_getb(b));
-}
-
-/* The pixels the device last drew, sized to the media rect it was given. */
-static pixel_bgra* device_pixels(Window* win, int* w, int* h)
-{
-    GpuRenderer* gpu = pane_of(win);
-    if (!gpu) { *w = *h = 0; return NULL; }
-    /* The pane is presented by render_commit, the call the window's paint handler
-       makes; the harness reads the scene buffer without going through it. */
-    render_commit(window_render(win));
-    return gpu_read_pixels(gpu, w, h);
-}
 
 /* ------------------------------------- T42.1 the switch is off in a test run */
 
@@ -145,25 +76,35 @@ static void t42_2_pane_is_a_child_window(Window* win)
     expect(GetParent(pane) == window_handle(win), "the media pane is not under the main window");
     expect(gpu_is_visible(gpu), "the pane is hidden while it shows a picture");
 
-    int x0, y0, x1, y1;
-    media_rect(win, &x0, &y0, &x1, &y1);
-    RECT r;
-    gle_warnif(!GetClientRect(pane, &r));
-    expect(r.right == x1 - x0 && r.bottom == y1 - y0,
-           "the pane is %dx%d, the media rect is %dx%d", r.right, r.bottom, x1 - x0, y1 - y0);
-
-    POINT corners[2] = { { x0, y0 }, { x1, y1 } };
-    MapWindowPoints(window_handle(win), pane, corners, 2);   /* no error code to check */
-    expect(corners[0].x == 0 && corners[0].y == 0 &&
-           corners[1].x == x1 - x0 && corners[1].y == y1 - y0,
-           "the pane covers the media rect shifted by (%d,%d)", corners[0].x, corners[0].y);
-
-    /* The band keeps the area the pane never reaches. */
+    /* The pane window is the display area, not the media rect. */
     BarAreas areas;
     test_client_areas(win, &areas);
-    expect(x0 >= areas.media.left && y0 >= areas.media.top &&
-           x1 <= areas.media.right && y1 <= areas.media.bottom,
-           "the pane covers (%d,%d)-(%d,%d) outside the media area", x0, y0, x1, y1);
+    RECT r;
+    gle_warnif(!GetClientRect(pane, &r));
+    expect(r.right == areas.media.right - areas.media.left &&
+           r.bottom == areas.media.bottom - areas.media.top,
+           "the pane is %dx%d, the display area is %dx%d", r.right, r.bottom,
+           areas.media.right - areas.media.left, areas.media.bottom - areas.media.top);
+
+    int ax0, ay0, ax1, ay1;
+    display_area(win, &ax0, &ay0, &ax1, &ay1);
+    expect(ax0 == areas.media.left && ay0 == areas.media.top &&
+           ax1 == areas.media.right && ay1 == areas.media.bottom,
+           "the pane sits at %d,%d..%d,%d instead of the display area %d,%d..%d,%d",
+           ax0, ay0, ax1, ay1, areas.media.left, areas.media.top,
+           areas.media.right, areas.media.bottom);
+
+    POINT corners[2] = { { ax0, ay0 }, { ax1, ay1 } };
+    MapWindowPoints(window_handle(win), pane, corners, 2);   /* no error code to check */
+    expect(corners[0].x == 0 && corners[0].y == 0 &&
+           corners[1].x == ax1 - ax0 && corners[1].y == ay1 - ay0,
+           "the pane covers the display area shifted by (%d,%d)", corners[0].x, corners[0].y);
+
+    /* The media rect is inside the area the pane covers. */
+    int x0, y0, x1, y1;
+    media_rect(win, &x0, &y0, &x1, &y1);
+    expect(x0 >= ax0 && y0 >= ay0 && x1 <= ax1 && y1 <= ay1,
+           "the media rect (%d,%d)-(%d,%d) is outside the display area", x0, y0, x1, y1);
 
     test_frame_free(f);
 }
@@ -177,36 +118,10 @@ static void t42_3_one_to_one_picture(Window* win)
     Frame* scene = test_scene(win, "media100x50.ppm", 400, 300);
     test_frame_free(scene);
 
-    int x0, y0, x1, y1;
-    media_rect(win, &x0, &y0, &x1, &y1);
-
-    int w = 0, h = 0;
-    pixel_bgra* dev = device_pixels(win, &w, &h);
-    expect(w == x1 - x0 && h == y1 - y0, "the device drew a %dx%d picture of a %dx%d media",
-          w, h, x1 - x0, y1 - y0);
     expect(gpu_present_count(pane_of(win)) > 0, "the swap chain showed %d frames",
            gpu_present_count(pane_of(win)));
-
-    int worst = 0, wx = 0, wy = 0;
-    for (int y = 0; y < h && w > 0; ++y) {
-        for (int x = 0; x < w; ++x) {
-            pixel_bgra want = fixture_expected_pixel(13, x, y);
-            pixel_bgra got  = dev[y * w + x];
-            int d = abs((int)pixel_bgra_getr(want) - (int)pixel_bgra_getr(got));
-            int g = abs((int)pixel_bgra_getg(want) - (int)pixel_bgra_getg(got));
-            int c = abs((int)pixel_bgra_getb(want) - (int)pixel_bgra_getb(got));
-            if (g > d) d = g;
-            if (c > d) d = c;
-            if (d > worst) { worst = d; wx = x; wy = y; }
-        }
-    }
-    expect(worst == 0, "the device drew %d,%d,%d where the file has %d,%d,%d at (%d,%d)",
-           pixel_bgra_getr(dev[wy * w + wx]), pixel_bgra_getg(dev[wy * w + wx]),
-           pixel_bgra_getb(dev[wy * w + wx]),
-           pixel_bgra_getr(fixture_expected_pixel(13, wx, wy)),
-           pixel_bgra_getg(fixture_expected_pixel(13, wx, wy)),
-           pixel_bgra_getb(fixture_expected_pixel(13, wx, wy)), wx, wy);
-    free(dev);
+    expect_device_is_the_media_texels(win, 13, 100, 50, 0,
+                                      "the pane shows the file's own pixels");
 }
 
 /* ------------------------------------- T42.4 the device picture matches the CPU */
@@ -217,18 +132,19 @@ static void t42_4_device_matches_cpu(Window* win)
 
     /* First the picture as the CPU composite has always drawn it. */
     Frame* cpu = test_scene(win, "alpha8.png", 400, 300);
-    int x0, y0, x1, y1;
-    media_rect(win, &x0, &y0, &x1, &y1);
 
     gpu_on(win);
     ui_invalidate(window_render(win));
     test_input_pump(win);
 
+    int ax0, ay0, ax1, ay1;
+    display_area(win, &ax0, &ay0, &ax1, &ay1);
+
     int w = 0, h = 0;
     pixel_bgra* dev = device_pixels(win, &w, &h);
-    expect(w == x1 - x0 && h == y1 - y0, "the device drew %dx%d over a %dx%d media rect",
-          w, h, x1 - x0, y1 - y0);
-    expect_region_like(cpu, x0, y0, dev, w, h, 2,
+    expect(w == ax1 - ax0 && h == ay1 - ay0, "the device drew %dx%d of a %dx%d display area",
+           w, h, ax1 - ax0, ay1 - ay0);
+    expect_region_like(cpu, ax0, ay0, dev, w, h, 2,
                        "the device paints the transparent media on the same backdrop");
 
     /* Everything outside the media rect is painted by the CPU as before. */
@@ -253,7 +169,7 @@ static void t42_5_pixels_live_on_the_device(Window* win)
     expect(gpu != NULL, "the media pane has no device");
     if (gpu) {
         expect(media_has_pixels(item), "the item has no picture on the device");
-        expect(media_texture(item) != 0, "the item holds no device texture");
+        expect(media_picture(item) != NULL, "the item holds no device picture");
         expect(!image_is_valid(test_media_image(item)),
                "the CPU still keeps a copy of the picture the device holds");
         expect(gpu_texture_count(gpu) == 1, "the media's picture is held by %d textures",
@@ -318,10 +234,14 @@ static void t42_7_refined_downsample(Window* win)
     ui_invalidate(window_render(win));
     test_input_pump(win);
 
+    int ax0, ay0, ax1, ay1;
+    display_area(win, &ax0, &ay0, &ax1, &ay1);
+
     int w = 0, h = 0;
     pixel_bgra* dev = device_pixels(win, &w, &h);
-    expect(w == 80 && h == 40, "the device drew a %dx%d picture of the 80x40 view", w, h);
-    expect_region_like(cpu, x0, y0, dev, w, h, 1,
+    expect(w == ax1 - ax0 && h == ay1 - ay0, "the device drew %dx%d of the %dx%d display area",
+           w, h, ax1 - ax0, ay1 - ay0);
+    expect_region_like(cpu, ax0, ay0, dev, w, h, 1,
                        "the device draws the same averaged picture the CPU sampled");
     free(dev);
     test_frame_free(cpu);
@@ -431,8 +351,8 @@ static void t42_10_switch_off_is_exact(Window* win)
     Frame* scene = test_scene(win, "seed64.png", 400, 300);
     test_frame_free(scene);
 
-    int x0, y0, x1, y1;
-    media_rect(win, &x0, &y0, &x1, &y1);
+    int ax0, ay0, ax1, ay1;
+    display_area(win, &ax0, &ay0, &ax1, &ay1);
     int w = 0, h = 0;
     pixel_bgra* dev = device_pixels(win, &w, &h);
 
@@ -442,9 +362,9 @@ static void t42_10_switch_off_is_exact(Window* win)
 
     expect(pane_of(win) == NULL, "the pane renderer stayed active with the switch off");
     Frame* cpu = test_frame_capture(win, window_render(win));
-    expect(w == x1 - x0 && h == y1 - y0, "the device drew %dx%d of a %dx%d media rect",
-          w, h, x1 - x0, y1 - y0);
-    expect_region_like(cpu, x0, y0, dev, w, h, 0,
+    expect(w == ax1 - ax0 && h == ay1 - ay0, "the device drew %dx%d of a %dx%d display area",
+           w, h, ax1 - ax0, ay1 - ay0);
+    expect_region_like(cpu, ax0, ay0, dev, w, h, 0,
                        "the CPU composite paints the media exactly as it did before");
     free(dev);
     test_frame_free(cpu);
@@ -482,44 +402,15 @@ static void t42_11_destroyed_item_releases_texture(Window* win)
     test_frame_free(f);
 }
 
-/* The picture the pane shows and the one the CPU composite paints in the same
-   rect: the largest per-channel difference between them. The device is put aside
-   for the reference capture, so the frame holds the composite's own pixels. */
-static void expect_device_like_cpu(Window* win, int tolerance, const char* what)
-{
-    Config* cfg = window_config(win);
-    Render* r = window_render(win);
-
-    config_set(cfg, "gpu-rendering", "false");
-    ui_invalidate(r);
-    Frame* cpu = test_frame_capture(win, r);
-
-    int x0, y0, x1, y1;
-    media_rect(win, &x0, &y0, &x1, &y1);
-
-    config_set(cfg, "gpu-rendering", "true");
-    ui_invalidate(r);
-
-    int w = 0, h = 0;
-    pixel_bgra* dev = device_pixels(win, &w, &h);
-    expect(w == x1 - x0 && h == y1 - y0, "the pane is %dx%d of a %dx%d media rect",
-          w, h, x1 - x0, y1 - y0);
-    expect_region_like(cpu, x0, y0, dev, w, h, tolerance, what);
-
-    free(dev);
-    test_frame_free(cpu);
-}
-
 /* ------------------------------------- T42.13 a zoomed or panned view */
 
 static void t42_13_zoom_and_pan_views(Window* win)
 {
     Config* cfg = window_config(win);
     /* Nearest on both sides: the device and the CPU take the same texel, so the
-       comparison is exact. Clamped panning keeps the media over the whole area. */
+       comparison is exact. */
     config_set(cfg, "upscale-image",   "nearest");
     config_set(cfg, "downscale-image", "nearest");
-    config_set(cfg, "pan-beyond-edges", "false");
     require_fixture_media1200x600_ppm();
 
     Frame* f = test_scene(win, "media1200x600.ppm", 400, 300);
@@ -567,19 +458,19 @@ static void t42_14_window_resize_resizes_the_pane(Window* win)
     window_get_client_size(win, &cw, &ch);
     expect(cw == 700 && ch == 500, "the window's client area is %dx%d", cw, ch);
 
-    int x0, y0, x1, y1;
-    media_rect(win, &x0, &y0, &x1, &y1);
+    int ax0, ay0, ax1, ay1;
+    display_area(win, &ax0, &ay0, &ax1, &ay1);
 
     RECT client;
     gle_warnif(!GetClientRect(gpu_window(gpu), &client));
-    expect(client.right == x1 - x0 && client.bottom == y1 - y0,
-           "the pane is %dx%d while the media rect is %dx%d",
-           client.right, client.bottom, x1 - x0, y1 - y0);
+    expect(client.right == ax1 - ax0 && client.bottom == ay1 - ay0,
+           "the pane is %dx%d while the display area is %dx%d",
+           client.right, client.bottom, ax1 - ax0, ay1 - ay0);
 
     int w = 0, h = 0;
     pixel_bgra* dev = device_pixels(win, &w, &h);
-    expect(w == x1 - x0 && h == y1 - y0, "the swap chain drew %dx%d of a %dx%d media rect",
-          w, h, x1 - x0, y1 - y0);
+    expect(w == ax1 - ax0 && h == ay1 - ay0, "the swap chain drew %dx%d of a %dx%d display area",
+          w, h, ax1 - ax0, ay1 - ay0);
 
     /* Every pixel of the pane belongs to the media: the picture is not cut off
        and not stretched over the new area. */
@@ -624,17 +515,17 @@ static void t42_15_software_video_frames_reach_the_pane(Window* win)
     expect(gpu_upload_count(gpu) > 0, "no frame of the video reached the device");
     expect(gpu_present_count(gpu) > 0, "the swap chain showed nothing");
 
-    int x0, y0, x1, y1;
-    media_rect(win, &x0, &y0, &x1, &y1);
+    int ax0, ay0, ax1, ay1;
+    display_area(win, &ax0, &ay0, &ax1, &ay1);
     int w = 0, h = 0;
     pixel_bgra* dev = device_pixels(win, &w, &h);
     expect(dev != NULL, "the pane drew no frame of the video");
-    expect(w == x1 - x0 && h == y1 - y0, "the pane is %dx%d of a %dx%d media rect",
-          w, h, x1 - x0, y1 - y0);
+    expect(w == ax1 - ax0 && h == ay1 - ay0, "the pane is %dx%d of a %dx%d display area",
+          w, h, ax1 - ax0, ay1 - ay0);
 
     /* The frame on screen is 32x24 bands of flat grey: the pane carries each band
        whole, at the colour the CPU sampled. */
-    expect_region_like(cpu, x0, y0, dev, w, h, 1,
+    expect_region_like(cpu, ax0, ay0, dev, w, h, 1,
                        "the pane shows the paused frame as the composite does");
     free(dev);
     test_frame_free(cpu);
@@ -707,44 +598,13 @@ static void t42_17_navigation_shows_the_new_media(Window* win)
     expect(gpu != NULL, "the media pane has no device");
     if (!gpu || !item) return;
 
-    int x0, y0, x1, y1;
-    media_rect(win, &x0, &y0, &x1, &y1);
-    int px0, py0, px1, py1;
-    pane_client_rect(win, &px0, &py0, &px1, &py1);
-    expect(px0 == x0 && py0 == y0 && px1 == x1 && py1 == y1,
-           "the pane sits at %d,%d..%d,%d of the media rect %d,%d..%d,%d",
-           px0, py0, px1, py1, x0, y0, x1, y1);
-
-    expect(media_texture(item) != 0, "the item navigation landed on has no device picture");
-
-    int w = 0, h = 0;
-    pixel_bgra* dev = device_pixels(win, &w, &h);
-    expect(dev != NULL && w == x1 - x0 && h == y1 - y0,
-           "the pane drew %dx%d of a %dx%d media rect after a navigation", w, h, x1 - x0, y1 - y0);
+    expect_pane_on_the_display_area(win, "the pane after a navigation");
+    expect(media_picture(item) != NULL, "the item navigation landed on has no device picture");
 
     /* seed16.png is 16x16, and the test's default zoom for a still is 100%: the
-       pane is the picture whole, texel for texel. */
-    int worst = 0, wx = 0, wy = 0;
-    for (int y = 0; y < h; ++y) {
-        for (int x = 0; x < w; ++x) {
-            pixel_bgra want = fixture_expected_pixel(11, x, y);
-            pixel_bgra got  = dev[y * w + x];
-            int d = abs((int)pixel_bgra_getr(want) - (int)pixel_bgra_getr(got));
-            int e = abs((int)pixel_bgra_getg(want) - (int)pixel_bgra_getg(got));
-            if (e > d) d = e;
-            e = abs((int)pixel_bgra_getb(want) - (int)pixel_bgra_getb(got));
-            if (e > d) d = e;
-            if (d > worst) { worst = d; wx = x; wy = y; }
-        }
-    }
-    expect(worst == 0, "the pane shows the media navigation landed on wrong: at (%d,%d) it is "
-                       "%d,%d,%d, expected %d,%d,%d",
-           wx, wy, pixel_bgra_getr(dev[wy * w + wx]), pixel_bgra_getg(dev[wy * w + wx]),
-           pixel_bgra_getb(dev[wy * w + wx]),
-           pixel_bgra_getr(fixture_expected_pixel(11, wx, wy)),
-           pixel_bgra_getg(fixture_expected_pixel(11, wx, wy)),
-           pixel_bgra_getb(fixture_expected_pixel(11, wx, wy)));
-    free(dev);
+       pane shows the picture whole, texel for texel. */
+    expect_device_is_the_media_texels(win, 11, 16, 16, 0,
+                                      "the pane shows the media navigation landed on");
 }
 
 /* ------------------------------------- T42.12 a GPU-decoded video is drawn whole */
@@ -851,7 +711,7 @@ static void t42_18_decode_outlives_the_window(Window* win)
 
 const Test phase42_gpu_tests[] = {
     INTEGRATION_TEST("T42.1",  "the media pane is on the CPU unless a test turns it on",   t42_1_off_by_default),
-    INTEGRATION_TEST("T42.2",  "the media rect is a child window with its own swap chain",  t42_2_pane_is_a_child_window),
+    INTEGRATION_TEST("T42.2",  "the pane is a child window over the display area",        t42_2_pane_is_a_child_window),
     INTEGRATION_TEST("T42.3",  "a 1:1 view is drawn from the file's own pixels",           t42_3_one_to_one_picture),
     INTEGRATION_TEST("T42.4",  "the device paints the media and its backdrop alike",       t42_4_device_matches_cpu),
     INTEGRATION_TEST("T42.5",  "the media's pixels live only on the device",               t42_5_pixels_live_on_the_device),

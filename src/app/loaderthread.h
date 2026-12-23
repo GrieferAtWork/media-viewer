@@ -67,9 +67,9 @@ typedef struct MediaStage {
     TextDoc       text;         /* a text media: UTF-8, LF line endings;
                                 data NULL for every other kind */
     Image         pixels;       /* [owned] empty for an error stage, and empty
-                                 once `gpu_texture` holds them */
-    GpuRenderer*  gpu;          /* [0..1] the pane renderer `gpu_texture` belongs to */
-    int           gpu_texture;  /* [0..1] the device texture `pixels` was uploaded to */
+                                 once `gpu_picture` holds them */
+    GpuRenderer*  gpu;          /* [0..1] the pane renderer `gpu_picture` belongs to */
+    GpuPicture*   gpu_picture;  /* [0..1] [owned] the device picture `pixels` was uploaded to */
     MediaFormat   format;
     MediaKind     kind;
     LoaderInfo    info;         /* geometry the handler reported at open */

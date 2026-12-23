@@ -39,6 +39,9 @@
 #include "test_phase40_session.h"
 #include "test_phase41_psd.h"
 #include "test_phase42_gpu.h"
+#include "test_phase42_pan.h"
+#include "test_phase42_input.h"
+#include "test_phase42_video.h"
 #include "test_phase16_preload.h"
 #include "test_phase17_cursors.h"
 #include "test_phase18_fallback.h"
@@ -208,6 +211,9 @@ static const struct { int phase; const Test* tests; } g_tables[] = {
     { 40, phase40_session_tests },
     { 41, phase41_psd_tests },
     { 42, phase42_gpu_tests },
+    { 42, phase42_pan_tests },
+    { 42, phase42_input_tests },
+    { 42, phase42_video_tests },
 };
 
 
@@ -1187,12 +1193,15 @@ int _test_exception_filter(const char* thread_name, /*DWORD*/unsigned long code)
    into the debugger. */
 __declspec(noreturn) void _app_assert(const char* expr, const char* file, int line, const char* func)
 {
-    TestContext* ctx = test_try_getcontext();
-    const char* last_test = ctx ? ctx->current_id : NULL;
-    if (!last_test && stubs_active()) last_test = "before first test / after last test / in other thread";
-    _test_subsystem_output_lock(); /* Prevent other test reports. */
-    if (ctx)
-        test_context_flush(ctx); /* Print any partial output of failing test */
+    const char* last_test = NULL;
+    if (stubs_active()) {
+        TestContext* ctx = test_try_getcontext();
+        const char* last_test = ctx ? ctx->current_id : NULL;
+        if (!last_test) last_test = "before first test / after last test / in other thread";
+        _test_subsystem_output_lock(); /* Prevent other test reports. */
+        if (ctx)
+            test_context_flush(ctx); /* Print any partial output of failing test */
+    }
 restart:
 #define MSG_FMT  "%s(%d): %s: assertion failure%s%s%s: %s\n"
 #define MSG_ARGS file, line, func,                  \
@@ -1207,7 +1216,8 @@ restart:
         if (!IsDebuggerPresent())
             ExitProcess(6);
     }
-    show_messagebox(MSG_FMT, MSG_ARGS);
+    if (!IsDebuggerPresent())
+        show_messagebox(MSG_FMT, MSG_ARGS);
     __debugbreak(); /* Let a human attach a debugger */
     goto restart; /* Re-print message (now presumably piped to debugger stdout) */
 #undef MSG_FMT

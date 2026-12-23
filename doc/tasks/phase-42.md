@@ -40,7 +40,7 @@ status) stays as it is.
 **Tests**
 
 - `T42.1` — with the switch off (the self-test default) the composite is the ordinary CPU picture, pixel for pixel.
-- `T42.2` — with the switch on the media rect is a child window of the main window, its own swap chain exists, and the pane is hidden whenever nothing is drawn in it.
+- `T42.2` — with the switch on the pane is a child window of the main window covering the display area, its own swap chain exists, and the pane is hidden whenever nothing is drawn in it.
 - `T42.3` — a 1:1 view of a still image read back from the swap chain equals the file's own pixels; the picture was uploaded once.
 - `T42.4` — the device-drawn media rect and the backdrop around it match the CPU composite (transparent pixels blend onto the same checkerboard).
 - `T42.5` — after the upload the media keeps no ordinary-memory copy of the picture and holds exactly one texture.
@@ -51,11 +51,16 @@ status) stays as it is.
 - `T42.10` — turning the switch off mid-session leaves the identical picture, read back from the CPU composite with no tolerance.
 - `T42.11` — an item navigated away while its loader thread is still working leaves no texture behind.
 - `T42.12` — a video decoded with `d3d11va` hands the pane its decoder surface: nothing is copied back to memory, and the swap chain shows frames.
-- `T42.13` — an upscaled, downscaled and panned view read from the device equals the CPU picture at an exact ratio; pan beyond the edges stays off by default.
+- `T42.13` — an upscaled, downscaled and panned view read from the device equals the CPU picture at an exact ratio; the pane never moves during the pan.
 - `T42.14` — resizing the window resizes the pane to the new media rect and its swap chain with it, and the picture still matches the CPU composite.
 - `T42.15` — a paused video frame decoded in memory is uploaded and drawn by the pane.
 - `T42.16` — mouse messages sent to the pane window reach the main window's input handling: a drag pans, the wheel zooms.
 - `T42.17` — navigating to another media shows the new picture on the device, at the pane's position, with the expected texels.
 - `T42.18` — a window destroyed while its media's decode is still in flight puts its pane aside only after the decode let go of the device.
+- `T42.19`–`T42.24` — panning: the pane stays on the display area, every step draws the media's own pixels through it, an alpha-less media never lets the backdrop through, a pan presents the pane once and leaves no pixel buffers or textures behind.
+- `T42.25`–`T42.26` — zoom steps and layer toggles draw the view with the right aspect and never flicker the pane.
+- `T42.27`–`T42.32` — mouse messages the pane receives reach the window: the back/forward buttons navigate, the middle button arms the zoom gesture, a double click toggles fullscreen, a drag pans, and a raw `WM_INPUT` posting reaches the touchpad hook.
+- `T42.33`–`T42.36` — the checkerboard is anchored to the display area and does not move while the media pans or is dragged; an alpha media panned step by step and a layer toggled mid-draw match the CPU composite.
+- `T42.37`–`T42.40` — a long pan uploads no extra textures, a drag lets go of every texture it took, a playing video advances on the pane, and a video frame always covers the media background.
 
 **Commit.**

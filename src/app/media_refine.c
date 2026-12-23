@@ -23,7 +23,7 @@ static void cells_release(MediaRefine* r)
     r->_cell_cache.x0     = 0;  r->_cell_cache.y0 = 0;
     r->_cell_cache.grid_w = 0;  r->_cell_cache.grid_h = 0;
     r->_cache_pixels      = NULL;
-    r->_cache_texture     = 0;
+    r->_cache_picture     = NULL;
     r->_cache_content_gen = 0;
     r->_cache_zoom_num    = 0;
     r->_cache_zoom_den    = 0;
@@ -58,7 +58,7 @@ static void cells_copy_overlap(const CellGrid* from, const CellGrid* to)
 
 /* The grid for the rect [dx0,dx1) x [dy0,dy1): built when the source, the zoom or
    the rect change, carrying over the cells the old and the new rect share. */
-static bool cells_prepare(MediaRefine* r, const pixel_bgra* pixels, int texture,
+static bool cells_prepare(MediaRefine* r, const pixel_bgra* pixels, const GpuPicture* picture,
                           long long zn, long long zd,
                           int dx0, int dy0, int dx1, int dy1, long long content_gen)
 {
@@ -67,7 +67,7 @@ static bool cells_prepare(MediaRefine* r, const pixel_bgra* pixels, int texture,
 
     bool same_source = r->_cell_cache.cells &&
                        (pixels   ? r->_cache_pixels  == pixels
-                                 : r->_cache_texture == texture);
+                                 : r->_cache_picture == picture);
 
     if (same_source && r->_cache_content_gen == content_gen &&
         r->_cache_zoom_num == zn && r->_cache_zoom_den == zd &&
@@ -99,7 +99,7 @@ static bool cells_prepare(MediaRefine* r, const pixel_bgra* pixels, int texture,
 
     r->_cell_cache        = fresh;
     r->_cache_pixels      = pixels;
-    r->_cache_texture     = texture;
+    r->_cache_picture     = picture;      /* borrowed: the caller owns it */
     r->_cache_content_gen = content_gen;
     r->_cache_zoom_num    = zn;
     r->_cache_zoom_den    = zd;
@@ -112,15 +112,16 @@ bool media_refine_cells(MediaRefine* r, const Image* im, long long zn, long long
     app_assert(r != NULL);
     app_assert(im != NULL);
     if (!image_is_valid(im)) return false;
-    return cells_prepare(r, im->bgra, 0, zn, zd, dx0, dy0, dx1, dy1, content_gen);
+    return cells_prepare(r, im->bgra, NULL, zn, zd, dx0, dy0, dx1, dy1, content_gen);
 }
 
-bool media_refine_cells_texture(MediaRefine* r, int texture, long long zn, long long zd,
+bool media_refine_cells_picture(MediaRefine* r, const GpuPicture* picture,
+                                long long zn, long long zd,
                                 int dx0, int dy0, int dx1, int dy1, long long content_gen)
 {
     app_assert(r != NULL);
-    if (texture <= 0) return false;
-    return cells_prepare(r, NULL, texture, zn, zd, dx0, dy0, dx1, dy1, content_gen);
+    app_assert(picture != NULL);
+    return cells_prepare(r, NULL, picture, zn, zd, dx0, dy0, dx1, dy1, content_gen);
 }
 
 CellGrid* media_refine_grid(MediaRefine* r) { app_assert(r != NULL); return &r->_cell_cache; }
@@ -167,9 +168,14 @@ void media_refine_clear(MediaRefine* r)
     r->_pass_pitch = 0;
     free(r->_pass_destination);
     r->_pass_destination = NULL;
-    if (r->_pass_texture && r->_pass_gpu) gpu_release(r->_pass_gpu, r->_pass_texture);
-    r->_pass_texture = 0;
-    r->_pass_texture_w = r->_pass_texture_h = 0;
+    if (r->_pass_picture) {
+        gpu_picture_destroy(r->_pass_gpu, r->_pass_picture);
+        r->_pass_picture = NULL;
+        r->_pass_picture_w = r->_pass_picture_h = 0;
+    }
+    app_assert(r->_pass_picture == NULL);
+    app_assert(r->_pass_picture_w == 0);
+    app_assert(r->_pass_picture_h == 0);
     r->_pass_gpu = NULL;
 }
 
@@ -238,19 +244,20 @@ int media_refine_row(MediaRefine* r, int y, pixel_bgra* bits, int stride, int ro
    staged once at the start of the pass, the blended rect is built in its own
    buffer and uploaded when every row is averaged. */
 
-void media_refine_start_device(MediaRefine* r, GpuRenderer* gpu, int texture,
-                               const MediaRect* view, const MediaBg* bg,
-                               int x0, int y0, int x1, int y1)
+void media_refine_start_picture(MediaRefine* r, GpuRenderer* gpu, const GpuPicture* source,
+                                const MediaRect* view, const MediaBg* bg,
+                                int x0, int y0, int x1, int y1)
 {
     app_assert(r != NULL);
     app_assert(gpu != NULL);
+    app_assert(source != NULL);
     app_assert(view != NULL);
     app_assert(bg != NULL);
 
     media_refine_clear(r);
     if (x1 <= x0 || y1 <= y0) return;
 
-    GpuStage* stage = gpu_stage_texture(gpu, texture);
+    GpuStage* stage = gpu_stage_picture(gpu, source);
     if (!stage) return;
 
     size_t n = (size_t)(x1 - x0) * (size_t)(y1 - y0);
@@ -319,33 +326,34 @@ const pixel_bgra* media_refine_finished(MediaRefine* r, int* w, int* h)
     return r->_pass_destination;
 }
 
-/* The pane uploaded the finished rect: the pass holds the texture it drew. */
-void media_refine_keep_texture(MediaRefine* r, int texture, int w, int h)
+/* The pass takes over `picture`, destroying the one it held; the caller must set
+   its own pointer to NULL. */
+void media_refine_keep_picture(MediaRefine* r, GpuPicture* picture, int w, int h)
 {
     app_assert(r != NULL);
-    if (r->_pass_texture && r->_pass_gpu) gpu_release(r->_pass_gpu, r->_pass_texture);
-    r->_pass_texture     = texture;
-    r->_pass_texture_w   = w;
-    r->_pass_texture_h   = h;
+    app_assert(picture != NULL);
+    if (r->_pass_picture)
+        gpu_picture_destroy(r->_pass_gpu, r->_pass_picture);
+    r->_pass_picture     = picture;
+    r->_pass_picture_w   = w;
+    r->_pass_picture_h   = h;
 }
 
-/* true when a finished pass covers exactly this view and rect: its texture is the
-   picture the pane should show. */
-bool media_refine_result_texture(const MediaRefine* r, const MediaRect* view,
-                                 int x0, int y0, int x1, int y1,
-                                 int* texture, int* w, int* h)
+/* A copy of a finished pass's picture, when it covers exactly this view and rect:
+   the pane draws it instead of sampling the source again. NULL when there is
+   none; the caller owns the picture it gets. */
+GpuPicture* media_refine_result_picture(const MediaRefine* r, const MediaRect* view,
+                                       int x0, int y0, int x1, int y1,
+                                       GpuRenderer* gpu)
 {
     app_assert(r != NULL);
     app_assert(view != NULL);
-    if (!r->_pass_texture || r->_pass_pending) return false;
+    if (!r->_pass_picture || r->_pass_pending) return NULL;
     if (r->_pass_view.x0 != view->x0 || r->_pass_view.y0 != view->y0 ||
-        r->_pass_view.dw  != view->dw  || r->_pass_view.dh  != view->dh) return false;
+        r->_pass_view.dw  != view->dw  || r->_pass_view.dh  != view->dh) return NULL;
     if (r->_pass_x0 != x0 || r->_pass_y0 != y0 ||
-        r->_pass_x1 != x1 || r->_pass_y1 != y1) return false;
-    if (texture) *texture = r->_pass_texture;
-    if (w) *w = r->_pass_texture_w;
-    if (h) *h = r->_pass_texture_h;
-    return true;
+        r->_pass_x1 != x1 || r->_pass_y1 != y1) return NULL;
+    return gpu_picture_copy(gpu, r->_pass_picture);
 }
 
 void media_refine_init(MediaRefine* r)

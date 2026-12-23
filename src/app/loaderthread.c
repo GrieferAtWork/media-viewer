@@ -76,11 +76,11 @@ void loader_clear_stage(MediaStage* s)
 {
     app_assert(s != NULL);
 
-    if (s->gpu_texture) {
-        if (s->gpu) gpu_release(s->gpu, s->gpu_texture);
-        s->gpu_texture = 0;
-        s->gpu = NULL;
+    if (s->gpu_picture) {
+        gpu_picture_destroy(s->gpu, s->gpu_picture);
+        s->gpu_picture = NULL;
     }
+    s->gpu = NULL;
 
     if (s->ctx) {
         if (s->loader) s->loader->close(s->ctx);
@@ -112,13 +112,11 @@ static void stage_upload(LoaderThread* loader, MediaStage* s)
     GpuRenderer* gpu = render_gpu(window_render(win));
     if (!gpu) return;
 
-    int tex = gpu_upload(gpu, s->pixels.bgra, s->pixels.w, s->pixels.h,
-                          image_has_alpha(&s->pixels));
-    if (!tex) return;
+    /* The stage owns the picture until the item takes it over. */
+    s->gpu_picture = gpu_picture_from_image(gpu, &s->pixels);
+    if (!s->gpu_picture) return;
 
-    s->gpu       = gpu;
-    s->gpu_texture = tex;
-    image_clear(&s->pixels);
+    s->gpu = gpu;
 }
 
 /* Queues a stage. Caller holds loader->_lock. */

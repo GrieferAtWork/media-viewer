@@ -45,11 +45,16 @@ slot); a decoder that keeps its own canvas adds it (streamed GIF: 4,
 
 With the media pane on a device (`doc/gpu.md`) a cached frame is uploaded the moment
 the decode has it: `frame_to_device` puts it in the renderer's texture table and
-clears the `Image`, so the cache holds a texture id per frame (`_cached_tex[]`) and no
-ordinary-memory copy. The frame the pump just decoded is uploaded into `_slot_tex`;
-`anim_harvest` hands that reference to the media item, or draws a cached frame from
-the texture it already has — a revisited frame is never decoded or uploaded again.
-Without a renderer the buffers are held and swapped as before.
+clears the `Image`, so the cache holds a `GpuPicture` per frame (`_cached_picture[]`)
+and no memory copy for frames the device already holds. The frame the pump just
+decoded is uploaded into `_slot_picture`; `anim_harvest` hands that reference to the
+media item, or draws a cached frame from the picture it already has — a revisited
+frame is never decoded or uploaded again. Without a renderer the buffers are held and
+swapped as before.
+
+Pixel buffers belong to playback: a full load keeps one buffer per frame in the cache
+and the display is a view of the frame being shown, a streamed run swaps the display
+buffer with the decode slot. Nothing outside playback frees them.
 
 `_frame_count` starts at `info.frames`; sequential formats report 0 there and the
 pump learns the real count at `LOAD_END`. `anim_create` sets the seek range when
@@ -88,8 +93,8 @@ missing frame is already spent. On `LOAD_ERROR` the run stops (`playing` cleared
 on a retired item decodes nothing.
 
 `anim_harvest(anim)` is the UI side: full load points the display at the cached
-`Image`; streamed swaps display buffer with decode slot (no copy). Sets the seek
-thumb, bumps the content generation, returns true if the screen
+`Image` (a view; the cache keeps the buffer); streamed swaps display buffer with
+decode slot (no copy). Sets the seek thumb, bumps the content generation, returns true if the screen
 changed. `media_harvest_frame` calls it at the frame boundary and on the `WM_APP` frame nudge, which the pump posts
 whenever it fills the delivery slot of an item that is not playing
 (`doc/loaderthread.md`); a repaint for any other reason applies stages only.

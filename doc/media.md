@@ -28,8 +28,9 @@ struct Media {                      /* members are private to media.c (_) */
                                           once `media_destroy` has emptied the item and handed
                                           it to `_loader` */
     LoaderThread        _loader;    /* [owned] the thread that decodes and plays this item */
-    Image               _pixels;    /* the pixels currently displayed: this item's own
-                                       buffer, empty while a video shows a frame */
+    Image               _pixels;    /* the pixels the pane composites: this item's own
+                                       buffer, or a view of a frame playback owns; empty
+                                       while a video shows a frame */
     const AVFrame*      _video_frame; /* [0..1] the frame a video item displays, a view
                                        of the picture its playback object queued */
     SwsContext*         _sws;       /* [0..1] [owned] the scale that put the last video

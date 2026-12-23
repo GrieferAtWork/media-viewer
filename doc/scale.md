@@ -107,7 +107,9 @@ that screen pixel:
 
 - `MEDIA_BG_SOLID`, or a tile size of 0: the configured media background.
 - `MEDIA_BG_CHECKERBOARD`: tiles of `dpi_scale(checker-tile, window_dpi(win))` device
-  pixels, anchored at the **origin of the media area**, not at the media. The
+  pixels, anchored at the **client origin**, not at the media. Panning and
+  zooming do not move or scale the tiles; they only change which part of the
+  grid the media rect covers. The
   tile at `(x/tile + y/tile)` is odd → the partner colour, even → the configured
   colour. Zooming does not move or scale the tiles.
 - The partner colour is the configured colour shifted by 64 - `c + 64` when that

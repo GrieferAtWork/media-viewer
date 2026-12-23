@@ -264,8 +264,8 @@ static enum AVPixelFormat hw_get_format(struct AVCodecContext* ctx,
 /* Context for `codec` on `par`. `device`/`hw_format` (NONE for a plain decoder)
    attach a hwaccel: libavcodec owns the device from here on. */
 static AVCodecContext* open_codec_context(const LibFFmpeg* ff, const AVCodec* codec,
-                                         const AVCodecParameters* par, Decoder* d,
-                                         enum AVHWDeviceType device, enum AVPixelFormat hw_format)
+                                          const AVCodecParameters* par, Decoder* d,
+                                          enum AVHWDeviceType device, enum AVPixelFormat hw_format)
 {
     app_assert(ff != NULL);
     app_assert(codec != NULL);
@@ -360,7 +360,7 @@ static AVCodecContext* try_hw_way(const LibFFmpeg* ff, Decoder* d, const AVCodec
 /* The video decoder: the hardware way the config asks for when this codec and this
    machine support it, the software decoder otherwise. */
 static AVCodecContext* open_video_decoder(const LibFFmpeg* ff, Decoder* d,
-                                         const AVFormatContext* fmt, int stream)
+                                          const AVFormatContext* fmt, int stream)
 {
     const AVCodecParameters* par = fmt->streams[stream]->codecpar;
     const AVCodec* sw = ff->avcodec_find_decoder(par->codec_id);

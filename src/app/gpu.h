@@ -1,6 +1,7 @@
 /*
- * gpu.h - the Direct3D 11 media pane: a child window of the main window whose
- * client area is the media rect, presented through a swap chain. doc/gpu.md.
+ * gpu.h - the Direct3D 11 media pane: a child window of the main window covering
+ * the display area, presented through a swap chain. The media rect is painted
+ * inside it; the rest of the area is the display background. doc/gpu.md.
  */
 #ifndef APP_GPU_H
 #define APP_GPU_H
@@ -22,29 +23,34 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
 
 typedef struct GpuRenderer GpuRenderer;   /* opaque: the object gpu.c defines */
 typedef struct GpuStage    GpuStage;      /* opaque: mapped texels of a texture */
+typedef struct GpuPicture  GpuPicture;    /* opaque: a picture on the device */
 
-/* One frame request. The source is either a texture in the renderer's table
- * (`texture`) or a decoder surface the caller keeps alive (`decoder`, with its
- * size and array index). No source hides the pane window.
+/* One frame request. The source is either a picture the caller holds
+ * (`picture`, borrowed: the renderer keeps its own copy) or a decoder surface
+ * the caller keeps alive (`decoder`, with its size and array index). No source
+ * leaves the pane with its plain background.
  *
- * The visible part of the view is the dest rect [dst_x0, dst_x1) x [dst_y0,
- * dst_y1) of a display grid of view_w x view_h; the pane window shows exactly
- * that rect. */
+ * The pane window is the display area; the media rect it paints is
+ * [rect_x0, rect_x1) x [rect_y0, rect_y1) in client coordinates. That rect is
+ * sampled from the grid cells [dst_x0, dst_x1) x [dst_y0, dst_y1) of a display
+ * grid of view_w x view_h cells. */
 typedef struct GpuDraw {
-    int              texture;      /* [0..1] table id */
-    ID3D11Texture2D* decoder;      /* [0..1] a decoder surface */
-    int              subresource;  /* [0..1] array index of an array texture */
-    int              src_w, src_h; /* [1..1] texels of the source */
-    int              dst_x0, dst_y0;
-    int              dst_x1, dst_y1;
-    int              view_w, view_h;
-    bool             linear;       /* bilinear sampler instead of point */
+    const GpuPicture* picture;         /* [0..1] the source picture */
+    ID3D11Texture2D*  decoder;         /* [0..1] a decoder surface, held by the caller */
+    int               subresource;     /* [valid_if(decoder)] array index of the frame */
+    int               src_w, src_h;    /* texels of the source, 0 with no source */
+    int               rect_x0, rect_y0;/* [valid_if(picture || decoder)] the media rect, client coords */
+    int               rect_x1, rect_y1;
+    int               dst_x0, dst_y0;  /* the rect's first cell in the grid */
+    int               dst_x1, dst_y1;  /* exclusive end of that rect */
+    int               view_w, view_h;  /* [1..1] the display grid the rect is cut from */
+    bool              linear;          /* bilinear sampler instead of point */
 } GpuDraw;
 
 /* The pane renderer of a window. NULL when Direct3D cannot be taken: every
  * media then goes through the CPU composite. */
-GpuRenderer*  gpu_create(Window* owner_window);   // [lock]
-void          gpu_destroy(GpuRenderer* gpu);      // [lock]
+GpuRenderer*  gpu_create(Window* owner_window);
+void          gpu_destroy(GpuRenderer* gpu);
 HWND          gpu_window(GpuRenderer* gpu);       /* the pane window, NULL without one */
 ID3D11Device* gpu_device(GpuRenderer* gpu);       /* the device a decoder shares */
 /* The lock a shared decoder uses around its device-context calls. */
@@ -53,37 +59,51 @@ void          gpu_ffmpeg_unlock(void* renderer);
 
 /* A decode that outlived the window still touches this pane's device: it holds a
  * reference to it. The renderer is put aside only after the last one is gone. */
-void          gpu_share_device(GpuRenderer* gpu);     // [lock]
-void          gpu_release_device(GpuRenderer* gpu);   // [lock]
+void          gpu_share_device(GpuRenderer* gpu);
+void          gpu_release_device(GpuRenderer* gpu);
 
-/* Textures. Every id is a reference-counted table entry; 0 is "no texture".
- * `gpu_upload` copies a pixel array, `gpu_take_image` uploads an Image and
- * releases its buffer. */
-int  gpu_upload(GpuRenderer* gpu, const pixel_bgra* bits, int w, int h, bool alpha);   // [lock]
-int  gpu_take_image(GpuRenderer* gpu, Image* im);                          // [lock]
-int  gpu_retain(GpuRenderer* gpu, int tex);                                // [lock]
-void gpu_release(GpuRenderer* gpu, int tex);                               // [lock]
-void gpu_size(GpuRenderer* gpu, int tex, int* w, int* h);                 // [lock]
+/* Pictures. A picture is a device texture and the shader view over it, held as
+ * one owned object: whoever holds the `GpuPicture*` owns the references it
+ * carries, and gives it back with gpu_picture_destroy. NULL is no picture.
+ * Creating and destroying pictures only touches the device and is thread-safe;
+ * only the UI thread draws them.
+ *   gpu_picture_create: a new picture the caller owns out of opaque pixels
+ *   NULL if the device refuses it.
+ *   gpu_picture_from_image: the same, taking the image's pixels over; the
+ *   image is left empty only when the picture was made.
+ *   gpu_picture_copy: a new picture the caller owns, holding its own reference
+ *   to the same texture; the copied picture keeps its owner.
+ *   gpu_picture_destroy: release the picture; the caller's pointer to it is
+ *   dead afterwards and must be set to NULL by the caller. */
+GpuPicture* gpu_picture_create(GpuRenderer* gpu, const pixel_bgra* bits, int w, int h);
+GpuPicture* gpu_picture_from_image(GpuRenderer* gpu, Image* im);
+GpuPicture* gpu_picture_copy(GpuRenderer* gpu, const GpuPicture* picture);
+void        gpu_picture_destroy(GpuRenderer* gpu, GpuPicture* picture);
 
-/* Move and size the pane window (client coordinates) and record the media
- * background its transparent pixels fall into. `area_left`/`area_top` are the
- * media area's origin, where the checker tiles are anchored. */
-void gpu_place(GpuRenderer* gpu, const RECT* rect, const MediaBg* bg,
-               int area_left, int area_top);                               // [lock]
+/* The picture's size in texels, 0 for no picture. */
+int  gpu_picture_width(const GpuPicture* picture);
+int  gpu_picture_height(const GpuPicture* picture);
+
+/* Place the pane window over the display area (client coordinates) and record
+ * the colours behind the media: the media background inside the media rect, the
+ * display colour around it. The window only moves when the area does, so
+ * panning and zooming never touch it. The checker tiles are anchored to the
+ * client origin. */
+void gpu_place(GpuRenderer* gpu, const RECT* area, const MediaBg* bg, color_bgr display);
 
 /* Take the pane out of the window: the CPU composite paints the media rect. */
-void gpu_hide(GpuRenderer* gpu);                                          // [lock]
+void gpu_hide(GpuRenderer* gpu);
 
 /* The picture the next gpu_present draws, and the presentation itself. */
-void gpu_queue(GpuRenderer* gpu, const GpuDraw* draw);                    // [lock]
-void gpu_present(GpuRenderer* gpu);                                       // [lock]
+void gpu_queue(GpuRenderer* gpu, const GpuDraw* draw);
+void gpu_present(GpuRenderer* gpu);
 
-/* The picture of a table texture copied back into an image: what the CPU
-   composite needs when the switch has been turned off. */
-bool gpu_texture_image(GpuRenderer* gpu, int tex, Image* out);             // [lock]
+/* A picture copied back into an image: what the CPU composite needs when the
+   switch has been turned off. */
+bool gpu_picture_image(GpuRenderer* gpu, const GpuPicture* p, Image* out);
 
-/* The texels of a table texture, readable by the CPU while the stage is open. */
-GpuStage* gpu_stage_texture(GpuRenderer* gpu, int tex);                   // [lock]
+/* The texels of a picture, readable by the CPU while the stage is open. */
+GpuStage* gpu_stage_picture(GpuRenderer* gpu, const GpuPicture* p);
 void      gpu_stage_end(GpuStage* stage);                                 // [lock]
 const pixel_bgra* gpu_stage_bits(const GpuStage* stage);
 int       gpu_stage_width(const GpuStage* stage);
@@ -92,7 +112,10 @@ int       gpu_stage_height(const GpuStage* stage);
 
 #ifndef WITHOUT_TESTS
 int  gpu_device_holders(GpuRenderer* gpu);   /* decodes that still use this device */
-int  gpu_texture_count(GpuRenderer* gpu);      /* ids alive in the table */
+/* The anchor the checker tiles are drawn from: the client position the pane's
+   last gpu_place recorded. */
+void gpu_tile_anchor(const GpuRenderer* gpu, int* x, int* y);
+int  gpu_texture_count(GpuRenderer* gpu);      /* device textures still referenced */
 int  gpu_upload_count(GpuRenderer* gpu);       /* pictures ever copied to the device */
 int  gpu_video_draw_count(GpuRenderer* gpu);   /* frames drawn from a decoder surface */
 int  gpu_present_count(GpuRenderer* gpu);      /* frames the swap chain showed */

@@ -10,62 +10,124 @@
 #include "dynlib/d3d11.h"
 #include "image.h"
 
-/* ---------------------------------------------------------------- textures */
+/* ---------------------------------------------------------------- pictures
+   A picture is a device texture plus the shader view over it, held as one
+   owned object. COM counts the references: gpu_picture_create and
+   gpu_picture_copy hand out an owned picture, gpu_picture_destroy gives it
+   back. Creating and destroying a picture touches the device only, which is
+   thread-safe; drawing it is the UI thread's job. */
 
-GpuTexture* texture_slot(GpuRenderer* gpu, int id)
+/* One more COM reference to the picture's objects. */
+static void picture_add(const GpuPicture* p)
 {
-    if (id <= 0 || id > gpu->_texture_slots) return NULL;
-    GpuTexture* entry = &gpu->_textures[id - 1];
-    return entry->_tex ? entry : NULL;
+    p->view->lpVtbl->AddRef(p->view);
+    p->tex->lpVtbl->AddRef(p->tex);
 }
 
-/* Add a texture the renderer now owns. Caller holds _lock. Ids of released
-   textures are reused only after every live one, so a handed-out id stays valid
-   for as long as its texture does. */
-int texture_add(GpuRenderer* gpu, ID3D11Texture2D* tex, int w, int h)
+/* One fewer. When the texture's own count reaches zero the device is no longer
+   holding it. */
+static void picture_drop(GpuRenderer* gpu, const GpuPicture* p)
 {
-    if (!tex || w <= 0 || h <= 0) return 0;
+    p->view->lpVtbl->Release(p->view);
+    if (p->tex->lpVtbl->Release(p->tex) == 0) InterlockedDecrement64(&gpu->_alive);
+}
 
-    int slot = -1;
-    for (int i = 0; i < gpu->_texture_slots; ++i)
-        if (!gpu->_textures[i]._tex) { slot = i; break; }
+/* The pixels are opaque: an image whose alpha is ALPHA_NO has 255 in every
+   pixel already. */
+GpuPicture* gpu_picture_create(GpuRenderer* gpu, const pixel_bgra* bits, int w, int h)
+{
+    app_assert(gpu != NULL);
+    if (w <= 0 || h <= 0) return NULL;
+    app_assert(bits != NULL);
 
-    if (slot < 0) {
-        if (gpu->_texture_slots == gpu->_texture_capacity) {
-            int bigger = gpu->_texture_capacity ? gpu->_texture_capacity * 2 : 8;
-            GpuTexture* grown = (GpuTexture*)realloc(gpu->_textures,
-                                                     (size_t)bigger * sizeof(GpuTexture));
-            if (!grown) {
-                util_set_error("out of memory for the media textures");
-                tex->lpVtbl->Release(tex);
-                return 0;
-            }
-            memset(grown + gpu->_texture_capacity, 0,
-                   (size_t)(bigger - gpu->_texture_capacity) * sizeof(GpuTexture));
-            gpu->_textures = grown;
-            gpu->_texture_capacity = bigger;
-        }
-        slot = gpu->_texture_slots++;
+    D3D11_TEXTURE2D_DESC desc;
+    memset(&desc, 0, sizeof desc);
+    desc.Width       = (UINT)w;
+    desc.Height      = (UINT)h;
+    desc.MipLevels   = 1;
+    desc.ArraySize   = 1;
+    desc.Format      = DXGI_FORMAT_B8G8R8A8_UNORM;
+    desc.SampleDesc.Count   = 1;
+    desc.SampleDesc.Quality = 0;
+    desc.Usage       = D3D11_USAGE_DEFAULT;
+    desc.BindFlags   = D3D11_BIND_SHADER_RESOURCE;
+
+    D3D11_SUBRESOURCE_DATA initial;
+    memset(&initial, 0, sizeof initial);
+    initial.pSysMem     = bits;
+    initial.SysMemPitch = (UINT)(w * 4);
+
+    ID3D11Texture2D* tex = NULL;
+    if (FAILED(gpu->_device->lpVtbl->CreateTexture2D(gpu->_device, &desc, &initial, &tex)) || !tex) {
+        util_set_error("could not put a picture on the device");
+        return NULL;
     }
 
-    GpuTexture* entry = &gpu->_textures[slot];
-    memset(entry, 0, sizeof *entry);
-    entry->_tex  = tex;
-    entry->_w    = w;
-    entry->_h    = h;
-    entry->_refs = 1;
-    ++gpu->_texture_count;
+    ID3D11ShaderResourceView* view = NULL;
+    D3D11_SHADER_RESOURCE_VIEW_DESC srv;
+    memset(&srv, 0, sizeof srv);
+    srv.ViewDimension       = D3D11_SRV_DIMENSION_TEXTURE2D;
+    srv.Texture2D.MipLevels = 1;
+    if (FAILED(gpu->_device->lpVtbl->CreateShaderResourceView(gpu->_device,
+                                                              (ID3D11Resource*)tex, &srv, &view)) ||
+        !view) {
+        tex->lpVtbl->Release(tex);
+        util_set_error("could not view a picture on the device");
+        return NULL;
+    }
 
-    D3D11_SHADER_RESOURCE_VIEW_DESC view;
-    memset(&view, 0, sizeof view);
-    view.ViewDimension       = D3D11_SRV_DIMENSION_TEXTURE2D;
-    view.Texture2D.MipLevels = 1;
-    if (FAILED(gpu->_device->lpVtbl->CreateShaderResourceView(gpu->_device, (ID3D11Resource*)tex, &view,
-                                                               &entry->_view)))
-        entry->_view = NULL;
+    GpuPicture* picture = (GpuPicture*)heap_alloc(sizeof *picture);
+    picture->tex  = tex;
+    picture->view = view;
+    picture->w    = w;
+    picture->h    = h;
 
-    return slot + 1;    /* ids are 1-based */
+    InterlockedIncrement64(&gpu->_made);
+    InterlockedIncrement64(&gpu->_alive);
+    return picture;
 }
+
+/* Upload an image and take over its pixels: the picture holds them, the image
+   is left empty. */
+GpuPicture* gpu_picture_from_image(GpuRenderer* gpu, Image* im)
+{
+    app_assert(gpu != NULL);
+    app_assert(im != NULL);
+    if (!image_is_valid(im)) return NULL;
+
+    GpuPicture* picture = gpu_picture_create(gpu, im->bgra, im->w, im->h);
+    if (picture) image_clear(im);
+    return picture;
+}
+
+/* A new owned picture holding its own reference to the same texture. */
+GpuPicture* gpu_picture_copy(GpuRenderer* gpu, const GpuPicture* picture)
+{
+    app_assert(gpu != NULL);
+    app_assert(picture != NULL);
+
+    GpuPicture* copy = (GpuPicture*)heap_alloc(sizeof *copy);
+    if (!copy) return NULL;
+    picture_add(picture);
+    copy->tex  = picture->tex;
+    copy->view = picture->view;
+    copy->w    = picture->w;
+    copy->h    = picture->h;
+    return copy;
+}
+
+/* Give back the picture the caller owned. The caller's pointer to it is dead. */
+void gpu_picture_destroy(GpuRenderer* gpu, GpuPicture* picture)
+{
+    app_assert(gpu != NULL);
+    app_assert(picture != NULL);
+    picture_drop(gpu, picture);
+    DBG_memset(picture, sizeof *picture);
+    free(picture);
+}
+
+int gpu_picture_width(const GpuPicture* picture)  { app_assert(picture != NULL); return picture->w; }
+int gpu_picture_height(const GpuPicture* picture) { app_assert(picture != NULL); return picture->h; }
 
 /* A staging texture of the same size and format as `tex`, its rows mapped. */
 ID3D11Texture2D* staged_copy(GpuRenderer* gpu, ID3D11Texture2D* src, int w, int h,
@@ -90,164 +152,58 @@ ID3D11Texture2D* staged_copy(GpuRenderer* gpu, ID3D11Texture2D* src, int w, int 
     gpu->_context->lpVtbl->CopyResource(gpu->_context, (ID3D11Resource*)copy, (ID3D11Resource*)src);
     gpu->_context->lpVtbl->Flush(gpu->_context);
 
-    if (FAILED(gpu->_context->lpVtbl->Map(gpu->_context, (ID3D11Resource*)copy, 0, D3D11_MAP_READ, 0, out_map))) {
+    if (FAILED(gpu->_context->lpVtbl->Map(gpu->_context, (ID3D11Resource*)copy, 0,
+                                         D3D11_MAP_READ, 0, out_map))) {
         copy->lpVtbl->Release(copy);
         return NULL;
     }
     return copy;
 }
 
-/* Copy a picture to the device. `alpha` says whether the pixels carry a real
-   alpha channel: media whose alpha byte is unset are uploaded opaque, so the
-   pane's shader can blend every texel by its alpha. */
-int gpu_upload(GpuRenderer* gpu, const pixel_bgra* bits, int w, int h, bool alpha)   // [lock]
-{
-    app_assert(gpu != NULL);
-    if (!bits || w <= 0 || h <= 0) return 0;
-
-    pixel_bgra* opaque = NULL;
-    if (!alpha) {
-        size_t count = (size_t)w * (size_t)h;
-        opaque = (pixel_bgra*)heap_alloc(count * sizeof(pixel_bgra));
-        if (!opaque) return 0;
-        for (size_t i = 0; i < count; ++i) opaque[i] = bits[i] | 0xFF000000u;
-        bits = opaque;
-    }
-
-    EnterCriticalSection(&gpu->_lock);
-    ++gpu->_upload_count;
-
-    D3D11_TEXTURE2D_DESC desc;
-    memset(&desc, 0, sizeof desc);
-    desc.Width       = (UINT)w;
-    desc.Height      = (UINT)h;
-    desc.MipLevels   = 1;
-    desc.ArraySize   = 1;
-    desc.Format      = DXGI_FORMAT_B8G8R8A8_UNORM;
-    desc.SampleDesc.Count   = 1;
-    desc.SampleDesc.Quality = 0;
-    desc.Usage       = D3D11_USAGE_DEFAULT;
-    desc.BindFlags   = D3D11_BIND_SHADER_RESOURCE;
-    D3D11_SUBRESOURCE_DATA initial;
-    memset(&initial, 0, sizeof initial);
-    initial.pSysMem     = bits;
-    initial.SysMemPitch = (UINT)(w * 4);
-
-    ID3D11Texture2D* tex = NULL;
-    int id = 0;
-    if (SUCCEEDED(gpu->_device->lpVtbl->CreateTexture2D(gpu->_device, &desc, &initial, &tex)))
-        id = texture_add(gpu, tex, w, h);
-
-    LeaveCriticalSection(&gpu->_lock);
-    if (opaque) free(opaque);
-    return id;
-}
-
-/* Upload an Image's pixels and release its buffer: the picture lives on the
-   device from now on. */
-int gpu_take_image(GpuRenderer* gpu, Image* im)   // [lock]
-{
-    app_assert(gpu != NULL);
-    app_assert(im != NULL);
-    if (!image_is_valid(im)) return 0;
-
-    EnterCriticalSection(&gpu->_lock);
-    int id = gpu_upload(gpu, im->bgra, im->w, im->h, image_has_alpha(im));
-    LeaveCriticalSection(&gpu->_lock);
-    if (id) image_clear(im);
-    return id;
-}
-
-int gpu_retain(GpuRenderer* gpu, int tex)   // [lock]
-{
-    app_assert(gpu != NULL);
-    EnterCriticalSection(&gpu->_lock);
-    GpuTexture* entry = texture_slot(gpu, tex);
-    if (entry) ++entry->_refs;
-    int result = entry ? tex : 0;
-    LeaveCriticalSection(&gpu->_lock);
-    return result;
-}
-
-void gpu_release(GpuRenderer* gpu, int tex)   // [lock]
-{
-    app_assert(gpu != NULL);
-    EnterCriticalSection(&gpu->_lock);
-
-    GpuTexture* entry = texture_slot(gpu, tex);
-    if (entry && --entry->_refs <= 0) {
-        if (entry->_view) entry->_view->lpVtbl->Release(entry->_view);
-        entry->_tex->lpVtbl->Release(entry->_tex);
-        memset(entry, 0, sizeof *entry);
-        --gpu->_texture_count;
-    }
-
-    LeaveCriticalSection(&gpu->_lock);
-}
-
-void gpu_size(GpuRenderer* gpu, int tex, int* w, int* h)   // [lock]
-{
-    app_assert(gpu != NULL);
-    EnterCriticalSection(&gpu->_lock);
-    GpuTexture* entry = texture_slot(gpu, tex);
-    LeaveCriticalSection(&gpu->_lock);
-
-    if (w) *w = entry ? entry->_w : 0;
-    if (h) *h = entry ? entry->_h : 0;
-}
-
-/* ---------------------------------------------------------------- readback */
-
-bool gpu_texture_image(GpuRenderer* gpu, int tex, Image* out)   // [lock]
+/* A picture copied back into an image. */
+bool gpu_picture_image(GpuRenderer* gpu, const GpuPicture* picture, Image* out)
 {
     app_assert(gpu != NULL);
     app_assert(out != NULL);
+    app_assert(picture != NULL);
 
-    EnterCriticalSection(&gpu->_lock);
-    GpuTexture* entry = texture_slot(gpu, tex);
+    D3D11_MAPPED_SUBRESOURCE mapped;
+    ID3D11Texture2D* copy = staged_copy(gpu, picture->tex, picture->w, picture->h, &mapped);
+    if (!copy) return false;
+
+    pixel_bgra* bits = (pixel_bgra*)heap_alloc((size_t)picture->w * (size_t)picture->h *
+                                               sizeof(pixel_bgra));
     bool ok = false;
-    if (entry) {
-        D3D11_MAPPED_SUBRESOURCE mapped;
-        ID3D11Texture2D* copy = staged_copy(gpu, entry->_tex, entry->_w, entry->_h, &mapped);
-        if (copy) {
-            pixel_bgra* bits = (pixel_bgra*)heap_alloc((size_t)entry->_w * (size_t)entry->_h *
-                                                       sizeof(pixel_bgra));
-            if (bits) {
-                const pixel_bgra* src = (const pixel_bgra*)mapped.pData;
-                int pitch = (int)(mapped.RowPitch / sizeof(pixel_bgra));
-                for (int y = 0; y < entry->_h; ++y)
-                    memcpy(bits + (size_t)y * (size_t)entry->_w,
-                           src + (size_t)y * (size_t)pitch,
-                           (size_t)entry->_w * sizeof(pixel_bgra));
-                ok = image_set(out, entry->_w, entry->_h, bits, ALPHA_UNKNOWN);
-                if (!ok) free(bits);
-            }
-        }
-        if (copy) {
-            gpu->_context->lpVtbl->Unmap(gpu->_context, (ID3D11Resource*)copy, 0);
-            copy->lpVtbl->Release(copy);
-        }
+    if (bits) {
+        const pixel_bgra* src = (const pixel_bgra*)mapped.pData;
+        int pitch = (int)(mapped.RowPitch / sizeof(pixel_bgra));
+        for (int y = 0; y < picture->h; ++y)
+            memcpy(bits + (size_t)y * (size_t)picture->w,
+                   src + (size_t)y * (size_t)pitch,
+                   (size_t)picture->w * sizeof(pixel_bgra));
+        ok = image_set(out, picture->w, picture->h, bits, ALPHA_UNKNOWN);
+        if (!ok) free(bits);
     }
-    LeaveCriticalSection(&gpu->_lock);
+    gpu->_context->lpVtbl->Unmap(gpu->_context, (ID3D11Resource*)copy, 0);
+    copy->lpVtbl->Release(copy);
     return ok;
 }
 
-GpuStage* gpu_stage_begin(GpuRenderer* gpu, ID3D11Texture2D* tex, int w, int h)   // [lock]
+/* The texels of a texture, readable by the CPU while the stage is open. */
+GpuStage* gpu_stage_begin(GpuRenderer* gpu, ID3D11Texture2D* tex, int w, int h)
 {
     app_assert(gpu != NULL);
-    if (!tex || w <= 0 || h <= 0) return NULL;
-
-    EnterCriticalSection(&gpu->_lock);
+    app_assert(tex != NULL);
+    if (w <= 0 || h <= 0) return NULL;
 
     D3D11_MAPPED_SUBRESOURCE mapped;
     ID3D11Texture2D* copy = staged_copy(gpu, tex, w, h, &mapped);
-    if (!copy) { LeaveCriticalSection(&gpu->_lock); return NULL; }
+    if (!copy) return NULL;
 
     GpuStage* stage = (GpuStage*)calloc(1, sizeof(GpuStage));
     if (!stage) {
         gpu->_context->lpVtbl->Unmap(gpu->_context, (ID3D11Resource*)copy, 0);
         copy->lpVtbl->Release(copy);
-        LeaveCriticalSection(&gpu->_lock);
         return NULL;
     }
     stage->_owner = gpu;
@@ -256,88 +212,66 @@ GpuStage* gpu_stage_begin(GpuRenderer* gpu, ID3D11Texture2D* tex, int w, int h) 
     stage->_w     = w;
     stage->_h     = h;
     stage->_pitch = (int)(mapped.RowPitch / sizeof(pixel_bgra));
-
-    LeaveCriticalSection(&gpu->_lock);
     return stage;
 }
 
-GpuStage* gpu_stage_texture(GpuRenderer* gpu, int tex)   // [lock]
+GpuStage* gpu_stage_picture(GpuRenderer* gpu, const GpuPicture* picture)
 {
     app_assert(gpu != NULL);
-    EnterCriticalSection(&gpu->_lock);
-    GpuTexture* entry = texture_slot(gpu, tex);
-    int w = entry ? entry->_w : 0;
-    int h = entry ? entry->_h : 0;
-    ID3D11Texture2D* source = entry ? entry->_tex : NULL;
-    LeaveCriticalSection(&gpu->_lock);
-    return gpu_stage_begin(gpu, source, w, h);
+    app_assert(picture != NULL);
+    return gpu_stage_begin(gpu, picture->tex, picture->w, picture->h);
 }
 
-void gpu_stage_end(GpuStage* stage)   // [lock]
+void gpu_stage_end(GpuStage* stage)
 {
-    if (!stage) return;
-    EnterCriticalSection(&stage->_owner->_lock);
-    stage->_owner->_context->lpVtbl->Unmap(stage->_owner->_context, (ID3D11Resource*)stage->_tex, 0);
+    app_assert(stage != NULL);
+    stage->_owner->_context->lpVtbl->Unmap(stage->_owner->_context,
+                                          (ID3D11Resource*)stage->_tex, 0);
     stage->_tex->lpVtbl->Release(stage->_tex);
-    LeaveCriticalSection(&stage->_owner->_lock);
     free(stage);
 }
 
-const pixel_bgra* gpu_stage_bits(const GpuStage* stage)  { return stage ? stage->_bits : NULL; }
-int gpu_stage_width(const GpuStage* stage)  { return stage ? stage->_w : 0; }
-int gpu_stage_pitch(const GpuStage* stage)  { return stage ? stage->_pitch : 0; }
-int gpu_stage_height(const GpuStage* stage) { return stage ? stage->_h : 0; }
+const pixel_bgra* gpu_stage_bits(const GpuStage* stage)  { app_assert(stage != NULL); return stage->_bits; }
+int gpu_stage_width(const GpuStage* stage)  { app_assert(stage != NULL); return stage->_w; }
+int gpu_stage_pitch(const GpuStage* stage)  { app_assert(stage != NULL); return stage->_pitch; }
+int gpu_stage_height(const GpuStage* stage) { app_assert(stage != NULL); return stage->_h; }
 
 #ifndef WITHOUT_TESTS
-int gpu_texture_count(GpuRenderer* gpu)   // [lock]
+/* Pictures the app put on this device and has not released: a picture left over
+   after a test is a texture leak. */
+int gpu_texture_count(GpuRenderer* gpu)
 {
     app_assert(gpu != NULL);
-    EnterCriticalSection(&gpu->_lock);
-    int count = gpu->_texture_count;
-    LeaveCriticalSection(&gpu->_lock);
-    return count;
+    return (int)gpu->_alive;
 }
 
-int gpu_upload_count(GpuRenderer* gpu)   // [lock]
+int gpu_upload_count(GpuRenderer* gpu)
 {
     app_assert(gpu != NULL);
-    EnterCriticalSection(&gpu->_lock);
-    int count = gpu->_upload_count;
-    LeaveCriticalSection(&gpu->_lock);
-    return count;
+    return (int)gpu->_made;
 }
 
-int gpu_video_draw_count(GpuRenderer* gpu)   // [lock]
+int gpu_video_draw_count(GpuRenderer* gpu)
 {
     app_assert(gpu != NULL);
-    EnterCriticalSection(&gpu->_lock);
-    int count = gpu->_video_draws;
-    LeaveCriticalSection(&gpu->_lock);
-    return count;
+    return gpu->_video_draws;
 }
 
-int gpu_present_count(GpuRenderer* gpu)   // [lock]
+int gpu_present_count(GpuRenderer* gpu)
 {
     app_assert(gpu != NULL);
-    EnterCriticalSection(&gpu->_lock);
-    int count = (int)gpu->_present_count;
-    LeaveCriticalSection(&gpu->_lock);
-    return count;
+    return (int)gpu->_present_count;
 }
 
-bool gpu_is_visible(GpuRenderer* gpu)   // [lock]
+bool gpu_is_visible(GpuRenderer* gpu)
 {
     app_assert(gpu != NULL);
-    EnterCriticalSection(&gpu->_lock);
-    bool visible = gpu->_visible;
-    LeaveCriticalSection(&gpu->_lock);
-    return visible;
+    return gpu->_visible;
 }
 
-pixel_bgra* gpu_read_pixels(GpuRenderer* gpu, int* w, int* h)   // [lock]
+pixel_bgra* gpu_read_pixels(GpuRenderer* gpu, int* w, int* h)
 {
     app_assert(gpu != NULL);
-    EnterCriticalSection(&gpu->_lock);
 
     pixel_bgra* out = NULL;
     if (gpu->_target && gpu->_width > 0 && gpu->_height > 0) {
@@ -355,13 +289,12 @@ pixel_bgra* gpu_read_pixels(GpuRenderer* gpu, int* w, int* h)   // [lock]
                            (size_t)gpu->_width * sizeof(pixel_bgra));
             }
             gpu->_context->lpVtbl->Unmap(gpu->_context, (ID3D11Resource*)copy, 0);
+            copy->lpVtbl->Release(copy);
         }
-        if (copy) copy->lpVtbl->Release(copy);
     }
 
     if (w) *w = gpu->_width;
     if (h) *h = gpu->_height;
-    LeaveCriticalSection(&gpu->_lock);
     return out;
 }
 #endif // !WITHOUT_TESTS

@@ -35,6 +35,7 @@ typedef struct TouchpadMotion {
     int       _pressed;         /* pressed contacts of the newest frame */
     long long _pan_accum_x;     /* pan not yet applied, in half-thousandths */
     long long _pan_accum_y;
+    long long _input_count;     /* WM_INPUT reports this session has been handed */
     Window*   _owner_window;    /* [1..1] [const] the window the pad frames arrive on */
     bool      _repaint_pending; /* a view change waiting for the last packet */
 } TouchpadMotion;
@@ -72,6 +73,9 @@ long long touchpad_coord_millipixels(ULONG coord, ULONG dimension,
 #ifndef WITHOUT_TESTS
 /* Is this session's pad registered with the raw-input system? */
 bool test_touchpad_hook_is_open(const TouchpadMotion* m);
+
+/* How many WM_INPUT reports the window's message loop has passed to this session. */
+long long test_touchpad_input_count(const TouchpadMotion* m);
 
 /* Drop the frame history and any pan held back. */
 void test_touchpad_motion_reset(TouchpadMotion* m);
