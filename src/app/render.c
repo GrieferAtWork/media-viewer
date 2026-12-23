@@ -517,9 +517,14 @@ void render_refine(Render* r)
         r->_refine_cells_sampled += sampled;
 
         GpuRenderer* gpu = render_gpu(r);
-        int w = 0, h = 0;
-        const pixel_bgra* finished = media_refine_finished(refine, &w, &h);
+        RECT rect;
+        const pixel_bgra* finished = media_refine_finished(refine, &rect);
         if (gpu && finished) {
+            /* The buffer covers the rect the pass was queued for, not the rows
+               drawn since the last composite: it is drawn over that rect whole. */
+            int fx0 = (int)rect.left,  fy0 = (int)rect.top;
+            int fx1 = (int)rect.right, fy1 = (int)rect.bottom;
+            int w = fx1 - fx0, h = fy1 - fy0;
             GpuPicture* picture = gpu_picture_create(gpu, finished, w, h);
             if (picture) {
                 GpuDraw draw;
@@ -527,10 +532,10 @@ void render_refine(Render* r)
                 draw.picture = picture;      /* borrowed: the pane makes its own copy */
                 draw.src_w   = w;
                 draw.src_h   = h;
-                draw.rect_x0 = x0;
-                draw.rect_y0 = y0;
-                draw.rect_x1 = x1;
-                draw.rect_y1 = y1;
+                draw.rect_x0 = fx0;
+                draw.rect_y0 = fy0;
+                draw.rect_x1 = fx1;
+                draw.rect_y1 = fy1;
                 draw.dst_x1  = w;
                 draw.dst_y1  = h;
                 draw.view_w  = w;

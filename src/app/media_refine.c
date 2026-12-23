@@ -126,6 +126,15 @@ bool media_refine_cells_picture(MediaRefine* r, const GpuPicture* picture,
 
 CellGrid* media_refine_grid(MediaRefine* r) { app_assert(r != NULL); return &r->_cell_cache; }
 
+/* Whether the cached grid holds every cell of destination row dy, columns
+   [dx0, dx1). */
+static bool cells_cover(const CellGrid* g, int dy, int dx0, int dx1)
+{
+    return g->cells && g->exact &&
+           dy >= g->y0 && dy < g->y0 + g->grid_h &&
+           dx0 >= g->x0 && dx1 <= g->x0 + g->grid_w && dx1 > dx0;
+}
+
 /* The cached cell at destination (dx, dy) of the current grid. */
 pixel_bgra* media_refine_cell(const MediaRefine* r, int dx, int dy)
 {
@@ -151,6 +160,7 @@ void media_refine_start(MediaRefine* r, const Image* im, const MediaRect* view,
     r->_pass_x0        = x0; r->_pass_y0 = y0;
     r->_pass_x1        = x1; r->_pass_y1 = y1;
     r->_pass_next_row  = y0;
+    r->_pass_rows_written = 0;
     r->_pass_pending   = true;
 }
 
@@ -160,6 +170,7 @@ void media_refine_clear(MediaRefine* r)
     r->_pass_pending  = false;
     r->_pass_x0 = r->_pass_y0 = r->_pass_x1 = r->_pass_y1 = 0;
     r->_pass_next_row = 0;
+    r->_pass_rows_written = 0;
     r->_pass_pixels   = NULL;
 
     if (r->_pass_stage) { gpu_stage_end(r->_pass_stage); r->_pass_stage = NULL; }
@@ -231,6 +242,8 @@ int media_refine_row(MediaRefine* r, int y, pixel_bgra* bits, int stride, int ro
         return dx1 - dx0;
     }
 
+    if (!cells_cover(&r->_cell_cache, dy, dx0, dx1)) return 0;   /* outside the cached rect */
+
     int sampled = scale_grid_exact(r->_pass_pixels, r->_pass_view.dw, r->_pass_view.dh,
                                   &r->_cell_cache, dy, dx0, dx1);
     if (sampled)
@@ -279,7 +292,9 @@ void media_refine_start_picture(MediaRefine* r, GpuRenderer* gpu, const GpuPictu
     r->_pass_pending      = true;
 }
 
-/* Row y of a device pass, averaged into the pass's own buffer. */
+/* Row y of a device pass, averaged into the pass's own buffer. Every row of the
+   rect is written: cells the cache carried over are blended too, so the buffer
+   never holds a row the pane never painted. */
 int media_refine_row_device(MediaRefine* r, int y)
 {
     app_assert(r != NULL);
@@ -296,33 +311,44 @@ int media_refine_row_device(MediaRefine* r, int y)
     int dx0 = x0 - r->_pass_view.x0;
     int dx1 = x1 - r->_pass_view.x0;
 
-    if (!r->_cell_cache.cells) return 0;   /* no grid: the nearest sample stays on screen */
+    /* A row outside the cached grid has no cells to blend: the pass can never
+       publish a rect with a row missing, so it is dropped and the nearest
+       texels the pane drew stay on screen. */
+    if (!cells_cover(&r->_cell_cache, dy, dx0, dx1)) { media_refine_clear(r); return 0; }
 
     int sampled = scale_grid_exact_bits(r->_pass_source_bits, r->_pass_source_w,
                                         r->_pass_source_h, r->_pass_pitch,
                                         r->_pass_view.dw,
                                         r->_pass_view.dh, &r->_cell_cache, dy, dx0, dx1);
-    if (sampled) {
-        /* The buffer starts at the rect's origin, so the blend's client
-           coordinates are rebased onto it. */
-        pixel_bgra* base = r->_pass_destination -
-                           (size_t)r->_pass_y0 * (size_t)w - (size_t)x0;
-        scale_blend_cells(media_refine_cell(r, dx0, dy), dx1 - dx0,
-                          base, w, x0, y, &r->_pass_background);
-    }
+
+    /* The buffer starts at the rect's origin, so the blend's client
+       coordinates are rebased onto it. */
+    pixel_bgra* base = r->_pass_destination -
+                       (size_t)r->_pass_y0 * (size_t)w - (size_t)x0;
+    scale_blend_cells(media_refine_cell(r, dx0, dy), dx1 - dx0,
+                      base, w, x0, y, &r->_pass_background);
+    ++r->_pass_rows_written;
     return sampled;
 }
 
-const pixel_bgra* media_refine_finished(MediaRefine* r, int* w, int* h)
+/* The finished rect of a device pass, once every row of it has been drawn: NULL
+   while the pass is outstanding or when a row was never averaged. `rect` is the
+   rect the returned pixels cover. */
+const pixel_bgra* media_refine_finished(MediaRefine* r, RECT* rect)
 {
     app_assert(r != NULL);
+    app_assert(rect != NULL);
     if (!r->_pass_pending || !r->_pass_destination) return NULL;
     if (r->_pass_next_row < r->_pass_y1) return NULL;
+    if (r->_pass_rows_written != r->_pass_y1 - r->_pass_y0) return NULL;
+
     if (r->_pass_stage) { gpu_stage_end(r->_pass_stage); r->_pass_stage = NULL; }
     r->_pass_source_bits = NULL;
     r->_pass_pending = false;
-    if (w) *w = r->_pass_x1 - r->_pass_x0;
-    if (h) *h = r->_pass_y1 - r->_pass_y0;
+    rect->left   = r->_pass_x0;
+    rect->top    = r->_pass_y0;
+    rect->right  = r->_pass_x1;
+    rect->bottom = r->_pass_y1;
     return r->_pass_destination;
 }
 

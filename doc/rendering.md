@@ -165,6 +165,10 @@ produces the exact averages afterwards, walking the visible media rows of the it
 
 - each row is computed into the composite buffer and marked in the destination-cell
   cache; once the whole rect is exact, one `render_commit()` publishes it;
+- with the pane on (`doc/gpu.md`) the rows are averaged into the pass's own buffer
+  instead: `media_refine_finished(refine, &rect)` returns it together with the
+  `RECT` it covers - the rect the pass was queued for - only when every row of it
+  was blended, and `render_refine()` draws that rect whole;
 - before every row `render_input_pending()` looks for a UI message in the queue (keys,
   mouse moves, wheel, button presses, `WM_COMMAND`, `WM_APP`, a pending repaint); if
   input is waiting the pass stops where it is. The UI loop dispatches it and calls

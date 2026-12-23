@@ -107,8 +107,12 @@ upload before they report a stage; the UI thread only draws.
 
 A downsample drawn by the device first shows the nearest texel. The exact
 area-averaged rect is still computed row by row on the CPU from a staged copy of
-the source picture; when every row is done the rect becomes a picture of its own
-(`media_refine_cells_picture`, `media_refine_start_picture`). While that picture
+the source picture into the pass's own buffer (`media_refine_cells_picture`,
+`media_refine_start_picture`). Every row of the rect is blended, whether its cells
+were sampled now or carried over by the previous view; a row the cached grid does
+not cover drops the pass. `media_refine_finished(refine, &rect)` returns that
+buffer and the `RECT` it covers - the rect the pass was queued for - once every
+row of it has been written, and the pane draws that rect whole. While that picture
 covers the same view and rect, `media_composite_picture` draws it directly
 (`media_refine_result_picture`) instead of sampling the source again; a view or
 rect change starts a fresh pass.

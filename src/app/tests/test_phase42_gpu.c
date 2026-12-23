@@ -16,6 +16,7 @@
 #include "../input.h"
 #include "../loaderthread.h"
 #include "../media.h"
+#include "../media_refine.h"
 #include "../render.h"
 #include "../transform.h"
 #include "../ui_bar.h"
@@ -709,6 +710,189 @@ static void t42_18_decode_outlives_the_window(Window* win)
     expect_device_like_cpu(win, 0, "the pane draws after a decode outlived another window");
 }
 
+/* ------------------------------------- T42.41 a resumed pass covers its rect */
+
+/* A pass stopped halfway and finished later: its buffer holds the whole rect the
+   composite queued, so the picture it uploads covers that rect, not only the rows
+   drawn since the last composite. */
+static void t42_41_resumed_refinement_covers_its_rect(Window* win)
+{
+    Config* cfg = window_config(win);
+    gpu_on(win);
+    config_set(cfg, "zoom-step", "1");
+    config_set(cfg, "downscale-image", "linear");
+    require_fixture_media100x50_ppm();
+
+    Render* r = window_render(win);
+    test_frame_free(test_scene(win, "media100x50.ppm", 640, 480));
+    transform_set_mode(media_view(render_media(r)), ZOOM_FIT);          /* 32/5 */
+    test_press(win, CMD_ZOOM_OUT, 3);                                   /* 4/5: 80x40 */
+    ui_invalidate(r);
+    test_input_pump(win);
+
+    GpuRenderer* gpu = pane_of(win);
+    expect(gpu != NULL, "the window has no media pane");
+    if (!gpu) return;
+
+    int x0, y0, x1, y1;
+    media_rect(win, &x0, &y0, &x1, &y1);
+    expect(x1 - x0 == 80 && y1 - y0 == 40, "the view is %dx%d, expected 80x40",
+           x1 - x0, y1 - y0);
+
+    /* The same view composited by the CPU: the exact averaged picture. */
+    config_set(cfg, "gpu-rendering", "false");
+    ui_invalidate(r);
+    test_input_pump(win);
+    Frame* ref = test_frame_capture(win, r);
+    config_set(cfg, "gpu-rendering", "true");
+    ui_invalidate(r);
+    test_input_pump(win);
+
+    int ax0, ay0, ax1, ay1;
+    display_area(win, &ax0, &ay0, &ax1, &ay1);
+
+    /* The state an interrupted pass leaves: half its rows averaged, the rest
+       still outstanding. The composite queues the pass again from its first row. */
+    render_stage(r);
+    render_commit(r);
+
+    MediaRefine* refine = media_refine(render_media(r));
+    int px0, py0, px1, py1;
+    expect(media_refine_range(refine, &px0, &py0, &px1, &py1),
+           "the composite queued no refinement pass");
+    expect(px0 == x0 && py0 == y0 && px1 == x1 && py1 == y1,
+           "the pass covers %d,%d..%d,%d, the media rect is %d,%d..%d,%d",
+           px0, py0, px1, py1, x0, y0, x1, y1);
+
+    int half = (py1 - py0) / 2;
+    for (int y = py0; y < py0 + half; ++y) media_refine_row_device(refine, y);
+
+    RECT rect;
+    expect(media_refine_finished(refine, &rect) == NULL,
+           "a pass with rows %d..%d still outstanding published a picture",
+           py0 + half, py1);
+
+    render_refine(r);                                  /* the rest, then the upload */
+    expect(!media_refine_range(refine, &px0, &py0, &px1, &py1),
+           "the resumed pass left rows %d..%d outstanding", px0, px1);
+
+    int w = 0, h = 0;
+    pixel_bgra* dev = device_pixels(win, &w, &h);
+    expect(dev != NULL && w == ax1 - ax0 && h == ay1 - ay0,
+           "the pane drew %dx%d of the %dx%d display area", w, h, ax1 - ax0, ay1 - ay0);
+    expect_region_like(ref, ax0, ay0, dev, w, h, 1,
+                       "the resumed pass draws its whole rect");
+    free(dev);
+    test_frame_free(ref);
+}
+
+/* ------------------------------------- T42.42 carried cells still paint rows */
+
+/* A pan that clips the media to a smaller rect while every cell of it is already
+   in the cache: nothing is resampled, yet the pass's fresh buffer is written row
+   by row all the same, so the picture it uploads holds the media and not whatever
+   the allocator left in it. */
+static void t42_42_carried_cells_still_paint(Window* win)
+{
+    Config* cfg = window_config(win);
+    gpu_on(win);
+    config_set(cfg, "zoom-step", "1");
+    config_set(cfg, "downscale-image", "linear");
+    config_set(cfg, "upscale-image", "nearest");
+    require_fixture_media100x50_ppm();
+
+    Render* r = window_render(win);
+    test_frame_free(test_scene(win, "media100x50.ppm", 640, 480));
+    transform_set_mode(media_view(render_media(r)), ZOOM_FIT);          /* 32/5 */
+    test_press(win, CMD_ZOOM_OUT, 3);                                   /* 4/5: 80x40 */
+    ui_invalidate(r);
+    test_input_pump(win);
+
+    GpuRenderer* gpu = pane_of(win);
+    expect(gpu != NULL, "the window has no media pane");
+    if (!gpu) return;
+
+    MediaRefine* refine = media_refine(render_media(r));
+    expect(test_media_cell_cache_cells(refine) == 80 * 40,
+           "the 80x40 view caches %d cells", test_media_cell_cache_cells(refine));
+
+    int x0, y0, x1, y1;
+    media_rect(win, &x0, &y0, &x1, &y1);
+    expect(x1 - x0 == 80 && y1 - y0 == 40, "the media is shown as %dx%d", x1 - x0, y1 - y0);
+
+    /* Sliding the media out of the area shortens the rect it covers; the cells
+       that stay are all cached. */
+    transform_pan(media_view(render_media(r)), 300, 0);
+    int cells0 = test_render_refine_cells(r);
+    ui_invalidate(r);
+    test_input_pump(win);
+
+    int nx0, ny0, nx1, ny1;
+    media_rect(win, &nx0, &ny0, &nx1, &ny1);
+    expect(nx0 > x0 && nx1 - nx0 == 60 && ny1 - ny0 == 40,
+          "the pan clipped the rect %d,%d..%d,%d to %d,%d..%d,%d",
+          x0, y0, x1, y1, nx0, ny0, nx1, ny1);
+    expect(test_render_refine_cells(r) == cells0,
+           "the clipped rect resampled %d cells, all of them cached",
+           test_render_refine_cells(r) - cells0);
+
+    int px0, py0, px1, py1;
+    expect(!media_refine_range(refine, &px0, &py0, &px1, &py1),
+           "the pass over the cached cells left rows %d..%d outstanding", py0, py1);
+
+    /* The exact 80x40 average of the fixture's pixels, cell by cell. */
+    const int sw = 100, sh = 50, dw = 80, dh = 40;
+    pixel_bgra* src  = (pixel_bgra*)malloc((size_t)sw * sh * sizeof(pixel_bgra));
+    pixel_bgra* want = (pixel_bgra*)malloc((size_t)dw * dh * sizeof(pixel_bgra));
+    if (!src || !want) {
+        free(src); free(want);
+        expect(false, "no memory for the reference downsample");
+        return;
+    }
+    for (int y = 0; y < sh; ++y)
+        for (int x = 0; x < sw; ++x)
+            src[(size_t)y * sw + x] = fixture_expected_pixel(13, x, y);
+    expect(test_scale_linear(src, sw, sh, want, dw, dh), "the reference downsample failed");
+
+    int ax0, ay0, ax1, ay1;
+    display_area(win, &ax0, &ay0, &ax1, &ay1);
+
+    int w = 0, h = 0;
+    pixel_bgra* dev = device_pixels(win, &w, &h);
+    expect(dev != NULL && w == ax1 - ax0 && h == ay1 - ay0,
+           "the pane drew %dx%d of the %dx%d display area", w, h, ax1 - ax0, ay1 - ay0);
+
+    int worst = 0, wx = nx0, wy = ny0;
+    if (dev) {
+        for (int y = 0; y < ny1 - ny0; ++y) {
+            for (int x = 0; x < nx1 - nx0; ++x) {
+                pixel_bgra got  = dev[(size_t)(ny0 + y - ay0) * (size_t)w + (size_t)(nx0 + x - ax0)];
+                pixel_bgra aim  = want[(size_t)y * dw + x];
+                int diff = pixel_bgra_getr(got) - pixel_bgra_getr(aim); if (diff < 0) diff = -diff;
+                int d2   = pixel_bgra_getg(got) - pixel_bgra_getg(aim); if (d2 < 0) d2 = -d2;
+                if (d2 > diff) diff = d2;
+                d2 = pixel_bgra_getb(got) - pixel_bgra_getb(aim); if (d2 < 0) d2 = -d2;
+                if (d2 > diff) diff = d2;
+                if (diff > worst) { worst = diff; wx = nx0 + x; wy = ny0 + y; }
+            }
+        }
+    }
+
+    if (worst > 1) {
+        pixel_bgra got  = dev[(size_t)(wy - ay0) * (size_t)w + (size_t)(wx - ax0)];
+        pixel_bgra aim  = want[(size_t)(wy - ny0) * dw + (wx - nx0)];
+        expect(false, "the picture uploaded from cached cells differs from the averages by "
+                      "%d at (%d,%d): wanted %d,%d,%d, pane %d,%d,%d",
+               worst, wx, wy,
+               pixel_bgra_getr(aim), pixel_bgra_getg(aim), pixel_bgra_getb(aim),
+               pixel_bgra_getr(got),  pixel_bgra_getg(got),  pixel_bgra_getb(got));
+    }
+
+    free(dev);
+    free(src);
+    free(want);
+}
+
 const Test phase42_gpu_tests[] = {
     INTEGRATION_TEST("T42.1",  "the media pane is on the CPU unless a test turns it on",   t42_1_off_by_default),
     INTEGRATION_TEST("T42.2",  "the pane is a child window over the display area",        t42_2_pane_is_a_child_window),
@@ -728,5 +912,7 @@ const Test phase42_gpu_tests[] = {
     INTEGRATION_TEST("T42.16", "the pane's events reach the window's input handling",        t42_16_pane_events_reach_the_window),
     INTEGRATION_TEST("T42.17", "the media a navigation lands on is shown",                   t42_17_navigation_shows_the_new_media),
     INTEGRATION_TEST("T42.18", "a pane waits for a decode that outlived its window",         t42_18_decode_outlives_the_window),
+    INTEGRATION_TEST("T42.41", "a resumed refinement pass draws the rect it queued",         t42_41_resumed_refinement_covers_its_rect),
+    INTEGRATION_TEST("T42.42", "refined cells carried over by a pan still paint the rect",   t42_42_carried_cells_still_paint),
     TEST_TABLE_END,
 };

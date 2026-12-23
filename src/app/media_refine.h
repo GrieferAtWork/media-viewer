@@ -33,6 +33,7 @@ typedef struct MediaRefine {
     int                  _pass_x0, _pass_y0;   /* [valid_if(_pass_pending)] destination rect of the pass */
     int                  _pass_x1, _pass_y1;   /* [valid_if(_pass_pending)] ... [x0,x1) x [y0,y1) */
     int                  _pass_next_row;       /* [valid_if(_pass_pending)] first row not yet drawn */
+    int                  _pass_rows_written;   /* [valid_if(_pass_pending)] device rows blended into _pass_destination */
     bool                 _pass_pending;        /* a pass is outstanding */
 
     /* The same pass drawn through the media pane's renderer: the source texels
@@ -87,12 +88,15 @@ void media_refine_start_picture(MediaRefine* refine, GpuRenderer* gpu, const Gpu
                                 int x0, int y0, int x1, int y1);
 
 /* Draw row `y` of a device pass into its destination buffer; returns how many
-   cells the row sampled. */
+   cells the row sampled. A row the cached grid cannot cover drops the pass: its
+   destination buffer would stay unwritten. */
 int media_refine_row_device(MediaRefine* refine, int y);
 
-/* The finished rect of a device pass, once every row is averaged: NULL while the
-   pass is outstanding. `w`/`h` are the rect's size. */
-const pixel_bgra* media_refine_finished(MediaRefine* refine, int* w, int* h);
+/* The finished rect of a device pass, once every row of it is drawn: NULL while
+   the pass is outstanding or when a row was never averaged. `rect` is the rect the
+   returned pixels cover - the whole rect the pass was queued for, not the rows
+   drawn since the last composite. */
+const pixel_bgra* media_refine_finished(MediaRefine* refine, RECT* rect);
 
 /* The pass takes over `picture`, destroying the one it held; the caller must
    set its own pointer to NULL. `w`/`h` are the rect the picture covers. */
