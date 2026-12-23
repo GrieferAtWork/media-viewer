@@ -417,15 +417,15 @@ void gpu_present(GpuRenderer* gpu)
         if ((draw.decoder || picture) && rx1 > rx0 && ry1 > ry0 &&
             draw.dst_x1 > draw.dst_x0 && draw.dst_y1 > draw.dst_y0) {
             if (draw.decoder) draw_decoder(gpu, &draw, rx0, ry0, rx1, ry1, src_w, src_h);
-            else            draw_picture(gpu, gpu->_target_view,
-                                         &draw, picture, rx0, ry0, rx1, ry1, src_w, src_h,
-                                         gpu->_origin_x, gpu->_origin_y);
+            else              draw_picture(gpu, gpu->_target_view,
+                                           &draw, picture, rx0, ry0, rx1, ry1, src_w, src_h,
+                                           gpu->_origin_x, gpu->_origin_y);
         }
 
         gpu->_context->lpVtbl->Flush(gpu->_context);
         if (gpu->_back)
             gpu->_context->lpVtbl->CopyResource(gpu->_context, (ID3D11Resource*)gpu->_back,
-                                               (ID3D11Resource*)gpu->_target);
+                                                (ID3D11Resource*)gpu->_target);
         gle_warnif(gpu->_chain->lpVtbl->Present(gpu->_chain, 0, 0) != S_OK);
         ++gpu->_present_count;
     }
