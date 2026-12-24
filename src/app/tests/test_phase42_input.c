@@ -122,6 +122,26 @@ static void t42_28_middle_button_on_the_pane_zooms(Window* win)
 
 /* ------------------------------------- T42.29 a double click on the pane */
 
+/* The pane's own window class is what makes the system report a double click:
+   a class without CS_DBLCLKS is handed two plain presses and never a
+   WM_LBUTTONDBLCLK. */
+static void expect_pane_class_sends_double_clicks(HWND pane)
+{
+    wchar_t name[64];
+    expect(GetClassNameW(pane, name, (int)(sizeof name / sizeof name[0])) != 0,
+           "the media pane window has no class name");
+
+    WNDCLASSEXW cls;
+    memset(&cls, 0, sizeof cls);
+    cls.cbSize = sizeof cls;
+    expect(GetClassInfoExW(GetModuleHandleW(NULL), name, &cls) != 0,
+           "the media pane's window class is not registered");
+
+    expect((cls.style & CS_DBLCLKS) != 0,
+           "the media pane's window class has style %lx: the system sends it two presses "
+           "instead of a double click", (unsigned long)cls.style);
+}
+
 static void t42_29_double_click_on_the_pane_toggles_fullscreen(Window* win)
 {
     gpu_on(win);
@@ -134,16 +154,29 @@ static void t42_29_double_click_on_the_pane_toggles_fullscreen(Window* win)
     expect(pane != NULL, "the media pane has no window to receive clicks");
     if (!pane) return;
 
+    expect_pane_class_sends_double_clicks(pane);
+
     int cx = 0, cy = 0;
     pane_centre(win, &cx, &cy);
 
     bool off = window_is_fullscreen(win);
+    int fullscreen_runs = test_input_command_exec_count(win, CMD_TOGGLE_FULLSCREEN);
+
+    /* The messages one real double click produces on a CS_DBLCLKS class. */
+    gle_warnif(!PostMessageW(pane, WM_LBUTTONDOWN,   MK_LBUTTON, MAKELONG(cx, cy)));
     gle_warnif(!PostMessageW(pane, WM_LBUTTONDBLCLK, MK_LBUTTON, MAKELONG(cx, cy)));
+    gle_warnif(!PostMessageW(pane, WM_LBUTTONUP,     0,          MAKELONG(cx, cy)));
     test_input_pump(win);
+
     expect(window_is_fullscreen(win) != off, "a double click on the pane left fullscreen at %d",
            window_is_fullscreen(win) ? 1 : 0);
+    expect(test_input_command_exec_count(win, CMD_TOGGLE_FULLSCREEN) == fullscreen_runs + 1,
+           "the double click on the pane ran %d fullscreen commands",
+           test_input_command_exec_count(win, CMD_TOGGLE_FULLSCREEN) - fullscreen_runs);
 
+    gle_warnif(!PostMessageW(pane, WM_LBUTTONDOWN,   MK_LBUTTON, MAKELONG(cx, cy)));
     gle_warnif(!PostMessageW(pane, WM_LBUTTONDBLCLK, MK_LBUTTON, MAKELONG(cx, cy)));
+    gle_warnif(!PostMessageW(pane, WM_LBUTTONUP,     0,          MAKELONG(cx, cy)));
     test_input_pump(win);
     expect(window_is_fullscreen(win) == off, "the second double click did not return to the window");
 }

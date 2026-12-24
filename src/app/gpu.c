@@ -539,6 +539,7 @@ static bool register_pane_class(void)
     if (!g_pane_class_registered) {
         WNDCLASSW wc;
         memset(&wc, 0, sizeof wc);
+        wc.style         = CS_DBLCLKS;   /* without it the pane gets two presses, never a double-click */
         wc.lpfnWndProc   = pane_window_proc;
         wc.hInstance     = GetModuleHandleW(NULL);
         wc.lpszClassName = g_pane_class;

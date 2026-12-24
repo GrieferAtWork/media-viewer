@@ -46,6 +46,9 @@ old buffers to be gone; a stale view keeps the texture it looks at alive.
 device's - a text item, whose pane is the display area - gets its pane hidden
 before the composite runs, so nothing covers the text pane.
 
+The pane class is registered with `CS_DBLCLKS`, so a double click on the pane
+arrives as `WM_LBUTTONDBLCLK` like it does on the main window.
+
 Mouse messages the pane window receives (`WM_MOUSEMOVE`, the button messages,
 `WM_MOUSEWHEEL`, `WM_MOUSEHWHEEL`, `WM_SETCURSOR`, `WM_MOUSELEAVE` and `WM_INPUT`)
 are forwarded to the owner window, the pointer ones with their coordinates mapped
