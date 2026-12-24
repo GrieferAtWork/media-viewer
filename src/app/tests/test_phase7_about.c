@@ -1,3 +1,4 @@
+#include "../application_windows.h"
 #include "../definc.h"
 //
 
@@ -31,8 +32,8 @@ static void t7_67_about_toggle(Window* win)
     expect(about != NULL, "F1 did not open the About window: %s", util_last_error());
     if (!about) return;
 
-    expect(IsWindow(about_window_handle(about)), "the About window has no HWND");
-    expect(IsWindow(about_window_notices(about)), "the About window has no notice area");
+    expect(app_IsWindow(test_app(), about_window_handle(about)), "the About window has no HWND");
+    expect(app_IsWindow(test_app(), about_window_notices(about)), "the About window has no notice area");
 
     test_press(win, CMD_ABOUT, 1);
     expect(window_about(win) == NULL, "a second F1 did not close the About window");
@@ -49,10 +50,10 @@ static void t7_68_about_close_button(Window* win)
     if (!about) return;
 
     HWND hwnd = about_window_handle(about);
-    SendMessageW(hwnd, WM_CLOSE, 0, 0);
+    app_SendMessageW(test_app(), hwnd, WM_CLOSE, 0, 0);
 
     expect(window_about(win) == NULL, "WM_CLOSE left the About window object behind");
-    expect(!IsWindow(hwnd), "WM_CLOSE did not destroy the About window");
+    expect(!app_IsWindow(test_app(), hwnd), "WM_CLOSE did not destroy the About window");
 }
 
 /* -------------------------------------------------------------- T7.69 */
@@ -65,7 +66,7 @@ static void t7_69_about_notice_control(Window* win)
     expect(about != NULL, "F1 did not open the About window: %s", util_last_error());
     if (!about) return;
 
-    LONG style = GetWindowLongW(about_window_notices(about), GWL_STYLE);
+    LONG style = app_GetWindowLongW(test_app(), about_window_notices(about), GWL_STYLE);
     expect((style & WS_VSCROLL) != 0, "the notice area has no vertical scrollbar");
     expect((style & ES_MULTILINE) != 0, "the notice area is not multiline");
     expect((style & ES_READONLY) != 0, "the notice area can be typed into");
@@ -150,7 +151,7 @@ static void t7_74_about_escape(Window* win)
     expect(about != NULL, "F1 did not open the About window: %s", util_last_error());
     if (!about) return;
 
-    SendMessageW(about_window_notices(about), WM_KEYDOWN, VK_ESCAPE, 0);
+    app_SendMessageW(test_app(), about_window_notices(about), WM_KEYDOWN, VK_ESCAPE, 0);
     expect(window_about(win) == NULL, "ESC in the notice area left the About window open");
 
     test_press(win, CMD_ABOUT, 1);
@@ -158,7 +159,7 @@ static void t7_74_about_escape(Window* win)
     expect(about != NULL, "F1 did not re-open the About window: %s", util_last_error());
     if (!about) return;
 
-    SendMessageW(about_window_handle(about), WM_KEYDOWN, VK_ESCAPE, 0);
+    app_SendMessageW(test_app(), about_window_handle(about), WM_KEYDOWN, VK_ESCAPE, 0);
     expect(window_about(win) == NULL, "ESC on the window itself left it open");
 }
 
@@ -173,10 +174,10 @@ static void t7_75_about_dies_with_owner(Window* win)
     if (!about) return;
 
     HWND about_hwnd = about_window_handle(about);
-    SendMessageW(window_handle(win), WM_CLOSE, 0, 0);
+    app_SendMessageW(test_app(), window_handle(win), WM_CLOSE, 0, 0);
 
     expect(window_about(win) == NULL, "closing the app left the About window object behind");
-    expect(!IsWindow(about_hwnd), "closing the app left the About window alive");
+    expect(!app_IsWindow(test_app(), about_hwnd), "closing the app left the About window alive");
 }
 
 /* -------------------------------------------------------------- T7.76 */
@@ -237,7 +238,7 @@ static void t7_78_about_notice_fits(Window* win)
     test_about_set_size_logical(about, 120, 120);
 
     RECT client;
-    expect(GetClientRect(about_window_handle(about), &client), "the About window has no client area");
+    expect(app_GetClientRect(test_app(), about_window_handle(about), &client), "the About window has no client area");
 
     int x, y, w, h;
     expect(test_about_notice_rect(about, &x, &y, &w, &h), "no notice area to measure");

@@ -1,3 +1,4 @@
+#include "../application_windows.h"
 #include "../definc.h"
 //
 
@@ -780,8 +781,8 @@ static void t22_18_pages_step_without_playing(Window* win)
     HWND bar = ui_bar_control(window_bar(win), SLOT_SEEK);
     expect(bar != NULL, "there is no seek control for a multi-page TIFF");
     if (bar) {
-        int lo = (int)SendMessageW(bar, TBM_GETRANGEMIN, 0, 0);
-        int hi = (int)SendMessageW(bar, TBM_GETRANGEMAX, 0, 0);
+        int lo = (int)app_SendMessageW(test_app(), bar, TBM_GETRANGEMIN, 0, 0);
+        int hi = (int)app_SendMessageW(test_app(), bar, TBM_GETRANGEMAX, 0, 0);
         expect(lo == 0 && hi == 1, "the seek bar spans %d..%d for a two-page TIFF", lo, hi);
     }
 

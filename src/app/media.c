@@ -1,4 +1,5 @@
 #include "definc.h"
+#include "application_windows.h"
 
 #include "media.h"
 
@@ -190,7 +191,7 @@ static void media_watch_notice(void* cookie, WatchAction action, const char* pat
 {
     Media* m = (Media*)cookie;
     HWND hwnd = window_handle(m->_owner_window);
-    if (hwnd) gle_warnif(!PostMessageW(hwnd, WM_CHANGE_WATCH, (WPARAM)action, (LPARAM)heap_strdup(path)));
+    if (hwnd) gle_warnif(!app_PostMessageW(window_app(m->_owner_window), hwnd, WM_CHANGE_WATCH, (WPARAM)action, (LPARAM)heap_strdup(path)));
 }
 
 Media* media_create(Window* owner_window, const char* path, bool displayed,

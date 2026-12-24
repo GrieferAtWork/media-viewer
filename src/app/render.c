@@ -1,4 +1,5 @@
 #include "definc.h"
+#include "application_windows.h"
 
 #include "render.h"
 
@@ -249,7 +250,7 @@ static bool create_buffer(Render* r, int w, int h)
     if (w <= 0 || h <= 0) return false;
 
     HWND hwnd = window_handle(r->_owner_window);
-    HDC  ref  = GetDC(hwnd);
+    HDC  ref  = app_GetDC(window_app(r->_owner_window), hwnd);
     gle_warnif(!ref);
 
     r->_viewport_width  = w;
@@ -269,7 +270,7 @@ static bool create_buffer(Render* r, int w, int h)
     r->_scene_dc = CreateCompatibleDC(ref);
     if (r->_scene_bitmap && r->_scene_dc) gle_warnif(SelectObject(r->_scene_dc, r->_scene_bitmap) == HGDI_ERROR);
 
-    ReleaseDC(hwnd, ref);
+    app_ReleaseDC(window_app(r->_owner_window), hwnd, ref);
 
     if (!r->_scene_bits || !r->_scene_dc) {
         util_set_error("could not allocate the %dx%d render buffer", w, h);
@@ -493,11 +494,11 @@ void render_commit(Render* r)
     HWND hwnd = window_handle(r->_owner_window);
     if (!hwnd) return;
 
-    HDC dc = GetDC(hwnd);
+    HDC dc = app_GetDC(window_app(r->_owner_window), hwnd);
     if (dc) {
         gle_warnif(!BitBlt(dc, 0, 0, r->_viewport_width, r->_viewport_height,
                            r->_scene_dc, r->_viewport_x, r->_viewport_y, SRCCOPY));
-        ReleaseDC(hwnd, dc);
+        app_ReleaseDC(window_app(r->_owner_window), hwnd, dc);
 #ifndef WITHOUT_TESTS
         r->_blit_count++;
 #endif // !WITHOUT_TESTS
@@ -531,7 +532,7 @@ void render_paint(Render* r, HDC dc)
 bool render_input_pending(void)
 {
     MSG msg;
-    if (PeekMessageW(&msg, NULL, 0, (UINT)-1,
+    if (app_PeekMessageW(NULL, &msg, NULL, 0, (UINT)-1,
                      PM_NOREMOVE | PM_QS_INPUT | PM_QS_PAINT |
                      PM_QS_SENDMESSAGE | PM_QS_POSTMESSAGE))
         return true;

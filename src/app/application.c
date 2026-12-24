@@ -1,4 +1,5 @@
 #include "definc.h"
+#include "application_windows.h"
 
 #include "application.h"
 
@@ -89,22 +90,22 @@ const char* app_session_file(Application* app)
 /* A handle this app kept: valid as long as its window is. A dialog closed by
    its title bar or by the system leaves nothing behind that could clear it, so
    the handle is forgotten the moment it stops being a window. */
-static HWND app_live_window(HWND hwnd)
+static HWND app_live_window(Application* app, HWND hwnd)
 {
-    return (hwnd && IsWindow(hwnd)) ? hwnd : NULL;
+    return (hwnd && app_IsWindow(app, hwnd)) ? hwnd : NULL;
 }
 
 HWND app_settings_window(Application* app)
 {
     app_assert(app != NULL);
-    app->_settings = app_live_window(app->_settings);
+    app->_settings = app_live_window(app, app->_settings);
     return app->_settings;
 }
 
 HWND app_about_window(Application* app)
 {
     app_assert(app != NULL);
-    app->_about = app_live_window(app->_about);
+    app->_about = app_live_window(app, app->_about);
     return app->_about;
 }
 
@@ -119,7 +120,7 @@ SettingsWindow* app_settings_open(Application* app, HWND parent)
     if (!h) return NULL;
 
     app->_settings = h;
-    if (!stubs_active()) ShowWindow(h, SW_SHOW);
+    if (!stubs_active()) app_ShowWindow(app, h, SW_SHOW);
     return settings_window_current(app);
 }
 
@@ -145,7 +146,7 @@ AboutWindow* app_about_open(Application* app, Window* owner)
     if (!h) return NULL;
 
     app->_about = h;
-    if (!stubs_active()) ShowWindow(h, SW_SHOW);
+    if (!stubs_active()) app_ShowWindow(app, h, SW_SHOW);
     return about_window_current(app);
 }
 

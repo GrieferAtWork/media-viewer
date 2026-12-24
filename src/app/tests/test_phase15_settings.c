@@ -1,3 +1,4 @@
+#include "../application_windows.h"
 #include "test_phase15_settings.h"
 
 #include <commctrl.h>
@@ -45,7 +46,7 @@ void test_settings_click(SettingsWindow* s, const char* which)
 {
     HWND h = test_settings_button(s, which);
     expect(h != NULL, "the %s button is missing", which);
-    if (h) SendMessageW(h, BM_CLICK, 0, 0);
+    if (h) app_SendMessageW(test_app(), h, BM_CLICK, 0, 0);
 }
 
 /* -------------------------------------------------------------- T15.1 */
@@ -429,7 +430,7 @@ static void t15_13_all_page_scrolls_and_filters(void)
            "the zoom-step row has no geometry");
     int top = y;
 
-    SendMessageW(test_settings_scrollbar(s), WM_VSCROLL, SB_PAGEDOWN, 0);
+    app_SendMessageW(test_app(), test_settings_scrollbar(s), WM_VSCROLL, SB_PAGEDOWN, 0);
     expect(test_settings_scroll(s, &max, &pos), "the scrollbar vanished");
     expect(pos > 0, "paging down left the scroll position at %d", pos);
     expect(test_settings_row_rect(s, "zoom-step", &x, &y, &w, &h),
@@ -440,8 +441,8 @@ static void t15_13_all_page_scrolls_and_filters(void)
     HWND filter = test_settings_filter(s);
     expect(filter != NULL, "the All settings page has no filter box");
     if (filter) {
-        gle_warnif(!SetWindowTextW(filter, L"zoom"));
-        SendMessageW(s->_panel, WM_COMMAND,
+        gle_warnif(!app_SetWindowTextW(test_app(), filter, L"zoom"));
+        app_SendMessageW(test_app(), s->_panel, WM_COMMAND,
                      MAKELONG((int)(UINT_PTR)(7000), EN_CHANGE), (LPARAM)filter);
 
         int listed = test_settings_control_count(s);
@@ -492,7 +493,7 @@ static void t15_14_tab_strip_paints_and_fits(void)
     if (!f) { settings_window_close(s); return; }
 
     RECT client;
-    gle_warnif(!GetClientRect(s->_hwnd, &client));
+    gle_warnif(!app_GetClientRect(test_app(), s->_hwnd, &client));
     int cw = client.right - client.left;
 
     for (int i = 0; i < test_settings_tab_count(s); ++i) {
@@ -583,10 +584,10 @@ static void t15_16_swatch_visible_against_dark_panel(void)
 static int ink_count(HWND hwnd, const Frame* f)
 {
     RECT rc;
-    if (!GetWindowRect(hwnd, &rc)) return 0;
+    if (!app_GetWindowRect(test_app(), hwnd, &rc)) return 0;
     POINT tl = { rc.left, rc.top };
-    HWND parent = GetParent(hwnd);
-    if (!parent || !ScreenToClient(parent, &tl)) return 0;
+    HWND parent = app_GetParent(test_app(), hwnd);
+    if (!parent || !app_ScreenToClient(test_app(), parent, &tl)) return 0;
     return differing_pixels(f, tl.x, tl.y, rc.right - rc.left, rc.bottom - rc.top);
 }
 
@@ -632,7 +633,7 @@ static void t15_18_clicking_a_tab_selects_it(void)
     expect(TabCtrl_GetItemRect(test_settings_tab_control(s), 4, &item), "tab 4 has no rectangle");
 
     HWND tabs = test_settings_tab_control(s);
-    SendMessageW(tabs, WM_LBUTTONDOWN, 0,
+    app_SendMessageW(test_app(), tabs, WM_LBUTTONDOWN, 0,
                  MAKELONG(item.left + (item.right - item.left) / 2,
                           item.top  + (item.bottom - item.top) / 2));
 
@@ -654,7 +655,7 @@ static void t15_44_headings_are_bold_and_options_indented(void)
     test_settings_tab(s, "general");
 
     HWND hwnd = s->_hwnd;
-    UINT dpi = GetDpiForWindow(hwnd);
+    UINT dpi = app_GetDpiForWindow(test_app(), hwnd);
     int pad = dpi_scale(SET_PAD, dpi), indent = dpi_scale(SET_INDENT, dpi);
 
     expect(test_settings_heading_count(s) > 0, "the general page has no section headings");
@@ -676,14 +677,14 @@ static void t15_44_headings_are_bold_and_options_indented(void)
     if (!plain_font) { settings_window_close(s); return; }
 
     static const wchar_t probe[] = L"Surface";
-    HDC dc = GetDC(hwnd);
+    HDC dc = app_GetDC(test_app(), hwnd);
     SIZE bold = { 0, 0 }, normal = { 0, 0 };
     if (dc) {
         gle_warnif(SelectObject(dc, s->_head_font) == HGDI_ERROR);
         gle_warnif(!GetTextExtentPoint32W(dc, probe, (int)wcslen(probe), &bold));
         gle_warnif(SelectObject(dc, plain_font) == HGDI_ERROR);
         gle_warnif(!GetTextExtentPoint32W(dc, probe, (int)wcslen(probe), &normal));
-        ReleaseDC(hwnd, dc);
+        app_ReleaseDC(test_app(), hwnd, dc);
     }
     gle_warnif(!DeleteObject(plain_font));
     expect(bold.cx > normal.cx, "the heading font is not bold: %d px wide, a plain font of the "
@@ -737,7 +738,7 @@ static void t15_48_warnings_sit_in_the_status_band(void)
     if (!s) return;
 
     HWND hwnd = s->_hwnd;
-    UINT dpi = GetDpiForWindow(hwnd);
+    UINT dpi = app_GetDpiForWindow(test_app(), hwnd);
 
     test_settings_tab(s, "colors");
 
@@ -754,10 +755,10 @@ static void t15_48_warnings_sit_in_the_status_band(void)
 
     HWND edit = test_settings_control(s, "text-selection-color");
     if (edit) {
-        gle_warnif(!SetWindowTextW(edit, L"#12z456"));
-        HWND owner = GetParent(edit);
+        gle_warnif(!app_SetWindowTextW(test_app(), edit, L"#12z456"));
+        HWND owner = app_GetParent(test_app(), edit);
         gle_warnif(!owner);
-        SendMessageW(owner, WM_COMMAND,
+        app_SendMessageW(test_app(), owner, WM_COMMAND,
                      MAKELONG(SET_ID_CONTROL + (int)(config_find_key("text-selection-color") -
                                                   config_key_table()), EN_CHANGE),
                      (LPARAM)edit);
@@ -769,7 +770,7 @@ static void t15_48_warnings_sit_in_the_status_band(void)
            "the warning line has no rectangle");
 
     RECT client;
-    expect(GetClientRect(hwnd, &client), "the settings window has no client area");
+    expect(app_GetClientRect(test_app(), hwnd, &client), "the settings window has no client area");
     int foot_top = (client.bottom - client.top) - (int)(s->_foot_h);
     expect(wy >= foot_top, "the warning line is at %d, above the status band starting at %d",
            wy, foot_top);
@@ -864,7 +865,7 @@ static void t15_67_save_closes_the_dialog(void)
     test_settings_click(s, "save");
 
     expect(settings_window_current(test_app()) == NULL, "the settings window is still open after Save");
-    expect(!IsWindow(dialog), "Save left the settings window alive");
+    expect(!app_IsWindow(test_app(), dialog), "Save left the settings window alive");
 
     char* live = test_config_value_text(cfg, "zoom-step");
     expect(live && strcmp(live, "0.2") == 0, "after Save zoom-step reads '%s'", live ? live : "");

@@ -1,4 +1,5 @@
 #include "definc.h"
+#include "application_windows.h"
 
 #include "media_overlay.h"
 
@@ -37,10 +38,10 @@ void media_overlay_init(MediaOverlay* overlay)
 void media_overlay_fini(MediaOverlay* overlay)
 {
     app_assert(overlay != NULL);
-    if (overlay->_open_externally_button && IsWindow(overlay->_open_externally_button))
-        gle_warnif(!DestroyWindow(overlay->_open_externally_button));
-    if (overlay->_retry_button && IsWindow(overlay->_retry_button))
-        gle_warnif(!DestroyWindow(overlay->_retry_button));
+    if (overlay->_open_externally_button && app_IsWindow(NULL, overlay->_open_externally_button))
+        gle_warnif(!app_DestroyWindow(NULL, overlay->_open_externally_button));
+    if (overlay->_retry_button && app_IsWindow(NULL, overlay->_retry_button))
+        gle_warnif(!app_DestroyWindow(NULL, overlay->_retry_button));
     if (overlay->_button_theme) {
         LibUxtheme* ux = uxtheme_require();
         if (ux) gle_warnif(ux->CloseThemeData(overlay->_button_theme) != S_OK);
@@ -52,10 +53,10 @@ void media_overlay_fini(MediaOverlay* overlay)
 void media_overlay_hide_error_buttons(MediaOverlay* overlay)
 {
     app_assert(overlay != NULL);
-    if (overlay->_open_externally_button && IsWindow(overlay->_open_externally_button))
-        ShowWindow(overlay->_open_externally_button, SW_HIDE);
-    if (overlay->_retry_button && IsWindow(overlay->_retry_button))
-        ShowWindow(overlay->_retry_button, SW_HIDE);
+    if (overlay->_open_externally_button && app_IsWindow(NULL, overlay->_open_externally_button))
+        app_ShowWindow(NULL, overlay->_open_externally_button, SW_HIDE);
+    if (overlay->_retry_button && app_IsWindow(NULL, overlay->_retry_button))
+        app_ShowWindow(NULL, overlay->_retry_button, SW_HIDE);
 }
 
 static LRESULT CALLBACK overlay_button_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
@@ -65,7 +66,7 @@ static LRESULT CALLBACK overlay_button_proc(HWND hwnd, UINT msg, WPARAM wp, LPAR
 static HWND ensure_button(MediaOverlay* overlay, HWND* slot, Window* window,
                           Command cmd, const char* what)
 {
-    if (*slot && IsWindow(*slot)) return *slot;
+    if (*slot && app_IsWindow(window_app(window), *slot)) return *slot;
     *slot = NULL;   /* the parent window is gone */
 
     HWND parent = window_handle(window);
@@ -74,7 +75,7 @@ static HWND ensure_button(MediaOverlay* overlay, HWND* slot, Window* window,
     /* The id is the command itself, tagged as a menu id: a click on this button
        dispatches that command through the same path as a menu entry. The control
        is owner-drawn, so its face and glyph are painted by this module. */
-    *slot = CreateWindowExW(0, L"BUTTON", L"",
+    *slot = app_CreateWindowExW(window_app(window), 0, L"BUTTON", L"",
                             WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
                             0, 0, 1, 1, parent,
                             (HMENU)(UINT_PTR)(MENU_COMMAND_BASE + cmd),
@@ -89,10 +90,10 @@ static HWND ensure_button(MediaOverlay* overlay, HWND* slot, Window* window,
     /* An owner-drawn button has no built-in pointer tracking: the hot state is
        recorded by a subclass of the stock BUTTON window proc. */
     if (!overlay->_stock_button_proc)
-        overlay->_stock_button_proc = (WNDPROC)GetWindowLongPtrW(*slot, GWLP_WNDPROC);
+        overlay->_stock_button_proc = (WNDPROC)app_GetWindowLongPtrW(window_app(window), *slot, GWLP_WNDPROC);
     if (overlay->_stock_button_proc) {
-        gle_warnif(!SetWindowLongPtrW(*slot, GWLP_USERDATA, (LONG_PTR)overlay));
-        gle_warnif(!SetWindowLongPtrW(*slot, GWLP_WNDPROC,
+        gle_warnif(!app_SetWindowLongPtrW(window_app(window), *slot, GWLP_USERDATA, (LONG_PTR)overlay));
+        gle_warnif(!app_SetWindowLongPtrW(window_app(window), *slot, GWLP_WNDPROC,
                                      (LONG_PTR)overlay_button_proc));
     }
 
@@ -103,14 +104,14 @@ static HWND ensure_button(MediaOverlay* overlay, HWND* slot, Window* window,
    created. */
 static MediaOverlay* overlay_of_button_window(HWND hwnd)
 {
-    return (MediaOverlay*)GetWindowLongPtrW(hwnd, GWLP_USERDATA);
+    return (MediaOverlay*)app_GetWindowLongPtrW(NULL, hwnd, GWLP_USERDATA);
 }
 
 static LRESULT CALLBACK overlay_button_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
     MediaOverlay* overlay = overlay_of_button_window(hwnd);
     if (!overlay || !overlay->_stock_button_proc)
-        return DefWindowProcW(hwnd, msg, wp, lp);
+        return app_DefWindowProcW(NULL, hwnd, msg, wp, lp);
 
     /* The face is painted in one piece over the whole control. */
     if (msg == WM_ERASEBKGND) return 1;
@@ -118,7 +119,7 @@ static LRESULT CALLBACK overlay_button_proc(HWND hwnd, UINT msg, WPARAM wp, LPAR
     /* The second press of a double-click reaches the control as a plain press, so
        its release dispatches a click. */
     if (msg == WM_LBUTTONDBLCLK)
-        return CallWindowProcW(overlay->_stock_button_proc, hwnd, WM_LBUTTONDOWN, MK_LBUTTON, lp);
+        return app_CallWindowProcW(NULL, overlay->_stock_button_proc, hwnd, WM_LBUTTONDOWN, MK_LBUTTON, lp);
 
     bool* hot = (hwnd == overlay->_open_externally_button) ? &overlay->_open_hot
                                                            : &overlay->_retry_hot;
@@ -136,11 +137,11 @@ static LRESULT CALLBACK overlay_button_proc(HWND hwnd, UINT msg, WPARAM wp, LPAR
     } else if (msg == WM_MOUSELEAVE) {
         if (*hot) {
             *hot = false;
-            gle_warnif(!RedrawWindow(hwnd, NULL, NULL, RDW_INVALIDATE | RDW_UPDATENOW));
+            gle_warnif(!app_RedrawWindow(NULL, hwnd, NULL, NULL, RDW_INVALIDATE | RDW_UPDATENOW));
         }
     }
 
-    return CallWindowProcW(overlay->_stock_button_proc, hwnd, msg, wp, lp);
+    return app_CallWindowProcW(NULL, overlay->_stock_button_proc, hwnd, msg, wp, lp);
 }
 
 /* --------------------------------------------------------------------------
@@ -375,13 +376,13 @@ void media_overlay_draw_error(MediaOverlay* overlay, Window* window, HDC dc,
         HWND retry = ensure_button(overlay, &overlay->_retry_button, window,
                                    CMD_RELOAD, "retry");
 
-        if (open && IsWindow(open)) {
-            gle_warnif(!SetWindowPos(open, NULL, row_left, button_top, bw, bh, SWP_NOZORDER));
-            ShowWindow(open, SW_SHOW);
+        if (open && app_IsWindow(window_app(window), open)) {
+            gle_warnif(!app_SetWindowPos(window_app(window), open, NULL, row_left, button_top, bw, bh, SWP_NOZORDER));
+            app_ShowWindow(window_app(window), open, SW_SHOW);
         }
-        if (retry && IsWindow(retry)) {
-            gle_warnif(!SetWindowPos(retry, NULL, row_left + bw + bgap, button_top, bw, bh, SWP_NOZORDER));
-            ShowWindow(retry, SW_SHOW);
+        if (retry && app_IsWindow(window_app(window), retry)) {
+            gle_warnif(!app_SetWindowPos(window_app(window), retry, NULL, row_left + bw + bgap, button_top, bw, bh, SWP_NOZORDER));
+            app_ShowWindow(window_app(window), retry, SW_SHOW);
         }
     }
 

@@ -1,4 +1,5 @@
 #include "definc.h"
+#include "application_windows.h"
 
 #include "gpu.h"
 #include "gpu_priv.h"
@@ -47,7 +48,7 @@ void pane_hide(GpuRenderer* gpu)
     app_assert(gpu != NULL);
     if (!gpu->_visible) return;
     /* ShowWindow returns the visibility it left behind, not an error code. */
-    ShowWindow(gpu->_pane, SW_HIDE);
+    app_ShowWindow(window_app(gpu->_owner_window), gpu->_pane, SW_HIDE);
     gpu->_visible = false;
 }
 
@@ -56,7 +57,7 @@ void pane_hide(GpuRenderer* gpu)
 static void pane_show(GpuRenderer* gpu)
 {
     if (gpu->_visible) return;
-    ShowWindow(gpu->_pane, SW_SHOW);
+    app_ShowWindow(window_app(gpu->_owner_window), gpu->_pane, SW_SHOW);
     gpu->_visible = true;
 }
 
@@ -150,7 +151,7 @@ void gpu_place(GpuRenderer* gpu, const RECT* area, const MediaBg* bg, color_bgr 
 
     /* The pane is the display area: it moves only when the area does, never
        while the media pans or zooms. */
-    if (moved) gle_warnif(!MoveWindow(gpu->_pane, area->left, area->top, w, h, TRUE));
+    if (moved) gle_warnif(!app_MoveWindow(window_app(gpu->_owner_window), gpu->_pane, area->left, area->top, w, h, TRUE));
 
     if (gpu->_origin_x   != area->left || gpu->_origin_y   != area->top ||
         gpu->_background.tile != bg->tile ||
@@ -498,17 +499,17 @@ static SRWLOCK        g_pane_class_lock = SRWLOCK_INIT;
    and a raw-input report names a device: neither needs mapping. */
 static LRESULT hand_mouse_to_owner(HWND pane, UINT message, WPARAM wParam, LPARAM lParam)
 {
-    HWND owner = GetParent(pane);
-    if (!owner) return DefWindowProcW(pane, message, wParam, lParam);
+    HWND owner = app_GetParent(NULL, pane);
+    if (!owner) return app_DefWindowProcW(NULL, pane, message, wParam, lParam);
 
     if (message == WM_MOUSEWHEEL || message == WM_MOUSEHWHEEL || message == WM_INPUT)
-        return SendMessageW(owner, message, wParam, lParam);
+        return app_SendMessageW(NULL, owner, message, wParam, lParam);
 
     POINT p;
     p.x = (int)LOWORD(lParam);
     p.y = (int)HIWORD(lParam);
-    gle_warnif(!MapWindowPoints(pane, owner, &p, 1));
-    return SendMessageW(owner, message, wParam, MAKELPARAM((short)p.x, (short)p.y));
+    gle_warnif(!app_MapWindowPoints(NULL, pane, owner, &p, 1));
+    return app_SendMessageW(NULL, owner, message, wParam, MAKELPARAM((short)p.x, (short)p.y));
 }
 
 static LRESULT WINAPI pane_window_proc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
@@ -518,15 +519,15 @@ static LRESULT WINAPI pane_window_proc(HWND hwnd, UINT message, WPARAM wParam, L
             return 1;                        /* the swap chain covers every pixel */
         case WM_PAINT: {
             PAINTSTRUCT ps;
-            BeginPaint(hwnd, &ps);
-            EndPaint(hwnd, &ps);
+            app_BeginPaint(NULL, hwnd, &ps);
+            app_EndPaint(NULL, hwnd, &ps);
             return 0;
         }
         case WM_SETCURSOR:
             /* The pane has no cursor of its own: the owner picks it from the
                pointer's position, which is the media rect the pane covers. */
             if (LOWORD(lParam) == HTCLIENT) return hand_mouse_to_owner(hwnd, message, wParam, lParam);
-            return DefWindowProcW(hwnd, message, wParam, lParam);
+            return app_DefWindowProcW(NULL, hwnd, message, wParam, lParam);
         case WM_MOUSEMOVE:
         case WM_MOUSELEAVE:
         case WM_LBUTTONDOWN:
@@ -545,7 +546,7 @@ static LRESULT WINAPI pane_window_proc(HWND hwnd, UINT message, WPARAM wParam, L
         case WM_INPUT:
             return hand_mouse_to_owner(hwnd, message, wParam, lParam);
         default:
-            return DefWindowProcW(hwnd, message, wParam, lParam);
+            return app_DefWindowProcW(NULL, hwnd, message, wParam, lParam);
     }
 }
 
@@ -606,7 +607,7 @@ GpuRenderer* gpu_create(Window* owner_window)   // [lock]
     gpu->_rest_event   = CreateEventW(NULL, TRUE, TRUE, NULL);
     gpu->_owner_window = owner_window;
 
-    gpu->_pane = CreateWindowExW(0, g_pane_class, L"", WS_CHILD,
+    gpu->_pane = app_CreateWindowExW(window_app(owner_window), 0, g_pane_class, L"", WS_CHILD,
                                  0, 0, w, h, window_handle(owner_window),
                                  NULL, NULL, NULL);
     if (!gpu->_pane) { free(gpu); return NULL; }
@@ -633,7 +634,7 @@ GpuRenderer* gpu_create(Window* owner_window)   // [lock]
         char* why = win_error_text((unsigned long)hr);
         util_set_error("no Direct3D 11 device for the media pane (error %s)", why);
         free(why);
-        gle_warnif(!DestroyWindow(gpu->_pane));
+        gle_warnif(!app_DestroyWindow(window_app(owner_window), gpu->_pane));
         free(gpu);
         return NULL;
     }
@@ -738,7 +739,7 @@ void gpu_destroy(GpuRenderer* gpu)
     if (gpu->_context)          gpu->_context->lpVtbl->Release(gpu->_context);
     if (gpu->_chain)            gpu->_chain->lpVtbl->Release(gpu->_chain);
     if (gpu->_device)           gpu->_device->lpVtbl->Release(gpu->_device);
-    if (gpu->_pane)             gle_warnif(!DestroyWindow(gpu->_pane));
+    if (gpu->_pane)             gle_warnif(!app_DestroyWindow(window_app(gpu->_owner_window), gpu->_pane));
     if (gpu->_rest_event)       gle_warnif(!CloseHandle(gpu->_rest_event));
     DeleteCriticalSection(&gpu->_ffmpeg_lock);
 

@@ -6,6 +6,7 @@
 #include "../render.h"   /* Render */
 #include "../window.h"   /* Window */
 #include "../pixel.h"    /* pixel_bgra */
+#include "../test_context.h" /* test_app(): the app the wrappers run against */
 
 /* --------------------------------------------------------------------------
    test_frame.c - the harness's copy of a rendered frame.

@@ -1,3 +1,4 @@
+#include "../application_windows.h"
 #include "../definc.h"
 
 #include "test_core.h"
@@ -45,8 +46,8 @@ static void seek_bar_click(Window* win, int percent)
     int bx, by, bw, bh;
     expect(test_ui_bar_control_geometry(window_bar(win), SLOT_SEEK, &bx, &by, &bw, &bh),
            "the seek bar has no geometry");
-    SendMessageW(seek, TBM_SETPOS, TRUE, (LPARAM)0);
-    SendMessageW(seek, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(bw * percent / 100, bh / 2));
+    app_SendMessageW(test_app(), seek, TBM_SETPOS, TRUE, (LPARAM)0);
+    app_SendMessageW(test_app(), seek, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(bw * percent / 100, bh / 2));
     test_input_pump(win);
 }
 
@@ -67,14 +68,14 @@ static void t13_14_seek_bar_beyond_16_bits(Window* win)
     HWND seek = ui_bar_control(window_bar(win), SLOT_SEEK);
     expect(seek != NULL, "the video has no seek control");
     if (!seek) return;
-    expect((int)SendMessageW(seek, TBM_GETRANGEMAX, 0, 0) == kWideMs,
-           "the seek bar spans 0..%d, not 0..%d", (int)SendMessageW(seek, TBM_GETRANGEMAX, 0, 0), kWideMs);
+    expect((int)app_SendMessageW(test_app(), seek, TBM_GETRANGEMAX, 0, 0) == kWideMs,
+           "the seek bar spans 0..%d, not 0..%d", (int)app_SendMessageW(test_app(), seek, TBM_GETRANGEMAX, 0, 0), kWideMs);
 
     static const int percent[] = { 20, 90, 50, 100 };
     for (int i = 0; i < (int)countof(percent); ++i) {
         seek_bar_click(win, percent[i]);
 
-        int thumb = (int)SendMessageW(seek, TBM_GETPOS, 0, 0);
+        int thumb = (int)app_SendMessageW(test_app(), seek, TBM_GETPOS, 0, 0);
         expect(thumb > 0, "the click at %d%% left the thumb at %d", percent[i], thumb);
         /* The clicks at 90% and 100% put the thumb beyond the 16-bit thumb field. */
         if (percent[i] >= 90)

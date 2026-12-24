@@ -1,3 +1,4 @@
+#include "../application_windows.h"
 #include "../definc.h"
 
 #include "ui_rename.h"
@@ -66,7 +67,7 @@ static void rename_dialog_free(RenameDialog* r);
 static RenameDialog* rename_object(HWND hwnd)
 {
     if (!hwnd) return NULL;
-    return (RenameDialog*)GetWindowLongPtrW(hwnd, GWLP_USERDATA);
+    return (RenameDialog*)app_GetWindowLongPtrW(NULL, hwnd, GWLP_USERDATA);
 }
 
 static int rename_smaller(int a, int b) { return a < b ? a : b; }
@@ -89,15 +90,15 @@ static wchar_t* wide_of(const char* utf8)
     return wide_from_utf8(utf8 ? utf8 : "");
 }
 
-static char* window_text_utf8(HWND h)
+static char* window_text_utf8(Application* app, HWND h)
 {
     SetLastError(0);
-    int len = GetWindowTextLengthW(h);
+    int len = app_GetWindowTextLengthW(app, h);
     gle_warnif(!len);
 
     wchar_t* wide = (wchar_t*)heap_alloc_zero(sizeof(wchar_t) * (size_t)(len + 1));
     if (!wide) return NULL;
-    gle_warnif(!GetWindowTextW(h, wide, len + 1));
+    gle_warnif(!app_GetWindowTextW(app, h, wide, len + 1));
     char* utf8 = heap_dup_w(wide);
     free(wide);
     return utf8;
@@ -107,7 +108,7 @@ static void rename_set_text(RenameDialog* r, HWND h, const char* utf8)
 {
     wchar_t* wide = wide_of(utf8);
     if (!wide) return;
-    gle_warnif(!SetWindowTextW(h, wide));
+    gle_warnif(!app_SetWindowTextW(window_app(r->_owner), h, wide));
     free(wide);
 }
 
@@ -116,7 +117,7 @@ static void rename_set_text(RenameDialog* r, HWND h, const char* utf8)
 static void rename_make_fonts(RenameDialog* r)
 {
     const Config* c = window_config(r->_owner);
-    UINT dpi = GetDpiForWindow(r->_hwnd);
+    UINT dpi = app_GetDpiForWindow(window_app(r->_owner), r->_hwnd);
 
     if (r->_head_font)  gle_warnif(!DeleteObject(r->_head_font));
     if (r->_text_font)  gle_warnif(!DeleteObject(r->_text_font));
@@ -136,9 +137,9 @@ static void rename_make_fonts(RenameDialog* r)
     gle_warnif(!r->_head_font);
     gle_warnif(!r->_text_font);
 
-    SendMessageW(r->_field,  WM_SETFONT, (WPARAM)r->_head_font, TRUE);
-    SendMessageW(r->_confirm, WM_SETFONT, (WPARAM)r->_head_font, TRUE);
-    SendMessageW(r->_cancel,  WM_SETFONT, (WPARAM)r->_head_font, TRUE);
+    app_SendMessageW(window_app(r->_owner), r->_field,  WM_SETFONT, (WPARAM)r->_head_font, TRUE);
+    app_SendMessageW(window_app(r->_owner), r->_confirm, WM_SETFONT, (WPARAM)r->_head_font, TRUE);
+    app_SendMessageW(window_app(r->_owner), r->_cancel,  WM_SETFONT, (WPARAM)r->_head_font, TRUE);
 }
 
 static void rename_make_brushes(RenameDialog* r)
@@ -202,12 +203,12 @@ static void rename_layout(RenameDialog* r)
     app_assert(r != NULL);
 
     RECT client;
-    if (!GetClientRect(r->_hwnd, &client)) return;
+    if (!app_GetClientRect(window_app(r->_owner), r->_hwnd, &client)) return;
     int w = client.right - client.left;
     int h = client.bottom - client.top;
     if (w < 1 || h < 1) return;
 
-    UINT dpi = GetDpiForWindow(r->_hwnd);
+    UINT dpi = app_GetDpiForWindow(window_app(r->_owner), r->_hwnd);
     r->_pad     = dpi_scale(RENAME_PAD, dpi);
     r->_head_h  = dpi_scale(RENAME_HEAD_H, dpi);
     r->_edit_h  = dpi_scale(RENAME_EDIT_H, dpi);
@@ -222,9 +223,9 @@ static void rename_layout(RenameDialog* r)
     int field_y = r->_pad + r->_head_h + r->_gap;
     r->_btn_y     = field_y + r->_edit_h + r->_gap;
 
-    gle_warnif(!MoveWindow(r->_field,  r->_pad, field_y, content_w, r->_edit_h, TRUE));
-    gle_warnif(!MoveWindow(r->_confirm, r->_pad, r->_btn_y, r->_btn_w, r->_btn_h, TRUE));
-    gle_warnif(!MoveWindow(r->_cancel,  rename_smaller(r->_pad + r->_btn_w + r->_gap,
+    gle_warnif(!app_MoveWindow(window_app(r->_owner), r->_field,  r->_pad, field_y, content_w, r->_edit_h, TRUE));
+    gle_warnif(!app_MoveWindow(window_app(r->_owner), r->_confirm, r->_pad, r->_btn_y, r->_btn_w, r->_btn_h, TRUE));
+    gle_warnif(!app_MoveWindow(window_app(r->_owner), r->_cancel,  rename_smaller(r->_pad + r->_btn_w + r->_gap,
                                                        w - r->_pad - r->_btn_w),
                            r->_btn_y, r->_btn_w, r->_btn_h, TRUE));
 }
@@ -232,7 +233,7 @@ static void rename_layout(RenameDialog* r)
 static void rename_paint(RenameDialog* r, HDC dc)
 {
     RECT client;
-    if (!GetClientRect(r->_hwnd, &client)) return;
+    if (!app_GetClientRect(window_app(r->_owner), r->_hwnd, &client)) return;
 
     const Config* c = window_config(r->_owner);
     gle_warnif(!FillRect(dc, &client, r->_bg_brush));
@@ -271,13 +272,13 @@ static bool rename_name_ok(const RenameDialog* r, const char* typed)
 
 static void rename_refresh_state(RenameDialog* r)
 {
-    char* typed = window_text_utf8(r->_field);
+    char* typed = window_text_utf8(window_app(r->_owner), r->_field);
     bool ok = rename_name_ok(r, typed);
     free(typed);
 
-    if (IsWindowEnabled(r->_confirm) != ok) {
-        gle_warnif(!EnableWindow(r->_confirm, ok));
-        gle_warnif(!InvalidateRect(r->_confirm, NULL, FALSE));
+    if (app_IsWindowEnabled(window_app(r->_owner), r->_confirm) != ok) {
+        gle_warnif(!app_EnableWindow(window_app(r->_owner), r->_confirm, ok));
+        gle_warnif(!app_InvalidateRect(window_app(r->_owner), r->_confirm, NULL, FALSE));
     }
 }
 
@@ -375,12 +376,12 @@ bool rename_dialog_confirm(RenameDialog* r)
 {
     app_assert(r != NULL);
 
-    char* typed = window_text_utf8(r->_field);
+    char* typed = window_text_utf8(window_app(r->_owner), r->_field);
     if (!rename_name_ok(r, typed)) {
         error_set(&r->_error, "the name \"%s\" cannot be used: the description file keeps "
                               "its own extension", typed ? typed : "");
         free(typed);
-        gle_warnif(!InvalidateRect(r->_hwnd, NULL, TRUE));
+        gle_warnif(!app_InvalidateRect(window_app(r->_owner), r->_hwnd, NULL, TRUE));
         return false;
     }
 
@@ -389,14 +390,14 @@ bool rename_dialog_confirm(RenameDialog* r)
     if (!rename_targets(r, typed, &new_a, &new_b)) {
         free(typed);
         error_set(&r->_error, "%s", util_last_error());
-        gle_warnif(!InvalidateRect(r->_hwnd, NULL, TRUE));
+        gle_warnif(!app_InvalidateRect(window_app(r->_owner), r->_hwnd, NULL, TRUE));
         return false;
     }
     free(typed);
 
     if (!rename_files(r, new_a, new_b)) {
         error_set(&r->_error, "%s", util_last_error());
-        gle_warnif(!InvalidateRect(r->_hwnd, NULL, TRUE));
+        gle_warnif(!app_InvalidateRect(window_app(r->_owner), r->_hwnd, NULL, TRUE));
         free(new_a);
         free(new_b);
         return false;
@@ -411,7 +412,7 @@ bool rename_dialog_confirm(RenameDialog* r)
 
 void rename_dialog_close(RenameDialog* r)
 {
-    if (r && IsWindow(r->_hwnd)) gle_warnif(!DestroyWindow(r->_hwnd));
+    if (r && app_IsWindow(window_app(r->_owner), r->_hwnd)) gle_warnif(!app_DestroyWindow(window_app(r->_owner), r->_hwnd));
 }
 
 /* --------------------------------------------------------------- message handling */
@@ -419,13 +420,13 @@ void rename_dialog_close(RenameDialog* r)
 /* Enter confirms and Escape closes, whatever holds the keyboard focus. */
 static LRESULT CALLBACK field_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
-    RenameDialog* r = rename_object(GetParent(hwnd));
+    RenameDialog* r = rename_object(app_GetParent(NULL, hwnd));
     if (r && msg == WM_KEYDOWN && (wp == VK_RETURN || wp == VK_ESCAPE)) {
         if (wp == VK_RETURN) rename_dialog_confirm(r);
         else                 rename_dialog_close(r);
         return 0;
     }
-    return CallWindowProcW(r ? r->_field_proc : DefWindowProcW, hwnd, msg, wp, lp);
+    return app_CallWindowProcW(r ? window_app(r->_owner) : NULL, r ? r->_field_proc : DefWindowProcW, hwnd, msg, wp, lp);
 }
 
 static LRESULT rename_command(RenameDialog* r, WPARAM wp)
@@ -450,7 +451,7 @@ static RenameDialog* rename_build(HWND hwnd, Window* owner)
 
     r->_hwnd  = hwnd;
     r->_owner = owner;
-    gle_warnif(!SetWindowLongPtrW(hwnd, GWLP_USERDATA, (LONG_PTR)r));
+    gle_warnif(!app_SetWindowLongPtrW(window_app(owner), hwnd, GWLP_USERDATA, (LONG_PTR)r));
 
     MediaSplit* unit = render_split(window_render(owner));
     r->_a    = heap_strdup(split_side_a_path(unit));
@@ -462,13 +463,13 @@ static RenameDialog* rename_build(HWND hwnd, Window* owner)
     }
 
     DWORD style = WS_CHILD | WS_TABSTOP | WS_VISIBLE | ES_AUTOHSCROLL;
-    r->_field = CreateWindowExW(0, L"EDIT", L"", style, 0, 0, 1, 1,
+    r->_field = app_CreateWindowExW(window_app(owner), 0, L"EDIT", L"", style, 0, 0, 1, 1,
                                 hwnd, (HMENU)RENAME_ID_FIELD, NULL, r);
-    r->_confirm = CreateWindowExW(0, L"BUTTON", L"Confirm",
+    r->_confirm = app_CreateWindowExW(window_app(owner), 0, L"BUTTON", L"Confirm",
                                   WS_CHILD | WS_TABSTOP | WS_VISIBLE | BS_OWNERDRAW,
                                   0, 0, 1, 1,
                                   hwnd, (HMENU)RENAME_ID_CONFIRM, NULL, r);
-    r->_cancel = CreateWindowExW(0, L"BUTTON", L"Cancel",
+    r->_cancel = app_CreateWindowExW(window_app(owner), 0, L"BUTTON", L"Cancel",
                                  WS_CHILD | WS_TABSTOP | WS_VISIBLE | BS_OWNERDRAW,
                                  0, 0, 1, 1,
                                  hwnd, (HMENU)RENAME_ID_CANCEL, NULL, r);
@@ -478,8 +479,8 @@ static RenameDialog* rename_build(HWND hwnd, Window* owner)
         return NULL;
     }
 
-    r->_field_proc = (WNDPROC)GetWindowLongPtrW(r->_field, GWLP_WNDPROC);
-    gle_warnif(!SetWindowLongPtrW(r->_field, GWLP_WNDPROC, (LONG_PTR)field_proc));
+    r->_field_proc = (WNDPROC)app_GetWindowLongPtrW(window_app(owner), r->_field, GWLP_WNDPROC);
+    gle_warnif(!app_SetWindowLongPtrW(window_app(owner), r->_field, GWLP_WNDPROC, (LONG_PTR)field_proc));
 
     rename_make_fonts(r);
     rename_make_brushes(r);
@@ -487,7 +488,7 @@ static RenameDialog* rename_build(HWND hwnd, Window* owner)
     wchar_t* name = wide_of(path_basename(r->_a));
     int stem = 0;
     if (name) {
-        gle_warnif(!SetWindowTextW(r->_field, name));
+        gle_warnif(!app_SetWindowTextW(window_app(owner), r->_field, name));
         const wchar_t* dot = wcsrchr(name, L'.');
         stem = dot ? (int)(dot - name) : (int)wcslen(name);
         free(name);
@@ -495,8 +496,8 @@ static RenameDialog* rename_build(HWND hwnd, Window* owner)
 
     rename_layout(r);
 
-    SendMessageW(r->_field, EM_SETSEL, 0, (LPARAM)stem);
-    if (GetFocus() != r->_field) gle_warnif(!SetFocus(r->_field));
+    app_SendMessageW(window_app(owner), r->_field, EM_SETSEL, 0, (LPARAM)stem);
+    if (app_GetFocus(window_app(owner)) != r->_field) gle_warnif(!app_SetFocus(window_app(owner), r->_field));
 
     rename_refresh_state(r);
     return r;
@@ -505,11 +506,11 @@ static RenameDialog* rename_build(HWND hwnd, Window* owner)
 static LRESULT CALLBACK rename_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
     RenameDialog* r = rename_object(hwnd);
-    if (!r) return DefWindowProcW(hwnd, msg, wp, lp);
+    if (!r) return app_DefWindowProcW(NULL, hwnd, msg, wp, lp);
 
     switch (msg) {
         case WM_ACTIVATE:
-            if (wp != WA_INACTIVE) gle_warnif(!SetFocus(r->_field));
+            if (wp != WA_INACTIVE) gle_warnif(!app_SetFocus(window_app(r->_owner), r->_field));
             break;
 
         case WM_SIZE:
@@ -519,7 +520,7 @@ static LRESULT CALLBACK rename_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         case WM_DPICHANGED: {
             const RECT* suggested = (const RECT*)lp;
             rename_make_fonts(r);
-            gle_warnif(!SetWindowPos(hwnd, NULL, suggested->left, suggested->top,
+            gle_warnif(!app_SetWindowPos(window_app(r->_owner), hwnd, NULL, suggested->left, suggested->top,
                                     suggested->right - suggested->left,
                                     suggested->bottom - suggested->top,
                                     SWP_NOZORDER | SWP_NOACTIVATE));
@@ -558,24 +559,24 @@ static LRESULT CALLBACK rename_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
         case WM_PAINT: {
             PAINTSTRUCT ps;
-            HDC dc = BeginPaint(hwnd, &ps);
+            HDC dc = app_BeginPaint(window_app(r->_owner), hwnd, &ps);
             gle_warnif(!dc);
             rename_paint(r, dc);
-            EndPaint(hwnd, &ps);
+            app_EndPaint(window_app(r->_owner), hwnd, &ps);
             return 0;
         }
 
         case WM_CLOSE:
-            gle_warnif(!DestroyWindow(hwnd));
+            gle_warnif(!app_DestroyWindow(window_app(r->_owner), hwnd));
             return 0;
 
         case WM_DESTROY:
             if (window_rename_popup(r->_owner) == hwnd) window_set_rename_popup(r->_owner, NULL);
-            gle_warnif(!SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0));
+            gle_warnif(!app_SetWindowLongPtrW(window_app(r->_owner), hwnd, GWLP_USERDATA, 0));
             rename_dialog_free(r);
             return 0;
     }
-    return DefWindowProcW(hwnd, msg, wp, lp);
+    return app_DefWindowProcW(window_app(r->_owner), hwnd, msg, wp, lp);
 }
 
 /* -------------------------------------------------------------- open/close */
@@ -619,7 +620,7 @@ RenameDialog* rename_dialog_open(Window* owner)
     if (!rename_register()) return NULL;
 
     UINT dpi = window_dpi(owner);
-    HWND hwnd = CreateWindowExW(0, RENAME_CLASS, L"Rename",
+    HWND hwnd = app_CreateWindowExW(window_app(owner), 0, RENAME_CLASS, L"Rename",
                                 WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
                                 CW_USEDEFAULT, CW_USEDEFAULT,
                                 dpi_scale(RENAME_CLIENT_W, dpi),
@@ -634,12 +635,12 @@ RenameDialog* rename_dialog_open(Window* owner)
 
     RenameDialog* r = rename_build(hwnd, owner);
     if (!r) {
-        gle_warnif(!DestroyWindow(hwnd));
+        gle_warnif(!app_DestroyWindow(window_app(owner), hwnd));
         return NULL;
     }
 
     window_set_rename_popup(owner, hwnd);
-    if (!stubs_active()) ShowWindow(hwnd, SW_SHOW);
+    if (!stubs_active()) app_ShowWindow(window_app(owner), hwnd, SW_SHOW);
     return r;
 }
 
@@ -673,7 +674,7 @@ HWND test_rename_button(const RenameDialog* r, const char* which)
     return NULL;
 }
 
-char* test_rename_field_text(const RenameDialog* r) { return r ? window_text_utf8(r->_field) : NULL; }
+char* test_rename_field_text(const RenameDialog* r) { return r ? window_text_utf8(window_app(r->_owner), r->_field) : NULL; }
 
 void test_rename_selection(const RenameDialog* r, int* start, int* end)
 {
@@ -682,7 +683,7 @@ void test_rename_selection(const RenameDialog* r, int* start, int* end)
     app_assert(end != NULL);
 
     DWORD a = 0, b = 0;
-    SendMessageW(r->_field, EM_GETSEL, (WPARAM)&a, (LPARAM)&b);
+    app_SendMessageW(window_app(r->_owner), r->_field, EM_GETSEL, (WPARAM)&a, (LPARAM)&b);
     *start = (int)a;
     *end   = (int)b;
 }
@@ -696,7 +697,7 @@ void test_rename_type(RenameDialog* r, const char* name)
 
 bool test_rename_confirm_enabled(const RenameDialog* r)
 {
-    return r != NULL && IsWindowEnabled(r->_confirm) != FALSE;
+    return r != NULL && app_IsWindowEnabled(window_app(r->_owner), r->_confirm) != FALSE;
 }
 
 char* test_rename_error_text(const RenameDialog* r)

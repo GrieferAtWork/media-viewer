@@ -1,3 +1,4 @@
+#include "../application_windows.h"
 #include "../definc.h"
 //
 
@@ -591,7 +592,7 @@ static void t10_20_two_orders_are_independent(Window* win)
    changes its show state, and nothing of it lands on screen. */
 static void t10_21_restore_minimized_window(void)
 {
-    HWND probe = CreateWindowExW(0, L"BUTTON", L"restore-probe",
+    HWND probe = app_CreateWindowExW(test_app(), 0, L"BUTTON", L"restore-probe",
                                  WS_OVERLAPPEDWINDOW,
                                  -4000, -4000, 64, 64, NULL, NULL, NULL, NULL);
     char* why = win_error_text(GetLastError());
@@ -599,19 +600,19 @@ static void t10_21_restore_minimized_window(void)
     free(why);
     if (!probe) return;
 
-    ShowWindow(probe, SW_SHOWMINIMIZED);
+    app_ShowWindow(test_app(), probe, SW_SHOWMINIMIZED);
     expect(test_vo_explorer_restore(probe), "the minimized probe window was not restored");
 
     WINDOWPLACEMENT place;
     memset(&place, 0, sizeof(place));
     place.length = sizeof(place);
-    expect(GetWindowPlacement(probe, &place) && place.showCmd == SW_SHOWNORMAL,
+    expect(app_GetWindowPlacement(test_app(), probe, &place) && place.showCmd == SW_SHOWNORMAL,
            "the minimized probe window stayed minimized (show state %d)",
            place.showCmd);
 
     expect(!test_vo_explorer_restore(probe), "a window that was already shown counted as restored");
 
-    gle_warnif(!DestroyWindow(probe));
+    gle_warnif(!app_DestroyWindow(test_app(), probe));
 }
 
 const Test phase10_tests[] = {

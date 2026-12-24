@@ -1,3 +1,4 @@
+#include "../application_windows.h"
 #include "ui_settings_priv.h"
 
 #include "../render.h"
@@ -29,9 +30,9 @@ static bool window_rect_in_owner(HWND h, const SettingsWindow* s,
 {
     if (!h || !x || !y || !w || !hh) return false;
     RECT r;
-    if (!GetWindowRect(h, &r)) return false;
+    if (!app_GetWindowRect(s->_app, h, &r)) return false;
     POINT tl = { r.left, r.top };
-    if (!ScreenToClient(s->_hwnd, &tl)) return false;
+    if (!app_ScreenToClient(s->_app, s->_hwnd, &tl)) return false;
     *x = (int)tl.x;
     *y = (int)tl.y;
     *w = (int)(r.right - r.left);
@@ -286,7 +287,7 @@ bool test_settings_scroll_info(const SettingsWindow* s, SCROLLINFO* si)
     if (!si) return false;
     si->cbSize = sizeof(*si);
     si->fMask  = SIF_ALL;
-    return GetScrollInfo(s->_panel, SB_VERT, si) != 0;
+    return app_GetScrollInfo(s->_app, s->_panel, SB_VERT, si) != 0;
 }
 
 int test_settings_strip_height(const SettingsWindow* s)
@@ -334,9 +335,9 @@ bool test_settings_tab_rect(const SettingsWindow* s, int index,
 
     /* Item rectangles are relative to the tab control's client area. */
     RECT box;
-    if (!GetWindowRect(s->_tabs, &box)) return false;
+    if (!app_GetWindowRect(s->_app, s->_tabs, &box)) return false;
     POINT tl = { box.left, box.top };
-    if (!ScreenToClient(s->_hwnd, &tl)) return false;
+    if (!app_ScreenToClient(s->_app, s->_hwnd, &tl)) return false;
 
     *x = (int)(tl.x + rc.left);
     *y = (int)(tl.y + rc.top);
@@ -407,8 +408,8 @@ bool test_settings_status_rect(const SettingsWindow* s, int* x, int* y, int* w, 
     if (!x || !y || !w || !h) return false;
 
     RECT client;
-    if (!GetClientRect(s->_hwnd, &client)) return false;
-    UINT dpi = GetDpiForWindow(s->_hwnd);
+    if (!app_GetClientRect(s->_app, s->_hwnd, &client)) return false;
+    UINT dpi = app_GetDpiForWindow(s->_app, s->_hwnd);
     *x = s->_pad;
     *y = (client.bottom - client.top) - dpi_scale(SET_FOOT_H, dpi) + dpi_scale(6, dpi);
     *w = (client.right - client.left) - 4 * dpi_scale(SET_BTN_W, dpi) - s->_pad;
@@ -428,8 +429,8 @@ bool test_settings_warning_rect(const SettingsWindow* s, int index,
     if (index < 0 || index >= lines) return false;
 
     RECT client;
-    if (!GetClientRect(s->_hwnd, &client)) return false;
-    UINT dpi = GetDpiForWindow(s->_hwnd);
+    if (!app_GetClientRect(s->_app, s->_hwnd, &client)) return false;
+    UINT dpi = app_GetDpiForWindow(s->_app, s->_hwnd);
 
     *x = s->_pad;
     *y = (client.bottom - client.top) - s->_foot_h + index * dpi_scale(SET_WARN_H, dpi);

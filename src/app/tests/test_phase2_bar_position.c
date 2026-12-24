@@ -1,3 +1,4 @@
+#include "../application_windows.h"
 #include "../definc.h"
 
 #include "test_phase2_shell.h"
@@ -234,7 +235,7 @@ static void t2_31_a_side_bar_seeks_vertically(Window* win)
 
     HWND seek = ui_bar_control(window_bar(win), SLOT_SEEK);
     expect(seek != NULL, "the seek bar is missing");
-    expect((GetWindowLongPtrW(seek, GWL_STYLE) & TBS_VERT) != 0,
+    expect((app_GetWindowLongPtrW(test_app(), seek, GWL_STYLE) & TBS_VERT) != 0,
            "the seek track bar is horizontal on a side bar");
 
     Anim* anim = media_anim(render_media(window_render(win)));
@@ -242,8 +243,8 @@ static void t2_31_a_side_bar_seeks_vertically(Window* win)
     test_input_pump(win);
 
     int raw = 3;
-    gle_warnif(!SendMessageW(seek, TBM_SETPOS, TRUE, (LPARAM)raw));
-    gle_warnif(!PostMessageW(window_handle(win), WM_VSCROLL,
+    gle_warnif(!app_SendMessageW(test_app(), seek, TBM_SETPOS, TRUE, (LPARAM)raw));
+    gle_warnif(!app_PostMessageW(test_app(), window_handle(win), WM_VSCROLL,
                              MAKEWPARAM(TB_THUMBPOSITION, raw), (LPARAM)seek));
     test_input_pump(win);
     expect(test_anim_wait_quiet(anim, 2000), "the seek to frame %d never settled", raw);
@@ -294,7 +295,7 @@ static void t2_32_an_end_aligned_bar_seeks_from_that_end(Window* win)
     HWND seek = ui_bar_control(bar, SLOT_SEEK);
     expect(seek != NULL, "the seek bar is missing");
 
-    int shown = (int)SendMessageW(seek, TBM_GETPOS, 0, 0);
+    int shown = (int)app_SendMessageW(test_app(), seek, TBM_GETPOS, 0, 0);
     expect(shown == s->_min + (s->_max - s->_pos),
            "the mirrored seek control holds %d, the bar counts %d of %d..%d",
            shown, s->_pos, s->_min, s->_max);
@@ -303,8 +304,8 @@ static void t2_32_an_end_aligned_bar_seeks_from_that_end(Window* win)
     anim_set_playing(anim, false);
     test_input_pump(win);
 
-    gle_warnif(!SendMessageW(seek, TBM_SETPOS, TRUE, (LPARAM)s->_min));
-    gle_warnif(!PostMessageW(window_handle(win), WM_HSCROLL,
+    gle_warnif(!app_SendMessageW(test_app(), seek, TBM_SETPOS, TRUE, (LPARAM)s->_min));
+    gle_warnif(!app_PostMessageW(test_app(), window_handle(win), WM_HSCROLL,
                              MAKEWPARAM(TB_THUMBPOSITION, s->_min), (LPARAM)seek));
     test_input_pump(win);
     expect(test_anim_wait_quiet(anim, 2000), "the seek to the far end never settled");

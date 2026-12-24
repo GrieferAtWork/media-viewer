@@ -1,3 +1,4 @@
+#include "../application_windows.h"
 #include "../definc.h"
 //
 
@@ -390,8 +391,8 @@ static void t8_7_seek_bar_selects_the_frame(Window* win)
     if (!bar) { test_frame_free(f); return; }
     expect(test_ui_bar_control_shown(window_bar(win), SLOT_SEEK), "the seek control is hidden for an animation");
 
-    int lo = (int)SendMessageW(bar, TBM_GETRANGEMIN, 0, 0);
-    int hi = (int)SendMessageW(bar, TBM_GETRANGEMAX, 0, 0);
+    int lo = (int)app_SendMessageW(test_app(), bar, TBM_GETRANGEMIN, 0, 0);
+    int hi = (int)app_SendMessageW(test_app(), bar, TBM_GETRANGEMAX, 0, 0);
     expect(lo == 0 && hi == 3, "the seek bar spans %d..%d for a four-frame animation", lo, hi);
 
     /* Playback is stopped: the thumb alone decides the frame. */
@@ -399,8 +400,8 @@ static void t8_7_seek_bar_selects_the_frame(Window* win)
 
     static const int pick[4] = { 2, 0, 3, 1 };
     for (int i = 0; i < 4; ++i) {
-        SendMessageW(bar, TBM_SETPOS, TRUE, (LPARAM)pick[i]);
-        gle_warnif(!PostMessageW(window_handle(win), WM_HSCROLL,
+        app_SendMessageW(test_app(), bar, TBM_SETPOS, TRUE, (LPARAM)pick[i]);
+        gle_warnif(!app_PostMessageW(test_app(), window_handle(win), WM_HSCROLL,
                                  MAKEWPARAM(TB_THUMBPOSITION, pick[i]), (LPARAM)bar));
         test_input_pump(win);
         play_settle(win);
@@ -418,21 +419,21 @@ static void t8_7_seek_bar_selects_the_frame(Window* win)
     /* The arrow keys reach the track bar: it moves its own thumb and reports the
        position it settled on. */
     for (int i = 0; i < 3; ++i) {
-        gle_warnif(!PostMessageW(bar, WM_KEYDOWN, VK_RIGHT, 0));
-        gle_warnif(!PostMessageW(bar, WM_KEYUP,   VK_RIGHT, 0));
+        gle_warnif(!app_PostMessageW(test_app(), bar, WM_KEYDOWN, VK_RIGHT, 0));
+        gle_warnif(!app_PostMessageW(test_app(), bar, WM_KEYUP,   VK_RIGHT, 0));
         test_input_pump(win);
         play_settle(win);
     }
     expect(test_anim_frame_index(media_anim(render_media(window_render(win)))) == 3, "three right steps from frame 1 landed on frame %d",
            test_anim_frame_index(media_anim(render_media(window_render(win)))));
-    gle_warnif(!PostMessageW(bar, WM_KEYDOWN, VK_RIGHT, 0));
-    gle_warnif(!PostMessageW(bar, WM_KEYUP,   VK_RIGHT, 0));
+    gle_warnif(!app_PostMessageW(test_app(), bar, WM_KEYDOWN, VK_RIGHT, 0));
+    gle_warnif(!app_PostMessageW(test_app(), bar, WM_KEYUP,   VK_RIGHT, 0));
     test_input_pump(win);
     play_settle(win);
     expect(test_anim_frame_index(media_anim(render_media(window_render(win)))) == 3, "a right step past the end moved to frame %d",
            test_anim_frame_index(media_anim(render_media(window_render(win)))));
-    gle_warnif(!PostMessageW(bar, WM_KEYDOWN, VK_LEFT, 0));
-    gle_warnif(!PostMessageW(bar, WM_KEYUP,   VK_LEFT, 0));
+    gle_warnif(!app_PostMessageW(test_app(), bar, WM_KEYDOWN, VK_LEFT, 0));
+    gle_warnif(!app_PostMessageW(test_app(), bar, WM_KEYUP,   VK_LEFT, 0));
     test_input_pump(win);
     play_settle(win);
     expect(test_anim_frame_index(media_anim(render_media(window_render(win)))) == 2, "a left step from the last frame went to frame %d",
@@ -855,56 +856,56 @@ static void t8_14_drag_holds_and_restores(Window* win)
     if (!bar) { test_frame_free(f); return; }
 
     /* The bar spans every frame the moment the animation is open. */
-    int lo = (int)SendMessageW(bar, TBM_GETRANGEMIN, 0, 0);
-    int hi = (int)SendMessageW(bar, TBM_GETRANGEMAX, 0, 0);
+    int lo = (int)app_SendMessageW(test_app(), bar, TBM_GETRANGEMIN, 0, 0);
+    int hi = (int)app_SendMessageW(test_app(), bar, TBM_GETRANGEMAX, 0, 0);
     expect(lo == 0 && hi == 3, "the seek bar spans %d..%d for a four-frame animation", lo, hi);
 
     expect(anim_playing(media_anim(render_media(window_render(win)))), "autoplay did not start the animation");
 
     /* The thumb is grabbed: playback goes quiet while it is held. The control
        carries the thumb the drag is at; the request only names the gesture. */
-    SendMessageW(bar, TBM_SETPOS, TRUE, (LPARAM)2);
-    gle_warnif(!PostMessageW(window_handle(win), WM_HSCROLL, MAKEWPARAM(TB_THUMBTRACK, 2), (LPARAM)bar));
+    app_SendMessageW(test_app(), bar, TBM_SETPOS, TRUE, (LPARAM)2);
+    gle_warnif(!app_PostMessageW(test_app(), window_handle(win), WM_HSCROLL, MAKEWPARAM(TB_THUMBTRACK, 2), (LPARAM)bar));
     test_input_pump(win);
     play_settle(win);
     expect(!anim_playing(media_anim(render_media(window_render(win)))), "holding the thumb did not pause the animation");
     expect(test_anim_frame_index(media_anim(render_media(window_render(win)))) == 2, "the held thumb shows frame %d", test_anim_frame_index(media_anim(render_media(window_render(win)))));
 
     /* Still held: the thumb moves on, the animation stays paused. */
-    SendMessageW(bar, TBM_SETPOS, TRUE, (LPARAM)0);
-    gle_warnif(!PostMessageW(window_handle(win), WM_HSCROLL, MAKEWPARAM(TB_THUMBTRACK, 0), (LPARAM)bar));
+    app_SendMessageW(test_app(), bar, TBM_SETPOS, TRUE, (LPARAM)0);
+    gle_warnif(!app_PostMessageW(test_app(), window_handle(win), WM_HSCROLL, MAKEWPARAM(TB_THUMBTRACK, 0), (LPARAM)bar));
     test_input_pump(win);
     play_settle(win);
     expect(!anim_playing(media_anim(render_media(window_render(win)))), "the animation ran while the thumb was held");
     expect(test_anim_frame_index(media_anim(render_media(window_render(win)))) == 0, "the dragged thumb moved to frame %d", test_anim_frame_index(media_anim(render_media(window_render(win)))));
 
     /* Released: the play state from before the grab is back. */
-    gle_warnif(!PostMessageW(window_handle(win), WM_HSCROLL, MAKEWPARAM(TB_ENDTRACK, 0), (LPARAM)bar));
+    gle_warnif(!app_PostMessageW(test_app(), window_handle(win), WM_HSCROLL, MAKEWPARAM(TB_ENDTRACK, 0), (LPARAM)bar));
     test_input_pump(win);
     expect(anim_playing(media_anim(render_media(window_render(win)))), "the release did not resume playback");
-    expect(window_handle(win) == GetFocus(), "the window did not take the focus back");
+    expect(window_handle(win) == app_GetFocus(test_app()), "the window did not take the focus back");
 
     /* A drag of an already paused animation leaves it paused. */
     anim_set_playing(media_anim(render_media(window_render(win))), false);
     test_input_pump(win);
-    SendMessageW(bar, TBM_SETPOS, TRUE, (LPARAM)3);
-    gle_warnif(!PostMessageW(window_handle(win), WM_HSCROLL, MAKEWPARAM(TB_THUMBTRACK, 3), (LPARAM)bar));
+    app_SendMessageW(test_app(), bar, TBM_SETPOS, TRUE, (LPARAM)3);
+    gle_warnif(!app_PostMessageW(test_app(), window_handle(win), WM_HSCROLL, MAKEWPARAM(TB_THUMBTRACK, 3), (LPARAM)bar));
     test_input_pump(win);
     play_settle(win);
-    gle_warnif(!PostMessageW(window_handle(win), WM_HSCROLL, MAKEWPARAM(TB_ENDTRACK, 3), (LPARAM)bar));
+    gle_warnif(!app_PostMessageW(test_app(), window_handle(win), WM_HSCROLL, MAKEWPARAM(TB_ENDTRACK, 3), (LPARAM)bar));
     test_input_pump(win);
     expect(!anim_playing(media_anim(render_media(window_render(win)))), "a drag of a paused animation started it");
     expect(test_anim_frame_index(media_anim(render_media(window_render(win)))) == 3, "the drag left frame %d on screen", test_anim_frame_index(media_anim(render_media(window_render(win)))));
 
     /* Home and End are applied by the control; the frame follows it. */
-    gle_warnif(!PostMessageW(bar, WM_KEYDOWN, VK_HOME, 0));
-    gle_warnif(!PostMessageW(bar, WM_KEYUP,   VK_HOME, 0));
+    gle_warnif(!app_PostMessageW(test_app(), bar, WM_KEYDOWN, VK_HOME, 0));
+    gle_warnif(!app_PostMessageW(test_app(), bar, WM_KEYUP,   VK_HOME, 0));
     test_input_pump(win);
     play_settle(win);
     expect(test_anim_frame_index(media_anim(render_media(window_render(win)))) == 0, "Home moved the frame to %d", test_anim_frame_index(media_anim(render_media(window_render(win)))));
 
-    gle_warnif(!PostMessageW(bar, WM_KEYDOWN, VK_END, 0));
-    gle_warnif(!PostMessageW(bar, WM_KEYUP,   VK_END, 0));
+    gle_warnif(!app_PostMessageW(test_app(), bar, WM_KEYDOWN, VK_END, 0));
+    gle_warnif(!app_PostMessageW(test_app(), bar, WM_KEYUP,   VK_END, 0));
     test_input_pump(win);
     play_settle(win);
     expect(test_anim_frame_index(media_anim(render_media(window_render(win)))) == 3, "End moved the frame to %d", test_anim_frame_index(media_anim(render_media(window_render(win)))));
@@ -913,15 +914,15 @@ static void t8_14_drag_holds_and_restores(Window* win)
     int gx, gy, gw, gh;
     expect(test_ui_bar_control_geometry(window_bar(win), SLOT_SEEK, &gx, &gy, &gw, &gh), "the seek bar has no geometry");
     RECT chan;
-    SendMessageW(bar, TBM_GETCHANNELRECT, 0, (LPARAM)&chan);
+    app_SendMessageW(test_app(), bar, TBM_GETCHANNELRECT, 0, (LPARAM)&chan);
     const int xs[3] = { chan.left + 1, chan.left + (chan.right - chan.left) / 2, gw - 2 };
 
     int landed[3];
     for (int i = 0; i < 3; ++i) {
         anim_set_playing(media_anim(render_media(window_render(win))), true);
         test_input_pump(win);
-        gle_warnif(!PostMessageW(bar, WM_LBUTTONDOWN, MK_LBUTTON, MAKELONG(xs[i], gh / 2)));
-        gle_warnif(!PostMessageW(bar, WM_LBUTTONUP,   0,          MAKELONG(xs[i], gh / 2)));
+        gle_warnif(!app_PostMessageW(test_app(), bar, WM_LBUTTONDOWN, MK_LBUTTON, MAKELONG(xs[i], gh / 2)));
+        gle_warnif(!app_PostMessageW(test_app(), bar, WM_LBUTTONUP,   0,          MAKELONG(xs[i], gh / 2)));
         test_input_pump(win);
         play_settle(win);
         landed[i] = test_anim_frame_index(media_anim(render_media(window_render(win))));

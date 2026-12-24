@@ -1,3 +1,4 @@
+#include "../application_windows.h"
 #include "../definc.h"
 //
 
@@ -234,19 +235,19 @@ static void t7_19_seek_and_volume(Window* win)
     HWND vol  = ui_bar_control(window_bar(win), SLOT_VOLUME);
     expect(seek != NULL && vol != NULL, "the seek/volume controls do not exist");
 
-    expect((GetWindowLongPtrW(seek, GWL_STYLE) & WS_VISIBLE) != 0,
+    expect((app_GetWindowLongPtrW(test_app(), seek, GWL_STYLE) & WS_VISIBLE) != 0,
            "the seek bar is not shown for animated media");
-    expect((GetWindowLongPtrW(vol, GWL_STYLE) & WS_VISIBLE) != 0,
+    expect((app_GetWindowLongPtrW(test_app(), vol, GWL_STYLE) & WS_VISIBLE) != 0,
            "the volume bar is not shown for media with audio");
 
     expect(test_ui_bar_seek_position(window_bar(win)) == 40, "the seek position is %d, expected 40",
            test_ui_bar_seek_position(window_bar(win)));
-    expect((int)SendMessageW(seek, TBM_GETPOS, 0, 0) == 40,
-           "the seek control reports a thumb at %d", (int)SendMessageW(seek, TBM_GETPOS, 0, 0));
+    expect((int)app_SendMessageW(test_app(), seek, TBM_GETPOS, 0, 0) == 40,
+           "the seek control reports a thumb at %d", (int)app_SendMessageW(test_app(), seek, TBM_GETPOS, 0, 0));
 
     expect(ui_bar_volume(window_bar(win)) == 75, "the volume is %d, expected 75", ui_bar_volume(window_bar(win)));
-    expect((int)SendMessageW(vol, TBM_GETPOS, 0, 0) == 75,
-           "the volume control reports a thumb at %d", (int)SendMessageW(vol, TBM_GETPOS, 0, 0));
+    expect((int)app_SendMessageW(test_app(), vol, TBM_GETPOS, 0, 0) == 75,
+           "the volume control reports a thumb at %d", (int)app_SendMessageW(test_app(), vol, TBM_GETPOS, 0, 0));
 
     /* Out-of-range values are clamped to the range. */
     ui_bar_set_seek(window_bar(win), 150);
@@ -259,18 +260,18 @@ static void t7_19_seek_and_volume(Window* win)
     int vx, vy, vw, vh;
     expect(test_ui_bar_control_geometry(window_bar(win), SLOT_VOLUME, &vx, &vy, &vw, &vh), "the volume bar has no geometry");
     RECT vc;
-    SendMessageW(vol, TBM_GETCHANNELRECT, 0, (LPARAM)&vc);
+    app_SendMessageW(test_app(), vol, TBM_GETCHANNELRECT, 0, (LPARAM)&vc);
 
     ui_bar_set_volume(window_bar(win), 50);
-    gle_warnif(!PostMessageW(vol, WM_LBUTTONDOWN, 0, MAKELONG(vc.left + 2, vh / 2)));
-    gle_warnif(!PostMessageW(vol, WM_LBUTTONUP,   0, MAKELONG(vc.left + 2, vh / 2)));
+    gle_warnif(!app_PostMessageW(test_app(), vol, WM_LBUTTONDOWN, 0, MAKELONG(vc.left + 2, vh / 2)));
+    gle_warnif(!app_PostMessageW(test_app(), vol, WM_LBUTTONUP,   0, MAKELONG(vc.left + 2, vh / 2)));
     test_input_pump(win);
     expect(ui_bar_volume(window_bar(win)) < 30, "a press at the left end of the track set the volume to %d",
            ui_bar_volume(window_bar(win)));
 
     ui_bar_set_volume(window_bar(win), 50);
-    gle_warnif(!PostMessageW(vol, WM_LBUTTONDOWN, 0, MAKELONG(vc.right - 2, vh / 2)));
-    gle_warnif(!PostMessageW(vol, WM_LBUTTONUP,   0, MAKELONG(vc.right - 2, vh / 2)));
+    gle_warnif(!app_PostMessageW(test_app(), vol, WM_LBUTTONDOWN, 0, MAKELONG(vc.right - 2, vh / 2)));
+    gle_warnif(!app_PostMessageW(test_app(), vol, WM_LBUTTONUP,   0, MAKELONG(vc.right - 2, vh / 2)));
     test_input_pump(win);
     expect(ui_bar_volume(window_bar(win)) > 70, "a press at the right end of the track set the volume to %d",
            ui_bar_volume(window_bar(win)));
@@ -281,19 +282,19 @@ static void t7_19_seek_and_volume(Window* win)
     ui_bar_set_seek(window_bar(win), 30);
     expect(test_ui_bar_seek_position(window_bar(win)) == 30, "a reversed range put the seek at %d",
            test_ui_bar_seek_position(window_bar(win)));
-    expect((int)SendMessageW(seek, TBM_GETPOS, 0, 0) == 30,
+    expect((int)app_SendMessageW(test_app(), seek, TBM_GETPOS, 0, 0) == 30,
            "the seek thumb is at %d after a reversed range",
-           (int)SendMessageW(seek, TBM_GETPOS, 0, 0));
+           (int)app_SendMessageW(test_app(), seek, TBM_GETPOS, 0, 0));
 
     /* A wider range with a thumb that has not moved is still a change, and the
        control's own range follows the bar's. */
     ui_bar_set_seek_range(window_bar(win), 0, 200);
-    int rmin = (int)SendMessageW(seek, TBM_GETRANGEMIN, 0, 0);
-    int rmax = (int)SendMessageW(seek, TBM_GETRANGEMAX, 0, 0);
+    int rmin = (int)app_SendMessageW(test_app(), seek, TBM_GETRANGEMIN, 0, 0);
+    int rmax = (int)app_SendMessageW(test_app(), seek, TBM_GETRANGEMAX, 0, 0);
     expect(rmin == 0 && rmax == 200, "the seek control's range is %d..%d, expected 0..200",
            rmin, rmax);
-    expect((int)SendMessageW(seek, TBM_GETPOS, 0, 0) == 30,
-           "the wider range moved the thumb to %d", (int)SendMessageW(seek, TBM_GETPOS, 0, 0));
+    expect((int)app_SendMessageW(test_app(), seek, TBM_GETPOS, 0, 0) == 30,
+           "the wider range moved the thumb to %d", (int)app_SendMessageW(test_app(), seek, TBM_GETPOS, 0, 0));
 
     test_frame_free(f);
 }
@@ -414,7 +415,7 @@ static void t7_22_unusable_controls_dispatch_nothing(Window* win)
 
     /* The very message the button would send: nothing happens. */
     int prev_moves = test_input_command_exec_count(win, CMD_PREV);
-    gle_warnif(!PostMessageW(window_handle(win), WM_COMMAND, MAKEWPARAM(prev_id, BN_CLICKED), 0));
+    gle_warnif(!app_PostMessageW(test_app(), window_handle(win), WM_COMMAND, MAKEWPARAM(prev_id, BN_CLICKED), 0));
     test_input_pump(win);
     expect(test_input_command_exec_count(win, CMD_PREV) == prev_moves,
            "the disabled Prev control still dispatched a navigation");
@@ -553,12 +554,12 @@ static void t7_26_focus_returns_to_the_window_after_a_bar_click(Window* win)
     HWND fullscreen = ui_bar_control(window_bar(win), SLOT_FULLSCREEN);
     expect(fullscreen != NULL, "the fullscreen control does not exist");
 
-    gle_warnif(!SetFocus(fullscreen));            /* what a real click does */
-    expect(GetFocus() == fullscreen, "the control did not take the focus");
+    gle_warnif(!app_SetFocus(test_app(), fullscreen));            /* what a real click does */
+    expect(app_GetFocus(test_app()) == fullscreen, "the control did not take the focus");
 
     test_ui_click_button(win, ui_bar_control(window_bar(win), SLOT_FULLSCREEN));
     ui_invalidate(window_render(win));
-    expect(GetFocus() == window_handle(win),
+    expect(app_GetFocus(test_app()) == window_handle(win),
            "the focus stayed on the bar control: keys would never reach the window");
 
     /* The window has the focus again, so a shortcut still runs. */
@@ -639,19 +640,19 @@ static void t7_50_bar_button_double_click_runs_twice(Window* win)
 
     int before = test_input_command_exec_count(win, CMD_ZOOM_IN);
 
-    gle_warnif(!PostMessageW(btn, WM_LBUTTONDOWN,   0, 0)); test_input_pump(win);
+    gle_warnif(!app_PostMessageW(test_app(), btn, WM_LBUTTONDOWN,   0, 0)); test_input_pump(win);
     expect(test_input_command_exec_count(win, CMD_ZOOM_IN) == before,
            "the first press ran the command");
 
-    gle_warnif(!PostMessageW(btn, WM_LBUTTONUP,     0, 0)); test_input_pump(win);
+    gle_warnif(!app_PostMessageW(test_app(), btn, WM_LBUTTONUP,     0, 0)); test_input_pump(win);
     expect(test_input_command_exec_count(win, CMD_ZOOM_IN) == before + 1,
            "the first release did not run the command");
 
-    gle_warnif(!PostMessageW(btn, WM_LBUTTONDBLCLK, 0, 0)); test_input_pump(win);
+    gle_warnif(!app_PostMessageW(test_app(), btn, WM_LBUTTONDBLCLK, 0, 0)); test_input_pump(win);
     expect(test_input_command_exec_count(win, CMD_ZOOM_IN) == before + 1,
            "the second press ran the command");
 
-    gle_warnif(!PostMessageW(btn, WM_LBUTTONUP,     0, 0)); test_input_pump(win);
+    gle_warnif(!app_PostMessageW(test_app(), btn, WM_LBUTTONUP,     0, 0)); test_input_pump(win);
     expect(test_input_command_exec_count(win, CMD_ZOOM_IN) == before + 2,
            "the second release did not run the command");
 
@@ -665,7 +666,7 @@ static void t7_50_bar_button_double_click_runs_twice(Window* win)
     ui_invalidate(window_render(win));
     test_input_pump(win);
     int zoom_out_before = test_input_command_exec_count(win, CMD_ZOOM_OUT);
-    gle_warnif(!PostMessageW(ui_bar_control(window_bar(win), SLOT_ZOOMOUT), WM_LBUTTONDBLCLK, 0, 0));
+    gle_warnif(!app_PostMessageW(test_app(), ui_bar_control(window_bar(win), SLOT_ZOOMOUT), WM_LBUTTONDBLCLK, 0, 0));
     test_input_pump(win);
     expect(test_input_command_exec_count(win, CMD_ZOOM_OUT) == zoom_out_before,
            "a dropped Zoom-out still answered a double-click");
@@ -831,7 +832,7 @@ static void t7_53_fullscreen_toggle_under_a_held_press(Window* win)
 
     const int px = cw / 2, py = band_top / 2;      /* a point on the media */
     POINT phys = { px, py };                       /* the pointer's screen spot */
-    gle_warnif(!ClientToScreen(window_handle(win), &phys));
+    gle_warnif(!app_ClientToScreen(test_app(), window_handle(win), &phys));
 
     int clicks_before = test_input_click_count(win);
     int drags_before  = test_input_drag_count(win);
@@ -843,7 +844,7 @@ static void t7_53_fullscreen_toggle_under_a_held_press(Window* win)
     /* The position the system's move carries: the same screen spot, seen from
        the client area the window now has. */
     POINT moved = phys;
-    gle_warnif(!ScreenToClient(window_handle(win), &moved));
+    gle_warnif(!app_ScreenToClient(test_app(), window_handle(win), &moved));
 
     MediaRect before;
     transform_rect(media_view(render_media(window_render(win))), &before);
@@ -870,13 +871,13 @@ static void t7_53_fullscreen_toggle_under_a_held_press(Window* win)
     int cw2 = 0, ch2 = 0;
     window_get_client_size(win, &cw2, &ch2);
     POINT phys2 = { cw2 / 2, ch2 / 2 };
-    gle_warnif(!ClientToScreen(window_handle(win), &phys2));
+    gle_warnif(!app_ClientToScreen(test_app(), window_handle(win), &phys2));
 
     test_ui_mouse_down(win, phys2.x, phys2.y);
     window_set_fullscreen(win, false);
 
     moved = phys2;
-    gle_warnif(!ScreenToClient(window_handle(win), &moved));
+    gle_warnif(!app_ScreenToClient(test_app(), window_handle(win), &moved));
 
     test_ui_mouse_move(win, moved.x, moved.y);
     expect(!test_input_drag_active(win), "the move the restore injected started a drag");
@@ -910,7 +911,7 @@ static void t7_54_double_click_press_is_held_for_its_gesture(Window* win)
     const int px = cw / 2, py = band_top / 2;
 
     POINT phys = { px, py };                       /* the pointer's screen spot */
-    gle_warnif(!ClientToScreen(window_handle(win), &phys));
+    gle_warnif(!app_ClientToScreen(test_app(), window_handle(win), &phys));
 
     bool fullscreen_before = window_is_fullscreen(win);
     int clicks_before      = test_input_click_count(win);
@@ -922,7 +923,7 @@ static void t7_54_double_click_press_is_held_for_its_gesture(Window* win)
        release, second press, then the release that closes the second press. */
     test_ui_mouse_down(win, px, py);
     test_ui_mouse_up(win, px, py);
-    gle_warnif(!PostMessageW(window_handle(win), WM_LBUTTONDBLCLK, 0, MAKELONG(px, py)));
+    gle_warnif(!app_PostMessageW(test_app(), window_handle(win), WM_LBUTTONDBLCLK, 0, MAKELONG(px, py)));
     test_input_pump(win);
 
     expect(window_is_fullscreen(win) != fullscreen_before, "the double-click did not toggle fullscreen");
@@ -932,7 +933,7 @@ static void t7_54_double_click_press_is_held_for_its_gesture(Window* win)
 
     /* Where the pointer still sits, seen from the window the toggle produced. */
     POINT moved = phys;
-    gle_warnif(!ScreenToClient(window_handle(win), &moved));
+    gle_warnif(!app_ScreenToClient(test_app(), window_handle(win), &moved));
 
     expect(test_input_drag_start_x(win) == moved.x && test_input_drag_start_y(win) == moved.y,
            "the press the double-click stands for is not anchored to the window it ran in "

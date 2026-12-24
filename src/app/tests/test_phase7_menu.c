@@ -1,3 +1,4 @@
+#include "../application_windows.h"
 #include "../definc.h"
 //
 
@@ -241,9 +242,9 @@ static void t7_27_menu_volume_actions(Window* win)
     /* The track bar's own thumb follows the bar's model. */
     HWND vol = ui_bar_control(window_bar(win), SLOT_VOLUME);
     expect(vol != NULL, "the volume control is gone");
-    expect((int)SendMessageW(vol, TBM_GETPOS, 0, 0) == 40,
+    expect((int)app_SendMessageW(test_app(), vol, TBM_GETPOS, 0, 0) == 40,
            "the volume control reports a thumb at %d",
-           (int)SendMessageW(vol, TBM_GETPOS, 0, 0));
+           (int)app_SendMessageW(test_app(), vol, TBM_GETPOS, 0, 0));
 
     test_frame_free(f);
 }
@@ -464,7 +465,7 @@ static void t7_47_menu_entries_need_viewable_media(Window* win)
     expect(!test_ui_bar_control_enabled(window_bar(win), SLOT_ZOOMFIT),
            "the zoom button is live for a failed load");
     expect(test_media_open_button(media_overlay(render_media(window_render(win)))) &&
-           IsWindowEnabled(test_media_open_button(media_overlay(render_media(window_render(win))))),
+           app_IsWindowEnabled(test_app(), test_media_open_button(media_overlay(render_media(window_render(win))))),
            "the error view's Open Externally control is unusable");
 
     free(bad);
@@ -602,8 +603,8 @@ static void t7_53_mute_is_a_soft_override(Window* win)
 
     HWND vol = ui_bar_control(window_bar(win), SLOT_VOLUME);
     expect(vol != NULL, "the volume control is gone");
-    expect((int)SendMessageW(vol, TBM_GETPOS, 0, 0) == 60,
-           "the muted slider reports a thumb at %d", (int)SendMessageW(vol, TBM_GETPOS, 0, 0));
+    expect((int)app_SendMessageW(test_app(), vol, TBM_GETPOS, 0, 0) == 60,
+           "the muted slider reports a thumb at %d", (int)app_SendMessageW(test_app(), vol, TBM_GETPOS, 0, 0));
 
     /* Stepping the volume while muted lifts the override. */
     ui_bar_volume_step(window_bar(win), UI_BAR_VOLUME_STEP);

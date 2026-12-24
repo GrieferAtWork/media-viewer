@@ -1,3 +1,4 @@
+#include "../application_windows.h"
 #include "../definc.h"
 
 #include "test_phase36_layer_list.h"
@@ -400,7 +401,7 @@ static void t36_8_a_press_elsewhere_is_not_eaten(Window* win)
            "the zoom-in button is not on the band");
     int before = test_input_command_exec_count(win, CMD_ZOOM_IN);
     test_ui_bar_press(window_bar(win), SLOT_ZOOMIN, fx + fw / 2, fy + fh / 2);
-    gle_warnif(!PostMessageW(ui_bar_control(window_bar(win), SLOT_ZOOMIN), WM_LBUTTONUP,
+    gle_warnif(!app_PostMessageW(test_app(), ui_bar_control(window_bar(win), SLOT_ZOOMIN), WM_LBUTTONUP,
                              0, MAKELONG(fw / 2, fh / 2)));
     test_input_pump(win);
 

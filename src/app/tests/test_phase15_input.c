@@ -1,3 +1,4 @@
+#include "../application_windows.h"
 #include "test_phase15_settings.h"
 
 #include <commctrl.h>
@@ -21,11 +22,11 @@
 static const wchar_t* class_of(HWND h)
 {
     static wchar_t buf[32];
-    gle_warnif(!GetClassNameW(h, buf, (int)countof(buf)));
+    gle_warnif(!app_GetClassNameW(test_app(), h, buf, (int)countof(buf)));
     return buf;
 }
 
-static long long style_of(HWND h) { return GetWindowLongPtrW(h, GWL_STYLE); }
+static long long style_of(HWND h) { return app_GetWindowLongPtrW(test_app(), h, GWL_STYLE); }
 
 /* Type `text` into an edit the way the keyboard does: one WM_CHAR at a time,
    so the control sends its own notifications. */
@@ -34,7 +35,7 @@ static void type_into(HWND edit, const char* text)
     if (!edit || !text) return;
     wchar_t* wide = wide_from_utf8(text);
     if (!wide) return;
-    for (int i = 0; wide[i]; ++i) SendMessageW(edit, WM_CHAR, wide[i], 0);
+    for (int i = 0; wide[i]; ++i) app_SendMessageW(test_app(), edit, WM_CHAR, wide[i], 0);
     free(wide);
 }
 
@@ -42,11 +43,11 @@ static char* control_text(HWND h)
 {
     if (!h) return heap_strdup("");
     SetLastError(0);
-    int len = GetWindowTextLengthW(h);
+    int len = app_GetWindowTextLengthW(test_app(), h);
     gle_warnif(!len);
     wchar_t* wide = (wchar_t*)malloc(sizeof(wchar_t) * (size_t)(len + 1));
     if (!wide) return heap_strdup("");
-    gle_warnif(!GetWindowTextW(h, wide, len + 1));
+    gle_warnif(!app_GetWindowTextW(test_app(), h, wide, len + 1));
     char* utf8 = heap_dup_w(wide);
     free(wide);
     return utf8 ? utf8 : heap_strdup("");
@@ -126,12 +127,12 @@ static void t15_20_clicking_a_checkbox_stages_its_value(void)
         expect(box != NULL, "'%s' has no checkbox", keys[i]);
         if (!box) continue;
 
-        long long before = SendMessageW(box, BM_GETCHECK, 0, 0);
+        long long before = app_SendMessageW(test_app(), box, BM_GETCHECK, 0, 0);
         int pending_before = test_settings_pending(s);
 
-        SendMessageW(box, BM_CLICK, 0, 0);   /* the button's own click handler */
+        app_SendMessageW(test_app(), box, BM_CLICK, 0, 0);   /* the button's own click handler */
 
-        long long after = SendMessageW(box, BM_GETCHECK, 0, 0);
+        long long after = app_SendMessageW(test_app(), box, BM_GETCHECK, 0, 0);
         expect(after != before, "clicking the '%s' box left it at %d",
               keys[i], (int)before);
 
@@ -144,14 +145,14 @@ static void t15_20_clicking_a_checkbox_stages_its_value(void)
         expect(test_settings_pending(s) == pending_before + 1,
                "clicking '%s' changed %d keys, expected 1",
                keys[i], test_settings_pending(s) - pending_before);
-        expect(IsWindowEnabled(test_settings_button(s, "apply")),
+        expect(app_IsWindowEnabled(test_app(), test_settings_button(s, "apply")),
                "Apply stayed disabled after a checkbox click");
 
-        SendMessageW(box, BM_CLICK, 0, 0);
+        app_SendMessageW(test_app(), box, BM_CLICK, 0, 0);
         expect(test_settings_pending(s) == pending_before,
                "clicking '%s' again left %d pending changes",
                keys[i], test_settings_pending(s));
-        expect(SendMessageW(box, BM_GETCHECK, 0, 0) == before,
+        expect(app_SendMessageW(test_app(), box, BM_GETCHECK, 0, 0) == before,
                "the second click did not restore the box");
     }
     settings_window_close(s);
@@ -171,11 +172,11 @@ static void t15_21_checkbox_shows_the_staged_value(void)
     if (!box) { settings_window_close(s); return; }
 
     expect(test_settings_set_bool(s, "loop-videos", false), "loop-videos rejected");
-    expect(SendMessageW(box, BM_GETCHECK, 0, 0) == BST_UNCHECKED,
+    expect(app_SendMessageW(test_app(), box, BM_GETCHECK, 0, 0) == BST_UNCHECKED,
            "the stage says false but the box is checked");
 
     test_settings_click(s, "apply");
-    expect(SendMessageW(box, BM_GETCHECK, 0, 0) == BST_UNCHECKED,
+    expect(app_SendMessageW(test_app(), box, BM_GETCHECK, 0, 0) == BST_UNCHECKED,
            "Apply left the box checked");
 
     expect(test_settings_set_bool(s, "loop-videos", true), "loop-videos rejected");
@@ -183,7 +184,7 @@ static void t15_21_checkbox_shows_the_staged_value(void)
 
     expect(test_settings_pending(s) == 0, "Cancel left %d pending changes",
            test_settings_pending(s));
-    expect(SendMessageW(box, BM_GETCHECK, 0, 0) == BST_UNCHECKED,
+    expect(app_SendMessageW(test_app(), box, BM_GETCHECK, 0, 0) == BST_UNCHECKED,
            "Cancel did not restore the box to the live value");
     settings_window_close(s);
 }
@@ -206,15 +207,15 @@ static void t15_22_selecting_in_a_dropdown_stages_the_value(void)
         expect(combo != NULL, "'%s' has no dropdown", keys[i]);
         if (!combo || !key) continue;
 
-        int count = (int)SendMessageW(combo, CB_GETCOUNT, 0, 0);
+        int count = (int)app_SendMessageW(test_app(), combo, CB_GETCOUNT, 0, 0);
         expect(count == key->enum_count,
                "the '%s' dropdown offers %d values, the table lists %d",
                keys[i], count, key->enum_count);
 
         for (int sel = 0; sel < count; ++sel) {
-            SendMessageW(combo, CB_SETCURSEL, sel, 0);
+            app_SendMessageW(test_app(), combo, CB_SETCURSEL, sel, 0);
             /* Picking an item in the list sends CBN_SELCHANGE to the parent. */
-            SendMessageW(s->_panel, WM_COMMAND,
+            app_SendMessageW(test_app(), s->_panel, WM_COMMAND,
                          MAKELONG(SET_ID_CONTROL + (int)(key - config_key_table()),
                                   CBN_SELCHANGE),
                          (LPARAM)combo);
@@ -231,7 +232,7 @@ static void t15_22_selecting_in_a_dropdown_stages_the_value(void)
                    keys[i], shown, key->enums[sel]);
             free(shown);
 
-            expect((int)SendMessageW(combo, CB_GETCURSEL, 0, 0) == sel,
+            expect((int)app_SendMessageW(test_app(), combo, CB_GETCURSEL, 0, 0) == sel,
                    "the '%s' dropdown lost its selection", keys[i]);
         }
     }
@@ -255,7 +256,7 @@ static void t15_23_number_edits_stage_digits_and_clamp(void)
     expect(edit != NULL, "font-size has no edit");
     if (!edit) { settings_window_close(s); return; }
 
-    gle_warnif(!SetWindowTextW(edit, L""));
+    gle_warnif(!app_SetWindowTextW(test_app(), edit, L""));
     type_into(edit, "18");
 
     char* text = control_text(edit);
@@ -269,7 +270,7 @@ static void t15_23_number_edits_stage_digits_and_clamp(void)
 
     /* A value above the key's maximum is clamped to it; the edit still reads
        what was typed. */
-    gle_warnif(!SetWindowTextW(edit, L""));
+    gle_warnif(!app_SetWindowTextW(test_app(), edit, L""));
     type_into(edit, "99999");
 
     expect(test_settings_warning_count(s) > 0, "the out-of-range size produced no warning");
@@ -299,7 +300,7 @@ static void t15_24_float_edits_stage_decimal_values(void)
     expect(edit != NULL, "zoom-step has no edit");
     if (!edit) { settings_window_close(s); return; }
 
-    gle_warnif(!SetWindowTextW(edit, L""));
+    gle_warnif(!app_SetWindowTextW(test_app(), edit, L""));
     type_into(edit, "0.25");
 
     char* staged = test_settings_stage_text(s, "zoom-step");
@@ -307,8 +308,8 @@ static void t15_24_float_edits_stage_decimal_values(void)
            "typing '0.25' into zoom-step staged '%s'", staged ? staged : "");
     free(staged);
 
-    gle_warnif(!SetWindowTextW(edit, L"banana"));
-    SendMessageW(s->_panel, WM_COMMAND,
+    gle_warnif(!app_SetWindowTextW(test_app(), edit, L"banana"));
+    app_SendMessageW(test_app(), s->_panel, WM_COMMAND,
                  MAKELONG(SET_ID_CONTROL + (int)(config_find_key("zoom-step") -
                                                 config_key_table()), EN_CHANGE),
                  (LPARAM)edit);
@@ -336,7 +337,7 @@ static void t15_25_colour_edits_drive_the_swatch(void)
     expect(edit != NULL, "text-selection-color has no edit");
     if (!edit) { settings_window_close(s); return; }
 
-    gle_warnif(!SetWindowTextW(edit, L""));
+    gle_warnif(!app_SetWindowTextW(test_app(), edit, L""));
     type_into(edit, "#123456");
 
     color_bgr want;
@@ -361,8 +362,8 @@ static void t15_25_colour_edits_drive_the_swatch(void)
         test_frame_free(f);
     }
 
-    gle_warnif(!SetWindowTextW(edit, L"#12z456"));
-    SendMessageW(s->_panel, WM_COMMAND,
+    gle_warnif(!app_SetWindowTextW(test_app(), edit, L"#12z456"));
+    app_SendMessageW(test_app(), s->_panel, WM_COMMAND,
                  MAKELONG(SET_ID_CONTROL + (int)(config_find_key("text-selection-color") -
                                                 config_key_table()), EN_CHANGE),
                  (LPARAM)edit);
@@ -425,7 +426,7 @@ static void t15_73_the_view_order_filter_is_a_tall_field(void)
     SettingsWindow* s = test_settings_open();
     if (!s) return;
 
-    UINT dpi = GetDpiForWindow(s->_hwnd);
+    UINT dpi = app_GetDpiForWindow(test_app(), s->_hwnd);
     test_settings_tab(s, "list");
 
     HWND edit = test_settings_control(s, "view-order-pattern");
@@ -435,7 +436,7 @@ static void t15_73_the_view_order_filter_is_a_tall_field(void)
     expect((style_of(edit) & ES_MULTILINE) != 0, "the view-order filter edit is not multiline");
 
     RECT rc;
-    expect(GetWindowRect(edit, &rc), "the view-order filter edit has no rectangle");
+    expect(app_GetWindowRect(test_app(), edit, &rc), "the view-order filter edit has no rectangle");
     expect(rc.bottom - rc.top == dpi_scale(SET_TALL_H, dpi),
            "the view-order filter edit is %d px tall, a multiline row is %d px",
            rc.bottom - rc.top, dpi_scale(SET_TALL_H, dpi));
@@ -469,7 +470,7 @@ static void t15_27_binding_chips_follow_the_triggers(void)
     expect(chips == triggers,
            "the bind-zoom-cycle row shows %d chips for %d triggers", chips, triggers);
 
-    gle_warnif(!SetWindowTextW(edit, L""));
+    gle_warnif(!app_SetWindowTextW(test_app(), edit, L""));
     type_into(edit, "q, w, e");
 
     chips = test_settings_chip_count(s, "bind-zoom-cycle");
@@ -478,7 +479,7 @@ static void t15_27_binding_chips_follow_the_triggers(void)
     HWND chip = test_settings_chip(s, "bind-zoom-cycle", 1);
     expect(chip != NULL, "there is no second chip");
     if (chip) {
-        SendMessageW(chip, BM_CLICK, 0, 0);
+        app_SendMessageW(test_app(), chip, BM_CLICK, 0, 0);
 
         chips = test_settings_chip_count(s, "bind-zoom-cycle");
         expect(chips == 2, "clicking a chip left %d chips", chips);
@@ -511,19 +512,19 @@ static void t15_28_revert_and_reset_buttons(void)
     expect(revert != NULL && reset != NULL, "the zoom-step row has no revert/reset button");
     if (!revert || !reset) { settings_window_close(s); return; }
 
-    expect(!IsWindowEnabled(revert), "revert is enabled although nothing changed");
+    expect(!app_IsWindowEnabled(test_app(), revert), "revert is enabled although nothing changed");
 
     expect(test_settings_set_text(s, "zoom-step", "0.5"), "zoom-step rejected");
-    expect(IsWindowEnabled(revert), "revert is disabled although the key changed");
+    expect(app_IsWindowEnabled(test_app(), revert), "revert is disabled although the key changed");
 
-    SendMessageW(reset, BM_CLICK, 0, 0);
+    app_SendMessageW(test_app(), reset, BM_CLICK, 0, 0);
     char* staged = test_settings_stage_text(s, "zoom-step");
     expect(staged && strcmp(staged, "0.1") == 0,
            "reset staged '%s' instead of the default 0.1", staged ? staged : "");
     free(staged);
 
     expect(test_settings_set_text(s, "zoom-step", "0.5"), "zoom-step rejected");
-    SendMessageW(revert, BM_CLICK, 0, 0);
+    app_SendMessageW(test_app(), revert, BM_CLICK, 0, 0);
     staged = test_settings_stage_text(s, "zoom-step");
     expect(staged && strcmp(staged, "0.1") == 0,
            "revert staged '%s' instead of the applied value",
@@ -551,20 +552,20 @@ static void t15_29_footer_buttons_track_the_pending_count(void)
     for (int i = 0; i < 3; ++i) {
         HWND btn = test_settings_button(s, names[i]);
         expect(btn != NULL, "there is no '%s' button", names[i]);
-        expect(!IsWindowEnabled(btn), "the %s button is enabled with nothing pending", names[i]);
+        expect(!app_IsWindowEnabled(test_app(), btn), "the %s button is enabled with nothing pending", names[i]);
     }
 
-    SendMessageW(test_settings_button(s, "apply"), BM_CLICK, 0, 0);
+    app_SendMessageW(test_app(), test_settings_button(s, "apply"), BM_CLICK, 0, 0);
     expect(test_settings_pending(s) == 0, "clicking a disabled Apply changed the stage");
 
     test_settings_tab(s, "zoom");
     HWND edit = test_settings_control(s, "zoom-step");
     expect(edit != NULL, "zoom-step has no edit");
-    gle_warnif(!SetWindowTextW(edit, L""));
+    gle_warnif(!app_SetWindowTextW(test_app(), edit, L""));
     type_into(edit, "0.3");
 
     for (int i = 0; i < 3; ++i)
-        expect(IsWindowEnabled(test_settings_button(s, names[i])),
+        expect(app_IsWindowEnabled(test_app(), test_settings_button(s, names[i])),
                "the %s button is still disabled with a change staged", names[i]);
     settings_window_close(s);
 }
@@ -577,7 +578,7 @@ static void t15_29_footer_buttons_track_the_pending_count(void)
     child is always false: the WS_VISIBLE style bit is what the dialog sets. */
 static bool control_shown(HWND h)
 {
-    return h != NULL && (GetWindowLongPtrW(h, GWL_STYLE) & WS_VISIBLE) != 0;
+    return h != NULL && (app_GetWindowLongPtrW(test_app(), h, GWL_STYLE) & WS_VISIBLE) != 0;
 }
 
 static void t15_30_the_filter_box_only_shows_on_all_settings(void)
@@ -641,15 +642,15 @@ static void t15_35_checkbox_is_the_system_control(void)
     expect(box != NULL, "autoplay has no checkbox");
     if (!box) { settings_window_close(s); return; }
 
-    LONG_PTR style = GetWindowLongPtrW(box, GWL_STYLE);
+    LONG_PTR style = app_GetWindowLongPtrW(test_app(), box, GWL_STYLE);
     expect((style & BS_AUTOCHECKBOX) == BS_AUTOCHECKBOX,
            "the 'autoplay' checkbox is not a system auto-checkbox (style 0x%llx)",
            (unsigned long long)style);
 
     RECT rc;
-    expect(GetWindowRect(box, &rc), "the checkbox has no rectangle");
+    expect(app_GetWindowRect(test_app(), box, &rc), "the checkbox has no rectangle");
     POINT tl = { rc.left, rc.top };
-    expect(ScreenToClient(s->_hwnd, &tl), "the checkbox is off screen");
+    expect(app_ScreenToClient(test_app(), s->_hwnd, &tl), "the checkbox is off screen");
     int bw = rc.right - rc.left, bh = rc.bottom - rc.top;
 
     Frame* f = test_window_capture(s->_hwnd);
@@ -660,8 +661,8 @@ static void t15_35_checkbox_is_the_system_control(void)
     long ink_off = ink_against(f, tl.x, tl.y, bw, bh, want);
     expect(ink_off > 0, "the checkbox paints nothing: its whole face is the page colour");
 
-    SendMessageW(box, BM_SETCHECK,
-                 (SendMessageW(box, BM_GETCHECK, 0, 0) == BST_CHECKED) ? BST_UNCHECKED : BST_CHECKED,
+    app_SendMessageW(test_app(), box, BM_SETCHECK,
+                 (app_SendMessageW(test_app(), box, BM_GETCHECK, 0, 0) == BST_CHECKED) ? BST_UNCHECKED : BST_CHECKED,
                  0);
     Frame* g = test_window_capture(s->_hwnd);
     if (!g) { settings_window_close(s); return; }
@@ -695,12 +696,12 @@ static void t15_36_a_dropdown_shows_and_picks_its_options(void)
         expect(combo != NULL, "'%s' has no dropdown", keys[i]);
         if (!combo || !key) continue;
 
-        int count = (int)SendMessageW(combo, CB_GETCOUNT, 0, 0);
+        int count = (int)app_SendMessageW(test_app(), combo, CB_GETCOUNT, 0, 0);
         expect(count == key->enum_count, "the '%s' dropdown holds %d items, expected %d",
               keys[i], count, key->enum_count);
 
         wchar_t text[64] = L"";
-        SendMessageW(combo, CB_GETLBTEXT, count - 1, (LPARAM)text);
+        app_SendMessageW(test_app(), combo, CB_GETLBTEXT, count - 1, (LPARAM)text);
         wchar_t* want = wide_from_utf8(key->enums[count - 1]);
         expect(want != NULL, "no text for '%s'", key->enums[count - 1]);
         if (want) {
@@ -709,27 +710,27 @@ static void t15_36_a_dropdown_shows_and_picks_its_options(void)
             free(want);
         }
 
-        expect((int)SendMessageW(combo, CB_GETDROPPEDSTATE, 0, 0) == 0,
+        expect((int)app_SendMessageW(test_app(), combo, CB_GETDROPPEDSTATE, 0, 0) == 0,
                "the '%s' dropdown list is on screen", keys[i]);
 
         RECT dr;
-        expect((int)SendMessageW(combo, CB_GETDROPPEDCONTROLRECT, 0, (LPARAM)&dr) != CB_ERR,
+        expect((int)app_SendMessageW(test_app(), combo, CB_GETDROPPEDCONTROLRECT, 0, (LPARAM)&dr) != CB_ERR,
                "the '%s' dropdown has no dropped rectangle", keys[i]);
 
-        int item_h = (int)SendMessageW(combo, CB_GETITEMHEIGHT, 0, 0);
+        int item_h = (int)app_SendMessageW(test_app(), combo, CB_GETITEMHEIGHT, 0, 0);
         expect(item_h > 0, "the '%s' dropdown has no item height", keys[i]);
         expect(dr.bottom - dr.top >= (count + 1) * item_h,
                "the '%s' dropdown opens %d px of list for %d options of %d px",
                keys[i], dr.bottom - dr.top, count, item_h);
 
         wchar_t* want_pick = wide_from_utf8(key->enums[count - 1]);
-        int pick = (int)SendMessageW(combo, CB_SELECTSTRING, (WPARAM)-1, (LPARAM)want_pick);
+        int pick = (int)app_SendMessageW(test_app(), combo, CB_SELECTSTRING, (WPARAM)-1, (LPARAM)want_pick);
         free(want_pick);
         expect(pick == count - 1, "the '%s' dropdown does not offer '%s'",
                keys[i], key->enums[count - 1]);
 
         int ki = (int)(key - config_key_table());
-        SendMessageW(s->_panel, WM_COMMAND,
+        app_SendMessageW(test_app(), s->_panel, WM_COMMAND,
                      MAKELONG(SET_ID_CONTROL + ki, CBN_SELCHANGE), (LPARAM)combo);
 
         char* staged = test_settings_stage_text(s, keys[i]);
@@ -766,7 +767,7 @@ static void t15_38_controls_keep_their_font_after_apply(void)
         if (!h) continue;
         const ConfigKey* key = config_find_key(name);
         if (!key) continue;
-        HFONT used = (HFONT)SendMessageW(h, WM_GETFONT, 0, 0);
+        HFONT used = (HFONT)app_SendMessageW(test_app(), h, WM_GETFONT, 0, 0);
         expect(used != NULL, "the control for '%s' has no font after Apply", name);
 
         if (key->kind == CFG_ENUM) {
@@ -781,7 +782,7 @@ static void t15_38_controls_keep_their_font_after_apply(void)
            combos, edits);
 
     HWND strip = test_settings_tab_control(s);
-    expect((HFONT)SendMessageW(strip, WM_GETFONT, 0, 0) == s->_label_font,
+    expect((HFONT)app_SendMessageW(test_app(), strip, WM_GETFONT, 0, 0) == s->_label_font,
            "the tab strip keeps the old font after Apply");
     settings_window_close(s);
 }
@@ -805,7 +806,7 @@ static void t15_68_controls_have_their_font_from_the_start(void)
         const ConfigKey* key = config_find_key(name);
         if (!key) continue;
 
-        HFONT used = (HFONT)SendMessageW(h, WM_GETFONT, 0, 0);
+        HFONT used = (HFONT)app_SendMessageW(test_app(), h, WM_GETFONT, 0, 0);
         expect(used != NULL, "the control for '%s' has no font before Apply", name);
         if (key->kind == CFG_ENUM) {
             expect(used == s->_label_font, "the dropdown for '%s' uses the wrong font", name);
@@ -819,7 +820,7 @@ static void t15_68_controls_have_their_font_from_the_start(void)
            combos, edits);
 
     HWND strip = test_settings_tab_control(s);
-    expect((HFONT)SendMessageW(strip, WM_GETFONT, 0, 0) == s->_label_font,
+    expect((HFONT)app_SendMessageW(test_app(), strip, WM_GETFONT, 0, 0) == s->_label_font,
            "the tab strip has no font before Apply");
     settings_window_close(s);
 }
@@ -843,22 +844,22 @@ static void t15_41_checkbox_state_shows_without_a_click(void)
         expect(box != NULL, "'%s' has no checkbox", keys[i]);
         if (!box) continue;
 
-        expect((GetWindowLongPtrW(box, GWL_STYLE) & BS_AUTOCHECKBOX) == BS_AUTOCHECKBOX,
+        expect((app_GetWindowLongPtrW(test_app(), box, GWL_STYLE) & BS_AUTOCHECKBOX) == BS_AUTOCHECKBOX,
                "the '%s' checkbox is not a system auto-checkbox", keys[i]);
 
         char* staged = test_settings_stage_text(s, keys[i]);
         int want = (staged && strcmp(staged, "true") == 0) ? BST_CHECKED : BST_UNCHECKED;
         free(staged);
-        expect((int)SendMessageW(box, BM_GETCHECK, 0, 0) == want,
+        expect((int)app_SendMessageW(test_app(), box, BM_GETCHECK, 0, 0) == want,
                "the '%s' checkbox reads %d, the stage says %d",
-               keys[i], (int)SendMessageW(box, BM_GETCHECK, 0, 0), want);
+               keys[i], (int)app_SendMessageW(test_app(), box, BM_GETCHECK, 0, 0), want);
 
         test_settings_reveal_row(s, keys[i]);
 
         RECT rc;
-        expect(GetWindowRect(box, &rc), "the '%s' checkbox has no rectangle", keys[i]);
+        expect(app_GetWindowRect(test_app(), box, &rc), "the '%s' checkbox has no rectangle", keys[i]);
         POINT tl = { rc.left, rc.top };
-        expect(ScreenToClient(hwnd, &tl), "the '%s' checkbox is off screen", keys[i]);
+        expect(app_ScreenToClient(test_app(), hwnd, &tl), "the '%s' checkbox is off screen", keys[i]);
         int cw = rc.right - rc.left, ch = rc.bottom - rc.top;
 
         Frame* a = test_window_capture(hwnd);
@@ -872,7 +873,7 @@ static void t15_41_checkbox_state_shows_without_a_click(void)
             }
         test_frame_free(a);
 
-        SendMessageW(box, BM_SETCHECK, (want == BST_CHECKED) ? BST_UNCHECKED : BST_CHECKED, 0);
+        app_SendMessageW(test_app(), box, BM_SETCHECK, (want == BST_CHECKED) ? BST_UNCHECKED : BST_CHECKED, 0);
         Frame* b = test_window_capture(hwnd);
         if (!b) { settings_window_close(s); return; }
         long shot_b = 0;
@@ -887,7 +888,7 @@ static void t15_41_checkbox_state_shows_without_a_click(void)
         expect(shot_a != shot_b, "the '%s' checkbox looks identical checked and unchecked",
                keys[i]);
 
-        SendMessageW(box, BM_SETCHECK, want, 0);
+        app_SendMessageW(test_app(), box, BM_SETCHECK, want, 0);
     }
     settings_window_close(s);
 }
@@ -898,12 +899,12 @@ static void t15_41_checkbox_state_shows_without_a_click(void)
 static bool control_client_rect(const SettingsWindow* s, HWND h, int* x, int* y, int* w, int* hh)
 {
     RECT rc;
-    if (!h || !GetWindowRect(h, &rc)) return false;
+    if (!h || !app_GetWindowRect(test_app(), h, &rc)) return false;
     POINT tl = { rc.left, rc.top };
-    if (!ScreenToClient(s->_hwnd, &tl)) return false;
+    if (!app_ScreenToClient(test_app(), s->_hwnd, &tl)) return false;
 
     RECT client;
-    if (!GetClientRect(s->_hwnd, &client)) return false;
+    if (!app_GetClientRect(test_app(), s->_hwnd, &client)) return false;
     int cw = rc.right - rc.left, ch = rc.bottom - rc.top;
     if (tl.x < 0 || tl.y < 0 || tl.x + cw > client.right || tl.y + ch > client.bottom)
         return false;
@@ -961,8 +962,8 @@ static void t15_46_revert_and_reset_show_their_state(void)
     HWND filter = test_settings_filter(s);
     expect(filter != NULL, "the All settings page has no filter box");
     if (!filter) { settings_window_close(s); return; }
-    gle_warnif(!SetWindowTextW(filter, L"zoom-step"));
-    SendMessageW(s->_panel, WM_COMMAND,
+    gle_warnif(!app_SetWindowTextW(test_app(), filter, L"zoom-step"));
+    app_SendMessageW(test_app(), s->_panel, WM_COMMAND,
                  MAKELONG(SET_ID_FILTER, EN_CHANGE), (LPARAM)filter);
 
     HWND revert = test_settings_revert(s, "zoom-step");
@@ -1005,20 +1006,20 @@ static void t15_47_a_fixed_value_clears_its_warning(void)
     int id = SET_ID_CONTROL + (int)(config_find_key("text-selection-color") -
                                     config_key_table());
 
-    gle_warnif(!SetWindowTextW(edit, L"#12z456"));
-    SendMessageW(dialog, WM_COMMAND, MAKELONG(id, EN_CHANGE), (LPARAM)edit);
+    gle_warnif(!app_SetWindowTextW(test_app(), edit, L"#12z456"));
+    app_SendMessageW(test_app(), dialog, WM_COMMAND, MAKELONG(id, EN_CHANGE), (LPARAM)edit);
     expect(test_settings_warning_count(s) == 1,
            "the malformed colour produced %d warnings, expected 1",
            test_settings_warning_count(s));
 
-    gle_warnif(!SetWindowTextW(edit, L"#00ff0g"));
-    SendMessageW(dialog, WM_COMMAND, MAKELONG(id, EN_CHANGE), (LPARAM)edit);
+    gle_warnif(!app_SetWindowTextW(test_app(), edit, L"#00ff0g"));
+    app_SendMessageW(test_app(), dialog, WM_COMMAND, MAKELONG(id, EN_CHANGE), (LPARAM)edit);
     expect(test_settings_warning_count(s) == 1,
            "a second malformed colour produced %d warnings, expected 1",
            test_settings_warning_count(s));
 
-    gle_warnif(!SetWindowTextW(edit, L"#123456"));
-    SendMessageW(dialog, WM_COMMAND, MAKELONG(id, EN_CHANGE), (LPARAM)edit);
+    gle_warnif(!app_SetWindowTextW(test_app(), edit, L"#123456"));
+    app_SendMessageW(test_app(), dialog, WM_COMMAND, MAKELONG(id, EN_CHANGE), (LPARAM)edit);
     expect(test_settings_warning_count(s) == 0,
            "the fixed colour left %d warning(s) behind", test_settings_warning_count(s));
 
@@ -1063,11 +1064,11 @@ static void t15_64_every_edit_scrolls(void)
     if (!filter) { settings_window_close(s); return; }
     expect((style_of(filter) & ES_AUTOHSCROLL) != 0, "the filter box has no auto-scroll");
 
-    gle_warnif(!SetWindowTextW(filter, L""));
+    gle_warnif(!app_SetWindowTextW(test_app(), filter, L""));
     type_into(filter, "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz");
-    expect(GetWindowTextLengthW(filter) == 52,
+    expect(app_GetWindowTextLengthW(test_app(), filter) == 52,
            "the filter box kept only %d of the 52 characters typed",
-           GetWindowTextLengthW(filter));
+           app_GetWindowTextLengthW(test_app(), filter));
     settings_window_close(s);
 }
 
@@ -1107,9 +1108,9 @@ static void t15_63_reset_state_is_per_key(void)
            table[a].name, table[b].name);
     if (!reset_a || !reset_b) { settings_window_close(s); return; }
 
-    expect(!IsWindowEnabled(reset_a), "the reset of '%s' is enabled on its default value",
+    expect(!app_IsWindowEnabled(test_app(), reset_a), "the reset of '%s' is enabled on its default value",
            table[a].name);
-    expect(!IsWindowEnabled(reset_b), "the reset of '%s' is enabled on its default value",
+    expect(!app_IsWindowEnabled(test_app(), reset_b), "the reset of '%s' is enabled on its default value",
            table[b].name);
 
     char* text = config_value_text(&s->_stage, &table[a]);
@@ -1119,8 +1120,8 @@ static void t15_63_reset_state_is_per_key(void)
            "staging '%s' failed", table[a].name);
     expect(test_settings_pending(s) > 0, "staging '%s' left nothing pending", table[a].name);
 
-    expect(IsWindowEnabled(reset_a), "the reset of '%s' stayed disabled", table[a].name);
-    expect(!IsWindowEnabled(reset_b), "staging '%s' enabled the reset of '%s'",
+    expect(app_IsWindowEnabled(test_app(), reset_a), "the reset of '%s' stayed disabled", table[a].name);
+    expect(!app_IsWindowEnabled(test_app(), reset_b), "staging '%s' enabled the reset of '%s'",
            table[a].name, table[b].name);
     settings_window_close(s);
 }
@@ -1137,7 +1138,7 @@ static void t15_62_every_control_fills_its_row(void)
     if (!s) return;
 
     const ConfigKey* table = config_key_table();
-    UINT dpi = GetDpiForWindow(s->_hwnd);
+    UINT dpi = app_GetDpiForWindow(test_app(), s->_hwnd);
     int icon = dpi_scale(SET_ICON_W, dpi);
     int gap  = dpi_scale(8, dpi);
     int band = 2 * icon + gap;
@@ -1163,12 +1164,12 @@ static void t15_62_every_control_fills_its_row(void)
         if (!edge) continue;
 
         RECT rc;
-        expect(GetWindowRect(edge, &rc), "the '%s' control has no rectangle", key->name);
+        expect(app_GetWindowRect(test_app(), edge, &rc), "the '%s' control has no rectangle", key->name);
         POINT tl = { rc.left, rc.top };
         POINT tr = { rc.right, rc.top };
-        expect(ScreenToClient(s->_hwnd, &tl),
+        expect(app_ScreenToClient(test_app(), s->_hwnd, &tl),
                "the '%s' control is off screen", key->name);
-        expect(ScreenToClient(s->_hwnd, &tr),
+        expect(app_ScreenToClient(test_app(), s->_hwnd, &tr),
                "the '%s' control is off screen", key->name);
 
         int right = s->_pad + s->_panel_w - band;
@@ -1182,10 +1183,10 @@ static void t15_62_every_control_fills_its_row(void)
         if (!revert || !reset) continue;
 
         RECT gr;
-        expect(GetWindowRect(revert, &gr), "the '%s' revert button has no rectangle", key->name);
+        expect(app_GetWindowRect(test_app(), revert, &gr), "the '%s' revert button has no rectangle", key->name);
         POINT gt = { gr.left, gr.top };
         POINT gb = { gr.right, gr.bottom };
-        expect(ScreenToClient(s->_hwnd, &gt) && ScreenToClient(s->_hwnd, &gb),
+        expect(app_ScreenToClient(test_app(), s->_hwnd, &gt) && app_ScreenToClient(test_app(), s->_hwnd, &gb),
                "the '%s' revert button is off screen", key->name);
         expect(gt.x == s->_pad + s->_panel_w - band + gap / 2,
                "the revert of '%s' starts %d px from the band edge instead of %d",
@@ -1195,9 +1196,9 @@ static void t15_62_every_control_fills_its_row(void)
                gr.right - gr.left, gr.bottom - gr.top, icon);
         expect(gt.y == tl.y, "the revert of '%s' is not level with its row", key->name);
 
-        expect(GetWindowRect(reset, &gr), "the '%s' reset button has no rectangle", key->name);
+        expect(app_GetWindowRect(test_app(), reset, &gr), "the '%s' reset button has no rectangle", key->name);
         POINT rt = { gr.right, gr.top };
-        expect(ScreenToClient(s->_hwnd, &rt), "the '%s' reset button is off screen", key->name);
+        expect(app_ScreenToClient(test_app(), s->_hwnd, &rt), "the '%s' reset button is off screen", key->name);
         expect(rt.x == s->_pad + s->_panel_w,
                "the reset of '%s' stops %d px short of the page edge",
                key->name, s->_pad + s->_panel_w - rt.x);
@@ -1231,7 +1232,7 @@ static void t15_61_a_font_button_opens_the_font_picker(void)
 
         char* staged = test_settings_stage_text(s, keys[i]);
         wchar_t label[64] = L"";
-        gle_warnif(!GetWindowTextW(btn, label, (int)countof(label)));
+        gle_warnif(!app_GetWindowTextW(test_app(), btn, label, (int)countof(label)));
         wchar_t* want = wide_from_utf8(staged);
         expect(want != NULL && lstrcmpiW(label, want) == 0,
                "the '%s' button reads '%ls', expected the current face '%s'",
@@ -1242,7 +1243,7 @@ static void t15_61_a_font_button_opens_the_font_picker(void)
 
         /* Cancelled: nothing moves. */
         test_dialog_answer_font(NULL);
-        SendMessageW(btn, BM_CLICK, 0, 0);
+        app_SendMessageW(test_app(), btn, BM_CLICK, 0, 0);
         expect(test_dialog_font_count() == asked + 1,
                "clicking the '%s' button opened no font dialog", keys[i]);
         expect(test_dialog_font_owner() == s->_hwnd,
@@ -1259,14 +1260,14 @@ static void t15_61_a_font_button_opens_the_font_picker(void)
 
         /* Picked: the stage and the label follow it. */
         test_dialog_answer_font("Georgia");
-        SendMessageW(btn, BM_CLICK, 0, 0);
+        app_SendMessageW(test_app(), btn, BM_CLICK, 0, 0);
         char* picked = test_settings_stage_text(s, keys[i]);
         expect(picked && strcmp(picked, "Georgia") == 0,
                "picking 'Georgia' with the '%s' dialog staged '%s'",
                keys[i], picked ? picked : "");
         free(picked);
 
-        gle_warnif(!GetWindowTextW(btn, label, (int)countof(label)));
+        gle_warnif(!app_GetWindowTextW(test_app(), btn, label, (int)countof(label)));
         expect(lstrcmpiW(label, L"Georgia") == 0,
                "the '%s' button still reads '%ls' after the pick", keys[i], label);
 
@@ -1274,9 +1275,9 @@ static void t15_61_a_font_button_opens_the_font_picker(void)
 
         /* The button paints its own face: the band colour, not the page. */
         RECT rc;
-        if (GetWindowRect(btn, &rc)) {
+        if (app_GetWindowRect(test_app(), btn, &rc)) {
             POINT tl = { rc.left, rc.top };
-            if (ScreenToClient(s->_hwnd, &tl)) {
+            if (app_ScreenToClient(test_app(), s->_hwnd, &tl)) {
                 Frame* f = test_window_capture(s->_hwnd);
                 if (f) {
                     pixel_bgra face = test_frame_px(f, tl.x + 4, tl.y + (rc.bottom - rc.top) / 2);
@@ -1315,16 +1316,16 @@ static void t15_59_the_swatch_opens_the_color_picker(void)
     expect(swatch != NULL, "display-background has no colour preview");
     if (!swatch) { settings_window_close(s); return; }
 
-    LONG_PTR style = GetWindowLongPtrW(swatch, GWL_STYLE);
+    LONG_PTR style = app_GetWindowLongPtrW(test_app(), swatch, GWL_STYLE);
     expect((style & BS_OWNERDRAW) == BS_OWNERDRAW, "the preview is not a button");
 
     RECT rc;
     int sx, sy, sw, sh;
-    expect(GetWindowRect(swatch, &rc), "the preview has no rectangle");
+    expect(app_GetWindowRect(test_app(), swatch, &rc), "the preview has no rectangle");
     expect(test_settings_swatch_rect(s, "display-background", &sx, &sy, &sw, &sh),
            "the preview has no row rectangle");
     POINT tl = { rc.left, rc.top };
-    expect(ScreenToClient(s->_hwnd, &tl), "the preview is off screen");
+    expect(app_ScreenToClient(test_app(), s->_hwnd, &tl), "the preview is off screen");
     expect(tl.x == sx && tl.y == sy, "the preview sits at %d,%d, its row says %d,%d",
           tl.x, tl.y, sx, sy);
 
@@ -1332,7 +1333,7 @@ static void t15_59_the_swatch_opens_the_color_picker(void)
     test_dialog_answer_color(0);
     int asked = test_dialog_color_count();
     char* before = test_settings_stage_text(s, "display-background");
-    SendMessageW(swatch, BM_CLICK, 0, 0);
+    app_SendMessageW(test_app(), swatch, BM_CLICK, 0, 0);
     expect(test_dialog_color_count() == asked + 1,
            "clicking the preview opened no color dialog");
     char* after = test_settings_stage_text(s, "display-background");
@@ -1356,7 +1357,7 @@ static void t15_59_the_swatch_opens_the_color_picker(void)
     expect(test_dialog_color_owner() == s->_hwnd,
            "the color dialog has no owner window");
 
-    SendMessageW(swatch, BM_CLICK, 0, 0);
+    app_SendMessageW(test_app(), swatch, BM_CLICK, 0, 0);
 
     char* staged = test_settings_stage_text(s, "display-background");
     expect(staged != NULL && strcmp(staged, "#234567") == 0,
@@ -1366,7 +1367,7 @@ static void t15_59_the_swatch_opens_the_color_picker(void)
     HWND edit = test_settings_control(s, "display-background");
     if (edit) {
         wchar_t text[32];
-        gle_warnif(!GetWindowTextW(edit, text, (int)countof(text)));
+        gle_warnif(!app_GetWindowTextW(test_app(), edit, text, (int)countof(text)));
         expect(lstrcmpiW(text, L"#234567") == 0, "the colour edit reads '%S'", text);
     }
 
@@ -1408,12 +1409,12 @@ static void t15_65_every_dropdown_has_a_row_per_option(void)
         expect(combo != NULL, "'%s' has no dropdown", key->name);
         if (!combo) continue;
 
-        int count = (int)SendMessageW(combo, CB_GETCOUNT, 0, 0);
-        int item  = (int)SendMessageW(combo, CB_GETITEMHEIGHT, 0, 0);
+        int count = (int)app_SendMessageW(test_app(), combo, CB_GETCOUNT, 0, 0);
+        int item  = (int)app_SendMessageW(test_app(), combo, CB_GETITEMHEIGHT, 0, 0);
         expect(item > 0, "the '%s' dropdown has no item height", key->name);
 
         RECT dropped;
-        expect((int)SendMessageW(combo, CB_GETDROPPEDCONTROLRECT, 0, (LPARAM)&dropped) != CB_ERR,
+        expect((int)app_SendMessageW(test_app(), combo, CB_GETDROPPEDCONTROLRECT, 0, (LPARAM)&dropped) != CB_ERR,
                "the '%s' dropdown has no dropped rectangle", key->name);
 
         int room = dropped.bottom - dropped.top;
@@ -1483,7 +1484,7 @@ static void t15_71_chips_resize_with_the_trigger_text(void)
     expect(edit != NULL, "bind-zoom-cycle has no edit");
     if (!edit) { settings_window_close(s); return; }
 
-    gle_warnif(!SetWindowTextW(edit, L"q, w"));
+    gle_warnif(!app_SetWindowTextW(test_app(), edit, L"q, w"));
     expect(test_settings_chip_count(s, "bind-zoom-cycle") == 2,
            "two triggers produced %d chips", test_settings_chip_count(s, "bind-zoom-cycle"));
 
@@ -1493,11 +1494,11 @@ static void t15_71_chips_resize_with_the_trigger_text(void)
         expect(chip != NULL, "there is no chip %d", i);
         if (!chip) { settings_window_close(s); return; }
         RECT rc;
-        expect(GetWindowRect(chip, &rc), "chip %d has no rectangle", i);
+        expect(app_GetWindowRect(test_app(), chip, &rc), "chip %d has no rectangle", i);
         before[i] = rc.right - rc.left;
     }
 
-    gle_warnif(!SetWindowTextW(edit, L"ctrl+shift+z, alt+w"));
+    gle_warnif(!app_SetWindowTextW(test_app(), edit, L"ctrl+shift+z, alt+w"));
     expect(test_settings_chip_count(s, "bind-zoom-cycle") == 2,
            "the same number of triggers produced %d chips",
            test_settings_chip_count(s, "bind-zoom-cycle"));
@@ -1505,7 +1506,7 @@ static void t15_71_chips_resize_with_the_trigger_text(void)
     for (int i = 0; i < 2; ++i) {
         HWND chip = test_settings_chip(s, "bind-zoom-cycle", i);
         RECT rc;
-        expect(GetWindowRect(chip, &rc), "chip %d has no rectangle", i);
+        expect(app_GetWindowRect(test_app(), chip, &rc), "chip %d has no rectangle", i);
         expect(rc.right - rc.left > before[i],
                "chip %d stayed %d px wide after its trigger was renamed",
                i, before[i]);
@@ -1513,10 +1514,10 @@ static void t15_71_chips_resize_with_the_trigger_text(void)
 
     HWND last = test_settings_chip(s, "bind-zoom-cycle", 1);
     RECT rc;
-    expect(GetWindowRect(last, &rc), "the last chip has no rectangle");
+    expect(app_GetWindowRect(test_app(), last, &rc), "the last chip has no rectangle");
     POINT tr = { rc.right, rc.top };
-    expect(ScreenToClient(s->_hwnd, &tr), "the last chip is off screen");
-    UINT dpi = GetDpiForWindow(s->_hwnd);
+    expect(app_ScreenToClient(test_app(), s->_hwnd, &tr), "the last chip is off screen");
+    UINT dpi = app_GetDpiForWindow(test_app(), s->_hwnd);
     int band = 2 * dpi_scale(SET_ICON_W, dpi) + dpi_scale(8, dpi);
     expect(tr.x == s->_pad + s->_panel_w - band,
           "the last chip stops %d px short of the glyph band",
@@ -1549,19 +1550,19 @@ static void t15_72_typing_back_the_staged_value_clears_the_warning(void)
         wchar_t wide[16];
         MultiByteToWideChar(CP_UTF8, 0, spellings[i], -1, wide, (int)countof(wide));
 
-        gle_warnif(!SetWindowTextW(edit, wide));
-        SendMessageW(dialog, WM_COMMAND, MAKELONG(id, EN_CHANGE), (LPARAM)edit);
+        gle_warnif(!app_SetWindowTextW(test_app(), edit, wide));
+        app_SendMessageW(test_app(), dialog, WM_COMMAND, MAKELONG(id, EN_CHANGE), (LPARAM)edit);
         expect(test_settings_warning_count(s) == 0,
                "'%s' produced %d warnings", spellings[i], test_settings_warning_count(s));
 
-        gle_warnif(!SetWindowTextW(edit, L"#AABBC"));
-        SendMessageW(dialog, WM_COMMAND, MAKELONG(id, EN_CHANGE), (LPARAM)edit);
+        gle_warnif(!app_SetWindowTextW(test_app(), edit, L"#AABBC"));
+        app_SendMessageW(test_app(), dialog, WM_COMMAND, MAKELONG(id, EN_CHANGE), (LPARAM)edit);
         expect(test_settings_warning_count(s) == 1,
                "the truncated colour produced %d warnings, expected 1",
                test_settings_warning_count(s));
 
-        gle_warnif(!SetWindowTextW(edit, wide));
-        SendMessageW(dialog, WM_COMMAND, MAKELONG(id, EN_CHANGE), (LPARAM)edit);
+        gle_warnif(!app_SetWindowTextW(test_app(), edit, wide));
+        app_SendMessageW(test_app(), dialog, WM_COMMAND, MAKELONG(id, EN_CHANGE), (LPARAM)edit);
         expect(test_settings_warning_count(s) == 0,
                "restoring '%s' left %d warning(s) behind: '%s'", spellings[i],
                test_settings_warning_count(s), test_settings_warning(s, 0));
@@ -1602,12 +1603,12 @@ static void t15_74_int_keys_get_updown_arrows(void)
                "the '%s' spinner is a %ls, expected an up-down control", key->name, class_of(spin));
         expect(control_shown(spin), "the arrows of '%s' are hidden on the '%s' tab",
                key->name, key->tab);
-        expect((LONG_PTR)SendMessageW(spin, UDM_GETBUDDY, 0, 0) ==
+        expect((LONG_PTR)app_SendMessageW(test_app(), spin, UDM_GETBUDDY, 0, 0) ==
                (LONG_PTR)test_settings_control(s, key->name),
                "the arrows of '%s' are not buddies of its edit");
 
         int lo = 0, hi = 0;
-        SendMessageW(spin, UDM_GETRANGE32, (WPARAM)&lo, (LPARAM)&hi);
+        app_SendMessageW(test_app(), spin, UDM_GETRANGE32, (WPARAM)&lo, (LPARAM)&hi);
         if (key->has_range) {
             expect(lo == (int)key->min && hi == (int)key->max,
                    "the arrows of '%s' span [%d, %d] instead of [%g, %g]",
@@ -1624,12 +1625,12 @@ static void t15_74_int_keys_get_updown_arrows(void)
 static void click_spin_arrow(HWND spin, bool up)
 {
     RECT rc;
-    if (!GetWindowRect(spin, &rc)) return;
+    if (!app_GetWindowRect(test_app(), spin, &rc)) return;
     int x = (rc.right - rc.left) / 2;
     int y = up ? 2 : (rc.bottom - rc.top) - 2;
 
-    SendMessageW(spin, WM_LBUTTONDOWN, 0, MAKELONG(x, y));
-    SendMessageW(spin, WM_LBUTTONUP,   0, MAKELONG(x, y));
+    app_SendMessageW(test_app(), spin, WM_LBUTTONDOWN, 0, MAKELONG(x, y));
+    app_SendMessageW(test_app(), spin, WM_LBUTTONUP,   0, MAKELONG(x, y));
 }
 
 /* -------------------------------------------------------------- T15.75 */
@@ -1651,7 +1652,7 @@ static void t15_75_the_arrows_step_the_value(void)
     if (!edit || !spin) { settings_window_close(s); return; }
 
     char want[16];
-    int pos = (int)SendMessageW(spin, UDM_GETPOS32, 0, 0);
+    int pos = (int)app_SendMessageW(test_app(), spin, UDM_GETPOS32, 0, 0);
     sprintf(want, "%d", pos);
     char* shown = control_text(edit);
     expect(strcmp(shown, want) == 0, "the '%s' edit reads '%s' while the arrows are at %d",
@@ -1660,7 +1661,7 @@ static void t15_75_the_arrows_step_the_value(void)
 
     click_spin_arrow(spin, true);
 
-    int up = (int)SendMessageW(spin, UDM_GETPOS32, 0, 0);
+    int up = (int)app_SendMessageW(test_app(), spin, UDM_GETPOS32, 0, 0);
     expect(up == pos + 1, "the up arrow moved %d to %d", pos, up);
 
     sprintf(want, "%d", up);
@@ -1675,13 +1676,13 @@ static void t15_75_the_arrows_step_the_value(void)
     expect(test_settings_pending(s) > 0, "the arrow left nothing pending");
 
     click_spin_arrow(spin, false);
-    int back = (int)SendMessageW(spin, UDM_GETPOS32, 0, 0);
+    int back = (int)app_SendMessageW(test_app(), spin, UDM_GETPOS32, 0, 0);
     expect(back == pos, "the down arrow moved %d to %d", up, back);
 
     /* At the upper limit the position does not wrap. */
-    SendMessageW(spin, UDM_SETPOS32, 0, (LPARAM)(int)found->max);
+    app_SendMessageW(test_app(), spin, UDM_SETPOS32, 0, (LPARAM)(int)found->max);
     click_spin_arrow(spin, true);
-    int top = (int)SendMessageW(spin, UDM_GETPOS32, 0, 0);
+    int top = (int)app_SendMessageW(test_app(), spin, UDM_GETPOS32, 0, 0);
     expect(top == (int)found->max, "past the limit the arrows went to %d", top);
 
     settings_window_close(s);

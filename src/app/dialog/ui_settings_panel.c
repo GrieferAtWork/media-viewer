@@ -1,3 +1,4 @@
+#include "../application_windows.h"
 #include "ui_settings_priv.h"
 
 #include "../config.h"
@@ -36,7 +37,7 @@ int settings_panel_bar_width(SettingsWindow* s)
 
     SCROLLBARINFO sbi;
     sbi.cbSize = sizeof(sbi);
-    if (!GetScrollBarInfo(s->_panel, OBJID_VSCROLL, &sbi)) return 0;
+    if (!app_GetScrollBarInfo(s->_app, s->_panel, OBJID_VSCROLL, &sbi)) return 0;
     if (sbi.rgstate[0] & (STATE_SYSTEM_INVISIBLE | STATE_SYSTEM_OFFSCREEN)) return 0;
 
     int w = sbi.rcScrollBar.right - sbi.rcScrollBar.left;
@@ -51,12 +52,12 @@ bool settings_panel_bar_rect(const SettingsWindow* s, int* x, int* y, int* w, in
 
     SCROLLBARINFO sbi;
     sbi.cbSize = sizeof(sbi);
-    if (!GetScrollBarInfo(s->_panel, OBJID_VSCROLL, &sbi)) return false;
+    if (!app_GetScrollBarInfo(s->_app, s->_panel, OBJID_VSCROLL, &sbi)) return false;
     if (sbi.rgstate[0] & (STATE_SYSTEM_INVISIBLE | STATE_SYSTEM_OFFSCREEN)) return false;
 
     POINT tl = { sbi.rcScrollBar.left, sbi.rcScrollBar.top };
     POINT br = { sbi.rcScrollBar.right, sbi.rcScrollBar.bottom };
-    if (!ScreenToClient(s->_panel, &tl) || !ScreenToClient(s->_panel, &br)) return false;
+    if (!app_ScreenToClient(s->_app, s->_panel, &tl) || !app_ScreenToClient(s->_app, s->_panel, &br)) return false;
 
     *x = tl.x; *y = tl.y; *w = br.x - tl.x; *h = br.y - tl.y;
     return true;
@@ -70,7 +71,7 @@ void settings_paint_panel(SettingsWindow* s, HDC dc, const RECT* area)
     perf_span(paint);
 
     RECT client;
-    if (!GetClientRect(s->_panel, &client)) return;
+    if (!app_GetClientRect(s->_app, s->_panel, &client)) return;
 
     const Config* c = app_config(s->_app);
     COLORREF ink = RGB(color_bgr_getr(c->text_fg),
@@ -127,8 +128,8 @@ static LRESULT panel_button_color(SettingsWindow* s, HDC dc, HWND btn)
 
 LRESULT CALLBACK settings_panel_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
-    SettingsWindow* s = (SettingsWindow*)GetWindowLongPtrW(hwnd, GWLP_USERDATA);
-    if (!s) return DefWindowProcW(hwnd, msg, wp, lp);
+    SettingsWindow* s = (SettingsWindow*)app_GetWindowLongPtrW(NULL, hwnd, GWLP_USERDATA);
+    if (!s) return app_DefWindowProcW(NULL, hwnd, msg, wp, lp);
 
     switch (msg) {
         case WM_ERASEBKGND:
@@ -138,16 +139,16 @@ LRESULT CALLBACK settings_panel_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             /* WM_PRINT asks the page to draw itself into the given DC. */
             {
                 RECT client;
-                if (GetClientRect(hwnd, &client))
+                if (app_GetClientRect(s->_app, hwnd, &client))
                     settings_paint_panel(s, (HDC)wp, &client);
             }
             return 0;
 
         case WM_PAINT: {
             PAINTSTRUCT ps;
-            gle_warnif(!BeginPaint(hwnd, &ps));
+            gle_warnif(!app_BeginPaint(s->_app, hwnd, &ps));
             settings_paint_panel(s, ps.hdc, &ps.rcPaint);
-            EndPaint(hwnd, &ps);
+            app_EndPaint(s->_app, hwnd, &ps);
             return 0;
         }
 
@@ -162,8 +163,8 @@ LRESULT CALLBACK settings_panel_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             if (lp) return 0;
 
             switch (LOWORD(wp)) {
-                case SB_LINEUP:        settings_set_scroll(s, s->_scroll_pos - dpi_scale(SET_ROW_H, GetDpiForWindow(hwnd))); break;
-                case SB_LINEDOWN:      settings_set_scroll(s, s->_scroll_pos + dpi_scale(SET_ROW_H, GetDpiForWindow(hwnd))); break;
+                case SB_LINEUP:        settings_set_scroll(s, s->_scroll_pos - dpi_scale(SET_ROW_H, app_GetDpiForWindow(s->_app, hwnd))); break;
+                case SB_LINEDOWN:      settings_set_scroll(s, s->_scroll_pos + dpi_scale(SET_ROW_H, app_GetDpiForWindow(s->_app, hwnd))); break;
                 case SB_PAGEUP:        settings_set_scroll(s, s->_scroll_pos - s->_panel_h); break;
                 case SB_PAGEDOWN:      settings_set_scroll(s, s->_scroll_pos + s->_panel_h); break;
                 case SB_THUMBTRACK:
@@ -177,7 +178,7 @@ LRESULT CALLBACK settings_panel_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
         case WM_MOUSEWHEEL:
             settings_set_scroll(s, s->_scroll_pos -
-                                  settings_wheel_notches(wp) * dpi_scale(SET_ROW_H, GetDpiForWindow(hwnd)));
+                                  settings_wheel_notches(wp) * dpi_scale(SET_ROW_H, app_GetDpiForWindow(s->_app, hwnd)));
             return 0;
 
         case WM_COMMAND:
@@ -187,5 +188,5 @@ LRESULT CALLBACK settings_panel_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             settings_draw_item(s, (const DRAWITEMSTRUCT*)lp);
             return 0;
     }
-    return DefWindowProcW(hwnd, msg, wp, lp);
+    return app_DefWindowProcW(s->_app, hwnd, msg, wp, lp);
 }

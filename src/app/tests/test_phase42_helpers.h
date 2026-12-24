@@ -1,3 +1,4 @@
+#include "../application_windows.h"
 #ifndef APP_TESTS_TEST_PHASE42_HELPERS_H
 #define APP_TESTS_TEST_PHASE42_HELPERS_H
 
@@ -55,10 +56,10 @@ static void pane_client_rect(Window* win, int* x0, int* y0, int* x1, int* y1)
     *x0 = *y0 = *x1 = *y1 = 0;
     if (!gpu) return;
     RECT screen;
-    gle_warnif(!GetWindowRect(gpu_window(gpu), &screen));
+    gle_warnif(!app_GetWindowRect(test_app(), gpu_window(gpu), &screen));
     POINT a = { screen.left, screen.top }, b = { screen.right, screen.bottom };
-    gle_warnif(!ScreenToClient(window_handle(win), &a));
-    gle_warnif(!ScreenToClient(window_handle(win), &b));
+    gle_warnif(!app_ScreenToClient(test_app(), window_handle(win), &a));
+    gle_warnif(!app_ScreenToClient(test_app(), window_handle(win), &b));
     *x0 = a.x; *y0 = a.y; *x1 = b.x; *y1 = b.y;
 }
 

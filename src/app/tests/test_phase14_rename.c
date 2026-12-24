@@ -1,3 +1,4 @@
+#include "../application_windows.h"
 #include "../definc.h"
 
 #include "test_core.h"
@@ -68,7 +69,7 @@ static RenameDialog* open_popup(Window* win)
 static void click(RenameDialog* r, const char* which)
 {
     HWND h = test_rename_button(r, which);
-    if (h) SendMessageW(h, BM_CLICK, 0, 0);   /* BM_CLICK's return value means nothing */
+    if (h) app_SendMessageW(test_app(), h, BM_CLICK, 0, 0);   /* BM_CLICK's return value means nothing */
 }
 
 /* --------------------------------------------------------------- T14.1 */
@@ -429,7 +430,7 @@ static void t14_9_refused_rename_stays(Window* win)
     int x, y, w, h;
     expect(test_rename_rect(still, "error", &x, &y, &w, &h), "the error line has no rectangle");
     RECT client;
-    gle_warnif(!GetClientRect(GetParent(test_rename_field(still)), &client));
+    gle_warnif(!app_GetClientRect(test_app(), app_GetParent(test_app(), test_rename_field(still)), &client));
     expect(y + h <= client.bottom - client.top, "the error line falls outside the popup");
 
     click(still, "cancel");
@@ -466,7 +467,7 @@ static void t14_11_popup_painted(Window* win)
     expect(r != NULL, "F2 opened no rename popup: %s", util_last_error());
     if (!r) { free(a); return; }
 
-    HWND hwnd = GetParent(test_rename_field(r));
+    HWND hwnd = app_GetParent(test_app(), test_rename_field(r));
     Frame* f = test_window_capture(hwnd);
     expect(f != NULL, "the popup could not be captured: %s", util_last_error());
     if (!f) { click(r, "cancel"); free(a); return; }
@@ -544,7 +545,7 @@ static void t14_12_each_button_names_itself(Window* win)
     expect(r != NULL, "F2 opened no rename popup: %s", util_last_error());
     if (!r) { free(a); return; }
 
-    HWND hwnd = GetParent(test_rename_field(r));
+    HWND hwnd = app_GetParent(test_app(), test_rename_field(r));
     Frame* f = test_window_capture(hwnd);
     expect(f != NULL, "the popup could not be captured: %s", util_last_error());
     if (!f) { click(r, "cancel"); free(a); return; }
@@ -600,7 +601,7 @@ static void t14_13_field_focus_and_stem_selection(Window* win)
     if (!r) { free(a); free(b); return; }
 
     HWND field = test_rename_field(r);
-    expect(GetFocus() == field, "the focus is not on the name edit");
+    expect(app_GetFocus(test_app()) == field, "the focus is not on the name edit");
 
     int start = 0, end = 0;
     test_rename_selection(r, &start, &end);

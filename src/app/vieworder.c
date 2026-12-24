@@ -1,4 +1,5 @@
 #include "definc.h"
+#include "application_windows.h"
 
 #include "vieworder.h"
 #include "vieworder_explorer.h"
@@ -77,7 +78,7 @@ static void wake(ViewOrder* order) { gle_warnif(!SetEvent(order->_change_event))
 static void nudge_ui(ViewOrder* order)
 {
     HWND hwnd = window_handle(order->_owner_window);
-    if (hwnd) gle_warnif(!PostMessageW(hwnd, WM_APP, (UINT_PTR)1, 0));
+    if (hwnd) gle_warnif(!app_PostMessageW(window_app(order->_owner_window), hwnd, WM_APP, (UINT_PTR)1, 0));
 }
 
 static bool file_is_there(const char* path)

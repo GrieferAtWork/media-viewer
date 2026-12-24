@@ -1,4 +1,5 @@
 #include "definc.h"
+#include "application_windows.h"
 
 #include "util.h"
 #include "config.h"
@@ -656,7 +657,7 @@ void show_messagebox(const char* fmt, ...)
     va_end(ap);
 
     wchar_t* wide = wide_from_utf8(msg ? msg : "");
-    gle_warnif(!MessageBoxW(NULL, wide ? wide : L"", L"Media viewer", MB_OK | MB_ICONERROR));
+    gle_warnif(!app_MessageBoxW(NULL, NULL, wide ? wide : L"", L"Media viewer", MB_OK | MB_ICONERROR));
     free(wide);
     free(msg);
 }

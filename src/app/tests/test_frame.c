@@ -1,3 +1,4 @@
+#include "../application_windows.h"
 #include "../definc.h"
 //
 
@@ -28,7 +29,7 @@ Frame* test_frame_capture(Window* win, Render* r)
     }
 
     RECT rc;
-    gle_warnif(!GetClientRect(hwnd, &rc));
+    gle_warnif(!app_GetClientRect(test_app(), hwnd, &rc));
     int w = rc.right - rc.left;
     int h = rc.bottom - rc.top;
     if (w <= 0 || h <= 0) {
@@ -69,23 +70,23 @@ Frame* test_frame_capture(Window* win, Render* r)
    hands it the capture DC the way the system hands a control its own. */
 static void print_owner_drawn(HWND owner, HWND child, HDC dc, int ox, int oy)
 {
-    if (!(GetWindowLongPtrW(child, GWL_STYLE) & BS_OWNERDRAW)) return;
+    if (!(app_GetWindowLongPtrW(test_app(), child, GWL_STYLE) & BS_OWNERDRAW)) return;
 
     RECT face;
-    if (!GetClientRect(child, &face)) return;
+    if (!app_GetClientRect(test_app(), child, &face)) return;
 
     DRAWITEMSTRUCT dis;
     memset(&dis, 0, sizeof(dis));
     dis.CtlType   = ODT_BUTTON;
-    dis.CtlID     = (UINT)(UINT_PTR)GetWindowLongPtrW(child, GWL_ID);
-    dis.itemState = IsWindowEnabled(child) ? 0 : ODS_DISABLED;
+    dis.CtlID     = (UINT)(UINT_PTR)app_GetWindowLongPtrW(test_app(), child, GWL_ID);
+    dis.itemState = app_IsWindowEnabled(test_app(), child) ? 0 : ODS_DISABLED;
     dis.hDC       = dc;
     dis.hwndItem  = child;
     dis.rcItem    = face;
 
     SaveDC(dc);
     gle_warnif(!SetWindowOrgEx(dc, -ox, -oy, NULL));
-    SendMessageW(owner, WM_DRAWITEM, (WPARAM)child, (LPARAM)&dis);
+    app_SendMessageW(test_app(), owner, WM_DRAWITEM, (WPARAM)child, (LPARAM)&dis);
     RestoreDC(dc, -1);
 }
 
@@ -93,23 +94,23 @@ static void print_window_tree(HWND hwnd, HDC dc, int ox, int oy)
 {
     SaveDC(dc);
     gle_warnif(!SetWindowOrgEx(dc, -ox, -oy, NULL));
-    SendMessageW(hwnd, WM_PRINTCLIENT, (WPARAM)dc, PRF_CLIENT);
+    app_SendMessageW(test_app(), hwnd, WM_PRINTCLIENT, (WPARAM)dc, PRF_CLIENT);
 
-    for (HWND child = GetWindow(hwnd, GW_CHILD); child; child = GetWindow(child, GW_HWNDNEXT)) {
+    for (HWND child = app_GetWindow(test_app(), hwnd, GW_CHILD); child; child = app_GetWindow(test_app(), child, GW_HWNDNEXT)) {
         /* A control hidden from the page is not painted. */
-        if (!(GetWindowLongPtrW(child, GWL_STYLE) & WS_VISIBLE)) continue;
+        if (!(app_GetWindowLongPtrW(test_app(), child, GWL_STYLE) & WS_VISIBLE)) continue;
 
         RECT box;
-        if (!GetWindowRect(child, &box)) continue;
+        if (!app_GetWindowRect(test_app(), child, &box)) continue;
         POINT tl = { box.left, box.top };
-        if (!ScreenToClient(hwnd, &tl)) continue;
+        if (!app_ScreenToClient(test_app(), hwnd, &tl)) continue;
 
         /* A control outside the parent's client area is clipped away entirely. */
         RECT local = { tl.x, tl.y,
                        tl.x + (box.right - box.left),
                        tl.y + (box.bottom - box.top) };
         RECT client;
-        if (GetClientRect(hwnd, &client) &&
+        if (app_GetClientRect(test_app(), hwnd, &client) &&
             (local.right <= client.left || local.left >= client.right ||
              local.bottom <= client.top || local.top >= client.bottom))
             continue;
@@ -129,7 +130,7 @@ Frame* test_window_capture(HWND hwnd)
     }
 
     RECT rc;
-    if (!GetClientRect(hwnd, &rc)) {
+    if (!app_GetClientRect(test_app(), hwnd, &rc)) {
         util_set_error("test_window_capture: no client area");
         return NULL;
     }

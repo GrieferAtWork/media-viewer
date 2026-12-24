@@ -1,3 +1,4 @@
+#include "../application_windows.h"
 #include "test_phase15_settings.h"
 
 #include <commctrl.h>
@@ -18,21 +19,21 @@
 static void resize_settings(const SettingsWindow* s, int logical_w, int logical_h)
 {
     HWND h = s->_hwnd;
-    UINT dpi = GetDpiForWindow(h);
-    gle_warnif(!MoveWindow(h, 20, 20, MulDiv(logical_w, (int)dpi, 96), MulDiv(logical_h, (int)dpi, 96), TRUE));
+    UINT dpi = app_GetDpiForWindow(test_app(), h);
+    gle_warnif(!app_MoveWindow(test_app(), h, 20, 20, MulDiv(logical_w, (int)dpi, 96), MulDiv(logical_h, (int)dpi, 96), TRUE));
 }
 
 static int client_width(HWND h)
 {
     RECT rc;
-    gle_warnif(!GetClientRect(h, &rc));
+    gle_warnif(!app_GetClientRect(test_app(), h, &rc));
     return rc.right - rc.left;
 }
 
 static int client_height(HWND h)
 {
     RECT rc;
-    gle_warnif(!GetClientRect(h, &rc));
+    gle_warnif(!app_GetClientRect(test_app(), h, &rc));
     return rc.bottom - rc.top;
 }
 
@@ -45,7 +46,7 @@ static int scroll_max(const SettingsWindow* s)
 
 static void scroll_to(const SettingsWindow* s, int request, int thumb_pos)
 {
-    SendMessageW(test_settings_scrollbar(s), WM_VSCROLL,
+    app_SendMessageW(test_app(), test_settings_scrollbar(s), WM_VSCROLL,
                  MAKELONG(request, thumb_pos), 0);
 }
 
@@ -125,7 +126,7 @@ static void t15_37_a_vertical_resize_keeps_the_strip_tight(void)
         }
 
         RECT tc;
-        gle_warnif(!GetWindowRect(test_settings_tab_control(s), &tc));
+        gle_warnif(!app_GetWindowRect(test_app(), test_settings_tab_control(s), &tc));
         int strip_h = tc.bottom - tc.top;
 
         expect(band == tabs, "after a height change to %d the band is %d px while the tabs end at %d px",
@@ -166,13 +167,13 @@ static void t15_50_a_layout_with_nothing_changed_moves_nothing(void)
         HWND h = test_settings_control(s, keys[i]);
         expect(h != NULL, "'%s' has no control", keys[i]);
         if (!h) { settings_window_close(s); return; }
-        expect(GetWindowRect(h, &before[i]), "the '%s' control has no rectangle", keys[i]);
+        expect(app_GetWindowRect(test_app(), h, &before[i]), "the '%s' control has no rectangle", keys[i]);
     }
 
     /* The same text, the same scroll position, the same window size. */
     HWND filter = test_settings_filter(s);
     if (filter)
-        SendMessageW(s->_panel, WM_COMMAND,
+        app_SendMessageW(test_app(), s->_panel, WM_COMMAND,
                      MAKELONG(SET_ID_FILTER, EN_CHANGE), (LPARAM)filter);
     scroll_to(s, SB_THUMBPOSITION, s->_scroll_pos);
     settings_layout(s);
@@ -180,7 +181,7 @@ static void t15_50_a_layout_with_nothing_changed_moves_nothing(void)
     for (int i = 0; i < (int)countof(keys); ++i) {
         RECT now;
         HWND h = test_settings_control(s, keys[i]);
-        if (!h || !GetWindowRect(h, &now)) continue;
+        if (!h || !app_GetWindowRect(test_app(), h, &now)) continue;
         expect(now.left == before[i].left && now.top == before[i].top &&
                now.right == before[i].right && now.bottom == before[i].bottom,
                "the '%s' control moved although nothing changed", keys[i]);
@@ -233,10 +234,10 @@ static void t15_52_a_height_change_leaves_the_page_alone(void)
         HWND h = test_settings_control(s, keys[i]);
         expect(h != NULL, "'%s' has no control", keys[i]);
         if (!h) { settings_window_close(s); return; }
-        expect(GetWindowRect(h, &before[i]), "the '%s' control has no rectangle", keys[i]);
+        expect(app_GetWindowRect(test_app(), h, &before[i]), "the '%s' control has no rectangle", keys[i]);
     }
 
-    UINT dpi = GetDpiForWindow(s->_hwnd);
+    UINT dpi = app_GetDpiForWindow(test_app(), s->_hwnd);
     int box_h = dpi_scale(SET_EDIT_H, dpi);
 
     for (int step = 0; step < 4; ++step) {
@@ -245,7 +246,7 @@ static void t15_52_a_height_change_leaves_the_page_alone(void)
         for (int i = 0; i < (int)countof(keys); ++i) {
             HWND h = test_settings_control(s, keys[i]);
             RECT now;
-            if (!h || !GetWindowRect(h, &now)) continue;
+            if (!h || !app_GetWindowRect(test_app(), h, &now)) continue;
             expect(now.left == before[i].left && now.right == before[i].right &&
                    now.top == before[i].top && now.bottom == before[i].bottom,
                    "the '%s' control moved when only the height changed: %d,%d -> %d,%d",
@@ -292,7 +293,7 @@ static void t15_53_a_control_outside_the_page_is_clipped(void)
     int px, py, pw, ph;
     if (!test_settings_panel_rect(s, &px, &py, &pw, &ph)) { settings_window_close(s); return; }
 
-    gle_warnif(!MoveWindow(box, 30, ph + 10, 30, 30, TRUE));
+    gle_warnif(!app_MoveWindow(test_app(), box, 30, ph + 10, 30, 30, TRUE));
 
     Frame* f = test_window_capture(h);
     if (!f) { settings_window_close(s); return; }

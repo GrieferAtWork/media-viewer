@@ -1,3 +1,4 @@
+#include "../application_windows.h"
 #include "../definc.h"
 //
 
@@ -26,7 +27,7 @@ static void pane_centre(Window* win, int* x, int* y)
     HWND pane = gpu_window(pane_of(win));
     RECT r;
     memset(&r, 0, sizeof r);
-    gle_warnif(!GetClientRect(pane, &r));
+    gle_warnif(!app_GetClientRect(test_app(), pane, &r));
     *x = r.right / 2;
     *y = r.bottom / 2;
 }
@@ -55,8 +56,8 @@ static void t42_27_x_buttons_on_the_pane_navigate(Window* win)
     pane_centre(win, &cx, &cy);
 
     int forward_before = test_input_command_exec_count(win, CMD_NEXT);
-    gle_warnif(!PostMessageW(pane, WM_XBUTTONDOWN, (WPARAM)(XBUTTON2 << 16), MAKELONG(cx, cy)));
-    gle_warnif(!PostMessageW(pane, WM_XBUTTONUP,   (WPARAM)(XBUTTON2 << 16), MAKELONG(cx, cy)));
+    gle_warnif(!app_PostMessageW(test_app(), pane, WM_XBUTTONDOWN, (WPARAM)(XBUTTON2 << 16), MAKELONG(cx, cy)));
+    gle_warnif(!app_PostMessageW(test_app(), pane, WM_XBUTTONUP,   (WPARAM)(XBUTTON2 << 16), MAKELONG(cx, cy)));
     test_input_pump(win);
     expect(test_vo_wait_resolved(window_view_order(win), 1, 2000),
            "the navigation the pane started never resolved its entry");
@@ -69,8 +70,8 @@ static void t42_27_x_buttons_on_the_pane_navigate(Window* win)
            vo_current_path(window_view_order(win)));
 
     int back_before = test_input_command_exec_count(win, CMD_PREV);
-    gle_warnif(!PostMessageW(pane, WM_XBUTTONDOWN, (WPARAM)(XBUTTON1 << 16), MAKELONG(cx, cy)));
-    gle_warnif(!PostMessageW(pane, WM_XBUTTONUP,   (WPARAM)(XBUTTON1 << 16), MAKELONG(cx, cy)));
+    gle_warnif(!app_PostMessageW(test_app(), pane, WM_XBUTTONDOWN, (WPARAM)(XBUTTON1 << 16), MAKELONG(cx, cy)));
+    gle_warnif(!app_PostMessageW(test_app(), pane, WM_XBUTTONUP,   (WPARAM)(XBUTTON1 << 16), MAKELONG(cx, cy)));
     test_input_pump(win);
     expect(test_vo_wait_resolved(window_view_order(win), 0, 2000),
            "the navigation back from the pane never resolved its entry");
@@ -104,14 +105,14 @@ static void t42_28_middle_button_on_the_pane_zooms(Window* win)
     int cx = 0, cy = 0;
     pane_centre(win, &cx, &cy);
 
-    gle_warnif(!PostMessageW(pane, WM_MBUTTONDOWN, MK_MBUTTON, MAKELONG(cx, cy)));
+    gle_warnif(!app_PostMessageW(test_app(), pane, WM_MBUTTONDOWN, MK_MBUTTON, MAKELONG(cx, cy)));
     test_input_pump(win);
     expect(test_input_middle_zoom(win), "the middle button on the pane did not arm the zoom gesture");
 
-    gle_warnif(!PostMessageW(pane, WM_MOUSEMOVE, MK_MBUTTON, MAKELONG(cx, cy + 20)));
+    gle_warnif(!app_PostMessageW(test_app(), pane, WM_MOUSEMOVE, MK_MBUTTON, MAKELONG(cx, cy + 20)));
     test_input_pump(win);
 
-    gle_warnif(!PostMessageW(pane, WM_MBUTTONUP, 0, MAKELONG(cx, cy + 20)));
+    gle_warnif(!app_PostMessageW(test_app(), pane, WM_MBUTTONUP, 0, MAKELONG(cx, cy + 20)));
     test_input_pump(win);
     expect(!test_input_middle_zoom(win), "the middle button release on the pane left the gesture armed");
 
@@ -128,7 +129,7 @@ static void t42_28_middle_button_on_the_pane_zooms(Window* win)
 static void expect_pane_class_sends_double_clicks(HWND pane)
 {
     wchar_t name[64];
-    expect(GetClassNameW(pane, name, (int)(sizeof name / sizeof name[0])) != 0,
+    expect(app_GetClassNameW(test_app(), pane, name, (int)(sizeof name / sizeof name[0])) != 0,
            "the media pane window has no class name");
 
     WNDCLASSEXW cls;
@@ -163,10 +164,10 @@ static void t42_29_double_click_on_the_pane_toggles_fullscreen(Window* win)
     int fullscreen_runs = test_input_command_exec_count(win, CMD_TOGGLE_FULLSCREEN);
 
     /* The messages one real double click produces on a CS_DBLCLKS class. */
-    gle_warnif(!PostMessageW(pane, WM_LBUTTONDOWN,   MK_LBUTTON, MAKELONG(cx, cy)));
-    gle_warnif(!PostMessageW(pane, WM_LBUTTONUP,     0,          MAKELONG(cx, cy)));
-    gle_warnif(!PostMessageW(pane, WM_LBUTTONDBLCLK, MK_LBUTTON, MAKELONG(cx, cy)));
-    gle_warnif(!PostMessageW(pane, WM_LBUTTONUP,     0,          MAKELONG(cx, cy)));
+    gle_warnif(!app_PostMessageW(test_app(), pane, WM_LBUTTONDOWN,   MK_LBUTTON, MAKELONG(cx, cy)));
+    gle_warnif(!app_PostMessageW(test_app(), pane, WM_LBUTTONUP,     0,          MAKELONG(cx, cy)));
+    gle_warnif(!app_PostMessageW(test_app(), pane, WM_LBUTTONDBLCLK, MK_LBUTTON, MAKELONG(cx, cy)));
+    gle_warnif(!app_PostMessageW(test_app(), pane, WM_LBUTTONUP,     0,          MAKELONG(cx, cy)));
     test_input_pump(win);
 
     expect(window_is_fullscreen(win) != off, "a double click on the pane left fullscreen at %d",
@@ -175,10 +176,10 @@ static void t42_29_double_click_on_the_pane_toggles_fullscreen(Window* win)
            "the double click on the pane ran %d fullscreen commands",
            test_input_command_exec_count(win, CMD_TOGGLE_FULLSCREEN) - fullscreen_runs);
 
-    gle_warnif(!PostMessageW(pane, WM_LBUTTONDOWN,   MK_LBUTTON, MAKELONG(cx, cy)));
-    gle_warnif(!PostMessageW(pane, WM_LBUTTONUP,     0,          MAKELONG(cx, cy)));
-    gle_warnif(!PostMessageW(pane, WM_LBUTTONDBLCLK, MK_LBUTTON, MAKELONG(cx, cy)));
-    gle_warnif(!PostMessageW(pane, WM_LBUTTONUP,     0,          MAKELONG(cx, cy)));
+    gle_warnif(!app_PostMessageW(test_app(), pane, WM_LBUTTONDOWN,   MK_LBUTTON, MAKELONG(cx, cy)));
+    gle_warnif(!app_PostMessageW(test_app(), pane, WM_LBUTTONUP,     0,          MAKELONG(cx, cy)));
+    gle_warnif(!app_PostMessageW(test_app(), pane, WM_LBUTTONDBLCLK, MK_LBUTTON, MAKELONG(cx, cy)));
+    gle_warnif(!app_PostMessageW(test_app(), pane, WM_LBUTTONUP,     0,          MAKELONG(cx, cy)));
     test_input_pump(win);
     expect(window_is_fullscreen(win) == off, "the second double click did not return to the window");
 }
@@ -205,7 +206,7 @@ static void t42_30_pointer_on_the_pane_arms_the_touchpad(Window* win)
     int cx = 0, cy = 0;
     pane_centre(win, &cx, &cy);
 
-    gle_warnif(!PostMessageW(pane, WM_MOUSEMOVE, 0, MAKELONG(cx, cy)));
+    gle_warnif(!app_PostMessageW(test_app(), pane, WM_MOUSEMOVE, 0, MAKELONG(cx, cy)));
     test_input_pump(win);
     expect(test_touchpad_hook_is_open(pad), "a pointer move on the pane did not arm the pad hook");
 
@@ -213,7 +214,7 @@ static void t42_30_pointer_on_the_pane_arms_the_touchpad(Window* win)
            "the pane's pointer position never reached the window's input state");
 
     /* The pane reports leaving as the window's own leave: the hook closes. */
-    gle_warnif(!PostMessageW(pane, WM_MOUSELEAVE, 0, 0));
+    gle_warnif(!app_PostMessageW(test_app(), pane, WM_MOUSELEAVE, 0, 0));
     test_input_pump(win);
     expect(!test_touchpad_hook_is_open(pad), "the pane's leave message did not close the pad hook");
 }
@@ -237,7 +238,7 @@ static void t42_31_raw_input_reaches_the_window(Window* win)
     TouchpadMotion* pad = window_touchpad(win);
     long long seen_before = test_touchpad_input_count(pad);
 
-    gle_warnif(!PostMessageW(pane, WM_INPUT, 0, 0));
+    gle_warnif(!app_PostMessageW(test_app(), pane, WM_INPUT, 0, 0));
     test_input_pump(win);
 
     expect(test_touchpad_input_count(pad) == seen_before + 1,
@@ -265,9 +266,9 @@ static void t42_32_a_drag_on_the_pane_pan_the_media(Window* win)
     Transform* view = media_view(render_media(window_render(win)));
     long long pan_x = view->_pan_x;
 
-    gle_warnif(!PostMessageW(pane, WM_LBUTTONDOWN, MK_LBUTTON, MAKELONG(cx, cy)));
-    gle_warnif(!PostMessageW(pane, WM_MOUSEMOVE, MK_LBUTTON, MAKELONG(cx - 30, cy)));
-    gle_warnif(!PostMessageW(pane, WM_LBUTTONUP, 0, MAKELONG(cx - 30, cy)));
+    gle_warnif(!app_PostMessageW(test_app(), pane, WM_LBUTTONDOWN, MK_LBUTTON, MAKELONG(cx, cy)));
+    gle_warnif(!app_PostMessageW(test_app(), pane, WM_MOUSEMOVE, MK_LBUTTON, MAKELONG(cx - 30, cy)));
+    gle_warnif(!app_PostMessageW(test_app(), pane, WM_LBUTTONUP, 0, MAKELONG(cx - 30, cy)));
     test_input_pump(win);
 
     expect(test_input_drag_count(win) == 1, "the pane drag counted %d drags",

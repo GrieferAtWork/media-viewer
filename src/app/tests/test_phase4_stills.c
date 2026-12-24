@@ -1,3 +1,4 @@
+#include "../application_windows.h"
 #include "../definc.h"
 //
 
@@ -813,8 +814,8 @@ static void t4_30_two_overlays_own_their_own_buttons(Window* win)
 
     media_overlay_fini(&a);
     media_overlay_fini(&b);
-    expect(!IsWindow(btn_a) && !IsWindow(btn_b) &&
-           !IsWindow(retry_a) && !IsWindow(retry_b),
+    expect(!app_IsWindow(test_app(), btn_a) && !app_IsWindow(test_app(), btn_b) &&
+           !app_IsWindow(test_app(), retry_a) && !app_IsWindow(test_app(), retry_b),
            "a finished overlay left a control alive");
 
     gle_warnif(!DeleteObject(bmp));

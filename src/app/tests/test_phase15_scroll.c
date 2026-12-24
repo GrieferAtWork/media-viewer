@@ -1,3 +1,4 @@
+#include "../application_windows.h"
 #include "test_phase15_settings.h"
 
 #include <commctrl.h>
@@ -20,21 +21,21 @@
 static void resize_settings(const SettingsWindow* s, int logical_w, int logical_h)
 {
     HWND h = s->_hwnd;
-    UINT dpi = GetDpiForWindow(h);
-    gle_warnif(!MoveWindow(h, 20, 20, MulDiv(logical_w, (int)dpi, 96), MulDiv(logical_h, (int)dpi, 96), TRUE));
+    UINT dpi = app_GetDpiForWindow(test_app(), h);
+    gle_warnif(!app_MoveWindow(test_app(), h, 20, 20, MulDiv(logical_w, (int)dpi, 96), MulDiv(logical_h, (int)dpi, 96), TRUE));
 }
 
 static int client_width(HWND h)
 {
     RECT rc;
-    gle_warnif(!GetClientRect(h, &rc));
+    gle_warnif(!app_GetClientRect(test_app(), h, &rc));
     return rc.right - rc.left;
 }
 
 static int client_height(HWND h)
 {
     RECT rc;
-    gle_warnif(!GetClientRect(h, &rc));
+    gle_warnif(!app_GetClientRect(test_app(), h, &rc));
     return rc.bottom - rc.top;
 }
 
@@ -44,7 +45,7 @@ static void type_into(HWND edit, const char* text)
     if (!edit || !text) return;
     wchar_t* wide = wide_from_utf8(text);
     if (!wide) return;
-    for (int i = 0; wide[i]; ++i) SendMessageW(edit, WM_CHAR, wide[i], 0);
+    for (int i = 0; wide[i]; ++i) app_SendMessageW(test_app(), edit, WM_CHAR, wide[i], 0);
     free(wide);
 }
 
@@ -57,7 +58,7 @@ static int scroll_max(const SettingsWindow* s)
 
 static void scroll_to(const SettingsWindow* s, int request, int thumb_pos)
 {
-    SendMessageW(test_settings_scrollbar(s), WM_VSCROLL,
+    app_SendMessageW(test_app(), test_settings_scrollbar(s), WM_VSCROLL,
                  MAKELONG(request, thumb_pos), 0);
 }
 
@@ -179,7 +180,7 @@ static void t15_32_scrolling_moves_the_rows_and_the_thumb(void)
     test_settings_tab(s, "all");
     resize_settings(s, 780, 620);
 
-    UINT dpi = GetDpiForWindow(s->_hwnd);
+    UINT dpi = app_GetDpiForWindow(test_app(), s->_hwnd);
     int row_h = dpi_scale(SET_ROW_H, dpi);
     int max = scroll_max(s);
     expect(max > 0, "the All settings page does not overflow");
@@ -282,7 +283,7 @@ static void t15_33_a_filtered_page_that_fits_has_no_scrollbar(void)
     expect(test_settings_scrollbar(s) == NULL, "the scrollbar stayed although the page fits");
 
     /* Clearing the filter makes the page overflow again. */
-    for (int i = 0; i < 6; ++i) SendMessageW(filter, WM_CHAR, VK_BACK, 0);
+    for (int i = 0; i < 6; ++i) app_SendMessageW(test_app(), filter, WM_CHAR, VK_BACK, 0);
 
     expect(test_settings_control_count(s) > rows,
            "clearing the filter left %d rows", test_settings_control_count(s));
@@ -306,7 +307,7 @@ static void t15_39_scrolled_controls_stay_inside_the_panel(void)
     resize_settings(s, 780, 620);
 
     HWND h = s->_hwnd;
-    UINT dpi = GetDpiForWindow(h);
+    UINT dpi = app_GetDpiForWindow(test_app(), h);
     int px, py, pw, ph;
     expect(test_settings_panel_rect(s, &px, &py, &pw, &ph), "the page has no rectangle");
 
@@ -324,7 +325,7 @@ static void t15_39_scrolled_controls_stay_inside_the_panel(void)
             if (!ctrl) continue;
 
             RECT rc;
-            if (!GetWindowRect(ctrl, &rc)) continue;
+            if (!app_GetWindowRect(test_app(), ctrl, &rc)) continue;
 
             /* A combo box sizes its own window; every other control keeps the
                height the layout asked for. */
@@ -337,7 +338,7 @@ static void t15_39_scrolled_controls_stay_inside_the_panel(void)
                        r, rc.bottom - rc.top, want);
             }
             POINT tl = { rc.left, rc.top };
-            if (!ScreenToClient(h, &tl)) continue;
+            if (!app_ScreenToClient(test_app(), h, &tl)) continue;
             if (tl.y >= py + ph || tl.y + (rc.bottom - rc.top) <= py) {
                 ++clipped;
                 /* Below the page nothing of a clipped control is painted: the
@@ -346,7 +347,7 @@ static void t15_39_scrolled_controls_stay_inside_the_panel(void)
                 POINT inside = { (rc.left + rc.right) / 2, probe_y };
                 pixel_bgra edge  = 0;
                 pixel_bgra where = 0;
-                if (probe_y < client_height(h) && ScreenToClient(h, &inside)) {
+                if (probe_y < client_height(h) && app_ScreenToClient(test_app(), h, &inside)) {
                     edge  = test_frame_px(f, 2, probe_y);
                     where = test_frame_px(f, inside.x, probe_y);
                 }
@@ -377,7 +378,7 @@ static void t15_39_scrolled_controls_stay_inside_the_panel(void)
 static bool bar_geometry(const SettingsWindow* s, SCROLLBARINFO* sbi)
 {
     sbi->cbSize = sizeof(*sbi);
-    return GetScrollBarInfo(s->_panel, OBJID_VSCROLL, sbi) != 0;
+    return app_GetScrollBarInfo(test_app(), s->_panel, OBJID_VSCROLL, sbi) != 0;
 }
 
 static int bar_thumb_height(const SettingsWindow* s)
@@ -528,12 +529,12 @@ static void t15_43_the_panel_has_one_vertical_scrollbar(void)
        window manager, not created as a control. */
     SCROLLBARINFO vert, horz;
     vert.cbSize = horz.cbSize = sizeof(SCROLLBARINFO);
-    expect(GetScrollBarInfo(s->_panel, OBJID_VSCROLL, &vert),
+    expect(app_GetScrollBarInfo(test_app(), s->_panel, OBJID_VSCROLL, &vert),
            "the page window has no vertical scroll bar");
     expect((vert.rgstate[0] & (STATE_SYSTEM_INVISIBLE | STATE_SYSTEM_OFFSCREEN)) == 0,
            "the vertical scroll bar is not shown");
     int horizontal = 0;
-    if (GetScrollBarInfo(s->_panel, OBJID_HSCROLL, &horz) &&
+    if (app_GetScrollBarInfo(test_app(), s->_panel, OBJID_HSCROLL, &horz) &&
         !(horz.rgstate[0] & (STATE_SYSTEM_INVISIBLE | STATE_SYSTEM_OFFSCREEN)))
         ++horizontal;
     expect(horizontal == 0, "%d of the page's scroll bars is horizontal", horizontal);
@@ -545,7 +546,7 @@ static void t15_43_the_panel_has_one_vertical_scrollbar(void)
            client_width(s->_hwnd) - (bx + bw));
 
     RECT page;
-    expect(GetClientRect(s->_panel, &page), "the page window has no client area");
+    expect(app_GetClientRect(test_app(), s->_panel, &page), "the page window has no client area");
     expect(bh == page.bottom - page.top, "the scroll bar is %d px tall, the page is %d px",
            bh, page.bottom - page.top);
     settings_window_close(s);
@@ -564,32 +565,32 @@ static void t15_45_the_wheel_scrolls_the_page(void)
     resize_settings(s, 780, 620);
 
     HWND hwnd = s->_hwnd;
-    int row = dpi_scale(SET_ROW_H, GetDpiForWindow(hwnd));
+    int row = dpi_scale(SET_ROW_H, app_GetDpiForWindow(test_app(), hwnd));
     int max = scroll_max(s);
     expect(max > 0, "the All settings page does not overflow (max %d)", max);
 
-    SendMessageW(hwnd, WM_MOUSEWHEEL, (WPARAM)(unsigned)(-WHEEL_DELTA << 16), 0);
+    app_SendMessageW(test_app(), hwnd, WM_MOUSEWHEEL, (WPARAM)(unsigned)(-WHEEL_DELTA << 16), 0);
     int pos;
     test_settings_scroll(s, &max, &pos);
     expect(pos == row, "one notch backwards moved the page to %d, expected %d", pos, row);
 
-    SendMessageW(hwnd, WM_MOUSEWHEEL, (WPARAM)(unsigned)(-3 * WHEEL_DELTA << 16), 0);
+    app_SendMessageW(test_app(), hwnd, WM_MOUSEWHEEL, (WPARAM)(unsigned)(-3 * WHEEL_DELTA << 16), 0);
     test_settings_scroll(s, &max, &pos);
     expect(pos == 4 * row, "three notches backwards moved the page to %d, expected %d",
            pos, 4 * row);
 
-    SendMessageW(hwnd, WM_MOUSEWHEEL, (WPARAM)(unsigned)(WHEEL_DELTA << 16), 0);
+    app_SendMessageW(test_app(), hwnd, WM_MOUSEWHEEL, (WPARAM)(unsigned)(WHEEL_DELTA << 16), 0);
     test_settings_scroll(s, &max, &pos);
     expect(pos == 3 * row, "one notch forwards moved the page to %d, expected %d", pos, 3 * row);
 
     /* A wheel at the bottom of the page cannot go past it. */
-    SendMessageW(hwnd, WM_MOUSEWHEEL, (WPARAM)(unsigned)(-200 * WHEEL_DELTA << 16), 0);
+    app_SendMessageW(test_app(), hwnd, WM_MOUSEWHEEL, (WPARAM)(unsigned)(-200 * WHEEL_DELTA << 16), 0);
     test_settings_scroll(s, &max, &pos);
     expect(pos == max, "the wheel scrolled past the end of the page to %d (max %d)", pos, max);
 
     test_settings_tab(s, "zoom");
     resize_settings(s, 780, 620);
-    SendMessageW(hwnd, WM_MOUSEWHEEL, (WPARAM)(unsigned)(-WHEEL_DELTA << 16), 0);
+    app_SendMessageW(test_app(), hwnd, WM_MOUSEWHEEL, (WPARAM)(unsigned)(-WHEEL_DELTA << 16), 0);
     test_settings_scroll(s, &max, &pos);
     expect(max == 0 && pos == 0, "the wheel scrolled a page that fits to %d", pos);
     settings_window_close(s);
@@ -606,8 +607,8 @@ static void t15_49_the_page_is_a_window_with_a_scroll_bar(void)
 
     HWND hwnd = s->_hwnd;
     expect(s->_panel != NULL, "the settings window has no page window");
-    expect(GetParent(s->_panel) == hwnd, "the page window is not a child of the settings window");
-    LONG_PTR panel_style = GetWindowLongPtrW(s->_panel, GWL_STYLE);
+    expect(app_GetParent(test_app(), s->_panel) == hwnd, "the page window is not a child of the settings window");
+    LONG_PTR panel_style = app_GetWindowLongPtrW(test_app(), s->_panel, GWL_STYLE);
     expect(panel_style & WS_CHILD, "the page window is not a child window");
     expect(panel_style & WS_CLIPCHILDREN, "the page window does not clip its controls");
 
@@ -616,7 +617,7 @@ static void t15_49_the_page_is_a_window_with_a_scroll_bar(void)
 
     SCROLLBARINFO sbi;
     sbi.cbSize = sizeof(sbi);
-    expect(GetScrollBarInfo(s->_panel, OBJID_VSCROLL, &sbi),
+    expect(app_GetScrollBarInfo(test_app(), s->_panel, OBJID_VSCROLL, &sbi),
            "the page window has no standard vertical scroll bar");
     expect(sbi.rcScrollBar.right - sbi.rcScrollBar.left == s->_bar_w,
            "the scroll bar is %d px wide, the page reserved %d px",
@@ -625,7 +626,7 @@ static void t15_49_the_page_is_a_window_with_a_scroll_bar(void)
 
     HWND control = test_settings_control(s, "zoom-step");
     expect(control != NULL, "zoom-step has no control");
-    expect(GetParent(control) == s->_panel, "the zoom-step control is not on the page window");
+    expect(app_GetParent(test_app(), control) == s->_panel, "the zoom-step control is not on the page window");
 
     SCROLLINFO si;
     expect(test_settings_scroll_info(s, &si), "the page window carries no scroll info");
@@ -749,16 +750,16 @@ static void t15_76_the_spin_arrows_keep_the_page_scrolled(void)
     expect(spin != NULL, "bar-pad has no arrows");
 
     RECT rc;
-    expect(GetWindowRect(spin, &rc), "the arrows have no rectangle");
+    expect(app_GetWindowRect(test_app(), spin, &rc), "the arrows have no rectangle");
     int cx = (rc.left + rc.right) / 2;
 
-    int before = (int)SendMessageW(spin, UDM_GETPOS32, 0, 0);
+    int before = (int)app_SendMessageW(test_app(), spin, UDM_GETPOS32, 0, 0);
 
     /* The up arrow: clicked. */
-    SendMessageW(spin, WM_LBUTTONDOWN, 0, MAKELONG(cx, rc.top + 2));
-    SendMessageW(spin, WM_LBUTTONUP,   0, MAKELONG(cx, rc.top + 2));
+    app_SendMessageW(test_app(), spin, WM_LBUTTONDOWN, 0, MAKELONG(cx, rc.top + 2));
+    app_SendMessageW(test_app(), spin, WM_LBUTTONUP,   0, MAKELONG(cx, rc.top + 2));
 
-    expect((int)SendMessageW(spin, UDM_GETPOS32, 0, 0) > before,
+    expect((int)app_SendMessageW(test_app(), spin, UDM_GETPOS32, 0, 0) > before,
            "the arrows of 'bar-pad' did not step its value from %d", before);
 
     expect(s->_scroll_pos == pos, "the arrows of 'bar-pad' moved the page from %d to %d",

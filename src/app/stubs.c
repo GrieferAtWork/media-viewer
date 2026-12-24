@@ -1,4 +1,5 @@
 #include "definc.h"
+#include "application_windows.h"
 
 #include "stubs.h"
 
@@ -154,7 +155,7 @@ bool confirm_yes_no(Application* app, HWND owner, const char* title, const char*
 
     wchar_t* wtitle = wide_from_utf8(title ? title : "");
     wchar_t* wtext  = wide_from_utf8(text ? text : "");
-    int answer = MessageBoxW(owner, wtext ? wtext : L"", wtitle ? wtitle : L"",
+    int answer = app_MessageBoxW(app, owner, wtext ? wtext : L"", wtitle ? wtitle : L"",
                              MB_YESNO | MB_ICONQUESTION);
     free(wtitle);
     free(wtext);

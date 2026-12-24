@@ -1,3 +1,4 @@
+#include "../application_windows.h"
 #include "../definc.h"
 //
 
@@ -652,8 +653,8 @@ static void t16_20_cached_error_shown_only_on_navigation(Window* win)
     expect(media_item_present(render_media(rd(win))), "the error view is not present");
     HWND open = test_media_open_button(media_overlay(render_media(rd(win))));
     HWND retry = test_media_retry_button(media_overlay(render_media(rd(win))));
-    expect(open != NULL && IsWindow(open), "the error view has no Open Externally control");
-    expect(retry != NULL && IsWindow(retry), "the error view has no Retry control");
+    expect(open != NULL && app_IsWindow(test_app(), open), "the error view has no Open Externally control");
+    expect(retry != NULL && app_IsWindow(test_app(), retry), "the error view has no Retry control");
 
     free(image); free(broken);
 }
@@ -1045,7 +1046,7 @@ static void t16_46_error_controls_follow_the_item(Window* win)
     Media* failed = render_media(rd(win));
     HWND open = test_media_open_button(media_overlay(failed));
     HWND retry = test_media_retry_button(media_overlay(failed));
-    expect(open && IsWindow(open) && retry && IsWindow(retry),
+    expect(open && app_IsWindow(test_app(), open) && retry && app_IsWindow(test_app(), retry),
            "the error view has no Open Externally or Retry control");
     expect(test_ui_control_is_shown(open) && test_ui_control_is_shown(retry),
            "the error view's controls are hidden");

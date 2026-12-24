@@ -1,4 +1,5 @@
 #include "definc.h"
+#include "application_windows.h"
 
 #include "loaderthread.h"
 #include "window.h"
@@ -60,7 +61,7 @@ void loader_nudge_locked(LoaderThread* loader, int reason)
     if (reason != LOADER_NUDGE_PRELOAD && !loader->_displayed) return;
 
     HWND hwnd = window_handle(loader->_owner_window);
-    if (hwnd) gle_warnif(!PostMessageW(hwnd, WM_APP, (UINT_PTR)reason, 0));
+    if (hwnd) gle_warnif(!app_PostMessageW(window_app(loader->_owner_window), hwnd, WM_APP, (UINT_PTR)reason, 0));
 }
 
 void loader_nudge(LoaderThread* loader, int reason)              // [lock]

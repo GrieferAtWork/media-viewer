@@ -1,3 +1,4 @@
+#include "../application_windows.h"
 #include "../definc.h"
 
 #include "test_phase2_shell.h"
@@ -85,7 +86,7 @@ static void t2_13_hidden_controls_are_not_clickable(Window* win)
     ui_invalidate(window_render(win));
     test_input_pump(win);
 
-    expect((GetWindowLongPtrW(window_handle(win), GWL_STYLE) & WS_CLIPCHILDREN) != 0,
+    expect((app_GetWindowLongPtrW(test_app(), window_handle(win), GWL_STYLE) & WS_CLIPCHILDREN) != 0,
            "the window does not clip its child controls");
 
     int before = test_input_command_exec_count(win, CMD_TOGGLE_FULLSCREEN);

@@ -1,3 +1,4 @@
+#include "../application_windows.h"
 #include "ui_settings_priv.h"
 
 #include "../window.h"
@@ -62,14 +63,14 @@ bool settings_contains_ci(const char* haystack, const char* needle)
     return false;
 }
 
-char* settings_window_text_utf8(HWND h)
+char* settings_window_text_utf8(Application* app, HWND h)
 {
     SetLastError(0);
-    int len = GetWindowTextLengthW(h);
+    int len = app_GetWindowTextLengthW(app, h);
     gle_warnif(!len);
     wchar_t* wide = (wchar_t*)heap_alloc_zero(sizeof(wchar_t) * (size_t)(len + 1));
     if (!wide) return NULL;
-    gle_warnif(!GetWindowTextW(h, wide, len + 1));
+    gle_warnif(!app_GetWindowTextW(app, h, wide, len + 1));
     char* utf8 = heap_dup_w(wide);
     free(wide);
     return utf8;
@@ -80,7 +81,7 @@ void settings_set_control_text(SettingsWindow* s, HWND h, const char* utf8)
     wchar_t* wide = wide_from_utf8(utf8 ? utf8 : "");
     if (!wide) return;
     s->_self_text = h;   /* the EN_CHANGE this write sends is not a typed attempt */
-    gle_warnif(!SetWindowTextW(h, wide));
+    gle_warnif(!app_SetWindowTextW(s->_app, h, wide));
     free(wide);
 }
 
@@ -124,7 +125,7 @@ static HFONT make_font(UINT dpi, int logical_size, const char* name, bool italic
 void settings_make_fonts(SettingsWindow* s)
 {
     const Config* c = app_config(s->_app);
-    UINT dpi = GetDpiForWindow(s->_hwnd);
+    UINT dpi = app_GetDpiForWindow(s->_app, s->_hwnd);
 
     if (s->_head_font)   gle_warnif(!DeleteObject(s->_head_font));
     if (s->_label_font)  gle_warnif(!DeleteObject(s->_label_font));
@@ -144,17 +145,17 @@ void settings_make_fonts(SettingsWindow* s)
     s->_label_w = 0;
     s->_strip_w = 0;
 
-    SendMessageW(s->_tabs, WM_SETFONT, (WPARAM)s->_label_font, TRUE);
-    SendMessageW(s->_filter, WM_SETFONT, (WPARAM)s->_mono_font, TRUE);
+    app_SendMessageW(s->_app, s->_tabs, WM_SETFONT, (WPARAM)s->_label_font, TRUE);
+    app_SendMessageW(s->_app, s->_filter, WM_SETFONT, (WPARAM)s->_mono_font, TRUE);
     for (int i = 0; i < config_key_count(); ++i) {
         SettingsControl* ctl = &s->_ctl[i];
         HFONT font = (config_key_table()[i].kind == CFG_ENUM) ? s->_label_font
                                                                   : s->_mono_font;
-        if (ctl->value)  SendMessageW(ctl->value,  WM_SETFONT, (WPARAM)font, TRUE);
-        if (ctl->revert) SendMessageW(ctl->revert, WM_SETFONT, (WPARAM)s->_label_font, TRUE);
-        if (ctl->reset)  SendMessageW(ctl->reset,  WM_SETFONT, (WPARAM)s->_label_font, TRUE);
+        if (ctl->value)  app_SendMessageW(s->_app, ctl->value,  WM_SETFONT, (WPARAM)font, TRUE);
+        if (ctl->revert) app_SendMessageW(s->_app, ctl->revert, WM_SETFONT, (WPARAM)s->_label_font, TRUE);
+        if (ctl->reset)  app_SendMessageW(s->_app, ctl->reset,  WM_SETFONT, (WPARAM)s->_label_font, TRUE);
         for (int k = 0; k < MAX_BINDINGS_PER_COMMAND; ++k)
-            if (ctl->chip[k]) SendMessageW(ctl->chip[k], WM_SETFONT, (WPARAM)s->_label_font, TRUE);
+            if (ctl->chip[k]) app_SendMessageW(s->_app, ctl->chip[k], WM_SETFONT, (WPARAM)s->_label_font, TRUE);
     }
 }
 
@@ -219,9 +220,9 @@ static void settings_refresh_swatch(SettingsWindow* s, int key_index)
 
     HWND swatch = s->_ctl[key_index].swatch;
     if (!swatch) return;
-    if (!(GetWindowLongPtrW(swatch, GWL_STYLE) & WS_VISIBLE)) return;
+    if (!(app_GetWindowLongPtrW(s->_app, swatch, GWL_STYLE) & WS_VISIBLE)) return;
 
-    gle_warnif(!InvalidateRect(swatch, NULL, TRUE));
+    gle_warnif(!app_InvalidateRect(s->_app, swatch, NULL, TRUE));
 }
 
 /* Store `text` for `key` in the stage; false when the value was rejected. A
@@ -265,14 +266,14 @@ void settings_refresh_control(SettingsWindow* s, int key_index)
 
     if (key->kind == CFG_BOOL) {
         WPARAM want = strcmp(text, "true") == 0 ? BST_CHECKED : BST_UNCHECKED;
-        if (SendMessageW(h, BM_GETCHECK, 0, 0) != want) SendMessageW(h, BM_SETCHECK, want, 0);
+        if (app_SendMessageW(s->_app, h, BM_GETCHECK, 0, 0) != want) app_SendMessageW(s->_app, h, BM_SETCHECK, want, 0);
     } else if (key->kind == CFG_ENUM) {
         int sel = 0;
         for (int i = 0; i < key->enum_count; ++i)
             if (_stricmp(key->enums[i], text) == 0) { sel = i; break; }
-        if ((int)SendMessageW(h, CB_GETCURSEL, 0, 0) != sel) SendMessageW(h, CB_SETCURSEL, sel, 0);
+        if ((int)app_SendMessageW(s->_app, h, CB_GETCURSEL, 0, 0) != sel) app_SendMessageW(s->_app, h, CB_SETCURSEL, sel, 0);
     } else {
-        char* shown = settings_window_text_utf8(h);
+        char* shown = settings_window_text_utf8(s->_app, h);
         if (!shown || strcmp(shown, text) != 0) settings_set_control_text(s, h, text);
         free(shown);
     }
@@ -281,7 +282,7 @@ void settings_refresh_control(SettingsWindow* s, int key_index)
        buddy's text does not move them. */
     if (key->kind == CFG_INT && s->_ctl[key_index].spin) {
         long long v = strtoll(text, NULL, 10);
-        SendMessageW(s->_ctl[key_index].spin, UDM_SETPOS32, 0, (LPARAM)(int)v);
+        app_SendMessageW(s->_app, s->_ctl[key_index].spin, UDM_SETPOS32, 0, (LPARAM)(int)v);
     }
     free(text);
 }
@@ -318,13 +319,13 @@ static BOOL CALLBACK settings_notify_window(HWND hwnd, LPARAM unused)
     (void)unused;
 
     DWORD pid = 0;
-    GetWindowThreadProcessId(hwnd, &pid);
+    app_GetWindowThreadProcessId(NULL, hwnd, &pid);
     if (pid != GetCurrentProcessId()) return TRUE;
 
     wchar_t cls[countof(WINDOW_CLASS_NAME)];
-    if (GetClassNameW(hwnd, cls, (int)countof(cls)) > 0 &&
+    if (app_GetClassNameW(NULL, hwnd, cls, (int)countof(cls)) > 0 &&
         _wcsicmp(cls, WINDOW_CLASS_NAME) == 0)
-        gle_warnif(!PostMessageW(hwnd, WM_SETTINGS_CHANGED, 0, 0));
+        gle_warnif(!app_PostMessageW(NULL, hwnd, WM_SETTINGS_CHANGED, 0, 0));
     return TRUE;
 }
 
@@ -367,10 +368,10 @@ static void settings_apply(SettingsWindow* s)
 
     s->_dirty = true;
     settings_layout(s);
-    gle_warnif(!InvalidateRect(s->_hwnd,  NULL, TRUE));
-    gle_warnif(!InvalidateRect(s->_panel, NULL, TRUE));
-    gle_warnif(!InvalidateRect(s->_foot,  NULL, TRUE));
-    gle_warnif(!InvalidateRect(s->_tabs,  NULL, TRUE));
+    gle_warnif(!app_InvalidateRect(s->_app, s->_hwnd,  NULL, TRUE));
+    gle_warnif(!app_InvalidateRect(s->_app, s->_panel, NULL, TRUE));
+    gle_warnif(!app_InvalidateRect(s->_app, s->_foot,  NULL, TRUE));
+    gle_warnif(!app_InvalidateRect(s->_app, s->_tabs,  NULL, TRUE));
 
     if (changed) settings_notify_main_windows();
 }
@@ -422,7 +423,7 @@ LRESULT settings_command(SettingsWindow* s, WPARAM wp, LPARAM lp)
     }
 
     if (id == SET_ID_APPLY)  { settings_apply(s); return 0; }
-    if (id == SET_ID_SAVE)   { settings_apply(s); gle_warnif(!DestroyWindow(s->_hwnd)); return 0; }
+    if (id == SET_ID_SAVE)   { settings_apply(s); gle_warnif(!app_DestroyWindow(s->_app, s->_hwnd)); return 0; }
     if (id == SET_ID_CANCEL) { settings_cancel(s);       return 0; }
 
     if (id >= SET_ID_SWATCH && id < SET_ID_SWATCH + config_key_count()) {
@@ -487,15 +488,15 @@ LRESULT settings_command(SettingsWindow* s, WPARAM wp, LPARAM lp)
             }
             free(current);
         } else if (key->kind == CFG_BOOL && note == BN_CLICKED) {
-            bool on = SendMessageW(src, BM_GETCHECK, 0, 0) == BST_CHECKED;
+            bool on = app_SendMessageW(s->_app, src, BM_GETCHECK, 0, 0) == BST_CHECKED;
             settings_accept(s, key, on ? "true" : "false");
         } else if (key->kind == CFG_ENUM) {
             /* A dropdown reports a new selection as CBN_SELCHANGE. */
-            int sel = (int)SendMessageW(src, CB_GETCURSEL, 0, 0);
+            int sel = (int)app_SendMessageW(s->_app, src, CB_GETCURSEL, 0, 0);
             if (sel >= 0 && sel < key->enum_count) settings_accept(s, key, key->enums[sel]);
         } else if (note == EN_CHANGE) {
             if (src == s->_self_text) { s->_self_text = NULL; return 0; }
-            char* text = settings_window_text_utf8(src);
+            char* text = settings_window_text_utf8(s->_app, src);
             if (text) {
                 settings_accept(s, key, text);
                 free(text);
@@ -515,7 +516,7 @@ LRESULT settings_command(SettingsWindow* s, WPARAM wp, LPARAM lp)
    system colour. */
 static SettingsWindow* settings_of_child(HWND hwnd)
 {
-    HWND parent = GetParent(hwnd);
+    HWND parent = app_GetParent(NULL, hwnd);
     gle_warnif(!parent);
     return settings_object(parent);
 }
@@ -523,14 +524,14 @@ static SettingsWindow* settings_of_child(HWND hwnd)
 static LRESULT CALLBACK strip_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
     SettingsWindow* s = settings_of_child(hwnd);
-    if (!s || !s->_tabs_proc) return DefWindowProcW(hwnd, msg, wp, lp);
+    if (!s || !s->_tabs_proc) return app_DefWindowProcW(NULL, hwnd, msg, wp, lp);
 
     if (msg == WM_ERASEBKGND) {
         RECT r;
-        if (s->_band_brush && GetClientRect(hwnd, &r)) gle_warnif(!FillRect((HDC)wp, &r, s->_band_brush));
+        if (s->_band_brush && app_GetClientRect(s->_app, hwnd, &r)) gle_warnif(!FillRect((HDC)wp, &r, s->_band_brush));
         return 1;
     }
-    return CallWindowProcW(s->_tabs_proc, hwnd, msg, wp, lp);
+    return app_CallWindowProcW(s->_app, s->_tabs_proc, hwnd, msg, wp, lp);
 }
 
 /* The windows of one key. They are created hidden and stay until the dialog is
@@ -543,20 +544,20 @@ static void create_key_windows(SettingsWindow* s, int key_index)
     DWORD base = WS_CHILD | WS_TABSTOP;   /* no WS_VISIBLE: the page shows it */
 
     if (key->kind == CFG_BOOL) {
-        ctl->value = CreateWindowExW(0, L"BUTTON", L"", base | BS_AUTOCHECKBOX,
+        ctl->value = app_CreateWindowExW(s->_app, 0, L"BUTTON", L"", base | BS_AUTOCHECKBOX,
                                      0, 0, 1, 1, s->_panel, id, NULL, s);
     } else if (key->kind == CFG_FONT) {
         /* The face name is the label of a button: clicking it opens the system
            font dialog. */
-        ctl->value = CreateWindowExW(0, L"BUTTON", L"", base | BS_OWNERDRAW,
+        ctl->value = app_CreateWindowExW(s->_app, 0, L"BUTTON", L"", base | BS_OWNERDRAW,
                                      0, 0, 1, 1, s->_panel, id, NULL, s);
     } else if (key->kind == CFG_ENUM) {
-        ctl->value = CreateWindowExW(0, L"COMBOBOX", NULL,
+        ctl->value = app_CreateWindowExW(s->_app, 0, L"COMBOBOX", NULL,
                                      base | CBS_DROPDOWNLIST | WS_VSCROLL,
                                      0, 0, 1, 1, s->_panel, id, NULL, s);
         for (int i = 0; i < key->enum_count; ++i) {
             wchar_t* wide = wide_from_utf8(key->enums[i]);
-            if (wide) { SendMessageW(ctl->value, CB_ADDSTRING, 0, (WPARAM)wide); free(wide); }
+            if (wide) { app_SendMessageW(s->_app, ctl->value, CB_ADDSTRING, 0, (WPARAM)wide); free(wide); }
         }
     } else {
         /* No edit refuses a keystroke: a single-line control scrolls with
@@ -564,12 +565,12 @@ static void create_key_windows(SettingsWindow* s, int key_index)
            multiline one wraps at its own width. */
         DWORD style = (key->kind == CFG_LONG_STRING) ? ES_MULTILINE | ES_AUTOVSCROLL
                                                     : ES_AUTOHSCROLL;
-        ctl->value = CreateWindowExW(0, L"EDIT", L"", base | style,
+        ctl->value = app_CreateWindowExW(s->_app, 0, L"EDIT", L"", base | style,
                                      0, 0, 1, 1, s->_panel, id, NULL, s);
     }
 
     if (key->kind == CFG_COLOUR)
-        ctl->swatch = CreateWindowExW(0, L"BUTTON", L"", WS_CHILD | BS_OWNERDRAW,
+        ctl->swatch = app_CreateWindowExW(s->_app, 0, L"BUTTON", L"", WS_CHILD | BS_OWNERDRAW,
                                       0, 0, 1, 1, s->_panel,
                                       (HMENU)(UINT_PTR)(SET_ID_SWATCH + key_index),
                                       NULL, s);
@@ -578,31 +579,31 @@ static void create_key_windows(SettingsWindow* s, int key_index)
        range is the key's range, and every position it takes it writes into the
        edit, which stages it like a typed value. */
     if (key->kind == CFG_INT) {
-        ctl->spin = CreateWindowExW(0, UPDOWN_CLASSW, L"",
+        ctl->spin = app_CreateWindowExW(s->_app, 0, UPDOWN_CLASSW, L"",
                                     base | UDS_SETBUDDYINT | UDS_ARROWKEYS | UDS_NOTHOUSANDS,
                                     0, 0, 1, 1, s->_panel,
                                     (HMENU)(UINT_PTR)(SET_ID_SPIN + key_index),
                                     NULL, s);
         if (ctl->spin) {
-            SendMessageW(ctl->spin, UDM_SETBUDDY, (WPARAM)ctl->value, 0);
+            app_SendMessageW(s->_app, ctl->spin, UDM_SETBUDDY, (WPARAM)ctl->value, 0);
             int lo = key->has_range ? (int)key->min : INT_MIN;
             int hi = key->has_range ? (int)key->max : INT_MAX;
-            SendMessageW(ctl->spin, UDM_SETRANGE32, (WPARAM)lo, (LPARAM)hi);
+            app_SendMessageW(s->_app, ctl->spin, UDM_SETRANGE32, (WPARAM)lo, (LPARAM)hi);
         }
     }
 
-    ctl->revert = CreateWindowExW(0, L"BUTTON", L"", WS_CHILD | BS_OWNERDRAW | WS_DISABLED,
+    ctl->revert = app_CreateWindowExW(s->_app, 0, L"BUTTON", L"", WS_CHILD | BS_OWNERDRAW | WS_DISABLED,
                                   0, 0, 1, 1, s->_panel,
                                   (HMENU)(UINT_PTR)(SET_ID_REVERT + key_index),
                                   NULL, s);
-    ctl->reset  = CreateWindowExW(0, L"BUTTON", L"", WS_CHILD | BS_OWNERDRAW | WS_DISABLED,
+    ctl->reset  = app_CreateWindowExW(s->_app, 0, L"BUTTON", L"", WS_CHILD | BS_OWNERDRAW | WS_DISABLED,
                                   0, 0, 1, 1, s->_panel,
                                   (HMENU)(UINT_PTR)(SET_ID_RESET + key_index),
                                   NULL, s);
 
     if (key->kind == CFG_BINDING) {
         for (int i = 0; i < MAX_BINDINGS_PER_COMMAND; ++i)
-            ctl->chip[i] = CreateWindowExW(0, L"BUTTON", L"", WS_CHILD | BS_OWNERDRAW,
+            ctl->chip[i] = app_CreateWindowExW(s->_app, 0, L"BUTTON", L"", WS_CHILD | BS_OWNERDRAW,
                                            0, 0, 1, 1, s->_panel,
                                            (HMENU)(UINT_PTR)(SET_ID_CHIP + key_index * MAX_BINDINGS_PER_COMMAND + i),
                                            NULL, s);
@@ -629,11 +630,11 @@ static bool create_content(HWND hwnd, SettingsWindow* s)
     settings_make_brushes(s);
     settings_update_changed(s);
 
-    s->_tabs = CreateWindowExW(0, WC_TABCONTROLW, L"",
+    s->_tabs = app_CreateWindowExW(s->_app, 0, WC_TABCONTROLW, L"",
                                WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | TCS_MULTILINE,
                                0, 0, 1, 1, hwnd, NULL, NULL, s);
     if (!s->_tabs) { util_set_error("could not create the tab control"); return false; }
-    SendMessageW(s->_tabs, TCM_SETUNICODEFORMAT, 1, 0);
+    app_SendMessageW(s->_app, s->_tabs, TCM_SETUNICODEFORMAT, 1, 0);
 
     for (int i = 0; i < SETTINGS_TAB_COUNT; ++i) {
         wchar_t* wide = wide_from_utf8(g_tabs[i].label);
@@ -642,36 +643,36 @@ static bool create_content(HWND hwnd, SettingsWindow* s)
         memset(&item, 0, sizeof(item));
         item.mask    = TCIF_TEXT;
         item.pszText = wide;
-        int ok = (int)SendMessageW(s->_tabs, TCM_INSERTITEMW, (WPARAM)i, (LPARAM)&item) >= 0;
+        int ok = (int)app_SendMessageW(s->_app, s->_tabs, TCM_INSERTITEMW, (WPARAM)i, (LPARAM)&item) >= 0;
         free(wide);
         if (!ok) { util_set_error("could not add the '%s' tab", g_tabs[i].label); return false; }
     }
 
-    s->_tabs_proc = (WNDPROC)SetWindowLongPtrW(s->_tabs, GWLP_WNDPROC, (LONG_PTR)strip_proc);
+    s->_tabs_proc = (WNDPROC)app_SetWindowLongPtrW(s->_app, s->_tabs, GWLP_WNDPROC, (LONG_PTR)strip_proc);
     if (!s->_tabs_proc) { util_set_error("could not hook the tab control"); return false; }
 
     if (!settings_panel_register() || !settings_foot_register()) return false;
-    s->_panel = CreateWindowExW(0, SETTINGS_PANEL_CLASS, L"",
+    s->_panel = app_CreateWindowExW(s->_app, 0, SETTINGS_PANEL_CLASS, L"",
                                 WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN | WS_VSCROLL,
                                 0, 0, 1, 1, hwnd, NULL, NULL, s);
     if (!s->_panel) { util_set_error("could not create the settings page"); return false; }
-    gle_warnif(!SetWindowLongPtrW(s->_panel, GWLP_USERDATA, (LONG_PTR)s));
+    gle_warnif(!app_SetWindowLongPtrW(s->_app, s->_panel, GWLP_USERDATA, (LONG_PTR)s));
 
-    s->_foot = CreateWindowExW(0, SETTINGS_FOOT_CLASS, L"",
+    s->_foot = app_CreateWindowExW(s->_app, 0, SETTINGS_FOOT_CLASS, L"",
                                WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN,
                                0, 0, 1, 1, hwnd, NULL, NULL, s);
     if (!s->_foot) { util_set_error("could not create the status band"); return false; }
-    gle_warnif(!SetWindowLongPtrW(s->_foot, GWLP_USERDATA, (LONG_PTR)s));
+    gle_warnif(!app_SetWindowLongPtrW(s->_app, s->_foot, GWLP_USERDATA, (LONG_PTR)s));
 
-    s->_filter = CreateWindowExW(0, L"EDIT", L"",
+    s->_filter = app_CreateWindowExW(s->_app, 0, L"EDIT", L"",
                                  WS_CHILD | WS_TABSTOP | ES_AUTOHSCROLL,
                                  0, 0, 1, 1, s->_panel, (HMENU)SET_ID_FILTER,
                                  NULL, s);
-    s->_apply  = CreateWindowExW(0, L"BUTTON", L"", WS_CHILD | WS_TABSTOP | WS_VISIBLE | BS_OWNERDRAW,
+    s->_apply  = app_CreateWindowExW(s->_app, 0, L"BUTTON", L"", WS_CHILD | WS_TABSTOP | WS_VISIBLE | BS_OWNERDRAW,
                                  0, 0, 1, 1, s->_foot, (HMENU)SET_ID_APPLY, NULL, s);
-    s->_save   = CreateWindowExW(0, L"BUTTON", L"", WS_CHILD | WS_TABSTOP | WS_VISIBLE | BS_OWNERDRAW,
+    s->_save   = app_CreateWindowExW(s->_app, 0, L"BUTTON", L"", WS_CHILD | WS_TABSTOP | WS_VISIBLE | BS_OWNERDRAW,
                                  0, 0, 1, 1, s->_foot, (HMENU)SET_ID_SAVE, NULL, s);
-    s->_cancel = CreateWindowExW(0, L"BUTTON", L"", WS_CHILD | WS_TABSTOP | WS_VISIBLE | BS_OWNERDRAW,
+    s->_cancel = app_CreateWindowExW(s->_app, 0, L"BUTTON", L"", WS_CHILD | WS_TABSTOP | WS_VISIBLE | BS_OWNERDRAW,
                                  0, 0, 1, 1, s->_foot, (HMENU)SET_ID_CANCEL, NULL, s);
     if (!s->_filter || !s->_apply || !s->_save || !s->_cancel) {
         util_set_error("could not create the settings footer controls");
@@ -732,17 +733,17 @@ static LRESULT CALLBACK settings_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         me->_tab  = 0;
         me->_app  = (Application*)cs->lpCreateParams;
         if (!me->_app) { util_set_error("the settings window has no app"); settings_object_free(me); return -1; }
-        gle_warnif(!SetWindowLongPtrW(hwnd, GWLP_USERDATA, (LONG_PTR)me));
+        gle_warnif(!app_SetWindowLongPtrW(me->_app, hwnd, GWLP_USERDATA, (LONG_PTR)me));
         if (!create_content(hwnd, me)) { settings_object_free(me); return -1; }
-        SendMessageW(hwnd, WM_SETICON, ICON_SMALL, (WPARAM)app_icon_handle(16));
-        SendMessageW(hwnd, WM_SETICON, ICON_BIG,   (WPARAM)app_icon_handle(32));
+        app_SendMessageW(me->_app, hwnd, WM_SETICON, ICON_SMALL, (WPARAM)app_icon_handle(16));
+        app_SendMessageW(me->_app, hwnd, WM_SETICON, ICON_BIG,   (WPARAM)app_icon_handle(32));
         return 0;
     }
 
     /* Every message after creation runs on the object; a window without one is
        not a settings window anymore. */
     SettingsWindow* s = settings_object(hwnd);
-    if (!s) return DefWindowProcW(hwnd, msg, wp, lp);
+    if (!s) return app_DefWindowProcW(NULL, hwnd, msg, wp, lp);
 
     switch (msg) {
         case WM_SIZE:
@@ -753,7 +754,7 @@ static LRESULT CALLBACK settings_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         case WM_DPICHANGED: {
             const RECT* suggested = (const RECT*)lp;
             settings_make_fonts(s);
-            gle_warnif(!SetWindowPos(hwnd, NULL, suggested->left, suggested->top,
+            gle_warnif(!app_SetWindowPos(s->_app, hwnd, NULL, suggested->left, suggested->top,
                                      suggested->right - suggested->left,
                                      suggested->bottom - suggested->top,
                                      SWP_NOZORDER | SWP_NOACTIVATE));
@@ -777,31 +778,31 @@ static LRESULT CALLBACK settings_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         case WM_ERASEBKGND:
         case WM_PRINTCLIENT: {
             RECT client;
-            if (GetClientRect(hwnd, &client)) gle_warnif(!FillRect((HDC)wp, &client, s->_bg_brush));
+            if (app_GetClientRect(s->_app, hwnd, &client)) gle_warnif(!FillRect((HDC)wp, &client, s->_bg_brush));
             return (msg == WM_ERASEBKGND) ? 1 : 0;
         }
 
         case WM_MOUSEWHEEL:
             settings_set_scroll(s, s->_scroll_pos -
                                  settings_wheel_notches(wp) *
-                                 dpi_scale(SET_ROW_H, GetDpiForWindow(hwnd)));
+                                 dpi_scale(SET_ROW_H, app_GetDpiForWindow(s->_app, hwnd)));
             return 0;
 
         case WM_CLOSE:
-            gle_warnif(!DestroyWindow(hwnd));
+            gle_warnif(!app_DestroyWindow(s->_app, hwnd));
             return 0;
 
         case WM_DESTROY:
             /* The object the window was built from goes with it; the page gets
                its handle first, so its WM_DESTROY cannot use a freed object. The
                app forgets the handle through the validity check on its getter. */
-            gle_warnif(!SetWindowLongPtrW(s->_panel, GWLP_USERDATA, 0));
-            gle_warnif(!SetWindowLongPtrW(s->_foot,  GWLP_USERDATA, 0));
+            gle_warnif(!app_SetWindowLongPtrW(s->_app, s->_panel, GWLP_USERDATA, 0));
+            gle_warnif(!app_SetWindowLongPtrW(s->_app, s->_foot,  GWLP_USERDATA, 0));
             settings_object_free(s);
-            gle_warnif(!SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0));
+            gle_warnif(!app_SetWindowLongPtrW(s->_app, hwnd, GWLP_USERDATA, 0));
             return 0;
     }
-    return DefWindowProcW(hwnd, msg, wp, lp);
+    return app_DefWindowProcW(s->_app, hwnd, msg, wp, lp);
 }
 
 /* ---------------------------------------------------------------- open/close */
@@ -827,7 +828,7 @@ static bool settings_register(void)
 static SettingsWindow* settings_object(HWND settings)
 {
     if (!settings) return NULL;
-    return (SettingsWindow*)GetWindowLongPtrW(settings, GWLP_USERDATA);
+    return (SettingsWindow*)app_GetWindowLongPtrW(NULL, settings, GWLP_USERDATA);
 }
 
 SettingsWindow* settings_window_current(Application* app)
@@ -842,8 +843,8 @@ HWND settings_window_create(Application* app, HWND parent)
 
     if (!settings_register()) return NULL;
 
-    UINT dpi = GetDpiForWindow(parent ? parent : GetDesktopWindow());
-    HWND h = CreateWindowExW(0, SETTINGS_CLASS, L"Settings",
+    UINT dpi = app_GetDpiForWindow(app, parent ? parent : GetDesktopWindow());
+    HWND h = app_CreateWindowExW(app, 0, SETTINGS_CLASS, L"Settings",
                              WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
                              CW_USEDEFAULT, CW_USEDEFAULT,
                              dpi_scale(SET_CLIENT_W, dpi), dpi_scale(SET_CLIENT_H, dpi),
@@ -860,5 +861,5 @@ HWND settings_window_create(Application* app, HWND parent)
 void settings_window_close(SettingsWindow* settings)
 {
     app_assert(settings != NULL);
-    if (settings->_hwnd) gle_warnif(!DestroyWindow(settings->_hwnd));
+    if (settings->_hwnd) gle_warnif(!app_DestroyWindow(settings->_app, settings->_hwnd));
 }

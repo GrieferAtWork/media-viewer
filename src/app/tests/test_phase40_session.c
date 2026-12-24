@@ -1,3 +1,4 @@
+#include "../application_windows.h"
 #include "../definc.h"
 //
 
@@ -218,7 +219,7 @@ static void t40_5_session_end_writes_the_session(Window* win)
     }
 
     int before = test_restart_count();
-    expect(SendMessageW(window_handle(win), WM_QUERYENDSESSION, 0, 0) != 0,
+    expect(app_SendMessageW(test_app(), window_handle(win), WM_QUERYENDSESSION, 0, 0) != 0,
            "the window did not answer the session-end query");
     expect(test_restart_count() == before, "the session end registered a restart");
 
@@ -261,7 +262,7 @@ static void t40_6_no_session_when_off(Window* win)
         if (w) { gle_warnif(!DeleteFileW(w)); free(w); }
     }
 
-    SendMessageW(window_handle(win), WM_QUERYENDSESSION, 0, 0);
+    app_SendMessageW(test_app(), window_handle(win), WM_QUERYENDSESSION, 0, 0);
     expect(!file_exists(path), "a session file was written with the switch off");
 
     vo_shutdown(window_view_order(win));

@@ -167,7 +167,7 @@ int   settings_smaller(int a, int b);
 int   settings_larger(int a, int b);
 int   settings_tab_index(const char* id);
 bool  settings_contains_ci(const char* haystack, const char* needle);
-char* settings_window_text_utf8(HWND h);
+char* settings_window_text_utf8(Application* app, HWND h);
 void  settings_set_control_text(SettingsWindow* s, HWND h, const char* utf8);
 
 void  settings_make_fonts(SettingsWindow* s);

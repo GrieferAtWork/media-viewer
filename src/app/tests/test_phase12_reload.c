@@ -1,3 +1,4 @@
+#include "../application_windows.h"
 #include "../definc.h"
 //
 
@@ -76,17 +77,17 @@ static void t12_22_retry_beside_open_externally(Window* win)
     MediaOverlay* ov = media_overlay(item);
     HWND open  = test_media_open_button(ov);
     HWND retry = test_media_retry_button(ov);
-    expect(open && IsWindow(open), "the error view has no Open Externally control");
-    expect(retry && IsWindow(retry), "the error view has no Retry control");
+    expect(open && app_IsWindow(test_app(), open), "the error view has no Open Externally control");
+    expect(retry && app_IsWindow(test_app(), retry), "the error view has no Retry control");
     expect(test_ui_control_is_shown(retry), "the Retry control is hidden on an error view");
 
-    int dpi = GetDpiForWindow(window_handle(win));
+    int dpi = app_GetDpiForWindow(test_app(), window_handle(win));
     int bw = dpi_scale(cfg->button_w, dpi);
     int bh = dpi_scale(cfg->button_h, dpi);
 
     RECT ro, rr;
-    expect(GetWindowRect(open,  &ro), "the Open Externally control has no rect");
-    expect(GetWindowRect(retry, &rr), "the Retry control has no rect");
+    expect(app_GetWindowRect(test_app(), open,  &ro), "the Open Externally control has no rect");
+    expect(app_GetWindowRect(test_app(), retry, &rr), "the Retry control has no rect");
 
     expect(rr.right - rr.left == bw, "the Retry control is %d px wide, the button width is %d",
            rr.right - rr.left, bw);
@@ -110,7 +111,7 @@ static void t12_23_retry_click_reloads_the_failed_file(Window* win)
 
     Media* before = render_media(window_render(win));
     HWND retry = test_media_retry_button(media_overlay(before));
-    expect(retry && IsWindow(retry), "the error view has no Retry control");
+    expect(retry && app_IsWindow(test_app(), retry), "the error view has no Retry control");
 
     int ran = test_input_command_exec_count(win, CMD_RELOAD);
     expect(test_ui_click_button(win, retry), "the Retry control could not be clicked");
@@ -128,7 +129,7 @@ static void t12_23_retry_click_reloads_the_failed_file(Window* win)
     expect(media_error_text(after)[0], "the re-read file shows no error view");
 
     HWND retry2 = test_media_retry_button(media_overlay(after));
-    expect(retry2 && IsWindow(retry2), "the reloaded error view has no Retry control");
+    expect(retry2 && app_IsWindow(test_app(), retry2), "the reloaded error view has no Retry control");
     expect(retry2 != retry, "the reload kept the retired item's control");
 
     test_frame_free(f);
@@ -497,7 +498,7 @@ static bool control_glyph_ink(Window* win, MediaOverlay* ov, HWND ctl, Command c
                               ControlFace* painted, GlyphInk* out)
 {
     RECT r;
-    if (!GetClientRect(ctl, &r)) return false;
+    if (!app_GetClientRect(test_app(), ctl, &r)) return false;
 
     int w = r.right - r.left, h = r.bottom - r.top;
     out->gs = icon_square_size(w, h, ERROR_ICON_MARGIN_LOGICAL, (UINT)window_dpi(win));

@@ -1,4 +1,5 @@
 #include "definc.h"
+#include "application_windows.h"
 
 #include "textview.h"
 
@@ -143,7 +144,7 @@ static void set_number_margin(const TextView* tv)
    read. */
 static LRESULT pane_window_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
-    TextView* tv = (TextView*)(intptr_t)GetWindowLongPtrW(hwnd, GWLP_USERDATA);
+    TextView* tv = (TextView*)(intptr_t)app_GetWindowLongPtrW(NULL, hwnd, GWLP_USERDATA);
 
     switch (msg) {
         case WM_XBUTTONDOWN:
@@ -151,8 +152,8 @@ static LRESULT pane_window_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             POINT p = { (int)(short)LOWORD(lp), (int)(short)HIWORD(lp) };
             HWND parent = tv ? window_handle(tv->_owner_window) : NULL;
             if (parent) {
-                gle_warnif(!ClientToScreen(hwnd, &p));
-                ScreenToClient(parent, &p);
+                gle_warnif(!app_ClientToScreen(NULL, hwnd, &p));
+                app_ScreenToClient(NULL, parent, &p);
             }
             input_handle_x_button(tv->_owner_window, p.x, p.y, (int)HIWORD(wp));
             return 0;
@@ -161,16 +162,16 @@ static LRESULT pane_window_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             return 0;
     }
 
-    return CallWindowProcW(tv ? tv->_base_proc : DefWindowProcW, hwnd, msg, wp, lp);
+    return app_CallWindowProcW(NULL, tv ? tv->_base_proc : DefWindowProcW, hwnd, msg, wp, lp);
 }
 
 /* Open the pane window. Scintilla's classes are registered for as long as the
    pane object lives, so only the window is created here. */
 static bool pane_open(TextView* tv)
 {
-    if (tv->_hwnd && IsWindow(tv->_hwnd)) return true;
+    if (tv->_hwnd && app_IsWindow(window_app(tv->_owner_window), tv->_hwnd)) return true;
 
-    tv->_hwnd = CreateWindowExW(0, L"Scintilla", L"", WS_CHILD, 0, 0, 1, 1,
+    tv->_hwnd = app_CreateWindowExW(window_app(tv->_owner_window), 0, L"Scintilla", L"", WS_CHILD, 0, 0, 1, 1,
                                window_handle(tv->_owner_window),
                                NULL, NULL, NULL);
     if (!tv->_hwnd) {
@@ -178,15 +179,15 @@ static bool pane_open(TextView* tv)
         return false;
     }
 
-    tv->_base_proc = (WNDPROC)(intptr_t)GetWindowLongPtrW(tv->_hwnd, GWLP_WNDPROC);
-    gle_warnif(!SetWindowLongPtrW(tv->_hwnd, GWLP_USERDATA, (LONG_PTR)(intptr_t)tv));
-    gle_warnif(!SetWindowLongPtrW(tv->_hwnd, GWLP_WNDPROC, (LONG_PTR)(intptr_t)pane_window_proc));
+    tv->_base_proc = (WNDPROC)(intptr_t)app_GetWindowLongPtrW(window_app(tv->_owner_window), tv->_hwnd, GWLP_WNDPROC);
+    gle_warnif(!app_SetWindowLongPtrW(window_app(tv->_owner_window), tv->_hwnd, GWLP_USERDATA, (LONG_PTR)(intptr_t)tv));
+    gle_warnif(!app_SetWindowLongPtrW(window_app(tv->_owner_window), tv->_hwnd, GWLP_WNDPROC, (LONG_PTR)(intptr_t)pane_window_proc));
 
-    tv->_fn  = (SciFnDirect)(intptr_t)SendMessageW(tv->_hwnd, SCI_GETDIRECTFUNCTION, 0, 0);
-    tv->_ptr = (sptr_t)(intptr_t)SendMessageW(tv->_hwnd, SCI_GETDIRECTPOINTER, 0, 0);
+    tv->_fn  = (SciFnDirect)(intptr_t)app_SendMessageW(window_app(tv->_owner_window), tv->_hwnd, SCI_GETDIRECTFUNCTION, 0, 0);
+    tv->_ptr = (sptr_t)(intptr_t)app_SendMessageW(window_app(tv->_owner_window), tv->_hwnd, SCI_GETDIRECTPOINTER, 0, 0);
     if (!tv->_fn || !tv->_ptr) {
         util_set_error("the text pane did not answer its direct function");
-        gle_warnif(!DestroyWindow(tv->_hwnd));
+        gle_warnif(!app_DestroyWindow(window_app(tv->_owner_window), tv->_hwnd));
         tv->_hwnd = NULL;
         return false;
     }
@@ -258,41 +259,41 @@ bool textview_set_text(TextView* tv, const TextDoc* doc)
 bool textview_has_document(const TextView* tv)
 {
     app_assert(tv != NULL);
-    return tv->_hwnd && IsWindow(tv->_hwnd) && tv->_has_text;
+    return tv->_hwnd && app_IsWindow(window_app(tv->_owner_window), tv->_hwnd) && tv->_has_text;
 }
 
 void textview_layout(TextView* tv, int x, int y, int w, int h)
 {
     app_assert(tv != NULL);
-    if (!tv->_hwnd || !IsWindow(tv->_hwnd) || !tv->_has_text) { textview_hide(tv); return; }
+    if (!tv->_hwnd || !app_IsWindow(window_app(tv->_owner_window), tv->_hwnd) || !tv->_has_text) { textview_hide(tv); return; }
     if (w < 1) w = 1;
     if (h < 1) h = 1;
 
-    if (!tv->_visible) { ShowWindow(tv->_hwnd, SW_SHOW); tv->_visible = true; }
-    gle_warnif(!MoveWindow(tv->_hwnd, x, y, w, h, TRUE));
+    if (!tv->_visible) { app_ShowWindow(window_app(tv->_owner_window), tv->_hwnd, SW_SHOW); tv->_visible = true; }
+    gle_warnif(!app_MoveWindow(window_app(tv->_owner_window), tv->_hwnd, x, y, w, h, TRUE));
 }
 
 /* Take the pane off the screen without giving up its document. */
 void textview_unplace(TextView* tv)
 {
     app_assert(tv != NULL);
-    if (!tv->_hwnd || !IsWindow(tv->_hwnd)) return;
-    if (GetFocus() == tv->_hwnd) gle_warnif(!SetFocus(window_handle(tv->_owner_window)));
+    if (!tv->_hwnd || !app_IsWindow(window_app(tv->_owner_window), tv->_hwnd)) return;
+    if (app_GetFocus(window_app(tv->_owner_window)) == tv->_hwnd) gle_warnif(!app_SetFocus(window_app(tv->_owner_window), window_handle(tv->_owner_window)));
 
-    gle_warnif(!ShowWindow(tv->_hwnd, SW_HIDE));
+    gle_warnif(!app_ShowWindow(window_app(tv->_owner_window), tv->_hwnd, SW_HIDE));
     tv->_visible = false;
 }
 
 void textview_hide(TextView* tv)
 {
     app_assert(tv != NULL);
-    if (!tv->_hwnd || !IsWindow(tv->_hwnd)) return;
-    if (GetFocus() == tv->_hwnd) gle_warnif(!SetFocus(window_handle(tv->_owner_window)));
+    if (!tv->_hwnd || !app_IsWindow(window_app(tv->_owner_window), tv->_hwnd)) return;
+    if (app_GetFocus(window_app(tv->_owner_window)) == tv->_hwnd) gle_warnif(!app_SetFocus(window_app(tv->_owner_window), window_handle(tv->_owner_window)));
 
     /* The pane belongs to the item that filled it. Destroying it releases the
        editor object, its document and its render surface; a later document
        opens the window again. */
-    gle_warnif(!DestroyWindow(tv->_hwnd));
+    gle_warnif(!app_DestroyWindow(window_app(tv->_owner_window), tv->_hwnd));
     tv->_hwnd      = NULL;
     tv->_base_proc = NULL;
     tv->_fn        = NULL;
@@ -305,14 +306,14 @@ void textview_hide(TextView* tv)
 void textview_clear_focus(TextView* tv)
 {
     app_assert(tv != NULL);
-    if (tv->_hwnd && IsWindow(tv->_hwnd) && window_handle(tv->_owner_window) && GetFocus() == tv->_hwnd)
-        gle_warnif(!SetFocus(window_handle(tv->_owner_window)));
+    if (tv->_hwnd && app_IsWindow(window_app(tv->_owner_window), tv->_hwnd) && window_handle(tv->_owner_window) && app_GetFocus(window_app(tv->_owner_window)) == tv->_hwnd)
+        gle_warnif(!app_SetFocus(window_app(tv->_owner_window), window_handle(tv->_owner_window)));
 }
 
 bool textview_is_focused(const TextView* tv)
 {
     app_assert(tv != NULL);
-    return tv->_hwnd && IsWindow(tv->_hwnd) && GetFocus() == tv->_hwnd;
+    return tv->_hwnd && app_IsWindow(window_app(tv->_owner_window), tv->_hwnd) && app_GetFocus(window_app(tv->_owner_window)) == tv->_hwnd;
 }
 
 bool textview_selection_range(const TextView* tv, int* lno1, int* col1,
@@ -381,7 +382,7 @@ void textview_set_top_line(TextView* tv, int line)
 void textview_forward_message(TextView* tv, UINT msg, WPARAM wp, LPARAM lp)
 {
     app_assert(tv != NULL);
-    if (tv->_hwnd && IsWindow(tv->_hwnd)) SendMessageW(tv->_hwnd, msg, wp, lp);
+    if (tv->_hwnd && app_IsWindow(window_app(tv->_owner_window), tv->_hwnd)) app_SendMessageW(window_app(tv->_owner_window), tv->_hwnd, msg, wp, lp);
 }
 
 /* -------------------------- input the pane does not consume ---------------- */
@@ -416,7 +417,7 @@ int test_textview_instance_count(void)   // [lock]
 bool test_textview_is_showing(const TextView* tv)
 {
     app_assert(tv != NULL);
-    return tv->_hwnd && IsWindow(tv->_hwnd) && tv->_has_text && tv->_visible;
+    return tv->_hwnd && app_IsWindow(window_app(tv->_owner_window), tv->_hwnd) && tv->_has_text && tv->_visible;
 }
 
 /* -------------------------------------------------- self-test observables ---- */
@@ -441,7 +442,7 @@ void test_textview_scroll_to_line(TextView* tv, int line) { sci(tv, SCI_SETFIRST
 /* Wrapping is computed while the pane draws, so a paint lays the text out. */
 void test_textview_paint(TextView* tv)
 {
-    if (tv && tv->_hwnd && IsWindow(tv->_hwnd)) SendMessageW(tv->_hwnd, WM_PAINT, 0, 0);
+    if (tv && tv->_hwnd && app_IsWindow(window_app(tv->_owner_window), tv->_hwnd)) app_SendMessageW(window_app(tv->_owner_window), tv->_hwnd, WM_PAINT, 0, 0);
 }
 
 /* The pane's key map reads the physical modifier state, so an injected key is not
@@ -483,7 +484,7 @@ int  test_textview_document_colour(const TextView* tv) { return (int)sci(tv, SCI
 
 void test_textview_focus(TextView* tv)
 {
-    if (tv && tv->_hwnd && IsWindow(tv->_hwnd)) gle_warnif(!SetFocus(tv->_hwnd));
+    if (tv && tv->_hwnd && app_IsWindow(window_app(tv->_owner_window), tv->_hwnd)) gle_warnif(!app_SetFocus(window_app(tv->_owner_window), tv->_hwnd));
 }
 
 void test_textview_clear_focus(TextView* tv)

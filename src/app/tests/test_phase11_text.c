@@ -1,3 +1,4 @@
+#include "../application_windows.h"
 #include "../definc.h"
 //
 
@@ -97,9 +98,9 @@ static void t11_2_pane_covers_the_display_area(Window* win)
 
     RECT client, pane;
     POINT origin = { 0, 0 };
-    gle_warnif(!GetClientRect(hwnd, &client));
-    gle_warnif(!GetWindowRect(textview_handle(render_textview(window_render(win))), &pane));
-    gle_warnif(!ClientToScreen(hwnd, &origin));
+    gle_warnif(!app_GetClientRect(test_app(), hwnd, &client));
+    gle_warnif(!app_GetWindowRect(test_app(), textview_handle(render_textview(window_render(win))), &pane));
+    gle_warnif(!app_ClientToScreen(test_app(), hwnd, &origin));
 
     int left = pane.left - origin.x, top = pane.top - origin.y;
     int w = pane.right - pane.left, h = pane.bottom - pane.top;
@@ -325,11 +326,11 @@ static void t11_11_keys_the_pane_does_not_consume(Window* win)
     int next_before = test_input_command_exec_count(win, CMD_NEXT);
     int pan_before  = test_input_command_exec_count(win, CMD_PAN_UP);
 
-    SendMessageW(pane, WM_KEYDOWN, (WPARAM)VK_HOME, 0);
+    app_SendMessageW(test_app(), pane, WM_KEYDOWN, (WPARAM)VK_HOME, 0);
     expect(test_input_command_exec_count(win, CMD_NEXT) == next_before,
            "a key the pane handled itself reached the application");
 
-    SendMessageW(pane, WM_KEYDOWN, (WPARAM)'W', 0);
+    app_SendMessageW(test_app(), pane, WM_KEYDOWN, (WPARAM)'W', 0);
     expect(test_input_command_exec_count(win, CMD_PAN_UP) == pan_before + 1,
            "a key the pane did not consume never reached the application");
 
@@ -357,14 +358,14 @@ static void t11_12_x_buttons_on_the_pane(Window* win)
     WPARAM back  = (WPARAM)(((unsigned)XBUTTON1 << 16) | (unsigned)VK_XBUTTON1);
     WPARAM fwd   = (WPARAM)(((unsigned)XBUTTON2 << 16) | (unsigned)VK_XBUTTON2);
 
-    SendMessageW(pane, WM_XBUTTONDOWN, back, MAKELONG(120, 120));
-    SendMessageW(pane, WM_XBUTTONUP,   back, MAKELONG(120, 120));
+    app_SendMessageW(test_app(), pane, WM_XBUTTONDOWN, back, MAKELONG(120, 120));
+    app_SendMessageW(test_app(), pane, WM_XBUTTONUP,   back, MAKELONG(120, 120));
     expect(test_input_command_exec_count(win, CMD_PREV) == prev_before + 1,
            "the back button over the pane did not navigate");
     expect(test_input_command_exec_count(win, CMD_NEXT) == next_before,
            "the button release ran a gesture too");
 
-    SendMessageW(pane, WM_XBUTTONDOWN, fwd, MAKELONG(120, 120));
+    app_SendMessageW(test_app(), pane, WM_XBUTTONDOWN, fwd, MAKELONG(120, 120));
     expect(test_input_command_exec_count(win, CMD_NEXT) == next_before + 1,
            "the forward button over the pane did not navigate");
 
@@ -417,10 +418,10 @@ static void t11_31_two_panes_coexist(Window* win)
     textview_layout(&b, 240, 0, 300, 150);
 
     POINT origin = { 0, 0 };
-    gle_warnif(!ClientToScreen(main, &origin));
+    gle_warnif(!app_ClientToScreen(test_app(), main, &origin));
     RECT ra, rb;
-    gle_warnif(!GetWindowRect(ha, &ra));
-    gle_warnif(!GetWindowRect(hb, &rb));
+    gle_warnif(!app_GetWindowRect(test_app(), ha, &ra));
+    gle_warnif(!app_GetWindowRect(test_app(), hb, &rb));
     expect(ra.left - origin.x == 0 && ra.top - origin.y == 0 &&
            ra.right - ra.left == 200 && ra.bottom - ra.top == 100,
            "pane A is not at (0,0) 200x100");
@@ -464,10 +465,10 @@ static void t11_31_two_panes_coexist(Window* win)
    with the last one: it exists exactly while a pane does. */
 static bool scintilla_class_registered(HWND parent)
 {
-    HWND w = CreateWindowExW(0, L"Scintilla", L"", WS_CHILD, 0, 0, 1, 1,
+    HWND w = app_CreateWindowExW(test_app(), 0, L"Scintilla", L"", WS_CHILD, 0, 0, 1, 1,
                              parent, NULL, NULL, NULL);
     if (!w) return false;
-    gle_warnif(!DestroyWindow(w));
+    gle_warnif(!app_DestroyWindow(test_app(), w));
     return true;
 }
 

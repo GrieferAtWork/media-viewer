@@ -1,3 +1,4 @@
+#include "../application_windows.h"
 #include "../definc.h"
 //
 
@@ -298,12 +299,12 @@ static void t2_5_dpi_scaling(Window* win)
         ui_invalidate(window_render(win));
 
         RECT br;
-        gle_warnif(!GetWindowRect(btn, &br));
+        gle_warnif(!app_GetWindowRect(test_app(), btn, &br));
         POINT o = { 0, 0 };
-        gle_warnif(!ClientToScreen(window_handle(win), &o));   /* child rects come back in screen coords */
+        gle_warnif(!app_ClientToScreen(test_app(), window_handle(win), &o));   /* child rects come back in screen coords */
 
         RECT cl;
-        gle_warnif(!GetClientRect(window_handle(win), &cl));
+        gle_warnif(!app_GetClientRect(test_app(), window_handle(win), &cl));
         int client_h = cl.bottom - cl.top;
         int band_top = test_band_top(win);
         int band_h   = test_band_height(win);
@@ -340,7 +341,7 @@ static void t2_5_dpi_scaling(Window* win)
                clamp_band, bh);
 
         RECT cr;
-        gle_warnif(!GetWindowRect(btn, &cr));
+        gle_warnif(!app_GetWindowRect(test_app(), btn, &cr));
         int cy = cr.top - o.y, chh = cr.bottom - cr.top;
         expect(cy + chh == 20, "the control spans rows %d..%d, expected its bottom at row 19",
                cy, cy + chh - 1);
@@ -741,7 +742,7 @@ static void t2_11_closed_window_controls(void)
 
     expect(window_handle(win) == NULL, "the window did not close");
     HWND dead = ui_bar_control(window_bar(win), SLOT_FULLSCREEN);
-    expect(dead != NULL && !IsWindow(dead),
+    expect(dead != NULL && !app_IsWindow(test_app(), dead),
            "a control of a closed window is still a live window");
     expect(!test_ui_click_button(win, ui_bar_control(window_bar(win), SLOT_FULLSCREEN)),
            "clicking a control of a closed window reported success");
@@ -753,7 +754,7 @@ static void t2_11_closed_window_controls(void)
     test_input_pump(win);
 
     HWND btn = ui_bar_control(window_bar(win), SLOT_FULLSCREEN);
-    expect(btn != NULL && IsWindow(btn), "the recreated window has no fullscreen control");
+    expect(btn != NULL && app_IsWindow(test_app(), btn), "the recreated window has no fullscreen control");
     expect(test_ui_click_button(win, ui_bar_control(window_bar(win), SLOT_FULLSCREEN)), "the recreated control cannot be clicked");
     expect(window_is_fullscreen(win), "the recreated control did not enter fullscreen");
     window_set_fullscreen(win, false);
@@ -775,17 +776,17 @@ static void t2_16_dpi_change_refits(Window* win)
     test_input_pump(win);
 
     RECT outer;
-    gle_warnif(!GetWindowRect(window_handle(win), &outer));
+    gle_warnif(!app_GetWindowRect(test_app(), window_handle(win), &outer));
     int w = outer.right - outer.left, h = outer.bottom - outer.top;
     RECT suggested = { outer.left + 37, outer.top + 21,
                        outer.left + 37 + w - 60, outer.top + 21 + h - 40 };
 
-    SendMessageW(window_handle(win), WM_DPICHANGED,
-                 (WPARAM)GetDpiForWindow(window_handle(win)), (LPARAM)&suggested);
+    app_SendMessageW(test_app(), window_handle(win), WM_DPICHANGED,
+                 (WPARAM)app_GetDpiForWindow(test_app(), window_handle(win)), (LPARAM)&suggested);
     test_input_pump(win);
 
     RECT now;
-    gle_warnif(!GetWindowRect(window_handle(win), &now));
+    gle_warnif(!app_GetWindowRect(test_app(), window_handle(win), &now));
     expect(now.left == suggested.left && now.top == suggested.top &&
            now.right == suggested.right && now.bottom == suggested.bottom,
            "WM_DPICHANGED was ignored: the window sits at (%d,%d)-(%d,%d), "

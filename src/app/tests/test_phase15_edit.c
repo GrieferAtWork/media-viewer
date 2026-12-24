@@ -1,3 +1,4 @@
+#include "../application_windows.h"
 #include "test_phase15_settings.h"
 
 #include <commctrl.h>
@@ -16,11 +17,11 @@
 static const wchar_t* class_of(HWND h)
 {
     static wchar_t buf[32];
-    gle_warnif(!GetClassNameW(h, buf, (int)countof(buf)));
+    gle_warnif(!app_GetClassNameW(test_app(), h, buf, (int)countof(buf)));
     return buf;
 }
 
-static long long style_of(HWND h) { return GetWindowLongPtrW(h, GWL_STYLE); }
+static long long style_of(HWND h) { return app_GetWindowLongPtrW(test_app(), h, GWL_STYLE); }
 
 /* Type `text` into an edit the way the keyboard does: one WM_CHAR at a time,
    so the control sends its own notifications. */
@@ -29,7 +30,7 @@ static void type_into(HWND edit, const char* text)
     if (!edit || !text) return;
     wchar_t* wide = wide_from_utf8(text);
     if (!wide) return;
-    for (int i = 0; wide[i]; ++i) SendMessageW(edit, WM_CHAR, wide[i], 0);
+    for (int i = 0; wide[i]; ++i) app_SendMessageW(test_app(), edit, WM_CHAR, wide[i], 0);
     free(wide);
 }
 
@@ -37,11 +38,11 @@ static char* control_text(HWND h)
 {
     if (!h) return heap_strdup("");
     SetLastError(0);
-    int len = GetWindowTextLengthW(h);
+    int len = app_GetWindowTextLengthW(test_app(), h);
     gle_warnif(!len);
     wchar_t* wide = (wchar_t*)malloc(sizeof(wchar_t) * (size_t)(len + 1));
     if (!wide) return heap_strdup("");
-    gle_warnif(!GetWindowTextW(h, wide, len + 1));
+    gle_warnif(!app_GetWindowTextW(test_app(), h, wide, len + 1));
     char* utf8 = heap_dup_w(wide);
     free(wide);
     return utf8 ? utf8 : heap_strdup("");
@@ -92,7 +93,7 @@ static void t15_55_no_edit_refuses_typed_characters(void)
     HWND number = test_settings_control(s, "font-size");
     expect(number != NULL, "font-size has no edit");
     if (number) {
-        gle_warnif(!SetWindowTextW(number, L""));
+        gle_warnif(!app_SetWindowTextW(test_app(), number, L""));
         type_into(number, "abc123456789012345");
 
         char* text = control_text(number);
@@ -106,7 +107,7 @@ static void t15_55_no_edit_refuses_typed_characters(void)
     HWND pattern = test_settings_control(s, "view-order-pattern");
     expect(pattern != NULL, "view-order-pattern has no edit");
     if (pattern) {
-        gle_warnif(!SetWindowTextW(pattern, L""));
+        gle_warnif(!app_SetWindowTextW(test_app(), pattern, L""));
         type_into(pattern, "*.jpg;*.png;*.txt");
 
         char* text = control_text(pattern);
@@ -120,7 +121,7 @@ static void t15_55_no_edit_refuses_typed_characters(void)
     HWND layout = test_settings_control(s, "menu-items");
     expect(layout != NULL, "menu-items has no edit");
     if (layout) {
-        gle_warnif(!SetWindowTextW(layout, L""));
+        gle_warnif(!app_SetWindowTextW(test_app(), layout, L""));
         type_into(layout, "one\r"
                            "two\r"
                            "three");
@@ -154,14 +155,14 @@ static void t15_56_every_edit_wants_the_keyboard(void)
         HWND h = test_settings_control(s, key->name);
         if (!h || lstrcmpiW(class_of(h), L"EDIT") != 0) continue;
 
-        long long code = SendMessageW(h, WM_GETDLGCODE, 0, 0);
+        long long code = app_SendMessageW(test_app(), h, WM_GETDLGCODE, 0, 0);
         expect((code & DLGC_WANTCHARS) != 0,
                "the '%s' edit does not want character messages", key->name);
     }
 
     HWND filter = test_settings_filter(s);
     if (filter)
-        expect((SendMessageW(filter, WM_GETDLGCODE, 0, 0) & DLGC_WANTCHARS) != 0,
+        expect((app_SendMessageW(test_app(), filter, WM_GETDLGCODE, 0, 0) & DLGC_WANTCHARS) != 0,
                "the filter box does not want character messages");
     settings_window_close(s);
 }

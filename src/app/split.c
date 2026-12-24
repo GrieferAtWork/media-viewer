@@ -1,4 +1,5 @@
 #include "definc.h"
+#include "application_windows.h"
 
 #include "split.h"
 
@@ -390,7 +391,7 @@ static void client_and_areas(const MediaSplit* s, BarAreas* areas)
 
     HWND hwnd = window_handle(s->_owner_window);
     RECT client;
-    if (!hwnd || !GetClientRect(hwnd, &client)) return;
+    if (!hwnd || !app_GetClientRect(window_app(s->_owner_window), hwnd, &client)) return;
 
     ui_bar_composite_band(window_bar(s->_owner_window), client.right, client.bottom, areas);
 }

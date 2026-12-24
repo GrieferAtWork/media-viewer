@@ -1,3 +1,4 @@
+#include "../application_windows.h"
 #include "../definc.h"
 //
 
@@ -45,10 +46,10 @@ static bool pane_rect(Window* win, int* x, int* y, int* w, int* h)
     if (!pane || !main) return false;
 
     RECT r;
-    if (!GetWindowRect(pane, &r)) return false;
+    if (!app_GetWindowRect(test_app(), pane, &r)) return false;
 
     POINT origin = { 0, 0 };
-    gle_warnif(!ClientToScreen(main, &origin));
+    gle_warnif(!app_ClientToScreen(test_app(), main, &origin));
 
     *x = r.left - origin.x;
     *y = r.top - origin.y;
@@ -673,9 +674,9 @@ static void t11_26_the_separator_shows_the_resize_cursor(Window* win)
     HWND hwnd = window_handle(win);
     POINT p;
     if (GetCursorPos(&p)) {
-        ScreenToClient(hwnd, &p);
+        app_ScreenToClient(test_app(), hwnd, &p);
         HCURSOR want = input_cursor_at(win, p.x, p.y);
-        gle_warnif(!PostMessageW(hwnd, WM_SETCURSOR, (WPARAM)hwnd, MAKELONG(HTCLIENT, WM_MOUSEMOVE)));
+        gle_warnif(!app_PostMessageW(test_app(), hwnd, WM_SETCURSOR, (WPARAM)hwnd, MAKELONG(HTCLIENT, WM_MOUSEMOVE)));
         test_input_pump(win);
         expect(GetCursor() == want, "WM_SETCURSOR did not set the cursor for the pointer");
     }

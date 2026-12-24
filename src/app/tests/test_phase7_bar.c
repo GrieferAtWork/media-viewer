@@ -1,3 +1,4 @@
+#include "../application_windows.h"
 #include "../definc.h"
 //
 
@@ -44,10 +45,10 @@ void p7_bar_always(void)
 char* p7_control_text(Window* win, BarSlot slot)
 {
     HWND h = ui_bar_control(window_bar(win), slot);
-    if (!h || !IsWindow(h)) return heap_strdup("");
+    if (!h || !app_IsWindow(test_app(), h)) return heap_strdup("");
 
     wchar_t buf[64];
-    gle_warnif(!GetWindowTextW(h, buf, (int)countof(buf)));
+    gle_warnif(!app_GetWindowTextW(test_app(), h, buf, (int)countof(buf)));
     char* utf8 = heap_dup_w(buf);
     return utf8 ? utf8 : heap_strdup("");
 }
@@ -750,8 +751,8 @@ static void t7_80_time_label_mode(Window* win)
     expect(seek != NULL, "a video has no seek control");
     if (!seek) { test_frame_free(f); return; }
 
-    SendMessageW(seek, TBM_SETPOS, TRUE, 45000);
-    gle_warnif(!PostMessageW(window_handle(win), WM_HSCROLL, MAKEWPARAM(TB_THUMBPOSITION, 0), (LPARAM)seek));
+    app_SendMessageW(test_app(), seek, TBM_SETPOS, TRUE, 45000);
+    gle_warnif(!app_PostMessageW(test_app(), window_handle(win), WM_HSCROLL, MAKEWPARAM(TB_THUMBPOSITION, 0), (LPARAM)seek));
     test_input_pump(win);
     ui_invalidate(window_render(win));
 
@@ -803,8 +804,8 @@ static void t7_81_time_label_of_an_animation(Window* win)
     expect(strcmp(label, "00:00 / 01:15") == 0, "frame 0 of a 75 s run reads \"%s\"", label);
     free(label);
 
-    SendMessageW(seek, TBM_SETPOS, TRUE, 30);
-    gle_warnif(!PostMessageW(window_handle(win), WM_HSCROLL, MAKEWPARAM(TB_THUMBPOSITION, 30), (LPARAM)seek));
+    app_SendMessageW(test_app(), seek, TBM_SETPOS, TRUE, 30);
+    gle_warnif(!app_PostMessageW(test_app(), window_handle(win), WM_HSCROLL, MAKEWPARAM(TB_THUMBPOSITION, 30), (LPARAM)seek));
     test_input_pump(win);
     expect(test_anim_wait_quiet(media_anim(render_media(window_render(win))), 2000),
            "the thumb at 30 did not settle");

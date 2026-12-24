@@ -1,3 +1,4 @@
+#include "../application_windows.h"
 #include "../definc.h"
 
 #include "test_core.h"
@@ -84,16 +85,16 @@ static void t42_2_pane_is_a_child_window(Window* win)
     expect(pane != NULL, "the media pane has no window");
     if (!pane) { test_frame_free(f); return; }
 
-    LONG style = (LONG)GetWindowLongPtrW(pane, GWL_STYLE);
+    LONG style = (LONG)app_GetWindowLongPtrW(test_app(), pane, GWL_STYLE);
     expect((style & WS_CHILD) != 0, "the media pane is not a child window (style %lx)", style);
-    expect(GetParent(pane) == window_handle(win), "the media pane is not under the main window");
+    expect(app_GetParent(test_app(), pane) == window_handle(win), "the media pane is not under the main window");
     expect(test_gpu_is_visible(gpu), "the pane is hidden while it shows a picture");
 
     /* The pane window is the display area, not the media rect. */
     BarAreas areas;
     test_client_areas(win, &areas);
     RECT r;
-    gle_warnif(!GetClientRect(pane, &r));
+    gle_warnif(!app_GetClientRect(test_app(), pane, &r));
     expect(r.right == areas.display.right - areas.display.left &&
            r.bottom == areas.display.bottom - areas.display.top,
            "the pane is %dx%d, the display area is %dx%d", r.right, r.bottom,
@@ -108,7 +109,7 @@ static void t42_2_pane_is_a_child_window(Window* win)
            areas.display.right, areas.display.bottom);
 
     POINT corners[2] = { { ax0, ay0 }, { ax1, ay1 } };
-    MapWindowPoints(window_handle(win), pane, corners, 2);   /* no error code to check */
+    app_MapWindowPoints(test_app(), window_handle(win), pane, corners, 2);   /* no error code to check */
     expect(corners[0].x == 0 && corners[0].y == 0 &&
            corners[1].x == ax1 - ax0 && corners[1].y == ay1 - ay0,
            "the pane covers the display area shifted by (%d,%d)", corners[0].x, corners[0].y);
@@ -589,7 +590,7 @@ static void t42_14_window_resize_resizes_the_pane(Window* win)
     display_area(win, &ax0, &ay0, &ax1, &ay1);
 
     RECT client;
-    gle_warnif(!GetClientRect(gpu_window(gpu), &client));
+    gle_warnif(!app_GetClientRect(test_app(), gpu_window(gpu), &client));
     expect(client.right == ax1 - ax0 && client.bottom == ay1 - ay0,
            "the pane is %dx%d while the display area is %dx%d",
            client.right, client.bottom, ax1 - ax0, ay1 - ay0);
@@ -682,13 +683,13 @@ static void t42_16_pane_events_reach_the_window(Window* win)
     /* A drag begun on the pane pans the media: the pointer's coordinates are the
        pane's own and the window has to take them as its client coordinates. */
     RECT r;
-    gle_warnif(!GetClientRect(pane, &r));
+    gle_warnif(!app_GetClientRect(test_app(), pane, &r));
     int cx = r.right / 2, cy = r.bottom / 2;
 
-    gle_warnif(!PostMessageW(pane, WM_LBUTTONDOWN, MK_LBUTTON, MAKELONG(cx, cy)));
+    gle_warnif(!app_PostMessageW(test_app(), pane, WM_LBUTTONDOWN, MK_LBUTTON, MAKELONG(cx, cy)));
     test_input_pump(win);
-    gle_warnif(!PostMessageW(pane, WM_MOUSEMOVE, MK_LBUTTON, MAKELONG(cx + 40, cy + 20)));
-    gle_warnif(!PostMessageW(pane, WM_LBUTTONUP, 0, MAKELONG(cx + 40, cy + 20)));
+    gle_warnif(!app_PostMessageW(test_app(), pane, WM_MOUSEMOVE, MK_LBUTTON, MAKELONG(cx + 40, cy + 20)));
+    gle_warnif(!app_PostMessageW(test_app(), pane, WM_LBUTTONUP, 0, MAKELONG(cx + 40, cy + 20)));
     test_input_pump(win);
 
     expect(view->_pan_x != pan_x || view->_pan_y != pan_y,
@@ -696,7 +697,7 @@ static void t42_16_pane_events_reach_the_window(Window* win)
 
     /* The wheel on the pane zooms. */
     int before = transform_zoom_percent(view);
-    gle_warnif(!PostMessageW(pane, WM_MOUSEWHEEL, (WPARAM)(WHEEL_DELTA << 16),
+    gle_warnif(!app_PostMessageW(test_app(), pane, WM_MOUSEWHEEL, (WPARAM)(WHEEL_DELTA << 16),
                              MAKELONG(cx, cy)));
     test_input_pump(win);
     expect(transform_zoom_percent(view) != before,
@@ -768,10 +769,10 @@ static void t42_19_a_text_media_hides_the_pane(Window* win)
     expect(tv != NULL, "the text pane has no window");
     if (tv) {
         RECT r;
-        gle_warnif(!GetWindowRect(tv, &r));
+        gle_warnif(!app_GetWindowRect(test_app(), tv, &r));
         POINT a = { r.left, r.top }, b = { r.right, r.bottom };
-        gle_warnif(!ScreenToClient(window_handle(win), &a));
-        gle_warnif(!ScreenToClient(window_handle(win), &b));
+        gle_warnif(!app_ScreenToClient(test_app(), window_handle(win), &a));
+        gle_warnif(!app_ScreenToClient(test_app(), window_handle(win), &b));
         expect(a.x == ax0 && a.y == ay0 && b.x == ax1 && b.y == ay1,
                "the text pane sits at %d,%d..%d,%d instead of the display area %d,%d..%d,%d",
                a.x, a.y, b.x, b.y, ax0, ay0, ax1, ay1);

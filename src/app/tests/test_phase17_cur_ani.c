@@ -1,3 +1,4 @@
+#include "../application_windows.h"
 #include "../definc.h"
 //
 
@@ -908,8 +909,8 @@ static void t17_13_ani_on_screen(Window* win)
     expect(test_ui_bar_control_shown(window_bar(win), SLOT_SEEK), "the seek bar is hidden for an .ani");
 
     HWND bar = ui_bar_control(window_bar(win), SLOT_SEEK);
-    int lo = bar ? (int)SendMessageW(bar, TBM_GETRANGEMIN, 0, 0) : -1;
-    int hi = bar ? (int)SendMessageW(bar, TBM_GETRANGEMAX, 0, 0) : -1;
+    int lo = bar ? (int)app_SendMessageW(test_app(), bar, TBM_GETRANGEMIN, 0, 0) : -1;
+    int hi = bar ? (int)app_SendMessageW(test_app(), bar, TBM_GETRANGEMAX, 0, 0) : -1;
     expect(lo == 0 && hi == 2, "the seek bar spans %d..%d for a three-step animation", lo, hi);
 
     render_poll(window_render(win));
@@ -1009,8 +1010,8 @@ static void t17_15_cursor_on_screen(Window* win)
     HWND bar = ui_bar_control(window_bar(win), SLOT_SEEK);
     if (bar) {
         for (int i = 0; i < 3; ++i) {
-            SendMessageW(bar, TBM_SETPOS, TRUE, (LPARAM)i);
-            gle_warnif(!PostMessageW(window_handle(win), WM_HSCROLL,
+            app_SendMessageW(test_app(), bar, TBM_SETPOS, TRUE, (LPARAM)i);
+            gle_warnif(!app_PostMessageW(test_app(), window_handle(win), WM_HSCROLL,
                                      MAKEWPARAM(TB_THUMBPOSITION, i), (LPARAM)bar));
             test_input_pump(win);
             expect(test_anim_wait_quiet(media_anim(m), 2000), "the thumb at %d did not settle", i);

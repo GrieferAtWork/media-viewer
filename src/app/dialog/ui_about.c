@@ -1,3 +1,4 @@
+#include "../application_windows.h"
 #include "../definc.h"
 
 #include "ui_about.h"
@@ -104,7 +105,7 @@ static bool make_fonts(AboutWindow* a)
     app_assert(a->_notices != NULL);
 
     const Config* c = app_config(a->_app);
-    UINT dpi = GetDpiForWindow(a->_hwnd);
+    UINT dpi = app_GetDpiForWindow(a->_app, a->_hwnd);
 
     if (a->_name_font)   gle_warnif(!DeleteObject(a->_name_font));
     if (a->_stamp_font)  gle_warnif(!DeleteObject(a->_stamp_font));
@@ -118,7 +119,7 @@ static bool make_fonts(AboutWindow* a)
         util_set_error("could not create the About window's fonts");
         return false;
     }
-    SendMessageW(a->_notices, WM_SETFONT, (WPARAM)a->_notice_font, TRUE);
+    app_SendMessageW(a->_app, a->_notices, WM_SETFONT, (WPARAM)a->_notice_font, TRUE);
     return true;
 }
 
@@ -141,13 +142,13 @@ static void about_layout(AboutWindow* a)
     app_assert(a->_notice_font != NULL);
 
     RECT client;
-    if (!GetClientRect(a->_hwnd, &client)) return;
+    if (!app_GetClientRect(a->_app, a->_hwnd, &client)) return;
     int w = client.right - client.left;
     int h = client.bottom - client.top;
     if (w < 1 || h < 1) return;
 
     const Config* c = app_config(a->_app);
-    UINT dpi = GetDpiForWindow(a->_hwnd);
+    UINT dpi = app_GetDpiForWindow(a->_app, a->_hwnd);
     a->_pad = dpi_scale(ABOUT_PAD_LOGICAL, dpi);
 
     COLORREF bg = RGB(color_bgr_getr(c->display_bg), color_bgr_getg(c->display_bg),
@@ -225,7 +226,7 @@ static void about_layout(AboutWindow* a)
 
     int notice_w = larger(1, w - 2 * a->_pad);
     int notice_h = larger(1, h - a->_band_h - a->_pad);
-    gle_warnif(!MoveWindow(a->_notices, a->_pad, a->_band_h, notice_w, notice_h, TRUE));
+    gle_warnif(!app_MoveWindow(a->_app, a->_notices, a->_pad, a->_band_h, notice_w, notice_h, TRUE));
 }
 
 /* ---------------------------------------------------------------- open/close */
@@ -254,7 +255,7 @@ static bool about_register(void)
 static AboutWindow* about_object(HWND hwnd)
 {
     if (!hwnd) return NULL;
-    return (AboutWindow*)GetWindowLongPtrW(hwnd, GWLP_USERDATA);
+    return (AboutWindow*)app_GetWindowLongPtrW(NULL, hwnd, GWLP_USERDATA);
 }
 
 /* The windows of the dialog, made once: the notice area, the band's DC, the
@@ -262,7 +263,7 @@ static AboutWindow* about_object(HWND hwnd)
 static bool create_content(HWND hwnd, AboutWindow* a)
 {
     wchar_t* notices = notice_text();
-    a->_notices = notices ? CreateWindowExW(0, L"EDIT", notices,
+    a->_notices = notices ? app_CreateWindowExW(a->_app, 0, L"EDIT", notices,
                                            WS_CHILD | WS_VISIBLE | WS_VSCROLL | ES_MULTILINE | ES_READONLY,
                                            0, 0, 1, 1, a->_hwnd, NULL, NULL, NULL)
                           : NULL;
@@ -276,16 +277,16 @@ static bool create_content(HWND hwnd, AboutWindow* a)
         return false;
     }
 
-    gle_warnif(!SetWindowLongPtrW(a->_notices, GWLP_USERDATA, (LONG_PTR)a));
-    a->_notices_proc = (WNDPROC)GetWindowLongPtrW(a->_notices, GWLP_WNDPROC);
-    gle_warnif(!SetWindowLongPtrW(a->_notices, GWLP_WNDPROC, (LONG_PTR)notice_proc));
+    gle_warnif(!app_SetWindowLongPtrW(a->_app, a->_notices, GWLP_USERDATA, (LONG_PTR)a));
+    a->_notices_proc = (WNDPROC)app_GetWindowLongPtrW(a->_app, a->_notices, GWLP_WNDPROC);
+    gle_warnif(!app_SetWindowLongPtrW(a->_app, a->_notices, GWLP_WNDPROC, (LONG_PTR)notice_proc));
 
     if (!make_fonts(a)) return false;
 
     about_layout(a);
 
-    SendMessageW(a->_hwnd, WM_SETICON, ICON_SMALL, (WPARAM)app_icon_handle(16));
-    SendMessageW(a->_hwnd, WM_SETICON, ICON_BIG,   (WPARAM)app_icon_handle(32));
+    app_SendMessageW(a->_app, a->_hwnd, WM_SETICON, ICON_SMALL, (WPARAM)app_icon_handle(16));
+    app_SendMessageW(a->_app, a->_hwnd, WM_SETICON, ICON_BIG,   (WPARAM)app_icon_handle(32));
     return true;
 }
 
@@ -308,13 +309,13 @@ static void about_object_free(AboutWindow* a)
 /* ESC and F1 close the About window, also while the notice area holds the focus. */
 static LRESULT CALLBACK notice_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
-    AboutWindow* a = (AboutWindow*)GetWindowLongPtrW(hwnd, GWLP_USERDATA);
-    if (!a) return DefWindowProcW(hwnd, msg, wp, lp);
+    AboutWindow* a = (AboutWindow*)app_GetWindowLongPtrW(NULL, hwnd, GWLP_USERDATA);
+    if (!a) return app_DefWindowProcW(NULL, hwnd, msg, wp, lp);
     if (msg == WM_KEYDOWN && (wp == VK_ESCAPE || wp == VK_F1)) {
         about_window_close(a);
         return 0;
     }
-    return CallWindowProcW(a->_notices_proc, hwnd, msg, wp, lp);
+    return app_CallWindowProcW(a->_app, a->_notices_proc, hwnd, msg, wp, lp);
 }
 
 static LRESULT CALLBACK about_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
@@ -328,12 +329,12 @@ static LRESULT CALLBACK about_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         me->_hwnd = hwnd;
         me->_app  = (Application*)cs->lpCreateParams;
         if (!me->_app) { util_set_error("the About window has no app"); about_object_free(me); return -1; }
-        gle_warnif(!SetWindowLongPtrW(hwnd, GWLP_USERDATA, (LONG_PTR)me));
+        gle_warnif(!app_SetWindowLongPtrW(me->_app, hwnd, GWLP_USERDATA, (LONG_PTR)me));
         if (!create_content(hwnd, me)) { about_object_free(me); return -1; }
         return 0;
     }
 
-    AboutWindow* a = (AboutWindow*)GetWindowLongPtrW(hwnd, GWLP_USERDATA);
+    AboutWindow* a = (AboutWindow*)app_GetWindowLongPtrW(NULL, hwnd, GWLP_USERDATA);
 
     switch (msg) {
         case WM_SIZE:
@@ -344,7 +345,7 @@ static LRESULT CALLBACK about_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             if (!a) return 0;
             const RECT* suggested = (const RECT*)lp;
             make_fonts(a);                       /* the new DPI needs new fonts */
-            gle_warnif(!SetWindowPos(hwnd, NULL, suggested->left, suggested->top,
+            gle_warnif(!app_SetWindowPos(NULL, hwnd, NULL, suggested->left, suggested->top,
                                      suggested->right - suggested->left,
                                      suggested->bottom - suggested->top,
                                      SWP_NOZORDER | SWP_NOACTIVATE));   /* -> WM_SIZE -> layout */
@@ -356,15 +357,15 @@ static LRESULT CALLBACK about_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             return 1;   /* WM_PAINT fills the client area itself */
 
         case WM_PAINT: {
-            if (!a) return DefWindowProcW(hwnd, msg, wp, lp);
+            if (!a) return app_DefWindowProcW((a ? a->_app : NULL), hwnd, msg, wp, lp);
             PAINTSTRUCT ps;
-            HDC dc = BeginPaint(hwnd, &ps);
+            HDC dc = app_BeginPaint((a ? a->_app : NULL), hwnd, &ps);
             gle_warnif(!dc);
 
             if (a->_bg_brush) gle_warnif(!FillRect(dc, &ps.rcPaint, a->_bg_brush));
             if (a->_band_dib) gle_warnif(!BitBlt(dc, 0, 0, a->_band_w, a->_band_h, a->_band_dc, 0, 0, SRCCOPY));
 
-            EndPaint(hwnd, &ps);
+            app_EndPaint((a ? a->_app : NULL), hwnd, &ps);
             return 0;
         }
 
@@ -372,7 +373,7 @@ static LRESULT CALLBACK about_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
            colours instead of the system's white. */
         case WM_CTLCOLORSTATIC: {
             if (a && a->_bg_brush) {
-                const Config* c = app_config(a->_app);
+                const Config* c = app_config((a ? a->_app : NULL));
                 gle_warnif(SetTextColor((HDC)wp, RGB(color_bgr_getr(c->text_fg),
                                                      color_bgr_getg(c->text_fg),
                                                      color_bgr_getb(c->text_fg))) == CLR_INVALID);
@@ -392,7 +393,7 @@ static LRESULT CALLBACK about_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         case WM_CLOSE:
             /* Closing goes through the object, which owns this window. */
             if (a) about_window_close(a);
-            else   gle_warnif(!DestroyWindow(hwnd));
+            else   gle_warnif(!app_DestroyWindow((a ? a->_app : NULL), hwnd));
             return 0;
 
         case WM_DESTROY:
@@ -400,13 +401,13 @@ static LRESULT CALLBACK about_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                loses its handle first, so its own WM_DESTROY cannot use a freed
                object. The message loop belongs to the main window. */
             if (a) {
-                gle_warnif(!SetWindowLongPtrW(a->_notices, GWLP_USERDATA, 0));
+                gle_warnif(!app_SetWindowLongPtrW((a ? a->_app : NULL), a->_notices, GWLP_USERDATA, 0));
                 about_object_free(a);
             }
-            gle_warnif(!SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0));
+            gle_warnif(!app_SetWindowLongPtrW((a ? a->_app : NULL), hwnd, GWLP_USERDATA, 0));
             return 0;
     }
-    return DefWindowProcW(hwnd, msg, wp, lp);
+    return app_DefWindowProcW((a ? a->_app : NULL), hwnd, msg, wp, lp);
 }
 
 HWND about_window_create(Application* app, Window* owner)
@@ -424,7 +425,7 @@ HWND about_window_create(Application* app, Window* owner)
 
     UINT dpi = window_dpi(owner);
 
-    HWND h = CreateWindowExW(0, ABOUT_CLASS, about_name,
+    HWND h = app_CreateWindowExW(app, 0, ABOUT_CLASS, about_name,
                              WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
                              CW_USEDEFAULT, CW_USEDEFAULT,
                              dpi_scale(ABOUT_CLIENT_W_LOGICAL, dpi),
@@ -448,7 +449,7 @@ AboutWindow* about_window_current(Application* app)
 void about_window_close(AboutWindow* about)
 {
     app_assert(about != NULL);
-    if (about->_hwnd) gle_warnif(!DestroyWindow(about->_hwnd));
+    if (about->_hwnd) gle_warnif(!app_DestroyWindow(about->_app, about->_hwnd));
 }
 
 HWND about_window_handle(const AboutWindow* a)  { return a ? a->_hwnd : NULL; }
@@ -456,10 +457,10 @@ HWND about_window_notices(const AboutWindow* a) { return a ? a->_notices : NULL;
 
 
 #ifndef WITHOUT_TESTS
-static bool client_rect(HWND hwnd, int* w, int* h)
+static bool client_rect(Application* app, HWND hwnd, int* w, int* h)
 {
     RECT r;
-    if (!hwnd || !GetClientRect(hwnd, &r)) return false;
+    if (!hwnd || !app_GetClientRect(app, hwnd, &r)) return false;
     *w = r.right - r.left;
     *h = r.bottom - r.top;
     return true;
@@ -471,13 +472,13 @@ bool test_about_notice_rect(const AboutWindow* a, int* x, int* y, int* w, int* h
     if (!a->_notices) return false;
 
     RECT child;
-    if (!GetClientRect(a->_notices, &child)) return false;
+    if (!app_GetClientRect(a->_app, a->_notices, &child)) return false;
 
     /* The control's client origin equals its position inside the parent. */
     POINT origin = { 0, 0 };
     POINT parent = { 0, 0 };
-    if (!ClientToScreen(a->_notices, &origin)) return false;
-    if (!ClientToScreen(a->_hwnd, &parent))   return false;
+    if (!app_ClientToScreen(a->_app, a->_notices, &origin)) return false;
+    if (!app_ClientToScreen(a->_app, a->_hwnd, &parent))   return false;
 
     *x = origin.x - parent.x;
     *y = origin.y - parent.y;
@@ -510,7 +511,7 @@ char* test_about_notice_text(const AboutWindow* a)
     app_assert(a != NULL);
     wchar_t buf[8192];
     if (!a->_notices) return heap_strdup("");
-    gle_warnif(!GetWindowTextW(a->_notices, buf, (int)countof(buf)));
+    gle_warnif(!app_GetWindowTextW(a->_app, a->_notices, buf, (int)countof(buf)));
     char* utf8 = heap_dup_w(buf);
     return utf8 ? utf8 : heap_strdup("");
 }
@@ -518,20 +519,20 @@ char* test_about_notice_text(const AboutWindow* a)
 void test_about_set_size_logical(AboutWindow* a, int logical_w, int logical_h)
 {
     app_assert(a != NULL);
-    UINT dpi = GetDpiForWindow(a->_hwnd);
+    UINT dpi = app_GetDpiForWindow(a->_app, a->_hwnd);
 
     /* Grow the frame until the client area measures what was asked for. */
     for (int attempt = 0; attempt < 3; ++attempt) {
         int cw, ch;
-        if (client_rect(a->_hwnd, &cw, &ch) && cw == dpi_scale(logical_w, dpi)
+        if (client_rect(a->_app, a->_hwnd, &cw, &ch) && cw == dpi_scale(logical_w, dpi)
             && ch == dpi_scale(logical_h, dpi)) return;
 
         RECT frame;
-        gle_warnif(!GetWindowRect(a->_hwnd, &frame));
+        gle_warnif(!app_GetWindowRect(a->_app, a->_hwnd, &frame));
         int border_w = (frame.right - frame.left) - cw;
         int border_h = (frame.bottom - frame.top) - ch;
 
-        gle_warnif(!SetWindowPos(a->_hwnd, NULL, frame.left, frame.top,
+        gle_warnif(!app_SetWindowPos(a->_app, a->_hwnd, NULL, frame.left, frame.top,
                                  dpi_scale(logical_w, dpi) + border_w,
                                  dpi_scale(logical_h, dpi) + border_h,
                                  SWP_NOZORDER));

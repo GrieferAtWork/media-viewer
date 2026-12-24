@@ -1,3 +1,4 @@
+#include "../application_windows.h"
 #include "../definc.h"
 //
 
@@ -642,7 +643,7 @@ void test_reset_view_zoom(Media* item)
 bool test_control_shown(HWND h)
 {
     if (!h) return false;
-    return (GetWindowLongPtrW(h, GWL_STYLE) & WS_VISIBLE) != 0;
+    return (app_GetWindowLongPtrW(test_app(), h, GWL_STYLE) & WS_VISIBLE) != 0;
 }
 
 /* The title-bar text as UTF-8; the caller frees it. */
@@ -650,7 +651,7 @@ char* test_window_title(Window* win)
 {
     wchar_t buf[256];
     if (!window_handle(win)) return heap_strdup("");
-    gle_warnif(!GetWindowTextW(window_handle(win), buf, (int)countof(buf)));
+    gle_warnif(!app_GetWindowTextW(test_app(), window_handle(win), buf, (int)countof(buf)));
     char* utf8 = heap_dup_w(buf);
     return utf8 ? utf8 : heap_strdup("");
 }
@@ -1182,7 +1183,7 @@ int _test_exception_filter(const char* thread_name, /*DWORD*/unsigned long code)
     }
     fflush(stdout);
     if (!IsDebuggerPresent())
-        gle_warnif(!MessageBoxW(NULL, L"Attach debugger", L"Media viewer (CRASH)", MB_OK | MB_ICONERROR));
+        gle_warnif(!app_MessageBoxW(test_app(), NULL, L"Attach debugger", L"Media viewer (CRASH)", MB_OK | MB_ICONERROR));
     _test_subsystem_output_unlock();
     return EXCEPTION_CONTINUE_SEARCH;
 }

@@ -1,4 +1,5 @@
 #include "definc.h"
+#include "application_windows.h"
 
 #include "ui_layer_menu.h"
 
@@ -39,7 +40,7 @@ static int menu_hit(const LayerMenu* m, int x, int y)
 
 static void menu_repaint(LayerMenu* m)
 {
-    if (m->_hwnd) gle_warnif(!RedrawWindow(m->_hwnd, NULL, NULL, RDW_INVALIDATE | RDW_UPDATENOW));
+    if (m->_hwnd) gle_warnif(!app_RedrawWindow(window_app(m->_owner_window), m->_hwnd, NULL, NULL, RDW_INVALIDATE | RDW_UPDATENOW));
 }
 
 /* The box the list takes and where it sits: its edge along the bar lines up with
@@ -101,8 +102,8 @@ static bool menu_place(LayerMenu* m, int press_x, int press_y)
 static void menu_window_pos(LayerMenu* m)
 {
     POINT origin = { m->_x, m->_y };
-    gle_warnif(!ClientToScreen(window_handle(m->_owner_window), &origin));
-    gle_warnif(!SetWindowPos(m->_hwnd, HWND_TOP, origin.x, origin.y, m->_w, m->_h, 0));
+    gle_warnif(!app_ClientToScreen(window_app(m->_owner_window), window_handle(m->_owner_window), &origin));
+    gle_warnif(!app_SetWindowPos(window_app(m->_owner_window), m->_hwnd, HWND_TOP, origin.x, origin.y, m->_w, m->_h, 0));
 }
 
 /* Rebuild the entries and the popup for the media on screen. */
@@ -137,17 +138,17 @@ static void menu_show(LayerMenu* m, int press_x, int press_y)
         menu_window_pos(m);
     } else {
         wchar_t class_name[64];
-        if (!GetClassNameW(window_handle(m->_owner_window), class_name, countof(class_name)))
+        if (!app_GetClassNameW(window_app(m->_owner_window), window_handle(m->_owner_window), class_name, countof(class_name)))
             return;
 
         POINT origin = { m->_x, m->_y };
-        gle_warnif(!ClientToScreen(window_handle(m->_owner_window), &origin));
+        gle_warnif(!app_ClientToScreen(window_app(m->_owner_window), window_handle(m->_owner_window), &origin));
 
         /* A pop-up window is its own window, so it is only shown where windows
            are shown at all: the self-test keeps it off the screen. */
         DWORD style = WS_POPUP | (stubs_active() ? 0 : WS_VISIBLE);
 
-        m->_hwnd = CreateWindowExW(0, class_name, L"Layers", style,
+        m->_hwnd = app_CreateWindowExW(window_app(m->_owner_window), 0, class_name, L"Layers", style,
                                    origin.x, origin.y, m->_w, m->_h,
                                    window_handle(m->_owner_window), NULL, NULL, NULL);
         if (!m->_hwnd) {
@@ -156,11 +157,11 @@ static void menu_show(LayerMenu* m, int press_x, int press_y)
             free(why);
             return;
         }
-        gle_warnif(!SetWindowLongPtrW(m->_hwnd, GWLP_WNDPROC, (LONG_PTR)layer_menu_proc));
-        gle_warnif(!SetWindowLongPtrW(m->_hwnd, GWLP_USERDATA, (LONG_PTR)m));
+        gle_warnif(!app_SetWindowLongPtrW(window_app(m->_owner_window), m->_hwnd, GWLP_WNDPROC, (LONG_PTR)layer_menu_proc));
+        gle_warnif(!app_SetWindowLongPtrW(window_app(m->_owner_window), m->_hwnd, GWLP_USERDATA, (LONG_PTR)m));
     }
 
-    gle_warnif(!SetFocus(m->_hwnd));
+    gle_warnif(!app_SetFocus(window_app(m->_owner_window), m->_hwnd));
     menu_repaint(m);
 }
 
@@ -210,7 +211,7 @@ void layer_menu_close(LayerMenu* menu)
     if (menu->_hwnd) {
         HWND hwnd = menu->_hwnd;
         menu->_hwnd = NULL;                 /* the proc must not see events of a closing list */
-        gle_warnif(!DestroyWindow(hwnd));
+        gle_warnif(!app_DestroyWindow(window_app(menu->_owner_window), hwnd));
     }
     menu_layout_free(menu->_entries, menu->_count);
     menu->_entries = NULL;
@@ -220,7 +221,7 @@ void layer_menu_close(LayerMenu* menu)
     menu->_media   = NULL;
 
     HWND parent = window_handle(menu->_owner_window);
-    if (parent && GetFocus() != parent) gle_warnif(!SetFocus(parent));
+    if (parent && app_GetFocus(window_app(menu->_owner_window)) != parent) gle_warnif(!app_SetFocus(window_app(menu->_owner_window), parent));
 }
 
 bool layer_menu_pointer_down(LayerMenu* menu, int x, int y)
@@ -286,8 +287,8 @@ bool layer_menu_pointer_move(LayerMenu* menu, int x, int y)
    relative to itself, the client point is the list's box plus them. */
 static LRESULT CALLBACK layer_menu_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
-    LayerMenu* menu = (LayerMenu*)GetWindowLongPtrW(hwnd, GWLP_USERDATA);
-    if (!menu) return DefWindowProcW(hwnd, msg, wp, lp);
+    LayerMenu* menu = (LayerMenu*)app_GetWindowLongPtrW(NULL, hwnd, GWLP_USERDATA);
+    if (!menu) return app_DefWindowProcW(NULL, hwnd, msg, wp, lp);
 
     switch (msg) {
         case WM_ERASEBKGND:
@@ -295,7 +296,7 @@ static LRESULT CALLBACK layer_menu_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
 
         case WM_PAINT: {
             PAINTSTRUCT ps;
-            HDC dc = BeginPaint(hwnd, &ps);
+            HDC dc = app_BeginPaint(window_app(menu->_owner_window), hwnd, &ps);
             if (dc) {
                 int dpi = (int)window_dpi(menu->_owner_window);
                 int gs  = dpi_scale(MENU_ICON_LOGICAL, dpi);
@@ -339,7 +340,7 @@ static LRESULT CALLBACK layer_menu_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
 
                 if (old) gle_warnif(SelectObject(dc, old) == HGDI_ERROR);
             }
-            EndPaint(hwnd, &ps);
+            app_EndPaint(window_app(menu->_owner_window), hwnd, &ps);
             return 0;
         }
 
@@ -378,7 +379,7 @@ static LRESULT CALLBACK layer_menu_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
             return 0;
 
         default:
-            return DefWindowProcW(hwnd, msg, wp, lp);
+            return app_DefWindowProcW(window_app(menu->_owner_window), hwnd, msg, wp, lp);
     }
 }
 

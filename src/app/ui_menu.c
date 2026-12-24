@@ -1,4 +1,5 @@
 #include "definc.h"
+#include "application_windows.h"
 
 #include "ui_menu.h"
 
@@ -659,7 +660,7 @@ void ui_menu_show(UIMenu* m, int x, int y)
     POINT pt;
     pt.x = x;
     pt.y = y;
-    gle_warnif(!ClientToScreen(window_handle(m->_owner_window), &pt));
+    gle_warnif(!app_ClientToScreen(window_app(m->_owner_window), window_handle(m->_owner_window), &pt));
 
     /* TPM_RIGHTBUTTON: the menu was opened with the right button, so the right
        button is what picks an item. */
@@ -854,7 +855,7 @@ bool test_ui_menu_invoke_at(UIMenu* m, int parent, int index)
     if (!menu_action_usable(m, e->cmd)) return false;
 
     if (e->layer_index >= 0) {
-        gle_warnif(!PostMessageW(window_handle(m->_owner_window), WM_COMMAND,
+        gle_warnif(!app_PostMessageW(window_app(m->_owner_window), window_handle(m->_owner_window), WM_COMMAND,
                                  (WPARAM)(MENU_LAYER_ID_BASE + e->layer_index),
                                  (LPARAM)0));
         test_input_pump(m->_owner_window);
@@ -863,7 +864,7 @@ bool test_ui_menu_invoke_at(UIMenu* m, int parent, int index)
 
     if (e->cmd == CMD_NONE) return true;    /* a label-only entry: nothing runs */
 
-    gle_warnif(!PostMessageW(window_handle(m->_owner_window), WM_COMMAND,
+    gle_warnif(!app_PostMessageW(window_app(m->_owner_window), window_handle(m->_owner_window), WM_COMMAND,
                              (WPARAM)(MENU_COMMAND_BASE + e->cmd),
                              (LPARAM)0));
     test_input_pump(m->_owner_window);

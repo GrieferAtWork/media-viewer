@@ -1,3 +1,4 @@
+#include "../application_windows.h"
 #include "ui_settings_priv.h"
 
 #include "../config.h"
@@ -71,13 +72,13 @@ void settings_foot_paint(SettingsWindow* s, HDC dc)
     app_assert(dc != NULL);
 
     RECT band;
-    if (!GetClientRect(s->_foot, &band)) return;
+    if (!app_GetClientRect(s->_app, s->_foot, &band)) return;
 
     const Config* c = app_config(s->_app);
     COLORREF ink = RGB(color_bgr_getr(c->text_fg),
                        color_bgr_getg(c->text_fg),
                        color_bgr_getb(c->text_fg));
-    UINT dpi = GetDpiForWindow(s->_hwnd);
+    UINT dpi = app_GetDpiForWindow(s->_app, s->_hwnd);
 
     gle_warnif(!FillRect(dc, &band, s->_band_brush));
     gle_warnif(!SetBkMode(dc, TRANSPARENT));
@@ -106,15 +107,15 @@ void settings_foot_paint(SettingsWindow* s, HDC dc)
 
 LRESULT CALLBACK settings_foot_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
-    SettingsWindow* s = (SettingsWindow*)GetWindowLongPtrW(hwnd, GWLP_USERDATA);
-    if (!s) return DefWindowProcW(hwnd, msg, wp, lp);
+    SettingsWindow* s = (SettingsWindow*)app_GetWindowLongPtrW(NULL, hwnd, GWLP_USERDATA);
+    if (!s) return app_DefWindowProcW(NULL, hwnd, msg, wp, lp);
 
     switch (msg) {
         case WM_PAINT: {
             PAINTSTRUCT ps;
-            gle_warnif(!BeginPaint(hwnd, &ps));
+            gle_warnif(!app_BeginPaint(s->_app, hwnd, &ps));
             settings_foot_paint(s, ps.hdc);
-            EndPaint(hwnd, &ps);
+            app_EndPaint(s->_app, hwnd, &ps);
             return 0;
         }
 
@@ -129,7 +130,7 @@ LRESULT CALLBACK settings_foot_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         case WM_COMMAND:
             return settings_command(s, wp, lp);
     }
-    return DefWindowProcW(hwnd, msg, wp, lp);
+    return app_DefWindowProcW(s->_app, hwnd, msg, wp, lp);
 }
 
 static void draw_face(HDC dc, const RECT* face, const Config* c, const char* text, bool disabled)
@@ -202,7 +203,7 @@ void settings_draw_item(SettingsWindow* s, const DRAWITEMSTRUCT* dis)
              config_key_table()[id - SET_ID_CONTROL].kind == CFG_FONT) {
         /* A font key's control is a button carrying the face name it uses. */
         wchar_t text[256];
-        gle_warnif(!GetWindowTextW(dis->hwndItem, text, (int)(sizeof(text) / sizeof(text[0]))));
+        gle_warnif(!app_GetWindowTextW(s->_app, dis->hwndItem, text, (int)(sizeof(text) / sizeof(text[0]))));
         draw_glyph(dc, &face, s, c, text, (dis->itemState & ODS_DISABLED) != 0);
     }
     else if (id >= SET_ID_SWATCH && id < SET_ID_SWATCH + config_key_count()) {
@@ -224,7 +225,7 @@ void settings_draw_item(SettingsWindow* s, const DRAWITEMSTRUCT* dis)
     }
     else if (id >= SET_ID_CHIP) {
         wchar_t text[256];
-        gle_warnif(!GetWindowTextW(dis->hwndItem, text, (int)(sizeof(text) / sizeof(text[0]))));
+        gle_warnif(!app_GetWindowTextW(s->_app, dis->hwndItem, text, (int)(sizeof(text) / sizeof(text[0]))));
         draw_glyph(dc, &face, s, c, text, false);
     }
 }

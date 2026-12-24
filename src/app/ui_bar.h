@@ -2,6 +2,7 @@
 #define APP_UI_BAR_H
 
 #include "definc.h"
+#include "application_windows.h"
 
 #include <windows.h>
 #include <stdbool.h>
@@ -50,7 +51,7 @@ typedef struct BarAreas {
 static inline bool control_is_shown(HWND h)
 {
     if (!h) return false;
-    return (GetWindowLongPtrW(h, GWL_STYLE) & WS_VISIBLE) != 0;
+    return (app_GetWindowLongPtrW(NULL, h, GWL_STYLE) & WS_VISIBLE) != 0;
 }
 
 /* What ui_bar.c keeps for the control in a band slot. */

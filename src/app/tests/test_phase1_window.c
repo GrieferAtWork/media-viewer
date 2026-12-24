@@ -1,3 +1,4 @@
+#include "../application_windows.h"
 #include "../definc.h"
 //
 
@@ -46,12 +47,12 @@ static void t1_10_window_position(void)
     if (!hwnd) { window_destroy(win); return; }
 
     RECT outer;
-    gle_warnif(!GetWindowRect(hwnd, &outer));
+    gle_warnif(!app_GetWindowRect(test_app(), hwnd, &outer));
     int w = outer.right - outer.left;
     int h = outer.bottom - outer.top;
 
     const int nx = 137, ny = 211;
-    gle_warnif(!SetWindowPos(hwnd, NULL, nx, ny, w, h, 0));
+    gle_warnif(!app_SetWindowPos(test_app(), hwnd, NULL, nx, ny, w, h, 0));
     test_input_pump(win);                        /* WM_MOVE is delivered, not waited on */
 
     expect(cfg->remember_position, "remember-position is not true by default");
@@ -76,7 +77,7 @@ static void t1_10_window_position(void)
     window_destroy(win);
     expect(win = window_create(test_app(), NULL), "the window could not be recreated: %s",
            util_last_error());
-    gle_warnif(!GetWindowRect(window_handle(win), &outer));
+    gle_warnif(!app_GetWindowRect(test_app(), window_handle(win), &outer));
     expect(outer.left == nx && outer.top == ny,
            "a recreated window opened at %d,%d instead of the remembered %d,%d",
            outer.left, outer.top, nx, ny);
@@ -95,7 +96,7 @@ static void t1_10_window_position(void)
     config_save(cfg);
 
     /* Moving the window now leaves the config untouched. */
-    gle_warnif(!SetWindowPos(window_handle(win), NULL, 400, 400, w, h, 0));
+    gle_warnif(!app_SetWindowPos(test_app(), window_handle(win), NULL, 400, 400, w, h, 0));
     test_input_pump(win);
     expect(!test_config_dirty(cfg), "moving the window changed the config while "
                                 "remembering is off");
@@ -274,9 +275,9 @@ static void t1_20_show_state_recorded(void)
 
     /* A known origin and size in the restored state. */
     RECT outer;
-    gle_warnif(!GetWindowRect(hwnd, &outer));
+    gle_warnif(!app_GetWindowRect(test_app(), hwnd, &outer));
     const int nx = 240, ny = 180;
-    gle_warnif(!SetWindowPos(hwnd, NULL, nx, ny, outer.right - outer.left, outer.bottom - outer.top,
+    gle_warnif(!app_SetWindowPos(test_app(), hwnd, NULL, nx, ny, outer.right - outer.left, outer.bottom - outer.top,
                              SWP_NOZORDER));
     test_input_pump(win);
 
@@ -290,7 +291,7 @@ static void t1_20_show_state_recorded(void)
     WINDOWPLACEMENT place;
     place.length = sizeof(place);
     place.flags  = 0;
-    expect(GetWindowPlacement(hwnd, &place), "the window reports no placement");
+    expect(app_GetWindowPlacement(test_app(), hwnd, &place), "the window reports no placement");
     expect(place.rcNormalPosition.left == normal_x && place.rcNormalPosition.top == normal_y,
            "the restored rectangle starts at %d,%d, not at the recorded %d,%d",
            place.rcNormalPosition.left, place.rcNormalPosition.top, normal_x, normal_y);
@@ -338,7 +339,7 @@ static void t1_21_maximized_restore(void)
     WINDOWPLACEMENT place;
     place.length = sizeof(place);
     place.flags  = 0;
-    expect(GetWindowPlacement(hwnd, &place), "the recreated window reports no placement");
+    expect(app_GetWindowPlacement(test_app(), hwnd, &place), "the recreated window reports no placement");
     expect(place.rcNormalPosition.left == 320 && place.rcNormalPosition.top == 200,
            "the recreated window's restored origin is %d,%d, expected 320,200",
            place.rcNormalPosition.left, place.rcNormalPosition.top);

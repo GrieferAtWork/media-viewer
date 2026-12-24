@@ -1,3 +1,4 @@
+#include "../application_windows.h"
 #include "../definc.h"
 
 #include "test_phase2_shell.h"
@@ -669,7 +670,7 @@ static void t2_24_shell_drop_files(Window* win)
     HGLOBAL h = hdrop_handle(listed, 2);
     expect(h != NULL, "the CF_HDROP block could not be built");
 
-    SendMessageW(window_handle(win), WM_DROPFILES, (WPARAM)(HDROP)h, 0);
+    app_SendMessageW(test_app(), window_handle(win), WM_DROPFILES, (WPARAM)(HDROP)h, 0);
 
     ViewOrder* vo = window_view_order(win);
     expect(test_vo_wait_complete(vo, 1000), "the view order never settled after the shell drop");

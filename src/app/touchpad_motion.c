@@ -1,4 +1,5 @@
 #include "definc.h"
+#include "application_windows.h"
 
 #include "touchpad_motion.h"
 
@@ -53,7 +54,7 @@ static void forget_pan(TouchpadMotion* m)
 static bool more_pad_packets(void)
 {
     MSG msg;
-    return PeekMessageW(&msg, NULL, WM_INPUT, WM_INPUT, PM_NOREMOVE) != FALSE;
+    return app_PeekMessageW(NULL, &msg, NULL, WM_INPUT, WM_INPUT, PM_NOREMOVE) != FALSE;
 }
 
 static void flush_repaint(TouchpadMotion* m)
@@ -82,7 +83,7 @@ static bool finger_midpoint_client(const TouchpadMotion* m, long long sum_x, lon
     POINT p;
     p.x = (LONG)(mon.left + sum_x * mon_w / (2LL * max_x));
     p.y = (LONG)(mon.top  + sum_y * mon_h / (2LL * max_y));
-    if (!ScreenToClient(hwnd, &p)) return false;
+    if (!app_ScreenToClient(window_app(m->_owner_window), hwnd, &p)) return false;
 
     *out_x = (int)p.x;
     *out_y = (int)p.y;

@@ -1,4 +1,5 @@
 #include "definc.h"
+#include "application_windows.h"
 
 #include "ui_bar.h"
 
@@ -133,7 +134,7 @@ int ui_bar_play_pause_glyph(UIBar* bar)
 static unsigned long long control_stamp(UIBar* bar, const UIBarControl* c)
 {
     return (unsigned long long)(control_is_shown(c->_hwnd) ? 1 : 0)
-         | (unsigned long long)(IsWindowEnabled(c->_hwnd) ? 2 : 0)
+         | (unsigned long long)(app_IsWindowEnabled(window_app(bar->_owner_window), c->_hwnd) ? 2 : 0)
          | (unsigned long long)(c->_hot ? 4 : 0)
          | ((unsigned long long)((c->_command == CMD_LAYERS && ui_bar_layer_marked(bar)) ? 8 : 0))
          | ((unsigned long long)((c->_command == CMD_PLAY_PAUSE && ui_bar_playing(bar)) ? 16 : 0))
@@ -526,6 +527,6 @@ void ui_bar_repaint(UIBar* bar)
         UIBarControl* c = &bar->_controls[i];
         if (!c->_hwnd || c->_is_slider) continue;
         if (control_stamp(bar, c) == c->_face_stamp) continue;
-        RedrawWindow(c->_hwnd, NULL, NULL, RDW_INVALIDATE | RDW_UPDATENOW);
+        app_RedrawWindow(window_app(bar->_owner_window), c->_hwnd, NULL, NULL, RDW_INVALIDATE | RDW_UPDATENOW);
     }
 }

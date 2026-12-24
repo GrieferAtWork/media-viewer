@@ -1,3 +1,4 @@
+#include "../application_windows.h"
 #include "../definc.h"
 //
 
@@ -999,7 +1000,7 @@ static void t7_63_application_icon_is_registered(Window* win)
     surface_close(&s);
 
     wchar_t cls[64];
-    if (GetClassNameW(window_handle(win), cls, (int)countof(cls)) <= 0) {
+    if (app_GetClassNameW(test_app(), window_handle(win), cls, (int)countof(cls)) <= 0) {
         expect(false, "the window has no class name");
         return;
     }
@@ -1027,16 +1028,16 @@ static void t7_63_application_icon_is_registered(Window* win)
 static void t7_64_window_icons_follow_the_monitor_dpi(Window* win)
 {
     RECT wr;
-    expect(GetWindowRect(window_handle(win), &wr), "the window has no rect");
+    expect(app_GetWindowRect(test_app(), window_handle(win), &wr), "the window has no rect");
 
     UINT dpi = 192;
-    SendMessageW(window_handle(win), WM_DPICHANGED, MAKELONG(96, dpi), (LPARAM)&wr);
+    app_SendMessageW(test_app(), window_handle(win), WM_DPICHANGED, MAKELONG(96, dpi), (LPARAM)&wr);
 
     int want_small = GetSystemMetricsForDpi(SM_CXSMICON, dpi);
     int want_big   = GetSystemMetricsForDpi(SM_CXICON, dpi);
 
-    HICON hsmall = (HICON)SendMessageW(window_handle(win), WM_GETICON, ICON_SMALL, 0);
-    HICON hbig   = (HICON)SendMessageW(window_handle(win), WM_GETICON, ICON_BIG, 0);
+    HICON hsmall = (HICON)app_SendMessageW(test_app(), window_handle(win), WM_GETICON, ICON_SMALL, 0);
+    HICON hbig   = (HICON)app_SendMessageW(test_app(), window_handle(win), WM_GETICON, ICON_BIG, 0);
 
     expect(icon_image_size(hsmall) == want_small,
            "after a DPI change the small icon is %d px, not %d",

@@ -1,3 +1,4 @@
+#include "../application_windows.h"
 #include "../definc.h"
 //
 
@@ -692,7 +693,7 @@ static void t6_26_drag_past_the_window_edge(Window* win)
     ui_invalidate(window_render(win));
 
     RECT cl;
-    gle_warnif(!GetClientRect(window_handle(win), &cl));
+    gle_warnif(!app_GetClientRect(test_app(), window_handle(win), &cl));
     int start_x = cl.right / 2, start_y = cl.bottom / 2;
     int far_x = cl.right + 200;                 /* outside the client area */
 
@@ -736,7 +737,7 @@ static void t6_27_capture_lost_ends_drag(Window* win)
     expect(test_input_drag_active(win), "pressing and moving did not start a drag");
 
     /* Capturing the mouse again for the same window is not a lost capture. */
-    SetCapture(window_handle(win));
+    app_SetCapture(test_app(), window_handle(win));
     test_input_pump(win);
     expect(test_input_drag_active(win), "a repeated capture ended the drag");
 
@@ -1057,7 +1058,7 @@ static void t6_45_a_drag_shows_the_pan_cursor(Window* win)
     gle_warnif(!pan);
 
     RECT cl;
-    gle_warnif(!GetClientRect(window_handle(win), &cl));
+    gle_warnif(!app_GetClientRect(test_app(), window_handle(win), &cl));
     int x = cl.right / 2, y = cl.bottom / 2;
 
     expect(input_cursor_at(win, x, y) == arrow, "the pointer over the media is not the arrow");

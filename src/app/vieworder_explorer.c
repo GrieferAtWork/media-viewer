@@ -1,4 +1,5 @@
 #include "definc.h"
+#include "application_windows.h"
 
 #include "vieworder_explorer.h"
 
@@ -351,17 +352,17 @@ static bool context_of_window(IShellWindows* windows, HWND wanted, WinCtx* out)
    was not minimized or its placement cannot be read. */
 static bool restore_if_minimized(HWND window)
 {
-    if (!IsWindow(window)) return false;
+    if (!app_IsWindow(NULL, window)) return false;
 
     WINDOWPLACEMENT place;
     memset(&place, 0, sizeof(place));
     place.length = sizeof(place);
-    if (!GetWindowPlacement(window, &place)) return false;
+    if (!app_GetWindowPlacement(NULL, window, &place)) return false;
     if (place.showCmd != SW_SHOWMINIMIZED && place.showCmd != SW_SHOWMINNOACTIVE)
         return false;
 
-    ShowWindow(window, SW_RESTORE);
-    return GetWindowPlacement(window, &place) &&
+    app_ShowWindow(NULL, window, SW_RESTORE);
+    return app_GetWindowPlacement(NULL, window, &place) &&
            place.showCmd != SW_SHOWMINIMIZED &&
            place.showCmd != SW_SHOWMINNOACTIVE;
 }
@@ -449,7 +450,7 @@ static bool select_via_cida(IShellView* view, HWND window,
    from the view's own IDList array - the view is the one being asked. */
 bool vo_explorer_select(HWND view_window, const char* file)
 {
-    if (!view_window || !file || !IsWindow(view_window)) return false;
+    if (!view_window || !file || !app_IsWindow(NULL, view_window)) return false;
 
     if (FAILED(CoInitializeEx(NULL, COINIT_APARTMENTTHREADED))) return false;
 
@@ -483,7 +484,7 @@ bool vo_explorer_select(HWND view_window, const char* file)
            folder isn't the target's parent (e.g. search results). */
         selected = select_via_folder(ctx.view, ctx.hwnd, target);
         if (!selected) selected = select_via_cida(ctx.view, ctx.hwnd, target, target_path);
-        if (selected) gle_warnif(!SetForegroundWindow(ctx.hwnd));
+        if (selected) gle_warnif(!app_SetForegroundWindow(NULL, ctx.hwnd));
         release_context(&ctx);
     }
 

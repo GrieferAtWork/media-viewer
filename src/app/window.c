@@ -1,4 +1,5 @@
 #include "definc.h"
+#include "application_windows.h"
 
 #include "window.h"
 #include "render.h"
@@ -63,7 +64,7 @@ static int coord_y(LPARAM lp) { return (int)(short)HIWORD(lp); }
 /* The object a window message belongs to. */
 static Window* window_of(HWND hwnd)
 {
-    return (Window*)GetWindowLongPtrW(hwnd, GWLP_USERDATA);
+    return (Window*)app_GetWindowLongPtrW(NULL, hwnd, GWLP_USERDATA);
 }
 
 /* The window the pointer's mouse messages reach while it sits on this one: the
@@ -78,7 +79,7 @@ static HWND pointer_surface(Window* w)
     POINT pt;
     if (!GetCursorPos(&pt)) return NULL;
 
-    HWND top = WindowFromPoint(pt);            /* topmost window at the pointer */
+    HWND top = app_WindowFromPoint(w->_app, pt);            /* topmost window at the pointer */
     if (top == w->_hwnd) return w->_hwnd;
     return top == gpu_window(render_gpu_visible(window_render(w))) ? top : NULL;
 }
@@ -138,12 +139,12 @@ static void note_window_geometry(Window* w)
     WINDOWPLACEMENT place;
     place.length = sizeof(place);
     place.flags  = 0;
-    if (!GetWindowPlacement(w->_hwnd, &place)) return;
+    if (!app_GetWindowPlacement(w->_app, w->_hwnd, &place)) return;
 
     /* Minimizing is remembered as the restored state: the window comes back
        normal, not maximized. */
     const bool maximized  = (place.showCmd == SW_SHOWMAXIMIZED);
-    const bool minimized  = IsIconic(w->_hwnd) != FALSE;
+    const bool minimized  = app_IsIconic(w->_app, w->_hwnd) != FALSE;
     const bool snapped    = window_is_arranged(w->_hwnd);
 
     config_note_window_placement(app_config(w->_app), place.rcNormalPosition.left, place.rcNormalPosition.top,
@@ -154,8 +155,8 @@ static void note_window_geometry(Window* w)
        a minimized window has no client area to measure. */
     if (!maximized && !minimized && !snapped) {
         RECT client;
-        gle_warnif(!GetClientRect(w->_hwnd, &client));
-        UINT dpi = GetDpiForWindow(w->_hwnd);
+        gle_warnif(!app_GetClientRect(w->_app, w->_hwnd, &client));
+        UINT dpi = app_GetDpiForWindow(w->_app, w->_hwnd);
         config_note_window_size(app_config(w->_app), device_to_logical(client.right - client.left, dpi),
                                 device_to_logical(client.bottom - client.top, dpi));
     }
@@ -179,15 +180,15 @@ void window_session_geometry(Window* w, int* x, int* y, bool* maximized,
     WINDOWPLACEMENT place;
     place.length = sizeof(place);
     place.flags  = 0;
-    if (!GetWindowPlacement(w->_hwnd, &place)) return;
+    if (!app_GetWindowPlacement(w->_app, w->_hwnd, &place)) return;
 
     const bool maximized_state = (place.showCmd == SW_SHOWMAXIMIZED);
-    const bool minimized       = IsIconic(w->_hwnd) != FALSE;
+    const bool minimized       = app_IsIconic(w->_app, w->_hwnd) != FALSE;
     const bool snapped         = window_is_arranged(w->_hwnd);
 
     if (snapped) {
         RECT outer;
-        gle_warnif(!GetWindowRect(w->_hwnd, &outer));
+        gle_warnif(!app_GetWindowRect(w->_app, w->_hwnd, &outer));
         if (x) *x = outer.left;
         if (y) *y = outer.top;
     } else {
@@ -201,8 +202,8 @@ void window_session_geometry(Window* w, int* x, int* y, bool* maximized,
     if (maximized_state || minimized) return;
 
     RECT client;
-    gle_warnif(!GetClientRect(w->_hwnd, &client));
-    UINT dpi = GetDpiForWindow(w->_hwnd);
+    gle_warnif(!app_GetClientRect(w->_app, w->_hwnd, &client));
+    UINT dpi = app_GetDpiForWindow(w->_app, w->_hwnd);
     if (logical_w) *logical_w = device_to_logical(client.right - client.left, dpi);
     if (logical_h) *logical_h = device_to_logical(client.bottom - client.top, dpi);
 }
@@ -327,7 +328,7 @@ void window_set_title(Window* w, const char* utf8)
     if (!w->_hwnd) return;
     wchar_t* wide = wide_from_utf8(utf8 ? utf8 : "");
     if (!wide) return;
-    gle_warnif(!SetWindowTextW(w->_hwnd, wide));
+    gle_warnif(!app_SetWindowTextW(w->_app, w->_hwnd, wide));
     free(wide);
 }
 
@@ -335,7 +336,7 @@ void window_set_title(Window* w, const char* utf8)
 void window_request_close(Window* w)
 {
     app_assert(w != NULL);
-    if (w->_hwnd) gle_warnif(!PostMessageW(w->_hwnd, WM_CLOSE, 0, 0));
+    if (w->_hwnd) gle_warnif(!app_PostMessageW(w->_app, w->_hwnd, WM_CLOSE, 0, 0));
 }
 
 /* Is the mouse pointer on this window, with nothing stacked on top of it?
@@ -348,15 +349,15 @@ bool window_pointer_is_over(Window* w)
 
     POINT pt;
     if (!GetCursorPos(&pt)) return false;
-    HWND top = WindowFromPoint(pt);           /* topmost window at the pointer */
-    return top == w->_hwnd || IsChild(w->_hwnd, top);
+    HWND top = app_WindowFromPoint(w->_app, pt);           /* topmost window at the pointer */
+    return top == w->_hwnd || app_IsChild(w->_app, w->_hwnd, top);
 }
 
 UINT window_dpi(Window* w)
 {
     app_assert(w != NULL);
     if (!w->_hwnd) return 96;
-    return GetDpiForWindow(w->_hwnd);
+    return app_GetDpiForWindow(w->_app, w->_hwnd);
 }
 
 void window_get_client_size(Window* w, int* width, int* height)
@@ -364,7 +365,7 @@ void window_get_client_size(Window* w, int* width, int* height)
     app_assert(w != NULL);
     if (!w->_hwnd) { if (width) *width = 0; if (height) *height = 0; return; }
     RECT rc;
-    gle_warnif(!GetClientRect(w->_hwnd, &rc));
+    gle_warnif(!app_GetClientRect(w->_app, w->_hwnd, &rc));
     if (width)  *width  = rc.right - rc.left;
     if (height) *height = rc.bottom - rc.top;
 }
@@ -375,8 +376,8 @@ void window_monitor_rect(Window* w, RECT* out)
     app_assert(out != NULL);
     *out = (RECT){ 0, 0, 0, 0 };
 
-    HMONITOR mon = w->_hwnd ? MonitorFromWindow(w->_hwnd, MONITOR_DEFAULTTONEAREST)
-                            : MonitorFromPoint((POINT){ 0, 0 }, MONITOR_DEFAULTTONEAREST);
+    HMONITOR mon = w->_hwnd ? app_MonitorFromWindow(w->_app, w->_hwnd, MONITOR_DEFAULTTONEAREST)
+                            : app_MonitorFromPoint(w->_app, (POINT){ 0, 0 }, MONITOR_DEFAULTTONEAREST);
     MONITORINFO mi;
     mi.cbSize = sizeof(mi);
     if (mon && GetMonitorInfoW(mon, &mi)) *out = mi.rcMonitor;
@@ -406,13 +407,13 @@ void window_set_size(Window* w, int width, int height)
     w->_sizing = true;
     for (int attempt = 0; attempt < 3; ++attempt) {
         RECT outer, client;
-        gle_warnif(!GetWindowRect(w->_hwnd, &outer));
-        gle_warnif(!GetClientRect(w->_hwnd, &client));
+        gle_warnif(!app_GetWindowRect(w->_app, w->_hwnd, &outer));
+        gle_warnif(!app_GetClientRect(w->_app, w->_hwnd, &client));
 
         int nc_w = (outer.right - outer.left) - (client.right - client.left);
         int nc_h = (outer.bottom - outer.top) - (client.bottom - client.top);
 
-        gle_warnif(!SetWindowPos(w->_hwnd, NULL, outer.left, outer.top,
+        gle_warnif(!app_SetWindowPos(w->_app, w->_hwnd, NULL, outer.left, outer.top,
                                  width + nc_w, height + nc_h,
                                  SWP_NOZORDER | SWP_NOACTIVATE));
 
@@ -431,10 +432,10 @@ void window_set_size(Window* w, int width, int height)
 }
 
 /* Screen coordinates of the client area's top-left corner. */
-static void client_origin(HWND hwnd, int* x, int* y)
+static void client_origin(Application* app, HWND hwnd, int* x, int* y)
 {
     POINT p = { 0, 0 };
-    gle_warnif(!ClientToScreen(hwnd, &p));
+    gle_warnif(!app_ClientToScreen(app, hwnd, &p));
     *x = p.x;
     *y = p.y;
 }
@@ -445,16 +446,16 @@ void window_set_fullscreen(Window* w, bool on)
     if (!w->_hwnd || on == w->_fullscreen) return;
 
     int old_ox = 0, old_oy = 0;
-    client_origin(w->_hwnd, &old_ox, &old_oy);
+    client_origin(w->_app, w->_hwnd, &old_ox, &old_oy);
 
     if (on) {
         RECT outer;
-        gle_warnif(!GetWindowRect(w->_hwnd, &outer));
+        gle_warnif(!app_GetWindowRect(w->_app, w->_hwnd, &outer));
         w->_restore_x = outer.left;
         w->_restore_y = outer.top;
         w->_restore_w = outer.right - outer.left;
         w->_restore_h = outer.bottom - outer.top;
-        w->_restore_style = (LONG)GetWindowLongPtrW(w->_hwnd, GWL_STYLE);
+        w->_restore_style = (LONG)app_GetWindowLongPtrW(w->_app, w->_hwnd, GWL_STYLE);
 
         int mw = 0, mh = 0;
         window_monitor_size(w, &mw, &mh);
@@ -469,8 +470,8 @@ void window_set_fullscreen(Window* w, bool on)
         /* True fullscreen means no caption, no borders: swap the style so the
            client area really is the whole monitor. */
         LONG popup = (w->_restore_style & ~WS_OVERLAPPEDWINDOW) | WS_POPUP;
-        gle_warnif(!SetWindowLongPtrW(w->_hwnd, GWL_STYLE, popup));
-        gle_warnif(!SetWindowPos(w->_hwnd, NULL, 0, 0, mw, mh,
+        gle_warnif(!app_SetWindowLongPtrW(w->_app, w->_hwnd, GWL_STYLE, popup));
+        gle_warnif(!app_SetWindowPos(w->_app, w->_hwnd, NULL, 0, 0, mw, mh,
                                  SWP_NOZORDER | SWP_FRAMECHANGED));
 
         w->_sizing = false;
@@ -478,8 +479,8 @@ void window_set_fullscreen(Window* w, bool on)
         /* _fullscreen stays true while the restore runs, so the intermediate
            WM_SIZE does not overwrite the remembered geometry. */
         w->_sizing = true;
-        gle_warnif(!SetWindowLongPtrW(w->_hwnd, GWL_STYLE, w->_restore_style));
-        gle_warnif(!SetWindowPos(w->_hwnd, NULL, w->_restore_x, w->_restore_y,
+        gle_warnif(!app_SetWindowLongPtrW(w->_app, w->_hwnd, GWL_STYLE, w->_restore_style));
+        gle_warnif(!app_SetWindowPos(w->_app, w->_hwnd, NULL, w->_restore_x, w->_restore_y,
                                  w->_restore_w, w->_restore_h,
                                  SWP_NOZORDER | SWP_FRAMECHANGED));
         w->_sizing = false;
@@ -491,7 +492,7 @@ void window_set_fullscreen(Window* w, bool on)
        origin change. The press anchors follow the window so that move is not
        read as a drag. */
     int new_ox = 0, new_oy = 0;
-    client_origin(w->_hwnd, &new_ox, &new_oy);
+    client_origin(w->_app, w->_hwnd, &new_ox, &new_oy);
     input_reanchor_press(w, old_ox - new_ox, old_oy - new_oy);
 
     ui_invalidate(window_render(w));
@@ -542,7 +543,7 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             free((void*)lp);
             return 0;
         }
-        return DefWindowProcW(hwnd, msg, wp, lp);
+        return app_DefWindowProcW(NULL, hwnd, msg, wp, lp);
     }
 
     switch (msg) {
@@ -576,12 +577,12 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
                 /* The window icon is reloaded at the icon size the new monitor
                    uses, so the shell never has to rescale it. */
-                SendMessageW(hwnd, WM_SETICON, ICON_BIG,
+                app_SendMessageW(w->_app, hwnd, WM_SETICON, ICON_BIG,
                              (LPARAM)app_icon_handle(GetSystemMetricsForDpi(SM_CXICON, dpi)));
-                SendMessageW(hwnd, WM_SETICON, ICON_SMALL,
+                app_SendMessageW(w->_app, hwnd, WM_SETICON, ICON_SMALL,
                              (LPARAM)app_icon_handle(GetSystemMetricsForDpi(SM_CXSMICON, dpi)));
 
-                gle_warnif(!SetWindowPos(hwnd, NULL, r->left, r->top,
+                gle_warnif(!app_SetWindowPos(w->_app, hwnd, NULL, r->left, r->top,
                                         r->right - r->left, r->bottom - r->top,
                                         SWP_NOZORDER | SWP_NOACTIVATE));
 
@@ -624,9 +625,9 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         case WM_PAINT:
             {
                 PAINTSTRUCT ps;
-                gle_warnif(!BeginPaint(hwnd, &ps));
+                gle_warnif(!app_BeginPaint(w->_app, hwnd, &ps));
                 render_paint(window_render(w), ps.hdc);
-                EndPaint(hwnd, &ps);
+                app_EndPaint(w->_app, hwnd, &ps);
                 ui_bar_repaint(window_bar(w));
             }
             return 0;
@@ -725,7 +726,7 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             if (LOWORD(lp) == HTCLIENT) {
                 POINT p;
                 if (GetCursorPos(&p)) {
-                    ScreenToClient(hwnd, &p);
+                    app_ScreenToClient(w->_app, hwnd, &p);
                     SetCursor(input_cursor_at(w, p.x, p.y));
                 }
                 return TRUE;
@@ -746,7 +747,7 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                cursor position in *screen* coordinates: convert it before use. */
             {
                 POINT p = { coord_x(lp), coord_y(lp) };
-                ScreenToClient(hwnd, &p);
+                app_ScreenToClient(w->_app, hwnd, &p);
                 input_handle_mouse_wheel(w, p.x, p.y, (int)(short)HIWORD(wp));
             }
             return 0;
@@ -762,7 +763,7 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             if (layer_menu_pointer_down(window_layer_menu(w), coord_x(lp), coord_y(lp)))
                 return 0;
             input_handle_mouse_down(w, coord_x(lp), coord_y(lp));
-            SetCapture(hwnd);
+            app_SetCapture(w->_app, hwnd);
             /* WM_SETCURSOR is never sent while the mouse is captured, so the
                pointer shape of the drag is installed here. */
             SetCursor(input_cursor_at(w, coord_x(lp), coord_y(lp)));
@@ -836,7 +837,7 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                itself is released by its owner with window_destroy(). */
             window_close_about(w);
             drop_target_fini(window_drop_target(w));   /* the HWND goes with the drop target */
-            gle_warnif(!DestroyWindow(hwnd));
+            gle_warnif(!app_DestroyWindow(w->_app, hwnd));
             w->_hwnd = NULL;
             return 0;
 
@@ -844,7 +845,7 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             PostQuitMessage(0);
             return 0;
     }
-    return DefWindowProcW(hwnd, msg, wp, lp);
+    return app_DefWindowProcW(w->_app, hwnd, msg, wp, lp);
 }
 
 Window* window_create(Application* app, const char* title)
@@ -898,7 +899,7 @@ Window* window_create(Application* app, const char* title)
     /* WS_CLIPCHILDREN: the composite blits the whole client area; the control
        bar's child windows are clipped out of it. */
     wchar_t* wide_title = wide_from_utf8(title ? title : NO_MEDIA_MESSAGE);
-    w->_hwnd = CreateWindowExW(0, WINDOW_CLASS_NAME, wide_title ? wide_title : L"",
+    w->_hwnd = app_CreateWindowExW(app, 0, WINDOW_CLASS_NAME, wide_title ? wide_title : L"",
                                WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
                                px, py,
                                r.right - r.left, r.bottom - r.top,
@@ -912,13 +913,13 @@ Window* window_create(Application* app, const char* title)
         free(w);
         return NULL;
     }
-    gle_warnif(!SetWindowLongPtrW(w->_hwnd, GWLP_USERDATA, (LONG_PTR)w));
+    gle_warnif(!app_SetWindowLongPtrW(app, w->_hwnd, GWLP_USERDATA, (LONG_PTR)w));
 
     /* The file the window remembers positions in: its database is opened the
        first time one is written. */
     posstore_init(&w->_posstore, app_config(w->_app));
 
-    dpi = GetDpiForWindow(w->_hwnd);
+    dpi = app_GetDpiForWindow(app, w->_hwnd);
 
     /* The window exists before anything is built on it, so every component can
        reference it from its constructor. */
@@ -930,7 +931,7 @@ Window* window_create(Application* app, const char* title)
         layer_menu_fini(window_layer_menu(w));
         ui_menu_fini(window_menu(w));
         ui_bar_fini(window_bar(w));
-        gle_warnif(!DestroyWindow(w->_hwnd));
+        gle_warnif(!app_DestroyWindow(app, w->_hwnd));
         w->_hwnd = NULL;
         free(w);
         util_set_error("the view order could not be created: %s", util_last_error());
@@ -942,7 +943,7 @@ Window* window_create(Application* app, const char* title)
         layer_menu_fini(window_layer_menu(w));
         ui_menu_fini(window_menu(w));
         ui_bar_fini(window_bar(w));
-        gle_warnif(!DestroyWindow(w->_hwnd));
+        gle_warnif(!app_DestroyWindow(app, w->_hwnd));
         w->_hwnd = NULL;
         free(w);
         util_set_error("the display pipeline could not be created: %s",
@@ -960,8 +961,8 @@ Window* window_create(Application* app, const char* title)
     /* The show state belongs to the remembered placement: a window left
        maximized comes back maximized. Under the test stubs the window is never
        displayed, and a maximized show state requires a displayed window. */
-    if (remembered_maximized && !stubs_active()) ShowWindow(w->_hwnd, SW_SHOWMAXIMIZED);
-    else if (!stubs_active()) ShowWindow(w->_hwnd, SW_SHOW);
+    if (remembered_maximized && !stubs_active()) app_ShowWindow(app, w->_hwnd, SW_SHOWMAXIMIZED);
+    else if (!stubs_active()) app_ShowWindow(app, w->_hwnd, SW_SHOW);
 
     /* The pad session belongs to this window; its hook opens as soon as the
        pointer is on it. */
@@ -981,7 +982,7 @@ void window_destroy(Window* w)
     app_assert(w != NULL);
     /* Prevent further window messages from talking to our `Window*` while its in a half-destroyed state */
     if (w->_hwnd)
-        gle_warnif(!SetWindowLongPtrW(w->_hwnd, GWLP_USERDATA, (LONG_PTR)NULL));
+        gle_warnif(!app_SetWindowLongPtrW(w->_app, w->_hwnd, GWLP_USERDATA, (LONG_PTR)NULL));
 
     touchpad_motion_fini(window_touchpad(w));      /* the pad goes with the window */
     if (w->_hwnd) drop_target_fini(window_drop_target(w));  /* the target goes with the HWND */
@@ -995,11 +996,11 @@ void window_destroy(Window* w)
     /* Notifications posted but never dispatched: their path strings are freed
        here, before the queue goes with the HWND. */
     MSG pending;
-    while (PeekMessageW(&pending, w->_hwnd, WM_CHANGE_WATCH, WM_CHANGE_WATCH, PM_REMOVE))
+    while (app_PeekMessageW(w->_app, &pending, w->_hwnd, WM_CHANGE_WATCH, WM_CHANGE_WATCH, PM_REMOVE))
         free((void*)pending.lParam);
     if (w->_hwnd) {
         layer_menu_fini(window_layer_menu(w));      /* the popup is a child of this window */
-        gle_warnif(!DestroyWindow(w->_hwnd));      /* destroys the child controls with it */
+        gle_warnif(!app_DestroyWindow(w->_app, w->_hwnd));      /* destroys the child controls with it */
         w->_hwnd = NULL;
     }
     /* The menu was drawn by this window: it goes with it. */
@@ -1042,10 +1043,10 @@ static long long qpc_ms_of_ticks(long long ticks, long long freq)
 static bool dispatch_pending(Render* pipeline)
 {
     MSG msg;
-    while (PeekMessageW(&msg, NULL, 0, (UINT)-1, PM_REMOVE)) {
+    while (app_PeekMessageW(window_app(pipeline->_owner_window), &msg, NULL, 0, (UINT)-1, PM_REMOVE)) {
         if (msg.message == WM_QUIT) return false;
         TranslateMessage(&msg);
-        DispatchMessageW(&msg);
+        app_DispatchMessageW(window_app(pipeline->_owner_window), &msg);
         render_refine(pipeline);
     }
     return true;
@@ -1074,9 +1075,9 @@ void window_loop(Window* w)
             paced = NULL;
             MSG msg;
             for (;;) {
-                if (!GetMessageW(&msg, NULL, 0, 0)) return;   /* WM_QUIT */
+                if (!app_GetMessageW(w->_app, &msg, NULL, 0, 0)) return;   /* WM_QUIT */
                 TranslateMessage(&msg);
-                DispatchMessageW(&msg);
+                app_DispatchMessageW(w->_app, &msg);
                 render_refine(pipeline);
 
                 Media* now = render_paced_media(pipeline);
