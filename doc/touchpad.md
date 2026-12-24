@@ -19,7 +19,8 @@ A window whose client area a child covers receives no pointer messages, so with
 `gpu-rendering` on the leave is tracked on the media pane (`doc/gpu.md`): the pane's
 leave reaches the window as its own and closes the hook, and a leave the window
 reports while the pointer sits on the pane does not. Band buttons and everything
-outside the window close it.
+outside the window close it. Arming a window the pointer is not on posts its leave
+at once, so a leave never re-arms tracking - only a move does.
 
 The HidP parsing functions are not linked: `hid_require()` (`src/app/dynlib/hid.h`)
 `LoadLibrary`s `hid.dll` on the first pad open and resolves `HidP_GetCaps`,

@@ -83,14 +83,13 @@ static HWND pointer_surface(Window* w)
     return top == gpu_window(render_gpu(window_render(w))) ? top : NULL;
 }
 
-/* WM_MOUSELEAVE is posted once per request, so it is armed whenever the pointer
-   is seen - the exit is reported even if the pointer stops moving. It is armed on
-   the surface the pointer sits on: a pointer on the pane is inside the window and
-   the pane reports its exit. The harness has no pointer, so tests post the leave
-   themselves. */
-static void request_leave_tracking(Window* w)
+/* Leave tracking, armed on the window the pointer sits on. WM_MOUSELEAVE is
+   posted once per request, so the exit is reported even if the pointer stops
+   moving. Arming a window the pointer is not on posts its leave at once and
+   stops tracking, so the leave handler never re-arms: the next move does. The
+   harness has no pointer, so tests post the leave themselves. */
+static void track_pointer(Window* w, HWND surface)
 {
-    HWND surface = pointer_surface(w);
     if (!surface || w->_leave_tracked == surface) return;
 
     TRACKMOUSEEVENT tme;
@@ -689,8 +688,10 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             return 0;
 
         case WM_MOUSEMOVE:
-            /* A pointer on the window keeps the touchpad hook open. */
-            request_leave_tracking(w);
+            /* A pointer on the window keeps the touchpad hook open. Its messages
+               reach the pane covering the display area, so leave tracking is armed
+               there while the pointer sits on it. */
+            track_pointer(w, pointer_surface(w));
             touchpad_motion_open(window_touchpad(w));
             if (!layer_menu_pointer_move(window_layer_menu(w), coord_x(lp), coord_y(lp)))
                 input_handle_mouse_move(w, coord_x(lp), coord_y(lp));
@@ -712,12 +713,11 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             break;
 
         case WM_MOUSELEAVE:
-            /* The request is cancelled with the message, so it is re-armed the next
-               time the pointer comes back. A leave the window reports while the
-               pointer sits on the pane is not a leave from the window: tracking moves
-               to the pane and the pad hook stays open. */
+            /* The request is spent with the message; the next move arms it again.
+               A leave the window reports while the pointer sits on the pane is not
+               the pointer's exit from the window, so the hook stays open. */
             w->_leave_tracked = NULL;
-            if (pointer_surface(w)) { request_leave_tracking(w); return 0; }
+            if (pointer_surface(w)) return 0;
             touchpad_motion_close(window_touchpad(w));
             return 0;
 
