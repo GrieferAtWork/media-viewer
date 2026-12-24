@@ -251,6 +251,7 @@ static void t1_2_load_real_ini(Window* win)
         "window-width=1024\n"
         "window-height=768\n"
         "bar-thickness=60\n"
+        "gpu-rendering=false\n"
         "font-size=24\n"
         "font=Courier New\n"
         "default-zoom-image=100\n"

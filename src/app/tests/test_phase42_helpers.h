@@ -24,6 +24,7 @@ static GpuRenderer* pane_of(Window* win) { return render_gpu(window_render(win))
 
 static void gpu_on(Window* win)
 {
+    window_app(win)->gpu_test_enabled = true;   /* gpu_create takes a device for these tests only */
     config_set(window_config(win), "gpu-rendering", "true");
 }
 
@@ -121,10 +122,9 @@ static void expect_region_like(const Frame* f, int x0, int y0,
    refined to completion first, so the comparison is of finished pictures. */
 static void expect_device_like_cpu(Window* win, int tolerance, const char* what)
 {
-    Config* cfg = window_config(win);
     Render* r = window_render(win);
 
-    config_set(cfg, "gpu-rendering", "false");
+    gpu_off(win);
     ui_invalidate(r);
     test_input_pump(win);
     Frame* cpu = test_frame_capture(win, r);
@@ -132,7 +132,7 @@ static void expect_device_like_cpu(Window* win, int tolerance, const char* what)
     int ax0, ay0, ax1, ay1;
     display_area(win, &ax0, &ay0, &ax1, &ay1);
 
-    config_set(cfg, "gpu-rendering", "true");
+    gpu_on(win);
     ui_invalidate(r);
     test_input_pump(win);
 

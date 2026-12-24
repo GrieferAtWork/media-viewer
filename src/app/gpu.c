@@ -7,6 +7,8 @@
 #include <string.h>
 
 #include "window.h"
+#include "application.h"
+#include "stubs.h"
 #include "util.h"
 #include "dynlib/d3d11.h"
 #include "gpu_shader_code.h"
@@ -571,6 +573,10 @@ static ID3D11SamplerState* make_sampler(ID3D11Device* device, D3D11_FILTER filte
 GpuRenderer* gpu_create(Window* owner_window)   // [lock]
 {
     app_assert(owner_window != NULL);
+#ifndef WITHOUT_TESTS
+    /* A self-test takes a device only when its phase owns the media pane. */
+    app_assert(!stubs_active() || window_app(owner_window)->gpu_test_enabled);
+#endif
 
     LibD3D11* d3d = d3d11_require();
     if (!d3d) return NULL;

@@ -171,6 +171,7 @@ Under `#ifndef WITHOUT_TESTS`: `gpu_texture_count`, `gpu_upload_count`,
 `gpu_device_holders` (decodes still using the device),
 `gpu_read_pixels` (the pixels the device last drew, BGRA row-major, sized to the
 display area) and `gpu_tile_anchor` (the client position the tiles are anchored
-at). Phase 42 is the only phase that turns `gpu-rendering` on — every other phase
-that resets the config sets it to `false` itself — and the only one that compares
-pixels with a tolerance.
+at). Phase 42 is the only phase that turns `gpu-rendering` on: `gpu_on()` sets the
+app's `gpu_test_enabled` flag, and `gpu_create()` asserts that the flag is set while
+the stubs are active, so a test that leaves the pane on fails instead of taking a
+device. The pane is also the only thing compared with a tolerance.

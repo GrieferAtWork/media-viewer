@@ -180,6 +180,9 @@ the documented defaults; it then pins every `default-zoom-*` key to
 `control-bar-visibility` to `never`: the bar takes client area from the media, so a
 test that measures the display area from the client size needs it absent unless it
 switches it on itself. It also pins
+`gpu-rendering` to `false`, keeping the media pane on the CPU composite: only phase
+42 takes a device, through `gpu_on()`, which sets the app's `gpu_test_enabled` flag
+that `gpu_create()` asserts on under the stubs. It also pins
 `remember-video-position` and `remember-text-position` to `false`: the position
 database is never opened unless a test switches those back on with
 `test_posstore_on()`. `test_posstore_path()` is that test's own `positions.db`, in

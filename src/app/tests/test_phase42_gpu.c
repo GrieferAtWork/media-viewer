@@ -367,7 +367,7 @@ static void t42_10_switch_off_is_exact(Window* win)
     int w = 0, h = 0;
     pixel_bgra* dev = device_pixels(win, &w, &h);
 
-    config_set(window_config(win), "gpu-rendering", "false");
+    gpu_off(win);
     ui_invalidate(window_render(win));
     test_input_pump(win);
 
@@ -516,7 +516,7 @@ static void t42_15_software_video_frames_reach_the_pane(Window* win)
     ui_invalidate(r);
     Frame* cpu = test_frame_capture(win, r);
 
-    config_set(cfg, "gpu-rendering", "true");
+    gpu_on(win);
     ui_invalidate(r);
 
     GpuRenderer* gpu = pane_of(win);
