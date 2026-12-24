@@ -112,8 +112,9 @@ GpuPicture* gpu_picture_target(GpuRenderer* gpu, int w, int h);
 
 /* Draw one quad into a target picture: `draw` names the source and the region of
    the target to paint, in client coordinates; `origin_x, origin_y` is where the
-   target's first pixel sits on screen, which is what the checker tiles are
-   anchored to. */
+   target's first pixel sits on screen. Transparent texels keep their alpha - a
+   target holds the media's own pixels, and the backdrop is blended when the pane
+   draws it. */
 void gpu_paint_target(GpuRenderer* gpu, GpuPicture* target, const GpuDraw* draw,
                       int origin_x, int origin_y);
 

@@ -287,11 +287,13 @@ static void draw_decoder(GpuRenderer* gpu, const GpuDraw* draw,
 
 /* One triangle over the draw's rect of `rt`: the media rect of the pane, or a
    band of a refinement pass texture. `origin_x, origin_y` is the client position
-   of the target's first pixel, which the checker tiles are anchored to. */
+   of the target's first pixel, which the checker tiles are anchored to. With
+   `blend` off the transparent texels keep their alpha: the backdrop of a pass
+   texture is applied when the pane draws it. */
 static void draw_picture(GpuRenderer* gpu, ID3D11RenderTargetView* rt,
                          const GpuDraw* draw, const GpuPicture* picture,
                          int rx0, int ry0, int rx1, int ry1, int src_w, int src_h,
-                         int origin_x, int origin_y)
+                         int origin_x, int origin_y, bool blend)
 {
     GpuUniforms uniforms;
     memset(&uniforms, 0, sizeof uniforms);
@@ -307,6 +309,7 @@ static void draw_picture(GpuRenderer* gpu, ID3D11RenderTargetView* rt,
     uniforms.dst_x0   = draw->dst_x0;
     uniforms.dst_y0   = draw->dst_y0;
     uniforms.area     = draw->area ? 1 : 0;
+    uniforms.blend    = blend ? 1 : 0;
     uniforms.nearest  = (draw->linear || draw->area) ? 0 : 1;
     colour_to_rgba(gpu->_background.rgb, uniforms.bg_a);
     colour_to_rgba(partner_colour(gpu->_background.rgb), uniforms.bg_b);
@@ -364,7 +367,8 @@ void gpu_paint_target(GpuRenderer* gpu, GpuPicture* target, const GpuDraw* draw,
     if (rx1 <= rx0 || ry1 <= ry0) return;
 
     draw_picture(gpu, target->rtv, draw, draw->picture,
-                 rx0, ry0, rx1, ry1, draw->src_w, draw->src_h, origin_x, origin_y);
+                 rx0, ry0, rx1, ry1, draw->src_w, draw->src_h, origin_x, origin_y,
+                 false);
 }
 
 /* The queued frame drawn again into the pane: the picture it names changed in
@@ -421,7 +425,7 @@ void gpu_present(GpuRenderer* gpu)
             if (draw.decoder) draw_decoder(gpu, &draw, rx0, ry0, rx1, ry1, src_w, src_h);
             else              draw_picture(gpu, gpu->_target_view,
                                            &draw, picture, rx0, ry0, rx1, ry1, src_w, src_h,
-                                           gpu->_origin_x, gpu->_origin_y);
+                                           gpu->_origin_x, gpu->_origin_y, true);
         }
 
         gpu->_context->lpVtbl->Flush(gpu->_context);

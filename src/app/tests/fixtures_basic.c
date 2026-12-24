@@ -148,6 +148,11 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_clear8_png)
     fixture_write_png_clear("clear8.png", 8, 8);
 }
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_clear200_png)
+{
+    fixture_write_png_clear("clear200.png", 200, 200);
+}
+
 /* A PPM whose header is complete and whose pixel data is absent: the geometry
    is readable, the decode is not. */
 DEFINE_REQUIRE_FIXTURE(require_fixture_header_only_ppm)

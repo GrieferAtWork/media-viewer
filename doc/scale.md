@@ -91,8 +91,8 @@ the window, not by the media. A grid is built only when the kernel is
 the media; it is keyed on the media's pixels, the zoom and that rect. When the
 rect moves, the cells both rects share are carried over, the rest are dropped.
 With the media pane on, the cells live on the device instead: the visible rect is
-a render target the shader fills, and `media_refine.c` only tracks which rows of
-it are averaged (`doc/gpu.md`).
+a render target the shader fills with the cell averages, alpha included, and
+`media_refine.c` only tracks which rows of it are averaged (`doc/gpu.md`).
 
 | helper | what it does |
 |---|---|

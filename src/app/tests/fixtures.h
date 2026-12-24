@@ -142,6 +142,7 @@ void require_fixture_seed16_png(void);
 void require_fixture_media100x50_ppm(void);
 void require_fixture_media1200x600_ppm(void);
 void require_fixture_clear8_png(void);
+void require_fixture_clear200_png(void);
 void require_fixture_header_only_ppm(void);
 void require_fixture_truncated_png(void);
 void require_fixture_truncated_jpg(void);

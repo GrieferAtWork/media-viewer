@@ -1019,6 +1019,78 @@ static void t42_43_a_pan_keeps_the_refined_cells(Window* win)
     free(after);
 }
 
+/* ------------------------------------- T42.44 a refined pan keeps the backdrop tiled */
+
+/* A fully transparent media whose linear downsample has been refined to
+   completion and then panned: the cells the pan carried over keep the media's
+   alpha, so the backdrop that shows through them is the tile the screen position
+   falls in - not the tile the pass first painted them against. */
+static void t42_44_a_refined_pan_keeps_the_backdrop_tiled(Window* win)
+{
+    Config* cfg = window_config(win);
+    gpu_on(win);
+    config_set(cfg, "upscale-image", "nearest");
+    config_set(cfg, "downscale-image", "linear");
+    config_set(cfg, "media-background-mode", "checkerboard");
+    config_set(cfg, "checker-tile", "16");
+    config_set(cfg, "media-background", "#112233");
+    require_fixture_clear200_png();
+
+    Render* r = window_render(win);
+    test_frame_free(test_scene(win, "clear200.png", 400, 300));
+
+    GpuRenderer* gpu = pane_of(win);
+    expect(gpu != NULL, "the window has no media pane");
+    if (!gpu) return;
+
+    Media* item = render_media(r);
+    expect(item != NULL, "no media was loaded");
+
+    MediaRect view = test_display_rect(win);
+    transform_zoom_ratio(media_view(item), 1, 2);
+    ui_invalidate(r);
+    test_input_pump(win);
+    if (!test_render_wait_idle(r, 2000)) return;
+
+    view = test_display_rect(win);
+    MediaRefine* refine = media_refine(item);
+    expect(media_refine_is_device(refine),
+           "the %dx%d downsample of a 200x200 media has no device pass", view.dw, view.dh);
+
+    int ax0, ay0, ax1, ay1;
+    display_area(win, &ax0, &ay0, &ax1, &ay1);
+
+    int w = 0, h = 0;
+    int x0, y0, x1, y1;
+    media_rect(win, &x0, &y0, &x1, &y1);
+    pixel_bgra* dev = device_pixels(win, &w, &h);
+    expect_backdrop_is_the_checker(win, dev, w, h, ax0, ay0, x0, y0, x1, y1,
+                                   "the refined media rect");
+    free(dev);
+
+    transform_pan(media_view(item), 5, 3);
+    render_stage(r);
+    render_commit(r);
+
+    int nx0, ny0, nx1, ny1;
+    media_rect(win, &nx0, &ny0, &nx1, &ny1);
+    expect(nx1 - nx0 == x1 - x0 && ny1 - ny0 == y1 - y0,
+           "the pan resized the media rect from %dx%d to %dx%d",
+           x1 - x0, y1 - y0, nx1 - nx0, ny1 - ny0);
+    expect(nx0 != x0 || ny0 != y0, "the pan left the media rect at %d,%d", x0, y0);
+
+    dev = device_pixels(win, &w, &h);
+    expect_backdrop_is_the_checker(win, dev, w, h, ax0, ay0, nx0, ny0, nx1, ny1,
+                                   "the cells a pan carried over");
+    free(dev);
+
+    render_refine(r);                       /* the cells the pan exposed */
+    dev = device_pixels(win, &w, &h);
+    expect_backdrop_is_the_checker(win, dev, w, h, ax0, ay0, nx0, ny0, nx1, ny1,
+                                   "the media rect once the pass finished");
+    free(dev);
+}
+
 const Test phase42_gpu_tests[] = {
     INTEGRATION_TEST("T42.1",  "the media pane is on the CPU unless a test turns it on",   t42_1_off_by_default),
     INTEGRATION_TEST("T42.2",  "the pane is a child window over the display area",        t42_2_pane_is_a_child_window),
@@ -1042,5 +1114,6 @@ const Test phase42_gpu_tests[] = {
     INTEGRATION_TEST("T42.41", "a resumed refinement pass draws the rect it queued",         t42_41_resumed_refinement_covers_its_rect),
     INTEGRATION_TEST("T42.42", "refined cells carried over by a pan still paint the rect",   t42_42_carried_cells_still_paint),
     INTEGRATION_TEST("T42.43", "a pan at the same zoom keeps the refined picture",           t42_43_a_pan_keeps_the_refined_cells),
+    INTEGRATION_TEST("T42.44", "carried cells keep their alpha against the backdrop",         t42_44_a_refined_pan_keeps_the_backdrop_tiled),
     TEST_TABLE_END,
 };

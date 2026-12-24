@@ -47,7 +47,8 @@ typedef struct GpuUniforms {
     int   dst_x0, dst_y0;/* grid cell the rect's first pixel comes from */
     int   grid_w, grid_h;/* the display grid, in cells */
     int   area;          /* average each cell instead of sampling one texel */
-    int   pad[3];        /* constant buffers are a multiple of 16 bytes */
+    int   blend;         /* blend transparent texels into the media background */
+    int   pad[2];        /* constant buffers are a multiple of 16 bytes */
 } GpuUniforms;
 
 /* A picture on the device: the texture plus the shader view over it. It is

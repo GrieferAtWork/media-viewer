@@ -6,7 +6,9 @@
 
    The same shader paints a refinement pass's own texture: with `area` on, every
    destination cell is the exact average of the texels it covers instead of a
-   single sample.
+   single sample. With `blend` off the media's alpha is written as it is, so the
+   backdrop behind a carried-over cell is decided when the pane draws the cells,
+   not when they were filled.
 
    Regenerated into gpu_shader_code.h with the shader compiler tool:
      tools\shader-embed\shader-embed.exe src\app\gpu_shader.hlsl src\app\gpu_shader_code.h
@@ -33,7 +35,7 @@ cbuffer Uniforms : register(b0) {
     int    grid_w;       /* the display grid, in cells                 */
     int    grid_h;
     int    area;         /* average each cell instead of sampling it   */
-    int    pad0;
+    int    blend;        /* write the media's own alpha instead of the backdrop blend */
     int    pad1;
     int    pad2;
 };
@@ -110,7 +112,9 @@ float4 PS(float4 v : SV_Position) : SV_Target
         c = MediaTex.Sample(MediaSampler, uv);
     }
 
-    if (c.a >= 1.0f) return float4(c.rgb, 1.0f);
+    /* A refinement pass's texture holds the media's own texels: the backdrop is
+       blended when the pane draws it, not when the cells are filled. */
+    if (!blend || c.a >= 1.0f) return float4(c.rgb, c.a);
 
     float4 bg = bg_a;
     if (tile > 0) {

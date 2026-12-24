@@ -81,7 +81,9 @@ source texel with the same integer arithmetic the CPU nearest pass uses
 for texel; with `linear` on it samples with the bilinear sampler. With `area` on
 the cell is instead the exact average of the texels it covers, weighted the way
 the CPU pass weights them. Transparent texels are blended onto the two-tone
-checker background, the tiles anchored to the target's client origin.
+checker background, the tiles anchored to the target's client origin. A draw
+into a refinement pass's texture carries no background: there `blend` is off and
+the texel's own alpha is written.
 
 The shader source is `src/app/gpu_shader.hlsl`; the DXBC blobs in
 `src/app/gpu_shader_code.h` are generated from it and are the only form the app
@@ -114,9 +116,10 @@ of pictures still referenced is `gpu_texture_count`.
   of it carries none.
 - `gpu_paint_target(gpu, target, draw, origin_x, origin_y)` — one quad into a
   target picture, the region given in client coordinates and clipped to the
-  target; `origin_x, origin_y` is where the target's first pixel sits on screen,
-  which is what the checker tiles are anchored to. A picture is never both the
-  target and the source of the same draw.
+  target; `origin_x, origin_y` is where the target's first pixel sits on screen.
+  The blend with the media background is left out: a target picture holds the
+  media's texels, alpha included. A picture is never both the target and the
+  source of the same draw.
 
 Making and destroying pictures touches only the device and is thread-safe; only
 the UI thread draws them. Once a picture is uploaded the ordinary-memory copy is
@@ -128,8 +131,11 @@ upload before they report a stage; the UI thread only draws.
 The rect the pane shows is a texture the device owns. `media_refine_pass_picture`
 opens the pass: one quad fills every cell with its nearest source texel, and
 `media_refine_row_device` averages one row of cells at a time with the shader's
-`area` mode until the whole rect holds the exact cell averages. The source
-texels never come back to the CPU, so a pass costs the draws only. The shader
+`area` mode until the whole rect holds the exact cell averages. The texture keeps
+the media's alpha; the media background is blended when the pane draws it, so
+carried-over cells sit on the tiles of the rect they are in, not of the one they
+came from. The source texels never come back to the CPU, so a pass costs the
+draws only. The shader
 walks a cell's span with a fixed count (`GPU_AREA_SPAN` texels per axis), so a
 pass is opened only for grids whose cells stay inside it; a coarser grid is
 drawn with the bilinear sample of the source.
