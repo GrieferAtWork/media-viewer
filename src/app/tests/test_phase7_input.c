@@ -811,6 +811,85 @@ static void t7_52_middle_zoom_pointer(Window* win)
     test_frame_free(f);
 }
 
+/* -------------------------------------------------------------- T7.53 */
+
+/* A fullscreen toggle moves the window under a pointer that is still held down,
+   and the system reports the pointer's new client position as a WM_MOUSEMOVE.
+   That move is not a drag: the media does not pan and the release is still a
+   click. */
+static void t7_53_fullscreen_toggle_under_a_held_press(Window* win)
+{
+    require_fixture_anim4_gif();
+    p7_bar_always();
+    Frame* f = test_scene(win, "anim4.gif", 600, 400);
+    ui_invalidate(window_render(win));
+
+    int cw = 0, ch = 0;
+    window_get_client_size(win, &cw, &ch);
+    int band_top = test_band_top(win);
+    expect(band_top > 0, "the bar is visible but has no band");
+
+    const int px = cw / 2, py = band_top / 2;      /* a point on the media */
+    POINT phys = { px, py };                       /* the pointer's screen spot */
+    gle_warnif(!ClientToScreen(window_handle(win), &phys));
+
+    int clicks_before = test_input_click_count(win);
+    int drags_before  = test_input_drag_count(win);
+    int play_pause    = test_input_command_exec_count(win, CMD_PLAY_PAUSE);
+
+    test_ui_mouse_down(win, px, py);
+    window_set_fullscreen(win, true);
+
+    /* The position the system's move carries: the same screen spot, seen from
+       the client area the window now has. */
+    POINT moved = phys;
+    gle_warnif(!ScreenToClient(window_handle(win), &moved));
+
+    MediaRect before;
+    transform_rect(media_view(render_media(window_render(win))), &before);
+
+    test_ui_mouse_move(win, moved.x, moved.y);
+    expect(!test_input_drag_active(win), "the move the toggle injected started a drag");
+
+    MediaRect after;
+    transform_rect(media_view(render_media(window_render(win))), &after);
+    expect(after.x0 == before.x0 && after.y0 == before.y0 && after.x1 == after.x1 && after.y1 == before.y1,
+           "the injected move panned the media from (%d,%d)-(%d,%d) to (%d,%d)-(%d,%d)",
+           before.x0, before.y0, before.x1, before.y1, after.x0, after.y0, after.x1, after.y1);
+
+    test_ui_mouse_up(win, moved.x, moved.y);
+    expect(test_input_drag_count(win) == drags_before, "the press counted as %d drag(s)",
+           test_input_drag_count(win) - drags_before);
+    expect(test_input_click_count(win) == clicks_before + 1,
+           "the release after the toggle counted %d clicks",
+           test_input_click_count(win) - clicks_before);
+    expect(test_input_command_exec_count(win, CMD_PLAY_PAUSE) == play_pause + 1,
+           "the release after the toggle did not run play/pause");
+
+    /* The same on the way out of fullscreen. */
+    int cw2 = 0, ch2 = 0;
+    window_get_client_size(win, &cw2, &ch2);
+    POINT phys2 = { cw2 / 2, ch2 / 2 };
+    gle_warnif(!ClientToScreen(window_handle(win), &phys2));
+
+    test_ui_mouse_down(win, phys2.x, phys2.y);
+    window_set_fullscreen(win, false);
+
+    moved = phys2;
+    gle_warnif(!ScreenToClient(window_handle(win), &moved));
+
+    test_ui_mouse_move(win, moved.x, moved.y);
+    expect(!test_input_drag_active(win), "the move the restore injected started a drag");
+    test_ui_mouse_up(win, moved.x, moved.y);
+
+    expect(test_input_drag_count(win) == drags_before, "the restore counted %d drag(s)",
+           test_input_drag_count(win) - drags_before);
+    expect(test_input_click_count(win) == clicks_before + 2,
+           "the two toggles counted %d clicks so far", test_input_click_count(win) - clicks_before);
+
+    test_frame_free(f);
+}
+
 /* ------------------------------------------------------ registration */
 
 const Test phase7_input_tests[] = {
@@ -830,5 +909,6 @@ const Test phase7_input_tests[] = {
     INTEGRATION_TEST("T7.50", "a double-click on a bar button runs its command twice", t7_50_bar_button_double_click_runs_twice),
     INTEGRATION_TEST("T7.51", "the middle button zooms with the pointer's vertical movement", t7_51_middle_button_zoom),
     INTEGRATION_TEST("T7.52", "the middle-button zoom pointer, the band and the capture", t7_52_middle_zoom_pointer),
+    INTEGRATION_TEST("T7.53", "a fullscreen toggle under a held press neither pans nor drags", t7_53_fullscreen_toggle_under_a_held_press),
     TEST_TABLE_END,
 };

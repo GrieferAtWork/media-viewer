@@ -50,7 +50,10 @@ of windows can exist.
   visibility comes from the config rule in effect for the current mode, so entering or
   leaving fullscreen changes it without latching anything. The transition's
   intermediate `WM_SIZE`/`WM_MOVE` messages are shielded from rendering: one toggle =
-  one render pass. Fullscreen geometry is not recorded in the config.
+  one render pass. Fullscreen geometry is not recorded in the config. The toggle
+  moves the client origin: `input_reanchor_press(win, dx, dy)` shifts the press
+  anchors by that shift, so the `WM_MOUSEMOVE` the system delivers for the window
+  moving under a held pointer is neither a drag nor a pan.
 - The placement the window is left in is remembered: `WM_MOVE`/`WM_SIZE` note
   `GetWindowPlacement`'s `rcNormalPosition` and the `SW_SHOWMAXIMIZED` show state, so a
   maximized, snapped or minimized window records its restored rectangle rather than the
@@ -403,7 +406,10 @@ back to the window, where the keyboard shortcuts live — as does every control 
 A `WM_*BUTTONDBLCLK` always falls through to its `WM_*BUTTONDOWN` handling: the double-click
 message is the second press of a press-release-press pair. `WM_LBUTTONDOWN`/`WM_LBUTTONUP`
 distinguish a click (no movement → play/pause) from a drag
-(movement → `transform_pan` by the distance travelled); a release with no press is ignored,
+(movement → `transform_pan` by the distance travelled); the press anchors are client
+coordinates and follow the window when its client origin moves (`input_reanchor_press`),
+so the `WM_MOUSEMOVE` the system injects for a window that moved under a held pointer is
+no movement at all; a release with no press is ignored,
 and a click inside the band is not a click on the media. A press within 4 logical px of a
 split separator starts a separator drag instead (`doc/split.md`): following moves call
 `split_separator_drag(render_split(), x, y)`, the release or a lost capture ends it, and no

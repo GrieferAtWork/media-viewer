@@ -430,10 +430,22 @@ void window_set_size(Window* w, int width, int height)
         ui_invalidate(window_render(w));
 }
 
+/* Screen coordinates of the client area's top-left corner. */
+static void client_origin(HWND hwnd, int* x, int* y)
+{
+    POINT p = { 0, 0 };
+    gle_warnif(!ClientToScreen(hwnd, &p));
+    *x = p.x;
+    *y = p.y;
+}
+
 void window_set_fullscreen(Window* w, bool on)
 {
     app_assert(w != NULL);
     if (!w->_hwnd || on == w->_fullscreen) return;
+
+    int old_ox = 0, old_oy = 0;
+    client_origin(w->_hwnd, &old_ox, &old_oy);
 
     if (on) {
         RECT outer;
@@ -473,6 +485,14 @@ void window_set_fullscreen(Window* w, bool on)
         w->_sizing = false;
         w->_fullscreen = false;   /* the restored geometry is the window's again */
     }
+
+    /* The window moved under a pointer that is still held down: the system
+       delivers WM_MOUSEMOVE for that, with client coordinates shifted by the
+       origin change. The press anchors follow the window so that move is not
+       read as a drag. */
+    int new_ox = 0, new_oy = 0;
+    client_origin(w->_hwnd, &new_ox, &new_oy);
+    input_reanchor_press(w, old_ox - new_ox, old_oy - new_oy);
 
     ui_invalidate(window_render(w));
 }

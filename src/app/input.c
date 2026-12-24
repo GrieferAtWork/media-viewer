@@ -433,6 +433,32 @@ void input_handle_mouse_wheel(Window* win, int x, int y, int delta)
     ui_invalidate(window_render(win));
 }
 
+/* The window's client origin shifted by (dx,dy) screen pixels while a press is
+   held: the anchors are client coordinates, so they move with the window. A
+   pointer that never moved reads as exactly that shift - the system's own
+   WM_MOUSEMOVE for the window having moved under it - and does not make the
+   press a drag. */
+void input_reanchor_press(Window* win, int dx, int dy)
+{
+    Input* in = window_input(win);
+    if (!in->_button_down) return;
+
+    bool moved = (in->_drag_x1 != in->_drag_x0 || in->_drag_y1 != in->_drag_y0)
+              && (in->_drag_x1 != in->_drag_x0 + dx || in->_drag_y1 != in->_drag_y0 + dy);
+
+    in->_drag_x0 += dx;
+    in->_drag_y0 += dy;
+    in->_drag_x1 = moved ? in->_drag_x1 + dx : in->_drag_x0;
+    in->_drag_y1 = moved ? in->_drag_y1 + dy : in->_drag_y0;
+    in->_drag_active = moved;
+
+    if (in->_middle_zoom) {
+        in->_middle_anchor_x += dx;
+        in->_middle_anchor_y += dy;
+        in->_middle_last_y   += dy;
+    }
+}
+
 /* The pointer shape of a client-area point: the resize cursor of the split axis
    over the separator, the up/down zoom arrow while the middle button is held on
    the media, the four-way pan arrow while a media drag is held down, the

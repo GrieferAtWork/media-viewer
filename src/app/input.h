@@ -196,6 +196,12 @@ void input_handle_middle_release(Window* win, int x, int y);       /* ends the z
 void input_handle_x_button(Window* win, int x, int y, int button); /* XBUTTON1 / XBUTTON2 */
 void input_handle_capture_lost(Window* win);                       /* WM_CAPTURECHANGED: end the drag */
 
+/* The window's client origin moved by (dx,dy) screen pixels while a press is
+   held: a pointer that stayed put now reports new client coordinates, so the
+   press anchors follow the window and the move the system injects for it is
+   not a drag. */
+void input_reanchor_press(Window* win, int dx, int dy);
+
 /* true while a middle-button press on this window's media is in progress: the
    pointer's vertical movement is being read as zoom. */
 bool input_middle_zoom_active(Window* win);
