@@ -59,7 +59,8 @@ of windows can exist.
   `reopen-after-restart` is on, saves the config only when a key other than the window
   geometry changed, and returns `TRUE` (`doc/session.md`).
 - `WM_MOUSEMOVE`/`WM_MOUSELEAVE` open/close the touchpad raw-input hook; `WM_INPUT`
-  passes the raw report to `touchpad.c` (`doc/touchpad.md`).
+  passes the raw report to `touchpad.c`. Leave tracking is armed on the window the
+  pointer is on - the media pane when it covers it (`doc/touchpad.md`, `doc/gpu.md`).
 - `WM_DROPFILES` hands the shell's file list to `drop_shell_files()`; the window is
   also registered as an OLE drop target. A drop re-initializes the content exactly
   as a command-line file does (`doc/drop.md`).

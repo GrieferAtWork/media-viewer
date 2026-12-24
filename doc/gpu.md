@@ -50,7 +50,9 @@ Mouse messages the pane window receives (`WM_MOUSEMOVE`, the button messages,
 `WM_MOUSEWHEEL`, `WM_MOUSEHWHEEL`, `WM_SETCURSOR`, `WM_MOUSELEAVE` and `WM_INPUT`)
 are forwarded to the owner window, the pointer ones with their coordinates mapped
 into it and the wheel/raw-device ones unmapped, so pan, zoom, play/pause and the
-raw touchpad readings work when the pointer is over the pane.
+raw touchpad readings work when the pointer is over the pane. Pointer leaving is
+tracked on the pane while the pointer sits on it, since the window covering its
+client area gets no pointer messages of its own (`doc/touchpad.md`).
 
 ## Drawing
 

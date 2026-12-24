@@ -14,7 +14,12 @@ owns the session and reaches it with `window_touchpad(win)`.
 The hook follows the mouse pointer: a `WM_MOUSEMOVE` on the window opens it, a
 `WM_MOUSELEAVE` closes it, and `window_destroy()` ends the session with the
 window. `TrackMouseEvent` with `TME_LEAVE` is armed on every move, so a pointer
-that walks out and stops still reports its exit.
+that walks out and stops still reports its exit - on the window the pointer is on.
+A window whose client area a child covers receives no pointer messages, so with
+`gpu-rendering` on the leave is tracked on the media pane (`doc/gpu.md`): the pane's
+leave reaches the window as its own and closes the hook, and a leave the window
+reports while the pointer sits on the pane does not. Band buttons and everything
+outside the window close it.
 
 The HidP parsing functions are not linked: `hid_require()` (`src/app/dynlib/hid.h`)
 `LoadLibrary`s `hid.dll` on the first pad open and resolves `HidP_GetCaps`,

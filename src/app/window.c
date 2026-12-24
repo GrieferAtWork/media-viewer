@@ -46,7 +46,7 @@ struct Window {
     PosStore          _posstore;         /* remembered positions of this window's media */
 
     bool            _fullscreen;           /* the client area covers the whole monitor */
-    bool            _leave_tracking_armed; /* a WM_MOUSELEAVE request is outstanding */
+    HWND            _leave_tracked;        /* [0..1] the window an outstanding WM_MOUSELEAVE request is armed on: the window, or the media pane covering it */
     bool            _sizing;               /* a resize is still being corrected */
 
     int             _restore_x;            /* [valid_if(_fullscreen)] outer rect before fullscreen */
@@ -66,19 +66,39 @@ static Window* window_of(HWND hwnd)
     return (Window*)GetWindowLongPtrW(hwnd, GWLP_USERDATA);
 }
 
+/* The window the pointer's mouse messages reach while it sits on this one: the
+   window itself, or the media pane covering the display area when the device
+   draws it. NULL when the pointer is on neither. A window whose client area a
+   child covers stops receiving the pointer's messages, so that child is the one
+   to track. Self-test mode has no pointer on screen, so there is no surface. */
+static HWND pointer_surface(Window* w)
+{
+    if (stubs_active() || !w->_hwnd) return NULL;
+
+    POINT pt;
+    if (!GetCursorPos(&pt)) return NULL;
+
+    HWND top = WindowFromPoint(pt);            /* topmost window at the pointer */
+    if (top == w->_hwnd) return w->_hwnd;
+    return top == gpu_window(render_gpu(window_render(w))) ? top : NULL;
+}
+
 /* WM_MOUSELEAVE is posted once per request, so it is armed whenever the pointer
-   is seen inside the window - the exit is reported even if the pointer stops
-   moving. The harness has no pointer, so tests post the leave themselves. */
+   is seen - the exit is reported even if the pointer stops moving. It is armed on
+   the surface the pointer sits on: a pointer on the pane is inside the window and
+   the pane reports its exit. The harness has no pointer, so tests post the leave
+   themselves. */
 static void request_leave_tracking(Window* w)
 {
-    if (stubs_active() || w->_leave_tracking_armed) return;
+    HWND surface = pointer_surface(w);
+    if (!surface || w->_leave_tracked == surface) return;
 
     TRACKMOUSEEVENT tme;
     tme.cbSize      = sizeof(tme);
     tme.dwFlags     = TME_LEAVE;
-    tme.hwndTrack   = w->_hwnd;
+    tme.hwndTrack   = surface;
     tme.dwHoverTime = HOVER_DEFAULT;
-    if (TrackMouseEvent(&tme)) w->_leave_tracking_armed = true;
+    if (TrackMouseEvent(&tme)) w->_leave_tracked = surface;
 }
 
 /* Device pixels back to logical (96 dpi) pixels, rounded to nearest, so a
@@ -692,9 +712,12 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             break;
 
         case WM_MOUSELEAVE:
-            /* The pointer is gone: tracking is cancelled with the message, so
-               it is re-armed the next time the pointer comes back. */
-            w->_leave_tracking_armed = false;
+            /* The request is cancelled with the message, so it is re-armed the next
+               time the pointer comes back. A leave the window reports while the
+               pointer sits on the pane is not a leave from the window: tracking moves
+               to the pane and the pad hook stays open. */
+            w->_leave_tracked = NULL;
+            if (pointer_surface(w)) { request_leave_tracking(w); return 0; }
             touchpad_motion_close(window_touchpad(w));
             return 0;
 
