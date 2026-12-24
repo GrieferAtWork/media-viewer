@@ -195,7 +195,10 @@ budget: the host is down-clocked, not the code.
 - T11.21
 - T11.38
 - T12.3
+- T37.3
 - T37.5
+- T37.7
+- T37.8
 - T13.32
 - T13.36
 - T14.7

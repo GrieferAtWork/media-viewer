@@ -55,11 +55,12 @@ typedef struct Render {
     char*          _text_font_name;          /* [0..1] [owned] the face _text_font came from */
     char*          _status_text;             /* [0..1] [owned] UTF-8 text of the media-area message */
     MediaSplit     _pipeline;                /* [owned] the unit under the cursor, emptied by render_clear_display() */
-    CRITICAL_SECTION _gpu_lock;              /* guards _gpu and _gpu_active */
+    CRITICAL_SECTION _gpu_lock;              /* guards _gpu for the loader threads */
     GpuRenderer*   _gpu;                     /* [0..1] [owned] [lock(_gpu_lock)] the media pane's swap chain,
-                                             built when Direct3D can be taken; every pointer handed out by
-                                             `render_gpu_hold` holds a reference to it */
-    bool           _gpu_active;              /* [lock(_gpu_lock)] the pane is drawn by the device */
+                                             built and put aside by the window's UI thread; a loader
+                                             thread reads it through `render_gpu_hold`, which takes a
+                                             reference to it */
+    bool           _gpu_active;              /* set by the UI thread: the pane is drawn by the device */
 } Render;
 
 /* Build this pipeline for the window it belongs to: its buffers come up at the
@@ -80,15 +81,16 @@ TextView*   render_textview(Render* render);        /* the description pane on s
 
 /* The media pane's Direct3D device: one instance per Render, built when Direct3D
  * can be taken and put aside at render_fini once every held reference is let go.
- * `render_gpu_visible` borrows it for the duration of the call; anything that
- * keeps the pointer takes a reference with `render_gpu_hold` and gives it back
- * with `gpu_release_device`. */
+ * The window's UI thread is the only thread that builds it or puts it aside, and
+ * the only one that draws the pane: a pointer it takes is borrowed for the
+ * duration of the call. Anything else that keeps the pointer takes a reference
+ * with `render_gpu_hold` and gives it back with `gpu_release_device`. */
 
 /* The device drawing the media pane right now, NULL when the CPU composes it: the
  * pane comes up for the media it holds according to that media's `*-gpu-rendering`
  * key, and is out of the way when the key is `none`, Direct3D cannot be taken, or
- * the pane holds no media at all. Borrowed: valid only for the call. */
-GpuRenderer* render_gpu_visible(Render* render);   // [lock]
+ * the pane holds no media at all. Called on the UI thread only. */
+GpuRenderer* render_gpu_visible(Render* render);
 
 /* The pane's device, referenced: whoever keeps the pointer holds it alive until
  * `gpu_release_device`. NULL when the window has no device at all. */

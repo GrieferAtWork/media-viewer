@@ -172,9 +172,10 @@ surfaces are converted by the device and never copied to memory.
 
 ## Device lifetime
 
-There is one renderer per window's `Render`. A pointer to it is borrowed for the
-duration of the call that returned it (`render_gpu_visible`); anything that keeps
-it past that call holds a reference: `render_gpu_hold(render)` takes one at the
+There is one renderer per window's `Render`. The window's UI thread is the only
+one that builds it or puts it aside, and the only one that draws the pane, so
+`render_gpu_visible` returns it borrowed for the duration of the call. Anything
+that keeps the pointer past that call holds a reference: `render_gpu_hold(render)` takes one at the
 moment the pointer is handed out - inside `Render._gpu_lock`, so no destroy can
 slip between the hand-out and the first use - and the holder gives it back with
 `gpu_release_device` when its device picture or decoder context goes away. Every

@@ -140,13 +140,13 @@ GpuRenderer* render_gpu_hold(Render* render)   // [lock]
     return gpu;
 }
 
-GpuRenderer* render_gpu_visible(Render* render)   // [lock]
+/* The window's UI thread is the only one that builds or puts the pane aside, and
+   the only one that draws it: nothing can free the renderer while this pointer is
+   in use, so no reference is taken here. */
+GpuRenderer* render_gpu_visible(Render* render)
 {
     app_assert(render != NULL);
-    EnterCriticalSection(&render->_gpu_lock);
-    GpuRenderer* gpu = render->_gpu_active ? render->_gpu : NULL;
-    LeaveCriticalSection(&render->_gpu_lock);
-    return gpu;
+    return render->_gpu_active ? render->_gpu : NULL;
 }
 
 /* Put the view-order entry `path` on the pipeline: the media objects of its unit
