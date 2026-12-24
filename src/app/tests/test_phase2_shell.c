@@ -284,7 +284,7 @@ static void t2_5_dpi_scaling(Window* win)
            "bar-thickness %d gives %d device px at DPI %u",
            doubled, ui_bar_thickness(window_bar(win)), (unsigned)dpi);
     config_reset(cfg);
-    config_set(cfg, "gpu-rendering", "false");   /* the pane is on by default */
+    config_set(cfg, "gpu-rendering", "none"); /* the pane is d3d11 by default */
 
     /* The leftmost control of the band carries the geometry: it sits at the
        padding, at the configured size, centred in the band. */
@@ -633,7 +633,7 @@ static void t2_9_status_text_in_display_area(Window* win)
 
     /* Fullscreen: the bar is gone, so the text fills the whole client area. */
     config_reset(cfg);
-    config_set(cfg, "gpu-rendering", "false");   /* the pane is on by default */
+    config_set(cfg, "gpu-rendering", "none"); /* the pane is d3d11 by default */
     test_config_set_colour(cfg, "display-background", display);
     window_set_fullscreen(win, true);
     test_input_pump(win);

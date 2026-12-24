@@ -274,7 +274,7 @@ static void t0_3_config_seam(Window* win)
 
     /* Fullscreen follows its own visibility rule. */
     config_reset(cfg);
-    config_set(cfg, "gpu-rendering", "false");   /* the pane is on by default */
+    config_set(cfg, "gpu-rendering", "none"); /* the pane is d3d11 by default */
     expect(cfg->display_bg == color_bgr_of(0, 0, 0) &&
            cfg->bar_bg == color_bgr_of(0x33, 0x33, 0x33) &&
            cfg->bar_thickness == 40 &&

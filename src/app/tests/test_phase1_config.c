@@ -69,7 +69,7 @@ static const struct { const char* key; const char* def; } g_documented[] = {
     {"media-background-mode", "checkerboard"},
     {"media-background",      "display-background"},
     {"checker-tile",          "16"},
-    {"gpu-rendering",         "true"},
+    {"gpu-rendering",         "d3d11"},
 
     {"window-width",          "800"},
     {"window-height",         "600"},
@@ -251,7 +251,7 @@ static void t1_2_load_real_ini(Window* win)
         "window-width=1024\n"
         "window-height=768\n"
         "bar-thickness=60\n"
-        "gpu-rendering=false\n"
+        "gpu-rendering=none\n"
         "font-size=24\n"
         "font=Courier New\n"
         "default-zoom-image=100\n"

@@ -64,6 +64,13 @@ typedef enum VideoHardware {
     HW_DXVA2 = 7      /* Direct3D 9 hwaccel */
 } VideoHardware;
 
+/* How the media pane is painted. `d3d11` draws it with a Direct3D 11 swap chain;
+   `none` keeps the CPU composite. */
+typedef enum GpuRenderMode {
+    GPU_RENDER_NONE  = 0,
+    GPU_RENDER_D3D11 = 1
+} GpuRenderMode;
+
 /* Control-bar visibility modes: parsed and stored here, applied by the bar. */
 typedef enum BarVisibility {
     BAR_NEVER = 0,
@@ -226,7 +233,7 @@ typedef struct Config {
                                              keeps ready: 10..60000 */
     VideoHardware video_hw_decode;        /* none = software decoding; auto =
                                              the first hardware way that works */
-    bool gpu_rendering;                   /* the media rect is painted by a
+    GpuRenderMode gpu_rendering;          /* the media rect is painted by a
                                              Direct3D 11 swap chain */
     bool pan_beyond_edges;            /* the media may be dragged out of the area */
     bool pan_invert;                  /* pan commands move the media the other way */

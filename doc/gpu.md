@@ -14,8 +14,9 @@ before.
 
 ## Coming up and being put aside
 
-`gpu-rendering` (default on) decides per window whether the pane is used.
-`render_gpu(render)` returns the renderer only while the setting is on, `NULL`
+`gpu-rendering` (default `d3d11`) decides per window whether the pane is used;
+`none` keeps the CPU composite. `render_gpu(render)` returns the renderer only while
+the setting is `d3d11`, `NULL`
 when Direct3D cannot be loaded, the device cannot be created or the swap chain
 fails — media then go through the CPU composite and nothing else changes.
 
@@ -24,7 +25,7 @@ The renderer is built before a unit goes on the pipeline (`render_show`,
 is going to share already in place.
 
 The renderer is built once and stays allocated for the life of the window even
-when the setting is turned off. Turning the switch off hides the pane (`gpu_hide`)
+when the setting is `none`. Setting it to `none` hides the pane (`gpu_hide`)
 and copies the device picture back into ordinary memory (`gpu_picture_image`) so
 the CPU composite paints the identical picture.
 
@@ -114,7 +115,7 @@ of pictures still referenced is `gpu_texture_count`.
   the image is left empty only when the picture was made.
 - `gpu_picture_copy(gpu, picture)` — a new reference to the same texture.
 - `gpu_picture_image(gpu, picture, out)` — a copy back into an `Image`, for the
-  CPU composite when the switch is off.
+  CPU composite when `gpu-rendering` is `none`.
 - `gpu_picture_target(gpu, w, h)` — a picture the app draws into rather than
   uploads pixels to: one texture that is both render target and shader source.
   Only the picture made for drawing into carries the render-target view; a copy
@@ -186,7 +187,7 @@ Under `#ifndef WITHOUT_TESTS`: `gpu_texture_count`, `gpu_upload_count`,
 `gpu_device_holders` (decodes still using the device),
 `gpu_read_pixels` (the pixels the device last drew, BGRA row-major, sized to the
 display area) and `gpu_tile_anchor` (the client position the tiles are anchored
-at). Phase 42 is the only phase that turns `gpu-rendering` on: `gpu_on()` sets the
+at). Phase 42 is the only phase that sets `gpu-rendering` to `d3d11`: `gpu_on()` sets the
 app's `gpu_test_enabled` flag, and `gpu_create()` asserts that the flag is set while
 the stubs are active, so a test that leaves the pane on fails instead of taking a
 device. The pane is also the only thing compared with a tolerance.

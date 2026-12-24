@@ -31,7 +31,7 @@
    window whose swap chain shows the picture; the device samples it, the CPU
    never does. doc/gpu.md.
 
-   These are the only tests that turn `gpu-rendering` on, and the only ones that
+   These are the only tests that set `gpu-rendering` to `d3d11`, and the only ones that
    compare pixels with a tolerance.
    -------------------------------------------------------------------------- */
 
@@ -39,14 +39,14 @@
 
 static void t42_1_off_by_default(Window* win)
 {
-    expect(strcmp(test_config_default_text("gpu-rendering"), "true") == 0,
+    expect(strcmp(test_config_default_text("gpu-rendering"), "d3d11") == 0,
            "the built-in default of gpu-rendering is \"%s\"",
            test_config_default_text("gpu-rendering"));
 
     require_fixture_media100x50_ppm();
     Frame* f = test_scene(win, "media100x50.ppm", 400, 300);
 
-    expect(!window_config(win)->gpu_rendering,
+    expect(window_config(win)->gpu_rendering == GPU_RENDER_NONE,
            "the media pane is drawn by the device while the suite runs");
     expect(pane_of(win) == NULL, "the window has a pane renderer while the switch is off");
 

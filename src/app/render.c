@@ -91,17 +91,17 @@ bool render_poll(Render* r)
    a frame out of the playback queue. */
 bool render_apply_stages(Render* r) { return split_poll(&r->_pipeline); }
 
-/* The pane renderer follows `gpu-rendering`: it comes up when the setting is on
-   and Direct3D can be taken, and is put aside when it is off. A window that
-   cannot get a device keeps the CPU composite; nothing else changes. The renderer
-   stays allocated once built, so the ids its textures hold remain valid for as
-   long as the window lives. */
+/* The pane renderer follows `gpu-rendering`: it comes up when the setting is
+   `d3d11` and Direct3D can be taken, and is put aside when it is `none`. A window
+   that cannot get a device keeps the CPU composite; nothing else changes. The
+   renderer stays allocated once built, so the ids its textures hold remain valid for
+   as long as the window lives. */
 static void ensure_gpu(Render* r)   /* caller holds _gpu_lock */
 {
     const Config* c = window_config(r->_owner_window);
-    r->_gpu_active = c->gpu_rendering;
+    r->_gpu_active = c->gpu_rendering != GPU_RENDER_NONE;
 
-    if (!c->gpu_rendering) {
+    if (c->gpu_rendering == GPU_RENDER_NONE) {
         if (r->_gpu) gpu_hide(r->_gpu);
         return;
     }

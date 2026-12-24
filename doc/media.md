@@ -259,7 +259,7 @@ already averaged are carried over, so a pan samples only cells that came into vi
 
 ## Composite through the media pane
 
-With `gpu-rendering` on and the window's renderer available (`doc/gpu.md`),
+With `gpu-rendering` set to `d3d11` and the window's renderer available (`doc/gpu.md`),
 `media_composite()` takes a different route: `media_composite_texture()` paints the
 band and the display background around the media rect on the CPU, resets the cached
 scene, and hands the media rect to the pane. The item's picture is one texture

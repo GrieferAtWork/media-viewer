@@ -96,7 +96,7 @@ render_stage()   apply pipeline stages -> bar band -> the unit's panes
                  media background inside it, side B's pane over its area, the
                  "Loading..." text of every side still decoding) ->
                  display background where nothing was painted
-render_commit()  one BitBlt of the viewport to the window; with `gpu-rendering` on
+render_commit()  one BitBlt of the viewport to the window; with `gpu-rendering` set to `d3d11`
                  and a picture queued, the media pane's swap chain is presented too
 render_refine()  finish a linear downsample row by row, then commit
 ui_invalidate()  render_resize(if needed) + stage + commit + refine + ui_bar_repaint
@@ -125,7 +125,7 @@ rect, the display area, the viewport or the display colour changed (`doc/media.m
 and the status text overwrites the band. Nothing is painted under the media — media and
 media background blend in the same write.
 
-With `gpu-rendering` on and a device available, `media_composite()` leaves the media
+With `gpu-rendering` set to `d3d11` and a device available, `media_composite()` leaves the media
 rect alone: it is a child window of the main window drawn by a Direct3D 11 swap chain,
 and the window's `WS_CLIPCHILDREN` keeps the composite blit from covering it. The
 renderer is built once per `Render` and kept even while the switch is off, so the

@@ -78,8 +78,8 @@ MediaSplit* render_split(Render* render);           /* the pipeline this instanc
 TextView*   render_textview(Render* render);        /* the description pane on screen, NULL without one */
 
 /* The media pane's Direct3D renderer, NULL while the media is composed by the CPU.
- * It comes up when `gpu-rendering` is on and Direct3D can be taken, and goes away
- * when the setting turns off. */
+ * It comes up when `gpu-rendering` is `d3d11` and Direct3D can be taken, and goes
+ * away when the setting is set to `none`. */
 GpuRenderer* render_gpu(Render* render);   // [lock]
 
 /* Put the view-order entry `path` on screen: a pipeline for it, decoded on its
