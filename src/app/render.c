@@ -518,7 +518,9 @@ void render_paint(Render* r, HDC dc)
     if (!r->_scene_bits || !dc) return;
     gle_warnif(!BitBlt(dc, 0, 0, r->_viewport_width, r->_viewport_height,
                        r->_scene_dc, r->_viewport_x, r->_viewport_y, SRCCOPY));
+#ifndef WITHOUT_TESTS
     r->_blit_count++;
+#endif // !WITHOUT_TESTS
 }
 
 /* --------------------------------------------------------------------------

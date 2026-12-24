@@ -164,7 +164,8 @@ the viewport. If the allocation fails, `_scene_pending` is cleared so nothing ca
 committed. A status text that cannot be converted to wide characters is dropped and
 reported through `util_set_error()`; the rest of the scene is still composited.
 
-Counters make "exactly one render pass" an assertion:
+Counters make "exactly one render pass" an assertion: they exist only in builds
+that carry the self-test suite.
 `test_render_composite_count()`, `test_render_commit_count()`,
 `test_render_blit_count()` (whole-window BitBlts only), `test_render_pending()`,
 `test_render_buffer_size()`, `test_render_status_text()`. A resize that changes the client area reallocates and
