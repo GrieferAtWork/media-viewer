@@ -30,8 +30,8 @@
 static void media_area(Window* win, BarAreas* areas, int* w, int* bottom)
 {
     test_client_areas(win, areas);
-    *w = areas->media.right - areas->media.left;
-    *bottom = areas->media.bottom;
+    *w = areas->display.right - areas->display.left;
+    *bottom = areas->display.bottom;
 }
 
 /* Pixels in the rectangle (x0,y0)-(x1,y1) that are not the display background:

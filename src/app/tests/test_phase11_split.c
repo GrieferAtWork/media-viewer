@@ -33,8 +33,8 @@
 static void media_area(Window* win, BarAreas* areas, int* w, int* bottom)
 {
     test_client_areas(win, areas);
-    *w = areas->media.right - areas->media.left;
-    *bottom = areas->media.bottom;
+    *w = areas->display.right - areas->display.left;
+    *bottom = areas->display.bottom;
 }
 
 /* The text pane's rect in client coordinates. false when there is no pane. */

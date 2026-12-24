@@ -92,7 +92,7 @@ static void record_media_background(Media* m, int vx, int vy, const BarAreas* ar
 {
     m->_bg_valid  = true;
     m->_bg_vx = vx; m->_bg_vy = vy;
-    m->_bg_w  = rect_w(&areas->media); m->_bg_h = rect_h(&areas->media);
+    m->_bg_w  = rect_w(&areas->display); m->_bg_h = rect_h(&areas->display);
     m->_bg_band = areas->band;
     m->_bg_x0 = rect_x0; m->_bg_y0 = rect_y0; m->_bg_x1 = rect_x1; m->_bg_y1 = rect_y1;
     m->_bg_rgb = c->display_bg;
@@ -105,7 +105,7 @@ static bool media_background_matches(const Media* m, int vx, int vy, const BarAr
 {
     return m->_bg_valid &&
            m->_bg_vx     == vx    && m->_bg_vy     == vy    &&
-           m->_bg_w      == rect_w(&areas->media) && m->_bg_h == rect_h(&areas->media) &&
+           m->_bg_w      == rect_w(&areas->display) && m->_bg_h == rect_h(&areas->display) &&
            m->_bg_band.left  == areas->band.left  &&
            m->_bg_band.right == areas->band.right &&
            m->_bg_band.top   == areas->band.top   &&
@@ -129,10 +129,10 @@ static void paint_media_backdrop(Media* m, pixel_bgra* vb, int stride,
     if (media_background_matches(m, vx, vy, areas,
                                  rect_x0, rect_y0, rect_x1, rect_y1, c)) return;
 
-    paint_area_background(rect_bits(vb, stride, &areas->media), stride,
-                         rect_w(&areas->media), rect_h(&areas->media),
-                         rect_x0 - areas->media.left, rect_y0 - areas->media.top,
-                         rect_x1 - areas->media.left, rect_y1 - areas->media.top, c);
+    paint_area_background(rect_bits(vb, stride, &areas->display), stride,
+                         rect_w(&areas->display), rect_h(&areas->display),
+                         rect_x0 - areas->display.left, rect_y0 - areas->display.top,
+                         rect_x1 - areas->display.left, rect_y1 - areas->display.top, c);
     record_media_background(m, vx, vy, areas,
                            rect_x0, rect_y0, rect_x1, rect_y1, c);
 }
@@ -159,11 +159,11 @@ static bool composite_vector(Media* m, HDC dc, pixel_bgra* dst, int world_w, int
     /* view is pane-local; the composite works in client coordinates. */
     int ox = view.x0 + pane->x;
     int oy = view.y0 + pane->y;
-    int x0 = ox > areas->media.left ? ox : areas->media.left;
-    int y0 = oy > areas->media.top ? oy : areas->media.top;
+    int x0 = ox > areas->display.left ? ox : areas->display.left;
+    int y0 = oy > areas->display.top ? oy : areas->display.top;
     int rx1 = view.x1 + pane->x, ry1 = view.y1 + pane->y;
-    int x1 = rx1 < areas->media.right ? rx1 : areas->media.right;
-    int y1 = ry1 < areas->media.bottom ? ry1 : areas->media.bottom;
+    int x1 = rx1 < areas->display.right ? rx1 : areas->display.right;
+    int y1 = ry1 < areas->display.bottom ? ry1 : areas->display.bottom;
 
     paint_media_backdrop(m, vb, world_w, vx, vy, areas, x0, y0, x1, y1, c);
 
@@ -454,10 +454,10 @@ bool media_composite(Media* m, HDC dc, pixel_bgra* dst, int world_w, int world_h
     view.x1  = view.x0 + dw;
     view.y1  = view.y0 + dh;
 
-    int x0 = view.x0 > areas->media.left ? view.x0 : areas->media.left;
-    int y0 = view.y0 > areas->media.top ? view.y0 : areas->media.top;
-    int x1 = view.x1 < areas->media.right ? view.x1 : areas->media.right;
-    int y1 = view.y1 < areas->media.bottom ? view.y1 : areas->media.bottom;
+    int x0 = view.x0 > areas->display.left ? view.x0 : areas->display.left;
+    int y0 = view.y0 > areas->display.top ? view.y0 : areas->display.top;
+    int x1 = view.x1 < areas->display.right ? view.x1 : areas->display.right;
+    int y1 = view.y1 < areas->display.bottom ? view.y1 : areas->display.bottom;
 
     MediaBg bg;
     pane_background(c, m->_owner_window, &bg);
@@ -542,11 +542,11 @@ bool media_composite(Media* m, HDC dc, pixel_bgra* dst, int world_w, int world_h
             /* paint_exposed walks the media area, in area-local coordinates: the
                media rect keeps its world position, the area slides with the
                viewport. The band is not part of the area, so it is painted whole. */
-            int ax = areas->media.left, ay = areas->media.top;
+            int ax = areas->display.left, ay = areas->display.top;
             view.x0 -= ax; view.y0 -= ay;
 
-            paint_exposed(rect_bits(vb, world_w, &areas->media), world_w,
-                          rect_w(&areas->media), rect_h(&areas->media), shx, shy,
+            paint_exposed(rect_bits(vb, world_w, &areas->display), world_w,
+                          rect_w(&areas->display), rect_h(&areas->display), shx, shy,
                           c, im, &view, kernel, &bg,
                           x0 - ax, y0 - ay, x1 - ax, y1 - ay);
             paint_band(rect_bits(vb, world_w, &areas->band), world_w,

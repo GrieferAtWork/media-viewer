@@ -61,7 +61,7 @@ static int media_area_bottom(Window* win)
 {
     BarAreas areas;
     test_client_areas(win, &areas);
-    return areas.media.bottom;
+    return areas.display.bottom;
 }
 
 /* Where the media on screen sits and which pixels it is drawn from. A preview

@@ -269,8 +269,8 @@ static void video_media_area(Window* win, int* w, int* bottom)
 {
     BarAreas areas;
     test_client_areas(win, &areas);
-    *w = areas.media.right - areas.media.left;
-    *bottom = areas.media.bottom;
+    *w = areas.display.right - areas.display.left;
+    *bottom = areas.display.bottom;
 }
 
 /* The cell the centred "Loading..." text occupies in that area. */

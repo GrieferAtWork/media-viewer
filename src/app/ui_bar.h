@@ -39,11 +39,11 @@ typedef enum BarSlot {
 
 /* The client area as the control bar divides it. Both boxes are client
    coordinates; an empty band means no bar. `band` is flush with the edge the
-   bar sits on, `media` is the client area left over for the media. */
+   bar sits on, `display` is the client area left over for the media. */
 typedef struct BarAreas {
     int client_w, client_h;   /* the client area the bar sits in */
     RECT band;                /* the control bar; empty when there is none */
-    RECT media;               /* the client area left for the media */
+    RECT display;             /* the display area: where media is shown */
 } BarAreas;
 
 /* Shown = the WS_VISIBLE style bit. IsWindowVisible() also checks ancestors. */
@@ -142,7 +142,7 @@ int   ui_bar_thickness(UIBar* bar);
 
 /* The band's box clamped to the client area, and the media area left of it.
    `band` is empty when there is no bar. */
-void  ui_bar_band_rect(UIBar* bar, int client_w, int client_h, RECT* band, RECT* media);
+void  ui_bar_band_rect(UIBar* bar, int client_w, int client_h, RECT* band, RECT* display);
 
 /* true when (x, y) lands on the band. */
 bool  ui_bar_band_contains(UIBar* bar, int x, int y, int client_w, int client_h);

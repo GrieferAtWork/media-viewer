@@ -228,10 +228,10 @@ static void device_view(Media* m, const PaneRect* pane, const BarAreas* areas,
     view->x1  = view->x0 + view->dw;
     view->y1  = view->y0 + view->dh;
 
-    *x0 = view->x0 > areas->media.left ? view->x0 : areas->media.left;
-    *y0 = view->y0 > areas->media.top  ? view->y0 : areas->media.top;
-    *x1 = view->x1 < areas->media.right ? view->x1 : areas->media.right;
-    *y1 = view->y1 < areas->media.bottom ? view->y1 : areas->media.bottom;
+    *x0 = view->x0 > areas->display.left ? view->x0 : areas->display.left;
+    *y0 = view->y0 > areas->display.top  ? view->y0 : areas->display.top;
+    *x1 = view->x1 < areas->display.right ? view->x1 : areas->display.right;
+    *y1 = view->y1 < areas->display.bottom ? view->y1 : areas->display.bottom;
 }
 
 /* The picture on the device, at `mw` x `mh` nominal size, painted into the media

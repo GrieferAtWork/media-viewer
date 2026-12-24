@@ -544,8 +544,8 @@ static void t6_44_a_side_band_survives_a_slide(Window* win)
                      "the side band is not the bar colour after the pan");
 
     /* The band did not travel into the media area beside it. */
-    expect_region_is(slid, areas.media.left, areas.media.top,
-                     areas.media.left, areas.media.bottom - 1,
+    expect_region_is(slid, areas.display.left, areas.display.top,
+                     areas.display.left, areas.display.bottom - 1,
                      color_bgr_aspixel(cfg->display_bg, 255),
                      "bar colour sits in the media area next to the side band");
 

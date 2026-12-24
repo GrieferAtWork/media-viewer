@@ -73,10 +73,10 @@ static void t2_28_the_band_sits_on_the_configured_edge(Window* win)
                "the %s band is (%d,%d)-(%d,%d), expected (%d,%d)-(%d,%d)",
                positions[i].key, areas.band.left, areas.band.top, areas.band.right, areas.band.bottom,
                band.left, band.top, band.right, band.bottom);
-        expect(areas.media.left == media.left && areas.media.top == media.top &&
-               areas.media.right == media.right && areas.media.bottom == media.bottom,
+        expect(areas.display.left == media.left && areas.display.top == media.top &&
+               areas.display.right == media.right && areas.display.bottom == media.bottom,
                "the media area beside a %s band is (%d,%d)-(%d,%d), expected (%d,%d)-(%d,%d)",
-               positions[i].key, areas.media.left, areas.media.top, areas.media.right, areas.media.bottom,
+               positions[i].key, areas.display.left, areas.display.top, areas.display.right, areas.display.bottom,
                media.left, media.top, media.right, media.bottom);
 
         Frame* f = test_frame_capture(win, window_render(win));
@@ -141,8 +141,8 @@ static void t2_29_thickness_is_measured_across_the_bar(Window* win)
 
     BarAreas areas;
     test_client_areas(win, &areas);
-    expect(areas.media.left == thick, "the media starts at column %d, not %d",
-           areas.media.left, thick);
+    expect(areas.display.left == thick, "the media starts at column %d, not %d",
+           areas.display.left, thick);
 
     /* Thicker than the client: the band fills the window, there is no media area. */
     config_set_int(cfg, "bar-thickness", 100000);
@@ -152,7 +152,7 @@ static void t2_29_thickness_is_measured_across_the_bar(Window* win)
     test_client_areas(win, &areas);
     expect(areas.band.left == 0 && areas.band.right == cw,
            "a band thicker than the client does not fill it");
-    expect(areas.media.right <= areas.media.left, "the band left a media area to paint");
+    expect(areas.display.right <= areas.display.left, "the band left a media area to paint");
 
     config_reset(cfg);
     config_set(cfg, "gpu-rendering", "false");   /* the pane is on by default */

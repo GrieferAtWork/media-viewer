@@ -146,12 +146,12 @@ bool ui_bar_is_vertical(UIBar* bar)
     return p == BAR_POS_LEFT || p == BAR_POS_RIGHT;
 }
 
-/* The band clamped to the client area, and the client area left for the media. */
-void ui_bar_band_rect(UIBar* bar, int client_w, int client_h, RECT* band, RECT* media)
+/* The band clamped to the client area, and the display area left over for media. */
+void ui_bar_band_rect(UIBar* bar, int client_w, int client_h, RECT* band, RECT* display)
 {
     app_assert(bar != NULL);
     app_assert(band != NULL);
-    app_assert(media != NULL);
+    app_assert(display != NULL);
 
     int cw = client_w > 0 ? client_w : 0;
     int ch = client_h > 0 ? client_h : 0;
@@ -159,38 +159,38 @@ void ui_bar_band_rect(UIBar* bar, int client_w, int client_h, RECT* band, RECT* 
 
     if (thick <= 0 || cw <= 0 || ch <= 0) {
         *band = (RECT){0, 0, 0, 0};
-        *media = (RECT){0, 0, cw, ch};
+        *display = (RECT){0, 0, cw, ch};
         return;
     }
 
     switch (window_config(bar->_owner_window)->bar_position) {
         case BAR_POS_TOP:
             if (thick > ch) thick = ch;
-            *band  = (RECT){0, 0, cw, thick};
-            *media = (RECT){0, thick, cw, ch};
+            *band    = (RECT){0, 0, cw, thick};
+            *display = (RECT){0, thick, cw, ch};
             break;
         case BAR_POS_LEFT:
             if (thick > cw) thick = cw;
-            *band  = (RECT){0, 0, thick, ch};
-            *media = (RECT){thick, 0, cw, ch};
+            *band    = (RECT){0, 0, thick, ch};
+            *display = (RECT){thick, 0, cw, ch};
             break;
         case BAR_POS_RIGHT:
             if (thick > cw) thick = cw;
-            *band  = (RECT){cw - thick, 0, cw, ch};
-            *media = (RECT){0, 0, cw - thick, ch};
+            *band    = (RECT){cw - thick, 0, cw, ch};
+            *display = (RECT){0, 0, cw - thick, ch};
             break;
         default:   /* BAR_POS_BOTTOM */
             if (thick > ch) thick = ch;
-            *band  = (RECT){0, ch - thick, cw, ch};
-            *media = (RECT){0, 0, cw, ch - thick};
+            *band    = (RECT){0, ch - thick, cw, ch};
+            *display = (RECT){0, 0, cw, ch - thick};
             break;
     }
 }
 
 bool ui_bar_band_contains(UIBar* bar, int x, int y, int client_w, int client_h)
 {
-    RECT band, media;
-    ui_bar_band_rect(bar, client_w, client_h, &band, &media);
+    RECT band, display;
+    ui_bar_band_rect(bar, client_w, client_h, &band, &display);
     return band.right > band.left && band.bottom > band.top &&
            x >= band.left && x < band.right && y >= band.top && y < band.bottom;
 }
@@ -847,7 +847,7 @@ void ui_bar_composite_band(UIBar* bar, int client_w, int client_h, BarAreas* are
     app_assert(bar != NULL);
     app_assert(areas != NULL);
 
-    ui_bar_band_rect(bar, client_w, client_h, &areas->band, &areas->media);
+    ui_bar_band_rect(bar, client_w, client_h, &areas->band, &areas->display);
     areas->client_w = client_w;
     areas->client_h = client_h;
 

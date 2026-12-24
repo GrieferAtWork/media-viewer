@@ -400,14 +400,14 @@ void render_stage(Render* r)
                    (size_t)areas.band.left, r->_world_width,
                    areas.band.right - areas.band.left,
                    areas.band.bottom - areas.band.top, c);
-        paint_area_background(vb + (size_t)areas.media.top * (size_t)r->_world_width +
-                              (size_t)areas.media.left, r->_world_width,
-                              areas.media.right - areas.media.left,
-                              areas.media.bottom - areas.media.top, 0, 0, 0, 0, c);
+        paint_area_background(vb + (size_t)areas.display.top * (size_t)r->_world_width +
+                              (size_t)areas.display.left, r->_world_width,
+                              areas.display.right - areas.display.left,
+                              areas.display.bottom - areas.display.top, 0, 0, 0, 0, c);
     }
 
-    int area_w = areas.media.right - areas.media.left;
-    int area_h = areas.media.bottom - areas.media.top;
+    int area_w = areas.display.right - areas.display.left;
+    int area_h = areas.display.bottom - areas.display.top;
     if (!media_painted && wide && area_w > 0 && area_h > 0) {
         HDC dc = r->_scene_dc;
         gle_warnif(SelectObject(dc, ensure_font(r)) == HGDI_ERROR);
@@ -420,18 +420,18 @@ void render_stage(Render* r)
            the text is clipped to it instead of painting over the band. The
            buffer is the world DIB, so the area is offset by the viewport. */
         gle_warnif(!SelectClipRgn(dc, NULL));
-        gle_warnif(!IntersectClipRect(dc, r->_viewport_x + areas.media.left,
-                                     r->_viewport_y + areas.media.top,
-                                     r->_viewport_x + areas.media.right,
-                                     r->_viewport_y + areas.media.bottom));
+        gle_warnif(!IntersectClipRect(dc, r->_viewport_x + areas.display.left,
+                                     r->_viewport_y + areas.display.top,
+                                     r->_viewport_x + areas.display.right,
+                                     r->_viewport_y + areas.display.bottom));
 
         int len = (int)wcslen(wide);
         SIZE sz;
         gle_warnif(!GetTextExtentPoint32W(dc, wide, len, &sz));
-        int cx = r->_viewport_x + areas.media.left + (area_w - sz.cx) / 2;
-        int cy = r->_viewport_y + areas.media.top + (area_h - sz.cy) / 2;
-        if (cx < r->_viewport_x + areas.media.left) cx = r->_viewport_x + areas.media.left;
-        if (cy < r->_viewport_y + areas.media.top) cy = r->_viewport_y + areas.media.top;
+        int cx = r->_viewport_x + areas.display.left + (area_w - sz.cx) / 2;
+        int cy = r->_viewport_y + areas.display.top + (area_h - sz.cy) / 2;
+        if (cx < r->_viewport_x + areas.display.left) cx = r->_viewport_x + areas.display.left;
+        if (cy < r->_viewport_y + areas.display.top) cy = r->_viewport_y + areas.display.top;
         gle_warnif(!TextOutW(dc, cx, cy, wide, len));
 
         gle_warnif(!SelectClipRgn(dc, NULL));

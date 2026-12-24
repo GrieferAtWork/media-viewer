@@ -83,18 +83,18 @@ static void t42_2_pane_is_a_child_window(Window* win)
     test_client_areas(win, &areas);
     RECT r;
     gle_warnif(!GetClientRect(pane, &r));
-    expect(r.right == areas.media.right - areas.media.left &&
-           r.bottom == areas.media.bottom - areas.media.top,
+    expect(r.right == areas.display.right - areas.display.left &&
+           r.bottom == areas.display.bottom - areas.display.top,
            "the pane is %dx%d, the display area is %dx%d", r.right, r.bottom,
-           areas.media.right - areas.media.left, areas.media.bottom - areas.media.top);
+           areas.display.right - areas.display.left, areas.display.bottom - areas.display.top);
 
     int ax0, ay0, ax1, ay1;
     display_area(win, &ax0, &ay0, &ax1, &ay1);
-    expect(ax0 == areas.media.left && ay0 == areas.media.top &&
-           ax1 == areas.media.right && ay1 == areas.media.bottom,
+    expect(ax0 == areas.display.left && ay0 == areas.display.top &&
+           ax1 == areas.display.right && ay1 == areas.display.bottom,
            "the pane sits at %d,%d..%d,%d instead of the display area %d,%d..%d,%d",
-           ax0, ay0, ax1, ay1, areas.media.left, areas.media.top,
-           areas.media.right, areas.media.bottom);
+           ax0, ay0, ax1, ay1, areas.display.left, areas.display.top,
+           areas.display.right, areas.display.bottom);
 
     POINT corners[2] = { { ax0, ay0 }, { ax1, ay1 } };
     MapWindowPoints(window_handle(win), pane, corners, 2);   /* no error code to check */

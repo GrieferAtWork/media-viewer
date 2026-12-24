@@ -386,7 +386,7 @@ static void client_and_areas(const MediaSplit* s, BarAreas* areas)
     app_assert(areas != NULL);
     areas->client_w = 0; areas->client_h = 0;
     areas->band = (RECT){0, 0, 0, 0};
-    areas->media = (RECT){0, 0, 0, 0};
+    areas->display = (RECT){0, 0, 0, 0};
 
     HWND hwnd = window_handle(s->_owner_window);
     RECT client;
@@ -457,10 +457,10 @@ bool split_rects(const MediaSplit* s, const BarAreas* areas,
                  PaneRect* media, PaneRect* text)
 {
     app_assert(areas != NULL);
-    int area_w = areas->media.right - areas->media.left;
-    int area_h = areas->media.bottom - areas->media.top;
+    int area_w = areas->display.right - areas->display.left;
+    int area_h = areas->display.bottom - areas->display.top;
 
-    media->x = areas->media.left; media->y = areas->media.top;
+    media->x = areas->display.left; media->y = areas->display.top;
     media->w = area_w;            media->h = area_h;
     text->x = 0;  text->y = 0;  text->w  = 0;        text->h  = 0;
 
@@ -496,8 +496,8 @@ bool split_separator_grab(const MediaSplit* s, int x, int y)
 {
     BarAreas areas;
     client_and_areas(s, &areas);
-    int area_w = areas.media.right - areas.media.left;
-    int area_h = areas.media.bottom - areas.media.top;
+    int area_w = areas.display.right - areas.display.left;
+    int area_h = areas.display.bottom - areas.display.top;
     if (!split_active(s) || area_w <= 0 || area_h <= 0) return false;
 
     const Config* cfg = window_config(s->_owner_window);
@@ -505,11 +505,11 @@ bool split_separator_grab(const MediaSplit* s, int x, int y)
     int grab = dpi_scale(SEPARATOR_GRAB_LOGICAL, window_dpi(s->_owner_window));
 
     if (layout_is_horizontal(cfg))
-        return y >= areas.media.top && y < areas.media.bottom &&
-               x >= areas.media.left + b - grab && x <= areas.media.left + b + grab;
+        return y >= areas.display.top && y < areas.display.bottom &&
+               x >= areas.display.left + b - grab && x <= areas.display.left + b + grab;
 
-    return x >= areas.media.left && x < areas.media.right &&
-           y >= areas.media.top + b - grab && y <= areas.media.top + b + grab;
+    return x >= areas.display.left && x < areas.display.right &&
+           y >= areas.display.top + b - grab && y <= areas.display.top + b + grab;
 }
 
 /* The pointer shape over the separator: the resize cursor of the axis the layout
@@ -535,14 +535,14 @@ void split_separator_drag(MediaSplit* s, int x, int y)
 {
     BarAreas areas;
     client_and_areas(s, &areas);
-    int area_w = areas.media.right - areas.media.left;
-    int area_h = areas.media.bottom - areas.media.top;
+    int area_w = areas.display.right - areas.display.left;
+    int area_h = areas.display.bottom - areas.display.top;
     if (!split_active(s) || area_w <= 0 || area_h <= 0) return;
 
     Config* cfg = window_config(s->_owner_window);
     bool horizontal = layout_is_horizontal(cfg);
     int span = horizontal ? area_w : area_h;
-    int at = (horizontal ? x : y) - (horizontal ? areas.media.left : areas.media.top);
+    int at = (horizontal ? x : y) - (horizontal ? areas.display.left : areas.display.top);
     if (at < 0) at = 0;
     if (at > span) at = span;
 
@@ -563,8 +563,8 @@ void split_separator_auto(MediaSplit* s)
 
     BarAreas areas;
     client_and_areas(s, &areas);
-    int area_w = areas.media.right - areas.media.left;
-    int area_h = areas.media.bottom - areas.media.top;
+    int area_w = areas.display.right - areas.display.left;
+    int area_h = areas.display.bottom - areas.display.top;
     if (!split_active(s) || area_w <= 0 || area_h <= 0) return;
 
     Media* media = split_shown_a(s);
@@ -644,10 +644,10 @@ static void blank_area(const Config* cfg, pixel_bgra* dst, int world_w, int worl
                (size_t)areas->band.left, world_w,
                areas->band.right - areas->band.left,
                areas->band.bottom - areas->band.top, cfg);
-    paint_area_background(vb + (size_t)areas->media.top * (size_t)world_w +
-                          (size_t)areas->media.left, world_w,
-                          areas->media.right - areas->media.left,
-                          areas->media.bottom - areas->media.top, 0, 0, 0, 0, cfg);
+    paint_area_background(vb + (size_t)areas->display.top * (size_t)world_w +
+                          (size_t)areas->display.left, world_w,
+                          areas->display.right - areas->display.left,
+                          areas->display.bottom - areas->display.top, 0, 0, 0, 0, cfg);
 }
 
 bool split_composite(MediaSplit* s, HDC dc, pixel_bgra* dst, int world_w, int world_h,

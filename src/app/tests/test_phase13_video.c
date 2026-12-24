@@ -482,7 +482,7 @@ static void t13_11_backdrop_tracks_view(Window* win)
     Frame* a = test_frame_capture(win, window_render(win));
     BarAreas areas;
     ui_bar_composite_band(window_bar(win), a->w, a->h, &areas);
-    int area_bottom = areas.media.bottom;
+    int area_bottom = areas.display.bottom;
 
     int off = area_pixels_off_colour(a, area_bottom, x0, y0, x1, y1, 0x11, 0x22, 0x33);
     expect(off == 0, "%d area pixels are not the display background", off);

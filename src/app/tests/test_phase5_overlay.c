@@ -49,7 +49,7 @@ static int media_area_bottom(Window* win)
 {
     BarAreas areas;
     test_client_areas(win, &areas);
-    return areas.media.bottom;
+    return areas.display.bottom;
 }
 static void media_origin(Window* win, int* ox, int* oy)
 {

@@ -64,8 +64,8 @@ static void display_area(Window* win, int* x0, int* y0, int* x1, int* y1)
 {
     BarAreas areas;
     test_client_areas(win, &areas);
-    *x0 = areas.media.left;  *y0 = areas.media.top;
-    *x1 = areas.media.right; *y1 = areas.media.bottom;
+    *x0 = areas.display.left;  *y0 = areas.display.top;
+    *x1 = areas.display.right; *y1 = areas.display.bottom;
 }
 
 /* The pixels the device last drew, sized to the display area. Caller frees. */
