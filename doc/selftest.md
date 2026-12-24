@@ -166,17 +166,6 @@ the issue starts.
 
 *Flaky tests go here*
 
-### T42.12
-
-```
-  FAIL  T42.12   the hardware decoder handed over a frame of format 23 instead of a device surface
-  FAIL  T42.12   1 frames of the video were copied back to memory
-  FAIL  T42.12   the device drew no frame of the video
-```
-
-Unknown reason. Format `23` maps to enum `AV_PIX_FMT_NV12`. The expected `AV_PIX_FMT_D3D11`
-would be `171`.
-
 ### T35.9
 
 ```

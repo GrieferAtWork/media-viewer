@@ -91,6 +91,43 @@ bool render_poll(Render* r)
    a frame out of the playback queue. */
 bool render_apply_stages(Render* r) { return split_poll(&r->_pipeline); }
 
+/* The pane renderer follows `gpu-rendering`: it comes up when the setting is on
+   and Direct3D can be taken, and is put aside when it is off. A window that
+   cannot get a device keeps the CPU composite; nothing else changes. The renderer
+   stays allocated once built, so the ids its textures hold remain valid for as
+   long as the window lives. */
+static void ensure_gpu(Render* r)   /* caller holds _gpu_lock */
+{
+    const Config* c = window_config(r->_owner_window);
+    r->_gpu_active = c->gpu_rendering;
+
+    if (!c->gpu_rendering) {
+        if (r->_gpu) gpu_hide(r->_gpu);
+        return;
+    }
+    if (!r->_gpu) r->_gpu = gpu_create(r->_owner_window);
+}
+
+/* The pane comes up before a unit is put on the pipeline: a decode that starts on
+   a loader thread shares the device of the pane that is already there, so the
+   renderer has to exist before that thread opens the file. The pane window belongs
+   to the UI thread, which is the one that calls this. */
+static void ensure_pane(Render* r)
+{
+    EnterCriticalSection(&r->_gpu_lock);
+    ensure_gpu(r);
+    LeaveCriticalSection(&r->_gpu_lock);
+}
+
+GpuRenderer* render_gpu(Render* render)   // [lock]
+{
+    app_assert(render != NULL);
+    EnterCriticalSection(&render->_gpu_lock);
+    GpuRenderer* gpu = render->_gpu_active ? render->_gpu : NULL;
+    LeaveCriticalSection(&render->_gpu_lock);
+    return gpu;
+}
+
 /* Put the view-order entry `path` on the pipeline: the media objects of its unit
    decode on their own loader threads, and the sides of the unit it replaces keep
    painting their panes until the new ones have something to show. Each media
@@ -98,6 +135,8 @@ bool render_apply_stages(Render* r) { return split_poll(&r->_pipeline); }
 void render_show(Render* r, const char* path)
 {
     if (!path || !path[0]) return;
+
+    ensure_pane(r);
 
     /* A unit that changed is a scene that changed: the new sides are composited
        straight away, so a navigation needs no other event to reach the screen. */
@@ -112,6 +151,7 @@ void render_show(Render* r, const char* path)
 void render_reload(Render* r)
 {
     app_assert(r != NULL);
+    ensure_pane(r);
     split_reload(&r->_pipeline);
 }
 
@@ -251,32 +291,6 @@ static HFONT ensure_font(Render* r)
 HFONT render_text_font(Render* r)
 {
     return ensure_font(r);
-}
-
-/* The pane renderer follows `gpu-rendering`: it comes up when the setting is on
-   and Direct3D can be taken, and is put aside when it is off. A window that
-   cannot get a device keeps the CPU composite; nothing else changes. The renderer
-   stays allocated once built, so the ids its textures hold remain valid for as
-   long as the window lives. */
-static void ensure_gpu(Render* r)   /* caller holds _gpu_lock */
-{
-    const Config* c = window_config(r->_owner_window);
-    r->_gpu_active = c->gpu_rendering;
-
-    if (!c->gpu_rendering) {
-        if (r->_gpu) gpu_hide(r->_gpu);
-        return;
-    }
-    if (!r->_gpu) r->_gpu = gpu_create(r->_owner_window);
-}
-
-GpuRenderer* render_gpu(Render* render)   // [lock]
-{
-    app_assert(render != NULL);
-    EnterCriticalSection(&render->_gpu_lock);
-    GpuRenderer* gpu = render->_gpu_active ? render->_gpu : NULL;
-    LeaveCriticalSection(&render->_gpu_lock);
-    return gpu;
 }
 
 /* Build this pipeline for the window it belongs to: its split reads that window's

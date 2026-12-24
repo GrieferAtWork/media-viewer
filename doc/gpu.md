@@ -19,6 +19,10 @@ before.
 when Direct3D cannot be loaded, the device cannot be created or the swap chain
 fails — media then go through the CPU composite and nothing else changes.
 
+The renderer is built before a unit goes on the pipeline (`render_show`,
+`render_reload`), so a decode that starts on a loader thread finds the device it
+is going to share already in place.
+
 The renderer is built once and stays allocated for the life of the window even
 when the setting is turned off. Turning the switch off hides the pane (`gpu_hide`)
 and copies the device picture back into ordinary memory (`gpu_picture_image`) so
