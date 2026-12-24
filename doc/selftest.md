@@ -33,26 +33,26 @@ tests the optimized build).
 | 19 | T19.1 – T19.13 | WebP decoding, canvas compositing, seeking, playback |
 | 20 | T20.1 – T20.9 | camera raw via LibRaw |
 | 21 | T21.1 – T21.17 | PCX/DCX pages, palettes, RLE, page walking, cancellation |
-| 22 | T22.1 – T22.21 | TIFF via libtiff: pixel formats, PackBits/LZW/JBIG/LZMA/Zstd/LERC, tiles, page walking, BigTIFF, big-endian, libraw sub-decoder, cancellation |
-| 23 | T23.1 – T23.13 | JBIG via libjbig: routing, geometry, bi-level/multi-plane pixels, progressive layers, stripes, cancellation |
-| 24 | T24.1 – T24.16 | Lerc via liblerc: routing, geometry, band layouts, alpha, masks, value-range scaling, codec versions, cancellation |
-| 25 | T25.1 – T25.16 | JPEG 2000 via libopenjpeg: routing, headers, geometry, RGB/gray/alpha, multi-tile, bare codestreams, cancellation |
-| 26 | T26.1 – T26.18 | JPEG XL via libjxl: routing, headers, geometry, RGB/gray/alpha, containers, previews, animations, seeking, cancellation |
-| 27 | T27.1 – T27.14 | farbfeld: routing, magic, geometry, RGBA pixels, 16-bit scaling, cancellation |
-| 29 | T29.1 – T29.19 | AVIF via libavif: routing, brand rule, geometry, loop counts, pixel formats, frame sequences, seeking, cancellation |
-| 30 | T30.1 – T30.15 | WBMP: routing, header rule, geometry, black/white pixels, padded rows, cancellation |
-| 31 | T31.1 – T31.22 | Sun Raster: routing, magic, geometry, bit depths, colour maps, RLE, concatenated frames, cancellation |
-| 32 | T32.1 – T32.22 | SGI: routing, magic, geometry, plane order, alpha, RLE, cancellation |
-| 33 | T33.1 – T33.18 | DDS: routing, magic, geometry, mask-driven channels, luminance/alpha formats, BC1/BC2/BC3, DX10 headers, mip levels, cancellation |
-| 34 | T34.1 – T34.20 | Paint.NET: routing, magic, geometry, the header preview, layer surfaces, blend modes, opacity, invisible layers, chunk order, cancellation |
-| 35 | T35.1 – T35.15 | Layer visibility: names, defaults and the file's own visibility reported by a decoder, requested compositing, meaningless requests, decoders without layers, the "Layers" menu entry, its sub-menu, toggling, reload, navigation, the recompose re-using the open context on a loader worker, worker release for a resting layered still, a preloaded layered file decoded once, a back-and-forth step that recomposes nothing |
-| 36 | T36.1 – T36.11 | The layer list on the band: the button only with layered media and its glyph, its far-end placement and the gap around it for every band position and alignment, the list carrying the sub-menu's entries, its box facing the window centre, a release over an entry flipping that layer and recomposing, a release on the button keeping the list open, a press elsewhere closing it without swallowing the click, the highlight following the pointer, the entries following the media on screen, a narrow band dropping the button, a list that cannot fit staying closed |
-| 37 | T37.1 – T37.10 | Layers in JPEG XL: every codestream frame a named layer in file order, all layers painted reproducing the picture the file displays, a layer left out, a crop and an add blend, a request past the last frame, the visibility carried by every frame of a run, the "Layers" menu entry and its entries, a click recomposing a still, a flip holding while frames advance, the band's layer button over a run |
-| 38 | T38.1 – T38.16 | PSD/PSB: `.psd` and `.psb` routing by extension and header, a one-layer document, the layer list in display order with group-path names and the file's visibility, a layer left out, a layer hidden in the file, every blend mode, dissolve, a layer clipped to the canvas, a large-format `.psb`, the flattened composite as the thumbnail, a missing composite, a document with no layers, cancellation, the band's layer button, a hidden group hiding its layers |
-| 39 | T39.1 – T39.14 | Remembered layer visibility: the `layer_states` round trip, the switch keeping it shut, the mark glyph's coverage, nothing written for an untouched file, a changed selection written when the item leaves the screen, a reopened file composing the remembered visibility with its first picture and no recompose, a selection put back leaving no row, the band button marked when the layers differ, a middle click on it putting every layer back, the menu and the layer list marking the entries that differ, a remembered selection marked on the next opening, `bind-reset-layers` unbound by default and runnable once bound, a picture whose handler reports no layers never opening the database |
-| 40 | T40.1 – T40.10 | Session restore after a reboot: the session file name carrying the process id, a round trip of geometry + media + order, the split pair, restoring into an empty window, the session end writing the file and registering nothing, nothing written when the switch is off, the settings dialog arming and disarming the restart, a geometry-only config change not saved, a saved config keeping the geometry it read, foreign and truncated files refused |
-| 41 | T41.1 – T41.17 | PSD/PSB layer kinds: a raster mask trimming a layer, the mask's default value outside its rectangle, an inverted mask, a disabled mask, a vector mask path, a layer clipped to its base, blending ranges, a group's opacity, a solid-colour record, 16- and 32-bit samples, grayscale and bitmap, indexed, CMYK, Lab and multichannel, a masked `.psb` layer, the embedded thumbnail as the preview, the composite beating the thumbnail, the band's layer button on a masked file |
-| 42 | T42.1 – T42.45 | GPU media rendering: the switch off leaves the CPU picture untouched, the media rect being a child window with its own swap chain, a 1:1 view read back from the device, device-drawn backdrop and transparency, no CPU mirror of an uploaded picture, pan/zoom without a re-upload, the refined downsample drawn from its own texture, one upload per animation frame, the loading overlay staying on the CPU, an exact picture after the switch is turned off mid-session, a texture released by an item destroyed mid-decode, a `d3d11va`-decoded video drawn straight from its decoder surface, a zoomed or panned view that matches the CPU picture, a window resize resizing the pane and its swap chain, a frame decoded in memory reaching the pane, the pane's mouse events reaching the window's input handling, the media a navigation lands on being shown, a pane waiting for a decode that outlived its window, a text media hiding the media pane and bringing it back on the way to an image, every pan step drawn through the pane, an opaque media hiding the backdrop, a pan leaving no pixel buffers or textures behind, one presentation per composite, zoom steps keeping the aspect, a layer toggle redrawing the pane, checker tiles staying anchored to the client origin through pans and drags, an alpha media matching the CPU at every pan step, layer toggles flickering nothing, a streamed video advancing on the pane instead of stopping at its thumbnail, a resumed refinement pass drawing the rect it queued, cells carried by a pan painting the whole rect with no row averaged again, a pan at the same zoom keeping the refined picture, a transparent refined downsample whose carried cells still show the backdrop tiles of the rect they sit in, a pane revealed only by the frame it presents |
+| 22 | T22.1 – T22.21 | TIFF via libtiff |
+| 23 | T23.1 – T23.13 | JBIG via libjbig |
+| 24 | T24.1 – T24.16 | Lerc via liblerc |
+| 25 | T25.1 – T25.16 | JPEG 2000 via libopenjpeg |
+| 26 | T26.1 – T26.18 | JPEG XL via libjxl |
+| 27 | T27.1 – T27.14 | farbfeld |
+| 29 | T29.1 – T29.19 | AVIF via libavif |
+| 30 | T30.1 – T30.15 | WBMP |
+| 31 | T31.1 – T31.22 | Sun Raster |
+| 32 | T32.1 – T32.22 | SGI |
+| 33 | T33.1 – T33.18 | DDS |
+| 34 | T34.1 – T34.20 | Paint.NET |
+| 35 | T35.1 – T35.15 | Layer visibility |
+| 36 | T36.1 – T36.11 | The layer list on the band |
+| 37 | T37.1 – T37.10 | Layers in JPEG XL |
+| 38 | T38.1 – T38.16 | PSD/PSB |
+| 39 | T39.1 – T39.14 | Remembered layer visibility |
+| 40 | T40.1 – T40.10 | Session restore after a reboot |
+| 41 | T41.1 – T41.17 | PSD/PSB layer kinds |
+| 42 | T42.1 – T42.45 | GPU media rendering |
 
 ## Waiting for asynchronous work
 

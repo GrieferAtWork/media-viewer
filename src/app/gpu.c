@@ -607,6 +607,7 @@ GpuRenderer* gpu_create(Window* owner_window)   // [lock]
                                  0, 0, w, h, window_handle(owner_window),
                                  NULL, NULL, NULL);
     if (!gpu->_pane) { free(gpu); return NULL; }
+    /* gpu->_pane is revealed by gpu_present, never by placement */
 
     DXGI_SWAP_CHAIN_DESC chain;
     memset(&chain, 0, sizeof chain);
@@ -692,7 +693,6 @@ GpuRenderer* gpu_create(Window* owner_window)   // [lock]
         return NULL;
     }
 
-    ShowWindow(gpu->_pane, SW_HIDE);   /* revealed by gpu_present, never by placement */
     return gpu;
 }
 
