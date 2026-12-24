@@ -353,6 +353,11 @@ bool media_composite(Media* m, HDC dc, pixel_bgra* dst, int world_w, int world_h
     /* A text media is the pane: the composite fills the area it sits on and the
        pane's own pixels come from Scintilla. */
     if (media_kind(m) == KIND_TEXT && textview_has_document(&m->_textview)) {
+        /* The text pane covers the display area: the media pane has nothing to
+            show and stays out of the way. */
+        GpuRenderer* pane_gpu = render_gpu(window_render(m->_owner_window));
+        if (pane_gpu) gpu_hide(pane_gpu);
+
         int vx = (world_w - client_w) / 2;
         int vy = (world_h - client_h) / 2;
         *view_x = vx; *view_y = vy;

@@ -21,6 +21,7 @@
 #include "../transform.h"
 #include "../ui_bar.h"
 #include "../util.h"
+#include "../textview.h"
 #include "../video.h"
 #include "../window.h"
 
@@ -617,6 +618,63 @@ static void t42_17_navigation_shows_the_new_media(Window* win)
                                       "the pane shows the media navigation landed on");
 }
 
+/* ------------------------------------- T42.19 a text media puts the pane aside */
+
+static void t42_19_a_text_media_hides_the_pane(Window* win)
+{
+    gpu_on(win);
+    require_fixture_media100x50_ppm();
+    require_fixture_text_lf_txt();
+
+    Frame* f = test_scene(win, "media100x50.ppm", 400, 300);
+    test_frame_free(f);
+
+    GpuRenderer* gpu = pane_of(win);
+    expect(gpu != NULL, "the media pane has no device: %s", util_last_error());
+    if (!gpu) return;
+    expect(gpu_is_visible(gpu), "the pane is hidden while an image is on screen");
+
+    int ax0, ay0, ax1, ay1;
+    display_area(win, &ax0, &ay0, &ax1, &ay1);
+
+    char* txt = fixture_path("text_lf.txt");
+    expect(test_render_load(window_render(win), txt), "the text media did not display: %s",
+           util_last_error());
+    free(txt);
+    ui_invalidate(window_render(win));
+    test_input_pump(win);
+
+    TextView* pane = render_textview(window_render(win));
+    expect(test_textview_is_showing(pane), "the text media produced no text pane");
+    expect(!gpu_is_visible(gpu), "the media pane still covers the text pane of a text media");
+
+    HWND tv = pane ? textview_handle(pane) : NULL;
+    expect(tv != NULL, "the text pane has no window");
+    if (tv) {
+        RECT r;
+        gle_warnif(!GetWindowRect(tv, &r));
+        POINT a = { r.left, r.top }, b = { r.right, r.bottom };
+        gle_warnif(!ScreenToClient(window_handle(win), &a));
+        gle_warnif(!ScreenToClient(window_handle(win), &b));
+        expect(a.x == ax0 && a.y == ay0 && b.x == ax1 && b.y == ay1,
+               "the text pane sits at %d,%d..%d,%d instead of the display area %d,%d..%d,%d",
+               a.x, a.y, b.x, b.y, ax0, ay0, ax1, ay1);
+    }
+
+    /* Going back to the image brings the pane back. */
+    char* img = fixture_path("media100x50.ppm");
+    expect(test_render_load(window_render(win), img), "the image did not come back: %s",
+           util_last_error());
+    free(img);
+    ui_invalidate(window_render(win));
+    test_input_pump(win);
+
+    expect(gpu_is_visible(gpu), "the media pane stayed hidden after the image returned");
+    expect_pane_on_the_display_area(win, "the pane after the image came back");
+    expect_device_is_the_media_texels(win, 13, 100, 50, 0,
+                                      "the pane shows the image again");
+}
+
 /* ------------------------------------- T42.12 a GPU-decoded video is drawn whole */
 
 static void t42_12_video_frames_stay_on_the_device(Window* win)
@@ -980,6 +1038,7 @@ const Test phase42_gpu_tests[] = {
     INTEGRATION_TEST("T42.16", "the pane's events reach the window's input handling",        t42_16_pane_events_reach_the_window),
     INTEGRATION_TEST("T42.17", "the media a navigation lands on is shown",                   t42_17_navigation_shows_the_new_media),
     INTEGRATION_TEST("T42.18", "a pane waits for a decode that outlived its window",         t42_18_decode_outlives_the_window),
+    INTEGRATION_TEST("T42.19", "a text media puts the media pane out of the way",             t42_19_a_text_media_hides_the_pane),
     INTEGRATION_TEST("T42.41", "a resumed refinement pass draws the rect it queued",         t42_41_resumed_refinement_covers_its_rect),
     INTEGRATION_TEST("T42.42", "refined cells carried over by a pan still paint the rect",   t42_42_carried_cells_still_paint),
     INTEGRATION_TEST("T42.43", "a pan at the same zoom keeps the refined picture",           t42_43_a_pan_keeps_the_refined_cells),

@@ -42,7 +42,9 @@ redraw, so it never shows a frame at a place it no longer covers.
 the off-screen render target to the pane's size. Every view of the old render
 target is released before `ResizeBuffers`, which requires every reference to the
 old buffers to be gone; a stale view keeps the texture it looks at alive.
-`gpu_hide` shows no picture and hides the window.
+`gpu_hide` shows no picture and hides the window. A media whose picture is not the
+device's - a text item, whose pane is the display area - gets its pane hidden
+before the composite runs, so nothing covers the text pane.
 
 Mouse messages the pane window receives (`WM_MOUSEMOVE`, the button messages,
 `WM_MOUSEWHEEL`, `WM_MOUSEHWHEEL`, `WM_SETCURSOR`, `WM_MOUSELEAVE` and `WM_INPUT`)
