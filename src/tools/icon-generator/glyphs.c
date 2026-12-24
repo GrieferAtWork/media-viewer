@@ -238,7 +238,7 @@ static void icon_zoom_out(Glyph* g)
     g_seg(g, 4.2, 6.8, 9.4, 6.8, 1.7);
 }
 
-/* The zoom rules: the outlined square is the media area, the solid shape inside
+/* The zoom rules: the outlined square is the display area, the solid shape inside
    it the media as that rule displays it. */
 static void g_pane(Glyph* g)
 {

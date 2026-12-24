@@ -32,7 +32,7 @@ static void bar_on(Window* win)
 
 /* --------------------------------------------------------------- T2.28 */
 
-/* The band hugs the configured edge and the media area is the client area left
+/* The band hugs the configured edge and the display area is the client area left
    over: a bottom/top band costs rows, a left/right band costs columns. */
 static void t2_28_the_band_sits_on_the_configured_edge(Window* win)
 {
@@ -75,7 +75,7 @@ static void t2_28_the_band_sits_on_the_configured_edge(Window* win)
                band.left, band.top, band.right, band.bottom);
         expect(areas.display.left == media.left && areas.display.top == media.top &&
                areas.display.right == media.right && areas.display.bottom == media.bottom,
-               "the media area beside a %s band is (%d,%d)-(%d,%d), expected (%d,%d)-(%d,%d)",
+               "the display area beside a %s band is (%d,%d)-(%d,%d), expected (%d,%d)-(%d,%d)",
                positions[i].key, areas.display.left, areas.display.top, areas.display.right, areas.display.bottom,
                media.left, media.top, media.right, media.bottom);
 
@@ -85,7 +85,7 @@ static void t2_28_the_band_sits_on_the_configured_edge(Window* win)
                          color_bgr_aspixel(cfg->bar_bg, 255),
                          "the band is not painted with the bar colour");
 
-        /* The row or column the media area starts with, right beside the band,
+        /* The row or column the display area starts with, right beside the band,
            is display background: the placeholder text sits in the middle. */
         switch (positions[i].want) {
             case BAR_POS_TOP:
@@ -119,7 +119,7 @@ static void t2_28_the_band_sits_on_the_configured_edge(Window* win)
 /* --------------------------------------------------------------- T2.29 */
 
 /* `bar-thickness` is measured across the bar: a side bar gets that many columns,
-   and a thickness bigger than the client leaves no media area at all. */
+   and a thickness bigger than the client leaves no display area at all. */
 static void t2_29_thickness_is_measured_across_the_bar(Window* win)
 {
     Config* cfg = window_config(win);
@@ -144,7 +144,7 @@ static void t2_29_thickness_is_measured_across_the_bar(Window* win)
     expect(areas.display.left == thick, "the media starts at column %d, not %d",
            areas.display.left, thick);
 
-    /* Thicker than the client: the band fills the window, there is no media area. */
+    /* Thicker than the client: the band fills the window, there is no display area. */
     config_set_int(cfg, "bar-thickness", 100000);
     ui_invalidate(window_render(win));
     test_input_pump(win);
@@ -152,7 +152,7 @@ static void t2_29_thickness_is_measured_across_the_bar(Window* win)
     test_client_areas(win, &areas);
     expect(areas.band.left == 0 && areas.band.right == cw,
            "a band thicker than the client does not fill it");
-    expect(areas.display.right <= areas.display.left, "the band left a media area to paint");
+    expect(areas.display.right <= areas.display.left, "the band left a display area to paint");
 
     config_reset(cfg);
     config_set(cfg, "gpu-rendering", "false");   /* the pane is on by default */

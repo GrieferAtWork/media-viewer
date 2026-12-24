@@ -379,7 +379,7 @@ bool split_item_in_unit(const MediaSplit* s, const char* path)
 
 /* ------------------------------------------------------------- the panes */
 
-/* The client area, the control-bar band, and the media area beside it. */
+/* The client area, the control-bar band, and the display area beside it. */
 static void client_and_areas(const MediaSplit* s, BarAreas* areas)
 {
     app_assert(s != NULL);
@@ -408,7 +408,7 @@ static bool layout_is_vertical(const Config* cfg)
 }
 
 /* The ratio range the separator may take: `limit` mirrored around 0.5, tightened
-   so the boundary sits at least one device pixel inside the media area. The grab
+   so the boundary sits at least one device pixel inside the display area. The grab
    zone reaches a screen pixel at either end of the range, so a separator is never
    out of reach. */
 static void ratio_bounds(int span, double limit, double* lo, double* hi)
@@ -628,9 +628,9 @@ static void adopt_panes(MediaSplit* s)
     if (!s->_b || media_item_present(s->_b)) { release(s->_prev_b); s->_prev_b = NULL; }
 }
 
-/* The media area with nothing in it: the control-bar band and the display
+/* The display area with nothing in it: the control-bar band and the display
    background, viewport centred. */
-static void blank_area(const Config* cfg, pixel_bgra* dst, int world_w, int world_h,
+static void blank_display_area(const Config* cfg, pixel_bgra* dst, int world_w, int world_h,
                        const BarAreas* areas, int* view_x, int* view_y)
 {
     int client_w = areas->client_w, client_h = areas->client_h;
@@ -644,7 +644,7 @@ static void blank_area(const Config* cfg, pixel_bgra* dst, int world_w, int worl
                (size_t)areas->band.left, world_w,
                areas->band.right - areas->band.left,
                areas->band.bottom - areas->band.top, cfg);
-    paint_area_background(vb + (size_t)areas->display.top * (size_t)world_w +
+    paint_display_background(vb + (size_t)areas->display.top * (size_t)world_w +
                           (size_t)areas->display.left, world_w,
                           areas->display.right - areas->display.left,
                           areas->display.bottom - areas->display.top, 0, 0, 0, 0, cfg);
@@ -672,13 +672,13 @@ bool split_composite(MediaSplit* s, HDC dc, pixel_bgra* dst, int world_w, int wo
                                         areas->client_w, areas->client_h, areas, &media);
 
     if (!painted) {
-        /* Nothing fills the media area. While one of the unit's files is still
+        /* Nothing fills the display area. While one of the unit's files is still
            decoding it is painted with the loading text; otherwise render.c puts
            the status text here. */
         bool overlay = (s->_a && media_overlay_wanted(s->_a)) ||
                        (s->_b && media_overlay_wanted(s->_b));
         if (!overlay) return false;
-        blank_area(window_config(s->_owner_window), dst, world_w, world_h, areas, view_x, view_y);
+        blank_display_area(window_config(s->_owner_window), dst, world_w, world_h, areas, view_x, view_y);
     }
 
     /* A pane held by the unit this one replaced carries the loading text of the

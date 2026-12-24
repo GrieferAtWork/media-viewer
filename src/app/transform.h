@@ -6,8 +6,8 @@
 #include "config.h"   /* ZoomMode */
 
 /* --------------------------------------------------------------------------
-   transform.c - zoom/pan of one media area, in whole numbers: zoom = zn/zd
-   (reduced, positive), centre = (area_w/2 + pan_x, area_h/2 + pan_y). No
+   transform.c - zoom/pan of one media pane, in whole numbers: zoom = zn/zd
+   (reduced, positive), centre = (pane_w/2 + pan_x, pane_h/2 + pan_y). No
    floating point anywhere. doc/transform.md.
    -------------------------------------------------------------------------- */
 
@@ -27,9 +27,9 @@ typedef struct MediaRect {
 typedef struct Transform {
     ZoomMode  _mode;            /* the zoom rule currently in effect */
     long long _zn, _zd;         /* the custom zoom, reduced */
-    long long _pan_x, _pan_y;   /* device pixels off the area centre */
+    long long _pan_x, _pan_y;   /* device pixels off the pane centre */
     int _media_w, _media_h;     /* the media, in its own pixels */
-    int _area_w, _area_h;       /* the area the media is fitted to */
+    int _pane_w, _pane_h;       /* the pane the media is fitted to */
     int _paint_limit;           /* largest displayed side the handler can draw */
     const Config* _config;      /* [1..1] [const] the app's settings */
 } Transform;
@@ -38,7 +38,7 @@ typedef struct Transform {
    (the still-image key), no pan, nothing fitted yet. */
 void transform_init(Transform* t, Config* cfg);
 
-/* Called by the media model whenever the media or the media area changes.
+/* Called by the media model whenever the media or its pane changes.
    `paint_limit` is the largest displayed side the handler can produce: a pixel
    handler uses DISPLAY_LIMIT, a handler that rasterizes on demand the range its
    rasterizer addresses. */

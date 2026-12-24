@@ -25,12 +25,12 @@
    Phase 11, part 2: the split-screen unit.
 
    A media file and the .txt of the same name directly beside it in the view
-   order is one unit: the media in one pane of the media area, the description
+   order is one unit: the media in one pane of the display area, the description
    in the other. The pane is a child window, so its pixels are not in the
    composite - its geometry comes from its HWND, the media half from pixels.
    -------------------------------------------------------------------------- */
 
-static void media_area(Window* win, BarAreas* areas, int* w, int* bottom)
+static void display_area(Window* win, BarAreas* areas, int* w, int* bottom)
 {
     test_client_areas(win, areas);
     *w = areas->display.right - areas->display.left;
@@ -135,7 +135,7 @@ static void t11_13_a_pair_is_one_unit(Window* win)
 
     int w, bottom;
     BarAreas areas;
-    media_area(win, &areas, &w, &bottom);
+    display_area(win, &areas, &w, &bottom);
     int half = w / 2;
 
     PaneRect pane, tp;
@@ -270,7 +270,7 @@ static void t11_16_the_five_layouts(Window* win)
 
         int w, bottom;
         BarAreas areas;
-        media_area(win, &areas, &w, &bottom);
+        display_area(win, &areas, &w, &bottom);
         PaneRect pane, tp;
         bool split = split_rects(render_split(window_render(win)), &areas, &pane, &tp);
 
@@ -332,7 +332,7 @@ static void t11_17_the_separator_is_draggable(Window* win)
 
     int w, bottom;
     BarAreas areas;
-    media_area(win, &areas, &w, &bottom);
+    display_area(win, &areas, &w, &bottom);
     int b = w / 2;
 
     input_handle_mouse_down(win, b + 100, bottom / 2);
@@ -572,7 +572,7 @@ static void t11_24_zoom_stays_in_the_media_pane(Window* win)
 
     int w, bottom;
     BarAreas areas;
-    media_area(win, &areas, &w, &bottom);
+    display_area(win, &areas, &w, &bottom);
     PaneRect pane, tp;
     split_rects(render_split(window_render(win)), &areas, &pane, &tp);
 
@@ -609,7 +609,7 @@ static void t11_25_a_media_click_clears_the_pane_focus(Window* win)
 
     int w, bottom;
     BarAreas areas;
-    media_area(win, &areas, &w, &bottom);
+    display_area(win, &areas, &w, &bottom);
     PaneRect pane, tp;
     expect(split_rects(render_split(window_render(win)), &areas, &pane, &tp), "the unit produced no panes");
 
@@ -643,7 +643,7 @@ static void t11_26_the_separator_shows_the_resize_cursor(Window* win)
 
     int w, bottom;
     BarAreas areas;
-    media_area(win, &areas, &w, &bottom);
+    display_area(win, &areas, &w, &bottom);
     int b = w / 2;
 
     expect(input_cursor_at(win, b, bottom / 2) == LoadCursor(NULL, IDC_SIZEWE),
@@ -711,7 +711,7 @@ static void t11_27_none_layout_keeps_the_files_apart(Window* win)
 
     int w, bottom;
     BarAreas areas;
-    media_area(win, &areas, &w, &bottom);
+    display_area(win, &areas, &w, &bottom);
     PaneRect pane, tp;
     expect(!split_rects(render_split(window_render(win)), &areas, &pane, &tp), "layout none still divided the area");
     expect(pane.x == 0 && pane.y == 0 && pane.w == w && pane.h == bottom,
@@ -729,7 +729,7 @@ static void t11_27_none_layout_keeps_the_files_apart(Window* win)
     int px, py, pw, ph;
     expect(pane_rect(win, &px, &py, &pw, &ph), "the pane's geometry cannot be read");
     expect(px == 0 && py == 0 && pw == w && ph == bottom,
-           "the pane is (%d,%d) %dx%d, not the whole media area", px, py, pw, ph);
+           "the pane is (%d,%d) %dx%d, not the whole display area", px, py, pw, ph);
 
     test_frame_free(f);
     free(media);
@@ -827,7 +827,7 @@ static void t11_29_the_pattern_decides_the_description(Window* win)
 
 /* -------------------------------------------------------------- T11.30 */
 
-/* A .md on its own is read by the text loader: the pane covers the media area. */
+/* A .md on its own is read by the text loader: the pane covers the display area. */
 static void t11_30_a_markdown_file_is_text(Window* win)
 {
     require_fixture_mdpair_md();
@@ -862,7 +862,7 @@ static void t11_37_a_double_click_on_the_separator_positions_it(Window* win)
 
     int w, bottom;
     BarAreas areas;
-    media_area(win, &areas, &w, &bottom);
+    display_area(win, &areas, &w, &bottom);
     int b = (int)(0.5 * w + 0.5);
 
     int auto_before = test_input_command_exec_count(win, CMD_AUTO_SEPARATOR);
@@ -934,7 +934,7 @@ static void t11_38_auto_positioning_follows_the_layout(Window* win)
 
         int w, bottom;
         BarAreas areas;
-        media_area(win, &areas, &w, &bottom);
+        display_area(win, &areas, &w, &bottom);
         PaneRect pane, tp;
         expect(split_rects(render_split(window_render(win)), &areas, &pane, &tp),
                "%s produced no panes", cases[i].layout);
@@ -968,7 +968,7 @@ static void t11_39_the_limits_hold_the_separator_back(Window* win)
     Frame* f = load_unit(win, "pair.png", "pair.txt");
     int w, bottom;
     BarAreas areas;
-    media_area(win, &areas, &w, &bottom);
+    display_area(win, &areas, &w, &bottom);
 
     config_set(cfg, "split-separator", "0.5");
     split_separator_auto(render_split(window_render(win)));

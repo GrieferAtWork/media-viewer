@@ -372,7 +372,7 @@ static void t7_7_WASD_pan(Window* win)
 {
     require_fixture_media100x50_ppm();
     Config* cfg = window_config(win);
-    config_set(cfg, "control-bar-visibility", "never");   /* the bar would shrink the media area */
+    config_set(cfg, "control-bar-visibility", "never");   /* the bar would shrink the display area */
     Frame* f = test_scene(win, "media100x50.ppm", 200, 200);
 
     int x0, y0, x1, y1;

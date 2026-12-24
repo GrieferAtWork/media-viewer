@@ -24,7 +24,7 @@ the user toggles a layer with a single click: press the button, drag onto a laye
 - Flow 2 (full click) must also work: mouse-down + mouse-up on the layer button leaves the
   menu visible; moving the mouse over a layer and toggling it closes the menu.
 - The menu closes only when one of its options is toggled, or when the user clicks
-  somewhere outside it (media area, another button, etc. - i.e. the menu loses focus).
+  somewhere outside it (display area, another button, etc. - i.e. the menu loses focus).
   That click-elsewhere event is not consumed by the menu.
 
 **Tests**
@@ -47,7 +47,7 @@ the user toggles a layer with a single click: press the button, drag onto a laye
 - `T36.6 a release on the button keeps the list open` — press and release on the button
   leaves the list standing; a click on an entry then flips that layer and closes the list.
 - `T36.7 a press elsewhere closes the list and is not eaten` — a press on another band
-  button closes the list and still runs that button's command; a press in the media area
+  button closes the list and still runs that button's command; a press in the display area
   closes it and still counts as a click there.
 - `T36.8 the highlighted entry follows the pointer` — moving over each entry highlights it,
   moving out of the box highlights none.

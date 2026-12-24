@@ -112,7 +112,7 @@ struct Media {
        viewport or the display colour differ from these; the band is painted whole by
        every composite. */
     bool            _bg_valid;                          /* true when the fields below describe a painted area */
-    int             _bg_w, _bg_h;                       /* [valid_if(_bg_valid)] media area size */
+    int             _bg_w, _bg_h;                       /* [valid_if(_bg_valid)] display area size */
     RECT            _bg_band;                           /* [valid_if(_bg_valid)] the control bar's box */
     int             _bg_vx, _bg_vy;                     /* [valid_if(_bg_valid)] viewport origin it was painted at */
     int             _bg_x0, _bg_y0, _bg_x1, _bg_y1;     /* [valid_if(_bg_valid)] media rect left unpainted */

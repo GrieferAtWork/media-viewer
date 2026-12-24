@@ -89,14 +89,14 @@ static void t7_54_multimedia_keys(Window* win)
     test_ui_send_key(win, VK_MEDIA_PLAY_PAUSE);
     expect(test_input_command_exec_count(win, CMD_PLAY_PAUSE) == before,
            "media_play_pause still ran play/pause after being unbound");
-    config_set(cfg, "bind-play-pause", "space, left_click_on_media, media_play_pause");
+    config_set(cfg, "bind-play-pause", "space, left_click_on_display, media_play_pause");
 
     test_frame_free(f);
 }
 
 /* -------------------------------------------------------------- T7.55 */
 
-/* The mouse back and forward buttons navigate, in the media area as well as in
+/* The mouse back and forward buttons navigate, in the display area as well as in
    the control-bar band: they are bound to the "anywhere" area. */
 static void t7_55_mouse_back_and_forward(Window* win)
 {
@@ -133,7 +133,7 @@ static void t7_55_mouse_back_and_forward(Window* win)
 
 /* -------------------------------------------------------------- T7.56 */
 
-/* A gesture bound "_on_media" fires only above the control-bar band; the same
+/* A gesture bound "_on_display" fires only above the control-bar band; the same
    gesture without the suffix fires everywhere. */
 static void t7_56_gesture_area(Window* win)
 {
@@ -147,8 +147,8 @@ static void t7_56_gesture_area(Window* win)
     window_get_client_size(win, &cw, &ch);
     int band_top = test_band_top(win);
 
-    config_set(cfg, "bind-explorer", "mouse_forward_on_media");
-    expect(bound_gesture(CMD_SHOW_IN_EXPLORER, GEST_FORWARD_BUTTON, AREA_MEDIA),
+    config_set(cfg, "bind-explorer", "mouse_forward_on_display");
+    expect(bound_gesture(CMD_SHOW_IN_EXPLORER, GEST_FORWARD_BUTTON, AREA_DISPLAY),
            "bind-explorer lost its media-restricted trigger");
 
     int before = test_input_command_exec_count(win, CMD_SHOW_IN_EXPLORER);
@@ -319,7 +319,7 @@ static void t7_60_middle_click(Window* win)
     Frame* f = test_scene(win, "seed8.png", 600, 400);
     ui_invalidate(window_render(win));
 
-    config_set(cfg, "bind-zoom-cycle", "o, middle_click_on_media");
+    config_set(cfg, "bind-zoom-cycle", "o, middle_click_on_display");
     int cw = 0, ch = 0;
     window_get_client_size(win, &cw, &ch);
     int band_top = test_band_top(win);
@@ -394,12 +394,12 @@ static void t7_62_binding_round_trip(void)
     Config* cfg = app_config(test_app());
     test_config_here("t7-62.ini");
 
-    config_set(cfg, "bind-next", "right, mouse_forward_on_media, shift+n, media_next");
+    config_set(cfg, "bind-next", "right, mouse_forward_on_display, shift+n, media_next");
     expect(test_config_binding_count(cfg, CMD_NEXT) == 4,
            "bind-next carries %d triggers", test_config_binding_count(cfg, CMD_NEXT));
 
     char* text = test_config_value_text(cfg, "bind-next");
-    expect(text && strcmp(text, "right, mouse_forward_on_media, shift+n, media_next") == 0,
+    expect(text && strcmp(text, "right, mouse_forward_on_display, shift+n, media_next") == 0,
            "bind-next serialises as '%s'", text ? text : "");
     free(text);
 
@@ -408,7 +408,7 @@ static void t7_62_binding_round_trip(void)
 
     expect(test_config_binding_count(cfg, CMD_NEXT) == 4,
            "the reloaded bind-next carries %d triggers", test_config_binding_count(cfg, CMD_NEXT));
-    expect(bound_gesture(CMD_NEXT, GEST_FORWARD_BUTTON, AREA_MEDIA),
+    expect(bound_gesture(CMD_NEXT, GEST_FORWARD_BUTTON, AREA_DISPLAY),
            "the reloaded list lost the media-restricted gesture");
     expect(bound_key(CMD_NEXT, 'N', KEY_MOD_SHIFT), "the reloaded list lost shift+n");
 

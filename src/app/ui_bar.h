@@ -140,7 +140,7 @@ bool  ui_bar_is_vertical(UIBar* bar);
    side bar; 0 when the bar is hidden. */
 int   ui_bar_thickness(UIBar* bar);
 
-/* The band's box clamped to the client area, and the media area left of it.
+/* The band's box clamped to the client area, and the display area left of it.
    `band` is empty when there is no bar. */
 void  ui_bar_band_rect(UIBar* bar, int client_w, int client_h, RECT* band, RECT* display);
 
@@ -148,7 +148,7 @@ void  ui_bar_band_rect(UIBar* bar, int client_w, int client_h, RECT* band, RECT*
 bool  ui_bar_band_contains(UIBar* bar, int x, int y, int client_w, int client_h);
 
 /* Called from the composite: decides which controls are shown, positions them
-   inside the band, and reports the band's box and the media area. */
+   inside the band, and reports the band's box and the display area. */
 void  ui_bar_composite_band(UIBar* bar, int client_w, int client_h, BarAreas* areas);
 
 void ui_bar_repaint(UIBar* bar);               /* force controls to redraw */

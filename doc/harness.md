@@ -178,7 +178,7 @@ the documented defaults; it then pins every `default-zoom-*` key to
 `100` and pins `preload-prev-count`, `preload-next-count` and `preload-threads` to
 `0`, so no test sees a background decode it did not ask for. It pins
 `control-bar-visibility` to `never`: the bar takes client area from the media, so a
-test that measures the media area from the client size needs it absent unless it
+test that measures the display area from the client size needs it absent unless it
 switches it on itself. It also pins
 `remember-video-position` and `remember-text-position` to `false`: the position
 database is never opened unless a test switches those back on with
@@ -225,7 +225,7 @@ of APIs that take a character count.
 
 Every `Render` keeps an off-screen top-down 32-bit BGRA DIB — the client area plus 256
 device px of slack on each side — with a client-sized viewport inside it.
-`render_stage()` fills the viewport (bar band, media area, status text);
+`render_stage()` fills the viewport (bar band, display area, status text);
 `render_commit()` copies it to the window with one `BitBlt`. `ui_invalidate()` is the
 only redraw entry point (stage + commit + control repaint) — see `doc/rendering.md`.
 

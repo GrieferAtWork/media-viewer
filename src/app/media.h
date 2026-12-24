@@ -12,7 +12,7 @@
 #include "video.h"
 #include "textview.h"
 #include "transform.h"
-#include "ui_bar.h"      /* BarAreas: the control band and the media area */
+#include "ui_bar.h"      /* BarAreas: the control band and the display area */
 #include "media_overlay.h"
 #include "media_refine.h"
 
@@ -31,7 +31,7 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
 /* One media item. Its members belong to media.c. */
 typedef struct Media Media;
 
-/* A pane of the media area: the region a media item is painted into. */
+/* A pane of the display area: the region a media item is painted into. */
 typedef struct PaneRect { int x, y, w, h; } PaneRect;
 
 /* The media item for the file `path` in the window `window`: its decode thread
@@ -195,7 +195,7 @@ bool          media_is_vector(Media* media);
 void          media_natural_size(Media* media, int* w, int* h);
 
 /* Compose this item into the world buffer `dst` (world_w x world_h, BGRA) inside
-   `pane`, the part of the media area it fills. `view_x`/`view_y` are the viewport
+   `pane`, the part of the display area it fills. `view_x`/`view_y` are the viewport
    origin in that buffer: a pure pan keeps the scene and only the newly exposed
    strips are painted, otherwise the viewport is centred and the pane composited
    whole. Returns true when the item painted something (pixels or the error view);

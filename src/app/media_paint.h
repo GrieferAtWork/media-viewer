@@ -11,12 +11,12 @@
 /*
    Background painting. Every function paints a rectangle given by its top-left
    pointer, the buffer stride and its width/height, so the caller decides where
-   the rectangle starts. The media area and the control-bar band are separate
+   the rectangle starts. The display area and the control-bar band are separate
    rectangles: nothing here paints the band.
 */
 
 /* The display background everywhere in the area except the media rect. */
-void paint_area_background(pixel_bgra*  dst, int stride, int area_w, int area_h,
+void paint_display_background(pixel_bgra*  dst, int stride, int area_w, int area_h,
                            int rect_x0, int rect_y0, int rect_x1, int rect_y1,
                            const Config* c);
 
@@ -30,7 +30,7 @@ void paint_span(pixel_bgra*  dst, int stride, int y, int x0, int x1,
                 const MediaRect* view, ScaleKernel kernel,
                 const MediaBg* bg, int rx0, int ry0, int rx1, int ry1);
 
-/* The part of the media area a viewport slid by (dx,dy) newly covers: whole rows
+/* The part of the display area a viewport slid by (dx,dy) newly covers: whole rows
    outside the previous area, columns of the rows it shares. */
 void paint_exposed(pixel_bgra*  dst, int stride, int area_w, int area_h,
                    int dx, int dy, const Config* c,

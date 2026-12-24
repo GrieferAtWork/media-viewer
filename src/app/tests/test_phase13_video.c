@@ -446,7 +446,7 @@ static int frame_differences(const Frame* a, const Frame* b)
     return diff;
 }
 
-/* Pixels of the media area - the client area above the band - that lie outside the
+/* Pixels of the display area - the client area above the band - that lie outside the
    media rect and are not the given display colour. */
 static int area_pixels_off_colour(const Frame* f, int band_top, int x0, int y0, int x1, int y1,
                                   int r, int g, int b)
@@ -582,7 +582,7 @@ static void t13_12_pan_above_top_edge(Window* win)
     if (ref) { br = pixel_bgra_getr(ref); bg = pixel_bgra_getg(ref); bb = pixel_bgra_getb(ref); }
     test_frame_free(f);
 
-    /* 100x: the frame is far taller than the media area, so panning up moves its
+    /* 100x: the frame is far taller than the display area, so panning up moves its
        top edge out of the area while only the bottom band stays visible. */
     transform_zoom_ratio(view, 100, 1);
 

@@ -207,7 +207,7 @@ static void t12_18_media_pair(Window* win)
 
 /* --------------------------------------------------------------- T12.19 */
 
-/* With no live unit left the media area carries the placeholder message. */
+/* With no live unit left the display area carries the placeholder message. */
 static void t12_19_order_empty(Window* win)
 {
     require_fixture_pair_png();
@@ -240,7 +240,7 @@ static void t12_19_order_empty(Window* win)
     int band_top = test_band_top(win);
     int left = 0, right = 0;
     expect(test_ink_extent(g, 0, band_top, &left, &right) > 0,
-           "the media area is blank where the message belongs");
+           "the display area is blank where the message belongs");
     test_frame_free(g);
 
     /* Stepping has nowhere to go. */

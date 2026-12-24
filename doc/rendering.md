@@ -2,6 +2,20 @@
 
 `window.c`, `render.c`, `ui_bar.c`, `input.c`, `ui_menu.c`.
 
+## Areas
+
+- **client area** — the whole window client rectangle.
+- **band** — the control bar's box, on the edge `bar-position` names; empty when the bar
+  is hidden.
+- **display area** — the client area minus the band: `BarAreas.display`, the region the
+  display background, the status text, the panes and the media-pane window fill.
+- **pane** — the part of the display area one side of the split paints into; with no unit
+  the display area is a single pane.
+- **media area** — the rectangle the current media occupies, inside its pane; it moves with
+  pan and zoom. The **virtual** media area is the rect the view reports, which can stick out
+  past the pane and past the display area; the **physical** one is that rect clipped to the
+  display area — the part actually on screen (`Media._rect_*`, the pane's draw rect).
+
 ## Window
 
 `Window` is opaque: `window_create(title)` allocates it, creates the `HWND`, stores
@@ -28,7 +42,7 @@ of windows can exist.
   decode finished. The pipeline writes it (`render_show()` when a unit is put on it,
   `render_clear_display()` when the pipeline is gone); media objects never touch it, so
   a backdrop retired during a step cannot blank it. With no item it shows
-  `NO_MEDIA_MESSAGE` ("no media loaded"), the same text an empty media area shows,
+  `NO_MEDIA_MESSAGE` ("no media loaded"), the same text an empty display area shows,
   except under `fixed`, which keeps the app name.
 - Fullscreen is a toggle (`window_toggle_fullscreen(win)`, F11, the bar button, or a
   double-click; ESC always leaves). The style becomes `WS_POPUP` and the window covers
@@ -102,8 +116,8 @@ shorter than a millisecond is carried to the next boundary in ticks (`doc/anim.m
 `doc/video.md`).
 
 A stage writes the viewport pixels it needs: the band is painted whole by every
-composite, the area around the media rect keeps what the item last painted unless the
-rect, the area, the viewport or the display colour changed (`doc/media.md`),
+composite, the display area around the media rect keeps what the item last painted unless the
+rect, the display area, the viewport or the display colour changed (`doc/media.md`),
 `split_composite()` or `media_composite()` paints the media above it (`doc/split.md`),
 and the status text overwrites the band. Nothing is painted under the media — media and
 media background blend in the same write.
@@ -274,14 +288,14 @@ and `ui_bar_command_for_id()` answers `CMD_NONE` for a hidden or disabled slot.
 
 `ui_bar_thickness() = dpi_scale(bar-thickness, window_dpi(win))`, 0 when hidden.
 `ui_bar_band_rect(bar, client_w, client_h, &band, &media)` puts the band on the edge
-`bar-position` names and returns the rest of the client area as the media area; the
+`bar-position` names and returns the rest of the client area as the display area; the
 thickness is measured across the edge, so it is a width for a left or right band.
 `ui_bar_band_contains(x, y, ...)` tests a client point against it. Controls sit at
 `x = dpi_scale(bar-pad)` along the edge, spaced by the same pad, centred across the
 band. `bar-align` decides which end the controls fill from: `start` fills from the
 top/left end, `end` from the bottom/right one, and for sliders `end` puts the zero
 position at that far end. A control thicker than the band is kept: it is clamped to
-the client edge and hangs into the media area. The Time label takes the width of its
+the client edge and hangs into the display area. The Time label takes the width of its
 text plus `LABEL_PAD_LOGICAL` = 6 logical px on each side (never less than
 `BUTTON_MIN_LOGICAL`); a bar too short **shrinks the buttons** (down to
 `BUTTON_MIN_LOGICAL` = 24 logical px) and, when even that doesn't fit, drops controls
@@ -293,7 +307,7 @@ the buttons; the volume bar is capped at `volume-slider-max-width` logical px an
 seek bar takes the length that frees up. `button-width`/`button-height` stay width and
 height whatever the orientation; a vertical band gives the sliders a vertical track
 (`TBS_VERT`). Only the Time label is turned: counter-clockwise on a left band,
-clockwise on a right one, so its baseline faces the media area; glyphs and the zoom
+clockwise on a right one, so its baseline faces the display area; glyphs and the zoom
 number stay upright. `test_ui_bar_control_geometry(id, ...)` reports the box
 the last layout gave a control, false when it isn't in the band.
 
@@ -364,7 +378,7 @@ clears the modifier bits tracked from `VK_CONTROL`/`VK_SHIFT`/`VK_MENU` (the GUI
 so the caret keeps the arrow keys (`doc/textview.md`). Mouse gestures go through the same
 table: a left release, a double-click, and the press or double-click of the right, middle
 or X button (`XBUTTON1` = back, `XBUTTON2` = forward). `gesture_area()` classifies the
-pointer as `AREA_SEPARATOR` (within grab distance of a split separator), `AREA_MEDIA`
+pointer as `AREA_SEPARATOR` (within grab distance of a split separator), `AREA_DISPLAY`
 (above `ui_bar_band_top` and not on the separator) or `AREA_ANY` (the band), and a
 binding's area suffix decides which of them it matches. Bar buttons
 and menu items arrive as `WM_COMMAND` and resolve by control id; every path ends in
@@ -473,7 +487,7 @@ over its glyph (`doc/icons.md`). Its visibility is the media's own
   screen (side A and, when present, side B) to `move_to_trash()`, i.e. the Recycle Bin
   (`FOF_ALLOWUNDO`). Both files leave the view order as unresolved entries and the display
   steps to the next live unit, backwards if nothing is live ahead; when nothing is live,
-  `render_clear_display()` leaves the media area empty with `NO_MEDIA_MESSAGE`.
+  `render_clear_display()` leaves the display area empty with `NO_MEDIA_MESSAGE`.
 
 In self-test mode neither the popup nor the move happens: the question lands in
 `test_last_confirm_text()`, the paths in `test_trash_path(i)`, and

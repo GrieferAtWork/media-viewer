@@ -7,8 +7,8 @@
 #include "util.h"
 
 /* --------------------------------------------------------------------------
-   The zoom/pan model of one media area, in whole numbers: zoom = zn / zd
-   (reduced, positive), media centred on the area and shifted by (pan_x, pan_y)
+   The zoom/pan model of one media pane, in whole numbers: zoom = zn / zd
+   (reduced, positive), media centred on the pane and shifted by (pan_x, pan_y)
    device pixels, displayed size round(src * zn / zd). All arithmetic is
    integer - the .ini's decimal zoom-step is recovered as an exact rational.
    The caller owns the Transform object; only this file touches its members.
@@ -18,7 +18,7 @@
 #define ZOOM_MAG_LIMIT (1LL << 30)
 #define ZOOM_QUOT_DEN  1000LL
 
-/* A destination cell's weights add up to the displayed area (or the media area,
+/* A destination cell's weights add up to the displayed area (or the pane,
    whichever is smaller), and the weighted channel sum is that total times at
    most 255. DISPLAY_LIMIT is the largest side whose product fits a signed 64-bit
    value, keeping every weight and sum in scale.c exact. Raster-on-demand handlers
@@ -130,15 +130,15 @@ static void quantise_zoom(long long* n, long long* d)
 
 /* --------------------------------------------------------------- geometry */
 
-/* The media scaled so one side exactly matches the media area: the smaller of
-   area_w/media_w and area_h/media_h is Fit, the larger is Fill. */
-static void area_zoom(const Transform* t, long long* n, long long* d, int take_larger)
+/* The media scaled so one side exactly matches its pane: the smaller of
+   pane_w/media_w and pane_h/media_h is Fit, the larger is Fill. */
+static void pane_zoom(const Transform* t, long long* n, long long* d, int take_larger)
 {
-    if (t->_media_w <= 0 || t->_media_h <= 0 || t->_area_w <= 0 || t->_area_h <= 0) {
+    if (t->_media_w <= 0 || t->_media_h <= 0 || t->_pane_w <= 0 || t->_pane_h <= 0) {
         *n = 1; *d = 1; return;
     }
-    long long wn = t->_area_w, wd = t->_media_w;
-    long long hn = t->_area_h, hd = t->_media_h;
+    long long wn = t->_pane_w, wd = t->_media_w;
+    long long hn = t->_pane_h, hd = t->_media_h;
 
     int w_bigger = wn * hd >= hn * wd;
     if (take_larger) {
@@ -150,10 +150,10 @@ static void area_zoom(const Transform* t, long long* n, long long* d, int take_l
 }
 
 /* Auto-fit: Fit, raised to 1/1 when Fit would upscale. The whole media is
-   always visible, and a media smaller than the area keeps its own pixels. */
+   always visible, and a media smaller than the pane keeps its own pixels. */
 static void auto_fit_zoom(const Transform* t, long long* n, long long* d)
 {
-    area_zoom(t, n, d, 0);
+    pane_zoom(t, n, d, 0);
     if (!rational_less(*n, *d, 1, 1)) { *n = 1; *d = 1; }   /* never upscale */
 }
 
@@ -161,7 +161,7 @@ static void auto_fit_zoom(const Transform* t, long long* n, long long* d)
    with it, its shorter side may shrink to a single pixel, at zoom 1/(2*shorter). */
 static void min_zoom(const Transform* t, long long* n, long long* d)
 {
-    if (!t->_config->pan_beyond_edges) { area_zoom(t, n, d, 0); return; }
+    if (!t->_config->pan_beyond_edges) { pane_zoom(t, n, d, 0); return; }
 
     int shorter = t->_media_w < t->_media_h ? t->_media_w : t->_media_h;
     if (shorter <= 0) { *n = 1; *d = 1; return; }
@@ -197,8 +197,8 @@ static void clamp_zoom(const Transform* t, long long* n, long long* d)
 static void effective_zoom(const Transform* t, long long* n, long long* d)
 {
     switch (t->_mode) {
-        case ZOOM_FIT:     area_zoom(t, n, d, 0); break;
-        case ZOOM_FILL:    area_zoom(t, n, d, 1); break;
+        case ZOOM_FIT:     pane_zoom(t, n, d, 0); break;
+        case ZOOM_FILL:    pane_zoom(t, n, d, 1); break;
         case ZOOM_HUNDRED: *n = 1; *d = 1;        break;
         case ZOOM_AUTO_FIT: auto_fit_zoom(t, n, d); break;
         default:           *n = t->_zn; *d = t->_zd; clamp_zoom(t, n, d); break;
@@ -225,16 +225,16 @@ static void displayed_size(int src_w, int src_h,
 
 /* --------------------------------------------------------------- pan limits */
 
-/* With pan-beyond-edges off the media rect never leaves the area: a smaller media
+/* With pan-beyond-edges off the media rect never leaves the pane: a smaller media
    stays inside, a larger one always covers it. The origin then lies in [lo, hi]. */
-static void origin_limit(int size, int area, long long* lo, long long* hi)
+static void origin_limit(int size, int pane, long long* lo, long long* hi)
 {
-    long long span = (long long)area - (long long)size;
+    long long span = (long long)pane - (long long)size;
     *lo = span < 0 ? span : 0;
     *hi = span > 0 ? span : 0;
 }
 
-/* Bring the pan back inside the range that keeps the media within the area. */
+/* Bring the pan back inside the range that keeps the media within the pane. */
 static void clamp_pan(Transform* t)
 {
     if (t->_config->pan_beyond_edges) return;
@@ -244,13 +244,13 @@ static void clamp_pan(Transform* t)
     effective_zoom(t, &n, &d);
     displayed_size(t->_media_w, t->_media_h, n, d, &dw, &dh);
 
-    origin_limit(dw, t->_area_w, &lo, &hi);
-    long long centre_x = (long long)t->_area_w / 2 - dw / 2;
+    origin_limit(dw, t->_pane_w, &lo, &hi);
+    long long centre_x = (long long)t->_pane_w / 2 - dw / 2;
     if (t->_pan_x < lo - centre_x) t->_pan_x = lo - centre_x;
     if (t->_pan_x > hi - centre_x) t->_pan_x = hi - centre_x;
 
-    origin_limit(dh, t->_area_h, &lo, &hi);
-    long long centre_y = (long long)t->_area_h / 2 - dh / 2;
+    origin_limit(dh, t->_pane_h, &lo, &hi);
+    long long centre_y = (long long)t->_pane_h / 2 - dh / 2;
     if (t->_pan_y < lo - centre_y) t->_pan_y = lo - centre_y;
     if (t->_pan_y > hi - centre_y) t->_pan_y = hi - centre_y;
 }
@@ -263,7 +263,7 @@ void transform_init(Transform* t, Config* cfg)
     app_assert(cfg != NULL);
     t->_config = cfg;
     t->_media_w = t->_media_h = 0;
-    t->_area_w  = t->_area_h  = 0;
+    t->_pane_w  = t->_pane_h  = 0;
     t->_paint_limit = DISPLAY_LIMIT;
     /* No media has been noted yet: the still-image default applies until the
        item's first stage settles its class. */
@@ -282,8 +282,8 @@ void transform_note_media(Transform* t, int w, int h, int paint_limit)
 
 void transform_note_area(Transform* t, int w, int h)
 {
-    t->_area_w = w;
-    t->_area_h = h;
+    t->_pane_w = w;
+    t->_pane_h = h;
     clamp_pan(t);
 }
 
@@ -306,8 +306,8 @@ void transform_copy(Transform* dst, const Transform* src)
     dst->_pan_y      = src->_pan_y;
     dst->_media_w    = src->_media_w;
     dst->_media_h    = src->_media_h;
-    dst->_area_w     = src->_area_w;
-    dst->_area_h     = src->_area_h;
+    dst->_pane_w     = src->_pane_w;
+    dst->_pane_h     = src->_pane_h;
     dst->_paint_limit = src->_paint_limit;
 }
 
@@ -413,8 +413,8 @@ static void apply_zoom(Transform* t, long long num, long long den,
         long long new_dx = mul_div_round((long long)anchor_x - old.x0, dw1, old.dw);
         long long new_dy = mul_div_round((long long)anchor_y - old.y0, dh1, old.dh);
 
-        t->_pan_x = (long long)anchor_x - new_dx - (long long)(t->_area_w / 2 - dw1 / 2);
-        t->_pan_y = (long long)anchor_y - new_dy - (long long)(t->_area_h / 2 - dh1 / 2);
+        t->_pan_x = (long long)anchor_x - new_dx - (long long)(t->_pane_w / 2 - dw1 / 2);
+        t->_pan_y = (long long)anchor_y - new_dy - (long long)(t->_pane_h / 2 - dh1 / 2);
     }
 
     t->_zn = n1; t->_zd = d1;
@@ -479,18 +479,18 @@ void transform_rect(const Transform* t, MediaRect* out)
     effective_zoom(t, &n, &d);
     displayed_size(t->_media_w, t->_media_h, n, d, &dw, &dh);
 
-    long long origin_x = (long long)t->_area_w / 2 + t->_pan_x - (long long)dw / 2;
-    long long origin_y = (long long)t->_area_h / 2 + t->_pan_y - (long long)dh / 2;
+    long long origin_x = (long long)t->_pane_w / 2 + t->_pan_x - (long long)dw / 2;
+    long long origin_y = (long long)t->_pane_h / 2 + t->_pan_y - (long long)dh / 2;
 
     if (!t->_config->pan_beyond_edges) {
-        /* The media never leaves the media area: it is either inside it or
+        /* The media never leaves its pane: it is either inside it or
            covering it. */
         long long lo, hi;
-        origin_limit(dw, t->_area_w, &lo, &hi);
+        origin_limit(dw, t->_pane_w, &lo, &hi);
         if (origin_x < lo) origin_x = lo;
         if (origin_x > hi) origin_x = hi;
 
-        origin_limit(dh, t->_area_h, &lo, &hi);
+        origin_limit(dh, t->_pane_h, &lo, &hi);
         if (origin_y < lo) origin_y = lo;
         if (origin_y > hi) origin_y = hi;
     }
@@ -514,5 +514,5 @@ void transform_rect(const Transform* t, MediaRect* out)
     out->zn = n;
     out->zd = d;
     out->clipped = (origin_x < 0 || origin_y < 0 ||
-                    origin_x + dw > t->_area_w || origin_y + dh > t->_area_h) ? 1 : 0;
+                    origin_x + dw > t->_pane_w || origin_y + dh > t->_pane_h) ? 1 : 0;
 }

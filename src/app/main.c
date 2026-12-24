@@ -135,7 +135,7 @@ int main(void)
     }
 
     /* The title bar names the file the viewer opened with as `window-title` says;
-       with no file it shows the message the empty media area carries. */
+       with no file it shows the message the empty display area carries. */
     char* title = config_window_title(app_config(&app),
                                       restored ? snap.shown : opt.initial_file);
     Window* win = window_create(&app, title);

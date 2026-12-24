@@ -214,7 +214,7 @@ static void draw_cells(GpuRenderer* gpu, const PaneRect* pane, const MediaBg* bg
                 picture, NULL, 0, w, h);
 }
 
-/* The view of the item as the pane shows it, clipped to the media area. */
+/* The view of the item as the pane shows it, clipped to the display area. */
 static void device_view(Media* m, const PaneRect* pane, const BarAreas* areas,
                         int mw, int mh, MediaRect* view,
                         int* x0, int* y0, int* x1, int* y1)
@@ -256,7 +256,7 @@ bool media_composite_picture(Media* m, GpuRenderer* gpu, const PaneRect* pane,
     int x0, y0, x1, y1;
     device_view(m, pane, areas, mw, mh, &view, &x0, &y0, &x1, &y1);
 
-    /* A view that lies wholly outside the media area clips to an empty rect. */
+    /* A view that lies wholly outside the display area clips to an empty rect. */
     if (x1 > x0 && y1 > y0) {
         m->_rect_x0 = x0; m->_rect_y0 = y0;
         m->_rect_x1 = x1; m->_rect_y1 = y1;

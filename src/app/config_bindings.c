@@ -10,7 +10,7 @@
 
 /* --------------------------------------------------------------------------
    Trigger names. A binding is a key ("ctrl+w", "media_next") or a mouse
-   gesture ("mouse_back", "double_click_on_media"); these tables map the .ini
+   gesture ("mouse_back", "double_click_on_display"); these tables map the .ini
    spelling to the codes input.c matches against, and back to canonical text.
    -------------------------------------------------------------------------- */
 
@@ -102,7 +102,7 @@ static const char* vk_to_name(int vk, char* letter)
 }
 
 /* Mouse gestures a binding can name. The area suffix is separate: "_anywhere"
-   (the default), "_on_media" and "_on_split_divider". */
+   (the default), "_on_display" and "_on_split_divider". */
 static const struct { const char* name; int gesture; } g_gesture_names[] = {
     {"left_click",    GEST_LEFT_CLICK},
     {"right_click",   GEST_RIGHT_CLICK},
@@ -135,13 +135,15 @@ static bool parse_gesture(const char* text, Binding* out)
     int area = AREA_ANY;
 
     /* "mouse_back" and "mouse_back_anywhere" are the same trigger; the suffix
-       limits the gesture to the media or to the split separator. */
+       limits the gesture to the display area or to the split separator. */
     if (n > 17 && _stricmp(text + n - 17, "_on_split_divider") == 0) {
         area = AREA_SEPARATOR;
         n -= 17;
-    } else if (n > 9) {
-        if (_stricmp(text + n - 9, "_on_media") == 0)      { area = AREA_MEDIA; n -= 9; }
-        else if (_stricmp(text + n - 9, "_anywhere") == 0) { n -= 9; }
+    } else if (n > 11 && _stricmp(text + n - 11, "_on_display") == 0) {
+        area = AREA_DISPLAY;
+        n -= 11;
+    } else if (n > 9 && _stricmp(text + n - 9, "_anywhere") == 0) {
+        n -= 9;
     }
 
     char base[32];
@@ -197,7 +199,7 @@ static bool parse_key_trigger(const char* text, Binding* out)
     return true;
 }
 
-/* "space, left_click_on_media, ctrl+w". "none" (or an empty value) is no
+/* "space, left_click_on_display, ctrl+w". "none" (or an empty value) is no
    binding at all; a trigger repeated in the list is counted once. */
 bool binding_parse(const char* text, Binding* out, int* out_count)
 {
@@ -243,7 +245,7 @@ bool binding_parse(const char* text, Binding* out, int* out_count)
 char* binding_trigger_text(const Binding* b)
 {
     if (b->kind == TRIG_MOUSE) {
-        if (b->area == AREA_MEDIA)     return heap_format("%s_on_media", gesture_name(b->code));
+        if (b->area == AREA_DISPLAY)   return heap_format("%s_on_display", gesture_name(b->code));
         if (b->area == AREA_SEPARATOR) return heap_format("%s_on_split_divider", gesture_name(b->code));
         return heap_strdup(gesture_name(b->code));
     }

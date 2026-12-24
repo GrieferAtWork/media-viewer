@@ -685,7 +685,7 @@ void media_set_displayed(Media* m, bool displayed)
     if (!displayed) {
         /* The pane belongs to the screen the item left; its document stays in the
            object until the cursor comes back. So do its error-view controls: they
-           belong to the media area this item no longer paints. */
+           belong to the display area this item no longer paints. */
         if (m->_kind == KIND_TEXT) textview_unplace(&m->_textview);
         media_overlay_hide_error_buttons(&m->_overlay);
         return;

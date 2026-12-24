@@ -36,8 +36,8 @@ a pane only through `render_textview()` and only when one is there.
 ## Layout and visibility
 
 `textview_layout(tv, x, y, w, h)` shows the pane over a client-area rectangle and
-clamps w/h to at least 1. `media_composite` gives it the whole media area
-(`0, 0, client_w, area_h`) for a stand-alone text media, or the text pane of a
+clamps w/h to at least 1. `media_composite` gives it the whole display area for
+a stand-alone text media, or the text pane of a
 split-screen unit (`doc/split.md`) - the control-bar band is painted into the
 composite beforehand. `textview_hide(tv)` returns focus to the parent window and
 unloads the pane.

@@ -168,12 +168,12 @@ static const struct { const char* key; const char* def; } g_documented[] = {
 
     {"bind-prev",             "mouse_back, left, media_prev"},
     {"bind-next",             "mouse_forward, right, media_next"},
-    {"bind-play-pause",       "space, k, left_click_on_media, media_play_pause"},
+    {"bind-play-pause",       "space, k, left_click_on_display, media_play_pause"},
     {"bind-prev-frame",       "comma"},
     {"bind-next-frame",       "period"},
     {"bind-seek-back",        "j"},
     {"bind-seek-forward",     "l"},
-    {"bind-fullscreen",       "f11, f, double_click_on_media"},
+    {"bind-fullscreen",       "f11, f, double_click_on_display"},
     {"bind-exit-fullscreen",  "esc"},
     {"bind-zoom-cycle",       "o"},
     {"bind-zoom-in",          "plus"},
@@ -461,7 +461,7 @@ static void t1_6_round_trip(void)
     test_config_set_double(cfg, "zoom-step", 0.05);
     config_set(cfg, "font", "Cascadia Mono");
     config_set(cfg, "ui-font", "Arial");
-    config_set(cfg, "bind-pan-up", "w, up, mouse_forward_on_media");
+    config_set(cfg, "bind-pan-up", "w, up, mouse_forward_on_display");
     test_config_set_int(cfg, "preload-prev-count", 3);
     config_set(cfg, "view-order-pattern", "*.jpg;*.png;holiday*.txt");   /* ';' inside a value */
     config_set_int(cfg, "window-x", 25);
@@ -495,7 +495,7 @@ static void t1_6_round_trip(void)
     expect(cfg->font_name && strcmp(cfg->font_name, "Cascadia Mono") == 0,
            "the font name came back as '%s'", cfg->font_name ? cfg->font_name : "");
     expect(key_is_bound_to(CMD_PAN_UP, VK_UP, 0), "bind-pan-up's 'up' did not survive the round trip");
-    expect(gesture_is_bound_to(CMD_PAN_UP, GEST_FORWARD_BUTTON, AREA_MEDIA),
+    expect(gesture_is_bound_to(CMD_PAN_UP, GEST_FORWARD_BUTTON, AREA_DISPLAY),
            "bind-pan-up's mouse trigger did not survive the round trip");
     expect(test_config_binding_count(cfg, CMD_PAN_UP) == 3,
            "bind-pan-up came back with %d triggers", test_config_binding_count(cfg, CMD_PAN_UP));
@@ -649,7 +649,7 @@ static void t1_9_bindings_remap(Window* win)
     expect(test_config_warning_count(cfg) >= 1, "the invalid trigger produced no warning");
 
     /* Modifiers, mouse gestures and duplicates survive a write/read cycle. */
-    config_set(cfg, "bind-prev", "left, shift+right, mouse_back_on_media, mouse_back_on_media");
+    config_set(cfg, "bind-prev", "left, shift+right, mouse_back_on_display, mouse_back_on_display");
     config_save(cfg);
     config_load_file(cfg, config_path(cfg));
 
@@ -658,9 +658,9 @@ static void t1_9_bindings_remap(Window* win)
            test_config_binding_count(cfg, CMD_PREV));
     expect(key_is_bound_to(CMD_PREV, VK_LEFT, 0), "the reloaded list lost 'left'");
     expect(key_is_bound_to(CMD_PREV, VK_RIGHT, KEY_MOD_SHIFT), "the reloaded list lost 'shift+right'");
-    expect(gesture_is_bound_to(CMD_PREV, GEST_BACK_BUTTON, AREA_MEDIA),
+    expect(gesture_is_bound_to(CMD_PREV, GEST_BACK_BUTTON, AREA_DISPLAY),
            "the reloaded list lost the mouse-back trigger");
-    expect_value_text("bind-prev", "left, shift+right, mouse_back_on_media");
+    expect_value_text("bind-prev", "left, shift+right, mouse_back_on_display");
 }
 
 /* --------------------------------------------------------------- T1.11 */

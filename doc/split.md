@@ -3,7 +3,7 @@
 `src/app/split.c`, `src/app/split.h`
 
 A media file and its description file of the same name sitting directly beside it
-in the media view-order is one unit: the media fills one pane of the media area,
+in the media view-order is one unit: the media fills one pane of the display area,
 the description fills the other. Which names count as descriptions is the
 `split-text-pattern` config key; with `split-layout` set to `none` there is no
 unit at all and every file stays a separate item.
@@ -110,7 +110,7 @@ at every composite, per pane X in {A, B}:
     CURR.X is absent                       release PREV.X: no pane for X
     otherwise                              paint PREV.X, draw CURR.X's "Loading..." over it
     nothing painted, a side decoding       blank area plus that side's "Loading..."
-    nothing painted, no side decoding      the media area is empty
+    nothing painted, no side decoding      the display area is empty
 ```
 
 "has something to display" is `media_item_present(m)`: pixels, a video frame, a
@@ -128,7 +128,7 @@ file differs. A side that is replaced is polled first, then
 `media_remember_position()` writes where its playback or reading stopped to the
 window's position store (`doc/posstore.md`) before the object that takes its place is
 created. The second is `adopt_panes()` plus `painted_side()` at the top of
-`split_composite()`; an empty media area is `split_composite()` returning false, and
+`split_composite()`; an empty display area is `split_composite()` returning false, and
 `render.c` then paints the display background and the status text there
 (`doc/rendering.md`).
 
@@ -169,22 +169,23 @@ immediately after.
 
 ## The panes
 
-`split_rects(split, areas, &media, &text)` divides the media area of `areas` (the
+`split_rects(split, areas, &media, &text)` divides the display area of `areas` (the
 client area and the control-bar band, `doc/rendering.md`). false when there is no
-unit or the area is empty - then `media` is the whole area and `text` is empty.
-The ratio clamp below keeps the boundary at least one pixel inside the area, so
-neither pane is empty unless the area is one pixel wide along the split axis.
+unit or the display area is empty - then `media` is the whole area and `text` is
+empty. The ratio clamp below keeps the boundary at least one pixel inside the
+display area, so neither pane is empty unless it is one pixel wide along the split
+axis.
 
 | layout | media pane | side B's pane | separator measured from |
 |---|---|---|---|
-| `left-right` | left, width `b` | right of `b` | left edge of the area |
-| `right-left` | right of `b` | left, width `b` | left edge of the area |
-| `top-bottom` | top, height `b` | bottom of `b` | top edge of the area |
-| `bottom-top` | bottom of `b` | top, height `b` | top edge of the area |
-| `none` | no unit: the media area is one pane | — | — |
+| `left-right` | left, width `b` | right of `b` | left edge of the display area |
+| `right-left` | right of `b` | left, width `b` | left edge of the display area |
+| `top-bottom` | top, height `b` | bottom of `b` | top edge of the display area |
+| `bottom-top` | bottom of `b` | top, height `b` | top edge of the display area |
+| `none` | no unit: the display area is one pane | — | — |
 
-`b = (int)(ratio * span + 0.5)`, with `span` the area width for the horizontal
-layouts and the area height for the vertical ones. `ratio` is
+`b = (int)(ratio * span + 0.5)`, with `span` the display area width for the
+horizontal layouts and the display area height for the vertical ones. `ratio` is
 `split-separator` from the config, clamped to `[limit, 1-limit]` (`limit` =
 `split-separator-limit`) and, inside that, to `[1/span, (span-1)/span]` so a
 boundary always keeps at least one pixel of each pane and stays grabbable.
@@ -204,7 +205,7 @@ edge.
 
 `split_separator_grab(render_split(), x, y)` is true when the pointer is within
 `SEPARATOR_GRAB_LOGICAL` (4 logical px, DPI-scaled) of the boundary and inside
-the media area. `input_handle_mouse_down` tries it before starting a pan drag;
+the display area. `input_handle_mouse_down` tries it before starting a pan drag;
 while it is held, `input_handle_mouse_move` calls
 `split_separator_drag(render_split(), x, y)`,
 which clamps the pointer to the span and writes the ratio `at / span` - clamped
@@ -215,8 +216,8 @@ as above - into the `split-separator` config key. `input_handle_mouse_up` and
 default-bound to `double_click_on_split_divider` - puts the separator where the
 media pane's shape equals the aspect ratio of the media painting it
 (`media_natural_size()`), so the bars around that media are as small as the range
-allows. The matching pane is `area_h * mw / mh` wide for the horizontal layouts
-and `client_w * mh / mw` high for the vertical ones; `right-left` and
+allows. The matching pane is the display area's height times `mw / mh` wide for the horizontal
+layouts and its width times `mh / mw` high for the vertical ones; `right-left` and
 `bottom-top` store the complement of that ratio. It is clamped to
 `[limit, 1-limit]` with `limit` the larger of `split-separator-auto-limit` and
 `split-separator-limit`, and the one-pixel guard of `split_rects` still applies.
@@ -227,7 +228,7 @@ Without a unit on screen or without a media size there is nothing to move.
 `WM_SETCURSOR`, so the pointer over the boundary shows the resize cursor of the
 split axis and the arrow everywhere else. While a separator drag is held,
 `input_cursor_at()` answers the resize cursor for every point; a held press
-anywhere else in the media area answers `IDC_SIZEALL`, the four-way pan arrow.
+anywhere else in the display area answers `IDC_SIZEALL`, the four-way pan arrow.
 
 ## The description
 
@@ -236,9 +237,9 @@ The description is a media item like any other: the `Media` that decodes the
 panes and calls `media_place_pane(side_b, &text)`; a pane of zero size is hidden,
 and a side with no document of its own places no pane at all. When the pane cannot
 hold the document the item carries an error text instead, `split_active()` goes
-false and the media takes the whole area. A pipeline whose only side is the
+false and the media takes the whole display area. A pipeline whose only side is the
 description - a `.txt` with no media partner - composites that item across the
-whole media area.
+whole display area.
 
 ## Navigation
 

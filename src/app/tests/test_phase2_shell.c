@@ -91,9 +91,9 @@ static void t2_2_background_colour(Window* win)
 
     int mid = f->w / 2;
 
-    /* The whole media area is the configured background, pixel for pixel. */
+    /* The whole display area is the configured background, pixel for pixel. */
     expect_region_is(f, 0, 0, f->w - 1, band_top - 1, color_bgr_aspixel(display, 255),
-                     "the media area is not uniformly the configured display background");
+                     "the display area is not uniformly the configured display background");
     expect_region_is(f, 0, band_top, f->w - 1, f->h - 1, color_bgr_aspixel(bar, 255),
                      "the control-bar band is not the configured bar colour");
 
@@ -454,7 +454,7 @@ static void t2_7_degenerate_sizes(Window* win)
         } else {
             expect_region_is(tiny, 0, 0, tiny->w - 1, band - 1,
                              color_bgr_aspixel(cfg->display_bg, 255),
-                             "the media area of the tiny window is not the display background");
+                             "the display area of the tiny window is not the display background");
         }
         test_frame_free(tiny);
     }
@@ -486,7 +486,7 @@ static void t2_7_degenerate_sizes(Window* win)
         expect(big_band > 0, "the oversized window has no control-bar band");
         expect_region_is(big, 0, 0, big->w - 1, big_band - 1,
                          color_bgr_aspixel(cfg->display_bg, 255),
-                         "the oversized media area is not the display background");
+                         "the oversized display area is not the display background");
         expect_region_is(big, 0, big_band, big->w - 1, big->h - 1,
                          color_bgr_aspixel(cfg->bar_bg, 255),
                          "the oversized window has no control bar at its bottom");
@@ -575,10 +575,10 @@ static void t2_8_bar_visibility_modes(Window* win)
 
 /* --------------------------------------------------------------- T2.9 */
 
-/* The status text belongs to the media area, not to the bar: it is painted when
+/* The status text belongs to the display area, not to the bar: it is painted when
    the bar is there, when the bar is switched off, and in fullscreen - and
    nowhere when there is no status text. */
-static void t2_9_status_text_in_media_area(Window* win)
+static void t2_9_status_text_in_display_area(Window* win)
 {
     test_bar_on(win);
     Config* cfg = window_config(win);
@@ -603,9 +603,9 @@ static void t2_9_status_text_in_media_area(Window* win)
 
     int left = 0, right = 0;
     int ink = test_ink_extent(f, 0, band_top, &left, &right);
-    expect(ink > 0, "the status text is missing from the media area (rows 0..%d)",
+    expect(ink > 0, "the status text is missing from the display area (rows 0..%d)",
            band_top - 1);
-    /* Centred horizontally in the media area. */
+    /* Centred horizontally in the display area. */
     if (ink > 0)
         expect((left + right) / 2 >= f->w / 2 - 3 && (left + right) / 2 <= f->w / 2 + 3,
                "the status text is not centred: it spans columns %d..%d of %d",
@@ -615,7 +615,7 @@ static void t2_9_status_text_in_media_area(Window* win)
                      "the status text spilled into the control-bar band");
     test_frame_free(f);
 
-    /* With no bar at all the media area is the whole client area. */
+    /* With no bar at all the display area is the whole client area. */
     config_set(cfg, "control-bar-visibility", "never");
     ui_invalidate(window_render(win));
     test_input_pump(win);
@@ -658,7 +658,7 @@ static void t2_9_status_text_in_media_area(Window* win)
         band_top = test_band_top(win);
         expect(band_top > 0, "the control bar disappeared after leaving fullscreen");
         expect(test_ink_extent(f, 0, band_top, &left, &right) == 0,
-               "rows of the media area are painted with no status text set");
+               "rows of the display area are painted with no status text set");
         test_frame_free(f);
     }
 
@@ -817,7 +817,7 @@ static void t2_16_dpi_change_refits(Window* win)
 /* --------------------------------------------------------------- T2.17 */
 
 /* The title bar names the media the viewer is on - its basename, never the
-   whole path - and the message the empty media area carries when nothing is
+   whole path - and the message the empty display area carries when nothing is
    displayed. */
 static void t2_17_title_names_the_item(void)
 {
@@ -933,7 +933,7 @@ static void t2_18_title_follows_a_view_order_step(Window* win)
 
 /* `window-title` chooses the title-bar text: the basename (default), the whole
    path, or the app name. With no item on the pipeline the basename and full-path
-   modes fall back to the message the empty media area carries; the fixed mode keeps
+   modes fall back to the message the empty display area carries; the fixed mode keeps
    its own name. */
 static void t2_27_title_mode_selects_the_text(void)
 {
@@ -984,14 +984,14 @@ static void t2_27_title_mode_selects_the_text(void)
 
 const Test phase2_tests[] = {
     INTEGRATION_TEST("T2.1", "client area is exactly the requested size", t2_1_client_size),
-    INTEGRATION_TEST("T2.2", "display background fills the media area", t2_2_background_colour),
+    INTEGRATION_TEST("T2.2", "display background fills the display area", t2_2_background_colour),
     INTEGRATION_TEST("T2.3", "redraws are flicker-free and atomic", t2_3_no_flicker),
     INTEGRATION_TEST("T2.4", "fullscreen hides the control bar", t2_4_fullscreen_hides_bar),
     INTEGRATION_TEST("T2.5", "UI geometry scales with the window DPI", t2_5_dpi_scaling),
     INTEGRATION_TEST("T2.6", "a resize triggers exactly one render pass", t2_6_resize_reactivity),
     INTEGRATION_TEST("T2.7", "1x1 and 3000x3000 windows behave", t2_7_degenerate_sizes),
     INTEGRATION_TEST("T2.8", "control-bar visibility modes", t2_8_bar_visibility_modes),
-    INTEGRATION_TEST("T2.9", "status text is painted in the media area", t2_9_status_text_in_media_area),
+    INTEGRATION_TEST("T2.9", "status text is painted in the display area", t2_9_status_text_in_display_area),
     INTEGRATION_TEST("T2.10", "fullscreen has its own visibility rule", t2_10_fullscreen_visibility_rule),
     UNIT_TEST("T2.11", "closed-window controls are not clickable", t2_11_closed_window_controls),
     INTEGRATION_TEST("T2.16", "a DPI change re-fits the window and buffers", t2_16_dpi_change_refits),

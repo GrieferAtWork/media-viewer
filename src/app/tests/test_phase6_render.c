@@ -543,11 +543,11 @@ static void t6_44_a_side_band_survives_a_slide(Window* win)
                      color_bgr_aspixel(cfg->bar_bg, 255),
                      "the side band is not the bar colour after the pan");
 
-    /* The band did not travel into the media area beside it. */
+    /* The band did not travel into the display area beside it. */
     expect_region_is(slid, areas.display.left, areas.display.top,
                      areas.display.left, areas.display.bottom - 1,
                      color_bgr_aspixel(cfg->display_bg, 255),
-                     "bar colour sits in the media area next to the side band");
+                     "bar colour sits in the display area next to the side band");
 
     /* Sliding back the other way moves the band over columns the world buffer
         still holds as media. */

@@ -325,7 +325,7 @@ bool config_normalize(Config* cfg);
 
 /* The title-bar text `window-title` produces for `path`: the basename, the whole
    path, or the app name. A NULL/empty path is no item on screen: the basename
-   and full-path modes then show the message the empty media area carries. Heap
+   and full-path modes then show the message the empty display area carries. Heap
    string; the caller frees. */
 char* config_window_title(const Config* cfg, const char* path);
 

@@ -427,7 +427,7 @@ static void t42_13_zoom_and_pan_views(Window* win)
     Frame* f = test_scene(win, "media1200x600.ppm", 400, 300);
     test_frame_free(f);
 
-    /* 100%: the view grid is 1200x600, far bigger than the media area, so the
+    /* 100%: the view grid is 1200x600, far bigger than the display area, so the
        pane covers a clipped part of it. */
     test_press(win, CMD_ZOOM_HUNDRED, 1);
     ui_invalidate(window_render(win));

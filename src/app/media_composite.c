@@ -82,7 +82,7 @@ static pixel_bgra* rect_bits(pixel_bgra* vb, int stride, const RECT* r)
 static int rect_w(const RECT* r) { return r->right - r->left; }
 static int rect_h(const RECT* r) { return r->bottom - r->top; }
 
-/* The backdrop of the media area - the control-bar band and the display background
+/* The backdrop of the display area - the control-bar band and the display background
    around the media rect - as this item last painted it. A composite that paints the
    area records what it painted; one that paints nothing hands the area to the render
    fallback, so the record goes. */
@@ -129,7 +129,7 @@ static void paint_media_backdrop(Media* m, pixel_bgra* vb, int stride,
     if (media_background_matches(m, vx, vy, areas,
                                  rect_x0, rect_y0, rect_x1, rect_y1, c)) return;
 
-    paint_area_background(rect_bits(vb, stride, &areas->display), stride,
+    paint_display_background(rect_bits(vb, stride, &areas->display), stride,
                          rect_w(&areas->display), rect_h(&areas->display),
                          rect_x0 - areas->display.left, rect_y0 - areas->display.top,
                          rect_x1 - areas->display.left, rect_y1 - areas->display.top, c);
@@ -137,7 +137,7 @@ static void paint_media_backdrop(Media* m, pixel_bgra* vb, int stride,
                            rect_x0, rect_y0, rect_x1, rect_y1, c);
 }
 
-/* A vector paints from a raster of the whole media area: the buffer is
+/* A vector paints from a raster of its whole pane: the buffer is
    window-sized and allocated once, the zoom decides only what the rasterizer
    puts into it. Pixels outside the media rect stay the display background. */
 static bool composite_vector(Media* m, HDC dc, pixel_bgra* dst, int world_w, int world_h,
@@ -539,7 +539,7 @@ bool media_composite(Media* m, HDC dc, pixel_bgra* dst, int world_w, int world_h
         pixel_bgra* vb = dst + (size_t)vy * (size_t)world_w + (size_t)vx;
 
         if (slid) {
-            /* paint_exposed walks the media area, in area-local coordinates: the
+            /* paint_exposed walks the display area, in area-local coordinates: the
                media rect keeps its world position, the area slides with the
                viewport. The band is not part of the area, so it is painted whole. */
             int ax = areas->display.left, ay = areas->display.top;

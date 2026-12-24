@@ -14,7 +14,7 @@
    pixels themselves come from scale.c.
 */
 
-void paint_area_background(pixel_bgra*  dst, int stride, int area_w, int area_h,
+void paint_display_background(pixel_bgra*  dst, int stride, int area_w, int area_h,
                            int rect_x0, int rect_y0,
                            int rect_x1, int rect_y1, const Config* c)
 {

@@ -26,8 +26,8 @@
    while a side of the new unit is still decoding.
    -------------------------------------------------------------------------- */
 
-/* The media area: the client area beside the control bar. */
-static void media_area(Window* win, BarAreas* areas, int* w, int* bottom)
+/* The display area: the client area beside the control bar. */
+static void display_area(Window* win, BarAreas* areas, int* w, int* bottom)
 {
     test_client_areas(win, areas);
     *w = areas->display.right - areas->display.left;
@@ -151,7 +151,7 @@ static void t11_33_a_decoding_side_keeps_the_media_pane(Window* win)
 
     BarAreas areas;
     int w, bottom;
-    media_area(win, &areas, &w, &bottom);
+    display_area(win, &areas, &w, &bottom);
     PaneRect pane, text;
     expect(split_rects(render_split(window_render(win)), &areas, &pane, &text), "the unit produced no panes");
 
@@ -207,7 +207,7 @@ static void t11_34_the_loading_text_survives_a_pan(Window* win)
 
     BarAreas areas;
     int w, bottom;
-    media_area(win, &areas, &w, &bottom);
+    display_area(win, &areas, &w, &bottom);
     PaneRect pane, text;
     split_rects(render_split(window_render(win)), &areas, &pane, &text);
 
@@ -281,7 +281,7 @@ static void t11_35_a_unit_without_side_b_has_no_text_pane(Window* win)
 
     BarAreas areas;
     int w, bottom;
-    media_area(win, &areas, &w, &bottom);
+    display_area(win, &areas, &w, &bottom);
     PaneRect pane, text;
     split_rects(render_split(window_render(win)), &areas, &pane, &text);
     expect(pane.w == w && pane.h == bottom, "the media pane is (%d,%d) %dx%d, not the whole area",

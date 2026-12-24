@@ -25,7 +25,7 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
 /* Device px of scene the world DIB keeps around the viewport. */
 #define PAN_MARGIN 256
 
-/* The message the media area shows when there is nothing to display. It doubles
+/* The message the display area shows when there is nothing to display. It doubles
    as the window title while no media item is on screen. */
 #define NO_MEDIA_MESSAGE "no media loaded"
 
@@ -84,7 +84,7 @@ GpuRenderer* render_gpu(Render* render);   // [lock]
 
 /* Put the view-order entry `path` on screen: a pipeline for it, decoded on its
    own loader threads. With a description file of the same name directly beside it
-   in the order the pair is one unit: the media fills one pane of the media area,
+   in the order the pair is one unit: the media fills one pane of the display area,
    the description the other. */
 void render_show(Render* render, const char* path);
 
@@ -104,7 +104,7 @@ const char* render_step(Render* render, int delta);
 void render_go_prev(Render* render);
 void render_go_next(Render* render);
 
-/* Empty the pipeline: no unit, no backdrop, no pane. The media area then shows
+/* Empty the pipeline: no unit, no backdrop, no pane. The display area then shows
    the placeholder message, and so does the window title. */
 void render_clear_display(Render* render);
 
@@ -117,7 +117,7 @@ bool render_poll(Render* render);
    appeared or went away. Playback frames are left for the frame boundary. */
 bool render_apply_stages(Render* render);
 
-/* The text the media area shows while nothing paints it: the name of the item the
+/* The text the display area shows while nothing paints it: the name of the item the
    pipeline is on, or the placeholder message when it holds none. */
 void render_set_status_text(Render* render, const char* utf8);   /* config() owns the colours */
 
@@ -157,6 +157,6 @@ int  test_render_refine_cells(Render* render);          /* destination cells the
 int  test_render_refine_aborts(Render* render);         /* refinements stopped by input */
 bool test_render_pending(Render* render);               /* true while a staged scene awaits commit */
 void test_render_buffer_size(Render* render, int* w, int* h); /* size of the composite buffer */
-const char* test_render_status_text(Render* render);          /* the text the empty media area carries */
+const char* test_render_status_text(Render* render);          /* the text the empty display area carries */
 #endif // !WITHOUT_TESTS
 #endif

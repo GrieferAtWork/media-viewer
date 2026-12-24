@@ -988,7 +988,7 @@ void ui_bar_composite_band(UIBar* bar, int client_w, int client_h, BarAreas* are
     }
 
     /* Controls are centred across the band; one wider than the band is kept and
-       held to the edge the bar sits on, hanging into the media area. */
+       held to the edge the bar sits on, hanging into the display area. */
     int perp_edge = (pos == BAR_POS_BOTTOM) ? areas->band.top : areas->band.left;
     int perp = perp_edge + (thick - across) / 2;
     if (perp < 0) perp = 0;

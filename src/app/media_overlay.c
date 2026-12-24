@@ -15,7 +15,7 @@
 #include "dynlib/uxtheme.h"
 
 /* --------------------------------------------------------------------------
-   What a media area shows while its media is not on screen: the "Loading..."
+   What the display area shows while its media is not on screen: the "Loading..."
    overlay of a decode in flight - drawn over a preview standing in for that
    media, or over an area with no pixels at all - or the error text of a failed
    load with the two controls that stand under it: one for opening the file
@@ -341,7 +341,7 @@ void media_overlay_draw_error(MediaOverlay* overlay, Window* window, HDC dc,
     int block_top = (area_h - block_h - gap - bh) / 2;
     if (block_top < 0) block_top = 0;
 
-    /* Text and the buttons never leave the media area. */
+    /* Text and the buttons never leave the display area. */
     gle_warnif(!SelectClipRgn(dc, NULL));
     gle_warnif(!IntersectClipRect(dc, ox, oy, ox + area_w, oy + area_h));
 

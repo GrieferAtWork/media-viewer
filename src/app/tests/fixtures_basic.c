@@ -325,7 +325,7 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_mdpair_md)
     fixture_write_txt("mdpair.md", "# heading\nbody\n");
 }
 
-/* Shapes bigger than the media area, for the auto-positioned separator:
+/* Shapes bigger than the display area, for the auto-positioned separator:
    3:4 and 4:1. */
 DEFINE_REQUIRE_FIXTURE(require_fixture_tallpair_png)
 {

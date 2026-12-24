@@ -11,7 +11,7 @@ status) stays as it is.
   behaviour, pixel for pixel, through the SSE/CPU path.
 - Every existing test keeps running on the CPU path: a test that resets the config sets the
   key to `false` itself. Only the Phase 42 tests enable it.
-- The media area is a window of its own under the main window, presented through a Direct3D
+- The display area is a window of its own under the main window, presented through a Direct3D
   swap chain created on that window's handle. The band, backdrop, overlays, menus, the About
   and Settings windows, and the Scintilla text pane are not touched.
 - Pan, zoom and scaling of the media are done by the device: no CPU sampling of the media for

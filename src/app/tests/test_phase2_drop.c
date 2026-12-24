@@ -679,7 +679,7 @@ static void t2_24_shell_drop_files(Window* win)
     expect(current && _stricmp(path_basename(current), "shell-drop.png") == 0,
            "the shell drop opened '%s'", current ? current : "");
 
-    /* The dropped file is on screen: the media area carries it. */
+    /* The dropped file is on screen: the display area carries it. */
     MediaRect area = test_display_rect(win);
     expect(area.dw > 0 && area.dh > 0, "the dropped file shows as a %dx%d area",
            area.dw, area.dh);

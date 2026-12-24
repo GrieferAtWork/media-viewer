@@ -410,15 +410,15 @@ static void t36_8_a_press_elsewhere_is_not_eaten(Window* win)
     expect(test_input_command_exec_count(win, CMD_ZOOM_IN) == before + 1,
            "the zoom-in button did not run its command");
 
-    /* A press in the media area closes the list and still pans. */
+    /* A press in the display area closes the list and still pans. */
     press_layer_button(win, &px, &py);
     expect(layer_menu_is_open(list), "the second press did not open the layer list");
 
     int clicks = test_input_click_count(win);
     test_ui_mouse_click(win, 200, 200);
     test_input_pump(win);
-    expect(!layer_menu_is_open(list), "the press in the media area left the list standing");
-    expect(test_input_click_count(win) == clicks + 1, "the click in the media area was swallowed");
+    expect(!layer_menu_is_open(list), "the press in the display area left the list standing");
+    expect(test_input_click_count(win) == clicks + 1, "the click in the display area was swallowed");
 
     test_frame_free(f);
 }

@@ -45,7 +45,7 @@ combined `CMD_ICON_PLAY_PAUSE` glyph.
 
 ## The zoom-rule glyphs
 
-All five draw the outlined square of `g_pane` - the media area - and put the rule
+All five draw the outlined square of `g_pane` - the display area - and put the rule
 inside it: the letter `A` (auto-fit), a rect the size of the media (fit), a rect
 covering the area (fill), the digits `100`, or a percent sign (a level of its own).
 

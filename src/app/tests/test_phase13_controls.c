@@ -264,8 +264,8 @@ static void t13_18_step_pauses_playing(Window* win)
 
 /* ------------- T13.19 a decoding video keeps the picture it replaced --------- */
 
-/* The media area: the client rect beside the control band. */
-static void video_media_area(Window* win, int* w, int* bottom)
+/* The display area: the client rect beside the control band. */
+static void video_display_area(Window* win, int* w, int* bottom)
 {
     BarAreas areas;
     test_client_areas(win, &areas);
@@ -336,7 +336,7 @@ static void t13_19_a_decoding_video_keeps_the_picture(Window* win)
     expect(!media_item_present(item), "the video counts as shown with no frame and no thumbnail");
     expect(render_media(r) == held, "the pane dropped the picture the video replaced");
     expect(strcmp(test_render_status_text(r), "video_av.mkv") == 0,
-           "the empty media area reads \"%s\"", test_render_status_text(r));
+           "the empty display area reads \"%s\"", test_render_status_text(r));
 
     Frame* before = test_frame_capture(win, r);
 
@@ -347,7 +347,7 @@ static void t13_19_a_decoding_video_keeps_the_picture(Window* win)
     Frame* during = test_frame_capture(win, r);
 
     int area_w = 0, area_h = 0, cx = 0, cy = 0;
-    video_media_area(win, &area_w, &area_h);
+    video_display_area(win, &area_w, &area_h);
     expect(loading_cell(win, area_w, area_h, &cx, &cy), "the loading text cannot be measured");
     expect(render_media(r) == held, "the picture was dropped before the video had a frame");
     expect(text_ink(during, cx, cy, cx + 100, cy + 40) > text_ink(before, cx, cy, cx + 100, cy + 40),

@@ -421,7 +421,7 @@ static void t6_25_cache_follows_visible_rect(Window* win)
     test_frame_free(f);
 }
 
-/* ------------- T6.32 an empty media area drops the outstanding refinement */
+/* ------------- T6.32 an empty display area drops the outstanding refinement */
 
 static void t6_32_empty_area_cancels_refinement(Window* win)
 {
@@ -450,7 +450,7 @@ static void t6_32_empty_area_cancels_refinement(Window* win)
     expect(ry0 == y0 && ry1 == y1, "the outstanding pass covers rows %d..%d, expected %d..%d",
            ry0, ry1, y0, y1);
 
-    /* A client no taller than the band has no media area at all: the queued rows
+    /* A client no taller than the band has no display area at all: the queued rows
        belong to a buffer that no longer contains them. */
     int band = test_band_height(win);
     window_set_size(win, 400, band);

@@ -38,7 +38,7 @@ static bool gesture_binding_matches(const Binding* b, int gesture, int area)
     return b->area == AREA_ANY || b->area == area;
 }
 
-/* Where a pointer's gesture lands: the split separator, the media area above the
+/* Where a pointer's gesture lands: the split separator, the display area above the
    control-bar band, or neither. The band is UI and the separator belongs to the
    split, so neither counts as the media. */
 static int gesture_area(Window* win, int x, int y)
@@ -47,7 +47,7 @@ static int gesture_area(Window* win, int x, int y)
 
     int w = 0, h = 0;
     window_get_client_size(win, &w, &h);
-    return ui_bar_band_contains(window_bar(win), x, y, w, h) ? AREA_ANY : AREA_MEDIA;
+    return ui_bar_band_contains(window_bar(win), x, y, w, h) ? AREA_ANY : AREA_DISPLAY;
 }
 
 static int run_key_bindings(Window* win, int vk, int mods)
@@ -553,7 +553,7 @@ void input_handle_middle_click(Window* win, int x, int y)
 {
     run_gesture_bindings(win, GEST_MIDDLE_CLICK, x, y);
 
-    if (gesture_area(win, x, y) != AREA_MEDIA) return;
+    if (gesture_area(win, x, y) != AREA_DISPLAY) return;
 
     Input* in = window_input(win);
     in->_middle_zoom     = true;

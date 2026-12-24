@@ -218,7 +218,7 @@ static void t6_6_resize_100pct(Window* win)
            "the media keeps its relative position: its corner is (%d,%d), expected (268,168)",
            after.x0, after.y0);
     expect((after.x0 + after.x1) / 2 == 300 && (after.y0 + after.y1) / 2 == 200,
-           "the media centre stays at the centre of the media area");
+           "the media centre stays at the centre of the display area");
 
     test_frame_free(f);
 }
@@ -230,7 +230,7 @@ static void t6_7_pan_clamp(Window* win)
     require_fixture_seed8_png();
     Config* cfg = window_config(win);
 
-    /* Clamping on: the media is never pushed out of the media area. */
+    /* Clamping on: the media is never pushed out of the display area. */
     config_set(cfg, "pan-beyond-edges", "false");
     config_set(cfg, "zoom-step", "10");          /* one pan press = 10% of the media */
     Frame* f = test_scene(win, "seed8.png", 640, 480);
@@ -935,7 +935,7 @@ static void t6_40_auto_fit(Window* win)
     config_set(cfg, "default-zoom-image", "auto-fit");
     long long n, d, fn, fd;
 
-    /* A media smaller than the media area: whole, at its own pixels. */
+    /* A media smaller than the display area: whole, at its own pixels. */
     Frame* f = test_scene(win, "media100x50.ppm", 800, 600);
     ui_invalidate(window_render(win));
 
@@ -1100,7 +1100,7 @@ const Test phase6_tests[] = {
     INTEGRATION_TEST("T6.23", "a wheel message with several notches zooms that many steps", t6_23_wheel_notches),
     INTEGRATION_TEST("T6.26", "a drag keeps panning when the pointer leaves the window", t6_26_drag_past_the_window_edge),
     INTEGRATION_TEST("T6.27", "losing mouse capture ends the drag", t6_27_capture_lost_ends_drag),
-    INTEGRATION_TEST("T6.28", "a clamped drag stops at the edge of the media area", t6_28_drag_is_clamped),
+    INTEGRATION_TEST("T6.28", "a clamped drag stops at the edge of the display area", t6_28_drag_is_clamped),
     INTEGRATION_TEST("T6.29", "an anchored zoom keeps the media inside the area", t6_29_zoom_keeps_media_inside),
     INTEGRATION_TEST("T6.30", "the pan step stays a positive int at the largest zoom", t6_30_pan_step_at_the_rails),
     UNIT_TEST("T6.31", "the zoom percentage is exact and bounded", t6_31_zoom_percent_bounded),

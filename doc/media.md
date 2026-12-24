@@ -186,25 +186,25 @@ file keeps both.
 
 `media_composite(media, dc, dst, world_w, world_h, &view_x, &view_y, client_w,
 client_h, media_bottom, &pane)` is called by `render_stage()`, `pane` being the part of
-the media area this item fills. `dst` is the world buffer (`doc/rendering.md`); the
+the display area this item fills. `dst` is the world buffer (`doc/rendering.md`); the
 function chooses where the client-sized viewport sits in it and reports the origin
 through `view_x`/`view_y`. Every composite paints the band with `paint_band()`; the
-display background around the media rect comes from `paint_area_background()`,
+display background around the media rect comes from `paint_display_background()`,
 `paint_span()` and `paint_exposed()` (`media_paint.c`), each of which takes a rect as a
 base pointer, a stride and a width/height. Each item records the background it last
-painted - viewport origin, area size, band rect, media rect, display colour - and paints
-it again only when one of those changes; a composite that paints nothing hands the area
+painted - viewport origin, display area size, band rect, media area, display colour - and paints
+it again only when one of those changes; a composite that paints nothing hands the display area
 to the render fallback and drops the record. A new composite buffer holds none of it
 (`split_reset_buffers()`).
 
-`split_rects(...)` divides the media area (`doc/split.md`); without a unit `pane` is the
-whole area. The transform is told the pane's size (`transform_note_area`), so the rect
+`split_rects(...)` divides the display area (`doc/split.md`); without a unit `pane` is the
+whole display area. The transform is told the pane's size (`transform_note_area`), so the rect
 it returns is pane-local and is translated by `pane.x`/`pane.y` before clipping to the
 client area. The cached scene compares pane position and size too, so a separator move
 invalidates it.
 
 - **Vector (svg):** when the item carries a handler context with a `raster` entry, that
-  path is used. The cached scene is dropped (`media_scene_reset()`), the band and area
+  path is used. The cached scene is dropped (`media_scene_reset()`), the band and display
   background are painted, and with no pane left to draw in the raster is empty and the
   rect recorded as empty. Otherwise one `raster` call fills a scratch the size of the
   media pane with the vector region that pane shows at the current zoom (capped by the
@@ -213,20 +213,20 @@ invalidates it.
   zoom changes keep one buffer. A raster failure puts the decoder's message in the error
   slot and draws the error view.
 - **Text:** a `KIND_TEXT` item has no pixels and no raster. The composite paints the band
-  and display background, then `media_place_pane(media, &pane)` covers the media area with
+  and display background, then `media_place_pane(media, &pane)` covers the display area with
   the Scintilla pane; the pane's pixels never enter the buffer (`WS_CLIPCHILDREN`). The
   media rect is recorded as empty and the error-view controls stay hidden. In a split unit
   the pane is placed on the text pane instead (`doc/split.md`, `doc/textview.md`).
 - **Pixels:** the view model (`doc/transform.md`) is given the media's resolution
   (`_preview_w`/`_preview_h` while a preview is on screen, the pixels' own size
-  otherwise) and gives the media rect in the area, it is clipped to it, and the viewport
+  otherwise) and gives the media area in pane-local coordinates; it is clipped to the display area, and the viewport
   is painted in
   one pass: display background outside the
-  rect, media sampled over the media background inside it (`doc/scale.md`), one write per
+  media area, media sampled over the media background inside it (`doc/scale.md`), one write per
   buffer pixel. `_rect_*` records the visible rect, or all-zero when nothing of the image
   fits. Error-view controls are hidden.
 - **Video frame:** when `_video_frame` is set there are no pixels of the item's own.
-  The band is painted and the display background only when the rect, the area, the
+  The band is painted and the display background only when the rect, the display area, the
   viewport or the display colour changed; `sws_scale` writes the frame straight
   into the clipped media rect:
   the cached `_sws` context is built for the source crop lying
@@ -240,7 +240,7 @@ half the row and column offset. The
   only the viewport. When the last composite is still valid — same pixels, same
   `dw x dh`, same scaling kernel, same client size and band, same media background,
   nothing queued for refinement — and the new viewport still fits in the world, only the
-  part of the media area the old viewport doesn't already hold is painted: the rows or
+  part of the display area the old viewport doesn't already hold is painted: the rows or
   columns it never covered. The band is painted whole, separately from that area. An
   item with alpha over a checkerboard never slides: the tiles are anchored to the client
   origin, so the media background would move with the media.
@@ -276,7 +276,7 @@ an error view) composites on the CPU for that frame and calls `gpu_hide()` first
 CPU path paints it.
 
 Each `Media` owns its `Transform` (`media_view(m)`); `transform_note_media()` /
-`transform_note_area()` keep it aware of the media and area before the rect is computed,
+`transform_note_area()` keep it aware of the media and its pane before the rect is computed,
 and `transform_reset(view, config_default_zoom(kind, animated))` runs when a *different*
 file becomes the item (a promoted preview
 keeps its view, as does one that inherited a view with `media_inherit_view()`).
@@ -296,7 +296,7 @@ their window is gone. `media_overlay_hide_error_buttons()` turns them off; every
 that paints an item without an error view calls it, as does an item taken off the screen
 (`media_set_displayed(m, false)`) and a `media_clear`. `media_overlay_draw_error(..., controls)`
 puts them on screen only for an item that is on screen (`media_is_displayed(m)`): an item
-painting the area as a backdrop draws the text alone and leaves both controls hidden.
+painting the display area as a backdrop draws the text alone and leaves both controls hidden.
 
 **The controls' face:** they are `BS_OWNERDRAW` — the owner window answers their
 `WM_DRAWITEM` with `media_overlay_draw_button()`, exactly like a band button: the

@@ -13,7 +13,7 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
 #endif /* APP_WINDOW_FWD */
 
 /* --------------------------------------------------------------------------
-   media_overlay.c - what a media area shows when it has no pixels: the
+   media_overlay.c - what the display area shows when it has no pixels: the
    "Loading..." overlay, or a failed load's error text with its "Open Externally"
    and "Retry" buttons. media.c owns the overlay of the item on screen. doc/media.md.
    -------------------------------------------------------------------------- */

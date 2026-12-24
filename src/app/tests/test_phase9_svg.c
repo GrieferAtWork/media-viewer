@@ -449,10 +449,10 @@ static void t9_7_the_wheel_zooms_an_svg(Window* win)
 
 /* --------------------------------- T9.8 the band fills the window */
 
-/* A window no taller than the band has no media area. Nothing is rasterized,
+/* A window no taller than the band has no display area. Nothing is rasterized,
    the band still covers the client area, and no error is left behind: the zoom
    controls stay live. */
-static void t9_8_an_svg_with_no_media_area_paints_no_error(Window* win)
+static void t9_8_an_svg_with_no_display_area_paints_no_error(Window* win)
 {
     require_fixture_shapes100_svg();
     Config* cfg = window_config(win);
@@ -470,8 +470,8 @@ static void t9_8_an_svg_with_no_media_area_paints_no_error(Window* win)
            test_band_top(win), f->h);
     expect(media_is_vector(render_media(window_render(win))), "the svg is not on screen: %s", media_error_text(render_media(window_render(win))));
     expect(media_error_text(render_media(window_render(win)))[0] == 0,
-           "an svg with no media area reports \"%s\"", media_error_text(render_media(window_render(win))));
-    expect(media_can_display(render_media(window_render(win))), "an svg with no media area is treated as undisplayable");
+           "an svg with no display area reports \"%s\"", media_error_text(render_media(window_render(win))));
+    expect(media_can_display(render_media(window_render(win))), "an svg with no display area is treated as undisplayable");
     expect(test_ui_bar_control_enabled(window_bar(win), SLOT_ZOOMIN), "the zoom-in control is disabled");
 
     expect_region_is(f, 0, 0, f->w - 1, f->h - 1,
@@ -526,7 +526,7 @@ const Test phase9_svg_tests[] = {
     UNIT_TEST("T9.5", "a malformed svg reports the parse error",        t9_5_an_unterminated_tag_reports_the_parse_error),
     INTEGRATION_TEST("T9.6", "an svg keeps no full-resolution bitmap",         t9_6_an_svg_keeps_no_full_resolution_pixels),
     INTEGRATION_TEST("T9.7", "the mouse wheel zooms an svg at the cursor",     t9_7_the_wheel_zooms_an_svg),
-    INTEGRATION_TEST("T9.8", "an svg with no media area reports no error",     t9_8_an_svg_with_no_media_area_paints_no_error),
+    INTEGRATION_TEST("T9.8", "an svg with no display area reports no error",     t9_8_an_svg_with_no_display_area_paints_no_error),
     INTEGRATION_TEST("T9.9", "the zoom stops where the rasterizer stops",       t9_9_the_zoom_stops_where_the_rasterizer_does),
     TEST_TABLE_END
 };

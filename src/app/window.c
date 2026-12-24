@@ -320,7 +320,7 @@ void window_open_file(Window* w, const char* path)
 }
 
 /* The title-bar text: the media item on screen as `window-title` says, or the
-   message the media area shows when there is no item. */
+   message the display area shows when there is no item. */
 void window_set_title(Window* w, const char* utf8)
 {
     app_assert(w != NULL);
@@ -505,7 +505,7 @@ static void react_to_change(Window* w, WatchAction action, const char* path)
     }
 
     /* The file is gone: its entry stops being navigable and the cursor steps to
-       the next live unit. With none left, the media area empties. An order with no
+       the next live unit. With none left, the display area empties. An order with no
        entry for that name - a file the unit on screen just renamed - has nothing to
        step over. */
     if (!vo_mark_deleted(window_view_order(w), path)) return;

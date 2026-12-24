@@ -57,7 +57,7 @@ typedef struct Test {
 #define TEST_TABLE_END                 { NULL, NULL, NULL, TEST_KIND_UNIT, false }
 
 
-/* The control band and the media area of a window's client area, exactly as the
+/* The control band and the display area of a window's client area, exactly as the
    composite computes them. */
 void test_client_areas(Window* win, BarAreas* areas);
 

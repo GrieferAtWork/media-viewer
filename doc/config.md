@@ -158,7 +158,7 @@ end of the band the controls fill from and, for sliders, which end reads as zero
 `ui_bar_band_rect`, `ui_bar_is_vertical`; `window-title` picks the title-bar
 text in `render.c`: the basename of the item on the pipeline (`basename`, the default),
 its whole path (`full-path`), or the app name `Media Viewer` whatever is on screen
-(`fixed`); with no item the first two show the message the empty media area carries —
+(`fixed`); with no item the first two show the message the empty display area carries —
 `config_window_title(cfg, path)`; `time-label-mode` decides what the
 label beside the seek bar shows before the slash — the time played (`current`) or,
 `volume-slider-max-width` caps how wide the volume track bar gets in the band (it is
@@ -246,7 +246,7 @@ and warns.
 | Trigger | Written as |
 |---|---|
 | key | modifiers `ctrl`/`control`, `shift`, `alt`/`menu` joined by `+`, then exactly one key: a name (`left`, `f11`, `plus`, `media_next`), a single letter/digit, or a character (`,`, `.`, `+`) |
-| mouse gesture | `left_click`, `right_click`, `middle_click`, `double_click`, `mouse_back`, `mouse_forward`, with optional suffix `_anywhere` (default), `_on_media` or `_on_split_divider` |
+| mouse gesture | `left_click`, `right_click`, `middle_click`, `double_click`, `mouse_back`, `mouse_forward`, with optional suffix `_anywhere` (default), `_on_display` or `_on_split_divider` |
 | none | `none` or empty |
 
 Key names: arrows, `home`, `end`, `pageup`, `pagedown`, `esc`/`escape`, `space`,
@@ -258,7 +258,7 @@ the numpad operators, `media_play_pause`/`media_next`/`media_prev`/`media_stop`,
 `play_pause`, `media_previous` and `mute` are aliases.
 
 A key trigger matches only with exactly its modifiers (`w` doesn't fire while Ctrl
-is held). `_on_media` limits a gesture to clicks above the control-bar band
+is held). `_on_display` limits a gesture to clicks above the control-bar band
 (`ui_bar_band_top`) and not on the split separator; `_on_split_divider` limits it
 to the pointer being within grab distance of that separator (`doc/split.md`).
 Binding a gesture takes over its default behaviour — a bound
@@ -270,10 +270,10 @@ wheel is not a binding: it always zooms about the cursor.
 | Key | Default triggers | Command |
 |---|---|---|
 | `bind-prev` / `bind-next` | `mouse_back, left, media_prev` / `mouse_forward, right, media_next` | prev / next media |
-| `bind-play-pause` | `space, k, left_click_on_media, media_play_pause` | play/pause |
+| `bind-play-pause` | `space, k, left_click_on_display, media_play_pause` | play/pause |
 | `bind-prev-frame` / `bind-next-frame` | `comma` / `period` | step one frame, pausing playback |
 | `bind-seek-back` / `bind-seek-forward` | `j` / `l` | jump `seek-step-seconds` along the run |
-| `bind-fullscreen` | `f11, f, double_click_on_media` | toggle fullscreen |
+| `bind-fullscreen` | `f11, f, double_click_on_display` | toggle fullscreen |
 | `bind-exit-fullscreen` | `esc` | leave fullscreen |
 | `bind-zoom-cycle` / `bind-zoom-in` / `bind-zoom-out` | `o` / `plus` / `minus` | zoom |
 | `bind-pan-up` / `bind-pan-down` / `bind-pan-left` / `bind-pan-right` | `w` / `s` / `a` / `d` | pan |

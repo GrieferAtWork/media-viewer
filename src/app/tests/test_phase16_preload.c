@@ -1051,11 +1051,11 @@ static void t16_46_error_controls_follow_the_item(Window* win)
            "the error view's controls are hidden");
 
     /* The navigation's own repaint still shows the item the cursor left: its side A
-       has no pixels yet, so the parked item paints the media area from its slot. */
+       has no pixels yet, so the parked item paints the display area from its slot. */
     render_go_next(rd(win));
     Media* parked = test_split_cached_side(un(win), -1);
     expect(parked == failed, "the item the cursor left is not in a cache slot");
-    expect(render_media(rd(win)) == parked, "the parked item does not paint the media area");
+    expect(render_media(rd(win)) == parked, "the parked item does not paint the display area");
     expect(!test_ui_control_is_shown(open) && !test_ui_control_is_shown(retry),
            "the controls of the item the cursor left are still on screen");
 

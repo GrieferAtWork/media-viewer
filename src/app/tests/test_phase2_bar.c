@@ -16,7 +16,7 @@
 /* --------------------------------------------------------------------------
    Phase 2, control-bar half: how the bar and its controls behave (fullscreen
    toggle, visibility rules, hidden controls) and how the status text is clipped
-   to the media area.
+   to the display area.
    -------------------------------------------------------------------------- */
 
 /* --------------------------------------------------------------- T2.12 */
@@ -129,8 +129,8 @@ static void t2_13_hidden_controls_are_not_clickable(Window* win)
 
 /* --------------------------------------------------------------- T2.14 */
 
-/* The media area is a hard boundary. When the window is only a little taller
-   than the band, one line of status text is taller than the media area: it is
+/* The display area is a hard boundary. When the window is only a little taller
+   than the band, one line of status text is taller than the display area: it is
    clipped at the band instead of painting over it. */
 static void t2_14_status_text_clipped_at_the_band(Window* win)
 {
@@ -166,14 +166,14 @@ static void t2_14_status_text_clipped_at_the_band(Window* win)
 
     int left = 0, right = 0;
     int ink = test_ink_extent(f, 0, band_top, &left, &right);
-    expect(ink > 0, "the status text vanished from the %d-row media area", band_top);
+    expect(ink > 0, "the status text vanished from the %d-row display area", band_top);
 
     test_frame_free(f);
 }
 
 /* --------------------------------------------------------------- T2.15 */
 
-/* A window no taller than the band has no media area: the band fills the whole
+/* A window no taller than the band has no display area: the band fills the whole
    client area, no status text is drawn, and the scene is still composited and
    published instead of being left blank. */
 static void t2_15_band_covers_the_whole_window(Window* win)

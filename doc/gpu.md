@@ -6,8 +6,8 @@ Sources: `src/app/gpu.c`, `src/app/gpu_textures.c`, `src/app/gpu.h`,
 `src/tools/shader-embed`.
 
 One `GpuRenderer` per window's `Render`. It owns a `WS_CHILD` window that covers
-the window's **display area** — the media area left by the control band and the
-split panes — plus a Direct3D 11 device and a swap chain created on that window's
+the window's **display area** — the client area left by the control band, holding
+the split panes and the media rect — plus a Direct3D 11 device and a swap chain created on that window's
 handle. Only that area is drawn by the device: the control bar, overlays, menus,
 dialogs and the text pane are painted into the main window's composite buffer as
 before.
@@ -59,7 +59,7 @@ client area gets no pointer messages of its own (`doc/touchpad.md`).
 `gpu_queue(GpuDraw)` sets the frame the next `gpu_present` draws. A draw names
 either a picture the caller holds (`picture`, borrowed: the renderer keeps its own
 copy) or a decoder surface the caller keeps alive (`decoder`, `subresource`,
-`src_w`, `src_h`). With no source the whole area is painted the display colour.
+`src_w`, `src_h`). With no source the whole display area is painted the display colour.
 
 The drawn region is the media rect `[rect_x0, rect_x1) x [rect_y0, rect_y1)` in
 client coordinates, cut from a display grid of `view_w` x `view_h` cells at cells

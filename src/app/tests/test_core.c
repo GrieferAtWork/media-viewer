@@ -76,7 +76,7 @@
 
 #include "../ui_bar.h"
 
-/* The control band and the media area of a window's client area. */
+/* The control band and the display area of a window's client area. */
 void test_client_areas(Window* win, BarAreas* areas)
 {
     app_assert(win != NULL);
@@ -747,7 +747,7 @@ static bool test_attempt(const Test *test, long long *elapsed_out)
     /* The media pane is composed by the CPU in every test but the ones that turn
        the GPU path on themselves. */
     config_set(cfg, "gpu-rendering",          "false");
-    /* The bar takes client area from the media: tests that measure the media area
+    /* The bar takes client area from the media: tests that measure the display area
        from the client size set the visibility themselves. */
     config_set(cfg, "control-bar-visibility", "never");
     test_config_set_int(cfg, "preload-prev-count", 0);

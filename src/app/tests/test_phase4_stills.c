@@ -98,7 +98,7 @@ static void expect_flat_blocks(const Image* im, int block)
 }
 
 /* The pixels inside the display rectangle are the image, composited opaquely.
-   The rectangle is the image clipped to the media area, so the clipped-away
+   The rectangle is the image clipped to the display area, so the clipped-away
    part is the difference between the image size and the visible size. */
 static void expect_screen_matches_image(Window* win, const Frame* f, const Image* im)
 {
@@ -151,7 +151,7 @@ static void t4_1_bmp_decodes_pixel_exact(Window* win)
     expect_screen_matches_image(win, f, im);
 
     /* A still image is not video or animation, so the default bar rule hides
-       the control bar and the whole client area is media area. */
+       the control bar and the whole client area is the display area. */
     expect(!ui_bar_is_visible(window_bar(win)), "the control bar is shown for a still image");
     expect_display_background(f, 0, 0, 31, 31);
 
@@ -572,7 +572,7 @@ static void t4_12_extreme_sizes_decode(Window* win)
         expect(x1 - x0 == f->w && y1 - y0 == f->h,
                "only %dx%d of the client area shows the oversized image", x1 - x0, y1 - y0);
 
-        /* The centre of the media area is the centre of the image. */
+        /* The centre of the display area is the centre of the image. */
         int ix = big->w / 2, iy = big->h / 2;
         pixel_bgra want = fixture_expected_pixel(9, ix, iy);
 
@@ -622,10 +622,10 @@ static void t4_13_open_externally_control(Window* win)
 }
 
 /* --------------------------------- T4.15 wrapped error text stays inside the
-   media area: each line is measured with the font that draws it, so no glyph
+   display area: each line is measured with the font that draws it, so no glyph
    can cross the padding into the display background. */
 
-static void t4_15_error_text_stays_inside_the_media_area(Window* win)
+static void t4_15_error_text_stays_inside_the_display_area(Window* win)
 {
     require_fixture_truncated_png();
     const Config* cfg = window_config(win);
@@ -835,7 +835,7 @@ const Test phase4_tests[] = {
     INTEGRATION_TEST("T4.11", "a corrupt file reports the library's own message", t4_11_corrupt_file_reports_library_message),
     INTEGRATION_TEST("T4.12", "1x1 and an oversized media decode with no limits", t4_12_extreme_sizes_decode),
     INTEGRATION_TEST("T4.13", "the Open Externally control opens the failed file", t4_13_open_externally_control),
-    INTEGRATION_TEST("T4.15", "wrapped error text stays inside the media area", t4_15_error_text_stays_inside_the_media_area),
+    INTEGRATION_TEST("T4.15", "wrapped error text stays inside the display area", t4_15_error_text_stays_inside_the_display_area),
     UNIT_TEST("T4.25", "a grayscale JPEG expands to a gray triple", t4_25_grayscale_jpeg_expands_to_gray),
     UNIT_TEST("T4.26", "a CMYK JPEG scales its primaries by the key", t4_26_cmyk_jpeg_applies_its_key),
     UNIT_TEST("T4.29", "a file name with non-ASCII characters decodes", t4_29_non_ascii_name_decodes),

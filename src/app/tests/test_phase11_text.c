@@ -21,7 +21,7 @@
    Phase 11, part 1: stand-alone text media.
 
    A .txt file is read whole, decoded (UTF-8, UTF-16/32 little or big endian,
-   CP1252) and put into a Scintilla pane that covers the media area. The pane
+   CP1252) and put into a Scintilla pane that covers the display area. The pane
    is a real child window, so its pixels are not in the composite: the suite
    asserts the pane's handle, its geometry and the document it holds. A pane is
    an independent object: two of them live at once, each with its own window,
@@ -87,9 +87,9 @@ static void t11_1_pane_shown(Window* win)
 
 /* --------------------------------------------------------------- T11.2 */
 
-/* The pane covers the media area: here the whole client area, since the
+/* The pane covers the display area: here the whole client area, since the
    control bar is hidden for a text media. */
-static void t11_2_pane_covers_the_media_area(Window* win)
+static void t11_2_pane_covers_the_display_area(Window* win)
 {
     require_fixture_text_lf_txt();
     HWND hwnd = window_handle(win);
@@ -519,7 +519,7 @@ static void t11_32_the_class_follows_the_panes(Window* win)
 
 const Test phase11_tests[] = {
     INTEGRATION_TEST("T11.1",  "pane shown for a text media",          t11_1_pane_shown),
-    INTEGRATION_TEST("T11.2",  "pane covers the media area",           t11_2_pane_covers_the_media_area),
+    INTEGRATION_TEST("T11.2",  "pane covers the display area",           t11_2_pane_covers_the_display_area),
     UNIT_TEST("T11.3",  "LF, CRLF and CR normalized",           t11_3_line_endings),
     UNIT_TEST("T11.4",  "six encodings, one document",          t11_4_encodings),
     INTEGRATION_TEST("T11.5",  "a focused pane owns the keystrokes",   t11_5_focus_owns_the_keys),

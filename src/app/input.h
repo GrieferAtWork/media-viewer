@@ -38,8 +38,8 @@ typedef enum Command {
     /* View: zoom and pan */
     CMD_ZOOM_CYCLE,
     CMD_ZOOM_AUTO,         /* auto-fit: fit, never below the media's own pixels */
-    CMD_ZOOM_FIT,          /* the whole media inside the media area */
-    CMD_ZOOM_FILL,         /* the media covers the media area */
+    CMD_ZOOM_FIT,          /* the whole media inside its pane */
+    CMD_ZOOM_FILL,         /* the media covers its pane */
     CMD_ZOOM_HUNDRED,      /* the media at its own pixel size */
     CMD_ZOOM_IN,
     CMD_ZOOM_OUT,
@@ -122,7 +122,7 @@ typedef enum MouseGesture {
    control-bar band, never on the split separator), or on the split separator. */
 typedef enum TriggerArea {
     AREA_ANY = 0,
-    AREA_MEDIA = 1,
+    AREA_DISPLAY = 1,
     AREA_SEPARATOR = 2
 } TriggerArea;
 

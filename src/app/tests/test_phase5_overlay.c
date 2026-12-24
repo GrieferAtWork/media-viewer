@@ -45,7 +45,7 @@ static const char* shown_path(Window* win)
     const char* p = media_current_path(render_media(window_render(win)));
     return p ? p : "";
 }
-static int media_area_bottom(Window* win)
+static int display_area_bottom(Window* win)
 {
     BarAreas areas;
     test_client_areas(win, &areas);
@@ -59,7 +59,7 @@ static void media_origin(Window* win, int* ox, int* oy)
     window_get_client_size(win, &w, &h);
     im = test_media_image(render_media(window_render(win)));
     *ox = (w - im->w) / 2;
-    *oy = (media_area_bottom(win) - im->h) / 2;
+    *oy = (display_area_bottom(win) - im->h) / 2;
 }
 static int ink_box(const Frame* f, int y1, int* left, int* top, int* right,
                    int* bottom, int* brightest)
@@ -208,15 +208,15 @@ static void t5_11_overlay_comes_and_goes_by_nudge(Window* win)
 
     test_input_pump(win);                                  /* no ui_invalidate() at all */
 
-    /* The media area is measured at the moment of the composite: while nothing
+    /* The display area is measured at the moment of the composite: while nothing
        is loaded the control bar is the window's shell. */
-    int area = media_area_bottom(win);
+    int area = display_area_bottom(win);
     Frame* f = test_frame_capture(win, window_render(win));
 
     int left, top, right, bottom, ink, bright;
     expect(changed_box(before, f, area, &left, &top, &right, &bottom, &ink),
            "the two captures cannot be compared");
-    expect(ink > 0, "the nudge repainted nothing: the media area is still empty");
+    expect(ink > 0, "the nudge repainted nothing: the display area is still empty");
 
     int tx, ty, tw, th;
     expect(overlay_text_box(win, f->w, area, &tx, &ty, &tw, &th),
@@ -294,7 +294,7 @@ static void t5_12_overlay_over_previous_media(Window* win)
     test_input_pump(win);                                  /* nothing but the nudge repaints */
     ui_invalidate(window_render(win));                                    /* the composite caught up with the pipeline */
     Frame* f = test_frame_capture(win, window_render(win));
-    int area = media_area_bottom(win);
+    int area = display_area_bottom(win);
 
     expect_screen_matches(win, f, 7, 0, 0, 0);         /* the previous item is still shown */
 
@@ -323,7 +323,7 @@ static void t5_12_overlay_over_previous_media(Window* win)
     test_input_pump(win);
     ui_invalidate(window_render(win));                                    /* the composite caught up with the pipeline */
     Frame* g = test_frame_capture(win, window_render(win));
-    area = media_area_bottom(win);
+    area = display_area_bottom(win);
     expect(strcmp(shown_path(win), tiny) == 0, "the screen shows %s", shown_path(win));
 
     /* Only the neighbour's own pixels are inked now: nothing reaches beyond the
@@ -422,7 +422,7 @@ static void t5_14_overlay_shadow(Window* win)
 
     ui_invalidate(window_render(win));
     Frame* f = test_frame_capture(win, window_render(win));
-    int area = media_area_bottom(win);
+    int area = display_area_bottom(win);
 
     int tx, ty, tw, th;
     expect(overlay_text_box(win, f->w, area, &tx, &ty, &tw, &th),
@@ -508,7 +508,7 @@ static void t5_15_title_names_the_item(Window* win)
     free(title);
 
     /* The media object is emptied, the pipeline is not: the title keeps naming
-       the item. Only an empty pipeline shows the message the media area carries. */
+       the item. Only an empty pipeline shows the message the display area carries. */
     test_media_clear(render_media(window_render(win)));
     title = test_window_title(win);
     expect(strcmp(title, "media1200x600.ppm") == 0,

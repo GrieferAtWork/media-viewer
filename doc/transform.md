@@ -6,24 +6,24 @@ numbers:
 ```c
 typedef struct Transform {
     ZoomMode  _mode;            /* ZOOM_FIT / ZOOM_FILL / ZOOM_HUNDRED / ZOOM_AUTO_FIT / ZOOM_CUSTOM */
-    long long _zn, _zd;         /* the custom zoom, reduced                  */
-    long long _pan_x, _pan_y;   /* device pixels off the area centre         */
-    int _media_w, _media_h;     /* the media, in its own pixels              */
-    int _area_w, _area_h;       /* the area the media is fitted to           */
+    long long _zn, _zd;         /* the custom zoom, reduced */
+    long long _pan_x, _pan_y;   /* device pixels off the pane centre */
+    int _media_w, _media_h;     /* the media, in its own pixels */
+    int _pane_w, _pane_h;       /* the pane the media is fitted to */
     int _paint_limit;           /* largest displayed side the handler can draw */
 } Transform;
 ```
 
 The caller allocates the object (static, stack or heap) and initializes it with
-`transform_init()`. `media.c` owns the view of the media area and passes it to
+`transform_init()`. `media.c` owns the view of the media's pane and passes it to
 every transform call through `media_view(render_media())`; the `_` members are touched only
 inside `transform.c`. A caller can create as many views as it wants, each with
 its own zoom and pan.
 
-`transform_note_area(t, w, h)` sets that area. For a split-screen unit it is the
-**media pane**, not the whole media area (`doc/split.md`): Fit/Fill, the rails and
+`transform_note_area(t, w, h)` sets the pane. For a split-screen unit it is the
+**media pane**, not the whole display area (`doc/split.md`): Fit/Fill, the rails and
 `transform_rect()` all work in pane-local coordinates, and the composite
-translates the resulting rect by the pane's origin before drawing. An area of
+translates the resulting rect by the pane's origin before drawing. A pane of
 zero width or height counts as zoom `1/1`.
 
 Zoom is the reduced rational `zn / zd`, and all view arithmetic is integer — a
@@ -36,15 +36,15 @@ from the .ini as a double and recovered as an exact rational (`0.15` → `3/20`)
 
 | mode | zoom |
 |---|---|
-| `ZOOM_FIT` | `min(area_w/media_w, area_h/media_h)` |
-| `ZOOM_FILL` | `max(area_w/media_w, area_h/media_h)` |
+| `ZOOM_FIT` | `min(pane_w/media_w, pane_h/media_h)` |
+| `ZOOM_FILL` | `max(pane_w/media_w, pane_h/media_h)` |
 | `ZOOM_HUNDRED` | `1/1` |
-| `ZOOM_AUTO_FIT` | `max(min(area_w/media_w, area_h/media_h), 1/1)` |
+| `ZOOM_AUTO_FIT` | `max(min(pane_w/media_w, pane_h/media_h), 1/1)` |
 | `ZOOM_CUSTOM` | `_zn / _zd` (set by `+`, `-`, the wheel, the middle-button hold or a pad pinch) |
 
-Fit/Fill are recomputed from the area every time it is queried, so resizing the
+Fit/Fill are recomputed from the pane every time it is queried, so resizing the
 window changes them automatically. Auto-fit is Fit capped at `1/1`: the whole
-media is always visible, and one smaller than the area keeps its own pixels. It
+media is always visible, and one smaller than the pane keeps its own pixels. It
 is reached only through the `default-zoom-image` / `default-zoom-animation` /
 `default-zoom-video` config keys and `transform_set_mode(t, mode)`, which takes any
 of the four rules and clears the pan. `transform_cycle_mode()` walks
@@ -90,15 +90,15 @@ zooming out at Fit with clamping on stays `ZOOM_FIT`, not `ZOOM_CUSTOM`.
 ## Rectangle
 
 ```
-origin = (area_w/2 + pan_x - dw/2,  area_h/2 + pan_y - dh/2)
+origin = (pane_w/2 + pan_x - dw/2,  pane_h/2 + pan_y - dh/2)
 rect   = [origin, origin + (dw, dh))
 ```
 
-With `pan-beyond-edges` false the media rect never leaves the media area: the origin
-is clamped to `[min(0, area_w - dw), max(0, area_w - dw)]` (likewise for y), so media
-bigger than the area always covers it and smaller media stays inside it. The pan is
+With `pan-beyond-edges` false the media rect never leaves its pane: the origin
+is clamped to `[min(0, pane_w - dw), max(0, pane_w - dw)]` (likewise for y), so media
+bigger than the pane always covers it and smaller media stays inside it. The pan is
 clamped wherever it changes — key press, drag, zoom step, resize. Bars at the sides are
-still display background when Fit does not fill the area. With the flag true the media
+still display background when Fit does not fill the pane. With the flag true the media
 may be dragged entirely out of view, and then nothing is drawn; the origin is pinned to
 the range an `int` can hold (`[INT_MIN, INT_MAX - dw]`), so the reported rect stays well
 formed.
@@ -139,7 +139,7 @@ restores the mode `media.c` took from the key of the media's class
 A preview promoted to the full media keeps its view, as does a resize.
 
 `transform_copy(dst, src)` transfers the zoom rule, the zoom, the pan and the media
-and area sizes they were computed from to another view, so a media object rebuilt
+and pane sizes they were computed from to another view, so a media object rebuilt
 for a file already on screen displays it exactly as its predecessor did.
 
 ## Tests

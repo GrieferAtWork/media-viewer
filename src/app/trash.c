@@ -50,7 +50,7 @@ bool window_trash_current_unit(Window* win)
 
     if (moved) {
         /* The next live unit takes the cursor's place; with nothing live ahead,
-           the previous one. Nothing live at all empties the media area. */
+           the previous one. Nothing live at all empties the display area. */
         if (!render_step(render, +1) && !render_step(render, -1))
             render_clear_display(render);
         ui_invalidate(render);

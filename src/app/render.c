@@ -35,7 +35,7 @@ static pixel_bgra* view_bits(const Render* r)
    its basename, its whole path, or the app name. The file of the media pane - the
    item itself, or the media it is paired with. Media objects never write it, so a
    backdrop retired by a navigation cannot blank it. An empty pipeline carries the
-   message the empty media area shows, unless the mode is fixed. */
+   message the empty display area shows, unless the mode is fixed. */
 static void note_window_title(Render* r)
 {
     const char* media = split_side_a_path(&r->_pipeline);
@@ -44,7 +44,7 @@ static void note_window_title(Render* r)
     free(title);
 }
 
-/* The media area nothing paints yet carries the name of the file the pipeline is
+/* The display area nothing paints yet carries the name of the file the pipeline is
    on, the same one the title bar shows. An empty pipeline carries the message
    that goes with no media at all. */
 static void note_status_text(Render* r)
@@ -378,7 +378,7 @@ void render_stage(Render* r)
             util_set_error("could not decode the status text \"%s\"", r->_status_text);
     }
 
-    /* Control-bar band and media area: clamped to the client area, so a
+    /* Control-bar band and display area: clamped to the client area, so a
        degenerate window (1x1) still renders instead of drawing outside its
        buffer. */
     BarAreas areas;
@@ -400,7 +400,7 @@ void render_stage(Render* r)
                    (size_t)areas.band.left, r->_world_width,
                    areas.band.right - areas.band.left,
                    areas.band.bottom - areas.band.top, c);
-        paint_area_background(vb + (size_t)areas.display.top * (size_t)r->_world_width +
+        paint_display_background(vb + (size_t)areas.display.top * (size_t)r->_world_width +
                               (size_t)areas.display.left, r->_world_width,
                               areas.display.right - areas.display.left,
                               areas.display.bottom - areas.display.top, 0, 0, 0, 0, c);
@@ -416,7 +416,7 @@ void render_stage(Render* r)
                                         color_bgr_getb(c->text_fg))) == CLR_INVALID);
         gle_warnif(!SetBkMode(dc, TRANSPARENT));
 
-        /* The media area is a hard boundary: when it is smaller than the font
+        /* The display area is a hard boundary: when it is smaller than the font
            the text is clipped to it instead of painting over the band. The
            buffer is the world DIB, so the area is offset by the viewport. */
         gle_warnif(!SelectClipRgn(dc, NULL));
@@ -567,7 +567,7 @@ void ui_invalidate(Render* r)
     ui_bar_repaint(window_bar(r->_owner_window));
 }
 
-/* Empty the pipeline: no unit, no backdrop, no pane. The media area shows the
+/* Empty the pipeline: no unit, no backdrop, no pane. The display area shows the
    placeholder message and so does the window title. */
 void render_clear_display(Render* r)
 {

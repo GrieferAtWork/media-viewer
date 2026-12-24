@@ -56,8 +56,8 @@ static const char* shown_path(Window* win)
     return p ? p : "";
 }
 
-/* Bottom edge of the media area: the client area beside the control bar. */
-static int media_area_bottom(Window* win)
+/* Bottom edge of the display area: the client area beside the control bar. */
+static int display_area_bottom(Window* win)
 {
     BarAreas areas;
     test_client_areas(win, &areas);
@@ -88,7 +88,7 @@ static int media_index_at(int screen, int rect0, int displayed, int source)
 /* The media's pixels as they appear on screen: the four corners of the display
    rect, and its centre when `centre` is set. `block` > 0 means the fixture's
    colour is a function of the macroblock coordinate (JPEG). The view's rect is
-   pane-local, and these tests show one media in the whole media area. */
+   pane-local, and these tests show one media in the whole display area. */
 static void expect_screen_matches(Window* win, const Frame* f, unsigned int seed, int block,
                                   int tolerance, int centre)
 {
@@ -175,7 +175,7 @@ static int ink_box(const Frame* f, int y1, int* left, int* top, int* right,
     return count;
 }
 
-/* The glyph box "Loading..." occupies when centred in a `area_h` tall media area
+/* The glyph box "Loading..." occupies when centred in a `area_h` tall display area
    of width `area_w`. Returns 0 when the font cannot be measured. */
 static bool overlay_text_box(Window* win, int area_w, int area_h, int* x, int* y, int* w, int* h)
 {
@@ -259,16 +259,16 @@ static void t5_1_thumbnail_first(Window* win)
     expect(strcmp(shown_path(win), path) == 0,
            "the preview belongs to %s", shown_path(win));
     /* The preview stands for the 1200x900 picture it previews: it covers the whole
-       media area, its pixels sampled up. */
+       display area, its pixels sampled up. */
     int area_w, area_h;
     window_get_client_size(win, &area_w, &area_h);
-    area_h = media_area_bottom(win);
+    area_h = display_area_bottom(win);
     int left, top, right, bottom, bright;
     int ink = ink_box(f, area_h, &left, &top, &right, &bottom, &bright);
     expect(ink == area_w * area_h, "%d pixels are inked; the preview covers %dx%d",
            ink, area_w, area_h);
     expect(left == 0 && top == 0 && right == area_w - 1 && bottom == area_h - 1,
-           "the ink spans %d..%d x %d..%d of the %dx%d media area",
+           "the ink spans %d..%d x %d..%d of the %dx%d display area",
            left, right, top, bottom, area_w, area_h);
 
     int rx0, ry0, rx1, ry1;
@@ -298,7 +298,7 @@ static void t5_1_thumbnail_first(Window* win)
 }
 
 /* T5.2 loading_overlay: with the overlay delay set to 0 ms the "Loading..." text
-   is drawn in the media area of any decode still in flight; once the media is on
+   is drawn in the display area of any decode still in flight; once the media is on
    screen the overlay is gone. The delay is set to 0 so the test does not depend
    on how fast the fixture decodes. */
 static void t5_2_loading_overlay(Window* win)
@@ -310,7 +310,7 @@ static void t5_2_loading_overlay(Window* win)
 
     char* path = fixture_path("media1200x600.ppm");
     Frame* scene = empty_scene(win, 800, 600);
-    int area = media_area_bottom(win);
+    int area = display_area_bottom(win);
 
     /* Held at its first unit of work: the decode stays in flight while the
        overlay is read off the screen. */
@@ -333,7 +333,7 @@ static void t5_2_loading_overlay(Window* win)
 
     int left, top, right, bottom, bright;
     int ink = ink_box(f, area, &left, &top, &right, &bottom, &bright);
-    expect(ink > 0, "no overlay was drawn: the media area is empty");
+    expect(ink > 0, "no overlay was drawn: the display area is empty");
     /* The shadow sits one pixel down and right of the glyphs, so the ink may
        reach one column and one row past the text box. */
     expect(left >= tx - 1 && right <= tx + tw + 1,
@@ -365,7 +365,7 @@ static void t5_2_loading_overlay(Window* win)
     f = test_frame_capture(win, window_render(win));
     ink = ink_box(f, area, &left, &top, &right, &bottom, &bright);
     expect(left == 0 && right == f->w - 1 && top == 0 && bottom == area - 1,
-           "the media does not fill the media area: ink spans %d..%d, %d..%d",
+           "the media does not fill the display area: ink spans %d..%d, %d..%d",
            left, right, top, bottom);
     /* Where the overlay sat, the media's own pixels are now visible. */
     expect_screen_matches(win, f, 9, 0, 0, 1);
@@ -383,7 +383,7 @@ static void t5_3_no_overlay_for_fast(Window* win)
     require_fixture_seed16_png();
     char* path = fixture_path("seed16.png");
     Frame* scene = empty_scene(win, 800, 600);
-    int area = media_area_bottom(win);
+    int area = display_area_bottom(win);
 
     render_show(window_render(win), path);
     LoaderThread* loader = media_loader(render_media(window_render(win)));
@@ -729,9 +729,9 @@ static void t5_9_psd_preview_first(Window* win)
     test_media_image_size(render_media(window_render(win)), &w, &h);
     expect(w == 1200 && h == 900, "the preview is %dx%d, the PSD's preview plane is 1200x900", w, h);
     expect(test_media_displayed_is_preview(render_media(window_render(win))), "the PSD preview is not recorded as a preview");
-    /* Clipped to the media area: the whole area is covered by the preview. */
+    /* Clipped to the display area: the whole area is covered by the preview. */
     int left, top, right, bottom, bright;
-    int area = media_area_bottom(win);
+    int area = display_area_bottom(win);
     expect(ink_box(f, area, &left, &top, &right, &bottom, &bright) > 0,
            "the PSD preview painted nothing");
     expect_screen_matches(win, f, 12, 0, 0, 1);
@@ -802,7 +802,7 @@ static void t5_10_no_stage_from_abandoned_pipeline(Window* win)
 }
 /* T5.19 preview_at_media_size: a preview is displayed at the resolution of the
    media it stands for. The 200x200 EXIF preview of an 800x800 picture covers the
-   media area at 100% zoom instead of its own 200x200, and at 25% zoom the view is
+   display area at 100% zoom instead of its own 200x200, and at 25% zoom the view is
    exactly 200x200 - the preview shown one pixel per media pixel. */
 static void t5_19_preview_at_media_size(Window* win)
 {
@@ -839,7 +839,7 @@ static void t5_19_preview_at_media_size(Window* win)
 
     int area_w, area_h;
     window_get_client_size(win, &area_w, &area_h);
-    area_h = media_area_bottom(win);
+    area_h = display_area_bottom(win);
 
     test_media_display_rect(render_media(window_render(win)), &rx0, &ry0, &rx1, &ry1);
     expect(rx1 - rx0 == area_w && ry1 - ry0 == area_h,
@@ -916,11 +916,11 @@ static void t5_20_loading_text_over_preview(Window* win)
     ui_invalidate(window_render(win));
     Frame* f = test_frame_capture(win, window_render(win));
 
-    /* The media area as the composite used it: the band is hidden while a still
+    /* The display area as the composite used it: the band is hidden while a still
        media - preview or picture - is on screen. */
     int area_w, area_h;
     window_get_client_size(win, &area_w, &area_h);
-    area_h = media_area_bottom(win);
+    area_h = display_area_bottom(win);
 
     color_bgr shade = media_overlay_shadow_color(cfg);
     int gl, gt, gr, gb, sl, st, slr, slb;

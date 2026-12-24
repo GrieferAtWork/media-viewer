@@ -119,7 +119,7 @@ void split_preload_sync(MediaSplit* split);
    true when a slot held it. */
 bool split_cache_drop(MediaSplit* split, const char* path);
 
-/* Divides the media area of `areas` into the media pane and the pane of side B.
+/* Divides the display area of `areas` into the media pane and the pane of side B.
    false when the unit is not shown side by side: then `media` is the whole area and
    `text` is empty. The clamp below keeps the boundary at least one pixel inside the
    area, so a pane is empty only when the area is one pixel wide along the split axis. */
@@ -152,7 +152,7 @@ void split_reset_buffers(MediaSplit* split);
 
 /* Composite the unit: the media pane, side B's pane placed over its area, and the
    "Loading..." text of every side whose own file is still decoding. Returns true
-   when the media area holds something - pixels, a raster, an error view or the
+   when the display area holds something - pixels, a raster, an error view or the
    loading text - and false when it is empty. */
 bool split_composite(MediaSplit* split, HDC dc, pixel_bgra* dst, int world_w, int world_h,
                      int* view_x, int* view_y, const BarAreas* areas);
