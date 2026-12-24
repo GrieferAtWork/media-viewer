@@ -165,7 +165,7 @@ All files are formatted UTF-8/no-BOM/LF (auto-fixed by a pre-commit hook).
 	- `// [0..LENGTH_EXPR]`: Pointer-field is an array whose length is decided by `LENGTH_EXPR`
 		- If array *elements* are resources, annotate them first: `char** strings; // [1..1] [owned] [0..count] [owned]` means array elements are non-NULL and owned, and array itself is also owned.
 		- Integer limits are not annotated; if useful to know, mention is prose.
-	- `// [valid_if(EXPR)]`: Field is only valid if `EXPR` holds
+	- `// [valid_if(EXPR)]`: Field is only valid if `EXPR` holds. To improve robustness, whenever `EXPR` becomes false you should `DBG_memset(&field, sizeof(field))`.
 	- `// [const]`: Field is set by constructor, but never changed afterwards
 	- `// [owned]`: Resource described by field (if valid) is owned by object and released during fini
 	- `// [lock(LOCK_OBJECT)]`: Field can only be accessed while `LOCK_OBJECT` is held
@@ -175,6 +175,14 @@ All files are formatted UTF-8/no-BOM/LF (auto-fixed by a pre-commit hook).
 - Invariants assumed by a function must be `app_assert()`ed first
 - OS functions that can fail, but whose return value is ignored, must be wrapped with `gle_warnif` (e.g. `gle_warnif(!InvalidateRect(...))`)
 - Do not use `static g_foo`-style globals (they are not thread-safe). Always use stack-, caller-buffers, or object fields. If truly necessary/appropriate (e.g.: lazily loaded dynlib), make sure that globals are guarded by locks.
+- When having a reference-like resource field that is `[owned] [lock(...)]`, that lock must be held until the object is no longer being worked with, or it can be guarantied that the resource won't be destroyed (e.g.: via an incref).
+	- Doing something like this: `T *_field; // [0..1] [owned] [lock(_lock)]`, and then having a getter `get_field() { ACQUIRE(_lock); T *result = _field; RELEASE(_lock); return result; }` is WRONG! If `_field` is exchanged, `get_field()` would return a dangling pointer
+	- Fix would be to either:
+		- remove the lock if the function is only ever called in a context where writes can't happen (e.g.: writes can only happen by calling thread)
+		- incref the returned resource
+		- copy the returned resource
+		- do the necessary work without releasing the lock
+- Don't write unnecessarily bloated code: keep in mind how the final assembly will look like. Imagine someone disassembling the exe and judging your work based on what they find. If that person responds by shaking their head, going *What is all of this? Why did they do it like that? Why this redundant check? Why use strings when IDs would also work? Why didn't they just...? ...*, you've done something wrong.
 - Don't use PowerShell to edit files. It breaks encodings and turns UTF-8 into mojibake (see `/doc/tools.md`)
 
 ### Error fixing hints
