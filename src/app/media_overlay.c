@@ -115,6 +115,11 @@ static LRESULT CALLBACK overlay_button_proc(HWND hwnd, UINT msg, WPARAM wp, LPAR
     /* The face is painted in one piece over the whole control. */
     if (msg == WM_ERASEBKGND) return 1;
 
+    /* The second press of a double-click reaches the control as a plain press, so
+       its release dispatches a click. */
+    if (msg == WM_LBUTTONDBLCLK)
+        return CallWindowProcW(overlay->_stock_button_proc, hwnd, WM_LBUTTONDOWN, MK_LBUTTON, lp);
+
     bool* hot = (hwnd == overlay->_open_externally_button) ? &overlay->_open_hot
                                                            : &overlay->_retry_hot;
 

@@ -528,9 +528,10 @@ void input_handle_capture_lost(Window* win)
     in->_drag_active = false;
 }
 
-/* Windows reports a double-click as press, double-click, release; the release is
-   a left click of its own, so a double-click on the media both toggles fullscreen
-   (the gesture binding) and runs whatever a single click runs. */
+/* The double-click message stands for the second press of a press-release-press
+   pair: its gesture runs, and the press handling runs too, so the release that
+   follows is a click of its own. A double-click on the media therefore runs the
+   single-click gesture twice. */
 void input_handle_double_click(Window* win, int x, int y)
 {
     run_gesture_bindings(win, GEST_DOUBLE_CLICK, x, y);
@@ -794,8 +795,10 @@ void test_ui_mouse_double_click(Window* win, int x, int y)
 {
     HWND hwnd = window_handle(win);
     if (!hwnd) return;
-    /* The messages the system really sends for one double-click. */
+    /* The messages the system really sends for one double-click: the second press
+       of the pair arrives as WM_LBUTTONDBLCLK. */
     gle_warnif(!PostMessageW(hwnd, WM_LBUTTONDOWN,   0, MAKELONG(x, y)));
+    gle_warnif(!PostMessageW(hwnd, WM_LBUTTONUP,     0, MAKELONG(x, y)));
     gle_warnif(!PostMessageW(hwnd, WM_LBUTTONDBLCLK, 0, MAKELONG(x, y)));
     gle_warnif(!PostMessageW(hwnd, WM_LBUTTONUP,     0, MAKELONG(x, y)));
     test_input_pump(win);

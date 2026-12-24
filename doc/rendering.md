@@ -400,16 +400,18 @@ drag is in progress the animation is paused and every `TB_THUMBTRACK` seeks;
 `TB_ENDTRACK` restores the play state that was in effect before the grab and hands focus
 back to the window, where the keyboard shortcuts live — as does every control click.
 
-`WM_LBUTTONDOWN`/`WM_LBUTTONUP` distinguish a click (no movement → play/pause) from a drag
+A `WM_*BUTTONDBLCLK` always falls through to its `WM_*BUTTONDOWN` handling: the double-click
+message is the second press of a press-release-press pair. `WM_LBUTTONDOWN`/`WM_LBUTTONUP`
+distinguish a click (no movement → play/pause) from a drag
 (movement → `transform_pan` by the distance travelled); a release with no press is ignored,
 and a click inside the band is not a click on the media. A press within 4 logical px of a
 split separator starts a separator drag instead (`doc/split.md`): following moves call
 `split_separator_drag(render_split(), x, y)`, the release or a lost capture ends it, and no
 pan or click happens. `WM_LBUTTONDBLCLK` runs the double-click gesture (fullscreen by
 default; on a split separator it runs the auto-positioning command instead, and never
-the media-only trigger - `doc/split.md`); its release is a left click of its own, so a
-double-click on the media also runs
-play/pause once. `WM_MOUSEWHEEL` zooms about the cursor, one `zoom-step` per notch — in a
+the media-only trigger - `doc/split.md`) and then the `WM_LBUTTONDOWN` press handling:
+the press it stands for is a press, so a double-click on the media clicks twice and the
+play state ends where it started. `WM_MOUSEWHEEL` zooms about the cursor, one `zoom-step` per notch — in a
 split unit about the position inside the media pane, with a pointer over the description
 clamped to the pane's edge — and is ignored while two fingers are on the touchpad.
 `WM_MBUTTONDOWN`/`WM_MBUTTONDBLCLK` run the middle-click gesture and, above the band,

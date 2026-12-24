@@ -657,7 +657,7 @@ static LRESULT CALLBACK bar_button_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
     /* The face is painted in one piece over the whole button. */
     if (msg == WM_ERASEBKGND) return 1;
 
-    if (msg == WM_LBUTTONDOWN) {
+    if (msg == WM_LBUTTONDOWN || msg == WM_LBUTTONDBLCLK) {
         LayerMenu* list = window_layer_menu(bar->_owner_window);
         UIBarControl* c = bar_find_by_hwnd(bar, hwnd);
 
@@ -674,10 +674,10 @@ static LRESULT CALLBACK bar_button_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
 
         /* A press on any other control is a click outside the list. */
         if (layer_menu_is_open(list)) layer_menu_close(list);
-    }
 
-    if (msg == WM_LBUTTONDBLCLK)
-        return CallWindowProcW(bar->_stock_button_proc, hwnd, WM_LBUTTONDOWN, MK_LBUTTON, lp);
+        if (msg == WM_LBUTTONDBLCLK)
+            return CallWindowProcW(bar->_stock_button_proc, hwnd, WM_LBUTTONDOWN, MK_LBUTTON, lp);
+    }
 
     /* The middle button on the layer button puts every layer back to the
        visibility the file gives it. */
@@ -732,7 +732,8 @@ static LRESULT CALLBACK bar_slider_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
     UIBar* bar = bar_of_control_window(hwnd);
     if (!bar || !bar->_stock_slider_proc) return DefWindowProcW(hwnd, msg, wp, lp);
 
-    if (msg == WM_LBUTTONDOWN) {
+    /* A double-click is a press as well: the thumb is grabbed again. */
+    if (msg == WM_LBUTTONDOWN || msg == WM_LBUTTONDBLCLK) {
         LayerMenu* list = window_layer_menu(bar->_owner_window);
         if (layer_menu_is_open(list)) layer_menu_close(list);
         slider_start_drag(bar, hwnd, LOWORD(lp), HIWORD(lp));

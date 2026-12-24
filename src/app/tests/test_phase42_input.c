@@ -164,6 +164,7 @@ static void t42_29_double_click_on_the_pane_toggles_fullscreen(Window* win)
 
     /* The messages one real double click produces on a CS_DBLCLKS class. */
     gle_warnif(!PostMessageW(pane, WM_LBUTTONDOWN,   MK_LBUTTON, MAKELONG(cx, cy)));
+    gle_warnif(!PostMessageW(pane, WM_LBUTTONUP,     0,          MAKELONG(cx, cy)));
     gle_warnif(!PostMessageW(pane, WM_LBUTTONDBLCLK, MK_LBUTTON, MAKELONG(cx, cy)));
     gle_warnif(!PostMessageW(pane, WM_LBUTTONUP,     0,          MAKELONG(cx, cy)));
     test_input_pump(win);
@@ -175,6 +176,7 @@ static void t42_29_double_click_on_the_pane_toggles_fullscreen(Window* win)
            test_input_command_exec_count(win, CMD_TOGGLE_FULLSCREEN) - fullscreen_runs);
 
     gle_warnif(!PostMessageW(pane, WM_LBUTTONDOWN,   MK_LBUTTON, MAKELONG(cx, cy)));
+    gle_warnif(!PostMessageW(pane, WM_LBUTTONUP,     0,          MAKELONG(cx, cy)));
     gle_warnif(!PostMessageW(pane, WM_LBUTTONDBLCLK, MK_LBUTTON, MAKELONG(cx, cy)));
     gle_warnif(!PostMessageW(pane, WM_LBUTTONUP,     0,          MAKELONG(cx, cy)));
     test_input_pump(win);

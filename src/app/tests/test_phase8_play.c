@@ -607,6 +607,56 @@ static void t8_12_play_pause_only_for_animation(Window* win)
     test_frame_free(h);
 }
 
+/* -------------------------------------------------------------- T8.18 */
+
+/* A double-click on the media stands for a second press as well as the
+   double-click gesture, so its release is a click: play/pause runs twice and a
+   playing animation keeps playing. */
+static void t8_18_double_click_keeps_the_media_playing(Window* win)
+{
+    require_fixture_anim4_gif();
+    test_bar_on(win);
+    Frame* f = test_scene(win, "anim4.gif", 400, 300);
+    ui_invalidate(window_render(win));
+    test_input_pump(win);
+
+    Anim* anim = media_anim(render_media(window_render(win)));
+    expect(anim != NULL, "the fixture is not an animation");
+    expect(anim_playing(anim), "autoplay did not start the animation");
+
+    MediaRect view = test_display_rect(win);
+    int x = (view.x0 + view.x1) / 2;
+    int y = (view.y0 + view.y1) / 2;
+
+    bool fullscreen_before = window_is_fullscreen(win);
+    int pause_before = test_input_command_exec_count(win, CMD_PLAY_PAUSE);
+    int full_before  = test_input_command_exec_count(win, CMD_TOGGLE_FULLSCREEN);
+    int frame_before = test_anim_frame_index(anim);
+
+    test_ui_mouse_double_click(win, x, y);
+
+    expect(test_input_command_exec_count(win, CMD_TOGGLE_FULLSCREEN) == full_before + 1,
+           "the double-click ran fullscreen %d times",
+           test_input_command_exec_count(win, CMD_TOGGLE_FULLSCREEN) - full_before);
+    expect(window_is_fullscreen(win) != fullscreen_before,
+           "the double-click left fullscreen as it was");
+
+    expect(test_input_command_exec_count(win, CMD_PLAY_PAUSE) - pause_before == 2,
+           "the double-click ran play/pause %d times, expected twice",
+           test_input_command_exec_count(win, CMD_PLAY_PAUSE) - pause_before);
+    expect(anim_playing(anim), "the double-click left the animation paused");
+
+    /* Frames still advance: the run moves on after the double-click. */
+    anim_tick(anim, 100);
+    play_settle(win);
+    expect(test_anim_frame_index(anim) != frame_before,
+           "the animation stayed on frame %d after the double-click",
+           test_anim_frame_index(anim));
+
+    test_ui_send_key(win, VK_ESCAPE);
+    test_frame_free(f);
+}
+
 /* --------------------------------------------------------------------------
    A handle that cannot be re-wound: the bytes of a fixture pushed through a
    named pipe. The feeding thread connects when the app opens the pipe.
@@ -1106,6 +1156,7 @@ const Test phase8_play_tests[] = {
     INTEGRATION_TEST("T8.11a","an APNG plays, a still PNG does not",             t8_11a_apng_vs_still_png),
     INTEGRATION_TEST("T8.11b","a multi-frame GIF plays, a one-frame GIF does not",t8_11b_animated_gif_vs_still_gif),
     INTEGRATION_TEST("T8.12", "Play/Pause and seek exist only for animation",    t8_12_play_pause_only_for_animation),
+    INTEGRATION_TEST("T8.18", "a double-click on the media keeps it playing",     t8_18_double_click_keeps_the_media_playing),
     UNIT_TEST("T8.13", "streaming is off when the handle cannot be re-wound", t8_13_streaming_disabled_if_not_seekable),
     INTEGRATION_TEST("T8.14", "a thumb drag pauses the frame and the release resumes it", t8_14_drag_holds_and_restores),
     UNIT_TEST("T8.15", "a handle that cannot be re-wound decodes the stb formats", t8_15_pipe_fed_stb_image),

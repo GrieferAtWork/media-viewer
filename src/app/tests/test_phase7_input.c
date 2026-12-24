@@ -439,9 +439,10 @@ static void t7_22_unusable_controls_dispatch_nothing(Window* win)
 
 /* -------------------------------------------------------------- T7.23 */
 
-/* The system reports a double-click as press, double-click, release: the
-   double-click runs the double-click gesture and its release is also a click,
-   so a double-click toggles fullscreen and runs the single-click action once. */
+/* The system reports a double-click as press, release, double-click, release: the
+   double-click runs the double-click gesture and stands for the second press, so
+   its release is a click too. A double-click on the media toggles fullscreen and
+   runs play/pause twice, leaving the play state as it was. */
 static void t7_23_double_click_is_fullscreen_only(Window* win)
 {
     require_fixture_anim4_gif();
@@ -454,17 +455,17 @@ static void t7_23_double_click_is_fullscreen_only(Window* win)
     int play_pause_before  = test_input_command_exec_count(win, CMD_PLAY_PAUSE);
     int fullscreen_cmd_before = test_input_command_exec_count(win, CMD_TOGGLE_FULLSCREEN);
 
-    test_ui_mouse_double_click(win, 300, 100);   /* press, double-click, release */
+    test_ui_mouse_double_click(win, 300, 100);   /* press, release, double-click, release */
 
     expect(window_is_fullscreen(win) != fullscreen_before,
            "the double-click did not toggle fullscreen");
     expect(test_input_command_exec_count(win, CMD_TOGGLE_FULLSCREEN) == fullscreen_cmd_before + 1,
            "the double-click ran fullscreen %d times, expected once",
            test_input_command_exec_count(win, CMD_TOGGLE_FULLSCREEN) - fullscreen_cmd_before);
-    expect(test_input_command_exec_count(win, CMD_PLAY_PAUSE) - play_pause_before == 1,
-           "the double-click ran play/pause %d times, expected once (its release)",
+    expect(test_input_command_exec_count(win, CMD_PLAY_PAUSE) - play_pause_before == 2,
+           "the double-click ran play/pause %d times, expected twice (one per release)",
            test_input_command_exec_count(win, CMD_PLAY_PAUSE) - play_pause_before);
-    expect(ui_bar_playing(window_bar(win)) != playing_before,
+    expect(ui_bar_playing(window_bar(win)) == playing_before,
            "a double-click left the media %s; it was %s",
            ui_bar_playing(window_bar(win)) ? "playing" : "paused",
            playing_before ? "playing" : "paused");

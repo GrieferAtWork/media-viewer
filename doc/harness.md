@@ -241,6 +241,8 @@ Bar controls are created with `hMenu` = band slot + 1 (`UI_BAR_CONTROL_ID(SLOT_â
 `WM_COMMAND` reports it in `LOWORD(wp)` and `input_handle_command()` maps it back via
 `ui_bar_command_for_id()`. Bar buttons dispatch on `BN_CLICKED`; the second press of a
 double-click is passed to the control as a plain press, so its release dispatches too.
+`test_ui_mouse_double_click()` posts the four messages a real double-click produces on a
+`CS_DBLCLKS` class: press, release, double-click, release.
 Menu entries carry `MENU_COMMAND_BASE + command` (label-only entries carry
 `MENU_LABEL_ID_BASE + n`); the error view's "Open Externally"/"Retry" buttons carry
 `MENU_COMMAND_BASE + command`.
