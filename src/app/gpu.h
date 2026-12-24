@@ -61,9 +61,10 @@ ID3D11Device* gpu_device(GpuRenderer* gpu);       /* the device a decoder shares
 void          gpu_ffmpeg_lock(void* renderer);
 void          gpu_ffmpeg_unlock(void* renderer);
 
-/* A decode that outlived the window still touches this pane's device: it holds a
- * reference to it. The renderer is put aside only after the last one is gone. */
-void          gpu_share_device(GpuRenderer* gpu);
+/* Every `GpuRenderer*` kept past the call that handed it out holds one reference
+ * to the renderer: the pane is put aside only after the last reference is let go.
+ * A pointer used only inside the call that returned it needs none. */
+void          gpu_hold_device(GpuRenderer* gpu);
 void          gpu_release_device(GpuRenderer* gpu);
 
 /* Pictures. A picture is a device texture and the shader view over it, held as

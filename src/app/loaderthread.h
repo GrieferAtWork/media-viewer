@@ -68,7 +68,8 @@ typedef struct MediaStage {
                                 data NULL for every other kind */
     Image         pixels;       /* [owned] empty for an error stage, and empty
                                  once `gpu_picture` holds them */
-    GpuRenderer*  gpu;          /* [0..1] the pane renderer `gpu_picture` belongs to */
+    GpuRenderer*  gpu;          /* [0..1] [valid_if(gpu_picture != NULL)] the renderer `gpu_picture`
+                                lives on; the loader that queued it holds the reference */
     GpuPicture*   gpu_picture;  /* [0..1] [owned] the device picture `pixels` was uploaded to */
     MediaFormat   format;
     MediaKind     kind;
@@ -93,9 +94,10 @@ typedef struct LoaderThread {
                                                       pixel buffers this loader works with */
     Window*          _owner_window;                    /* [0..1] [lock(_lock)] the window the nudges go
                                                        to; NULL once the item was retired */
-    GpuRenderer*     _device_ref;                      /* [0..1] [lock(_lock)] the pane whose device a body
-                                                       that took over the item still uses */
     char*            _path;                            /* [1..1] [const] [owned] the one file this loader decodes */
+    GpuRenderer*     _device_ref;                      /* [0..1] the pane device this loader's bodies draw
+                                                      through; the loader holds a reference to it for as long
+                                                      as it lives */
     Video*           _video;                           /* [0..1] [owned] [lock(_lock)] the playback object of a
                                                        video item: made by the worker, released at fini */
     struct LoaderWorker* _worker;                      /* [0..1] [valid_if(_thread_is_up)] the

@@ -19,10 +19,10 @@ default `d3d11`) decide per window whether the pane draws the media rect of a
 still image, a media whose frames advance, or a video; `none` keeps the CPU
 composite for that type. Only the media object on the pane settles which type
 applies: its kind, and whether its frames advance. A pane holding no media has no
-type of its own and stays with the CPU. `render_gpu(render)` returns the renderer
-only while that media's key is `d3d11`, `NULL` when Direct3D cannot be loaded, the
-device cannot be created or the swap chain fails - media then go through the CPU
-composite and nothing else changes.
+type of its own and stays with the CPU. `render_gpu_visible(render)` returns the
+renderer only while that media's key is `d3d11`, `NULL` when Direct3D cannot be
+loaded, the device cannot be created or the swap chain fails - media then go
+through the CPU composite and nothing else changes.
 
 The renderer is built before a unit goes on the pipeline (`render_show`,
 `render_reload`) whenever any media type asks for the device, so a decode starting
@@ -172,12 +172,17 @@ surfaces are converted by the device and never copied to memory.
 
 ## Device lifetime
 
-A decode that shares the pane's device takes a reference to it with
-`gpu_share_device` and gives it back with `gpu_release_device`: the loader thread
-that took over a retired media item holds one while its body runs, and a hardware
-video decoder holds one while its device context is alive. `gpu_destroy` waits
-until no reference is left before releasing the device, so a window can be put
-aside while its media is still being decoded.
+There is one renderer per window's `Render`. A pointer to it is borrowed for the
+duration of the call that returned it (`render_gpu_visible`); anything that keeps
+it past that call holds a reference: `render_gpu_hold(render)` takes one at the
+moment the pointer is handed out - inside `Render._gpu_lock`, so no destroy can
+slip between the hand-out and the first use - and the holder gives it back with
+`gpu_release_device` when its device picture or decoder context goes away. Every
+loader thread holds one reference for as long as it lives; a media item, its
+playback, its refinement pass and each hardware decoder hold one of their own.
+Queued stages borrow the reference of the loader that queued them. `gpu_destroy`
+waits until none is left, so a window can be put aside while its media is still
+being decoded.
 
 ## Idle
 
@@ -188,7 +193,7 @@ Nothing is presented while nothing changes: the pane is only drawn by
 
 Under `#ifndef WITHOUT_TESTS`: `gpu_texture_count`, `gpu_upload_count`,
 `gpu_video_draw_count`, `gpu_present_count`, `gpu_is_visible`,
-`gpu_device_holders` (decodes still using the device),
+`gpu_device_holders` (holders of the device),
 `gpu_read_pixels` (the pixels the device last drew, BGRA row-major, sized to the
 display area) and `gpu_tile_anchor` (the client position the tiles are anchored
 at). Phase 42 is the only phase that sets a `*-gpu-rendering` key to `d3d11`: `gpu_on()` sets the

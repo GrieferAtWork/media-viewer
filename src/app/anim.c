@@ -69,7 +69,8 @@ struct Anim {
     GpuPicture**  _cached_picture;     /* [0..1] [owned] [0.._cache_capacity] [owned] the picture
                                        each cached frame holds on the device, NULL for a
                                        frame still only in memory */
-    GpuRenderer*  _gpu;                /* [0..1] [const] the pane renderer frames live on */
+    GpuRenderer*  _gpu;                /* [0..1] the pane renderer frames live on; playback holds
+                                      a reference to it while it is set */
     GpuPicture*   _slot_picture;       /* [0..1] [owned] the picture the pump's last frame went to */
     int           _cache_capacity;     /* [lock(_lock)] slots allocated in the cache */
     int           _cache_filled;       /* [lock(_lock)] frames resident in the cache */
@@ -164,6 +165,7 @@ static void anim_destroy(Anim* anim)
         free(anim->_cached_picture);
     }
     if (anim->_slot_picture) gpu_picture_destroy(anim->_gpu, anim->_slot_picture);
+    if (anim->_gpu) gpu_release_device(anim->_gpu);
     free(anim->_cached_delays);
     image_fini(&anim->_decode_slot);
     loader_layers_free(anim->_layers, anim->_layer_count);
@@ -542,7 +544,9 @@ Anim* anim_create(struct Media* media, MediaStage* stage, Image* display,
     anim->_owner_window      = owner_window;
     anim->_refs              = 1;      /* the owner's reference */
     anim->_quiet_event       = CreateEvent(NULL, TRUE, TRUE, NULL);
-    anim->_gpu               = render_gpu_for(window_render(owner_window), KIND_IMAGE, true);
+    anim->_gpu               = (config_gpu_rendering(window_config(owner_window), stage->kind,
+                                                     stage->info.frames > 1) != GPU_RENDER_NONE)
+                             ? render_gpu_hold(window_render(owner_window)) : NULL;
     anim->_loader            = stage->loader;
     anim->_decode_context    = stage->ctx;      /* the pump decodes with it */
     stage->ctx               = NULL;

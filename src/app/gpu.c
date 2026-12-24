@@ -450,9 +450,8 @@ void gpu_present(GpuRenderer* gpu)
 void gpu_ffmpeg_lock(void* ctx)   { EnterCriticalSection(&((GpuRenderer*)ctx)->_ffmpeg_lock); }
 void gpu_ffmpeg_unlock(void* ctx) { LeaveCriticalSection(&((GpuRenderer*)ctx)->_ffmpeg_lock); }
 
-/* A decode that outlived the window it was shown in still touches this pane's
-   device: it holds one reference to it while it does. */
-void gpu_share_device(GpuRenderer* gpu)
+/* Whoever keeps this pane's device holds one reference to it while it does. */
+void gpu_hold_device(GpuRenderer* gpu)
 {
     app_assert(gpu != NULL);
     if (InterlockedIncrement((LONG*)&gpu->_holders) == 1)

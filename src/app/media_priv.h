@@ -33,7 +33,8 @@ struct Media {
 
     GpuPicture*         _picture;         /* [0..1] [owned] the picture the pane shows, while the
                                           pane is drawn by Direct3D */
-    GpuRenderer*        _gpu;             /* [0..1] the renderer _picture belongs to */
+    GpuRenderer*        _gpu;             /* [0..1] [valid_if(_picture != NULL)] the renderer _picture
+                                         lives on; the item holds a reference to it */
     long long           _picture_gen;     /* _content_gen of the picture _picture holds */
 
     Image               _pixels;          /* the pixels currently displayed: empty while a

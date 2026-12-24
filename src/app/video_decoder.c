@@ -304,11 +304,6 @@ static AVCodecContext* open_codec_context(const LibFFmpeg* ff, const AVCodec* co
                     if (ff->av_hwdevice_ctx_init(dev) < 0) {
                         ff->av_buffer_unref(&dev);
                         device_handle->lpVtbl->Release(device_handle);
-                    } else {
-                        /* The pane's device lives as long as this decoder's
-                           context does: the renderer waits for this reference. */
-                        gpu_share_device(d->_gpu);
-                        d->_device_shared = true;
                     }
                 }
             }
@@ -493,9 +488,10 @@ void decoder_close(Decoder* d)
     free(d->_pcm);
     /* The device context is gone: the pane's renderer no longer has to wait for
        this decoder. */
-    if (d->_device_shared) {
+    /* The decoder's hold on the pane's renderer ends with its contexts. */
+    if (d->_gpu) {
         gpu_release_device(d->_gpu);
-        d->_device_shared = false;
+        d->_gpu = NULL;
     }
 }
 

@@ -182,6 +182,7 @@ void media_refine_clear(MediaRefine* r)
         gpu_picture_destroy(r->_pass_gpu, r->_pass_picture);
         r->_pass_picture = NULL;
     }
+    if (r->_pass_gpu) gpu_release_device(r->_pass_gpu);
     r->_pass_gpu = NULL;
 }
 
@@ -364,6 +365,10 @@ GpuPicture* media_refine_pass_picture(MediaRefine* r, GpuRenderer* gpu,
     }
 
     GpuPicture* previous = r->_pass_picture;
+    if (r->_pass_gpu != gpu) {
+        if (r->_pass_gpu) gpu_release_device(r->_pass_gpu);
+        gpu_hold_device(gpu);
+    }
     r->_pass_gpu         = gpu;
     r->_pass_source      = source;
     r->_pass_picture     = fresh;

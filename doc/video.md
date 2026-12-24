@@ -64,7 +64,8 @@ frame, which the decoder then owns. When the media pane has a Direct3D device
 (`doc/gpu.md`) and the chosen way is `d3d11va`, that device is the hwaccel device:
 `av_hwdevice_ctx_alloc` is filled with it (AddRef'd, released when the device context
 is freed) instead of `av_hwdevice_ctx_create`, the decoder holds a reference to that
-renderer (`gpu_share_device`/`gpu_release_device`) until its context is closed, and
+renderer (`gpu_hold_device`/`gpu_release_device`, taken when the renderer pointer is
+captured) until its context is closed, and
 `gpu_ffmpeg_lock`/`gpu_ffmpeg_unlock`
 guard its device context. A frame that then comes out as `AV_PIX_FMT_D3D11` is passed on
 unchanged: the pane draws it through its video processor and nothing is copied back to

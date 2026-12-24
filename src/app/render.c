@@ -128,31 +128,23 @@ static void ensure_pane(Render* r)
     LeaveCriticalSection(&r->_gpu_lock);
 }
 
-GpuRenderer* render_gpu_for(Render* render, MediaKind kind, bool animated)   // [lock]
-{
-    app_assert(render != NULL);
-    EnterCriticalSection(&render->_gpu_lock);
-    GpuRenderer* gpu = (config_gpu_rendering(window_config(render->_owner_window),
-                                            kind, animated) != GPU_RENDER_NONE)
-                     ? render->_gpu : NULL;
-    LeaveCriticalSection(&render->_gpu_lock);
-    return gpu;
-}
-
-GpuRenderer* render_gpu(Render* render)   // [lock]
-{
-    app_assert(render != NULL);
-    EnterCriticalSection(&render->_gpu_lock);
-    GpuRenderer* gpu = render->_gpu_active ? render->_gpu : NULL;
-    LeaveCriticalSection(&render->_gpu_lock);
-    return gpu;
-}
-
-GpuRenderer* render_device(Render* render)   // [lock]
+/* The pane's device, referenced: the reference is taken while _gpu_lock is held,
+   so the pane cannot be put aside between the hand-out and the first use. */
+GpuRenderer* render_gpu_hold(Render* render)   // [lock]
 {
     app_assert(render != NULL);
     EnterCriticalSection(&render->_gpu_lock);
     GpuRenderer* gpu = render->_gpu;
+    if (gpu) gpu_hold_device(gpu);
+    LeaveCriticalSection(&render->_gpu_lock);
+    return gpu;
+}
+
+GpuRenderer* render_gpu_visible(Render* render)   // [lock]
+{
+    app_assert(render != NULL);
+    EnterCriticalSection(&render->_gpu_lock);
+    GpuRenderer* gpu = render->_gpu_active ? render->_gpu : NULL;
     LeaveCriticalSection(&render->_gpu_lock);
     return gpu;
 }
@@ -360,8 +352,13 @@ void render_fini(Render* r)
        hand a picture to the pane, so the renderer outlives them. */
     split_fini(&r->_pipeline);
     EnterCriticalSection(&r->_gpu_lock);
-    if (r->_gpu) { gpu_destroy(r->_gpu); r->_gpu = NULL; }
+    GpuRenderer* gpu = r->_gpu;
+    r->_gpu        = NULL;
+    r->_gpu_active = false;
     LeaveCriticalSection(&r->_gpu_lock);
+    /* The wait for the held references runs outside the lock: a decode still in
+       flight takes its reference through that lock. */
+    if (gpu) gpu_destroy(gpu);
     DeleteCriticalSection(&r->_gpu_lock);
     destroy_buffer(r);
 
@@ -562,7 +559,7 @@ void render_refine(Render* r)
         r->_refine_cells_sampled += sampled;
 
         if (sampled) {
-            gpu_refresh(render_gpu(r));
+            gpu_refresh(render_gpu_visible(r));
             r->_commit_count++;
         }
         return;

@@ -224,7 +224,8 @@ bool video_open(Video* video)
     d->_video = v;
     d->_ff    = v->_ffmpeg;
     d->_hw_format = AV_PIX_FMT_NONE;
-    d->_gpu = render_gpu_for(window_render(v->_owner_window), KIND_VIDEO, true);
+    d->_gpu = (config_gpu_rendering(window_config(v->_owner_window), KIND_VIDEO, true) != GPU_RENDER_NONE)
+            ? render_gpu_hold(window_render(v->_owner_window)) : NULL;
     if (!decoder_open(d, v)) return false;
 
     /* A file watched before starts where it left off. The seek lands before the

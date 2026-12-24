@@ -109,7 +109,12 @@ static void stage_upload(LoaderThread* loader, MediaStage* s)
 
     Window* win = loader->_owner_window;
     if (!win) return;
-    GpuRenderer* gpu = render_gpu_for(window_render(win), s->kind, s->info.frames > 1);
+    if (config_gpu_rendering(window_config(win), s->kind, s->info.frames > 1) == GPU_RENDER_NONE) return;
+
+    /* A pane built after this loader started is taken here; the reference stays
+       with the loader until it is finished. */
+    if (!loader->_device_ref) loader->_device_ref = render_gpu_hold(window_render(win));
+    GpuRenderer* gpu = loader->_device_ref;
     if (!gpu) return;
 
     /* The stage owns the picture until the item takes it over. */
@@ -672,6 +677,7 @@ bool loader_thread_init(LoaderThread* loader, struct Media* media,
     loader->_media = media;
     loader->_app   = window_app(owner_window);
     loader->_owner_window = owner_window;
+    loader->_device_ref   = render_gpu_hold(window_render(owner_window));
     loader->_path   = heap_strdup(path);
     if (!loader->_path) { util_set_error("loader_thread_init: out of memory"); return false; }
 
@@ -738,16 +744,6 @@ bool loader_take_media(LoaderThread* loader, struct Media* media)   // [lock]
     /* The item's body is trash to this thread from now on: only `_media_owned`
        refers to it, and only the loader's last body touches it. */
     loader->_media          = NULL;
-    /* A body still running the decode may still work with the pane's device: it
-       holds a reference to it until this loader comes to rest. */
-    Window* win = loader->_owner_window;
-    if (win) {
-        GpuRenderer* gpu = render_device(window_render(win));
-        if (gpu) {
-            loader->_device_ref = gpu;
-            gpu_share_device(gpu);
-        }
-    }
     /* Nothing a body still running may read: the window goes with the item. */
     loader->_owner_window   = NULL;
 
@@ -812,14 +808,6 @@ void loader_thread_fini(LoaderThread* loader)
     if (video) video_destroy(video);   /* the decoder's buffers go with the thread */
     if (ctx && ctx_handler) ctx_handler->close(ctx);
 
-    /* The device the retired item's pictures lived on: the pane may already be
-       put aside, and waits for this reference to be let go. */
-    if (loader->_device_ref) {
-        GpuRenderer* gpu = loader->_device_ref;
-        loader->_device_ref = NULL;
-        gpu_release_device(gpu);
-    }
-
     if (loader->_queue_event)       gle_warnif(!CloseHandle(loader->_queue_event));
     if (loader->_state_event)       gle_warnif(!CloseHandle(loader->_state_event));
     if (loader->_finished_event)    gle_warnif(!CloseHandle(loader->_finished_event));
@@ -830,6 +818,7 @@ void loader_thread_fini(LoaderThread* loader)
 #endif // !WITHOUT_TESTS
 
     free(loader->_path);
+    if (loader->_device_ref) gpu_release_device(loader->_device_ref);
     DBG_memset(loader, sizeof(LoaderThread));
 }
 

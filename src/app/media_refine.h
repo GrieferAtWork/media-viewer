@@ -31,7 +31,8 @@ typedef struct MediaRefine {
        device, every cell of it first sampled at its nearest texel, then averaged
        row by row until the whole rect holds the exact cell averages. Nothing of
        the source ever leaves the device. */
-    GpuRenderer*         _pass_gpu;            /* [0..1] the renderer the pass draws through */
+    GpuRenderer*         _pass_gpu;            /* [0..1] [valid_if(_pass_picture != NULL)] the renderer the
+                                              pass draws through; the pass holds a reference to it */
     const GpuPicture*    _pass_source;         /* [0..1] the picture being refined, borrowed */
     GpuPicture*          _pass_picture;        /* [0..1] [owned] the rect's cells, on the device */
     int                  _pass_source_w;       /* [valid_if(_pass_picture)] texels of _pass_source */

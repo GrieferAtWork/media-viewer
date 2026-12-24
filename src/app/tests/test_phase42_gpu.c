@@ -874,7 +874,9 @@ static void t42_18_decode_outlives_the_window(Window* win)
         window_destroy(other);
         return;
     }
-    expect(gpu_device_holders(pane) == 0, "the pane holds %d device references before the item is retired",
+    /* The parked decode still holds the device its frames are on: the window can
+       go, but the pane is put aside only after the decode lets go. */
+    expect(gpu_device_holders(pane) == 1, "the decode in flight holds %d device references",
            gpu_device_holders(pane));
 
     /* The window goes while its item's decode is still in flight: the pane is put

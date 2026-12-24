@@ -23,12 +23,14 @@
    doc/gpu.md.
    -------------------------------------------------------------------------- */
 
-/* The item owns `picture` from here on; the caller's pointer is left empty. */
+/* The item owns `picture` from here on; the caller's pointer is left empty. The
+   item holds a reference to the renderer the picture lives on. */
 void media_take_picture(Media* m, GpuRenderer* gpu, GpuPicture* picture)
 {
     app_assert(m != NULL);
     app_assert(gpu != NULL);
     media_drop_picture(m);
+    if (picture) gpu_hold_device(gpu);
     m->_picture     = picture;
     m->_gpu         = picture ? gpu : NULL;
     m->_picture_gen = picture ? m->_content_gen : 0;
@@ -42,6 +44,7 @@ void media_drop_picture(Media* m)
     media_refine_clear(&m->_refine);
     if (m->_picture)
         gpu_picture_destroy(m->_gpu, m->_picture);
+    if (m->_gpu) gpu_release_device(m->_gpu);
     m->_picture = NULL;
     m->_gpu     = NULL;
 }

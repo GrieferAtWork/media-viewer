@@ -57,7 +57,8 @@ typedef struct Render {
     MediaSplit     _pipeline;                /* [owned] the unit under the cursor, emptied by render_clear_display() */
     CRITICAL_SECTION _gpu_lock;              /* guards _gpu and _gpu_active */
     GpuRenderer*   _gpu;                     /* [0..1] [owned] [lock(_gpu_lock)] the media pane's swap chain,
-                                             built when Direct3D can be taken */
+                                             built when Direct3D can be taken; every pointer handed out by
+                                             `render_gpu_hold` holds a reference to it */
     bool           _gpu_active;              /* [lock(_gpu_lock)] the pane is drawn by the device */
 } Render;
 
@@ -77,20 +78,21 @@ Media*      render_paced_media(Render* render);     /* the item the frame bounda
 MediaSplit* render_split(Render* render);           /* the pipeline this instance composes */
 TextView*   render_textview(Render* render);        /* the description pane on screen, NULL without one */
 
-/* The media pane's Direct3D renderer while the media on the pane is drawn by the
- * device, NULL when the CPU composes it: the pane comes up for the media it holds
- * according to that media's `*-gpu-rendering` key, and is out of the way when the
- * key is `none`, Direct3D cannot be taken, or the pane holds no media at all. */
-GpuRenderer* render_gpu(Render* render);   // [lock]
+/* The media pane's Direct3D device: one instance per Render, built when Direct3D
+ * can be taken and put aside at render_fini once every held reference is let go.
+ * `render_gpu_visible` borrows it for the duration of the call; anything that
+ * keeps the pointer takes a reference with `render_gpu_hold` and gives it back
+ * with `gpu_release_device`. */
 
-/* The device a media of this kind decodes into: the pane's renderer when that
- * kind's `*-gpu-rendering` key is `d3d11` and a renderer exists, NULL otherwise.
- * A decode starts before the media it produces reaches the pane. */
-GpuRenderer* render_gpu_for(Render* render, MediaKind kind, bool animated);   // [lock]
+/* The device drawing the media pane right now, NULL when the CPU composes it: the
+ * pane comes up for the media it holds according to that media's `*-gpu-rendering`
+ * key, and is out of the way when the key is `none`, Direct3D cannot be taken, or
+ * the pane holds no media at all. Borrowed: valid only for the call. */
+GpuRenderer* render_gpu_visible(Render* render);   // [lock]
 
-/* The pane's device whenever any media type asks for one, NULL while the window
-   has no renderer: a decode that is still running holds a reference to it. */
-GpuRenderer* render_device(Render* render);   // [lock]
+/* The pane's device, referenced: whoever keeps the pointer holds it alive until
+ * `gpu_release_device`. NULL when the window has no device at all. */
+GpuRenderer* render_gpu_hold(Render* render);   // [lock]
 
 /* Put the view-order entry `path` on screen: a pipeline for it, decoded on its
    own loader threads. With a description file of the same name directly beside it

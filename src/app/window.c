@@ -80,7 +80,7 @@ static HWND pointer_surface(Window* w)
 
     HWND top = WindowFromPoint(pt);            /* topmost window at the pointer */
     if (top == w->_hwnd) return w->_hwnd;
-    return top == gpu_window(render_gpu(window_render(w))) ? top : NULL;
+    return top == gpu_window(render_gpu_visible(window_render(w))) ? top : NULL;
 }
 
 /* Leave tracking, armed on the window the pointer sits on. WM_MOUSELEAVE is

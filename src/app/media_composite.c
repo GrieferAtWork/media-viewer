@@ -192,7 +192,7 @@ static bool composite_vector(Media* m, HDC dc, pixel_bgra* dst, int world_w, int
         m->_handler->raster(m->_vec_ctx, &m->_vec_raster, &req, NULL, NULL) == LOAD_OK) {
         /* The raster is at the pane's size: the device presents it, and does the
            scaling of every view of it. An overlay keeps the CPU composite. */
-        GpuRenderer* pane_gpu = render_gpu(window_render(m->_owner_window));
+        GpuRenderer* pane_gpu = render_gpu_visible(window_render(m->_owner_window));
         GpuRenderer* gpu = loading ? NULL : pane_gpu;
         if (!gpu && pane_gpu) gpu_hide(pane_gpu);
         GpuPicture* raster_picture = gpu ? gpu_picture_create(gpu, m->_vec_raster.bgra,
@@ -355,7 +355,7 @@ bool media_composite(Media* m, HDC dc, pixel_bgra* dst, int world_w, int world_h
     if (media_kind(m) == KIND_TEXT && textview_has_document(&m->_textview)) {
         /* The text pane covers the display area: the media pane has nothing to
             show and stays out of the way. */
-        GpuRenderer* pane_gpu = render_gpu(window_render(m->_owner_window));
+        GpuRenderer* pane_gpu = render_gpu_visible(window_render(m->_owner_window));
         if (pane_gpu) gpu_hide(pane_gpu);
 
         int vx = (world_w - client_w) / 2;
@@ -377,7 +377,7 @@ bool media_composite(Media* m, HDC dc, pixel_bgra* dst, int world_w, int world_h
        painted here, every sample of the picture comes from the device. An
        overlay drawn over the media means the CPU composite paints the whole
        area, as it always has. */
-    GpuRenderer* gpu = render_gpu(window_render(m->_owner_window));
+    GpuRenderer* gpu = render_gpu_visible(window_render(m->_owner_window));
     if (gpu && !loading && media_has_pixels(m)) {
         int vx = (world_w - client_w) / 2;
         int vy = (world_h - client_h) / 2;

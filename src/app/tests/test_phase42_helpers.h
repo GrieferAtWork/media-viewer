@@ -20,7 +20,7 @@
    composite's own picture of the same view. doc/gpu.md.
    -------------------------------------------------------------------------- */
 
-static GpuRenderer* pane_of(Window* win) { return render_gpu(window_render(win)); }
+static GpuRenderer* pane_of(Window* win) { return render_gpu_visible(window_render(win)); }
 
 static void gpu_on(Window* win)
 {
