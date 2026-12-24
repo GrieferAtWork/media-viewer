@@ -102,7 +102,7 @@ static void t2_13_hidden_controls_are_not_clickable(Window* win)
     /* A band shorter than the controls keeps them: they are held to the bottom
        edge of the client area and hang above the band. */
     config_reset(cfg);
-    config_set(cfg, "gpu-rendering", "none"); /* the pane is d3d11 by default */
+    test_config_gpu_off(cfg); /* the pane is d3d11 by default */
     window_set_size(win, 600, 20);
     ui_invalidate(window_render(win));
     test_input_pump(win);

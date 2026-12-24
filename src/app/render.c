@@ -91,21 +91,30 @@ bool render_poll(Render* r)
    a frame out of the playback queue. */
 bool render_apply_stages(Render* r) { return split_poll(&r->_pipeline); }
 
-/* The pane renderer follows `gpu-rendering`: it comes up when the setting is
-   `d3d11` and Direct3D can be taken, and is put aside when it is `none`. A window
-   that cannot get a device keeps the CPU composite; nothing else changes. The
-   renderer stays allocated once built, so the ids its textures hold remain valid for
-   as long as the window lives. */
+/* The pane renderer follows the media painting the pane: the key of that media's
+   type decides whether its rect is drawn by the device, and a type set to `none`
+   keeps the CPU composite. With nothing on the pane there is no media type, and the
+   CPU paints it. A window that cannot get a device keeps the CPU composite; nothing
+   else changes. The renderer stays allocated once built, so the ids its textures
+   hold remain valid for as long as the window lives. */
 static void ensure_gpu(Render* r)   /* caller holds _gpu_lock */
 {
-    const Config* c = window_config(r->_owner_window);
-    r->_gpu_active = c->gpu_rendering != GPU_RENDER_NONE;
+    Config* c = window_config(r->_owner_window);
+    Media* item = render_media(r);
 
-    if (c->gpu_rendering == GPU_RENDER_NONE) {
-        if (r->_gpu) gpu_hide(r->_gpu);
-        return;
-    }
-    if (!r->_gpu) r->_gpu = gpu_create(r->_owner_window);
+    /* A decode that starts on a loader thread shares the pane's device before its
+       media has a kind of its own, so a window that draws any type on the device
+       takes one for the pane as a whole. */
+    if (!r->_gpu && (c->gpu_rendering_image     != GPU_RENDER_NONE ||
+                     c->gpu_rendering_animation != GPU_RENDER_NONE ||
+                     c->gpu_rendering_video     != GPU_RENDER_NONE))
+        r->_gpu = gpu_create(r->_owner_window);
+
+    GpuRenderMode mode = item ? config_gpu_rendering(c, media_kind(item), media_is_animated(item))
+                              : GPU_RENDER_NONE;
+
+    r->_gpu_active = (mode != GPU_RENDER_NONE) && r->_gpu != NULL;
+    if (!r->_gpu_active && r->_gpu) gpu_hide(r->_gpu);
 }
 
 /* The pane comes up before a unit is put on the pipeline: a decode that starts on
@@ -119,11 +128,31 @@ static void ensure_pane(Render* r)
     LeaveCriticalSection(&r->_gpu_lock);
 }
 
+GpuRenderer* render_gpu_for(Render* render, MediaKind kind, bool animated)   // [lock]
+{
+    app_assert(render != NULL);
+    EnterCriticalSection(&render->_gpu_lock);
+    GpuRenderer* gpu = (config_gpu_rendering(window_config(render->_owner_window),
+                                            kind, animated) != GPU_RENDER_NONE)
+                     ? render->_gpu : NULL;
+    LeaveCriticalSection(&render->_gpu_lock);
+    return gpu;
+}
+
 GpuRenderer* render_gpu(Render* render)   // [lock]
 {
     app_assert(render != NULL);
     EnterCriticalSection(&render->_gpu_lock);
     GpuRenderer* gpu = render->_gpu_active ? render->_gpu : NULL;
+    LeaveCriticalSection(&render->_gpu_lock);
+    return gpu;
+}
+
+GpuRenderer* render_device(Render* render)   // [lock]
+{
+    app_assert(render != NULL);
+    EnterCriticalSection(&render->_gpu_lock);
+    GpuRenderer* gpu = render->_gpu;
     LeaveCriticalSection(&render->_gpu_lock);
     return gpu;
 }
@@ -216,7 +245,7 @@ static void destroy_buffer(Render* r)
 {
     if (r->_scene_dc)     { gle_warnif(!DeleteDC(r->_scene_dc));         r->_scene_dc     = NULL; }
     if (r->_scene_bitmap) { gle_warnif(!DeleteObject(r->_scene_bitmap)); r->_scene_bitmap = NULL; }
-    r->_scene_bits        = NULL;
+    r->_scene_bits     = NULL;
     r->_viewport_width = r->_viewport_height = 0;
     r->_world_width    = r->_world_height    = 0;
     r->_viewport_x     = r->_viewport_y      = 0;
@@ -367,16 +396,17 @@ void render_stage(Render* r)
 {
     if (!r->_scene_bits) return;
 
-    /* The pane renderer follows the config before anything is composed. */
-    EnterCriticalSection(&r->_gpu_lock);
-    ensure_gpu(r);
-    LeaveCriticalSection(&r->_gpu_lock);
-
     /* Decodes that finished since the last composite become the items on screen
        here. Only this thread composites, so the stages are taken on the thread
        that owns the window. A playing item's frames are not taken here: those
        arrive at the frame boundary in window_loop. */
     render_apply_stages(r);
+
+    /* The pane renderer follows the media now on the pane before anything is
+       composed. */
+    EnterCriticalSection(&r->_gpu_lock);
+    ensure_gpu(r);
+    LeaveCriticalSection(&r->_gpu_lock);
 
     const Config* c = window_config(r->_owner_window);
     int w = r->_viewport_width, h = r->_viewport_height;
@@ -415,9 +445,9 @@ void render_stage(Render* r)
                    areas.band.right - areas.band.left,
                    areas.band.bottom - areas.band.top, c);
         paint_display_background(vb + (size_t)areas.display.top * (size_t)r->_world_width +
-                              (size_t)areas.display.left, r->_world_width,
-                              areas.display.right - areas.display.left,
-                              areas.display.bottom - areas.display.top, 0, 0, 0, 0, c);
+                                 (size_t)areas.display.left, r->_world_width,
+                                 areas.display.right - areas.display.left,
+                                 areas.display.bottom - areas.display.top, 0, 0, 0, 0, c);
     }
 
     int area_w = areas.display.right - areas.display.left;
@@ -435,9 +465,9 @@ void render_stage(Render* r)
            buffer is the world DIB, so the area is offset by the viewport. */
         gle_warnif(!SelectClipRgn(dc, NULL));
         gle_warnif(!IntersectClipRect(dc, r->_viewport_x + areas.display.left,
-                                     r->_viewport_y + areas.display.top,
-                                     r->_viewport_x + areas.display.right,
-                                     r->_viewport_y + areas.display.bottom));
+                                      r->_viewport_y + areas.display.top,
+                                      r->_viewport_x + areas.display.right,
+                                      r->_viewport_y + areas.display.bottom));
 
         int len = (int)wcslen(wide);
         SIZE sz;
@@ -467,7 +497,7 @@ void render_commit(Render* r)
     HDC dc = GetDC(hwnd);
     if (dc) {
         gle_warnif(!BitBlt(dc, 0, 0, r->_viewport_width, r->_viewport_height,
-                          r->_scene_dc, r->_viewport_x, r->_viewport_y, SRCCOPY));
+                           r->_scene_dc, r->_viewport_x, r->_viewport_y, SRCCOPY));
         ReleaseDC(hwnd, dc);
         r->_blit_count++;
     }

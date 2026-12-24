@@ -109,7 +109,7 @@ static void stage_upload(LoaderThread* loader, MediaStage* s)
 
     Window* win = loader->_owner_window;
     if (!win) return;
-    GpuRenderer* gpu = render_gpu(window_render(win));
+    GpuRenderer* gpu = render_gpu_for(window_render(win), s->kind, s->info.frames > 1);
     if (!gpu) return;
 
     /* The stage owns the picture until the item takes it over. */
@@ -742,7 +742,7 @@ bool loader_take_media(LoaderThread* loader, struct Media* media)   // [lock]
        holds a reference to it until this loader comes to rest. */
     Window* win = loader->_owner_window;
     if (win) {
-        GpuRenderer* gpu = render_gpu(window_render(win));
+        GpuRenderer* gpu = render_device(window_render(win));
         if (gpu) {
             loader->_device_ref = gpu;
             gpu_share_device(gpu);

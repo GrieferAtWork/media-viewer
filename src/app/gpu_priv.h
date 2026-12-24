@@ -95,7 +95,7 @@ struct GpuRenderer {
     int             _video_draws;    /* frames drawn from a decoder surface */
 
     int             _holders;        /* decodes that still use the device: the pane is
-                                      put aside only when this reaches 0 */
+                                     put aside only when this reaches 0 */
     HANDLE          _rest_event;     /* [1..1] [owned] manual reset: _holders reached 0 */
 
     GpuPicture*     _pending_picture;  /* [0..1] [owned] the picture the pane holds for the next frame */

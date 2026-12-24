@@ -14,20 +14,23 @@ before.
 
 ## Coming up and being put aside
 
-`gpu-rendering` (default `d3d11`) decides per window whether the pane is used;
-`none` keeps the CPU composite. `render_gpu(render)` returns the renderer only while
-the setting is `d3d11`, `NULL`
-when Direct3D cannot be loaded, the device cannot be created or the swap chain
-fails — media then go through the CPU composite and nothing else changes.
+`image-gpu-rendering`, `animation-gpu-rendering` and `video-gpu-rendering` (each
+default `d3d11`) decide per window whether the pane draws the media rect of a
+still image, a media whose frames advance, or a video; `none` keeps the CPU
+composite for that type. Only the media object on the pane settles which type
+applies: its kind, and whether its frames advance. A pane holding no media has no
+type of its own and stays with the CPU. `render_gpu(render)` returns the renderer
+only while that media's key is `d3d11`, `NULL` when Direct3D cannot be loaded, the
+device cannot be created or the swap chain fails - media then go through the CPU
+composite and nothing else changes.
 
 The renderer is built before a unit goes on the pipeline (`render_show`,
-`render_reload`), so a decode that starts on a loader thread finds the device it
-is going to share already in place.
-
-The renderer is built once and stays allocated for the life of the window even
-when the setting is `none`. Setting it to `none` hides the pane (`gpu_hide`)
-and copies the device picture back into ordinary memory (`gpu_picture_image`) so
-the CPU composite paints the identical picture.
+`render_reload`) whenever any media type asks for the device, so a decode starting
+on a loader thread finds the device it is going to share already in place. The
+renderer stays allocated for the life of the window even when the media on the pane
+has its key set to `none`: the pane is then hidden (`gpu_hide`) and the device
+picture copied back into ordinary memory (`gpu_picture_image`) so the CPU composite
+paints the identical picture.
 
 `render_commit` composites the main window, then — when the pane is active —
 `gpu_present` draws the queued frame and presents it.
@@ -115,7 +118,7 @@ of pictures still referenced is `gpu_texture_count`.
   the image is left empty only when the picture was made.
 - `gpu_picture_copy(gpu, picture)` — a new reference to the same texture.
 - `gpu_picture_image(gpu, picture, out)` — a copy back into an `Image`, for the
-  CPU composite when `gpu-rendering` is `none`.
+  CPU composite when the media's type has its `*-gpu-rendering` key set to `none`.
 - `gpu_picture_target(gpu, w, h)` — a picture the app draws into rather than
   uploads pixels to: one texture that is both render target and shader source.
   Only the picture made for drawing into carries the render-target view; a copy
@@ -157,7 +160,8 @@ frame again after rows have been averaged into the picture it already names.
 
 ## Video decoded on the device
 
-With `video-hardware-decode` picking `d3d11va` and a pane renderer present, the
+With `video-hardware-decode` picking `d3d11va`, `video-gpu-rendering` set to
+`d3d11` and a pane renderer present, the
 decoder's device context is the pane's device: `av_hwdevice_ctx_alloc` is filled
 with `gpu_device(gpu)` (AddRef'd, released when the device context is freed) and
 `gpu_ffmpeg_lock`/`gpu_ffmpeg_unlock` guard its use. A frame that comes out as
@@ -187,7 +191,7 @@ Under `#ifndef WITHOUT_TESTS`: `gpu_texture_count`, `gpu_upload_count`,
 `gpu_device_holders` (decodes still using the device),
 `gpu_read_pixels` (the pixels the device last drew, BGRA row-major, sized to the
 display area) and `gpu_tile_anchor` (the client position the tiles are anchored
-at). Phase 42 is the only phase that sets `gpu-rendering` to `d3d11`: `gpu_on()` sets the
+at). Phase 42 is the only phase that sets a `*-gpu-rendering` key to `d3d11`: `gpu_on()` sets the
 app's `gpu_test_enabled` flag, and `gpu_create()` asserts that the flag is set while
 the stubs are active, so a test that leaves the pane on fails instead of taking a
 device. The pane is also the only thing compared with a tolerance.

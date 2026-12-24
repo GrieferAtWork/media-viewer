@@ -233,8 +233,10 @@ typedef struct Config {
                                              keeps ready: 10..60000 */
     VideoHardware video_hw_decode;        /* none = software decoding; auto =
                                              the first hardware way that works */
-    GpuRenderMode gpu_rendering;          /* the media rect is painted by a
-                                             Direct3D 11 swap chain */
+    GpuRenderMode gpu_rendering_image;    /* the media rect of a still image is
+                                             painted by a Direct3D 11 swap chain */
+    GpuRenderMode gpu_rendering_animation;/* likewise for a media whose frames advance */
+    GpuRenderMode gpu_rendering_video;    /* likewise for a video */
     bool pan_beyond_edges;            /* the media may be dragged out of the area */
     bool pan_invert;                  /* pan commands move the media the other way */
     int preload_prev_count;           /* view-order entries decoded behind the cursor */
@@ -415,6 +417,11 @@ bool config_set_int(Config* cfg, const char* key, long long value); // [lock]
    media whose frames advance the animation key, everything else the image one. */
 ZoomMode config_default_zoom(Config* cfg, MediaKind kind, bool animated); // [lock]
 
+/* Which renderer paints an item's media rect: the video key for a video, the
+   animation key for a media whose frames advance, the image key for a still image
+   and for a media whose kind is not known yet. Text has no rect of its own. */
+GpuRenderMode config_gpu_rendering(Config* cfg, MediaKind kind, bool animated); // [lock]
+
 /* Canonical .ini text of the current config (heap string, caller frees). */
 char* config_serialize(Config* cfg); // [lock]
 
@@ -441,6 +448,9 @@ bool test_config_set_bool(Config* cfg, const char* key, bool value);        // [
 bool test_config_set_int(Config* cfg, const char* key, int value);          // [lock]
 bool test_config_set_double(Config* cfg, const char* key, double value);    // [lock]
 bool test_config_set_colour(Config* cfg, const char* key, color_bgr value); // [lock]
+
+/* Every media type's pane put aside: the CPU composite paints all of them. */
+void test_config_gpu_off(Config* cfg); // [lock]
 
 /* Lookups: canonical text of the current value (heap string, caller frees) and
    of the documented default. The default text and the key list are static table

@@ -542,7 +542,7 @@ Anim* anim_create(struct Media* media, MediaStage* stage, Image* display,
     anim->_owner_window      = owner_window;
     anim->_refs              = 1;      /* the owner's reference */
     anim->_quiet_event       = CreateEvent(NULL, TRUE, TRUE, NULL);
-    anim->_gpu               = render_gpu(window_render(owner_window));
+    anim->_gpu               = render_gpu_for(window_render(owner_window), KIND_IMAGE, true);
     anim->_loader            = stage->loader;
     anim->_decode_context    = stage->ctx;      /* the pump decodes with it */
     stage->ctx               = NULL;

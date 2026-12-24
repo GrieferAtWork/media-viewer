@@ -39,15 +39,25 @@
 
 static void t42_1_off_by_default(Window* win)
 {
-    expect(strcmp(test_config_default_text("gpu-rendering"), "d3d11") == 0,
-           "the built-in default of gpu-rendering is \"%s\"",
-           test_config_default_text("gpu-rendering"));
+    expect(strcmp(test_config_default_text("image-gpu-rendering"), "d3d11") == 0,
+           "the built-in default of image-gpu-rendering is \"%s\"",
+           test_config_default_text("image-gpu-rendering"));
+    expect(strcmp(test_config_default_text("animation-gpu-rendering"), "d3d11") == 0,
+           "the built-in default of animation-gpu-rendering is \"%s\"",
+           test_config_default_text("animation-gpu-rendering"));
+    expect(strcmp(test_config_default_text("video-gpu-rendering"), "d3d11") == 0,
+           "the built-in default of video-gpu-rendering is \"%s\"",
+           test_config_default_text("video-gpu-rendering"));
 
     require_fixture_media100x50_ppm();
     Frame* f = test_scene(win, "media100x50.ppm", 400, 300);
 
-    expect(window_config(win)->gpu_rendering == GPU_RENDER_NONE,
-           "the media pane is drawn by the device while the suite runs");
+    expect(window_config(win)->gpu_rendering_image == GPU_RENDER_NONE,
+           "a still image is drawn by the device while the suite runs");
+    expect(window_config(win)->gpu_rendering_animation == GPU_RENDER_NONE,
+           "an animation is drawn by the device while the suite runs");
+    expect(window_config(win)->gpu_rendering_video == GPU_RENDER_NONE,
+           "a video is drawn by the device while the suite runs");
     expect(pane_of(win) == NULL, "the window has a pane renderer while the switch is off");
 
     int x0, y0, x1, y1;
@@ -368,6 +378,49 @@ static void t42_45_pane_shows_what_it_presents(Window* win)
     ui_invalidate(r);
     expect(gpu_is_visible(gpu), "the still media left its pane hidden");
     expect_device_like_cpu(win, 40, "the still media after the animation");
+}
+
+/* ------------------------------------- T42.46 each media type uses its own key */
+
+static void t42_46_each_type_has_its_own_key(Window* win)
+{
+    Config* cfg = window_config(win);
+    gpu_on(win);
+    config_set(cfg, "image-gpu-rendering", "none");
+    config_set(cfg, "autoplay", "true");
+    config_set(cfg, "preload-prev-count", "0");
+    config_set(cfg, "preload-next-count", "0");
+
+    require_fixture_seed64_png();
+    require_fixture_anim4_gif();
+
+    Frame* scene = test_scene(win, "seed64.png", 400, 300);
+    test_frame_free(scene);
+    expect(pane_of(win) == NULL, "a still image whose key is none still took a pane");
+
+    Render* r = window_render(win);
+
+    char* gif = fixture_path("anim4.gif");
+    render_show(r, gif);
+    free(gif);
+
+    Media* item = split_side_a(render_split(r));
+    expect(item != NULL, "the navigation produced no media object");
+    if (!item) return;
+    expect(test_media_wait_loaded(item, 2000), "the animation never finished decoding");
+    while (media_poll(item)) {}
+    ui_invalidate(r);
+    test_input_pump(win);
+
+    GpuRenderer* gpu = pane_of(win);
+    expect(gpu != NULL, "the animation whose key is d3d11 has no pane");
+    if (!gpu) return;
+    expect(gpu_is_visible(gpu), "the animation is not on the pane");
+
+    config_set(cfg, "animation-gpu-rendering", "none");
+    ui_invalidate(r);
+    test_input_pump(win);
+    expect(!gpu_is_visible(gpu), "a media whose key is none still covers the display area");
 }
 
 /* ------------------------------------- T42.9 the loading overlay stays on the CPU */
@@ -1164,6 +1217,7 @@ const Test phase42_gpu_tests[] = {
     INTEGRATION_TEST("T42.7",  "the refined downsample is averaged into its own texture",   t42_7_refined_downsample),
     INTEGRATION_TEST("T42.8",  "each frame of an animation is uploaded once",              t42_8_animation_frames_uploaded_once),
     INTEGRATION_TEST("T42.45", "the pane reveals only the frame it presents",     t42_45_pane_shows_what_it_presents),
+    INTEGRATION_TEST("T42.46", "each media type follows its own rendering key",   t42_46_each_type_has_its_own_key),
     INTEGRATION_TEST("T42.9",  "the loading overlay is painted by the CPU, pane hidden",   t42_9_loading_overlay_untouched),
     INTEGRATION_TEST("T42.10", "turning the device off leaves the same picture",           t42_10_switch_off_is_exact),
     INTEGRATION_TEST("T42.11", "an item destroyed mid-decode releases its texture",        t42_11_destroyed_item_releases_texture),

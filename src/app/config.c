@@ -362,6 +362,13 @@ bool test_config_set_colour(Config* cfg, const char* key, color_bgr cl) // [lock
                                           (int)color_bgr_getb(cl)));
 }
 
+void test_config_gpu_off(Config* cfg)   // [lock]
+{
+    config_set(cfg, "image-gpu-rendering",     "none");
+    config_set(cfg, "animation-gpu-rendering", "none");
+    config_set(cfg, "video-gpu-rendering",     "none");
+}
+
 /* The zoom rule a media item's view starts with. */
 ZoomMode config_default_zoom(Config* cfg, MediaKind kind, bool animated)   // [lock]
 {
@@ -369,6 +376,21 @@ ZoomMode config_default_zoom(Config* cfg, MediaKind kind, bool animated)   // [l
     ZoomMode mode = (kind == KIND_VIDEO) ? cfg->default_zoom_video
                   : animated              ? cfg->default_zoom_animation
                                           : cfg->default_zoom_image;
+    config_runlock(cfg);
+    return mode;
+}
+
+/* Which renderer paints a media item's rect: the video key for a video, the
+   animation key for a media whose frames advance, the image key for a still
+   image and for a media whose kind is not known yet. Text paints no rect of
+   its own and has no renderer. */
+GpuRenderMode config_gpu_rendering(Config* cfg, MediaKind kind, bool animated)   // [lock]
+{
+    config_rlock(cfg);
+    GpuRenderMode mode = (kind == KIND_VIDEO) ? cfg->gpu_rendering_video
+                     : animated                ? cfg->gpu_rendering_animation
+                     : (kind == KIND_TEXT)     ? GPU_RENDER_NONE
+                                               : cfg->gpu_rendering_image;
     config_runlock(cfg);
     return mode;
 }

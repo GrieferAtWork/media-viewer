@@ -25,12 +25,14 @@ static GpuRenderer* pane_of(Window* win) { return render_gpu(window_render(win))
 static void gpu_on(Window* win)
 {
     window_app(win)->gpu_test_enabled = true;   /* gpu_create takes a device for these tests only */
-    config_set(window_config(win), "gpu-rendering", "d3d11");
+    config_set(window_config(win), "image-gpu-rendering",     "d3d11");
+    config_set(window_config(win), "animation-gpu-rendering", "d3d11");
+    config_set(window_config(win), "video-gpu-rendering",     "d3d11");
 }
 
 static void gpu_off(Window* win)
 {
-    config_set(window_config(win), "gpu-rendering", "none");
+    test_config_gpu_off(window_config(win));
 }
 
 /* Repaint and drain the queue so the pane has drawn its frame. */
