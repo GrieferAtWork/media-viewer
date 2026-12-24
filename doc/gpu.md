@@ -110,7 +110,7 @@ loaded lazily like the other components and never linked.
 A picture is one device texture plus the shader view over it, held as a single
 reference-counted `GpuPicture` object. Whoever holds the pointer owns the
 references it carries and gives them back with `gpu_picture_destroy`; the count
-of pictures still referenced is `gpu_texture_count`.
+of pictures still referenced is `test_gpu_texture_count`.
 
 - `gpu_picture_create(gpu, bits, w, h)` — a copy of opaque pixels, NULL if the
   device refuses it.
@@ -192,11 +192,11 @@ Nothing is presented while nothing changes: the pane is only drawn by
 
 ## Self-test observables
 
-Under `#ifndef WITHOUT_TESTS`: `gpu_texture_count`, `gpu_upload_count`,
-`gpu_video_draw_count`, `gpu_present_count`, `gpu_is_visible`,
-`gpu_device_holders` (holders of the device),
-`gpu_read_pixels` (the pixels the device last drew, BGRA row-major, sized to the
-display area) and `gpu_tile_anchor` (the client position the tiles are anchored
+Under `#ifndef WITHOUT_TESTS`: `test_gpu_texture_count`, `test_gpu_upload_count`,
+`test_gpu_video_draw_count`, `test_gpu_present_count` (a `long long`),
+`test_gpu_is_visible`, `test_gpu_device_holders` (holders of the device),
+`test_gpu_read_pixels` (the pixels the device last drew, BGRA row-major, sized to the
+display area) and `test_gpu_tile_anchor` (the client position the tiles are anchored
 at). Phase 42 is the only phase that sets a `*-gpu-rendering` key to `d3d11`: `gpu_on()` sets the
 app's `gpu_test_enabled` flag, and `gpu_create()` asserts that the flag is set while
 the stubs are active, so a test that leaves the pane on fails instead of taking a

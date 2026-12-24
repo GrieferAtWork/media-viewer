@@ -479,7 +479,9 @@ void render_stage(Render* r)
     }
     free(wide);
 
+#ifndef WITHOUT_TESTS
     r->_composite_count++;
+#endif // !WITHOUT_TESTS
     r->_scene_pending = true;
 }
 
@@ -496,10 +498,14 @@ void render_commit(Render* r)
         gle_warnif(!BitBlt(dc, 0, 0, r->_viewport_width, r->_viewport_height,
                            r->_scene_dc, r->_viewport_x, r->_viewport_y, SRCCOPY));
         ReleaseDC(hwnd, dc);
+#ifndef WITHOUT_TESTS
         r->_blit_count++;
+#endif // !WITHOUT_TESTS
     }
     r->_scene_pending = false;
+#ifndef WITHOUT_TESTS
     r->_commit_count++;
+#endif // !WITHOUT_TESTS
 
     /* The media rect the pane owns reaches the screen with the swap chain's
         own Present. */
@@ -547,20 +553,28 @@ void render_refine(Render* r)
         long long sampled = 0;
         for (int y = y0; y < y1; ++y) {
             if (render_input_pending()) {
+#ifndef WITHOUT_TESTS
                 r->_refine_abort_count++;
+#endif // !WITHOUT_TESTS
                 break;
             }
             int cells = media_refine_row_device(refine, y);
             if (cells) {
-                r->_refine_rows_sampled++;
                 sampled += cells;
+#ifndef WITHOUT_TESTS
+                r->_refine_rows_sampled++;
+#endif // !WITHOUT_TESTS
             }
         }
+#ifndef WITHOUT_TESTS
         r->_refine_cells_sampled += sampled;
+#endif // !WITHOUT_TESTS
 
         if (sampled) {
             gpu_refresh(render_gpu_visible(r));
+#ifndef WITHOUT_TESTS
             r->_commit_count++;
+#endif // !WITHOUT_TESTS
         }
         return;
     }
@@ -574,18 +588,24 @@ void render_refine(Render* r)
 
     for (int y = y0; y < y1; ++y) {
         if (render_input_pending()) {
+#ifndef WITHOUT_TESTS
             r->_refine_abort_count++;
+#endif // !WITHOUT_TESTS
             return;
         }
 
         int cells = media_refine_row(refine, y, view_bits(r), r->_world_width, r->_viewport_width);
         if (cells) {
-            r->_refine_rows_sampled++;
             sampled += cells;
+#ifndef WITHOUT_TESTS
+            r->_refine_rows_sampled++;
+#endif // !WITHOUT_TESTS
         }
     }
 
+#ifndef WITHOUT_TESTS
     r->_refine_cells_sampled += sampled;
+#endif // !WITHOUT_TESTS
 
     /* Every cell of the picture is exact: publish it in one go. */
     if (sampled) {

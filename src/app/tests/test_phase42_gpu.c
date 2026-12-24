@@ -87,7 +87,7 @@ static void t42_2_pane_is_a_child_window(Window* win)
     LONG style = (LONG)GetWindowLongPtrW(pane, GWL_STYLE);
     expect((style & WS_CHILD) != 0, "the media pane is not a child window (style %lx)", style);
     expect(GetParent(pane) == window_handle(win), "the media pane is not under the main window");
-    expect(gpu_is_visible(gpu), "the pane is hidden while it shows a picture");
+    expect(test_gpu_is_visible(gpu), "the pane is hidden while it shows a picture");
 
     /* The pane window is the display area, not the media rect. */
     BarAreas areas;
@@ -131,8 +131,8 @@ static void t42_3_one_to_one_picture(Window* win)
     Frame* scene = test_scene(win, "media100x50.ppm", 400, 300);
     test_frame_free(scene);
 
-    expect(gpu_present_count(pane_of(win)) > 0, "the swap chain showed %d frames",
-           gpu_present_count(pane_of(win)));
+    expect(test_gpu_present_count(pane_of(win)) > 0, "the swap chain showed %lld frames",
+           test_gpu_present_count(pane_of(win)));
     expect_device_is_the_media_texels(win, 13, 100, 50, 0,
                                       "the pane shows the file's own pixels");
 }
@@ -185,8 +185,8 @@ static void t42_5_pixels_live_on_the_device(Window* win)
         expect(media_picture(item) != NULL, "the item holds no device picture");
         expect(!image_is_valid(test_media_image(item)),
                "the CPU still keeps a copy of the picture the device holds");
-        expect(gpu_texture_count(gpu) == 1, "the media's picture is held by %d textures",
-               gpu_texture_count(gpu));
+        expect(test_gpu_texture_count(gpu) == 1, "the media's picture is held by %d textures",
+               test_gpu_texture_count(gpu));
     }
     test_frame_free(f);
 }
@@ -202,21 +202,21 @@ static void t42_6_pan_zoom_no_upload(Window* win)
     GpuRenderer* gpu = pane_of(win);
     if (!gpu) { expect(false, "the media pane has no device"); test_frame_free(f); return; }
 
-    int textures = gpu_texture_count(gpu), uploads = gpu_upload_count(gpu);
+    int textures = test_gpu_texture_count(gpu), uploads = test_gpu_upload_count(gpu);
 
     test_press(win, CMD_PAN_RIGHT, 3);
     ui_invalidate(window_render(win));
     test_input_pump(win);
-    expect(gpu_texture_count(gpu) == textures, "panning uploaded %d new textures",
-           gpu_texture_count(gpu) - textures);
-    expect(gpu_upload_count(gpu) == uploads, "panning re-uploaded the picture");
+    expect(test_gpu_texture_count(gpu) == textures, "panning uploaded %d new textures",
+           test_gpu_texture_count(gpu) - textures);
+    expect(test_gpu_upload_count(gpu) == uploads, "panning re-uploaded the picture");
 
     test_press(win, CMD_ZOOM_IN, 2);          /* an upscale: no refinement pass */
     ui_invalidate(window_render(win));
     test_input_pump(win);
-    expect(gpu_texture_count(gpu) == textures, "zooming in uploaded %d new textures",
-           gpu_texture_count(gpu) - textures);
-    expect(gpu_upload_count(gpu) == uploads, "zooming in re-uploaded the picture");
+    expect(test_gpu_texture_count(gpu) == textures, "zooming in uploaded %d new textures",
+           test_gpu_texture_count(gpu) - textures);
+    expect(test_gpu_upload_count(gpu) == uploads, "zooming in re-uploaded the picture");
 
     test_frame_free(f);
 }
@@ -251,10 +251,10 @@ static void t42_7_refined_downsample(Window* win)
        the source is never copied to the device a second time. */
     GpuRenderer* gpu = pane_of(win);
     expect(gpu != NULL, "the window has no media pane");
-    expect(gpu_upload_count(gpu) == 1, "refinement uploaded %d pictures",
-           gpu_upload_count(gpu));
-    expect(gpu_texture_count(gpu) == 2, "the media and its pass hold %d textures",
-           gpu_texture_count(gpu));
+    expect(test_gpu_upload_count(gpu) == 1, "refinement uploaded %d pictures",
+           test_gpu_upload_count(gpu));
+    expect(test_gpu_texture_count(gpu) == 2, "the media and its pass hold %d textures",
+           test_gpu_texture_count(gpu));
 
     int ax0, ay0, ax1, ay1;
     display_area(win, &ax0, &ay0, &ax1, &ay1);
@@ -299,10 +299,10 @@ static void t42_8_animation_frames_uploaded_once(Window* win)
         ui_invalidate(window_render(win));
         test_input_pump(win);
     }
-    expect(gpu_texture_count(gpu) == frames, "%d frames of the animation hold %d textures",
-           frames, gpu_texture_count(gpu));
-    expect(gpu_upload_count(gpu) == frames, "%d frames were uploaded %d times",
-           frames, gpu_upload_count(gpu));
+    expect(test_gpu_texture_count(gpu) == frames, "%d frames of the animation hold %d textures",
+           frames, test_gpu_texture_count(gpu));
+    expect(test_gpu_upload_count(gpu) == frames, "%d frames were uploaded %d times",
+           frames, test_gpu_upload_count(gpu));
 
     /* Walking the run round again draws textures that are already there. */
     for (int i = 0; i < frames + 1; ++i) {
@@ -310,10 +310,10 @@ static void t42_8_animation_frames_uploaded_once(Window* win)
         ui_invalidate(window_render(win));
         test_input_pump(win);
     }
-    expect(gpu_upload_count(gpu) == frames, "revisiting a frame uploaded %d new pictures",
-           gpu_upload_count(gpu) - frames);
-    expect(gpu_texture_count(gpu) == frames, "the frame cache holds %d textures",
-           gpu_texture_count(gpu));
+    expect(test_gpu_upload_count(gpu) == frames, "revisiting a frame uploaded %d new pictures",
+           test_gpu_upload_count(gpu) - frames);
+    expect(test_gpu_texture_count(gpu) == frames, "the frame cache holds %d textures",
+           test_gpu_texture_count(gpu));
 
     test_frame_free(f);
 }
@@ -338,7 +338,7 @@ static void t42_45_pane_shows_what_it_presents(Window* win)
     GpuRenderer* gpu = pane_of(win);
     expect(gpu != NULL, "the media pane has no device");
     if (!gpu) return;
-    expect(gpu_is_visible(gpu), "the playing animation is not on the pane");
+    expect(test_gpu_is_visible(gpu), "the playing animation is not on the pane");
 
     /* A navigation to a still whose decode is held: its thumbnail is painted by
        the CPU, so the pane is out of sight while its swap chain still holds the
@@ -357,7 +357,7 @@ static void t42_45_pane_shows_what_it_presents(Window* win)
     expect(test_loader_wait_overlay(loader, 2000), "the held decode armed no overlay");
     while (media_poll(side_a)) {}
     ui_invalidate(r);
-    expect(!gpu_is_visible(gpu), "the pane covers the thumbnail the CPU painted");
+    expect(!test_gpu_is_visible(gpu), "the pane covers the thumbnail the CPU painted");
 
     /* Putting the pane back on the display area shows nothing: the frame the
        swap chain kept belongs to media that is no longer there. */
@@ -369,14 +369,14 @@ static void t42_45_pane_shows_what_it_presents(Window* win)
     bg.rgb  = cfg->media_bg;
     bg.tile = dpi_scale(cfg->checker_tile, window_dpi(win));
     gpu_place(gpu, &area, &bg, cfg->display_bg);
-    expect(!gpu_is_visible(gpu), "a placement revealed a frame nothing shows");
+    expect(!test_gpu_is_visible(gpu), "a placement revealed a frame nothing shows");
 
     /* The frame the device draws is the one the pane then reveals. */
     test_loader_release(loader);
     expect(test_media_wait_loaded(side_a, 2000), "the held decode never finished");
     while (media_poll(side_a)) {}
     ui_invalidate(r);
-    expect(gpu_is_visible(gpu), "the still media left its pane hidden");
+    expect(test_gpu_is_visible(gpu), "the still media left its pane hidden");
     expect_device_like_cpu(win, 40, "the still media after the animation");
 }
 
@@ -415,12 +415,12 @@ static void t42_46_each_type_has_its_own_key(Window* win)
     GpuRenderer* gpu = pane_of(win);
     expect(gpu != NULL, "the animation whose key is d3d11 has no pane");
     if (!gpu) return;
-    expect(gpu_is_visible(gpu), "the animation is not on the pane");
+    expect(test_gpu_is_visible(gpu), "the animation is not on the pane");
 
     config_set(cfg, "animation-gpu-rendering", "none");
     ui_invalidate(r);
     test_input_pump(win);
-    expect(!gpu_is_visible(gpu), "a media whose key is none still covers the display area");
+    expect(!test_gpu_is_visible(gpu), "a media whose key is none still covers the display area");
 }
 
 /* ------------------------------------- T42.9 the loading overlay stays on the CPU */
@@ -449,7 +449,7 @@ static void t42_9_loading_overlay_untouched(Window* win)
     expect(gpu != NULL, "the media pane has no device");
     if (gpu) {
         render_commit(window_render(win));
-        expect(!gpu_is_visible(gpu), "the pane covers the media rect the overlay is drawn on");
+        expect(!test_gpu_is_visible(gpu), "the pane covers the media rect the overlay is drawn on");
     }
 
     const Config* cfg = window_config(win);
@@ -508,8 +508,8 @@ static void t42_11_destroyed_item_releases_texture(Window* win)
     Frame* f = test_scene(win, "seed8.png", 400, 300);
     GpuRenderer* gpu = pane_of(win);
     if (!gpu) { expect(false, "the media pane has no device"); test_frame_free(f); return; }
-    expect(gpu_texture_count(gpu) == 1, "the first media holds %d textures",
-           gpu_texture_count(gpu));
+    expect(test_gpu_texture_count(gpu) == 1, "the first media holds %d textures",
+           test_gpu_texture_count(gpu));
 
     test_loader_hold_upcoming(true);
     char* path = fixture_path("seed16.png");
@@ -523,8 +523,8 @@ static void t42_11_destroyed_item_releases_texture(Window* win)
     ui_invalidate(window_render(win));
     test_input_pump(win);
 
-    expect(gpu_texture_count(gpu) <= 1, "the item that left the screen kept %d textures behind",
-           gpu_texture_count(gpu));
+    expect(test_gpu_texture_count(gpu) <= 1, "the item that left the screen kept %d textures behind",
+           test_gpu_texture_count(gpu));
     test_loader_hold_upcoming(false);
     test_frame_free(f);
 }
@@ -601,8 +601,8 @@ static void t42_14_window_resize_resizes_the_pane(Window* win)
 
     /* Every pixel of the pane belongs to the media: the picture is not cut off
        and not stretched over the new area. */
-    expect(gpu_upload_count(gpu) >= 1, "the resize left the pane with nothing to draw");
-    expect(gpu_present_count(gpu) > 0, "the resized pane showed no frame");
+    expect(test_gpu_upload_count(gpu) >= 1, "the resize left the pane with nothing to draw");
+    expect(test_gpu_present_count(gpu) > 0, "the resized pane showed no frame");
     free(dev);
 
     window_set_size(win, 300, 240);
@@ -639,8 +639,8 @@ static void t42_15_software_video_frames_reach_the_pane(Window* win)
     expect(gpu != NULL, "the media pane has no device");
     if (!gpu) { test_frame_free(cpu); return; }
 
-    expect(gpu_upload_count(gpu) > 0, "no frame of the video reached the device");
-    expect(gpu_present_count(gpu) > 0, "the swap chain showed nothing");
+    expect(test_gpu_upload_count(gpu) > 0, "no frame of the video reached the device");
+    expect(test_gpu_present_count(gpu) > 0, "the swap chain showed nothing");
 
     int ax0, ay0, ax1, ay1;
     display_area(win, &ax0, &ay0, &ax1, &ay1);
@@ -748,7 +748,7 @@ static void t42_19_a_text_media_hides_the_pane(Window* win)
     GpuRenderer* gpu = pane_of(win);
     expect(gpu != NULL, "the media pane has no device: %s", util_last_error());
     if (!gpu) return;
-    expect(gpu_is_visible(gpu), "the pane is hidden while an image is on screen");
+    expect(test_gpu_is_visible(gpu), "the pane is hidden while an image is on screen");
 
     int ax0, ay0, ax1, ay1;
     display_area(win, &ax0, &ay0, &ax1, &ay1);
@@ -762,7 +762,7 @@ static void t42_19_a_text_media_hides_the_pane(Window* win)
 
     TextView* pane = render_textview(window_render(win));
     expect(test_textview_is_showing(pane), "the text media produced no text pane");
-    expect(!gpu_is_visible(gpu), "the media pane still covers the text pane of a text media");
+    expect(!test_gpu_is_visible(gpu), "the media pane still covers the text pane of a text media");
 
     HWND tv = pane ? textview_handle(pane) : NULL;
     expect(tv != NULL, "the text pane has no window");
@@ -785,7 +785,7 @@ static void t42_19_a_text_media_hides_the_pane(Window* win)
     ui_invalidate(window_render(win));
     test_input_pump(win);
 
-    expect(gpu_is_visible(gpu), "the media pane stayed hidden after the image returned");
+    expect(test_gpu_is_visible(gpu), "the media pane stayed hidden after the image returned");
     expect_pane_on_the_display_area(win, "the pane after the image came back");
     expect_device_is_the_media_texels(win, 13, 100, 50, 0,
                                       "the pane shows the image again");
@@ -820,10 +820,10 @@ static void t42_12_video_frames_stay_on_the_device(Window* win)
     expect(fr->format == (int)AV_PIX_FMT_D3D11,
            "the hardware decoder handed over a frame of format %d instead of a device surface",
            (int)fr->format);
-    expect(gpu_upload_count(gpu) == 0, "%d frames of the video were copied back to memory",
-           gpu_upload_count(gpu));
-    expect(gpu_video_draw_count(gpu) > 0, "the device drew no frame of the video");
-    expect(gpu_present_count(gpu) > 0, "the swap chain showed nothing");
+    expect(test_gpu_upload_count(gpu) == 0, "%d frames of the video were copied back to memory",
+           test_gpu_upload_count(gpu));
+    expect(test_gpu_video_draw_count(gpu) > 0, "the device drew no frame of the video");
+    expect(test_gpu_present_count(gpu) > 0, "the swap chain showed nothing");
 }
 
 /* ------------------------------------- T42.18 a decode outliving its window */
@@ -876,8 +876,8 @@ static void t42_18_decode_outlives_the_window(Window* win)
     }
     /* The parked decode still holds the device its frames are on: the window can
        go, but the pane is put aside only after the decode lets go. */
-    expect(gpu_device_holders(pane) == 1, "the decode in flight holds %d device references",
-           gpu_device_holders(pane));
+    expect(test_gpu_device_holders(pane) == 1, "the decode in flight holds %d device references",
+           test_gpu_device_holders(pane));
 
     /* The window goes while its item's decode is still in flight: the pane is put
        aside only after the decode has let go of the device. */

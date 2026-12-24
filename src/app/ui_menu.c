@@ -642,7 +642,9 @@ void ui_menu_show(UIMenu* m, int x, int y)
     app_assert(m != NULL);
     app_assert(m->_owner_window != NULL);
 
+#ifndef WITHOUT_TESTS
     m->_show_count++;
+#endif // !WITHOUT_TESTS
 
     HMENU menu = menu_current(m);
     if (!menu) return;

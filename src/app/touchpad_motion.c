@@ -131,7 +131,9 @@ void touchpad_motion_close(TouchpadMotion* m) { touchpad_close(&m->_pad); }
 void touchpad_motion_handle_input(TouchpadMotion* m, HRAWINPUT raw_input)
 {
     app_assert(m != NULL);
+#ifndef WITHOUT_TESTS
     ++m->_input_count;
+#endif // !WITHOUT_TESTS
     touchpad_handle_input(&m->_pad, raw_input);
 }
 

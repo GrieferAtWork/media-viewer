@@ -87,12 +87,14 @@ struct GpuRenderer {
     int _processor_in_w, _processor_in_h;  /* [valid_if(_processor)] the sizes it was made for */
     int _processor_out_w, _processor_out_h;/* [valid_if(_processor)] likewise */
 
-    /* Pictures this renderer handed out and the ones still on the device:
-       every gpu_picture_create is answered by a gpu_picture_destroy, so a picture
-       left over at the end of a test is a leak. */
+#ifndef WITHOUT_TESTS
+    /* Pictures this renderer handed out and the ones still on the device: every
+       gpu_picture_create is answered by a gpu_picture_destroy, so a picture left
+       over at the end of a test is a leak. */
     long long       _made;           /* textures this renderer made */
     long long       _alive;          /* textures somebody still holds a reference to */
     int             _video_draws;    /* frames drawn from a decoder surface */
+#endif // !WITHOUT_TESTS
 
     int             _holders;        /* decodes that still use the device: the pane is
                                      put aside only when this reaches 0 */
@@ -107,7 +109,9 @@ struct GpuRenderer {
     int             _width, _height;           /* [1..1] client size of the pane window */
     bool            _visible;                  /* the pane window is shown */
     bool            _placed;                   /* the pane fits the display area it was placed in */
+#ifndef WITHOUT_TESTS
     long long       _present_count;            /* frames the swap chain showed */
+#endif // !WITHOUT_TESTS
 
     /* Only the UI thread uses _context and the swap chain, so the pane itself needs
        no lock; this one serialises the decoder's device-context calls. */

@@ -249,7 +249,9 @@ void gpu_queue(GpuRenderer* gpu, const GpuDraw* draw)
 static void draw_decoder(GpuRenderer* gpu, const GpuDraw* draw,
                          int rx0, int ry0, int rx1, int ry1, int src_w, int src_h)
 {
+#ifndef WITHOUT_TESTS
     ++gpu->_video_draws;
+#endif // !WITHOUT_TESTS
     if (!prepare_processor(gpu, src_w, src_h)) return;
 
     D3D11_VIDEO_PROCESSOR_INPUT_VIEW_DESC view;
@@ -439,7 +441,9 @@ void gpu_present(GpuRenderer* gpu)
             gpu->_context->lpVtbl->CopyResource(gpu->_context, (ID3D11Resource*)gpu->_back,
                                                 (ID3D11Resource*)gpu->_target);
         gle_warnif(gpu->_chain->lpVtbl->Present(gpu->_chain, 0, 0) != S_OK);
+#ifndef WITHOUT_TESTS
         ++gpu->_present_count;
+#endif // !WITHOUT_TESTS
         if (gpu->_placed) pane_show(gpu);
     }
 }
@@ -466,13 +470,13 @@ void gpu_release_device(GpuRenderer* gpu)
 }
 
 #ifndef WITHOUT_TESTS
-int gpu_device_holders(GpuRenderer* gpu)
+int test_gpu_device_holders(GpuRenderer* gpu)
 {
     app_assert(gpu != NULL);
     return (int)gpu->_holders;
 }
 
-void gpu_tile_anchor(const GpuRenderer* gpu, int* x, int* y)
+void test_gpu_tile_anchor(const GpuRenderer* gpu, int* x, int* y)
 {
     app_assert(gpu != NULL);
     app_assert(x != NULL);

@@ -29,7 +29,13 @@ static void picture_add(const GpuPicture* p)
 static void picture_drop(GpuRenderer* gpu, const GpuPicture* p)
 {
     p->view->lpVtbl->Release(p->view);
-    if (p->tex->lpVtbl->Release(p->tex) == 0) InterlockedDecrement64(&gpu->_alive);
+    /* The texture's own reference count dropping to zero is the device letting
+       go of it. */
+    if (p->tex->lpVtbl->Release(p->tex) == 0) {
+#ifndef WITHOUT_TESTS
+        InterlockedDecrement64(&gpu->_alive);
+#endif // !WITHOUT_TESTS
+    }
 }
 
 /* The pixels are opaque: an image whose alpha is ALPHA_NO has 255 in every
@@ -83,8 +89,10 @@ GpuPicture* gpu_picture_create(GpuRenderer* gpu, const pixel_bgra* bits, int w, 
     picture->w    = w;
     picture->h    = h;
 
+#ifndef WITHOUT_TESTS
     InterlockedIncrement64(&gpu->_made);
     InterlockedIncrement64(&gpu->_alive);
+#endif // !WITHOUT_TESTS
     return picture;
 }
 
@@ -180,7 +188,9 @@ GpuPicture* gpu_picture_target(GpuRenderer* gpu, int w, int h)
     picture->w    = w;
     picture->h    = h;
 
+#ifndef WITHOUT_TESTS
     InterlockedIncrement64(&gpu->_alive);
+#endif // !WITHOUT_TESTS
     return picture;
 }
 
@@ -250,37 +260,37 @@ bool gpu_picture_image(GpuRenderer* gpu, const GpuPicture* picture, Image* out)
 #ifndef WITHOUT_TESTS
 /* Pictures the app put on this device and has not released: a picture left over
    after a test is a texture leak. */
-int gpu_texture_count(GpuRenderer* gpu)
+int test_gpu_texture_count(GpuRenderer* gpu)
 {
     app_assert(gpu != NULL);
     return (int)gpu->_alive;
 }
 
-int gpu_upload_count(GpuRenderer* gpu)
+int test_gpu_upload_count(GpuRenderer* gpu)
 {
     app_assert(gpu != NULL);
     return (int)gpu->_made;
 }
 
-int gpu_video_draw_count(GpuRenderer* gpu)
+int test_gpu_video_draw_count(GpuRenderer* gpu)
 {
     app_assert(gpu != NULL);
     return gpu->_video_draws;
 }
 
-int gpu_present_count(GpuRenderer* gpu)
+long long test_gpu_present_count(GpuRenderer* gpu)
 {
     app_assert(gpu != NULL);
-    return (int)gpu->_present_count;
+    return gpu->_present_count;
 }
 
-bool gpu_is_visible(GpuRenderer* gpu)
+bool test_gpu_is_visible(GpuRenderer* gpu)
 {
     app_assert(gpu != NULL);
     return gpu->_visible;
 }
 
-pixel_bgra* gpu_read_pixels(GpuRenderer* gpu, int* w, int* h)
+pixel_bgra* test_gpu_read_pixels(GpuRenderer* gpu, int* w, int* h)
 {
     app_assert(gpu != NULL);
 

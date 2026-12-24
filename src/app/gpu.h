@@ -123,17 +123,17 @@ void gpu_paint_target(GpuRenderer* gpu, GpuPicture* target, const GpuDraw* draw,
 void gpu_refresh(GpuRenderer* gpu);
 
 #ifndef WITHOUT_TESTS
-int  gpu_device_holders(GpuRenderer* gpu);   /* decodes that still use this device */
+int         test_gpu_device_holders(GpuRenderer* gpu);   /* decodes that still use this device */
 /* The anchor the checker tiles are drawn from: the client position the pane's
    last gpu_place recorded. */
-void gpu_tile_anchor(const GpuRenderer* gpu, int* x, int* y);
-int  gpu_texture_count(GpuRenderer* gpu);      /* device textures still referenced */
-int  gpu_upload_count(GpuRenderer* gpu);       /* pictures ever copied to the device */
-int  gpu_video_draw_count(GpuRenderer* gpu);   /* frames drawn from a decoder surface */
-int  gpu_present_count(GpuRenderer* gpu);      /* frames the swap chain showed */
-bool gpu_is_visible(GpuRenderer* gpu);         /* the pane window is shown */
+void        test_gpu_tile_anchor(const GpuRenderer* gpu, int* x, int* y);
+int         test_gpu_texture_count(GpuRenderer* gpu);      /* device textures still referenced */
+int         test_gpu_upload_count(GpuRenderer* gpu);       /* pictures ever copied to the device */
+int         test_gpu_video_draw_count(GpuRenderer* gpu);   /* frames drawn from a decoder surface */
+long long   test_gpu_present_count(GpuRenderer* gpu);      /* frames the swap chain showed */
+bool        test_gpu_is_visible(GpuRenderer* gpu);         /* the pane window is shown */
 /* The pixels the device last drew, BGRA, row-major; NULL when it drew none. */
-pixel_bgra* gpu_read_pixels(GpuRenderer* gpu, int* w, int* h);            // [lock]
+pixel_bgra* test_gpu_read_pixels(GpuRenderer* gpu, int* w, int* h);   // [lock]
 #endif // !WITHOUT_TESTS
 
 #endif /* APP_GPU_H */

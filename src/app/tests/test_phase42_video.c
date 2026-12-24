@@ -33,7 +33,7 @@ static void t42_38_a_playing_video_advances_on_the_pane(Window* win)
 
     GpuRenderer* gpu = pane_of(win);
     expect(gpu != NULL, "the video window has no media pane");
-    expect(gpu_is_visible(gpu), "the pane stayed hidden while the video played");
+    expect(test_gpu_is_visible(gpu), "the pane stayed hidden while the video played");
     expect_pane_on_the_display_area(win, "the pane of a playing video");
 
     int w = 0, h = 0;

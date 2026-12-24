@@ -80,7 +80,7 @@ static pixel_bgra* device_pixels(Window* win, int* w, int* h)
     /* The pane is presented by render_commit, the call the window's paint
        handler makes; the harness reads the scene buffer without going through it. */
     render_commit(window_render(win));
-    return gpu_read_pixels(gpu, w, h);
+    return test_gpu_read_pixels(gpu, w, h);
 }
 
 /* One pixel of a device capture taken at the origin (ax0, ay0). */

@@ -44,12 +44,14 @@ typedef struct Render {
     int            _viewport_x;              /* [valid_if(_scene_bitmap != NULL)] viewport origin inside the world */
     int            _viewport_y;              /* [valid_if(_scene_bitmap != NULL)] likewise */
     bool           _scene_pending;           /* a composited scene awaits commit */
+#ifndef WITHOUT_TESTS
     long long      _composite_count;         /* scenes this instance composed */
     long long      _commit_count;            /* scenes it published */
     long long      _blit_count;              /* whole-viewport BitBlts out of the buffer */
     long long      _refine_rows_sampled;     /* rows the refinement sampled */
     long long      _refine_cells_sampled;    /* destination cells it sampled */
     long long      _refine_abort_count;      /* refinements stopped by input */
+#endif // !WITHOUT_TESTS
     HFONT          _text_font;               /* [0..1] [owned] the font the composite lettering uses */
     int            _text_font_size;          /* [valid_if(_text_font != NULL)] device px that font was built for */
     char*          _text_font_name;          /* [0..1] [owned] the face _text_font came from */

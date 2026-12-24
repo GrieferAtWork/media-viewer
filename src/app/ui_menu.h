@@ -57,7 +57,9 @@ typedef struct UIMenu {
     int   _next_label_id;       /* id counter for label-only entries */
     HFONT _entry_font;          /* [0..1] [owned] the font the entries are lettered in */
     int   _entry_font_size;     /* [valid_if(_entry_font != NULL)] the size that font was made for */
+#ifndef WITHOUT_TESTS
     int   _show_count;          /* how many times this instance was opened */
+#endif // !WITHOUT_TESTS
 } UIMenu;
 
 /* Prepare the menu the caller supplies: it belongs to `owner_window` and comes

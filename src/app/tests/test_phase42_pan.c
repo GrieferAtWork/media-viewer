@@ -219,7 +219,7 @@ static void t42_23_panning_holds_no_extra_buffers(Window* win)
 
     long long buffers_before = test_image_live_buffers();
     size_t bytes_before = test_image_live_bytes();
-    int textures_before = gpu_texture_count(gpu);
+    int textures_before = test_gpu_texture_count(gpu);
 
     for (int step = 0; step < 30; ++step) {
         test_press(win, CMD_PAN_RIGHT, 1);
@@ -233,10 +233,10 @@ static void t42_23_panning_holds_no_extra_buffers(Window* win)
     expect(test_image_live_bytes() <= bytes_before,
            "30 pans grew the live pixel buffers by %zu bytes",
            test_image_live_bytes() - bytes_before);
-    expect(gpu_texture_count(gpu) <= textures_before + 2,
-           "30 pans left %d textures on the device", gpu_texture_count(gpu));
+    expect(test_gpu_texture_count(gpu) <= textures_before + 2,
+           "30 pans left %d textures on the device", test_gpu_texture_count(gpu));
 
-    expect(gpu_is_visible(gpu), "the pane ended the pan sequence hidden");
+    expect(test_gpu_is_visible(gpu), "the pane ended the pan sequence hidden");
     expect_pane_on_the_display_area(win, "the pane after 30 pans");
     expect_device_like_cpu(win, 1, "the pane after 30 pans");
 }
@@ -261,7 +261,7 @@ static void t42_24_a_pan_presents_the_pane_once(Window* win)
     test_press(win, CMD_ZOOM_HUNDRED, 1);
     test_input_pump(win);
 
-    int presents  = gpu_present_count(gpu);
+    long long presents   = test_gpu_present_count(gpu);
     int composites = test_render_composite_count(r);
 
     for (int step = 0; step < 5; ++step) {
@@ -270,9 +270,9 @@ static void t42_24_a_pan_presents_the_pane_once(Window* win)
     }
 
     int draws = test_render_composite_count(r) - composites;
-    int shown = gpu_present_count(gpu) - presents;
+    long long shown = test_gpu_present_count(gpu) - presents;
     expect(draws > 0, "the pans did not composite the window");
-    expect(shown == draws, "the %d composites presented the pane %d times", draws, shown);
+    expect(shown == draws, "the %d composites presented the pane %lld times", draws, shown);
 }
 
 /* -------------------------------------------------------------- T42.25 */
@@ -357,7 +357,7 @@ static void t42_26_layer_toggles_redraw_the_pane(Window* win)
         pane_redraw(win);
         render_refine(window_render(win));
 
-        expect(gpu_is_visible(pane_of(win)), "toggling layer %d hid the pane", layer);
+        expect(test_gpu_is_visible(pane_of(win)), "toggling layer %d hid the pane", layer);
         expect_pane_on_the_display_area(win, "the pane after a layer toggle");
         expect_device_like_cpu(win, 0, "the pane after a layer toggle");
     }
@@ -458,7 +458,7 @@ static void t42_34_a_drag_leaves_the_tiles_anchored(Window* win)
                "fixed at %d,%d..%d,%d", step, qx0, qy0, qx1, qy1, ax0, ay0, ax1, ay1);
 
         int ax = 0, ay = 0;
-        gpu_tile_anchor(gpu, &ax, &ay);
+        test_gpu_tile_anchor(gpu, &ax, &ay);
         expect(ax == ax0 && ay == ay0,
                "drag step %d: the tiles are anchored at %d,%d instead of the pane's "
                "origin %d,%d", step, ax, ay, ax0, ay0);
@@ -540,7 +540,7 @@ static void t42_36_layer_toggles_do_not_flicker(Window* win)
 
     for (int round = 0; round < 3; ++round) {
         for (int layer = 0; layer < media_layer_count(item); ++layer) {
-            int presents_before = gpu_present_count(gpu);
+            long long presents_before = test_gpu_present_count(gpu);
             int composites_before = test_render_composite_count(window_render(win));
 
             test_ui_menu_invoke_at(menu, header, layer);
@@ -549,11 +549,11 @@ static void t42_36_layer_toggles_do_not_flicker(Window* win)
 
             expect_pane_on_the_display_area(win, "the pane during a layer toggle");
             expect_device_like_cpu(win, 0, "the pane during a layer toggle");
-            int presents   = gpu_present_count(gpu) - presents_before;
+            long long presents = test_gpu_present_count(gpu) - presents_before;
             int composites = test_render_composite_count(window_render(win)) - composites_before;
             expect(presents >= 1, "a layer toggle left the pane undrawn");
             expect(presents <= composites,
-                   "a layer toggle presented the pane %d times for %d composites",
+                   "a layer toggle presented the pane %lld times for %d composites",
                    presents, composites);
         }
     }
@@ -577,7 +577,7 @@ static void t42_37_a_long_pan_uploads_no_extra_textures(Window* win)
     GpuRenderer* gpu = pane_of(win);
     expect(gpu != NULL, "there is no media pane");
 
-    int textures = gpu_texture_count(gpu);
+    int textures = test_gpu_texture_count(gpu);
     long long buffers = test_image_live_buffers();
     size_t bytes = test_image_live_bytes();
 
@@ -586,12 +586,12 @@ static void t42_37_a_long_pan_uploads_no_extra_textures(Window* win)
         pane_redraw(win);
     }
 
-    expect(gpu_texture_count(gpu) == textures,
+    expect(test_gpu_texture_count(gpu) == textures,
            "60 pans left %d textures on the device instead of %d",
-           gpu_texture_count(gpu), textures);
-    expect(gpu_upload_count(gpu) <= textures,
+           test_gpu_texture_count(gpu), textures);
+    expect(test_gpu_upload_count(gpu) <= textures,
            "60 pans uploaded %d textures for %d that exist",
-           gpu_upload_count(gpu), gpu_texture_count(gpu));
+           test_gpu_upload_count(gpu), test_gpu_texture_count(gpu));
     expect(test_image_live_buffers() <= buffers,
            "60 pans left %d more pixel buffers alive",
            (int)(test_image_live_buffers() - buffers));
@@ -623,7 +623,7 @@ static void t42_40_a_drag_lets_go_of_every_texture(Window* win)
     HWND pane = gpu_window(gpu);
     int x = (px1 - px0) / 2, y = (py1 - py0) / 2;
 
-    int textures = gpu_texture_count(gpu);
+    int textures = test_gpu_texture_count(gpu);
 
     gle_warnif(!PostMessage(pane, WM_LBUTTONDOWN, 0, MAKELONG(x, y)));
     test_input_pump(win);
@@ -635,9 +635,9 @@ static void t42_40_a_drag_lets_go_of_every_texture(Window* win)
     gle_warnif(!PostMessage(pane, WM_LBUTTONUP, 0, MAKELONG(x, y)));
     test_input_pump(win);
 
-    expect(gpu_texture_count(gpu) <= textures + 1,
+    expect(test_gpu_texture_count(gpu) <= textures + 1,
            "a 40-step drag left %d device pictures alive where %d were needed",
-           gpu_texture_count(gpu), textures);
+           test_gpu_texture_count(gpu), textures);
 }
 
 const Test phase42_pan_tests[] = {

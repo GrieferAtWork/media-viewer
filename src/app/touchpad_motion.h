@@ -35,9 +35,11 @@ typedef struct TouchpadMotion {
     int       _pressed;         /* pressed contacts of the newest frame */
     long long _pan_accum_x;     /* pan not yet applied, in half-thousandths */
     long long _pan_accum_y;
-    long long _input_count;     /* WM_INPUT reports this session has been handed */
     Window*   _owner_window;    /* [1..1] [const] the window the pad frames arrive on */
     bool      _repaint_pending; /* a view change waiting for the last packet */
+#ifndef WITHOUT_TESTS
+    long long _input_count;     /* WM_INPUT reports this session has been handed */
+#endif // !WITHOUT_TESTS
 } TouchpadMotion;
 
 /* Prepare a session and the pad it owns: the pad's completed frames are folded
