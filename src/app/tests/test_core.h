@@ -56,6 +56,12 @@ typedef struct Test {
 
 #define TEST_TABLE_END                 { NULL, NULL, NULL, TEST_KIND_UNIT, false }
 
+/* Window calls go to the app's mock window table by default. `test_use_real_windows`
+   is the `--real-windows` switch for the whole run; `test_real_windows()` turns
+   system windows back on for the test that calls it. doc/win-wrappers.md. */
+void test_use_real_windows(bool on);
+void test_real_windows(void);
+
 
 /* The control band and the display area of a window's client area, exactly as the
    composite computes them. */

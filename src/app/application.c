@@ -2,6 +2,7 @@
 #include "application_windows.h"
 
 #include "application.h"
+#include "mock_windows.h"
 
 #include <stdlib.h>
 
@@ -53,6 +54,7 @@ void app_fini(Application* app)
     config_fini(&app->_config);
 
 #ifndef WITHOUT_TESTS
+    mock_release(app);
     free(app->last_open);
     free(app->last_explorer);
     free(app->last_clipboard);

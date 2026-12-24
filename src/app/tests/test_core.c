@@ -129,6 +129,21 @@ void test_bar_on(Window* win)
     config_set(window_config(win), "control-bar-visibility", "always");
 }
 
+/* --------------------------------------------------------------------------
+   Fake windows. Every attempt runs with the app's mock window table; the tests
+   that need behaviour the mock does not imitate call test_real_windows() first,
+   which puts system windows back for the rest of the attempt. doc/win-wrappers.md.
+   -------------------------------------------------------------------------- */
+
+static bool g_suite_real_windows = false;   /* --real-windows: set once before the run */ // TODO: REMOVE -- use parameter
+
+void test_use_real_windows(bool on) { g_suite_real_windows = on; } // TODO: REMOVE -- use parameter
+
+void test_real_windows(void)
+{
+    test_app()->fake_windows = false;
+}
+
 
 /* --------------------------------------------------------------------------
    The suite is fixed at build time: every phase file exports its own table of
@@ -740,6 +755,9 @@ static bool test_attempt(const Test *test, long long *elapsed_out)
 {
     TestContext* ctx = test_context();
     test_context_reset(ctx); /* Also resets config to defaults */
+    /* Windows are stand-ins from the app's mock table; `--real-windows` runs the
+       suite against system windows instead. doc/win-wrappers.md. */
+    test_context_app(ctx)->fake_windows = !g_suite_real_windows; // TODO: Must be passed by parameter
     Config* cfg = app_config(test_context_app(ctx));
     config_set(cfg, "default-zoom-image",     "100");
     config_set(cfg, "default-zoom-animation", "100");

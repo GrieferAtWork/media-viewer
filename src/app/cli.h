@@ -26,6 +26,8 @@ typedef struct CliOptions {
     int   times;            /* --times=<N>: run the suite N times, 1 by default */
     int   threads;          /* --threads=<N>: tests handed out to N worker threads */
     bool  perf_log;         /* perf_trace() lines go to a log file next to the exe */
+    bool  real_windows;     /* --real-windows: the suite uses system windows instead of the
+                             mock table the harness builds by default */
     char* settings_shot;    /* [0..1] [owned] --settings-shot=<tab>: save PNGs of the
                             settings window and exit */
     char* test_decode_file; /* [0..1] [owned] --test-decode <file>: decode that file

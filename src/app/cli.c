@@ -66,6 +66,8 @@ void cli_print_usage(void)
     printf("  --times <N>               run the filtered suite N times, stopping at the first failing run (`--times 3`, `--times=3`)\n");
     printf("  --threads <N>             run tests on N worker threads (`--threads 4`, `--threads=4`); 2 by default\n");
     printf("  --perf-log                 write perf_trace() lines to media-viewer-perf.log next to the exe\n");
+    printf("  --real-windows             run the suite against system windows instead of the mock window\n");
+    printf("                             table every test uses by default\n");
     printf("  --settings-shot=<tab>      open the settings window, select <tab> (or `all-tabs` for every tab),\n");
     printf("                             save build\\selftest\\settings-<tab>.png and exit\n");
     printf("  --test-decode <file>       decode <file> through its handler without opening a window,\n");
@@ -201,6 +203,8 @@ bool cli_init(int argc, char** argv, CliOptions* out, bool quiet)
             out->threads = (int)n;
         } else if (strcmp(a, "--perf-log") == 0) {
             out->perf_log = true;
+        } else if (strcmp(a, "--real-windows") == 0) {
+            out->real_windows = true;
         } else if (strncmp(a, "--settings-shot=", 16) == 0) {
             if (a[16] == '\0') {
                 if (!quiet) printf("--settings-shot needs a tab name\n");

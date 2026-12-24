@@ -28,6 +28,11 @@ typedef struct Window Window;                   /* opaque: defined by window.c *
 typedef struct LoaderWorker LoaderWorker;       /* opaque: defined by loaderthread_priv.h */
 #endif /* APP_LOADERTHREAD_WORKER_FWD */
 
+#ifndef APP_MOCK_WINDOWS_FWD
+#define APP_MOCK_WINDOWS_FWD
+typedef struct MockWindows MockWindows;         /* opaque: defined by mock_windows.c */
+#endif /* APP_MOCK_WINDOWS_FWD */
+
 /* --------------------------------------------------------------------------
    application.c - the object a process runs everything through. It owns the
    app-level singletons: the settings model, and the settings and About dialogs
@@ -45,6 +50,13 @@ typedef struct Application {
                                    app that are still attached to a loader */
 
 #ifndef WITHOUT_TESTS
+    /* Fake windows (mock_windows.c): set by the harness, never by a GUI run.
+       While it is on, every app_* window call whose handle the table knows goes
+       to the mock table instead of user32. */
+    bool        fake_windows;     /* this app's windows are stand-ins, not system ones */
+    MockWindows* mock;            /* [0..1] [owned] [valid_if(fake_windows)] the fake windows
+                                  this app created: NULL until the first one */
+
     /* Recorded side effects (stubs.c): in self-test mode the real action is
        replaced by a note here. */
     char*   last_open;        /* [0..1] [owned] last external-open request */
