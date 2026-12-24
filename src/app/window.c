@@ -752,11 +752,9 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             return 0;
 
         /* A double-click is the system's stand-in for the second press of a
-           press-release-press pair: the double-click gesture runs, and the press
-           it replaces is handled like any other press. */
+           press-release-press pair: the press it replaces is handled like any
+           other press first, so the double-click gesture runs with it held. */
         case WM_LBUTTONDBLCLK:
-            input_handle_double_click(w, coord_x(lp), coord_y(lp));
-            /* fall through to WM_LBUTTONDOWN */
         case WM_LBUTTONDOWN:
             /* Capture keeps the whole press-move-release cycle in this window:
                a pointer that wanders out of the client area still drags the
@@ -768,6 +766,8 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             /* WM_SETCURSOR is never sent while the mouse is captured, so the
                pointer shape of the drag is installed here. */
             SetCursor(input_cursor_at(w, coord_x(lp), coord_y(lp)));
+            if (msg == WM_LBUTTONDBLCLK)
+                input_handle_double_click(w, coord_x(lp), coord_y(lp));
             return 0;
 
         case WM_LBUTTONUP:

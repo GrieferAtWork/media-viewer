@@ -890,6 +890,81 @@ static void t7_53_fullscreen_toggle_under_a_held_press(Window* win)
     test_frame_free(f);
 }
 
+/* -------------------------------------------------------------- T7.54 */
+
+/* The double-click message stands for the second press of the pair: the press
+   handling runs first, so the gesture runs while that press is still held. A
+   fullscreen toggle started by the gesture then re-anchors the press, and the
+   move the system injects for the window that just moved under the pointer is
+   neither a drag nor a pan. */
+static void t7_54_double_click_press_is_held_for_its_gesture(Window* win)
+{
+    require_fixture_anim4_gif();
+    p7_bar_always();
+    Frame* f = test_scene(win, "anim4.gif", 600, 400);
+    ui_invalidate(window_render(win));
+
+    int cw = 0, ch = 0;
+    window_get_client_size(win, &cw, &ch);
+    int band_top = test_band_top(win);
+    const int px = cw / 2, py = band_top / 2;
+
+    POINT phys = { px, py };                       /* the pointer's screen spot */
+    gle_warnif(!ClientToScreen(window_handle(win), &phys));
+
+    bool fullscreen_before = window_is_fullscreen(win);
+    int clicks_before      = test_input_click_count(win);
+    int drags_before       = test_input_drag_count(win);
+    int play_pause         = test_input_command_exec_count(win, CMD_PLAY_PAUSE);
+    int fullscreen_cmd     = test_input_command_exec_count(win, CMD_TOGGLE_FULLSCREEN);
+
+    /* The messages one double-click really is, in the order they arrive: press,
+       release, second press, then the release that closes the second press. */
+    test_ui_mouse_down(win, px, py);
+    test_ui_mouse_up(win, px, py);
+    gle_warnif(!PostMessageW(window_handle(win), WM_LBUTTONDBLCLK, 0, MAKELONG(px, py)));
+    test_input_pump(win);
+
+    expect(window_is_fullscreen(win) != fullscreen_before, "the double-click did not toggle fullscreen");
+    expect(test_input_command_exec_count(win, CMD_TOGGLE_FULLSCREEN) == fullscreen_cmd + 1,
+           "the double-click ran fullscreen %d times, expected once",
+           test_input_command_exec_count(win, CMD_TOGGLE_FULLSCREEN) - fullscreen_cmd);
+
+    /* Where the pointer still sits, seen from the window the toggle produced. */
+    POINT moved = phys;
+    gle_warnif(!ScreenToClient(window_handle(win), &moved));
+
+    expect(test_input_drag_start_x(win) == moved.x && test_input_drag_start_y(win) == moved.y,
+           "the press the double-click stands for is not anchored to the window it ran in "
+           "(anchor %d,%d, pointer %d,%d)",
+           test_input_drag_start_x(win), test_input_drag_start_y(win), moved.x, moved.y);
+
+    MediaRect before;
+    transform_rect(media_view(render_media(window_render(win))), &before);
+
+    /* The move the system delivers for the window moving under the held pointer. */
+    test_ui_mouse_move(win, moved.x, moved.y);
+    expect(!test_input_drag_active(win), "the move the toggle injected started a drag");
+
+    MediaRect after;
+    transform_rect(media_view(render_media(window_render(win))), &after);
+    expect(after.x0 == before.x0 && after.y0 == before.y0 && after.x1 == after.x1 && after.y1 == before.y1,
+           "the injected move panned the media from (%d,%d)-(%d,%d) to (%d,%d)-(%d,%d)",
+           before.x0, before.y0, before.x1, before.y1, after.x0, after.y0, after.x1, after.y1);
+
+    test_ui_mouse_up(win, moved.x, moved.y);
+    expect(test_input_drag_count(win) == drags_before, "the double-click counted %d drag(s)",
+           test_input_drag_count(win) - drags_before);
+    expect(test_input_click_count(win) == clicks_before + 2,
+           "the double-click counted %d clicks, expected two (one per release)",
+           test_input_click_count(win) - clicks_before);
+    expect(test_input_command_exec_count(win, CMD_PLAY_PAUSE) == play_pause + 2,
+           "the double-click ran play/pause %d times, expected twice",
+           test_input_command_exec_count(win, CMD_PLAY_PAUSE) - play_pause);
+
+    test_frame_free(f);
+}
+
 /* ------------------------------------------------------ registration */
 
 const Test phase7_input_tests[] = {
@@ -910,5 +985,6 @@ const Test phase7_input_tests[] = {
     INTEGRATION_TEST("T7.51", "the middle button zooms with the pointer's vertical movement", t7_51_middle_button_zoom),
     INTEGRATION_TEST("T7.52", "the middle-button zoom pointer, the band and the capture", t7_52_middle_zoom_pointer),
     INTEGRATION_TEST("T7.53", "a fullscreen toggle under a held press neither pans nor drags", t7_53_fullscreen_toggle_under_a_held_press),
+    INTEGRATION_TEST("T7.54", "the press a double-click stands for is held when its gesture runs", t7_54_double_click_press_is_held_for_its_gesture),
     TEST_TABLE_END,
 };
