@@ -18,6 +18,7 @@
 #include "../media.h"
 #include "../media_refine.h"
 #include "../render.h"
+#include "../split.h"
 #include "../transform.h"
 #include "../ui_bar.h"
 #include "../util.h"
@@ -305,6 +306,68 @@ static void t42_8_animation_frames_uploaded_once(Window* win)
            gpu_texture_count(gpu));
 
     test_frame_free(f);
+}
+
+/* ------------------------------------- T42.45 the pane shows the frame it presents */
+
+static void t42_45_pane_shows_what_it_presents(Window* win)
+{
+    Config* cfg = window_config(win);
+    gpu_on(win);
+    config_set(cfg, "autoplay", "true");
+    config_set(cfg, "preload-prev-count", "0");
+    config_set(cfg, "preload-next-count", "0");
+
+    require_fixture_anim4_gif();
+    require_fixture_exif_preview_jpg();
+
+    Frame* f = test_scene(win, "anim4.gif", 400, 300);
+    test_frame_free(f);
+
+    Render* r = window_render(win);
+    GpuRenderer* gpu = pane_of(win);
+    expect(gpu != NULL, "the media pane has no device");
+    if (!gpu) return;
+    expect(gpu_is_visible(gpu), "the playing animation is not on the pane");
+
+    /* A navigation to a still whose decode is held: its thumbnail is painted by
+       the CPU, so the pane is out of sight while its swap chain still holds the
+       last frame of the animation that left the screen. */
+    test_loader_hold_upcoming(true);
+    char* path = fixture_path("exif_preview.jpg");
+    render_show(r, path);
+    free(path);
+
+    Media* side_a = split_side_a(render_split(r));
+    LoaderThread* loader = media_loader(side_a);
+    expect(loader != NULL, "the navigation started no decode");
+    if (!loader) { test_loader_hold_upcoming(false); return; }
+
+    while (!test_loader_preview(loader) && test_loader_step(loader)) {}
+    expect(test_loader_wait_overlay(loader, 2000), "the held decode armed no overlay");
+    while (media_poll(side_a)) {}
+    ui_invalidate(r);
+    expect(!gpu_is_visible(gpu), "the pane covers the thumbnail the CPU painted");
+
+    /* Putting the pane back on the display area shows nothing: the frame the
+       swap chain kept belongs to media that is no longer there. */
+    int ax0, ay0, ax1, ay1;
+    display_area(win, &ax0, &ay0, &ax1, &ay1);
+    RECT area = { ax0, ay0, ax1, ay1 };
+    MediaBg bg;
+    bg.mode = cfg->media_bg_mode;
+    bg.rgb  = cfg->media_bg;
+    bg.tile = dpi_scale(cfg->checker_tile, window_dpi(win));
+    gpu_place(gpu, &area, &bg, cfg->display_bg);
+    expect(!gpu_is_visible(gpu), "a placement revealed a frame nothing shows");
+
+    /* The frame the device draws is the one the pane then reveals. */
+    test_loader_release(loader);
+    expect(test_media_wait_loaded(side_a, 2000), "the held decode never finished");
+    while (media_poll(side_a)) {}
+    ui_invalidate(r);
+    expect(gpu_is_visible(gpu), "the still media left its pane hidden");
+    expect_device_like_cpu(win, 40, "the still media after the animation");
 }
 
 /* ------------------------------------- T42.9 the loading overlay stays on the CPU */
@@ -1100,6 +1163,7 @@ const Test phase42_gpu_tests[] = {
     INTEGRATION_TEST("T42.6",  "panning and zooming sample the texture already there",     t42_6_pan_zoom_no_upload),
     INTEGRATION_TEST("T42.7",  "the refined downsample is averaged into its own texture",   t42_7_refined_downsample),
     INTEGRATION_TEST("T42.8",  "each frame of an animation is uploaded once",              t42_8_animation_frames_uploaded_once),
+    INTEGRATION_TEST("T42.45", "the pane reveals only the frame it presents",     t42_45_pane_shows_what_it_presents),
     INTEGRATION_TEST("T42.9",  "the loading overlay is painted by the CPU, pane hidden",   t42_9_loading_overlay_untouched),
     INTEGRATION_TEST("T42.10", "turning the device off leaves the same picture",           t42_10_switch_off_is_exact),
     INTEGRATION_TEST("T42.11", "an item destroyed mid-decode releases its texture",        t42_11_destroyed_item_releases_texture),

@@ -42,6 +42,11 @@ client origin (`area->left`, `area->top`) so the tiles stay put while the media
 moves. A pane whose area, backdrop or display colour changed is marked for a
 redraw, so it never shows a frame at a place it no longer covers.
 
+A placement never shows the pane window: what the swap chain last presented is
+what a visible pane shows, so `gpu_present` is the only thing that reveals it,
+after the frame it names has been drawn and presented. A pane that does not fit
+the area is placed off and stays hidden until a presentation finds it fitting.
+
 `fit_targets` resizes the swap chain (B8G8R8A8, 2 buffers, flip-discarded) and
 the off-screen render target to the pane's size. Every view of the old render
 target is released before `ResizeBuffers`, which requires every reference to the

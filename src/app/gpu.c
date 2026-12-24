@@ -51,6 +51,15 @@ void pane_hide(GpuRenderer* gpu)
     gpu->_visible = false;
 }
 
+/* The pane window shows whatever the swap chain last presented, so it is only
+   made visible by a presentation, never by a placement. */
+static void pane_show(GpuRenderer* gpu)
+{
+    if (gpu->_visible) return;
+    ShowWindow(gpu->_pane, SW_SHOW);
+    gpu->_visible = true;
+}
+
 /* Make the render target and the swap-chain buffers the pane's size. Runs only
    when the pane window is resized. */
 bool fit_targets(GpuRenderer* gpu, int w, int h)
@@ -133,14 +142,11 @@ void gpu_place(GpuRenderer* gpu, const RECT* area, const MediaBg* bg, color_bgr 
                  gpu->_width != w || gpu->_height != h;
 
     if (w <= 0 || h <= 0 || !fit_targets(gpu, w, h)) {
+        gpu->_placed = false;
         pane_hide(gpu);
         return;
     }
-
-    if (!gpu->_visible) {
-        ShowWindow(gpu->_pane, SW_SHOW);
-        gpu->_visible = true;
-    }
+    gpu->_placed = true;
 
     /* The pane is the display area: it moves only when the area does, never
        while the media pans or zooms. */
@@ -434,6 +440,7 @@ void gpu_present(GpuRenderer* gpu)
                                                 (ID3D11Resource*)gpu->_target);
         gle_warnif(gpu->_chain->lpVtbl->Present(gpu->_chain, 0, 0) != S_OK);
         ++gpu->_present_count;
+        if (gpu->_placed) pane_show(gpu);
     }
 }
 
@@ -685,7 +692,7 @@ GpuRenderer* gpu_create(Window* owner_window)   // [lock]
         return NULL;
     }
 
-    ShowWindow(gpu->_pane, SW_HIDE);   /* shown by gpu_place when the pane paints */
+    ShowWindow(gpu->_pane, SW_HIDE);   /* revealed by gpu_present, never by placement */
     return gpu;
 }
 

@@ -106,6 +106,7 @@ struct GpuRenderer {
     color_bgr       _display;                  /* the display area around the media rect */
     int             _width, _height;           /* [1..1] client size of the pane window */
     bool            _visible;                  /* the pane window is shown */
+    bool            _placed;                   /* the pane fits the display area it was placed in */
     long long       _present_count;            /* frames the swap chain showed */
 
     /* Only the UI thread uses _context and the swap chain, so the pane itself needs
