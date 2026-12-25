@@ -508,7 +508,7 @@ static LoadStatus seq_open(ByteSource* src, const LoaderOptions* opts,
 {
     (void)src; (void)cancel; (void)cookie;
 
-    SeqCtx* c = (SeqCtx*)heap_alloc_zero(sizeof(SeqCtx));
+    SeqCtx* c = (SeqCtx*)calloc(sizeof(SeqCtx), 1);
     if (!c) return LOAD_ERROR;
 
     c->w        = 4;

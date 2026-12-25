@@ -135,7 +135,7 @@ Video* video_create(Window* owner_window, LoaderThread* loader, const char* path
     LibFFmpeg* ff = ffmpeg_require();
     if (!ff) return NULL;
 
-    Video* v = (Video*)heap_alloc(sizeof(Video));
+    Video* v = (Video*)malloc(sizeof(Video));
     if (!v) { util_set_error("out of memory for the video object"); return NULL; }
     memset(v, 0, sizeof(*v));
 

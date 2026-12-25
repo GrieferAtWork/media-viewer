@@ -87,7 +87,7 @@ bool media_hwframe_to_pixels(Media* m)
         return false;
     }
 
-    pixel_bgra* bits = (pixel_bgra*)heap_alloc((size_t)sw * (size_t)sh * sizeof(pixel_bgra));
+    pixel_bgra* bits = (pixel_bgra*)malloc((size_t)sw * (size_t)sh * sizeof(pixel_bgra));
     if (!bits) {
         ff->sws_freeContext(sc);
         ff->av_frame_free(&mem);
@@ -138,7 +138,7 @@ static GpuPicture* upload_video_frame(Media* m, GpuRenderer* gpu, const AVFrame*
         if (!m->_sws) { util_set_error("could not set up the frame converter"); return NULL; }
     }
 
-    pixel_bgra* bits = (pixel_bgra*)heap_alloc((size_t)sw * (size_t)sh * sizeof(pixel_bgra));
+    pixel_bgra* bits = (pixel_bgra*)malloc((size_t)sw * (size_t)sh * sizeof(pixel_bgra));
     if (!bits) return NULL;
 
     const AVPixFmtDescriptor* desc = ff->av_pix_fmt_desc_get((enum AVPixelFormat)fr->format);

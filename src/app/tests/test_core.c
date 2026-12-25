@@ -283,7 +283,7 @@ static void dump_failure_frame(const Frame* f, int x0, int y0, int x1, int y1)
 {
     if (!f) return;
 
-    unsigned char* copy = heap_alloc((size_t)f->w * f->h * 4);
+    unsigned char* copy = malloc((size_t)f->w * f->h * 4);
     if (!copy) return;
 
     const pixel_bgra* src = f->bgra;
@@ -899,7 +899,7 @@ static void test_pool_init(TestPool* pool, const Test** tests, int count, int wo
     pool->count        = count;
     pool->worker_count = workers;
     pool->force_real_windows = force_real_windows;
-    pool->running      = heap_alloc_zero((size_t)count * sizeof(char));
+    pool->running      = calloc((size_t)count * sizeof(char), 1);
     pool->drain        = CreateEvent(NULL, TRUE, TRUE, NULL);
     app_assert(pool->drain != NULL);
     InitializeCriticalSection(&pool->lock);
@@ -1043,7 +1043,7 @@ void test_run_all_impl(const int* phases, int phase_count,
                 (only_count == 0 || string_in_list(only_ids, only_count, test->id)))
                 ++total;
 
-    const Test** list = heap_alloc((size_t)total * sizeof(const Test*));
+    const Test** list = malloc((size_t)total * sizeof(const Test*));
     int n = 0;
     for (int t = 0; t < (int)countof(g_tables); ++t) {
         if (phase_count > 0 && !int_in_list(phases, phase_count, g_tables[t].phase)) continue;
@@ -1062,7 +1062,7 @@ void test_run_all_impl(const int* phases, int phase_count,
     TestPool pool;
     test_pool_init(&pool, list, n, workers, real_windows);
 
-    HANDLE* handles = heap_alloc((size_t)workers * sizeof(HANDLE));
+    HANDLE* handles = malloc((size_t)workers * sizeof(HANDLE));
     for (int i = 0; i < workers; ++i) {
         HANDLE h = CreateThread(NULL, 0, test_pool_worker, &pool, 0, NULL);
         if (!h) {

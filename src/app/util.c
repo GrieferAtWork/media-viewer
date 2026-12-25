@@ -100,21 +100,6 @@ void buf_free(Buf* b)
     b->cap = 0;
 }
 
-/* ------------------------------------------------------------- raw blocks */
-
-/* Raw pixel buffers. NULL on failure. */
-void* heap_alloc_dbg(size_t n LEAK_DBG__PARAMS)
-{
-    if (n == 0) n = 1;
-    return dbg_malloc(n, LEAK_DBG_GETFILE(), LEAK_DBG_GETLINE());
-}
-
-void* heap_alloc_zero_dbg(size_t n LEAK_DBG__PARAMS)
-{
-    if (n == 0) n = 1;
-    return dbg_calloc(n, 1, LEAK_DBG_GETFILE(), LEAK_DBG_GETLINE());
-}
-
 /* --------------------------------------------------------------- strings */
 
 char* heap_strdup_dbg(const char* s LEAK_DBG__PARAMS)
@@ -166,7 +151,7 @@ char** command_line_split(const wchar_t* cmdline, int* out_argc)
     wchar_t** wide = CommandLineToArgvW(cmdline ? cmdline : L"", &argc);
     if (!wide) return NULL;
 
-    char** args = (char**)heap_alloc_zero((size_t)argc * sizeof(char*));
+    char** args = (char**)calloc((size_t)argc * sizeof(char*), 1);
     if (!args) { LocalFree(wide); return NULL; }
 
     for (int i = 0; i < argc; ++i) args[i] = heap_dup_w(wide[i]);

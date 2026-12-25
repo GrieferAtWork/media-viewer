@@ -260,7 +260,7 @@ static color_bgr ref_bg(const MediaBg* bg, int x, int y)
 static void t6_35_composite_blend_matches_the_formula(void)
 {
     int w = 17;                                  /* 8-pixel chunks plus a tail */
-    pixel_bgra* src = (pixel_bgra*)heap_alloc((size_t)w * sizeof(pixel_bgra));
+    pixel_bgra* src = (pixel_bgra*)malloc((size_t)w * sizeof(pixel_bgra));
     expect(src != NULL, "could not allocate the test row");
 
     for (int x = 0; x < w; ++x)
@@ -275,7 +275,7 @@ static void t6_35_composite_blend_matches_the_formula(void)
     bg.rgb = color_bgr_of(140, 90, 40);
     bg.tile = 3;
 
-    pixel_bgra* dst = (pixel_bgra*)heap_alloc_zero((size_t)w * sizeof(pixel_bgra));
+    pixel_bgra* dst = (pixel_bgra*)calloc((size_t)w * sizeof(pixel_bgra), 1);
     expect(dst != NULL, "could not allocate the composite row");
 
     /* Nearest at 1:1, starting mid-tile: every column is the source pixel over
@@ -302,7 +302,7 @@ static void t6_35_composite_blend_matches_the_formula(void)
     Image solid;
     image_init(&solid, test_app());
     {
-        pixel_bgra* opaque = (pixel_bgra*)heap_alloc((size_t)w * sizeof(pixel_bgra));
+        pixel_bgra* opaque = (pixel_bgra*)malloc((size_t)w * sizeof(pixel_bgra));
         expect(opaque != NULL, "could not allocate the opaque row");
         for (int x = 0; x < w; ++x)
             opaque[x] = pixel_bgra_witha(src[x], 255);
@@ -323,7 +323,7 @@ static void t6_35_composite_blend_matches_the_formula(void)
     /* Nearest 2x upscale: two screen columns share one source pixel, so runs of
        two are written before the checkerboard blend runs over the whole row. */
     int doubled = 2 * w;
-    pixel_bgra* twice = (pixel_bgra*)heap_alloc_zero((size_t)doubled * sizeof(pixel_bgra));
+    pixel_bgra* twice = (pixel_bgra*)calloc((size_t)doubled * sizeof(pixel_bgra), 1);
     expect(twice != NULL, "could not allocate the doubled composite row");
 
     scale_composite_row(&im, doubled, 1, KERNEL_NEAREST, twice, doubled,
@@ -348,7 +348,7 @@ static void t6_35_composite_blend_matches_the_formula(void)
     /* Just above one-to-one: some columns get their own source pixel, some
        share one, and four consecutive columns can be copied as a vector. */
     int over = w + 3;
-    pixel_bgra* near_dst = (pixel_bgra*)heap_alloc_zero((size_t)over * sizeof(pixel_bgra));
+    pixel_bgra* near_dst = (pixel_bgra*)calloc((size_t)over * sizeof(pixel_bgra), 1);
     expect(near_dst != NULL, "could not allocate the near-one-to-one row");
 
     scale_composite_row(&im, over, 1, KERNEL_NEAREST, near_dst, over, 0, 0, 0, 0, over, &bg);
@@ -393,7 +393,7 @@ static void t6_35_composite_blend_matches_the_formula(void)
     /* Linear upscale: the blend runs over interpolated pixels, so the runs are
        shorter than the eight-pixel chunks. */
     int up = 3 * w;
-    pixel_bgra* upsrc = (pixel_bgra*)heap_alloc((size_t)up * sizeof(pixel_bgra));
+    pixel_bgra* upsrc = (pixel_bgra*)malloc((size_t)up * sizeof(pixel_bgra));
     expect(upsrc != NULL, "could not allocate the upscaled row");
     expect(test_scale_linear(src, w, 1, upsrc, up, 1), "the linear upscale could not run");
 
@@ -401,7 +401,7 @@ static void t6_35_composite_blend_matches_the_formula(void)
     image_init(&up_im, test_app());
     expect(image_set(&up_im, up, 1, upsrc, ALPHA_UNKNOWN), "the upscaled row could not become an image");
 
-    pixel_bgra* wide = (pixel_bgra*)heap_alloc_zero((size_t)up * sizeof(pixel_bgra));
+    pixel_bgra* wide = (pixel_bgra*)calloc((size_t)up * sizeof(pixel_bgra), 1);
     expect(wide != NULL, "could not allocate the wide composite row");
 
     scale_composite_row(&up_im, up, 1, KERNEL_LINEAR, wide, up, 0, 0, 0, 0, up, &bg);
@@ -681,8 +681,8 @@ static void t6_39_row_composite_matches_the_kernel(void)
     for (int k = 0; k < 4; ++k) {
         int dw = sizes[k][0], dh = sizes[k][1];
         size_t n = (size_t)dw * (size_t)dh;
-        pixel_bgra* a = (pixel_bgra*)heap_alloc_zero(n * sizeof(pixel_bgra));
-        pixel_bgra* b = (pixel_bgra*)heap_alloc_zero(n * sizeof(pixel_bgra));
+        pixel_bgra* a = (pixel_bgra*)calloc(n * sizeof(pixel_bgra), 1);
+        pixel_bgra* b = (pixel_bgra*)calloc(n * sizeof(pixel_bgra), 1);
         expect(a && b, "the comparison buffers could not be allocated");
 
         for (int j = 0; j < 2; ++j) {
@@ -714,9 +714,9 @@ static void t6_43_nearest_samples_the_cell_centre(void)
     const int S = 100, D = 60;                    /* cells cover 5/3 source pixels */
     const int edge = 49;                          /* columns/rows 49 and up are dark */
 
-    pixel_bgra* src  = (pixel_bgra*)heap_alloc((size_t)S * S * sizeof(pixel_bgra));
-    pixel_bgra* fast = (pixel_bgra*)heap_alloc((size_t)D * D * sizeof(pixel_bgra));
-    pixel_bgra* avg  = (pixel_bgra*)heap_alloc((size_t)D * D * sizeof(pixel_bgra));
+    pixel_bgra* src  = (pixel_bgra*)malloc((size_t)S * S * sizeof(pixel_bgra));
+    pixel_bgra* fast = (pixel_bgra*)malloc((size_t)D * D * sizeof(pixel_bgra));
+    pixel_bgra* avg  = (pixel_bgra*)malloc((size_t)D * D * sizeof(pixel_bgra));
     expect(src && fast && avg, "the sampling buffers could not be allocated");
 
     for (int y = 0; y < S; ++y)

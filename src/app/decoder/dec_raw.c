@@ -121,7 +121,7 @@ static void raw_hook(RawCtx* c, CancelCheckFn cancel, void* cancel_cookie)
    Returns NULL when the allocation fails. */
 static pixel_bgra* rgb_to_bgra(const unsigned char* rgb, size_t pixels)
 {
-    pixel_bgra* bgra = (pixel_bgra*)heap_alloc(pixels * 4);
+    pixel_bgra* bgra = (pixel_bgra*)malloc(pixels * 4);
     if (!bgra) return NULL;
 
     for (size_t i = 0; i < pixels; ++i)
@@ -147,7 +147,7 @@ LoadStatus dec_raw_open(ByteSource* src, const LoaderOptions* opts,
     }
     if (cancel && cancel(cancel_cookie)) return LOAD_CANCELLED;
 
-    RawCtx* c = (RawCtx*)heap_alloc_zero(sizeof(RawCtx));
+    RawCtx* c = (RawCtx*)calloc(sizeof(RawCtx), 1);
     if (!c) {
         util_set_error("out of memory for the libraw context");
         return LOAD_ERROR;

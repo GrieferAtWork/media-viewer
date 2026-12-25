@@ -225,7 +225,7 @@ LoadStatus dec_avif_open(ByteSource* src, const LoaderOptions* opts,
     }
     if (cancel && cancel(cancel_cookie)) return LOAD_CANCELLED;
 
-    AvifCtx* c = (AvifCtx*)heap_alloc_zero(sizeof(AvifCtx));
+    AvifCtx* c = (AvifCtx*)calloc(sizeof(AvifCtx), 1);
     if (!c) {
         util_set_error("out of memory for the libavif context");
         return LOAD_ERROR;

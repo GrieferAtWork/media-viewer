@@ -82,7 +82,7 @@ GpuPicture* gpu_picture_create(GpuRenderer* gpu, const pixel_bgra* bits, int w, 
         return NULL;
     }
 
-    GpuPicture* picture = (GpuPicture*)heap_alloc(sizeof *picture);
+    GpuPicture* picture = (GpuPicture*)malloc(sizeof *picture);
     picture->tex  = tex;
     picture->view = view;
     picture->rtv  = NULL;
@@ -115,7 +115,7 @@ GpuPicture* gpu_picture_copy(GpuRenderer* gpu, const GpuPicture* picture)
     app_assert(gpu != NULL);
     app_assert(picture != NULL);
 
-    GpuPicture* copy = (GpuPicture*)heap_alloc(sizeof *copy);
+    GpuPicture* copy = (GpuPicture*)malloc(sizeof *copy);
     if (!copy) return NULL;
     picture_add(picture);
     copy->tex  = picture->tex;
@@ -181,7 +181,7 @@ GpuPicture* gpu_picture_target(GpuRenderer* gpu, int w, int h)
         return NULL;
     }
 
-    GpuPicture* picture = (GpuPicture*)heap_alloc(sizeof *picture);
+    GpuPicture* picture = (GpuPicture*)malloc(sizeof *picture);
     picture->tex  = tex;
     picture->view = view;
     picture->rtv  = rtv;
@@ -239,7 +239,7 @@ bool gpu_picture_image(GpuRenderer* gpu, const GpuPicture* picture, Image* out)
     ID3D11Texture2D* copy = staged_copy(gpu, picture->tex, picture->w, picture->h, &mapped);
     if (!copy) return false;
 
-    pixel_bgra* bits = (pixel_bgra*)heap_alloc((size_t)picture->w * (size_t)picture->h *
+    pixel_bgra* bits = (pixel_bgra*)malloc((size_t)picture->w * (size_t)picture->h *
                                                sizeof(pixel_bgra));
     bool ok = false;
     if (bits) {
@@ -299,7 +299,7 @@ pixel_bgra* test_gpu_read_pixels(GpuRenderer* gpu, int* w, int* h)
         D3D11_MAPPED_SUBRESOURCE mapped;
         ID3D11Texture2D* copy = staged_copy(gpu, gpu->_target, gpu->_width, gpu->_height, &mapped);
         if (copy) {
-            out = (pixel_bgra*)heap_alloc((size_t)gpu->_width * (size_t)gpu->_height *
+            out = (pixel_bgra*)malloc((size_t)gpu->_width * (size_t)gpu->_height *
                                          sizeof(pixel_bgra));
             if (out) {
                 const pixel_bgra* src = (const pixel_bgra*)mapped.pData;

@@ -517,7 +517,7 @@ static void fixture_psd_groups(const PsdSpec* spec, int index,
 
     typedef struct PsdGroupSpec { int opacity; bool hidden; } PsdGroupSpec;
 
-    PsdGroupSpec* stack = (PsdGroupSpec*)heap_alloc_zero((size_t)spec->layer_count * sizeof(PsdGroupSpec));
+    PsdGroupSpec* stack = (PsdGroupSpec*)calloc((size_t)spec->layer_count * sizeof(PsdGroupSpec), 1);
     int depth = 0;
 
     *opacity = spec->layers[index].opacity;

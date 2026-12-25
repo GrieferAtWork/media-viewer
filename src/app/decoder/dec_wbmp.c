@@ -111,13 +111,13 @@ static LoadStatus wbmp_decode(WbmpCtx* c, CancelCheckFn cancel, void* cancel_coo
     app_assert(c != NULL);
     app_assert(c->w > 0 && c->h > 0);
 
-    unsigned char* row = (unsigned char*)heap_alloc(c->row_bytes);
+    unsigned char* row = (unsigned char*)malloc(c->row_bytes);
     if (!row) {
         util_set_error("out of memory for a wbmp row of %u bytes", (unsigned)c->row_bytes);
         return LOAD_ERROR;
     }
 
-    pixel_bgra* raster = (pixel_bgra*)heap_alloc((size_t)c->w * (size_t)c->h * 4);
+    pixel_bgra* raster = (pixel_bgra*)malloc((size_t)c->w * (size_t)c->h * 4);
     if (!raster) {
         free(row);
         util_set_error("out of memory for the wbmp image %dx%d", c->w, c->h);
@@ -169,7 +169,7 @@ LoadStatus dec_wbmp_open(ByteSource* src, const LoaderOptions* opts,
         return LOAD_ERROR;
     }
 
-    WbmpCtx* c = (WbmpCtx*)heap_alloc_zero(sizeof(WbmpCtx));
+    WbmpCtx* c = (WbmpCtx*)calloc(sizeof(WbmpCtx), 1);
     if (!c) {
         util_set_error("out of memory for the wbmp context");
         return LOAD_ERROR;

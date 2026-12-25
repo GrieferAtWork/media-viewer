@@ -315,13 +315,13 @@ static LoadStatus pcx_page_decode(PcxCtx* c, int index, Image* out,
     if (indexed && p->pal_at < 0 && colors > 16) colors = 16;  /* the header palette only */
 
     long long row_bytes  = (long long)p->planes * p->stride;
-    unsigned char* row   = (unsigned char*)heap_alloc((size_t)row_bytes);
+    unsigned char* row   = (unsigned char*)malloc((size_t)row_bytes);
     if (!row) {
         util_set_error("out of memory for a PCX scanline");
         return LOAD_ERROR;
     }
 
-    pixel_bgra* px = (pixel_bgra*)heap_alloc((size_t)p->w * (size_t)p->h * 4);
+    pixel_bgra* px = (pixel_bgra*)malloc((size_t)p->w * (size_t)p->h * 4);
     if (!px) {
         free(row);
         util_set_error("out of memory for a %dx%d PCX page", p->w, p->h);
@@ -461,7 +461,7 @@ LoadStatus dec_pcx_open(ByteSource* src, const LoaderOptions* opts,
     }
     if (cancel && cancel(cancel_cookie)) return LOAD_CANCELLED;
 
-    PcxCtx* c = (PcxCtx*)heap_alloc_zero(sizeof(PcxCtx));
+    PcxCtx* c = (PcxCtx*)calloc(sizeof(PcxCtx), 1);
     if (!c) {
         util_set_error("out of memory for the PCX context");
         return LOAD_ERROR;

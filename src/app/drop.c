@@ -77,7 +77,7 @@ static DropItem* data_object_items(IDataObject* data, int* out_count)
     int    count = (int)((const FILEGROUPDESCRIPTORA*)bits)->cItems;
     if (count <= 0 || size < sizeof(DWORD) + (size_t)count * item) count = 0;
 
-    DropItem* items = count > 0 ? (DropItem*)heap_alloc_zero((size_t)count * sizeof(DropItem))
+    DropItem* items = count > 0 ? (DropItem*)calloc((size_t)count * sizeof(DropItem), 1)
                                 : NULL;
     if (items) {
         for (int i = 0; i < count; ++i) {
@@ -88,7 +88,7 @@ static DropItem* data_object_items(IDataObject* data, int* out_count)
                 items[i].attributes = f->dwFileAttributes;
             } else {
                 const FILEDESCRIPTORA* f = (const FILEDESCRIPTORA*)entry;
-                wchar_t* name = (wchar_t*)heap_alloc_zero(sizeof(wchar_t) * MAX_PATH);
+                wchar_t* name = (wchar_t*)calloc(sizeof(wchar_t) * MAX_PATH, 1);
                 int chars = name ? MultiByteToWideChar(CP_ACP, 0, f->cFileName,
                                                       MAX_PATH, name, MAX_PATH) : 0;
                 items[i].name       = chars > 0 ? heap_dup_w(name) : NULL;
@@ -134,7 +134,7 @@ static char* hdrop_first_file(HDROP hdrop)
         UINT len = DragQueryFileW(hdrop, i, NULL, 0);
         if (len == 0) continue;
 
-        wchar_t* wide = (wchar_t*)heap_alloc(((size_t)len + 1) * sizeof(wchar_t));
+        wchar_t* wide = (wchar_t*)malloc(((size_t)len + 1) * sizeof(wchar_t));
         if (!wide) continue;
         if (DragQueryFileW(hdrop, i, wide, len + 1) != len) { free(wide); continue; }
 
@@ -319,7 +319,7 @@ static char* pipe_drop_path(DropTarget* target, IDataObject* data,
         return NULL;
     }
 
-    DropFeed* feed = (DropFeed*)heap_alloc_zero(sizeof(DropFeed));
+    DropFeed* feed = (DropFeed*)calloc(sizeof(DropFeed), 1);
     if (!feed) {
         gle_warnif(!CloseHandle(pipe));
         buf_free(&bits);

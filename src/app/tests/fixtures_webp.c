@@ -75,7 +75,7 @@ static bool encode_picture(const char* name, int w, int h, unsigned int seed, in
     char* out_path  = fixture_path(name);
     if (!raw_path || !out_path) { free(raw_name); free(raw_path); free(out_path); return false; }
 
-    unsigned char* px = heap_alloc((size_t)w * (size_t)h * 4);
+    unsigned char* px = malloc((size_t)w * (size_t)h * 4);
     if (!px) { free(raw_path); free(out_path); free(raw_name); return false; }
     fill_rgba(w, h, seed, alpha, px);
 
@@ -130,7 +130,7 @@ static bool image_chunk(const char* name, char** out, size_t* out_len)
 
         if (image && pos + 8 + padded <= len) {
             *out_len = 8 + padded;
-            *out = heap_alloc(*out_len);
+            *out = malloc(*out_len);
             if (!*out) { free(data); util_set_error("out of memory for the frame bitstream"); return false; }
             memcpy(*out, data + pos, *out_len);
             free(data);

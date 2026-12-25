@@ -118,7 +118,7 @@ static int append_locked(ViewOrder* order, const char* path)
 
     if (order->_path_count == order->_path_capacity) {
         int new_cap = order->_path_capacity ? order->_path_capacity * 2 : 32;
-        VoEntry* grown = (VoEntry*)heap_alloc_zero((size_t)new_cap * sizeof(VoEntry));
+        VoEntry* grown = (VoEntry*)calloc((size_t)new_cap * sizeof(VoEntry), 1);
         if (!grown) return -1;
         if (order->_path_count)
             memcpy(grown, order->_path_entries, (size_t)order->_path_count * sizeof(VoEntry));
@@ -630,7 +630,7 @@ bool vo_start(ViewOrder* order, const char* initial_path, HWND foreground_window
     app_assert(order != NULL);
     if (!initial_path) return false;
 
-    VoWalkJob* job = (VoWalkJob*)heap_alloc_zero(sizeof(VoWalkJob));
+    VoWalkJob* job = (VoWalkJob*)calloc(sizeof(VoWalkJob), 1);
     if (!job) return false;
 
     job->order             = order;
@@ -639,7 +639,7 @@ bool vo_start(ViewOrder* order, const char* initial_path, HWND foreground_window
     job->foreground_window = foreground_window;
 
     if (source_count > 0 && source_paths) {
-        job->source_paths = (char**)heap_alloc_zero((size_t)source_count * sizeof(char*));
+        job->source_paths = (char**)calloc((size_t)source_count * sizeof(char*), 1);
         if (!job->source_paths) { free_job(job); return false; }
         job->source_count = source_count;
         for (int i = 0; i < source_count; ++i)

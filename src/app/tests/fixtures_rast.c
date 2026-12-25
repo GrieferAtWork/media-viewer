@@ -247,7 +247,7 @@ static void put_rle(Buf* b, const unsigned char* src, size_t n)
 static void put_picture(Buf* b, const RastSpec* s)
 {
     size_t pixel_bytes = fixture_rast_row_bytes(s->w, s->depth) * (size_t)s->h;
-    unsigned char* px = (unsigned char*)heap_alloc_zero(pixel_bytes ? pixel_bytes : 1);
+    unsigned char* px = (unsigned char*)calloc(pixel_bytes ? pixel_bytes : 1, 1);
     if (!px) return;
     fill_pixels(s, px);
 

@@ -68,7 +68,7 @@ char* settings_window_text_utf8(Application* app, HWND h)
     SetLastError(0);
     int len = app_GetWindowTextLengthW(app, h);
     gle_warnif(!len);
-    wchar_t* wide = (wchar_t*)heap_alloc_zero(sizeof(wchar_t) * (size_t)(len + 1));
+    wchar_t* wide = (wchar_t*)calloc(sizeof(wchar_t) * (size_t)(len + 1), 1);
     if (!wide) return NULL;
     gle_warnif(!app_GetWindowTextW(app, h, wide, len + 1));
     char* utf8 = heap_dup_w(wide);
@@ -622,8 +622,8 @@ static bool create_content(HWND hwnd, SettingsWindow* s)
     s->_stage_ready = true;
 
     int keys = config_key_count();
-    s->_ctl  = (SettingsControl*)heap_alloc_zero(sizeof(SettingsControl) * (size_t)keys);
-    s->_rows = (SettingsRow*)heap_alloc_zero(sizeof(SettingsRow) * (size_t)(keys * 3 + 2));
+    s->_ctl  = (SettingsControl*)calloc(sizeof(SettingsControl) * (size_t)keys, 1);
+    s->_rows = (SettingsRow*)calloc(sizeof(SettingsRow) * (size_t)(keys * 3 + 2), 1);
     s->_row_cap = keys * 3 + 2;
     if (!s->_ctl || !s->_rows) return false;
 
@@ -727,7 +727,7 @@ static LRESULT CALLBACK settings_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         /* WM_CREATE carries a CREATESTRUCT, not the lpParam itself: the app this
            dialog belongs to is its lpCreateParams member. */
         const CREATESTRUCTW* cs = (const CREATESTRUCTW*)lp;
-        SettingsWindow* me = (SettingsWindow*)heap_alloc_zero(sizeof(SettingsWindow));
+        SettingsWindow* me = (SettingsWindow*)calloc(sizeof(SettingsWindow), 1);
         if (!me) { util_set_error("out of memory for the settings window"); return -1; }
         me->_hwnd = hwnd;
         me->_tab  = 0;

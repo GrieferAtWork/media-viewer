@@ -140,7 +140,7 @@ static bool pdn_collect_layers(PdnGraph* g, PdnCtx* c)
     if (size < 0) size = 0;
     if (items && size > items->item_count) size = items->item_count;
 
-    c->layers = (PdnLayer*)heap_alloc_zero((size_t)(size > 0 ? size : 1) * sizeof(PdnLayer));
+    c->layers = (PdnLayer*)calloc((size_t)(size > 0 ? size : 1) * sizeof(PdnLayer), 1);
     if (!c->layers) {
         util_set_error("out of memory for the %d pdn layers", size);
         return false;
@@ -271,13 +271,13 @@ static bool pdn_read_surface(PdnCtx* c, PdnLayer* L,
     if (chunk == 0) chunk = (unsigned)L->length;
     if (L->length <= 0) return true;
 
-    L->px = (unsigned char*)heap_alloc_zero((size_t)L->length);
+    L->px = (unsigned char*)calloc((size_t)L->length, 1);
     if (!L->px) {
         util_set_error("out of memory for the pdn layer of %lld bytes", L->length);
         return false;
     }
 
-    unsigned char* scratch = (unsigned char*)heap_alloc(chunk);
+    unsigned char* scratch = (unsigned char*)malloc(chunk);
     if (!scratch) {
         util_set_error("out of memory for a pdn chunk of %u bytes", chunk);
         return false;
@@ -311,7 +311,7 @@ static bool pdn_read_surface(PdnCtx* c, PdnLayer* L,
         /* A chunk that does not compress can be longer than its chunk size. */
         if (csize > cap) {
             free(scratch);
-            scratch = (unsigned char*)heap_alloc(csize);
+            scratch = (unsigned char*)malloc(csize);
             cap = csize;
             if (!scratch) {
                 util_set_error("out of memory for the pdn chunk %u of %u bytes", index, csize);
@@ -425,7 +425,7 @@ static bool pdn_composite(PdnCtx* c, const LayerState* want, int want_count, pix
     app_assert(c != NULL);
     app_assert(out != NULL);
 
-    pixel_bgra* canvas = (pixel_bgra*)heap_alloc_zero((size_t)c->w * (size_t)c->h * 4);
+    pixel_bgra* canvas = (pixel_bgra*)calloc((size_t)c->w * (size_t)c->h * 4, 1);
     if (!canvas) {
         util_set_error("out of memory for the pdn image %dx%d", c->w, c->h);
         return false;
@@ -521,7 +521,7 @@ static bool pdn_header_thumb(PdnCtx* c, Image* out)
     size_t b64_len = (size_t)(end - at);
     if (b64_len == 0) return false;
 
-    unsigned char* png = (unsigned char*)heap_alloc_zero(b64_len / 4 * 3 + 3);
+    unsigned char* png = (unsigned char*)calloc(b64_len / 4 * 3 + 3, 1);
     if (!png) {
         util_set_error("out of memory for the pdn preview of %u bytes", (unsigned)b64_len);
         return false;
@@ -575,8 +575,8 @@ static bool pdn_header_thumb(PdnCtx* c, Image* out)
     png_set_interlace_handling(p);
     png_read_update_info(p, inf);
 
-    raster = (pixel_bgra*)heap_alloc_zero((size_t)w * (size_t)h * 4);
-    rows   = (png_bytep*)heap_alloc_zero((size_t)h * sizeof(png_bytep));
+    raster = (pixel_bgra*)calloc((size_t)w * (size_t)h * 4, 1);
+    rows   = (png_bytep*)calloc((size_t)h * sizeof(png_bytep), 1);
     if (!raster || !rows) {
         free(rows);
         free(raster);
@@ -627,7 +627,7 @@ LoadStatus dec_pdn_open(ByteSource* src, const LoaderOptions* opts,
         return LOAD_ERROR;
     }
 
-    PdnCtx* c = (PdnCtx*)heap_alloc_zero(sizeof(PdnCtx));
+    PdnCtx* c = (PdnCtx*)calloc(sizeof(PdnCtx), 1);
     if (!c) {
         util_set_error("out of memory for the pdn context");
         return LOAD_ERROR;
@@ -658,7 +658,7 @@ LoadStatus dec_pdn_open(ByteSource* src, const LoaderOptions* opts,
         return LOAD_ERROR;
     }
 
-    c->xml     = (char*)heap_alloc_zero(xml_len + 1);
+    c->xml     = (char*)calloc(xml_len + 1, 1);
     c->xml_len = xml_len;
     if (!c->xml) {
         util_set_error("out of memory for the pdn header of %u bytes", (unsigned)xml_len);
@@ -768,7 +768,7 @@ static bool pdn_report_layers(const PdnCtx* c, const LayerState* want, int want_
     app_assert(c != NULL);
     app_assert(info != NULL);
 
-    LayerState* out = (LayerState*)heap_alloc_zero((size_t)c->count * sizeof(LayerState));
+    LayerState* out = (LayerState*)calloc((size_t)c->count * sizeof(LayerState), 1);
     if (!out) {
         util_set_error("out of memory for the %d pdn layers", c->count);
         return false;

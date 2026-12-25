@@ -208,7 +208,7 @@ static LoadStatus j2k_decode(J2kCtx* c, opj_codec_t* codec, opj_stream_t* stream
         return LOAD_ERROR;
     }
 
-    pixel_bgra* raster = (pixel_bgra*)heap_alloc((size_t)w * (size_t)h * 4);
+    pixel_bgra* raster = (pixel_bgra*)malloc((size_t)w * (size_t)h * 4);
     if (!raster) {
         util_set_error("out of memory for the JPEG 2000 image %dx%d", w, h);
         return LOAD_ERROR;
@@ -318,7 +318,7 @@ LoadStatus dec_j2k_open(ByteSource* src, const LoaderOptions* opts,
     *ctx = NULL;
     memset(info, 0, sizeof(*info));
 
-    J2kCtx* c = (J2kCtx*)heap_alloc_zero(sizeof(J2kCtx));
+    J2kCtx* c = (J2kCtx*)calloc(sizeof(J2kCtx), 1);
     if (!c) {
         util_set_error("out of memory for the JPEG 2000 context");
         return LOAD_ERROR;

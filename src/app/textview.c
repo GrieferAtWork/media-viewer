@@ -499,7 +499,7 @@ TextDoc test_textview_text(const TextView* tv)
     doc.len  = 0;
 
     size_t len = (size_t)sci(tv, SCI_GETLENGTH, 0, 0);
-    doc.data = heap_alloc(len + 1);
+    doc.data = malloc(len + 1);
     if (!doc.data) return doc;
 
     if (len > 0) sci(tv, SCI_GETTEXT, (uptr_t)len, (sptr_t)(intptr_t) doc.data);

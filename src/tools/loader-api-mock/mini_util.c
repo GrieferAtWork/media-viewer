@@ -7,11 +7,6 @@
 
 static __declspec(thread) char* g_last_error;
 
-void* heap_alloc(size_t n)
-{
-    return n ? malloc(n) : NULL;
-}
-
 const char* path_basename(const char* path)
 {
     if (!path) return "";

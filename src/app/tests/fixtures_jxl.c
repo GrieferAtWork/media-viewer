@@ -157,7 +157,7 @@ bool fixture_write_jxl(const JxlSpec* spec)
         size_t image_bytes  = (size_t)spec->w * (size_t)spec->h * (size_t)spec->channels;
         size_t thumb_bytes  = (size_t)spec->thumb_w * (size_t)spec->thumb_h *
                               (size_t)spec->channels;
-        px = (unsigned char*)heap_alloc(image_bytes > thumb_bytes ? image_bytes
+        px = (unsigned char*)malloc(image_bytes > thumb_bytes ? image_bytes
                                                                    : thumb_bytes);
         if (!px) {
             util_set_error("out of memory for the JPEG XL fixture pixels");

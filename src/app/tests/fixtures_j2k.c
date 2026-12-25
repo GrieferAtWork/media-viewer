@@ -56,7 +56,7 @@ bool fixture_write_j2k(const J2kSpec* spec)
     char* out_path  = fixture_path(spec->name);
     if (!raw_path || !out_path) { free(raw_name); free(raw_path); free(out_path); return false; }
 
-    unsigned char* px = (unsigned char*)heap_alloc((size_t)spec->w * (size_t)spec->h *
+    unsigned char* px = (unsigned char*)malloc((size_t)spec->w * (size_t)spec->h *
                                                    (size_t)spec->channels);
     if (!px) { free(raw_path); free(out_path); free(raw_name); return false; }
     fill_pixels(spec, px);

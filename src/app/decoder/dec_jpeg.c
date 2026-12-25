@@ -149,7 +149,7 @@ static void capture_exif(JpegCtx* c)
         c->exif     = NULL;
         c->exif_len = 0;
 
-        c->exif = (unsigned char*)heap_alloc(m->data_length - 6);
+        c->exif = (unsigned char*)malloc(m->data_length - 6);
         if (!c->exif) return;
         memcpy(c->exif, m->data + 6, m->data_length - 6);
         c->exif_len = (size_t)(m->data_length - 6);
@@ -394,7 +394,7 @@ static int jpeg_preview_from_exif(JpegCtx* c, Image* out,
     size_t off, len;
     if (!exif_preview_location(c->exif, c->exif_len, &off, &len)) return 0;
 
-    PreviewDecode* pd = (PreviewDecode*)heap_alloc_zero(sizeof(PreviewDecode));
+    PreviewDecode* pd = (PreviewDecode*)calloc(sizeof(PreviewDecode), 1);
     if (!pd) return 0;
     image_init(&pd->px, c->app);
 
@@ -432,7 +432,7 @@ static int jpeg_preview_from_exif(JpegCtx* c, Image* out,
     }
 
     size_t row_bytes = (size_t)comps * (size_t)w;
-    pd->scratch = (unsigned char*)heap_alloc(row_bytes * JPEG_ROW_BLOCK);
+    pd->scratch = (unsigned char*)malloc(row_bytes * JPEG_ROW_BLOCK);
     if (!pd->scratch || !image_alloc(&pd->px, w, h, ALPHA_NO)) {
         jpeg_destroy_decompress(&jpeg);
         free(pd->scratch);
@@ -524,7 +524,7 @@ static int jpeg_frame0(JpegCtx* c, CancelCheckFn cancel, void* cancel_cookie)
     }
 
     size_t row_bytes = (size_t)comps * (size_t)out_w;
-    c->scratch = (unsigned char*)heap_alloc((size_t)JPEG_ROW_BLOCK * row_bytes);
+    c->scratch = (unsigned char*)malloc((size_t)JPEG_ROW_BLOCK * row_bytes);
     if (!c->scratch) {
         error_set(&c->message, "out of memory for the scanlines of a %dx%d JPEG", out_w, out_h);
         jpeg_end_stream(c);
@@ -583,7 +583,7 @@ LoadStatus dec_jpeg_open(ByteSource* src, const LoaderOptions* opts,
     }
     if (cancel && cancel(cancel_cookie)) return LOAD_CANCELLED;
 
-    JpegCtx* c = (JpegCtx*)heap_alloc_zero(sizeof(JpegCtx));
+    JpegCtx* c = (JpegCtx*)calloc(sizeof(JpegCtx), 1);
     if (!c) {
         util_set_error("out of memory for the libjpeg context");
         return LOAD_ERROR;

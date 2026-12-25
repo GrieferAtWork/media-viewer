@@ -319,7 +319,7 @@ void media_overlay_draw_error(MediaOverlay* overlay, Window* window, HDC dc,
     int max_line = area_w - 2 * pad;
     if (max_line < 8) max_line = 8;
 
-    TextLine* lines = (TextLine*)heap_alloc((size_t)(len + 1) * sizeof(TextLine));
+    TextLine* lines = (TextLine*)malloc((size_t)(len + 1) * sizeof(TextLine));
     if (!lines) { free(wide); return; }
 
     int line_count = wrap_lines(c, wide, len, dc, max_line, lines);

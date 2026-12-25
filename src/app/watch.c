@@ -59,7 +59,7 @@ WatchHandle* watch_add(ChangeWatch* watch, const char* file_name,
     app_assert(file_name[0] != '\0');
     app_assert(callback != NULL);
 
-    WatchHandle* h = (WatchHandle*)heap_alloc(sizeof(WatchHandle));
+    WatchHandle* h = (WatchHandle*)malloc(sizeof(WatchHandle));
     if (!h) { util_set_error("out of memory for a change registration"); return NULL; }
     memset(h, 0, sizeof(*h));
 
@@ -316,7 +316,7 @@ WatchHandle* watch_manager_add(ChangeWatchManager* manager, const char* path,
 
     ChangeWatch* watch = table_find(manager, dirname);
     if (!watch) {
-        watch = (ChangeWatch*)heap_alloc(sizeof(ChangeWatch));
+        watch = (ChangeWatch*)malloc(sizeof(ChangeWatch));
         if (!watch) {
             free(dirname);
             util_set_error("out of memory for a change watch");

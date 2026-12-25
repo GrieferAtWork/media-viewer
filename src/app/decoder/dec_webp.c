@@ -141,7 +141,7 @@ LoadStatus dec_webp_open(ByteSource* src, const LoaderOptions* opts,
     }
     if (cancel && cancel(cancel_cookie)) return LOAD_CANCELLED;
 
-    WebpCtx* c = (WebpCtx*)heap_alloc_zero(sizeof(WebpCtx));
+    WebpCtx* c = (WebpCtx*)calloc(sizeof(WebpCtx), 1);
     if (!c) {
         util_set_error("out of memory for the libwebp context");
         return LOAD_ERROR;

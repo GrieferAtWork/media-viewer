@@ -94,43 +94,26 @@ static void t0_10_growable_buffer(void)
 
 static void t0_11_heap_blocks(void)
 {
-    void* p = heap_alloc(64);
-    expect(p != NULL, "heap_alloc(64) returned NULL");
+    void* p = malloc(64);
+    expect(p != NULL, "malloc(64) returned NULL");
     if (p) {
         memset(p, 0x5A, 64);
-        expect(((unsigned char*)p)[63] == 0x5A, "heap_alloc(64) gives fewer than 64 usable bytes");
+        expect(((unsigned char*)p)[63] == 0x5A, "malloc(64) gives fewer than 64 usable bytes");
         free(p);
     }
 
-    void* z = heap_alloc_zero(64);
-    expect(z != NULL, "heap_alloc_zero(64) returned NULL");
+    void* z = calloc(64, 1);
+    expect(z != NULL, "calloc(64, 1) returned NULL");
     if (z) {
         int nonzero = 0;
         for (int i = 0; i < 64; ++i) if (((unsigned char*)z)[i] != 0) nonzero++;
-        expect(nonzero == 0, "heap_alloc_zero left %d byte(s) non-zero", nonzero);
+        expect(nonzero == 0, "calloc(64, 1) left %d byte(s) non-zero", nonzero);
         free(z);
     }
 
-    /* A request for 0 bytes is answered with a real, usable 1-byte block, so
-       callers never have to special-case it. */
-    void* p0 = heap_alloc(0);
-    expect(p0 != NULL, "heap_alloc(0) returned NULL instead of a one-byte block");
-    if (p0) {
-        ((unsigned char*)p0)[0] = 1;
-        expect(((unsigned char*)p0)[0] == 1, "the block from heap_alloc(0) is not writable");
-        free(p0);
-    }
-
-    void* z0 = heap_alloc_zero(0);
-    expect(z0 != NULL, "heap_alloc_zero(0) returned NULL");
-    if (z0) {
-        expect(((unsigned char*)z0)[0] == 0, "the block from heap_alloc_zero(0) is not zeroed");
-        free(z0);
-    }
-
     /* An impossible size fails cleanly rather than returning a pointer. */
-    expect(heap_alloc((size_t)-1) == NULL, "heap_alloc(SIZE_MAX) did not fail cleanly");
-    expect(heap_alloc_zero((size_t)-1) == NULL, "heap_alloc_zero(SIZE_MAX) did not fail cleanly");
+    expect(malloc((size_t)-1) == NULL, "malloc(SIZE_MAX) did not fail cleanly");
+    expect(calloc((size_t)-1, 1) == NULL, "calloc(SIZE_MAX, 1) did not fail cleanly");
 }
 
 /* -------------------------------------------------------------- T0.12 */

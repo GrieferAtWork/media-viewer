@@ -347,7 +347,7 @@ static LoaderWorker* worker_take(LoaderThread* loader)
     ReleaseSRWLockExclusive(&g_pool_lock);
 
     if (!w) {
-        w = (LoaderWorker*)heap_alloc_zero(sizeof(LoaderWorker));
+        w = (LoaderWorker*)calloc(sizeof(LoaderWorker), 1);
         if (!w) { util_set_error("worker_take: out of memory"); return NULL; }
 
         w->_claim   = CreateEvent(NULL, FALSE, FALSE, NULL);
@@ -938,7 +938,7 @@ bool loader_recompose(LoaderThread* loader, const LayerState* want, int count)  
     loader->_wanted_layers      = NULL;
     loader->_wanted_layer_count = 0;
     if (want && count > 0) {
-        LayerState* copy = (LayerState*)heap_alloc_zero((size_t)count * sizeof(LayerState));
+        LayerState* copy = (LayerState*)calloc((size_t)count * sizeof(LayerState), 1);
         if (copy) {
             for (int i = 0; i < count; ++i) copy[i].visible = want[i].visible;
             loader->_wanted_layers      = copy;

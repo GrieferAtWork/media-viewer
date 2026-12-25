@@ -131,7 +131,7 @@ static char* psd_path_join(const char* parent, const char* child)
     if (!child || !*child)   return heap_strdup(parent);
 
     size_t plen = strlen(parent), clen = strlen(child);
-    char* out = (char*)heap_alloc(plen + clen + 2);
+    char* out = (char*)malloc(plen + clen + 2);
     if (!out) return NULL;
 
     memcpy(out, parent, plen);
@@ -153,7 +153,7 @@ static bool psd_collect_layers(PsdCtx* c)
     }
     if (total <= 0) { c->layers = NULL; c->count = 0; return true; }
 
-    PsdLayer* list = (PsdLayer*)heap_alloc_zero((size_t)total * sizeof(PsdLayer));
+    PsdLayer* list = (PsdLayer*)calloc((size_t)total * sizeof(PsdLayer), 1);
     if (!list) {
         util_set_error("out of memory for the %d psd layers", total);
         return false;
@@ -168,7 +168,7 @@ static bool psd_collect_layers(PsdCtx* c)
         int   opacity;  /* the opacity the group carries, 0..255 */
     } PsdGroup;
 
-    PsdGroup* stack = (PsdGroup*)heap_alloc_zero((size_t)total * sizeof(PsdGroup));
+    PsdGroup* stack = (PsdGroup*)calloc((size_t)total * sizeof(PsdGroup), 1);
     if (!stack) {
         util_set_error("out of memory for the psd group stack");
         free(list);
@@ -298,7 +298,7 @@ static bool psd_composite_pixels(PsdCtx* c, pixel_bgra* out)
         return false;
 
     size_t need = (size_t)c->w * (size_t)c->h * 4u;
-    uint8_t* rgba = (uint8_t*)heap_alloc(need);
+    uint8_t* rgba = (uint8_t*)malloc(need);
     if (!rgba) {
         util_set_error("out of memory for the psd composite");
         return false;
@@ -375,7 +375,7 @@ static bool psd_jpeg_image(const uint8_t* data, size_t len, Application* app, Im
     }
 
     size_t row_bytes = (size_t)comps * (size_t)w;
-    unsigned char* scratch = (unsigned char*)heap_alloc(row_bytes);
+    unsigned char* scratch = (unsigned char*)malloc(row_bytes);
     if (!scratch) {
         jpeg_destroy_decompress(&jpeg);
         return false;
@@ -436,7 +436,7 @@ static bool psd_thumbnail_image(PsdCtx* c, Image* out)
             return true;
         }
 
-        pixel_bgra* px = (pixel_bgra*)heap_alloc_zero((size_t)width * (size_t)height * sizeof(pixel_bgra));
+        pixel_bgra* px = (pixel_bgra*)calloc((size_t)width * (size_t)height * sizeof(pixel_bgra), 1);
         if (!px) { image_fini(out); return false; }
 
         bool bgr = (id == 1033);
@@ -551,7 +551,7 @@ static unsigned char* psd_vector_alpha(PsdCtx* c, int index, long long lw, long 
     const PsdVectorMask* vm = &c->layers[index].vmask;
     if (!vm->data || vm->len == 0 || vm->disabled) return NULL;
 
-    unsigned char* mask = (unsigned char*)heap_alloc_zero((size_t)lw * (size_t)lh);
+    unsigned char* mask = (unsigned char*)calloc((size_t)lw * (size_t)lh, 1);
     if (!mask) return NULL;
 
     if (!psd_path_mask(vm->data, vm->len, (int)lw, (int)lh, mask)) {
@@ -595,7 +595,7 @@ static bool psd_paint_layer(PsdCtx* c, pixel_bgra* canvas, int index,
         size_t need = (size_t)lw * (size_t)lh * 4u;
         if (need > *scratch_cap) {
             free(*scratch);
-            *scratch     = (uint8_t*)heap_alloc(need);
+            *scratch     = (uint8_t*)malloc(need);
             *scratch_cap = need;
             if (!*scratch) {
                 util_set_error("out of memory for psd layer %d", index);
@@ -670,7 +670,7 @@ static bool psd_compose(PsdCtx* c, const LayerState* want, int want_count)
 {
     app_assert(c != NULL);
 
-    pixel_bgra* canvas = (pixel_bgra*)heap_alloc_zero((size_t)c->w * (size_t)c->h * sizeof(pixel_bgra));
+    pixel_bgra* canvas = (pixel_bgra*)calloc((size_t)c->w * (size_t)c->h * sizeof(pixel_bgra), 1);
     if (!canvas) {
         util_set_error("out of memory for the %dx%d psd picture", c->w, c->h);
         return false;
@@ -683,7 +683,7 @@ static bool psd_compose(PsdCtx* c, const LayerState* want, int want_count)
 
         /* The painted alpha per pixel: a layer marked as clipped is only painted
            where its base layer (and the layers clipped to it) already are. */
-        uint8_t* coverage = (uint8_t*)heap_alloc_zero((size_t)c->w * (size_t)c->h);
+        uint8_t* coverage = (uint8_t*)calloc((size_t)c->w * (size_t)c->h, 1);
         if (!coverage) {
             util_set_error("out of memory for the psd clipping coverage");
             free(canvas);
@@ -719,7 +719,7 @@ static bool psd_report_layers(PsdCtx* c, const LayerState* want, int want_count,
 
     if (c->count <= 0) { info->layers = NULL; info->layer_count = 0; return true; }
 
-    LayerState* out = (LayerState*)heap_alloc_zero((size_t)c->count * sizeof(LayerState));
+    LayerState* out = (LayerState*)calloc((size_t)c->count * sizeof(LayerState), 1);
     if (!out) {
         util_set_error("out of memory for the %d psd layers", c->count);
         return false;
@@ -747,7 +747,7 @@ LoadStatus dec_psd_open(ByteSource* src, const LoaderOptions* opts,
     app_assert(ctx != NULL);
     app_assert(info != NULL);
 
-    PsdCtx* c = (PsdCtx*)heap_alloc_zero(sizeof(PsdCtx));
+    PsdCtx* c = (PsdCtx*)calloc(sizeof(PsdCtx), 1);
     if (!c) {
         util_set_error("out of memory for the psd decoder");
         return LOAD_ERROR;
@@ -824,7 +824,7 @@ LoadStatus dec_psd_load(LoaderCtx* ctx_, ThumbnailSinkFn sink, void* sink_cookie
         image_init(&thumb, c->app);
         bool have = false;
 
-        pixel_bgra* px = (pixel_bgra*)heap_alloc_zero((size_t)c->w * (size_t)c->h * sizeof(pixel_bgra));
+        pixel_bgra* px = (pixel_bgra*)calloc((size_t)c->w * (size_t)c->h * sizeof(pixel_bgra), 1);
         if (px && psd_composite_pixels(c, px)) {
             bool alpha = false;
             for (size_t i = 0; i < (size_t)c->w * (size_t)c->h; ++i) {

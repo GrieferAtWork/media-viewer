@@ -88,7 +88,7 @@ static void thumb_catch(void* cookie, Image* thumb)
     t->w = thumb->w;
     t->h = thumb->h;
     size_t bytes = (size_t)thumb->w * (size_t)thumb->h * 4;
-    t->px = (unsigned char*)heap_alloc(bytes);
+    t->px = (unsigned char*)malloc(bytes);
     if (t->px) memcpy(t->px, thumb->bgra, bytes);
     image_fini(thumb);   /* the sink owns the buffer */
 }

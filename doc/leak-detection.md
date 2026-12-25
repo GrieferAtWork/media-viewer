@@ -74,10 +74,9 @@ File I/O: `heap_read_file`, `heap_read_file_head` (`heap_write_file` allocates a
 Errors: `error_set`, `win_error_text`.
 
 Everything else (`media.c`, `input.c`, `render.c`, `scale.c`, the test
-files, ...) allocates with `heap_alloc` / `heap_alloc_zero`, which injects the
-caller's origin; plain `malloc`/`calloc`/`realloc` there is attributed to that file by
-the mapping. Both are tracked — the helper is the shorter way to get the origin when the
-allocation is forwarded to the caller.
+files, ...) allocates with plain `malloc`/`calloc`/`realloc`, which the mapping
+attributes to that file. Only a helper that forwards the memory to its caller
+needs `dbg_malloc`/`dbg_calloc`/`dbg_realloc` with an explicit origin.
 
 ## CRT setup
 

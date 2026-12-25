@@ -92,8 +92,8 @@ static bool cells_prepare(MediaRefine* r, const pixel_bgra* pixels,
 
     size_t n = (size_t)w * (size_t)h;
     CellGrid fresh;
-    fresh.cells  = (pixel_bgra*)heap_alloc(n * sizeof(pixel_bgra));
-    fresh.exact  = (unsigned char*)heap_alloc_zero(n);
+    fresh.cells  = (pixel_bgra*)malloc(n * sizeof(pixel_bgra));
+    fresh.exact  = (unsigned char*)calloc(n, 1);
     fresh.x0     = dx0; fresh.y0 = dy0;
     fresh.grid_w = w;   fresh.grid_h = h;
 

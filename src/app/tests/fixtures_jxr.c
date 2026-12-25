@@ -106,7 +106,7 @@ bool fixture_write_jxr(const JxrSpec* spec)
     int sample     = spec->sample_bytes;
     size_t stride  = (size_t)spec->w * (size_t)components * (size_t)sample;
 
-    unsigned char* px = (unsigned char*)heap_alloc_zero(stride * (size_t)spec->h);
+    unsigned char* px = (unsigned char*)calloc(stride * (size_t)spec->h, 1);
     if (!px) {
         util_set_error("out of memory for the JPEG XR fixture %s", spec->name);
         return false;

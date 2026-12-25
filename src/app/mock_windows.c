@@ -6,7 +6,7 @@
 #include <string.h>
 
 #include "pixel.h"         /* pixel_bgra */
-#include "util.h"          /* heap_alloc, heap_alloc_zero, DBG_memset */
+#include "util.h"          /* wide_from_utf8, DBG_memset */
 #include "test_context.h"  /* the app of the test a thread is running */
 #include "application_windows.h" /* mainthread_try_getapp */
 
@@ -109,7 +109,7 @@ static MockWindows* mock_table(Application* app)
     MockWindows* table = (MockWindows*)app->mock;
     if (table) return table;
 
-    MockWindows* fresh = (MockWindows*)heap_alloc_zero(sizeof(MockWindows));
+    MockWindows* fresh = (MockWindows*)calloc(sizeof(MockWindows), 1);
     if (!fresh) { SetLastError(ERROR_OUTOFMEMORY); return NULL; }
     InitializeCriticalSection(&fresh->lock);
 
@@ -171,7 +171,7 @@ static wchar_t* wide_copy(LPCWSTR text)
 {
     if (!text) return NULL;
     size_t len = wcslen(text);
-    wchar_t* out = (wchar_t*)heap_alloc((len + 1) * sizeof(wchar_t));
+    wchar_t* out = (wchar_t*)malloc((len + 1) * sizeof(wchar_t));
     if (!out) { SetLastError(ERROR_OUTOFMEMORY); return NULL; }
     memcpy(out, text, (len + 1) * sizeof(wchar_t));
     return out;
@@ -360,7 +360,7 @@ static void mock_reorder(MockWindows* table, MockWindow* m, HWND after)
 
 static void mock_queue(MockWindows* table, HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
-    MockMsg* node = (MockMsg*)heap_alloc_zero(sizeof(MockMsg));
+    MockMsg* node = (MockMsg*)calloc(sizeof(MockMsg), 1);
     if (!node) { SetLastError(ERROR_OUTOFMEMORY); return; }
     table->queued++;
     node->hwnd    = hwnd;
@@ -866,7 +866,7 @@ HWND mock_CreateWindowExW(Application* app, DWORD exstyle, LPCWSTR cls, LPCWSTR 
 
     WNDPROC proc = mock_class_proc(cls);
 
-    MockWindow* m = (MockWindow*)heap_alloc_zero(sizeof(MockWindow));
+    MockWindow* m = (MockWindow*)calloc(sizeof(MockWindow), 1);
     if (!m) {
         LeaveCriticalSection(&table->lock);
         SetLastError(ERROR_OUTOFMEMORY);

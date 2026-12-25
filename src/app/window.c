@@ -875,7 +875,7 @@ Window* window_create(Application* app, const char* title)
         return NULL;
     }
 
-    Window* w = (Window*)heap_alloc(sizeof(Window));
+    Window* w = (Window*)malloc(sizeof(Window));
     if (!w) { util_set_error("out of memory for a window"); return NULL; }
     memset(w, 0, sizeof(*w));
     w->_app    = app;

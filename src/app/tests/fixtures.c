@@ -77,7 +77,7 @@ char* fixture_path(const char* name)
 
 bool fixture_write_png(const char* name, int w, int h, unsigned int seed)
 {
-    unsigned char* rgba = heap_alloc((size_t)w * h * 4);
+    unsigned char* rgba = malloc((size_t)w * h * 4);
     if (!rgba) return false;
     fill_pixels(w, h, 4, 1, rgba, seed);
 
@@ -90,7 +90,7 @@ bool fixture_write_png(const char* name, int w, int h, unsigned int seed)
 
 bool fixture_write_bmp(const char* name, int w, int h, unsigned int seed)
 {
-    unsigned char* rgb = heap_alloc((size_t)w * h * 3);
+    unsigned char* rgb = malloc((size_t)w * h * 3);
     if (!rgb) return false;
     fill_pixels(w, h, 3, 1, rgb, seed);
 
@@ -103,7 +103,7 @@ bool fixture_write_bmp(const char* name, int w, int h, unsigned int seed)
 
 bool fixture_write_jpg(const char* name, int w, int h, unsigned int seed, int quality)
 {
-    unsigned char* rgb = heap_alloc((size_t)w * h * 3);
+    unsigned char* rgb = malloc((size_t)w * h * 3);
     if (!rgb) return false;
     fill_pixels(w, h, 3, 1, rgb, seed);
 
@@ -119,7 +119,7 @@ bool fixture_write_ppm(const char* name, int w, int h, unsigned int seed)
 {
     if (w <= 0 || h <= 0) return false;
 
-    unsigned char* rgb = heap_alloc((size_t)w * h * 3);
+    unsigned char* rgb = malloc((size_t)w * h * 3);
     if (!rgb) return false;
     fill_pixels(w, h, 3, 1, rgb, seed);
 
@@ -162,7 +162,7 @@ bool fixture_write_pgm(const char* name, int w, int h, unsigned int seed)
 /* TGA fixtures use stb_image_write's RLE writer, which stb_image reads back. */
 bool fixture_write_tga(const char* name, int w, int h, unsigned int seed)
 {
-    unsigned char* rgba = heap_alloc((size_t)w * h * 4);
+    unsigned char* rgba = malloc((size_t)w * h * 4);
     if (!rgba) {
         util_set_error("fixture_write_tga: out of memory for %dx%d", w, h);
         return false;
@@ -236,7 +236,7 @@ static bool write_png_libpng(const char* path, int w, int h, int color_type,
 bool fixture_write_png_gray(const char* name, int w, int h, unsigned int seed)
 {
     if (w <= 0 || h <= 0) return false;
-    unsigned char* px = heap_alloc((size_t)w * h);
+    unsigned char* px = malloc((size_t)w * h);
     if (!px) return false;
     fill_pixels(w, h, 1, 1, px, seed);
 
@@ -256,7 +256,7 @@ unsigned int fixture_alpha_at(unsigned int seed, int x, int y)
 bool fixture_write_png_alpha(const char* name, int w, int h, unsigned int seed)
 {
     if (w <= 0 || h <= 0) return false;
-    unsigned char* px = heap_alloc((size_t)w * h * 4);
+    unsigned char* px = malloc((size_t)w * h * 4);
     if (!px) return false;
 
     fill_pixels(w, h, 4, 1, px, seed);
@@ -277,7 +277,7 @@ bool fixture_write_png_alpha(const char* name, int w, int h, unsigned int seed)
 bool fixture_write_png_clear(const char* name, int w, int h)
 {
     if (w <= 0 || h <= 0) return false;
-    unsigned char* px = heap_alloc((size_t)w * h * 4);
+    unsigned char* px = malloc((size_t)w * h * 4);
     if (!px) return false;
 
     fill_pixels(w, h, 4, 1, px, 1);
@@ -302,7 +302,7 @@ unsigned int fixture_png16_sample(unsigned int seed, int x, int y, int channel)
 bool fixture_write_png_16(const char* name, int w, int h, unsigned int seed)
 {
     if (w <= 0 || h <= 0) return false;
-    unsigned char* px = heap_alloc((size_t)w * h * 6);
+    unsigned char* px = malloc((size_t)w * h * 6);
     if (!px) return false;
 
     for (int y = 0; y < h; ++y)
@@ -365,7 +365,7 @@ bool fixture_write_psd(const char* name, int w, int h, unsigned int seed,
 bool fixture_write_jpg_blocks(const char* name, int w, int h, unsigned int seed, int quality)
 {
     if (w <= 0 || h <= 0) return false;
-    unsigned char* rgb = heap_alloc((size_t)w * h * 3);
+    unsigned char* rgb = malloc((size_t)w * h * 3);
     if (!rgb) return false;
     fill_pixels(w, h, 3, 8, rgb, seed);
 
@@ -478,7 +478,7 @@ bool fixture_write_jpg_gray_blocks(const char* name, int w, int h,
                                   unsigned int seed, int quality)
 {
     if (w <= 0 || h <= 0) return false;
-    unsigned char* gray = heap_alloc((size_t)w * (size_t)h);
+    unsigned char* gray = malloc((size_t)w * (size_t)h);
     if (!gray) return false;
     fill_pixels(w, h, 1, 8, gray, seed);
 
@@ -517,7 +517,7 @@ bool fixture_write_jpg_cmyk_blocks(const char* name, int w, int h,
                                   unsigned int seed, int quality)
 {
     if (w <= 0 || h <= 0) return false;
-    unsigned char* cmyk = heap_alloc((size_t)w * (size_t)h * 4);
+    unsigned char* cmyk = malloc((size_t)w * (size_t)h * 4);
     if (!cmyk) return false;
 
     for (int y = 0; y < h; ++y) {
@@ -566,8 +566,8 @@ bool fixture_write_jpg_preview(const char* name, int w, int h, unsigned int seed
 {
     if (w <= 0 || h <= 0 || tw <= 0 || th <= 0) return false;
 
-    unsigned char* rgb_main  = heap_alloc((size_t)w * (size_t)h * 3);
-    unsigned char* rgb_thumb = heap_alloc((size_t)tw * (size_t)th * 3);
+    unsigned char* rgb_main  = malloc((size_t)w * (size_t)h * 3);
+    unsigned char* rgb_thumb = malloc((size_t)tw * (size_t)th * 3);
     if (!rgb_main || !rgb_thumb) { free(rgb_main); free(rgb_thumb); return false; }
 
     fill_pixels(w, h, 3, 8, rgb_main,  seed);
@@ -676,7 +676,7 @@ bool fixture_write_txt(const char* name, const char* utf8_text)
 bool fixture_write_txt_utf16(const char* name, const wchar_t* wide, size_t count,
                              bool big_endian)
 {
-    unsigned char* out = (unsigned char*)heap_alloc(count * 2);
+    unsigned char* out = (unsigned char*)malloc(count * 2);
     if (!out) return false;
 
     size_t p = 0;
@@ -694,7 +694,7 @@ bool fixture_write_txt_utf16(const char* name, const wchar_t* wide, size_t count
 bool fixture_write_txt_utf32(const char* name, const wchar_t* wide, size_t count,
                              bool big_endian)
 {
-    unsigned char* out = (unsigned char*)heap_alloc(count * 4);
+    unsigned char* out = (unsigned char*)malloc(count * 4);
     if (!out) return false;
 
     size_t p = 0;
@@ -727,7 +727,7 @@ bool fixture_write_txt_cp1252(const char* name, const wchar_t* wide, size_t coun
     int n = WideCharToMultiByte(1252, 0, wide, (int)count, NULL, 0, NULL, NULL);
     if (n <= 0) return false;
 
-    char* out = heap_alloc((size_t)n);
+    char* out = malloc((size_t)n);
     if (!out) return false;
     bool ok = WideCharToMultiByte(1252, 0, wide, (int)count, out, n, NULL, NULL) > 0;
     if (ok) ok = fixture_write_raw(name, out, (size_t)n);

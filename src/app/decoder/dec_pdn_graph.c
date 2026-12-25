@@ -59,7 +59,7 @@ static bool pdn_string(PdnGraph* g, char** out)
         }
     }
 
-    char* s = (char*)heap_alloc(len + 1);
+    char* s = (char*)malloc(len + 1);
     if (!s) {
         g->bad = true;
         util_set_error("out of memory for a pdn name of %u bytes", (unsigned)len);
@@ -213,7 +213,7 @@ static PdnObject* pdn_obj_add(PdnGraph* g, int id, char* cls, int count)
 
     if (g->n == g->cap) {
         int cap = g->cap ? g->cap * 2 : 32;
-        PdnObject** grown = (PdnObject**)heap_alloc((size_t)cap * sizeof(PdnObject*));
+        PdnObject** grown = (PdnObject**)malloc((size_t)cap * sizeof(PdnObject*));
         if (!grown) {
             g->bad = true;
             util_set_error("out of memory for the pdn object graph");
@@ -226,7 +226,7 @@ static PdnObject* pdn_obj_add(PdnGraph* g, int id, char* cls, int count)
         g->cap = cap;
     }
 
-    PdnObject* o = (PdnObject*)heap_alloc_zero(sizeof *o);
+    PdnObject* o = (PdnObject*)calloc(sizeof *o, 1);
     if (!o) {
         g->bad = true;
         util_set_error("out of memory for the pdn object graph");
@@ -239,9 +239,9 @@ static PdnObject* pdn_obj_add(PdnGraph* g, int id, char* cls, int count)
     g->objs[g->n++] = o;
 
     if (count > 0) {
-        o->members = (PdnMember*)heap_alloc_zero((size_t)count * sizeof(PdnMember));
-        o->btype   = (unsigned char*)heap_alloc_zero((size_t)count);
-        o->ptype   = (unsigned char*)heap_alloc_zero((size_t)count);
+        o->members = (PdnMember*)calloc((size_t)count * sizeof(PdnMember), 1);
+        o->btype   = (unsigned char*)calloc((size_t)count, 1);
+        o->ptype   = (unsigned char*)calloc((size_t)count, 1);
         if (!o->members || !o->btype || !o->ptype) {
             free(o->members);
             free(o->btype);
@@ -335,7 +335,7 @@ static bool pdn_items(PdnGraph* g, PdnObject* o, long long total, int prim_type)
     }
 
     if (o) {
-        o->items = (int*)heap_alloc_zero((size_t)total * sizeof(int));
+        o->items = (int*)calloc((size_t)total * sizeof(int), 1);
         if (!o->items) {
             g->bad = true;
             util_set_error("out of memory for the %lld entries of a pdn array", total);
@@ -453,7 +453,7 @@ static bool pdn_record(PdnGraph* g, int* out_id, bool* ended)
                 util_set_error("the pdn object graph uses class %d before defining it", def);
                 return false;
             }
-            char* cls = (char*)heap_alloc(strlen(src->cls ? src->cls : "") + 1);
+            char* cls = (char*)malloc(strlen(src->cls ? src->cls : "") + 1);
             if (!cls) {
                 g->bad = true;
                 util_set_error("out of memory for the pdn class '%s'", src->cls ? src->cls : "");
@@ -466,7 +466,7 @@ static bool pdn_record(PdnGraph* g, int* out_id, bool* ended)
             for (int i = 0; i < src->count; ++i) {
                 const char* nm = src->members[i].name;
                 size_t len = nm ? strlen(nm) : 0;
-                o->members[i].name = (char*)heap_alloc(len + 1);
+                o->members[i].name = (char*)malloc(len + 1);
                 if (!o->members[i].name) {
                     g->bad = true;
                     util_set_error("out of memory for a pdn member name");

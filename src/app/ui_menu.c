@@ -343,7 +343,7 @@ MenuEntry* ui_menu_layer_entries(UIMenu* m, int* out_count)
     int n = item ? media_layer_count(item) : 0;
     if (n <= 0) { *out_count = 0; return NULL; }
 
-    MenuEntry* kids = (MenuEntry*)heap_alloc_zero((size_t)n * sizeof(MenuEntry));
+    MenuEntry* kids = (MenuEntry*)calloc((size_t)n * sizeof(MenuEntry), 1);
     if (!kids) { util_set_error("out of memory while listing the layers");
                  *out_count = 0; return NULL; }
 

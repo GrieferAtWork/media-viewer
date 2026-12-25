@@ -251,7 +251,7 @@ bool audio_sink_submit(AudioSink* sink, const short* pcm, int sample_count)
         if (sink->_volume == 1.0f) {
             test_audio_sink_write(pcm, sample_count);
         } else {
-            short* scaled = (short*)heap_alloc((size_t)sample_count * sizeof(short));
+            short* scaled = (short*)malloc((size_t)sample_count * sizeof(short));
             if (!scaled) { util_set_error("out of memory for the audio block"); return false; }
             for (int i = 0; i < sample_count; ++i)
                 scaled[i] = (short)((float)pcm[i] * sink->_volume);
@@ -262,10 +262,10 @@ bool audio_sink_submit(AudioSink* sink, const short* pcm, int sample_count)
     }
 #endif // !WITHOUT_TESTS
 
-    PcmBlock* block = (PcmBlock*)heap_alloc(sizeof *block);
+    PcmBlock* block = (PcmBlock*)malloc(sizeof *block);
     if (!block) { util_set_error("out of memory for the audio block"); return false; }
 
-    block->data = (short*)heap_alloc((size_t)sample_count * sizeof(short));
+    block->data = (short*)malloc((size_t)sample_count * sizeof(short));
     if (!block->data) { free(block); util_set_error("out of memory for the audio block"); return false; }
     memcpy(block->data, pcm, (size_t)sample_count * sizeof(short));
     block->samples = sample_count;

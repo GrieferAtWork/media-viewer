@@ -88,7 +88,7 @@ static LayerState* pdn_first_layers(const char* fixture, Image* out,
 
     LayerState* request = NULL;
     if (want && want_count > 0) {
-        request = (LayerState*)heap_alloc_zero((size_t)want_count * sizeof(LayerState));
+        request = (LayerState*)calloc((size_t)want_count * sizeof(LayerState), 1);
         if (!request) { expect(false, "out of memory for the visibility request"); l->close(ctx); return NULL; }
         for (int i = 0; i < want_count; ++i) request[i].visible = want[i];
     }

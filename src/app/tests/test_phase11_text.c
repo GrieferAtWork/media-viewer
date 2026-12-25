@@ -45,7 +45,7 @@ static TextDoc open_text(const char* fixture)
 
     TextDoc out; out.data = NULL; out.len = 0;
     if (decoded && stage.text.data) {
-        out.data = (char*)heap_alloc(stage.text.len + 1);
+        out.data = (char*)malloc(stage.text.len + 1);
         if (out.data) {
             memcpy(out.data, stage.text.data, stage.text.len);
             out.data[stage.text.len] = '\0';

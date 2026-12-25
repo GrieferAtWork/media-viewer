@@ -220,7 +220,7 @@ static bool png_snapshot_rect(PngCtx* c, int x, int y, int w, int h)
     size_t need = (size_t)w * (size_t)h;
     if (c->restore_cap < need) {
         free(c->restore);
-        c->restore = (pixel_bgra*)heap_alloc(need * sizeof(pixel_bgra));
+        c->restore = (pixel_bgra*)malloc(need * sizeof(pixel_bgra));
         if (!c->restore) {
             c->restore_cap = 0;
             util_set_error("out of memory for the disposal buffer");
@@ -351,7 +351,7 @@ static int png_paint(PngCtx* c, int index)
                      whole && c->opaque_rows ? ALPHA_NO : ALPHA_UNKNOWN))
         return 0;
     if (!c->rows) {
-        c->rows = (png_bytep*)heap_alloc((size_t)c->h * sizeof(png_bytep));
+        c->rows = (png_bytep*)malloc((size_t)c->h * sizeof(png_bytep));
         if (!c->rows) {
             util_set_error("out of memory for the row table of a %dx%d PNG", c->w, c->h);
             return 0;
@@ -438,7 +438,7 @@ LoadStatus dec_png_open(ByteSource* src, const LoaderOptions* opts,
     }
     if (cancel && cancel(cancel_cookie)) return LOAD_CANCELLED;
 
-    PngCtx* c = (PngCtx*)heap_alloc_zero(sizeof(PngCtx));
+    PngCtx* c = (PngCtx*)calloc(sizeof(PngCtx), 1);
     if (!c) {
         util_set_error("out of memory for the libpng context");
         return LOAD_ERROR;

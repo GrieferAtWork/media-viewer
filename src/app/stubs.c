@@ -192,7 +192,7 @@ bool move_to_trash(Application* app, const char* path)
     }
 
     size_t chars = wcslen(wide) + 2;
-    wchar_t* from = (wchar_t*)heap_alloc_zero(chars * sizeof(wchar_t));
+    wchar_t* from = (wchar_t*)calloc(chars * sizeof(wchar_t), 1);
     if (!from) { free(wide); return false; }
     memcpy(from, wide, (wcslen(wide) + 1) * sizeof(wchar_t));
 

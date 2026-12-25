@@ -374,7 +374,7 @@ LoadStatus dec_gif_open(ByteSource* src, const LoaderOptions* opts,
     *ctx = NULL;
     if (cancel && cancel(cancel_cookie)) return LOAD_CANCELLED;
 
-    GifCtx* c = (GifCtx*)heap_alloc_zero(sizeof(GifCtx));
+    GifCtx* c = (GifCtx*)calloc(sizeof(GifCtx), 1);
     if (!c) {
         util_set_error("out of memory for the GIF context");
         return LOAD_ERROR;
@@ -626,7 +626,7 @@ static LoadStatus gif_paint_here(GifCtx* c, const GifFrame* f,
             size_t need = (size_t)(x1 - x0) * (size_t)(y1 - y0);
             if (c->scratch_cap < need) {
                 free(c->scratch);
-                c->scratch = heap_alloc(need * sizeof(pixel_bgra));
+                c->scratch = malloc(need * sizeof(pixel_bgra));
                 if (!c->scratch) {
                     c->scratch_cap = 0;
                     util_set_error("out of memory for the disposal buffer");

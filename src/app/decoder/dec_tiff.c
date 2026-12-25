@@ -213,7 +213,7 @@ static LoadStatus tiff_page_decode(TiffCtx* c, int page, Image* out)
     }
 
     size_t pixels = (size_t)w * (size_t)h;
-    pixel_bgra* raster = (pixel_bgra*)heap_alloc(pixels * 4);
+    pixel_bgra* raster = (pixel_bgra*)malloc(pixels * 4);
     if (!raster) {
         util_set_error("out of memory for the TIFF page %dx%d", w, h);
         return LOAD_ERROR;
@@ -258,7 +258,7 @@ LoadStatus dec_tiff_open(ByteSource* src, const LoaderOptions* opts,
 
     if (cancel && cancel(cancel_cookie)) return LOAD_CANCELLED;
 
-    TiffCtx* c = (TiffCtx*)heap_alloc_zero(sizeof(TiffCtx));
+    TiffCtx* c = (TiffCtx*)calloc(sizeof(TiffCtx), 1);
     if (!c) {
         util_set_error("out of memory for the TIFF context");
         return LOAD_ERROR;

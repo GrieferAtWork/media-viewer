@@ -33,7 +33,7 @@
 
 static Media* media_new(Window* owner_window)
 {
-    Media* m = (Media*)heap_alloc(sizeof(Media));
+    Media* m = (Media*)malloc(sizeof(Media));
     if (!m) return NULL;
 
     memset(m, 0, sizeof(*m));
@@ -375,8 +375,8 @@ void media_inherit_view(Media* m, const Media* replaced)
     /* A list the item already holds came from its own decode: its pixels are
        composed with it, so a visibility taken over afterwards would not match. */
     if (!m->_layers && replaced->_layers) {
-        LayerState* copy = (LayerState*)heap_alloc_zero((size_t)replaced->_layer_count *
-                                                        sizeof(LayerState));
+        LayerState* copy = (LayerState*)calloc((size_t)replaced->_layer_count *
+                                                        sizeof(LayerState), 1);
         if (copy) {
             for (int i = 0; i < replaced->_layer_count; ++i)
                 copy[i].visible = replaced->_layers[i].visible;

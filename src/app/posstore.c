@@ -499,7 +499,7 @@ bool posstore_save_layers(PosStore* store, const char* path,
 
     if (!posstore_wants_layer_states(store->_config)) return false;
 
-    char* text = (char*)heap_alloc((size_t)count + 1);
+    char* text = (char*)malloc((size_t)count + 1);
     if (!text) { util_set_error("out of memory for the layer states"); return false; }
     for (int i = 0; i < count; ++i) text[i] = layers[i].visible ? '1' : '0';
     text[count] = '\0';
@@ -562,7 +562,7 @@ bool posstore_load_layers(PosStore* store, const char* path, LayerVis* out)   //
                 if (sqlite3_step(st) == SQLITE_ROW) {
                     const char* text = (const char*)sqlite3_column_text(st, 0);
                     int n = text ? (int)strlen(text) : 0;
-                    bool* bits = (bool*)heap_alloc_zero((size_t)(n > 0 ? n : 1) * sizeof(bool));
+                    bool* bits = (bool*)calloc((size_t)(n > 0 ? n : 1) * sizeof(bool), 1);
                     if (bits) {
                         for (int i = 0; i < n; ++i) bits[i] = (text[i] == '1');
                         out->visible = bits;

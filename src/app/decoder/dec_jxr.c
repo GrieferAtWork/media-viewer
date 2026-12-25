@@ -191,7 +191,7 @@ static ERR jxr_stream_getpos(struct WMPStream* me, size_t* poffPos)
 static JxrStream* jxr_stream_open(ByteSource* src,
                                   CancelCheckFn cancel, void* cookie)
 {
-    JxrStream* s = (JxrStream*)heap_alloc_zero(sizeof(JxrStream));
+    JxrStream* s = (JxrStream*)calloc(sizeof(JxrStream), 1);
     if (!s) {
         util_set_error("out of memory for the JPEG XR stream");
         return NULL;
@@ -420,7 +420,7 @@ static LoadStatus jxr_raster(JxrCtx* c, Image* out)
     stride = jxr_stride(&dst, w);
     if (stride < jxr_stride(&pi, w)) stride = jxr_stride(&pi, w);
 
-    raw = (unsigned char*)heap_alloc_zero(stride * (size_t)h);
+    raw = (unsigned char*)calloc(stride * (size_t)h, 1);
     if (!raw) {
         util_set_error("out of memory for the JPEG XR image %dx%d", w, h);
         goto done;
@@ -442,7 +442,7 @@ static LoadStatus jxr_raster(JxrCtx* c, Image* out)
         bool        gray   = (dst.cfColorFormat == Y_ONLY);
         alpha_state state  = ALPHA_NO;
 
-        raster = (pixel_bgra*)heap_alloc((size_t)w * (size_t)h * 4);
+        raster = (pixel_bgra*)malloc((size_t)w * (size_t)h * 4);
         if (!raster) {
             util_set_error("out of memory for the JPEG XR image %dx%d", w, h);
             goto done;
@@ -516,7 +516,7 @@ LoadStatus dec_jxr_open(ByteSource* src, const LoaderOptions* opts,
         return LOAD_ERROR;
     }
 
-    JxrCtx* c = (JxrCtx*)heap_alloc_zero(sizeof(JxrCtx));
+    JxrCtx* c = (JxrCtx*)calloc(sizeof(JxrCtx), 1);
     if (!c) {
         util_set_error("out of memory for the JPEG XR context");
         return LOAD_ERROR;

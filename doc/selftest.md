@@ -199,6 +199,16 @@ Seen once in a release run of the whole suite (a run of the test alone passes): 
 private file `test_write_png` just wrote is not openable by `CreateFileW` yet when the
 times are set on it.
 
+### T42.18
+
+```
+  FAIL  T42.18   the pane went aside without waiting for its decode (0 recorded)
+```
+
+Seen once in a release run of the whole suite (a run of the test alone passes): the
+`hold_upcoming` decode reaches its boundary before the window is destroyed, so the
+pane is put aside without a wait.
+
 ## Budget issues
 
 These tests are often seen with the `budget exceeded on all 3 attempts` failure. Report here and move on.

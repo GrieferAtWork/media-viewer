@@ -402,7 +402,7 @@ static void composite_row_average(const Image* src, int dw, ScaleKernel kernel,
     long long half = tot / 2;
     int i = 0;
 
-    long long* cell = heap_alloc((size_t)(interp ? span + 1 : span) * 4 * sizeof(long long));
+    long long* cell = malloc((size_t)(interp ? span + 1 : span) * 4 * sizeof(long long));
     if (!cell) return;
 
     if (ay->linear) {

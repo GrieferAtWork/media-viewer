@@ -86,7 +86,7 @@ static void* append_one(void** base, int* count, int* cap, size_t element_size)
 {
     if (*count >= *cap) {
         int new_cap = *cap ? *cap * 2 : 4;
-        void* grown = heap_alloc(element_size * (size_t)new_cap);
+        void* grown = malloc(element_size * (size_t)new_cap);
         if (!grown) return NULL;
         if (*count) memcpy(grown, *base, element_size * (size_t)*count);
         free(*base);
@@ -150,7 +150,7 @@ static TouchpadDevice* device_for(Touchpad* t, HANDLE device)
     if (GetRawInputDeviceInfoW(device, RIDI_PREPARSEDDATA, NULL, &size) == (UINT)-1 || size == 0)
         return NULL;
 
-    BYTE* ppd_buf = (BYTE*)heap_alloc(size);
+    BYTE* ppd_buf = (BYTE*)malloc(size);
     if (!ppd_buf) return NULL;
     if (GetRawInputDeviceInfoW(device, RIDI_PREPARSEDDATA, ppd_buf, &size) == (UINT)-1) {
         free(ppd_buf);
@@ -172,7 +172,7 @@ static TouchpadDevice* device_for(Touchpad* t, HANDLE device)
 
     USHORT value_count = caps.NumberInputValueCaps;
     HIDP_VALUE_CAPS* value_caps = value_count
-        ? (HIDP_VALUE_CAPS*)heap_alloc(sizeof(HIDP_VALUE_CAPS) * value_count)
+        ? (HIDP_VALUE_CAPS*)malloc(sizeof(HIDP_VALUE_CAPS) * value_count)
         : NULL;
     if (value_count && hid->HidP_GetValueCaps(HidP_Input, value_caps, &value_count, ppd)
                         != HIDP_STATUS_SUCCESS) {
@@ -208,7 +208,7 @@ static TouchpadDevice* device_for(Touchpad* t, HANDLE device)
 
     USHORT button_count = caps.NumberInputButtonCaps;
     HIDP_BUTTON_CAPS* button_caps = button_count
-        ? (HIDP_BUTTON_CAPS*)heap_alloc(sizeof(HIDP_BUTTON_CAPS) * button_count)
+        ? (HIDP_BUTTON_CAPS*)malloc(sizeof(HIDP_BUTTON_CAPS) * button_count)
         : NULL;
     if (button_caps && hid->HidP_GetButtonCaps(HidP_Input, button_caps, &button_count, ppd)
                        == HIDP_STATUS_SUCCESS) {
@@ -312,7 +312,7 @@ static void handle_packet(Touchpad* t, RAWINPUT* ri)
                                          slot->link, usages, &usage_len,
                                          d->ppd, report, report_len);
         if (status == HIDP_STATUS_BUFFER_TOO_SMALL) {
-            USAGE* grown = (USAGE*)heap_alloc(sizeof(USAGE) * usage_len);
+            USAGE* grown = (USAGE*)malloc(sizeof(USAGE) * usage_len);
             if (!grown) continue;
             free(d->usage_button_buffer);
             d->usage_button_buffer = grown;
@@ -348,7 +348,7 @@ void touchpad_init(Touchpad* t, TouchpadFrameSink sink, void* sink_ctx)
     memset(t, 0, sizeof(*t));
     t->_sink = sink;
     t->_sink_ctx = sink_ctx;
-    t->_ctx = (TouchpadCtx*)heap_alloc(sizeof(TouchpadCtx));
+    t->_ctx = (TouchpadCtx*)malloc(sizeof(TouchpadCtx));
     if (t->_ctx) memset(t->_ctx, 0, sizeof(TouchpadCtx));
 }
 
@@ -410,7 +410,7 @@ void touchpad_handle_input(Touchpad* t, HRAWINPUT raw_input)
     if (GetRawInputData(raw_input, RID_INPUT, NULL, &size, sizeof(RAWINPUTHEADER)) == (UINT)-1)
         return;
 
-    BYTE* buffer = (BYTE*)heap_alloc(size);
+    BYTE* buffer = (BYTE*)malloc(size);
     if (!buffer) return;
     if (GetRawInputData(raw_input, RID_INPUT, buffer, &size, sizeof(RAWINPUTHEADER)) == (UINT)-1) {
         free(buffer);

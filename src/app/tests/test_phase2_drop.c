@@ -160,7 +160,7 @@ static HRESULT STDMETHODCALLTYPE object_get_data(IDataObject* iface, FORMATETC* 
     }
 
     if (o->_as_stream) {
-        TestStream* s = (TestStream*)heap_alloc_zero(sizeof(TestStream));
+        TestStream* s = (TestStream*)calloc(sizeof(TestStream), 1);
         if (!s) return E_OUTOFMEMORY;
         s->_iface.lpVtbl = &g_stream_vtable;
         s->_data      = o->_contents;
@@ -402,7 +402,7 @@ static char* make_hdrop_block(const wchar_t* const* names, int count, size_t* ou
     header.fWide  = TRUE;
 
     size_t size = sizeof(header) + chars * sizeof(wchar_t);
-    char* block = (char*)heap_alloc(size);
+    char* block = (char*)malloc(size);
     if (!block) { *out_size = 0; return NULL; }
 
     memcpy(block, &header, sizeof(header));

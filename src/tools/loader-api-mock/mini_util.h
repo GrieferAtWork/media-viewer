@@ -9,8 +9,6 @@ void        util_set_error(const char* fmt, ...);
 const char* util_last_error(void);
 void        util_thread_shutdown(void);
 
-void*       heap_alloc(size_t n);
-
 /* Last component of a path: a pointer into the given string, never a copy. */
 const char* path_basename(const char* path);
 

@@ -150,7 +150,7 @@ static bool jxl_canvas_prepare(JxlCtx* c)
     if (c->canvas) return true;
 
     size_t count = (size_t)c->w * (size_t)c->h;
-    c->canvas = (pixel_bgra*)heap_alloc_zero(count * sizeof(pixel_bgra));
+    c->canvas = (pixel_bgra*)calloc(count * sizeof(pixel_bgra), 1);
     if (!c->canvas) {
         util_set_error("out of memory for the JPEG XL composite %dx%d", c->w, c->h);
         return false;
@@ -261,7 +261,7 @@ static bool jxl_canvas_into(JxlCtx* c, Image* into)
     app_assert(c->canvas != NULL);
 
     size_t count = (size_t)c->w * (size_t)c->h;
-    pixel_bgra* copy = (pixel_bgra*)heap_alloc(count * sizeof(pixel_bgra));
+    pixel_bgra* copy = (pixel_bgra*)malloc(count * sizeof(pixel_bgra));
     if (!copy) {
         util_set_error("out of memory for a JPEG XL frame %dx%d", c->w, c->h);
         return false;
@@ -292,7 +292,7 @@ static bool jxl_note_layer(JxlCtx* c)
 
     unsigned int name_len = c->header.name_length;
     if (name_len > 0) {
-        char* name = (char*)heap_alloc(name_len + 1);
+        char* name = (char*)malloc(name_len + 1);
         if (!name) {
             util_set_error("out of memory for the name of a JPEG XL layer");
             return false;
@@ -324,7 +324,7 @@ static bool jxl_report_layers(const JxlCtx* c, FrameInfo* info)
     if (c->layer_count <= 0) return true;
     if (c->layer_count == 1 && c->header.is_last) return true;
 
-    LayerState* out = (LayerState*)heap_alloc_zero((size_t)c->layer_count * sizeof(LayerState));
+    LayerState* out = (LayerState*)calloc((size_t)c->layer_count * sizeof(LayerState), 1);
     if (!out) {
         util_set_error("out of memory for the %d JPEG XL layers", c->layer_count);
         return false;
@@ -515,7 +515,7 @@ static JxlStep jxl_step(JxlCtx* c, Image* into)
                 jxl_report("libjxl could not tell the size of the JPEG XL preview");
                 return JXL_STEP_ERROR;
             }
-            unsigned char* rgba = (unsigned char*)heap_alloc(size);
+            unsigned char* rgba = (unsigned char*)malloc(size);
             if (!rgba) {
                 util_set_error("out of memory for the JPEG XL preview %dx%d",
                                c->preview_w, c->preview_h);
@@ -561,7 +561,7 @@ static JxlStep jxl_step(JxlCtx* c, Image* into)
                 jxl_report("libjxl could not tell the size of the JPEG XL frame");
                 return JXL_STEP_ERROR;
             }
-            unsigned char* rgba = (unsigned char*)heap_alloc(size);
+            unsigned char* rgba = (unsigned char*)malloc(size);
             if (!rgba) {
                 util_set_error("out of memory for a JPEG XL frame %dx%d", c->w, c->h);
                 return JXL_STEP_ERROR;
@@ -667,7 +667,7 @@ LoadStatus dec_jxl_open(ByteSource* src, const LoaderOptions* opts,
     }
     if (cancel && cancel(cancel_cookie)) return LOAD_CANCELLED;
 
-    JxlCtx* c = (JxlCtx*)heap_alloc_zero(sizeof(JxlCtx));
+    JxlCtx* c = (JxlCtx*)calloc(sizeof(JxlCtx), 1);
     if (!c) {
         util_set_error("out of memory for the JPEG XL context");
         return LOAD_ERROR;

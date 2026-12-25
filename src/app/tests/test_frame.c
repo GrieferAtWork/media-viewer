@@ -43,11 +43,11 @@ Frame* test_frame_capture(Window* win, Render* r)
         return NULL;
     }
 
-    Frame* f = (Frame*)heap_alloc(sizeof(Frame));
+    Frame* f = (Frame*)malloc(sizeof(Frame));
     if (!f) return NULL;
     f->w = w;
     f->h = h;
-    f->bgra = (pixel_bgra*)heap_alloc((size_t)w * h * sizeof(pixel_bgra));
+    f->bgra = (pixel_bgra*)malloc((size_t)w * h * sizeof(pixel_bgra));
     if (!f->bgra) {
         free(f);
         util_set_error("test_frame_capture: out of memory for a %dx%d frame", w, h);
@@ -167,11 +167,11 @@ Frame* test_window_capture(HWND hwnd)
     print_window_tree(hwnd, dc, 0, 0);
     gle_warnif(SelectObject(dc, old) == HGDI_ERROR);
 
-    Frame* f = (Frame*)heap_alloc(sizeof(Frame));
+    Frame* f = (Frame*)malloc(sizeof(Frame));
     if (f) {
         f->w = w;
         f->h = h;
-        f->bgra = (pixel_bgra*)heap_alloc((size_t)w * h * sizeof(pixel_bgra));
+        f->bgra = (pixel_bgra*)malloc((size_t)w * h * sizeof(pixel_bgra));
         if (!f->bgra) { free(f); f = NULL; }
         else memcpy(f->bgra, bits, (size_t)w * h * sizeof(pixel_bgra));
     } else {

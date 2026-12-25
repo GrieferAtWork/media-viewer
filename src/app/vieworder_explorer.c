@@ -40,7 +40,7 @@ static wchar_t* heap_system_directory(void)
 {
     size_t cap = 64;
     while (true) {
-        wchar_t* dir = (wchar_t*)heap_alloc(cap * sizeof(wchar_t));
+        wchar_t* dir = (wchar_t*)malloc(cap * sizeof(wchar_t));
         if (!dir) return NULL;
         DWORD len = GetSystemDirectoryW(dir, (UINT)cap);
         if (len > 0 && len < cap) return dir;   /* the path fit */

@@ -263,7 +263,7 @@ static LoadStatus lerc_raster(const unsigned char* blob, size_t blob_size,
 
     if (c->cancel && c->cancel(c->cancel_cookie)) return LOAD_CANCELLED;
 
-    unsigned char* raw = (unsigned char*)heap_alloc_zero(pixels * (size_t)values * elem);
+    unsigned char* raw = (unsigned char*)calloc(pixels * (size_t)values * elem, 1);
     if (!raw) {
         util_set_error("out of memory for the Lerc image %dx%d", cols, rows);
         return LOAD_ERROR;
@@ -271,7 +271,7 @@ static LoadStatus lerc_raster(const unsigned char* blob, size_t blob_size,
 
     unsigned char* valid = NULL;
     if (masks > 0) {
-        valid = (unsigned char*)heap_alloc_zero(pixels * (size_t)masks);
+        valid = (unsigned char*)calloc(pixels * (size_t)masks, 1);
         if (!valid) {
             free(raw);
             util_set_error("out of memory for the Lerc image %dx%d", cols, rows);
@@ -289,7 +289,7 @@ static LoadStatus lerc_raster(const unsigned char* blob, size_t blob_size,
         return LOAD_ERROR;
     }
 
-    pixel_bgra* raster = (pixel_bgra*)heap_alloc(pixels * 4);
+    pixel_bgra* raster = (pixel_bgra*)malloc(pixels * 4);
     if (!raster) {
         free(raw);
         free(valid);
@@ -359,7 +359,7 @@ LoadStatus dec_lerc_open(ByteSource* src, const LoaderOptions* opts,
     *ctx = NULL;
     memset(info, 0, sizeof(*info));
 
-    LercCtx* c = (LercCtx*)heap_alloc_zero(sizeof(LercCtx));
+    LercCtx* c = (LercCtx*)calloc(sizeof(LercCtx), 1);
     if (!c) {
         util_set_error("out of memory for the Lerc context");
         return LOAD_ERROR;

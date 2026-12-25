@@ -377,7 +377,7 @@ static LoadStatus rast_picture_decode(RastCtx* c, int index, Image* out,
         return LOAD_ERROR;
     }
 
-    unsigned char* px = (unsigned char*)heap_alloc(p->pixel_bytes);
+    unsigned char* px = (unsigned char*)malloc(p->pixel_bytes);
     if (!px) {
         util_set_error("out of memory for the sun raster picture %dx%d", p->w, p->h);
         return LOAD_ERROR;
@@ -386,7 +386,7 @@ static LoadStatus rast_picture_decode(RastCtx* c, int index, Image* out,
     LoadStatus st = rast_picture_bytes(p, c->data, c->data_len, px, cancel, cancel_cookie);
     if (st != LOAD_OK) { free(px); return st; }
 
-    pixel_bgra* bgra = (pixel_bgra*)heap_alloc((size_t)p->w * (size_t)p->h * 4);
+    pixel_bgra* bgra = (pixel_bgra*)malloc((size_t)p->w * (size_t)p->h * 4);
     if (!bgra) {
         free(px);
         util_set_error("out of memory for the sun raster image %dx%d", p->w, p->h);
@@ -520,7 +520,7 @@ LoadStatus dec_rast_open(ByteSource* src, const LoaderOptions* opts,
     }
     if (cancel && cancel(cancel_cookie)) return LOAD_CANCELLED;
 
-    RastCtx* c = (RastCtx*)heap_alloc_zero(sizeof(RastCtx));
+    RastCtx* c = (RastCtx*)calloc(sizeof(RastCtx), 1);
     if (!c) {
         util_set_error("out of memory for the sun raster context");
         return LOAD_ERROR;

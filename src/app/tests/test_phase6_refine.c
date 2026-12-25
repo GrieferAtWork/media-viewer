@@ -328,7 +328,7 @@ static void t6_24_pan_reuses_cells(Window* win)
     bg.rgb = cfg->display_bg;
     bg.tile = 0;
 
-    pixel_bgra* row = (pixel_bgra*)heap_alloc_zero((size_t)view.dw * sizeof(pixel_bgra));
+    pixel_bgra* row = (pixel_bgra*)calloc((size_t)view.dw * sizeof(pixel_bgra), 1);
     expect(row != NULL, "could not allocate the reference row");
     scale_composite_row(test_media_image(render_media(window_render(win))), view.dw, view.dh, KERNEL_LINEAR,
                         row, view.dw, 0, 0, 0, 0, view.dw, &bg);
@@ -488,7 +488,7 @@ static void t6_33_refine_clipped_to_the_buffer(Window* win)
        queued for: nothing outside the row may be written. */
     int narrow = 300;
     size_t pixels = (size_t)y1 * (size_t)narrow + 256;
-    pixel_bgra* bits = (pixel_bgra*)heap_alloc(pixels * sizeof(pixel_bgra));
+    pixel_bgra* bits = (pixel_bgra*)malloc(pixels * sizeof(pixel_bgra));
     if (!bits) { test_frame_free(f); return; }
     memset(bits, 0x5A, pixels * sizeof(pixel_bgra));
 

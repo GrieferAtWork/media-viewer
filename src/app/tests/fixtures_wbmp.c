@@ -86,7 +86,7 @@ static bool write_wbmp_file(const char* name, int w, int h, int ext_septets,
     put_septets(&b, (unsigned)h);
 
     size_t row_bytes = ((size_t)w + 7) / 8;
-    unsigned char* row = (unsigned char*)heap_alloc_zero(row_bytes ? row_bytes : 1);
+    unsigned char* row = (unsigned char*)calloc(row_bytes ? row_bytes : 1, 1);
     if (!row) return false;
 
     int rows_to_write = rows < 0 ? h : rows;

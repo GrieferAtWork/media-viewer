@@ -498,13 +498,13 @@ static LoadStatus dds_decode(DdsCtx* c, CancelCheckFn cancel, void* cancel_cooki
     size_t row_bytes = c->pix.bc ? (size_t)cols * (size_t)c->pix.block
                                  : (size_t)c->w * (size_t)c->pix.bytes;
 
-    unsigned char* row = (unsigned char*)heap_alloc(row_bytes);
+    unsigned char* row = (unsigned char*)malloc(row_bytes);
     if (!row) {
         util_set_error("out of memory for a dds row of %u bytes", (unsigned)row_bytes);
         return LOAD_ERROR;
     }
 
-    pixel_bgra* raster = (pixel_bgra*)heap_alloc((size_t)c->w * (size_t)c->h * 4);
+    pixel_bgra* raster = (pixel_bgra*)malloc((size_t)c->w * (size_t)c->h * 4);
     if (!raster) {
         free(row);
         util_set_error("out of memory for the dds image %dx%d", c->w, c->h);
@@ -557,7 +557,7 @@ LoadStatus dec_dds_open(ByteSource* src, const LoaderOptions* opts,
         return LOAD_ERROR;
     }
 
-    DdsCtx* c = (DdsCtx*)heap_alloc_zero(sizeof(DdsCtx));
+    DdsCtx* c = (DdsCtx*)calloc(sizeof(DdsCtx), 1);
     if (!c) {
         util_set_error("out of memory for the dds context");
         return LOAD_ERROR;

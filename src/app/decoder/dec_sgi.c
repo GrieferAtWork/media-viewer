@@ -267,7 +267,7 @@ static LoadStatus sgi_decode_plain(SgiCtx* c, pixel_bgra** px_out, bool* any_alp
     size_t row_bytes = (size_t)hd->width * (size_t)hd->bpc;
     long long rows   = (long long)hd->planes * (long long)hd->height;
 
-    unsigned char* row = (unsigned char*)heap_alloc(row_bytes);
+    unsigned char* row = (unsigned char*)malloc(row_bytes);
     if (!row) {
         util_set_error("out of memory for one sgi scanline");
         return LOAD_ERROR;
@@ -282,7 +282,7 @@ static LoadStatus sgi_decode_plain(SgiCtx* c, pixel_bgra** px_out, bool* any_alp
     }
     sgi_row_samples(row, hd->bpc, hd->width);
 
-    pixel_bgra* px = (pixel_bgra*)heap_alloc((size_t)hd->width * (size_t)hd->height * 4);
+    pixel_bgra* px = (pixel_bgra*)malloc((size_t)hd->width * (size_t)hd->height * 4);
     if (!px) {
         free(row);
         util_set_error("out of memory for the sgi picture of %dx%d", hd->width, hd->height);
@@ -332,7 +332,7 @@ static LoadStatus sgi_decode_rle(SgiCtx* c, pixel_bgra** px_out, bool* any_alpha
     }
 
     size_t table_bytes = (size_t)rows * 8;
-    unsigned char* tables = (unsigned char*)heap_alloc(table_bytes);
+    unsigned char* tables = (unsigned char*)malloc(table_bytes);
     if (!tables) {
         util_set_error("out of memory for the sgi scanline tables");
         return LOAD_ERROR;
@@ -345,7 +345,7 @@ static LoadStatus sgi_decode_rle(SgiCtx* c, pixel_bgra** px_out, bool* any_alpha
         return LOAD_ERROR;
     }
 
-    pixel_bgra* px = (pixel_bgra*)heap_alloc((size_t)hd->width * (size_t)hd->height * 4);
+    pixel_bgra* px = (pixel_bgra*)malloc((size_t)hd->width * (size_t)hd->height * 4);
     if (!px) {
         free(tables);
         util_set_error("out of memory for the sgi picture of %dx%d", hd->width, hd->height);
@@ -353,7 +353,7 @@ static LoadStatus sgi_decode_rle(SgiCtx* c, pixel_bgra** px_out, bool* any_alpha
     }
 
     long long max_len = 4LL * hd->width + 10;
-    unsigned char* samples = (unsigned char*)heap_alloc((size_t)hd->width);
+    unsigned char* samples = (unsigned char*)malloc((size_t)hd->width);
     if (!samples) {
         free(tables);
         free(px);
@@ -481,7 +481,7 @@ LoadStatus dec_sgi_open(ByteSource* src, const LoaderOptions* opts,
     SgiHead hd;
     if (!sgi_head_parse(head, &hd)) return LOAD_ERROR;
 
-    SgiCtx* c = (SgiCtx*)heap_alloc_zero(sizeof(SgiCtx));
+    SgiCtx* c = (SgiCtx*)calloc(sizeof(SgiCtx), 1);
     if (!c) {
         util_set_error("out of memory for the sgi context");
         return LOAD_ERROR;
@@ -493,7 +493,7 @@ LoadStatus dec_sgi_open(ByteSource* src, const LoaderOptions* opts,
     c->first_block = SGI_HEADER_BYTES +
                      (hd.storage == 1 ? 8LL * hd.planes * hd.height : 0LL);
     c->block_cap   = (size_t)hd.width * 4 + 10;
-    c->block       = (unsigned char*)heap_alloc(c->block_cap);
+    c->block       = (unsigned char*)malloc(c->block_cap);
     image_init(&c->frame0, c->app);
 
     if (!c->block) {

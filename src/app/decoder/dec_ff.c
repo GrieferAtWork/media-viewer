@@ -54,13 +54,13 @@ static LoadStatus ff_decode(FfCtx* c, CancelCheckFn cancel, void* cancel_cookie)
     app_assert(c->w > 0 && c->h > 0);
 
     size_t row_bytes = (size_t)c->w * 8;
-    unsigned char* row = (unsigned char*)heap_alloc(row_bytes);
+    unsigned char* row = (unsigned char*)malloc(row_bytes);
     if (!row) {
         util_set_error("out of memory for a farbfeld row of %u pixels", c->w);
         return LOAD_ERROR;
     }
 
-    pixel_bgra* raster = (pixel_bgra*)heap_alloc((size_t)c->w * (size_t)c->h * 4);
+    pixel_bgra* raster = (pixel_bgra*)malloc((size_t)c->w * (size_t)c->h * 4);
     if (!raster) {
         free(row);
         util_set_error("out of memory for the farbfeld image %dx%d", c->w, c->h);
@@ -119,7 +119,7 @@ LoadStatus dec_ff_open(ByteSource* src, const LoaderOptions* opts,
         return LOAD_ERROR;
     }
 
-    FfCtx* c = (FfCtx*)heap_alloc_zero(sizeof(FfCtx));
+    FfCtx* c = (FfCtx*)calloc(sizeof(FfCtx), 1);
     if (!c) {
         util_set_error("out of memory for the farbfeld context");
         return LOAD_ERROR;

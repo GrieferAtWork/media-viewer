@@ -106,7 +106,7 @@ static int prepare_chips(SettingsWindow* s, const ConfigKey* key, SettingsContro
         taken += w + gap;
         ++count;
 
-        wchar_t* text = (wchar_t*)heap_alloc_zero(sizeof(wchar_t) * (strlen(trig) + 3));
+        wchar_t* text = (wchar_t*)calloc(sizeof(wchar_t) * (strlen(trig) + 3), 1);
         if (text) {
             text[0] = L'\u00d7'; text[1] = L' ';
             for (size_t k = 0; trig[k]; ++k) text[2 + k] = (wchar_t)trig[k];
@@ -156,7 +156,7 @@ static void grow_rows(SettingsWindow* s, int needed)
 {
     if (s->_row_cap >= needed) return;
 
-    SettingsRow* grown = (SettingsRow*)heap_alloc_zero(sizeof(SettingsRow) * (size_t)needed);
+    SettingsRow* grown = (SettingsRow*)calloc(sizeof(SettingsRow) * (size_t)needed, 1);
     if (!grown) return;
     free(s->_rows);
     s->_rows    = grown;
@@ -180,7 +180,7 @@ static void build_rows(SettingsWindow* s, const ConfigKey* table,
     grow_rows(s, listed * 3 + 2);
     s->_row_count = 0;
 
-    int* order = (int*)heap_alloc_zero(sizeof(int) * (size_t)settings_larger(1, listed));
+    int* order = (int*)calloc(sizeof(int) * (size_t)settings_larger(1, listed), 1);
     if (!order) return;
     int n = 0;
     for (int i = 0; i < keys; ++i)
