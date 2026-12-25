@@ -562,7 +562,7 @@ bool posstore_load_layers(PosStore* store, const char* path, LayerVis* out)   //
                 if (sqlite3_step(st) == SQLITE_ROW) {
                     const char* text = (const char*)sqlite3_column_text(st, 0);
                     int n = text ? (int)strlen(text) : 0;
-                    bool* bits = (bool*)calloc((size_t)(n > 0 ? n : 1) * sizeof(bool), 1);
+                    bool* bits = (bool*)calloc((size_t)(n > 0 ? n : 1), sizeof(bool));
                     if (bits) {
                         for (int i = 0; i < n; ++i) bits[i] = (text[i] == '1');
                         out->visible = bits;

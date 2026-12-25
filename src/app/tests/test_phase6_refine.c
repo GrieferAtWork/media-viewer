@@ -328,7 +328,7 @@ static void t6_24_pan_reuses_cells(Window* win)
     bg.rgb = cfg->display_bg;
     bg.tile = 0;
 
-    pixel_bgra* row = (pixel_bgra*)calloc((size_t)view.dw * sizeof(pixel_bgra), 1);
+    pixel_bgra* row = (pixel_bgra*)calloc((size_t)view.dw, sizeof(pixel_bgra));
     expect(row != NULL, "could not allocate the reference row");
     scale_composite_row(test_media_image(render_media(window_render(win))), view.dw, view.dh, KERNEL_LINEAR,
                         row, view.dw, 0, 0, 0, 0, view.dw, &bg);

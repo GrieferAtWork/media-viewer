@@ -77,7 +77,7 @@ static DropItem* data_object_items(IDataObject* data, int* out_count)
     int    count = (int)((const FILEGROUPDESCRIPTORA*)bits)->cItems;
     if (count <= 0 || size < sizeof(DWORD) + (size_t)count * item) count = 0;
 
-    DropItem* items = count > 0 ? (DropItem*)calloc((size_t)count * sizeof(DropItem), 1)
+    DropItem* items = count > 0 ? (DropItem*)calloc((size_t)count, sizeof(DropItem))
                                 : NULL;
     if (items) {
         for (int i = 0; i < count; ++i) {
@@ -88,7 +88,7 @@ static DropItem* data_object_items(IDataObject* data, int* out_count)
                 items[i].attributes = f->dwFileAttributes;
             } else {
                 const FILEDESCRIPTORA* f = (const FILEDESCRIPTORA*)entry;
-                wchar_t* name = (wchar_t*)calloc(sizeof(wchar_t) * MAX_PATH, 1);
+                wchar_t* name = (wchar_t*)calloc(MAX_PATH, sizeof(wchar_t));
                 int chars = name ? MultiByteToWideChar(CP_ACP, 0, f->cFileName,
                                                       MAX_PATH, name, MAX_PATH) : 0;
                 items[i].name       = chars > 0 ? heap_dup_w(name) : NULL;
@@ -319,7 +319,7 @@ static char* pipe_drop_path(DropTarget* target, IDataObject* data,
         return NULL;
     }
 
-    DropFeed* feed = (DropFeed*)calloc(sizeof(DropFeed), 1);
+    DropFeed* feed = (DropFeed*)calloc(1, sizeof(DropFeed));
     if (!feed) {
         gle_warnif(!CloseHandle(pipe));
         buf_free(&bits);

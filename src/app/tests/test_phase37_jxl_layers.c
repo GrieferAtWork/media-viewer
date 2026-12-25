@@ -88,7 +88,7 @@ static void jxl_composite(const char* fixture, int frame, const bool* want, int 
 
     LayerState* request = NULL;
     if (want && want_count > 0) {
-        request = (LayerState*)calloc((size_t)want_count * sizeof(LayerState), 1);
+        request = (LayerState*)calloc((size_t)want_count, sizeof(LayerState));
         if (!request) {
             expect(false, "out of memory for the visibility request");
             l->close(ctx);

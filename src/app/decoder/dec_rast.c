@@ -520,7 +520,7 @@ LoadStatus dec_rast_open(ByteSource* src, const LoaderOptions* opts,
     }
     if (cancel && cancel(cancel_cookie)) return LOAD_CANCELLED;
 
-    RastCtx* c = (RastCtx*)calloc(sizeof(RastCtx), 1);
+    RastCtx* c = (RastCtx*)calloc(1, sizeof(RastCtx));
     if (!c) {
         util_set_error("out of memory for the sun raster context");
         return LOAD_ERROR;

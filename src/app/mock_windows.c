@@ -109,7 +109,7 @@ static MockWindows* mock_table(Application* app)
     MockWindows* table = (MockWindows*)app->mock;
     if (table) return table;
 
-    MockWindows* fresh = (MockWindows*)calloc(sizeof(MockWindows), 1);
+    MockWindows* fresh = (MockWindows*)calloc(1, sizeof(MockWindows));
     if (!fresh) { SetLastError(ERROR_OUTOFMEMORY); return NULL; }
     InitializeCriticalSection(&fresh->lock);
 
@@ -360,7 +360,7 @@ static void mock_reorder(MockWindows* table, MockWindow* m, HWND after)
 
 static void mock_queue(MockWindows* table, HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
-    MockMsg* node = (MockMsg*)calloc(sizeof(MockMsg), 1);
+    MockMsg* node = (MockMsg*)calloc(1, sizeof(MockMsg));
     if (!node) { SetLastError(ERROR_OUTOFMEMORY); return; }
     table->queued++;
     node->hwnd    = hwnd;
@@ -866,7 +866,7 @@ HWND mock_CreateWindowExW(Application* app, DWORD exstyle, LPCWSTR cls, LPCWSTR 
 
     WNDPROC proc = mock_class_proc(cls);
 
-    MockWindow* m = (MockWindow*)calloc(sizeof(MockWindow), 1);
+    MockWindow* m = (MockWindow*)calloc(1, sizeof(MockWindow));
     if (!m) {
         LeaveCriticalSection(&table->lock);
         SetLastError(ERROR_OUTOFMEMORY);

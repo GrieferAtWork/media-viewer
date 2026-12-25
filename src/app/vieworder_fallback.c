@@ -117,7 +117,7 @@ static bool entry_add(VoFallbackEntry** entries, int* count, int* capacity,
 {
     if (*count == *capacity) {
         int new_cap = *capacity ? *capacity * 2 : 32;
-        VoFallbackEntry* grown = (VoFallbackEntry*)calloc((size_t)new_cap * sizeof(VoFallbackEntry), 1);
+        VoFallbackEntry* grown = (VoFallbackEntry*)calloc((size_t)new_cap, sizeof(VoFallbackEntry));
         if (!grown) return false;
         if (*count)
             memcpy(grown, *entries, (size_t)*count * sizeof(VoFallbackEntry));

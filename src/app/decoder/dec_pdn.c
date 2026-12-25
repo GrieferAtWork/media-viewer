@@ -140,7 +140,7 @@ static bool pdn_collect_layers(PdnGraph* g, PdnCtx* c)
     if (size < 0) size = 0;
     if (items && size > items->item_count) size = items->item_count;
 
-    c->layers = (PdnLayer*)calloc((size_t)(size > 0 ? size : 1) * sizeof(PdnLayer), 1);
+    c->layers = (PdnLayer*)calloc((size_t)(size > 0 ? size : 1), sizeof(PdnLayer));
     if (!c->layers) {
         util_set_error("out of memory for the %d pdn layers", size);
         return false;
@@ -576,7 +576,7 @@ static bool pdn_header_thumb(PdnCtx* c, Image* out)
     png_read_update_info(p, inf);
 
     raster = (pixel_bgra*)calloc((size_t)w * (size_t)h * 4, 1);
-    rows   = (png_bytep*)calloc((size_t)h * sizeof(png_bytep), 1);
+    rows   = (png_bytep*)calloc((size_t)h, sizeof(png_bytep));
     if (!raster || !rows) {
         free(rows);
         free(raster);
@@ -627,7 +627,7 @@ LoadStatus dec_pdn_open(ByteSource* src, const LoaderOptions* opts,
         return LOAD_ERROR;
     }
 
-    PdnCtx* c = (PdnCtx*)calloc(sizeof(PdnCtx), 1);
+    PdnCtx* c = (PdnCtx*)calloc(1, sizeof(PdnCtx));
     if (!c) {
         util_set_error("out of memory for the pdn context");
         return LOAD_ERROR;
@@ -768,7 +768,7 @@ static bool pdn_report_layers(const PdnCtx* c, const LayerState* want, int want_
     app_assert(c != NULL);
     app_assert(info != NULL);
 
-    LayerState* out = (LayerState*)calloc((size_t)c->count * sizeof(LayerState), 1);
+    LayerState* out = (LayerState*)calloc((size_t)c->count, sizeof(LayerState));
     if (!out) {
         util_set_error("out of memory for the %d pdn layers", c->count);
         return false;

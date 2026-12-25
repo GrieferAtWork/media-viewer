@@ -58,7 +58,7 @@ static bool bitmap_to_image(HBITMAP hbm, WTS_ALPHATYPE alpha, Image* out)
     bi.bmiHeader.biCompression = BI_RGB;
 
     size_t count = (size_t)w * (size_t)h;
-    pixel_bgra* px = (pixel_bgra*)calloc(count * sizeof(pixel_bgra), 1);
+    pixel_bgra* px = (pixel_bgra*)calloc(count, sizeof(pixel_bgra));
     if (!px) return false;
 
     HDC dc = CreateCompatibleDC(NULL);

@@ -359,7 +359,7 @@ LoadStatus dec_lerc_open(ByteSource* src, const LoaderOptions* opts,
     *ctx = NULL;
     memset(info, 0, sizeof(*info));
 
-    LercCtx* c = (LercCtx*)calloc(sizeof(LercCtx), 1);
+    LercCtx* c = (LercCtx*)calloc(1, sizeof(LercCtx));
     if (!c) {
         util_set_error("out of memory for the Lerc context");
         return LOAD_ERROR;

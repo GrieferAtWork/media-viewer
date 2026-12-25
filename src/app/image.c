@@ -147,7 +147,7 @@ bool image_alloc(Image* im, int w, int h, alpha_state alpha)
         return false;
     }
 
-    pixel_bgra* px = (pixel_bgra*)calloc((size_t)w * (size_t)h * sizeof(pixel_bgra), 1);
+    pixel_bgra* px = (pixel_bgra*)calloc((size_t)w * (size_t)h, sizeof(pixel_bgra));
     if (!px) {
         util_set_error("out of memory for a %dx%d image", w, h);
         return false;

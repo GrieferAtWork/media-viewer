@@ -147,7 +147,7 @@ LoadStatus dec_raw_open(ByteSource* src, const LoaderOptions* opts,
     }
     if (cancel && cancel(cancel_cookie)) return LOAD_CANCELLED;
 
-    RawCtx* c = (RawCtx*)calloc(sizeof(RawCtx), 1);
+    RawCtx* c = (RawCtx*)calloc(1, sizeof(RawCtx));
     if (!c) {
         util_set_error("out of memory for the libraw context");
         return LOAD_ERROR;

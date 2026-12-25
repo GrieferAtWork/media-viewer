@@ -160,7 +160,7 @@ static HRESULT STDMETHODCALLTYPE object_get_data(IDataObject* iface, FORMATETC* 
     }
 
     if (o->_as_stream) {
-        TestStream* s = (TestStream*)calloc(sizeof(TestStream), 1);
+        TestStream* s = (TestStream*)calloc(1, sizeof(TestStream));
         if (!s) return E_OUTOFMEMORY;
         s->_iface.lpVtbl = &g_stream_vtable;
         s->_data      = o->_contents;

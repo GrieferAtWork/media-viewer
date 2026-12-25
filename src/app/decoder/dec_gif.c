@@ -374,7 +374,7 @@ LoadStatus dec_gif_open(ByteSource* src, const LoaderOptions* opts,
     *ctx = NULL;
     if (cancel && cancel(cancel_cookie)) return LOAD_CANCELLED;
 
-    GifCtx* c = (GifCtx*)calloc(sizeof(GifCtx), 1);
+    GifCtx* c = (GifCtx*)calloc(1, sizeof(GifCtx));
     if (!c) {
         util_set_error("out of memory for the GIF context");
         return LOAD_ERROR;

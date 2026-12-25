@@ -191,7 +191,7 @@ static ERR jxr_stream_getpos(struct WMPStream* me, size_t* poffPos)
 static JxrStream* jxr_stream_open(ByteSource* src,
                                   CancelCheckFn cancel, void* cookie)
 {
-    JxrStream* s = (JxrStream*)calloc(sizeof(JxrStream), 1);
+    JxrStream* s = (JxrStream*)calloc(1, sizeof(JxrStream));
     if (!s) {
         util_set_error("out of memory for the JPEG XR stream");
         return NULL;
@@ -516,7 +516,7 @@ LoadStatus dec_jxr_open(ByteSource* src, const LoaderOptions* opts,
         return LOAD_ERROR;
     }
 
-    JxrCtx* c = (JxrCtx*)calloc(sizeof(JxrCtx), 1);
+    JxrCtx* c = (JxrCtx*)calloc(1, sizeof(JxrCtx));
     if (!c) {
         util_set_error("out of memory for the JPEG XR context");
         return LOAD_ERROR;

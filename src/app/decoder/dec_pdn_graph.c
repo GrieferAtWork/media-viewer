@@ -239,7 +239,7 @@ static PdnObject* pdn_obj_add(PdnGraph* g, int id, char* cls, int count)
     g->objs[g->n++] = o;
 
     if (count > 0) {
-        o->members = (PdnMember*)calloc((size_t)count * sizeof(PdnMember), 1);
+        o->members = (PdnMember*)calloc((size_t)count, sizeof(PdnMember));
         o->btype   = (unsigned char*)calloc((size_t)count, 1);
         o->ptype   = (unsigned char*)calloc((size_t)count, 1);
         if (!o->members || !o->btype || !o->ptype) {
@@ -335,7 +335,7 @@ static bool pdn_items(PdnGraph* g, PdnObject* o, long long total, int prim_type)
     }
 
     if (o) {
-        o->items = (int*)calloc((size_t)total * sizeof(int), 1);
+        o->items = (int*)calloc((size_t)total, sizeof(int));
         if (!o->items) {
             g->bad = true;
             util_set_error("out of memory for the %lld entries of a pdn array", total);

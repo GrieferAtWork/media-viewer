@@ -150,7 +150,7 @@ LoadStatus dec_stb_open(ByteSource* src, const LoaderOptions* opts,
     }
     if (cancel && cancel(cancel_cookie)) return LOAD_CANCELLED;
 
-    StbCtx* c = (StbCtx*)calloc(sizeof(StbCtx), 1);
+    StbCtx* c = (StbCtx*)calloc(1, sizeof(StbCtx));
     if (!c) {
         util_set_error("out of memory for the stb context");
         return LOAD_ERROR;

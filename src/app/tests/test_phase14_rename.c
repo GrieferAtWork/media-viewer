@@ -561,8 +561,8 @@ static void t14_12_each_button_names_itself(Window* win)
     expect(test_rename_rect(r, "cancel", &cx, &cy, &cw, &ch), "Cancel has no rectangle");
     expect(cw == w && ch == h, "the two button faces are %dx%d and %dx%d", w, h, cw, ch);
 
-    int* confirm_cols = (int*)calloc((size_t)w * sizeof(int), 1);
-    int* cancel_cols  = (int*)calloc((size_t)w * sizeof(int), 1);
+    int* confirm_cols = (int*)calloc((size_t)w, sizeof(int));
+    int* cancel_cols  = (int*)calloc((size_t)w, sizeof(int));
     expect(confirm_cols != NULL && cancel_cols != NULL, "out of memory for the label probe");
 
     int confirm_ink = face_ink_columns(f, x, y, w, h, face, confirm_cols);

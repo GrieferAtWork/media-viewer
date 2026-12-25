@@ -142,7 +142,7 @@ LoadStatus dec_jbig_open(ByteSource* src, const LoaderOptions* opts,
 
     if (cancel && cancel(cancel_cookie)) return LOAD_CANCELLED;
 
-    JbigCtx* c = (JbigCtx*)calloc(sizeof(JbigCtx), 1);
+    JbigCtx* c = (JbigCtx*)calloc(1, sizeof(JbigCtx));
     if (!c) {
         util_set_error("out of memory for the JBIG context");
         return LOAD_ERROR;

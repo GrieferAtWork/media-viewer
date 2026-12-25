@@ -318,7 +318,7 @@ LoadStatus dec_j2k_open(ByteSource* src, const LoaderOptions* opts,
     *ctx = NULL;
     memset(info, 0, sizeof(*info));
 
-    J2kCtx* c = (J2kCtx*)calloc(sizeof(J2kCtx), 1);
+    J2kCtx* c = (J2kCtx*)calloc(1, sizeof(J2kCtx));
     if (!c) {
         util_set_error("out of memory for the JPEG 2000 context");
         return LOAD_ERROR;

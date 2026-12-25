@@ -275,7 +275,7 @@ static void t6_35_composite_blend_matches_the_formula(void)
     bg.rgb = color_bgr_of(140, 90, 40);
     bg.tile = 3;
 
-    pixel_bgra* dst = (pixel_bgra*)calloc((size_t)w * sizeof(pixel_bgra), 1);
+    pixel_bgra* dst = (pixel_bgra*)calloc((size_t)w, sizeof(pixel_bgra));
     expect(dst != NULL, "could not allocate the composite row");
 
     /* Nearest at 1:1, starting mid-tile: every column is the source pixel over
@@ -323,7 +323,7 @@ static void t6_35_composite_blend_matches_the_formula(void)
     /* Nearest 2x upscale: two screen columns share one source pixel, so runs of
        two are written before the checkerboard blend runs over the whole row. */
     int doubled = 2 * w;
-    pixel_bgra* twice = (pixel_bgra*)calloc((size_t)doubled * sizeof(pixel_bgra), 1);
+    pixel_bgra* twice = (pixel_bgra*)calloc((size_t)doubled, sizeof(pixel_bgra));
     expect(twice != NULL, "could not allocate the doubled composite row");
 
     scale_composite_row(&im, doubled, 1, KERNEL_NEAREST, twice, doubled,
@@ -348,7 +348,7 @@ static void t6_35_composite_blend_matches_the_formula(void)
     /* Just above one-to-one: some columns get their own source pixel, some
        share one, and four consecutive columns can be copied as a vector. */
     int over = w + 3;
-    pixel_bgra* near_dst = (pixel_bgra*)calloc((size_t)over * sizeof(pixel_bgra), 1);
+    pixel_bgra* near_dst = (pixel_bgra*)calloc((size_t)over, sizeof(pixel_bgra));
     expect(near_dst != NULL, "could not allocate the near-one-to-one row");
 
     scale_composite_row(&im, over, 1, KERNEL_NEAREST, near_dst, over, 0, 0, 0, 0, over, &bg);
@@ -401,7 +401,7 @@ static void t6_35_composite_blend_matches_the_formula(void)
     image_init(&up_im, test_app());
     expect(image_set(&up_im, up, 1, upsrc, ALPHA_UNKNOWN), "the upscaled row could not become an image");
 
-    pixel_bgra* wide = (pixel_bgra*)calloc((size_t)up * sizeof(pixel_bgra), 1);
+    pixel_bgra* wide = (pixel_bgra*)calloc((size_t)up, sizeof(pixel_bgra));
     expect(wide != NULL, "could not allocate the wide composite row");
 
     scale_composite_row(&up_im, up, 1, KERNEL_LINEAR, wide, up, 0, 0, 0, 0, up, &bg);
@@ -681,8 +681,8 @@ static void t6_39_row_composite_matches_the_kernel(void)
     for (int k = 0; k < 4; ++k) {
         int dw = sizes[k][0], dh = sizes[k][1];
         size_t n = (size_t)dw * (size_t)dh;
-        pixel_bgra* a = (pixel_bgra*)calloc(n * sizeof(pixel_bgra), 1);
-        pixel_bgra* b = (pixel_bgra*)calloc(n * sizeof(pixel_bgra), 1);
+        pixel_bgra* a = (pixel_bgra*)calloc(n, sizeof(pixel_bgra));
+        pixel_bgra* b = (pixel_bgra*)calloc(n, sizeof(pixel_bgra));
         expect(a && b, "the comparison buffers could not be allocated");
 
         for (int j = 0; j < 2; ++j) {

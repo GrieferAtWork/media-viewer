@@ -557,7 +557,7 @@ LoadStatus dec_dds_open(ByteSource* src, const LoaderOptions* opts,
         return LOAD_ERROR;
     }
 
-    DdsCtx* c = (DdsCtx*)calloc(sizeof(DdsCtx), 1);
+    DdsCtx* c = (DdsCtx*)calloc(1, sizeof(DdsCtx));
     if (!c) {
         util_set_error("out of memory for the dds context");
         return LOAD_ERROR;

@@ -88,7 +88,7 @@ LoadStatus dec_svg_open(ByteSource* src, const LoaderOptions* opts,
         return LOAD_ERROR;
     }
 
-    SvgCtx* c = (SvgCtx*)calloc(sizeof(SvgCtx), 1);
+    SvgCtx* c = (SvgCtx*)calloc(1, sizeof(SvgCtx));
     if (!c) {
         nsvgDelete(image);
         util_set_error("could not allocate the svg context");

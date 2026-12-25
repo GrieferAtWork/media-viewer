@@ -333,8 +333,7 @@ int decode_media(Config* cfg, Application* app, const char* path, MediaProbe* pr
                             LayerVis saved = { NULL, 0 };
                             PosStore* store = window ? window_posstore(window) : NULL;
                             if (store && posstore_load_layers(store, path, &saved) && saved.count > 0) {
-                                request = (LayerState*)calloc((size_t)saved.count *
-                                                                       sizeof(LayerState), 1);
+                                request = (LayerState*)calloc((size_t)saved.count, sizeof(LayerState));
                                 if (request) {
                                     for (int i = 0; i < saved.count; ++i)
                                         request[i].visible = saved.visible[i];
@@ -343,8 +342,7 @@ int decode_media(Config* cfg, Application* app, const char* path, MediaProbe* pr
                             }
                             free(saved.visible);
                         } else {
-                            request = (LayerState*)calloc((size_t)request_count *
-                                                                   sizeof(LayerState), 1);
+                            request = (LayerState*)calloc((size_t)request_count, sizeof(LayerState));
                             if (request) {
                                 for (int i = 0; i < request_count; ++i)
                                     request[i].visible = want[i].visible;

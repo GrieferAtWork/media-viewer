@@ -151,7 +151,7 @@ char** command_line_split(const wchar_t* cmdline, int* out_argc)
     wchar_t** wide = CommandLineToArgvW(cmdline ? cmdline : L"", &argc);
     if (!wide) return NULL;
 
-    char** args = (char**)calloc((size_t)argc * sizeof(char*), 1);
+    char** args = (char**)calloc((size_t)argc, sizeof(char*));
     if (!args) { LocalFree(wide); return NULL; }
 
     for (int i = 0; i < argc; ++i) args[i] = heap_dup_w(wide[i]);

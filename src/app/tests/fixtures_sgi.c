@@ -221,10 +221,10 @@ static void put_picture(Buf* b, const SgiSpec* s)
         return;
     }
 
-    Buf* blocks = (Buf*)calloc((size_t)rows * sizeof(Buf), 1);
-    unsigned long long* offs = (unsigned long long*)calloc((size_t)rows * sizeof(unsigned long long), 1);
-    unsigned long long* lens = (unsigned long long*)calloc((size_t)rows * sizeof(unsigned long long), 1);
-    int* vals = (int*)calloc((size_t)s->w * sizeof(int), 1);
+    Buf* blocks = (Buf*)calloc((size_t)rows, sizeof(Buf));
+    unsigned long long* offs = (unsigned long long*)calloc((size_t)rows, sizeof(unsigned long long));
+    unsigned long long* lens = (unsigned long long*)calloc((size_t)rows, sizeof(unsigned long long));
+    int* vals = (int*)calloc((size_t)s->w, sizeof(int));
     if (!blocks || !offs || !lens || !vals) {
         free(blocks); free(offs); free(lens); free(vals);
         return;

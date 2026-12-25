@@ -119,7 +119,7 @@ LoadStatus dec_ff_open(ByteSource* src, const LoaderOptions* opts,
         return LOAD_ERROR;
     }
 
-    FfCtx* c = (FfCtx*)calloc(sizeof(FfCtx), 1);
+    FfCtx* c = (FfCtx*)calloc(1, sizeof(FfCtx));
     if (!c) {
         util_set_error("out of memory for the farbfeld context");
         return LOAD_ERROR;

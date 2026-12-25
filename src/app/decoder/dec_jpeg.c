@@ -394,7 +394,7 @@ static int jpeg_preview_from_exif(JpegCtx* c, Image* out,
     size_t off, len;
     if (!exif_preview_location(c->exif, c->exif_len, &off, &len)) return 0;
 
-    PreviewDecode* pd = (PreviewDecode*)calloc(sizeof(PreviewDecode), 1);
+    PreviewDecode* pd = (PreviewDecode*)calloc(1, sizeof(PreviewDecode));
     if (!pd) return 0;
     image_init(&pd->px, c->app);
 
@@ -583,7 +583,7 @@ LoadStatus dec_jpeg_open(ByteSource* src, const LoaderOptions* opts,
     }
     if (cancel && cancel(cancel_cookie)) return LOAD_CANCELLED;
 
-    JpegCtx* c = (JpegCtx*)calloc(sizeof(JpegCtx), 1);
+    JpegCtx* c = (JpegCtx*)calloc(1, sizeof(JpegCtx));
     if (!c) {
         util_set_error("out of memory for the libjpeg context");
         return LOAD_ERROR;

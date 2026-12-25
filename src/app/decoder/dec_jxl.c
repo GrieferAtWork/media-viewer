@@ -150,7 +150,7 @@ static bool jxl_canvas_prepare(JxlCtx* c)
     if (c->canvas) return true;
 
     size_t count = (size_t)c->w * (size_t)c->h;
-    c->canvas = (pixel_bgra*)calloc(count * sizeof(pixel_bgra), 1);
+    c->canvas = (pixel_bgra*)calloc(count, sizeof(pixel_bgra));
     if (!c->canvas) {
         util_set_error("out of memory for the JPEG XL composite %dx%d", c->w, c->h);
         return false;
@@ -324,7 +324,7 @@ static bool jxl_report_layers(const JxlCtx* c, FrameInfo* info)
     if (c->layer_count <= 0) return true;
     if (c->layer_count == 1 && c->header.is_last) return true;
 
-    LayerState* out = (LayerState*)calloc((size_t)c->layer_count * sizeof(LayerState), 1);
+    LayerState* out = (LayerState*)calloc((size_t)c->layer_count, sizeof(LayerState));
     if (!out) {
         util_set_error("out of memory for the %d JPEG XL layers", c->layer_count);
         return false;
@@ -667,7 +667,7 @@ LoadStatus dec_jxl_open(ByteSource* src, const LoaderOptions* opts,
     }
     if (cancel && cancel(cancel_cookie)) return LOAD_CANCELLED;
 
-    JxlCtx* c = (JxlCtx*)calloc(sizeof(JxlCtx), 1);
+    JxlCtx* c = (JxlCtx*)calloc(1, sizeof(JxlCtx));
     if (!c) {
         util_set_error("out of memory for the JPEG XL context");
         return LOAD_ERROR;

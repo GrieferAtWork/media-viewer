@@ -324,7 +324,7 @@ static LRESULT CALLBACK about_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
        window belongs to is its lpCreateParams member. */
     if (msg == WM_CREATE) {
         const CREATESTRUCTW* cs = (const CREATESTRUCTW*)lp;
-        AboutWindow* me = (AboutWindow*)calloc(sizeof(AboutWindow), 1);
+        AboutWindow* me = (AboutWindow*)calloc(1, sizeof(AboutWindow));
         if (!me) { util_set_error("out of memory for the About window"); return -1; }
         me->_hwnd = hwnd;
         me->_app  = (Application*)cs->lpCreateParams;

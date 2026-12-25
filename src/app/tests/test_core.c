@@ -899,7 +899,7 @@ static void test_pool_init(TestPool* pool, const Test** tests, int count, int wo
     pool->count        = count;
     pool->worker_count = workers;
     pool->force_real_windows = force_real_windows;
-    pool->running      = calloc((size_t)count * sizeof(char), 1);
+    pool->running      = calloc((size_t)count, sizeof(char));
     pool->drain        = CreateEvent(NULL, TRUE, TRUE, NULL);
     app_assert(pool->drain != NULL);
     InitializeCriticalSection(&pool->lock);

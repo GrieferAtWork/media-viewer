@@ -153,7 +153,7 @@ static bool psd_collect_layers(PsdCtx* c)
     }
     if (total <= 0) { c->layers = NULL; c->count = 0; return true; }
 
-    PsdLayer* list = (PsdLayer*)calloc((size_t)total * sizeof(PsdLayer), 1);
+    PsdLayer* list = (PsdLayer*)calloc((size_t)total, sizeof(PsdLayer));
     if (!list) {
         util_set_error("out of memory for the %d psd layers", total);
         return false;
@@ -168,7 +168,7 @@ static bool psd_collect_layers(PsdCtx* c)
         int   opacity;  /* the opacity the group carries, 0..255 */
     } PsdGroup;
 
-    PsdGroup* stack = (PsdGroup*)calloc((size_t)total * sizeof(PsdGroup), 1);
+    PsdGroup* stack = (PsdGroup*)calloc((size_t)total, sizeof(PsdGroup));
     if (!stack) {
         util_set_error("out of memory for the psd group stack");
         free(list);
@@ -436,7 +436,7 @@ static bool psd_thumbnail_image(PsdCtx* c, Image* out)
             return true;
         }
 
-        pixel_bgra* px = (pixel_bgra*)calloc((size_t)width * (size_t)height * sizeof(pixel_bgra), 1);
+        pixel_bgra* px = (pixel_bgra*)calloc((size_t)width * (size_t)height, sizeof(pixel_bgra));
         if (!px) { image_fini(out); return false; }
 
         bool bgr = (id == 1033);
@@ -670,7 +670,7 @@ static bool psd_compose(PsdCtx* c, const LayerState* want, int want_count)
 {
     app_assert(c != NULL);
 
-    pixel_bgra* canvas = (pixel_bgra*)calloc((size_t)c->w * (size_t)c->h * sizeof(pixel_bgra), 1);
+    pixel_bgra* canvas = (pixel_bgra*)calloc((size_t)c->w * (size_t)c->h, sizeof(pixel_bgra));
     if (!canvas) {
         util_set_error("out of memory for the %dx%d psd picture", c->w, c->h);
         return false;
@@ -719,7 +719,7 @@ static bool psd_report_layers(PsdCtx* c, const LayerState* want, int want_count,
 
     if (c->count <= 0) { info->layers = NULL; info->layer_count = 0; return true; }
 
-    LayerState* out = (LayerState*)calloc((size_t)c->count * sizeof(LayerState), 1);
+    LayerState* out = (LayerState*)calloc((size_t)c->count, sizeof(LayerState));
     if (!out) {
         util_set_error("out of memory for the %d psd layers", c->count);
         return false;
@@ -747,7 +747,7 @@ LoadStatus dec_psd_open(ByteSource* src, const LoaderOptions* opts,
     app_assert(ctx != NULL);
     app_assert(info != NULL);
 
-    PsdCtx* c = (PsdCtx*)calloc(sizeof(PsdCtx), 1);
+    PsdCtx* c = (PsdCtx*)calloc(1, sizeof(PsdCtx));
     if (!c) {
         util_set_error("out of memory for the psd decoder");
         return LOAD_ERROR;
@@ -824,7 +824,7 @@ LoadStatus dec_psd_load(LoaderCtx* ctx_, ThumbnailSinkFn sink, void* sink_cookie
         image_init(&thumb, c->app);
         bool have = false;
 
-        pixel_bgra* px = (pixel_bgra*)calloc((size_t)c->w * (size_t)c->h * sizeof(pixel_bgra), 1);
+        pixel_bgra* px = (pixel_bgra*)calloc((size_t)c->w * (size_t)c->h, sizeof(pixel_bgra));
         if (px && psd_composite_pixels(c, px)) {
             bool alpha = false;
             for (size_t i = 0; i < (size_t)c->w * (size_t)c->h; ++i) {

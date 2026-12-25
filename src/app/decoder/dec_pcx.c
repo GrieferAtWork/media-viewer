@@ -461,7 +461,7 @@ LoadStatus dec_pcx_open(ByteSource* src, const LoaderOptions* opts,
     }
     if (cancel && cancel(cancel_cookie)) return LOAD_CANCELLED;
 
-    PcxCtx* c = (PcxCtx*)calloc(sizeof(PcxCtx), 1);
+    PcxCtx* c = (PcxCtx*)calloc(1, sizeof(PcxCtx));
     if (!c) {
         util_set_error("out of memory for the PCX context");
         return LOAD_ERROR;

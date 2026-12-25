@@ -156,7 +156,7 @@ static void grow_rows(SettingsWindow* s, int needed)
 {
     if (s->_row_cap >= needed) return;
 
-    SettingsRow* grown = (SettingsRow*)calloc(sizeof(SettingsRow) * (size_t)needed, 1);
+    SettingsRow* grown = (SettingsRow*)calloc((size_t)needed, sizeof(SettingsRow));
     if (!grown) return;
     free(s->_rows);
     s->_rows    = grown;

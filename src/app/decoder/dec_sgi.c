@@ -481,7 +481,7 @@ LoadStatus dec_sgi_open(ByteSource* src, const LoaderOptions* opts,
     SgiHead hd;
     if (!sgi_head_parse(head, &hd)) return LOAD_ERROR;
 
-    SgiCtx* c = (SgiCtx*)calloc(sizeof(SgiCtx), 1);
+    SgiCtx* c = (SgiCtx*)calloc(1, sizeof(SgiCtx));
     if (!c) {
         util_set_error("out of memory for the sgi context");
         return LOAD_ERROR;

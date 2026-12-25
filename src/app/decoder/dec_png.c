@@ -438,7 +438,7 @@ LoadStatus dec_png_open(ByteSource* src, const LoaderOptions* opts,
     }
     if (cancel && cancel(cancel_cookie)) return LOAD_CANCELLED;
 
-    PngCtx* c = (PngCtx*)calloc(sizeof(PngCtx), 1);
+    PngCtx* c = (PngCtx*)calloc(1, sizeof(PngCtx));
     if (!c) {
         util_set_error("out of memory for the libpng context");
         return LOAD_ERROR;

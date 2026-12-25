@@ -169,7 +169,7 @@ LoadStatus dec_wbmp_open(ByteSource* src, const LoaderOptions* opts,
         return LOAD_ERROR;
     }
 
-    WbmpCtx* c = (WbmpCtx*)calloc(sizeof(WbmpCtx), 1);
+    WbmpCtx* c = (WbmpCtx*)calloc(1, sizeof(WbmpCtx));
     if (!c) {
         util_set_error("out of memory for the wbmp context");
         return LOAD_ERROR;

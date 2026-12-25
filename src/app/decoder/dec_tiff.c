@@ -258,7 +258,7 @@ LoadStatus dec_tiff_open(ByteSource* src, const LoaderOptions* opts,
 
     if (cancel && cancel(cancel_cookie)) return LOAD_CANCELLED;
 
-    TiffCtx* c = (TiffCtx*)calloc(sizeof(TiffCtx), 1);
+    TiffCtx* c = (TiffCtx*)calloc(1, sizeof(TiffCtx));
     if (!c) {
         util_set_error("out of memory for the TIFF context");
         return LOAD_ERROR;

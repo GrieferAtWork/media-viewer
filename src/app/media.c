@@ -375,8 +375,7 @@ void media_inherit_view(Media* m, const Media* replaced)
     /* A list the item already holds came from its own decode: its pixels are
        composed with it, so a visibility taken over afterwards would not match. */
     if (!m->_layers && replaced->_layers) {
-        LayerState* copy = (LayerState*)calloc((size_t)replaced->_layer_count *
-                                                        sizeof(LayerState), 1);
+        LayerState* copy = (LayerState*)calloc((size_t)replaced->_layer_count, sizeof(LayerState));
         if (copy) {
             for (int i = 0; i < replaced->_layer_count; ++i)
                 copy[i].visible = replaced->_layers[i].visible;

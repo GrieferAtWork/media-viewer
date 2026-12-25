@@ -96,7 +96,7 @@ static char* window_text_utf8(Application* app, HWND h)
     int len = app_GetWindowTextLengthW(app, h);
     gle_warnif(!len);
 
-    wchar_t* wide = (wchar_t*)calloc(sizeof(wchar_t) * (size_t)(len + 1), 1);
+    wchar_t* wide = (wchar_t*)calloc((size_t)(len + 1), sizeof(wchar_t));
     if (!wide) return NULL;
     gle_warnif(!app_GetWindowTextW(app, h, wide, len + 1));
     char* utf8 = heap_dup_w(wide);
@@ -446,7 +446,7 @@ static LRESULT rename_command(RenameDialog* r, WPARAM wp)
    reason in util_last_error(). */
 static RenameDialog* rename_build(HWND hwnd, Window* owner)
 {
-    RenameDialog* r = (RenameDialog*)calloc(sizeof(RenameDialog), 1);
+    RenameDialog* r = (RenameDialog*)calloc(1, sizeof(RenameDialog));
     if (!r) { util_set_error("out of memory for the rename popup"); return NULL; }
 
     r->_hwnd  = hwnd;

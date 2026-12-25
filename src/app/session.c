@@ -131,7 +131,7 @@ bool session_read(const char* path, SessionSnapshot* snap, bool delete_after)
         snap->order_count = count;
 
         if (count > 0) {
-            snap->order = (char**)calloc((size_t)count * sizeof(char*), 1);
+            snap->order = (char**)calloc((size_t)count, sizeof(char*));
             if (!snap->order) { session_fini(snap); free(data); return false; }
 
             for (int i = 0; i < count; ++i) {
