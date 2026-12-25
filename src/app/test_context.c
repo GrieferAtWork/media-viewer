@@ -140,6 +140,16 @@ TestContext* test_try_getcontext(void)
     return ctx->current_id ? ctx : NULL;
 }
 
+Application* mainthread_try_getapp(void)
+{
+    /* Outside of test-mode, this will stay 0-initialized, meaning that
+     * `fake_windows=false`, which in turn will mean stuff like `app_CreateWindowExW`
+     * will dispatch to the real window APIs. */
+    app_assert((!stubs_active() || g_test_context.current_id) &&
+               "Called from non-main thread in selftest context");
+    return &g_test_context._app;
+}
+
 
 TestContext* test_context_init(const char* id)
 {

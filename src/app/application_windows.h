@@ -14,6 +14,7 @@
    -------------------------------------------------------------------------- */
 
 #ifdef WITHOUT_TESTS
+#define mainthread_try_getapp()              MUST_NOT_RESOLVE_WITHOUT_TESTS
 #define app_CreateWindowExW(app, ...)        CreateWindowExW(__VA_ARGS__)
 #define app_DestroyWindow(app, ...)          DestroyWindow(__VA_ARGS__)
 #define app_ShowWindow(app, ...)             ShowWindow(__VA_ARGS__)
@@ -69,6 +70,21 @@
 #define app_GetClassNameW(app, ...)          GetClassNameW(__VA_ARGS__)
 #define app_MessageBoxW(app, ...)            MessageBoxW(__VA_ARGS__)
 #else // WITHOUT_TESTS
+/* Returns the same as `test_app()` in selftest mode.
+ * Outside of selftest mode, returns a dummy application with `fake_windows=false`.
+ * Use in calls to functions below when the caller is the "main" thread (or in self-
+ * test mode, the thread that started the test)
+ *
+ * ONLY use for the calls below, and ONLY do so:
+ * - when the application is not available by some other means
+ * - and when you are being called by the "main" (UI) thread
+ *
+ * Example: WNDPROC callbacks
+ *
+ * WARNING: Outside of test-mode, or outside the "main" thread, the application
+ *          returned here is the WRONG ONE -- only use as described above. */
+Application* mainthread_try_getapp(void);
+
 HWND      app_CreateWindowExW(Application* _app, DWORD dwExStyle, LPCWSTR lpClassName,
                               LPCWSTR lpWindowName, DWORD dwStyle, int X, int Y,
                               int nWidth, int nHeight, HWND hWndParent, HMENU hMenu,
