@@ -75,11 +75,11 @@ __declspec(noreturn) void _app_assert(const char* expr, const char* file, int li
 #define DBG_memset(p, s) (void)0
 #endif // !_DEBUG
 
-int _test_exception_filter(const char* thread_name, /*DWORD*/unsigned long code);
+int _test_exception_filter(const char* thread_name, /*DWORD*/unsigned long code, void *info);
 #define TRACE_THREAD_CRASHES_BEGIN() \
     __try {
 #define TRACE_THREAD_CRASHES_END(thread_name) \
-    } __except (_test_exception_filter(thread_name, GetExceptionCode())) { }
+    } __except (_test_exception_filter(thread_name, GetExceptionCode(), GetExceptionInformation())) { }
 #endif // !WITHOUT_TESTS
 
 

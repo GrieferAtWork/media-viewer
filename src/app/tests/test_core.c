@@ -864,7 +864,7 @@ void test_run_one(const Test* test)
    test finished, not 20 s after the list ran out.
    ---------------------------------------------------------------- */
 
-#define TEST_JOIN_TIMEOUT_MS  20000  /* no test handed out for this long: stalled */
+#define TEST_JOIN_TIMEOUT_MS  15000  /* no test handed out for this long: stalled */
 #define TEST_STALL_EXIT_CODE  7
 
 typedef struct TestPool {
@@ -961,6 +961,8 @@ static DWORD WINAPI test_pool_worker(void* arg)
     return 0;
 }
 
+static void dump_thread_stacks(void);
+
 /* Joins the workers one exit at a time: the wait ends as soon as any worker is
    done, and lasts at most as long as the stall deadline leaves. A hand-out moves
    that deadline, so a run is declared stalled only when no test was handed out for
@@ -983,12 +985,15 @@ static void test_pool_join(TestPool* pool, HANDLE* workers)
         if (left_ms <= 0) {
             printf("\ntest workers stalled: no test handed out for %d s, %d test(s) still running\n",
                    TEST_JOIN_TIMEOUT_MS / 1000, pool->running_count);
+            for (int i = 0; i < live; ++i)
+                SuspendThread(workers[i]);
             for (int i = 0; i < pool->count; ++i)
                 if (pool->running[i])
                     printf("  still running: %-8s %-42s\n",
                            pool->tests[i]->id, pool->tests[i]->name);
+            printf("Thread dump:\n");
             fflush(stdout);
-            LeaveCriticalSection(&pool->lock);
+            dump_thread_stacks();
             ExitProcess(TEST_STALL_EXIT_CODE);
         }
         LeaveCriticalSection(&pool->lock);
@@ -1122,7 +1127,104 @@ void test_list(void)
       Test/debug runtime helpers (written by a human -- NO UNSOLICITED EDITS)
    ==================================================================================== */
 
-static void _test_report_context(void)
+#include <windows.h>
+#include <dbghelp.h>
+
+#pragma comment(lib, "dbghelp")
+
+static void safe_print(const char *s)
+{
+    DWORD written;
+    WriteFile(GetStdHandle(STD_ERROR_HANDLE), s, (DWORD)lstrlenA(s), &written, NULL);
+    OutputDebugStringA(s);
+}
+
+/* Minimal unsigned-to-hex for the safe printer */
+static void safe_print_x(unsigned long long v)
+{
+    char buf[24];
+    int i = (int)sizeof(buf) - 1;
+    buf[i--] = '\0';
+    do {
+        int nibble = (v % 16);
+        buf[i--] = nibble < 10 ? (char)('0' + nibble) : (char)('A' + nibble - 10);
+        v /= 16;
+    } while (v);
+    safe_print(&buf[i + 1]);
+}
+
+
+static void print_stack(PCONTEXT ctx)
+{
+    HANDLE process = GetCurrentProcess();
+    HANDLE thread  = GetCurrentThread();
+
+    SymSetOptions(SYMOPT_UNDNAME | SYMOPT_DEFERRED_LOADS | SYMOPT_LOAD_LINES);
+    if (!SymInitialize(process, NULL, TRUE)) {
+        safe_print("  (SymInitialize failed - no symbols available)\n");
+        return;
+    }
+
+    STACKFRAME64 frame;
+    ZeroMemory(&frame, sizeof(frame));
+    DWORD machine;
+#ifdef _WIN64
+    machine = IMAGE_FILE_MACHINE_AMD64;
+    frame.AddrPC.Offset    = ctx->Rip;
+    frame.AddrFrame.Offset = ctx->Rbp;
+    frame.AddrStack.Offset = ctx->Rsp;
+#else
+    machine = IMAGE_FILE_MACHINE_I386;
+    frame.AddrPC.Offset    = ctx->Eip;
+    frame.AddrFrame.Offset = ctx->Ebp;
+    frame.AddrStack.Offset = ctx->Esp;
+#endif
+    frame.AddrPC.Mode    = AddrModeFlat;
+    frame.AddrFrame.Mode = AddrModeFlat;
+    frame.AddrStack.Mode = AddrModeFlat;
+
+    for (int i = 0; i < 62; i++) {
+        if (!StackWalk64(machine, process, thread, &frame, ctx,
+                         NULL, SymFunctionTableAccess64, SymGetModuleBase64, NULL))
+            break;
+        DWORD64 pc = frame.AddrPC.Offset;
+        if (pc == 0) break;
+
+        char line[512];
+        DWORD64 base = SymGetModuleBase64(process, pc);
+        char modname[MAX_PATH] = "?";
+        if (base != 0 &&
+            GetModuleFileNameA((HMODULE)(uintptr_t)base, modname, MAX_PATH) == 0)
+            lstrcpyA(modname, "?");
+
+        char symbuf[sizeof(SYMBOL_INFO) + 256];
+        SYMBOL_INFO *sym = (SYMBOL_INFO *)symbuf;
+        sym->SizeOfStruct = sizeof(SYMBOL_INFO);
+        sym->MaxNameLen   = 255;
+        DWORD64 disp64 = 0;
+        const char *func = "(no symbol)";
+        DWORD64 funcdisp = 0;
+        if (SymFromAddr(process, pc, &disp64, sym)) {
+            func     = sym->Name;
+            funcdisp = disp64;
+        }
+
+        IMAGEHLP_LINE64 il;
+        ZeroMemory(&il, sizeof(il));
+        il.SizeOfStruct = sizeof(il);
+        DWORD disp32 = 0;
+        if (SymGetLineFromAddr64(process, pc, &disp32, &il))
+            _snprintf(line, sizeof(line), "  #%-2d 0x%016llX  %s!%s+0x%llX  (%hs:%lu)\n",
+                      i, pc, test_simplify_file(modname), func, funcdisp, test_simplify_file(il.FileName), il.LineNumber);
+        else
+            _snprintf(line, sizeof(line), "  #%-2d 0x%016llX  %s!%s+0x%llX\n",
+                      i, pc, test_simplify_file(modname), func, funcdisp);
+        safe_print(line);
+    }
+    SymCleanup(process);
+}
+
+static void _test_report_context(PCONTEXT context)
 {
     const TestContext* ctx = test_try_getcontext();
     if (ctx && ctx->failure_pred && ctx->failure_thread == GetCurrentThreadId()) {
@@ -1137,6 +1239,8 @@ static void _test_report_context(void)
                "%s(%d): while evaluating message arguments of `expect(%s, ...)`:\n",
                ctx->current_id, ctx->failure_file, ctx->failure_line, ctx->failure_pred);
     }
+    if (context)
+        print_stack(context);
 }
 
 /* Windows exception codes named in the crash report. */
@@ -1154,13 +1258,23 @@ static const char* exception_name(DWORD code)
     }
 }
 
-int _test_exception_filter(const char* thread_name, /*DWORD*/unsigned long code)
+int _test_exception_filter(const char* thread_name, /*DWORD*/unsigned long code, void *info)
 {
+    PEXCEPTION_POINTERS ptrs = (PEXCEPTION_POINTERS)info;
     TestContext* ctx = test_try_getcontext();
     _test_subsystem_output_lock(); /* Prevent other test reports. */
     if (ctx)
         test_context_flush(ctx); /* Print any partial output of failing test */
-    _test_report_context();
+    _test_report_context(ptrs->ContextRecord);
+    /* For access violations, show whether it was a bad read/write and where */
+    if (code == EXCEPTION_ACCESS_VIOLATION && ptrs && ptrs->ExceptionRecord &&
+        ptrs->ExceptionRecord->NumberParameters >= 2) {
+        safe_print(ptrs->ExceptionRecord->ExceptionInformation[0] ? "Attempted to WRITE to address 0x"
+                                                                  : "Attempted to READ address 0x");
+        safe_print_x((unsigned long long)ptrs->ExceptionRecord->ExceptionInformation[1]);
+        safe_print("\n");
+    }
+
     if (stubs_active()) {
         if (!thread_name) { /* Main thread... */
            const char* last_test = ctx ? ctx->current_id : NULL;
@@ -1181,6 +1295,7 @@ int _test_exception_filter(const char* thread_name, /*DWORD*/unsigned long code)
         printf("Unhandled exception in thread '%s': exception 0x%08lx (%s)\n",
                thread_name, (unsigned long)code, exception_name(code));
     }
+
     fflush(stdout);
     if (!IsDebuggerPresent())
         gle_warnif(!app_MessageBoxW(test_app(), NULL, L"Attach debugger", L"Media viewer (CRASH)", MB_OK | MB_ICONERROR));
@@ -1194,6 +1309,8 @@ int _test_exception_filter(const char* thread_name, /*DWORD*/unsigned long code)
    into the debugger. */
 __declspec(noreturn) void _app_assert(const char* expr, const char* file, int line, const char* func)
 {
+    CONTEXT ctx;
+    RtlCaptureContext(&ctx);
     const char* last_test = NULL;
     if (stubs_active()) {
         TestContext* ctx = test_try_getcontext();
@@ -1209,7 +1326,7 @@ restart:
                  last_test ? " during test <" : "", \
                  last_test ? last_test : "",        \
                  last_test ? ">" : "", expr
-    _test_report_context();
+    _test_report_context(&ctx);
     printf(MSG_FMT, MSG_ARGS);
     if (stubs_active()) {
         printf("subsequent tests were skipped\n");
@@ -1247,6 +1364,7 @@ void _gle_emit_warning(const char* expr, const char* file, int line, const char*
         return; /* Deal with functions that return error-values but don't set errors. */
     if (!stubs_active() && !IsDebuggerPresent())
         return;
+    if (stubs_active()) _test_subsystem_output_lock();
     gle_output_string("[warn:");
     const TestContext* ctx = test_try_getcontext();
     if (ctx) {
@@ -1267,5 +1385,57 @@ void _gle_emit_warning(const char* expr, const char* file, int line, const char*
     gle_output_string(gle_message);
     free(gle_message);
     gle_output_string("\n");
+    if (stubs_active()) _test_subsystem_output_unlock();
+}
+
+
+#include <tlhelp32.h>
+
+static void dump_thread_stacks(void)
+{
+    DWORD pid = GetCurrentProcessId();
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, pid);
+    if (snap == INVALID_HANDLE_VALUE) {
+        char* why = win_error_text(GetLastError());
+        printf("snapshot failed: %s\n", why);
+        fflush(stdout);
+        free(why);
+        return;
+    }
+
+    THREADENTRY32 te;
+    te.dwSize = sizeof te;
+    if (Thread32First(snap, &te)) {
+        do {
+            if (te.th32OwnerProcessID == pid && te.th32ThreadID != GetCurrentThreadId()) {
+                HANDLE th = OpenThread(THREAD_GET_CONTEXT | THREAD_SUSPEND_RESUME, FALSE, te.th32ThreadID);
+                if (!th) {
+                    char* why = win_error_text(GetLastError());
+                    printf("  OpenThread(%lu) failed: %s\n", te.th32ThreadID, why);
+                    fflush(stdout);
+                    free(why);
+                } else {
+                    printf("Thread %lu (%#lx):\n", te.th32ThreadID, te.th32ThreadID);
+                    fflush(stdout);
+                    CONTEXT c;
+                    memset(&c, 0, sizeof c);
+                    c.ContextFlags = CONTEXT_FULL;
+                    (void)SuspendThread(th);
+                    if (GetThreadContext(th, &c)) {
+                        print_stack(&c);
+                    } else {
+                        char *why = win_error_text(GetLastError());
+                        printf("  Unable to query context: %s\n", why);
+                        fflush(stdout);
+                        free(why);
+                    }
+                    (void)ResumeThread(th);
+                    (void)CloseHandle(th);
+                }
+            }
+            te.dwSize = sizeof te;
+        } while (Thread32Next(snap, &te));
+    }
+    (void)CloseHandle(snap);
 }
 #endif // _DEBUG
