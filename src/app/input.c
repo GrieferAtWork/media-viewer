@@ -604,7 +604,8 @@ void input_handle_middle_release(Window* win, int x, int y)
     in->_middle_zoom = false;
 
     HWND hwnd = window_handle(win);
-    if (!in->_button_down && GetCapture() == hwnd) gle_warnif(!ReleaseCapture());
+    if (!in->_button_down && app_GetCapture(window_app(win)) == hwnd)
+        gle_warnif(!app_ReleaseCapture(window_app(win)));
     SetCursor(input_cursor_at(win, x, y));
 }
 
@@ -746,8 +747,8 @@ void test_ui_send_key_combo(Window* win, int vk, int mods)
    reports invisible no matter what the app did. */
 bool test_ui_control_is_shown(HWND hwnd)
 {
-    if (!hwnd || !app_IsWindow(NULL, hwnd)) return false;
-    return (app_GetWindowLongPtrW(NULL, hwnd, GWL_STYLE) & WS_VISIBLE) != 0;
+    if (!hwnd || !app_IsWindow(mainthread_try_getapp(), hwnd)) return false;
+    return (app_GetWindowLongPtrW(mainthread_try_getapp(), hwnd, GWL_STYLE) & WS_VISIBLE) != 0;
 }
 
 bool test_ui_click_button(Window* win, HWND hwnd)

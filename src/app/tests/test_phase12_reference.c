@@ -403,9 +403,9 @@ static void t12_30_video_without_picture(Window* win)
 const Test phase12_reference_tests[] = {
     INTEGRATION_TEST("T12.10", "a still image copies its quoted path",            t12_10_still_image),
     INTEGRATION_TEST("T12.11", "animated media carry the frame's time",           t12_11_animation_frame),
-    INTEGRATION_TEST("T12.12", "text copies the caret line only while focused",   t12_12_text_caret_line),
-    INTEGRATION_TEST("T12.13", "a text selection copies its line/column range",   t12_13_text_selection),
-    INTEGRATION_TEST("T12.14", "a media pair copies \"<media>, <text>\"",         t12_14_media_pair),
+    REAL_INTEGRATION_TEST("T12.12", "text copies the caret line only while focused",   t12_12_text_caret_line),
+    REAL_INTEGRATION_TEST("T12.13", "a text selection copies its line/column range",   t12_13_text_selection),
+    REAL_INTEGRATION_TEST("T12.14", "a media pair copies \"<media>, <text>\"",         t12_14_media_pair),
     INTEGRATION_TEST("T12.15", "the menu entry, its glyph and ctrl+shift+c",      t12_15_menu_and_key),
     INTEGRATION_TEST("T12.29", "a video carries its playback position",           t12_29_video_position),
     INTEGRATION_TEST("T12.30", "a video that failed to decode carries no position", t12_30_video_without_picture),

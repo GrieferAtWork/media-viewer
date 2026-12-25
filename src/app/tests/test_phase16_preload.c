@@ -1226,7 +1226,7 @@ const Test phase16_preload_tests[] = {
     INTEGRATION_TEST("T16.13", "no threads: only navigation fills a slot",            t16_13_cap_zero_caches_only_through_navigation),
     INTEGRATION_TEST("T16.14", "no prev count: the leaving object is freed",          t16_14_cap_zero_without_prev_count_frees_it),
     INTEGRATION_TEST("T16.15", "a cached text item holds its document, no pane",      t16_15_text_neighbour_cached_without_pane),
-    INTEGRATION_TEST("T16.16", "a shown text item opens its document",                t16_16_text_neighbour_shows_its_document_when_shown),
+    REAL_INTEGRATION_TEST("T16.16", "a shown text item opens its document",                t16_16_text_neighbour_shows_its_document_when_shown),
     INTEGRATION_TEST("T16.17", "a cached video decodes silently",                     t16_17_video_neighbour_cached_silently),
     INTEGRATION_TEST("T16.18", "the cached video is shown without a wait",            t16_18_video_shown_without_a_wait),
     INTEGRATION_TEST("T16.19", "a cached vector keeps geometry, no raster",           t16_19_vector_cached_without_raster),
@@ -1244,6 +1244,6 @@ const Test phase16_preload_tests[] = {
     INTEGRATION_TEST("T16.41", "an ended cached decode holds no worker",              t16_41_every_cached_worker_returns_to_the_pool),
     INTEGRATION_TEST("T16.45", "a navigation burst claims no worker without a loader", t16_45_a_navigation_burst_leaves_no_worker_in_between),
     INTEGRATION_TEST("T16.46", "error controls follow the item that painted them",    t16_46_error_controls_follow_the_item),
-    INTEGRATION_TEST("T16.47", "a split unit does not use up the forward slots",      t16_47_a_split_unit_leaves_the_slots_full),
+    REAL_INTEGRATION_TEST("T16.47", "a split unit does not use up the forward slots",      t16_47_a_split_unit_leaves_the_slots_full),
     TEST_TABLE_END
 };

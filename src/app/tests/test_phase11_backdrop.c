@@ -220,8 +220,13 @@ static void t11_34_the_loading_text_survives_a_pan(Window* win)
     Frame* f = test_frame_capture(win, window_render(win));
 
     int box_x = pane.x + tx, box_y = pane.y + ty;
+    int pl, pt, pr, pb, pn;
+    gle_warnif(!ink_box(f, pane.x, pane.y, pane.x + pane.w, pane.y + pane.h,
+                        &pl, &pt, &pr, &pb, &pn));
     expect(text_ink(f, box_x, box_y, box_x + tw, box_y + th) > 0,
-           "the loading text vanished when the pane was panned");
+           "the loading text vanished when the pane was panned: ink in the pane "
+           "%d px at %d,%d..%d,%d, text box %d,%d %dx%d",
+           pn, pl, pt, pr, pb, box_x, box_y, tw, th);
 
     /* The media arrives: its own pixels replace the backdrop and the text. */
     test_loader_release(slow);
@@ -372,9 +377,9 @@ static void t11_36_a_decoding_video_is_paced_by_its_own_clock(Window* win)
 }
 
 const Test phase11_backdrop_tests[] = {
-    INTEGRATION_TEST("T11.33", "a decoding side keeps the media pane it replaced",        t11_33_a_decoding_side_keeps_the_media_pane),
-    INTEGRATION_TEST("T11.34", "the loading text survives a pan and ends with the media", t11_34_the_loading_text_survives_a_pan),
-    INTEGRATION_TEST("T11.35", "a unit without side B has no text pane",                  t11_35_a_unit_without_side_b_has_no_text_pane),
+    REAL_INTEGRATION_TEST("T11.33", "a decoding side keeps the media pane it replaced",        t11_33_a_decoding_side_keeps_the_media_pane),
+    REAL_INTEGRATION_TEST("T11.34", "the loading text survives a pan and ends with the media", t11_34_the_loading_text_survives_a_pan),
+    REAL_INTEGRATION_TEST("T11.35", "a unit without side B has no text pane",                  t11_35_a_unit_without_side_b_has_no_text_pane),
     INTEGRATION_TEST("T11.36", "a video behind the backdrop is paced by its own clock",    t11_36_a_decoding_video_is_paced_by_its_own_clock),
     TEST_TABLE_END
 };

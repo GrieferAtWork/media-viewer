@@ -519,20 +519,20 @@ static void t11_32_the_class_follows_the_panes(Window* win)
 }
 
 const Test phase11_tests[] = {
-    INTEGRATION_TEST("T11.1",  "pane shown for a text media",          t11_1_pane_shown),
-    INTEGRATION_TEST("T11.2",  "pane covers the display area",           t11_2_pane_covers_the_display_area),
+    REAL_INTEGRATION_TEST("T11.1",  "pane shown for a text media",          t11_1_pane_shown),
+    REAL_INTEGRATION_TEST("T11.2",  "pane covers the display area",           t11_2_pane_covers_the_display_area),
     UNIT_TEST("T11.3",  "LF, CRLF and CR normalized",           t11_3_line_endings),
     UNIT_TEST("T11.4",  "six encodings, one document",          t11_4_encodings),
-    INTEGRATION_TEST("T11.5",  "a focused pane owns the keystrokes",   t11_5_focus_owns_the_keys),
-    INTEGRATION_TEST("T11.6",  "pane hidden when the media changes",   t11_6_leaving_and_returning),
-    INTEGRATION_TEST("T11.7",  "navigating across a text item",        t11_7_navigation_over_text),
+    REAL_INTEGRATION_TEST("T11.5",  "a focused pane owns the keystrokes",   t11_5_focus_owns_the_keys),
+    REAL_INTEGRATION_TEST("T11.6",  "pane hidden when the media changes",   t11_6_leaving_and_returning),
+    REAL_INTEGRATION_TEST("T11.7",  "navigating across a text item",        t11_7_navigation_over_text),
     INTEGRATION_TEST("T11.8",  "a .txt that is not text",              t11_8_txt_that_is_not_text),
-    INTEGRATION_TEST("T11.9",  "empty text and a resize",              t11_9_empty_text_and_resize),
+    REAL_INTEGRATION_TEST("T11.9",  "empty text and a resize",              t11_9_empty_text_and_resize),
     UNIT_TEST("T11.10", "NUL bytes stay in the document",       t11_10_documents_with_nul_bytes),
-    INTEGRATION_TEST("T11.11", "keys the pane does not consume",       t11_11_keys_the_pane_does_not_consume),
-    INTEGRATION_TEST("T11.12", "mouse buttons over the pane",          t11_12_x_buttons_on_the_pane),
+    REAL_INTEGRATION_TEST("T11.11", "keys the pane does not consume",       t11_11_keys_the_pane_does_not_consume),
+    REAL_INTEGRATION_TEST("T11.12", "mouse buttons over the pane",          t11_12_x_buttons_on_the_pane),
     UNIT_TEST("T11.23", "invalid UTF-8 is read as CP1252",      t11_23_invalid_utf8_falls_back_to_cp1252),
-    SOLO_INTEGRATION_TEST("T11.31", "two panes live side by side",          t11_31_two_panes_coexist),
-    SOLO_INTEGRATION_TEST("T11.32", "the class follows the live panes",     t11_32_the_class_follows_the_panes),
+    REAL_SOLO_INTEGRATION_TEST("T11.31", "two panes live side by side",          t11_31_two_panes_coexist),
+    REAL_SOLO_INTEGRATION_TEST("T11.32", "the class follows the live panes",     t11_32_the_class_follows_the_panes),
     TEST_TABLE_END
 };

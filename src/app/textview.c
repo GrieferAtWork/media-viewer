@@ -144,7 +144,7 @@ static void set_number_margin(const TextView* tv)
    read. */
 static LRESULT pane_window_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
-    TextView* tv = (TextView*)(intptr_t)app_GetWindowLongPtrW(NULL, hwnd, GWLP_USERDATA);
+    TextView* tv = (TextView*)(intptr_t)app_GetWindowLongPtrW(mainthread_try_getapp(), hwnd, GWLP_USERDATA);
 
     switch (msg) {
         case WM_XBUTTONDOWN:
@@ -152,8 +152,8 @@ static LRESULT pane_window_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             POINT p = { (int)(short)LOWORD(lp), (int)(short)HIWORD(lp) };
             HWND parent = tv ? window_handle(tv->_owner_window) : NULL;
             if (parent) {
-                gle_warnif(!app_ClientToScreen(NULL, hwnd, &p));
-                app_ScreenToClient(NULL, parent, &p);
+                gle_warnif(!app_ClientToScreen(mainthread_try_getapp(), hwnd, &p));
+                app_ScreenToClient(mainthread_try_getapp(), parent, &p);
             }
             input_handle_x_button(tv->_owner_window, p.x, p.y, (int)HIWORD(wp));
             return 0;
@@ -162,7 +162,7 @@ static LRESULT pane_window_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             return 0;
     }
 
-    return app_CallWindowProcW(NULL, tv ? tv->_base_proc : DefWindowProcW, hwnd, msg, wp, lp);
+    return app_CallWindowProcW(mainthread_try_getapp(), tv ? tv->_base_proc : DefWindowProcW, hwnd, msg, wp, lp);
 }
 
 /* Open the pane window. Scintilla's classes are registered for as long as the

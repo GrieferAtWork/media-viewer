@@ -698,7 +698,7 @@ static void t6_26_drag_past_the_window_edge(Window* win)
     int far_x = cl.right + 200;                 /* outside the client area */
 
     test_ui_mouse_down(win, start_x, start_y);
-    expect(GetCapture() == window_handle(win), "the press did not take mouse capture");
+    expect(app_GetCapture(test_app()) == window_handle(win), "the press did not take mouse capture");
 
     MediaRect before = test_display_rect(win);
     test_ui_mouse_move(win, cl.right - 1, start_y);
@@ -709,7 +709,7 @@ static void t6_26_drag_past_the_window_edge(Window* win)
            after.x0 - before.x0, far_x - start_x);
 
     test_ui_mouse_up(win, far_x, start_y);                /* released outside the window */
-    expect(GetCapture() == NULL, "the release left mouse capture in place");
+    expect(app_GetCapture(test_app()) == NULL, "the release left mouse capture in place");
     expect(!test_input_drag_active(win), "the drag was still active after the release");
 
     MediaRect now = test_display_rect(win);
@@ -741,7 +741,7 @@ static void t6_27_capture_lost_ends_drag(Window* win)
     test_input_pump(win);
     expect(test_input_drag_active(win), "a repeated capture ended the drag");
 
-    gle_warnif(!ReleaseCapture());        /* the system takes the capture away */
+    gle_warnif(!app_ReleaseCapture(test_app()));        /* the capture is taken away */
     test_input_pump(win);
 
     expect(!test_input_drag_active(win), "the drag survived the lost capture");
@@ -1076,7 +1076,7 @@ static void t6_45_a_drag_shows_the_pan_cursor(Window* win)
 
     test_ui_mouse_up(win, x + 30, y);
     expect(input_cursor_at(win, x + 30, y) == arrow, "the pointer kept the pan arrow after the release");
-    expect(GetCapture() == NULL, "the release left mouse capture in place");
+    expect(app_GetCapture(test_app()) == NULL, "the release left mouse capture in place");
 
     test_frame_free(f);
 }

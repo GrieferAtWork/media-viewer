@@ -64,7 +64,7 @@ static int coord_y(LPARAM lp) { return (int)(short)HIWORD(lp); }
 /* The object a window message belongs to. */
 static Window* window_of(HWND hwnd)
 {
-    return (Window*)app_GetWindowLongPtrW(NULL, hwnd, GWLP_USERDATA);
+    return (Window*)app_GetWindowLongPtrW(mainthread_try_getapp(), hwnd, GWLP_USERDATA);
 }
 
 /* The window the pointer's mouse messages reach while it sits on this one: the
@@ -543,7 +543,7 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             free((void*)lp);
             return 0;
         }
-        return app_DefWindowProcW(NULL, hwnd, msg, wp, lp);
+        return app_DefWindowProcW(mainthread_try_getapp(), hwnd, msg, wp, lp);
     }
 
     switch (msg) {
@@ -773,13 +773,14 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
         case WM_LBUTTONUP:
             if (layer_menu_pointer_up(window_layer_menu(w), coord_x(lp), coord_y(lp))) {
-                if (GetCapture() == hwnd) gle_warnif(!ReleaseCapture());
+                if (app_GetCapture(w->_app) == hwnd) gle_warnif(!app_ReleaseCapture(w->_app));
                 return 0;
             }
             input_handle_mouse_up(w, coord_x(lp), coord_y(lp));
             /* A middle-button hold still needs the pointer's moves: the capture
                goes only when nothing else is held. */
-            if (GetCapture() == hwnd && !input_middle_zoom_active(w)) gle_warnif(!ReleaseCapture());
+            if (app_GetCapture(w->_app) == hwnd && !input_middle_zoom_active(w))
+                gle_warnif(!app_ReleaseCapture(w->_app));
             SetCursor(input_cursor_at(w, coord_x(lp), coord_y(lp)));
             return 0;
 
@@ -810,7 +811,7 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                control appeared): the drag is over, so the media stops following
                the pointer. Re-capturing the mouse for this same window also
                reports a change, which is not a loss. */
-            if (GetCapture() != hwnd) input_handle_capture_lost(w);
+            if (app_GetCapture(w->_app) != hwnd) input_handle_capture_lost(w);
             return 0;
 
         case WM_QUERYENDSESSION: {
@@ -970,8 +971,9 @@ Window* window_create(Application* app, const char* title)
     if (window_pointer_is_over(w)) touchpad_motion_open(window_touchpad(w));
 
     /* Files dropped on the window open in it. The OLE registration can fail;
-       the shell's WM_DROPFILES path works either way. */
-    gle_warnif(!drop_target_init(window_drop_target(w), w));
+       the shell's WM_DROPFILES path works either way. A stand-in window has no
+       system handle to register. */
+    if (!app_fake_windows(app)) gle_warnif(!drop_target_init(window_drop_target(w), w));
 
     ui_invalidate(window_render(w));
     return w;

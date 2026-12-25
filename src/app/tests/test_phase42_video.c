@@ -105,7 +105,7 @@ static void t42_39_a_video_frame_covers_the_backdrop(Window* win)
 }
 
 const Test phase42_video_tests[] = {
-    INTEGRATION_TEST("T42.38", "a playing video advances on the pane",            t42_38_a_playing_video_advances_on_the_pane),
-    INTEGRATION_TEST("T42.39", "a video frame covers the media background",       t42_39_a_video_frame_covers_the_backdrop),
+    REAL_INTEGRATION_TEST("T42.38", "a playing video advances on the pane",            t42_38_a_playing_video_advances_on_the_pane),
+    REAL_INTEGRATION_TEST("T42.39", "a video frame covers the media background",       t42_39_a_video_frame_covers_the_backdrop),
     { 0, NULL, NULL }
 };

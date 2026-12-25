@@ -997,7 +997,7 @@ const Test phase2_tests[] = {
     UNIT_TEST("T2.11", "closed-window controls are not clickable", t2_11_closed_window_controls),
     INTEGRATION_TEST("T2.16", "a DPI change re-fits the window and buffers", t2_16_dpi_change_refits),
     UNIT_TEST("T2.17", "the title bar names the item on screen", t2_17_title_names_the_item),
-    INTEGRATION_TEST("T2.18", "a view-order step keeps the title on the item", t2_18_title_follows_a_view_order_step),
+    REAL_INTEGRATION_TEST("T2.18", "a view-order step keeps the title on the item", t2_18_title_follows_a_view_order_step),
     UNIT_TEST("T2.27", "the title mode picks the title-bar text", t2_27_title_mode_selects_the_text),
     TEST_TABLE_END,
 };

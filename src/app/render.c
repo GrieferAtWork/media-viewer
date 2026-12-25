@@ -534,7 +534,7 @@ void render_paint(Render* r, HDC dc)
 bool render_input_pending(void)
 {
     MSG msg;
-    if (app_PeekMessageW(NULL, &msg, NULL, 0, (UINT)-1,
+    if (app_PeekMessageW(mainthread_try_getapp(), &msg, NULL, 0, (UINT)-1,
                      PM_NOREMOVE | PM_QS_INPUT | PM_QS_PAINT |
                      PM_QS_SENDMESSAGE | PM_QS_POSTMESSAGE))
         return true;

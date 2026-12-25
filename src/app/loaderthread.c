@@ -101,6 +101,20 @@ void loader_clear_stage(MediaStage* s)
     s->pixels = pixels;
 }
 
+/* The pane device this loader draws into, referenced once. The UI thread reads
+   loader state while holding the pane's device lock, so the reference is taken
+   outside loader->_lock. A pane built after this loader started is picked up
+   here. Caller holds neither lock. */
+void loader_take_device(LoaderThread* loader)
+{
+    Window* win = loader->_owner_window;
+    if (!win) return;
+    GpuRenderer* gpu = render_gpu_hold(window_render(win));
+    if (!gpu) return;
+    if (InterlockedCompareExchangePointer(&loader->_device_ref, gpu, NULL) != NULL)
+        gpu_release_device(gpu);
+}
+
 /* A stage with a picture goes to the device before it is queued: the decode
    thread uploads what it produced, the UI thread only draws. No-op when the
    window has no pane renderer. Caller holds loader->_lock. */
@@ -112,9 +126,6 @@ static void stage_upload(LoaderThread* loader, MediaStage* s)
     if (!win) return;
     if (config_gpu_rendering(window_config(win), s->kind, s->info.frames > 1) == GPU_RENDER_NONE) return;
 
-    /* A pane built after this loader started is taken here; the reference stays
-       with the loader until it is finished. */
-    if (!loader->_device_ref) loader->_device_ref = render_gpu_hold(window_render(win));
     GpuRenderer* gpu = loader->_device_ref;
     if (!gpu) return;
 
@@ -157,6 +168,8 @@ void publish_stage_locked(LoaderThread* loader, MediaStage* s)
 
 void publish_stage(LoaderThread* loader, MediaStage* s)
 {
+    loader_take_device(loader);
+
     /* The nudge goes out while the stage is still under the lock: a waiter that
        can see the queued stage has therefore also had the message posted. */
     AcquireSRWLockExclusive(&loader->_lock);
@@ -466,6 +479,7 @@ static void recompose_picture(LoaderThread* loader, LayerState* want, int want_c
 
     LoadStatus st = handler->first(ctx, &pixels, true, &frame, decode_cancel, &cookie);
 
+    loader_take_device(loader);
     AcquireSRWLockExclusive(&loader->_lock);
     loader->_recompose_done   = loader->_recompose_asked;
     loader->_recompose_thread = GetCurrentThreadId();
@@ -628,6 +642,7 @@ static void loader_body_impl(LoaderThread* loader, LoaderWorker* worker)
 
         /* The worker is handed back when this body ends, after the pump: whoever
            sees the loader at rest sees the worker free too. */
+        loader_take_device(loader);
         AcquireSRWLockExclusive(&loader->_lock);
         if (st < 0) {
             loader_clear_stage(&stage);
@@ -678,7 +693,7 @@ bool loader_thread_init(LoaderThread* loader, struct Media* media,
     loader->_media = media;
     loader->_app   = window_app(owner_window);
     loader->_owner_window = owner_window;
-    loader->_device_ref   = render_gpu_hold(window_render(owner_window));
+    loader_take_device(loader);
     loader->_path   = heap_strdup(path);
     if (!loader->_path) { util_set_error("loader_thread_init: out of memory"); return false; }
 

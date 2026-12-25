@@ -530,7 +530,7 @@ static void t12_9_watch_ends_with_its_last_registration(Window* win)
 const Test phase12_watch_tests[] = {
     INTEGRATION_TEST("T12.1", "a rewritten file reloads the unit on screen",      t12_1_written_file_reloads),
     INTEGRATION_TEST("T12.2", "one live watch, on the media file and its directory", t12_2_one_watch_per_window),
-    INTEGRATION_TEST("T12.3", "a split unit spanning two directories watches both", t12_3_split_unit_watches_both_directories),
+    REAL_INTEGRATION_TEST("T12.3", "a split unit spanning two directories watches both", t12_3_split_unit_watches_both_directories),
     INTEGRATION_TEST("T12.4", "watch-changes off arms nothing and reloads nothing", t12_4_monitoring_off),
     INTEGRATION_TEST("T12.5", "a deleted file steps the cursor to the next one",  t12_5_delete_moves_to_next),
     INTEGRATION_TEST("T12.6", "an automatic reload keeps zoom and pan",           t12_6_reload_keeps_zoom_and_pan),

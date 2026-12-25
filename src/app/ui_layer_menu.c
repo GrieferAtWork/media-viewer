@@ -287,8 +287,8 @@ bool layer_menu_pointer_move(LayerMenu* menu, int x, int y)
    relative to itself, the client point is the list's box plus them. */
 static LRESULT CALLBACK layer_menu_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
-    LayerMenu* menu = (LayerMenu*)app_GetWindowLongPtrW(NULL, hwnd, GWLP_USERDATA);
-    if (!menu) return app_DefWindowProcW(NULL, hwnd, msg, wp, lp);
+    LayerMenu* menu = (LayerMenu*)app_GetWindowLongPtrW(mainthread_try_getapp(), hwnd, GWLP_USERDATA);
+    if (!menu) return app_DefWindowProcW(mainthread_try_getapp(), hwnd, msg, wp, lp);
 
     switch (msg) {
         case WM_ERASEBKGND:

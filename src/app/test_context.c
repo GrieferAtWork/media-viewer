@@ -5,6 +5,7 @@
 #include <windows.h>
 
 #include "test_context.h"
+#include "stubs.h"         /* stubs_active() */
 
 /* --------------------------------------------------------------------------
    test_context.c - the self-test suite's single state object. Everything the

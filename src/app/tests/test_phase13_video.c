@@ -889,7 +889,7 @@ const Test phase13_video_tests[] = {
     INTEGRATION_TEST("T13.13", "a frame composite paints nothing beside the media rect", t13_13_a_frame_leaves_the_backdrop),
     INTEGRATION_TEST("T13.22", "the frames are held to the sink's audio clock",    t13_22_audio_sync),
     INTEGRATION_TEST("T13.23", "the audio clock restarts with a seek",            t13_23_sync_after_seek),
-    INTEGRATION_TEST("T13.24", "a split video keeps its sound and loops",         t13_24_split_video_keeps_its_audio),
+    REAL_INTEGRATION_TEST("T13.24", "a split video keeps its sound and loops",         t13_24_split_video_keeps_its_audio),
     INTEGRATION_TEST("T13.26", "the looped run is decoded before the wrap",       t13_26_soft_loop),
     UNIT_TEST("T13.25", "the audio engine accepts a thread already in an STA apartment", t13_25_sink_shares_an_existing_apartment),
     TEST_TABLE_END

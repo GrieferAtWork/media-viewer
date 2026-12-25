@@ -67,7 +67,7 @@ static void rename_dialog_free(RenameDialog* r);
 static RenameDialog* rename_object(HWND hwnd)
 {
     if (!hwnd) return NULL;
-    return (RenameDialog*)app_GetWindowLongPtrW(NULL, hwnd, GWLP_USERDATA);
+    return (RenameDialog*)app_GetWindowLongPtrW(mainthread_try_getapp(), hwnd, GWLP_USERDATA);
 }
 
 static int rename_smaller(int a, int b) { return a < b ? a : b; }
@@ -420,13 +420,13 @@ void rename_dialog_close(RenameDialog* r)
 /* Enter confirms and Escape closes, whatever holds the keyboard focus. */
 static LRESULT CALLBACK field_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
-    RenameDialog* r = rename_object(app_GetParent(NULL, hwnd));
+    RenameDialog* r = rename_object(app_GetParent(mainthread_try_getapp(), hwnd));
     if (r && msg == WM_KEYDOWN && (wp == VK_RETURN || wp == VK_ESCAPE)) {
         if (wp == VK_RETURN) rename_dialog_confirm(r);
         else                 rename_dialog_close(r);
         return 0;
     }
-    return app_CallWindowProcW(r ? window_app(r->_owner) : NULL, r ? r->_field_proc : DefWindowProcW, hwnd, msg, wp, lp);
+    return app_CallWindowProcW(mainthread_try_getapp(), r ? r->_field_proc : DefWindowProcW, hwnd, msg, wp, lp);
 }
 
 static LRESULT rename_command(RenameDialog* r, WPARAM wp)
@@ -506,7 +506,7 @@ static RenameDialog* rename_build(HWND hwnd, Window* owner)
 static LRESULT CALLBACK rename_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
     RenameDialog* r = rename_object(hwnd);
-    if (!r) return app_DefWindowProcW(NULL, hwnd, msg, wp, lp);
+    if (!r) return app_DefWindowProcW(mainthread_try_getapp(), hwnd, msg, wp, lp);
 
     switch (msg) {
         case WM_ACTIVATE:

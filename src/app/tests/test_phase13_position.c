@@ -411,6 +411,6 @@ const Test phase13_position_tests[] = {
     UNIT_TEST("T13.37", "switches off write nothing",                   t13_37_off_switch_means_no_file),
     INTEGRATION_TEST("T13.34", "a video resumes where it stopped",      t13_34_video_resumes),
     INTEGRATION_TEST("T13.35", "an animation resumes at its frame",     t13_35_animation_resumes),
-    INTEGRATION_TEST("T13.36", "a text pane resumes at its place",      t13_36_text_resumes),
+    REAL_INTEGRATION_TEST("T13.36", "a text pane resumes at its place",      t13_36_text_resumes),
     TEST_TABLE_END
 };

@@ -499,35 +499,37 @@ static SRWLOCK        g_pane_class_lock = SRWLOCK_INIT;
    and a raw-input report names a device: neither needs mapping. */
 static LRESULT hand_mouse_to_owner(HWND pane, UINT message, WPARAM wParam, LPARAM lParam)
 {
-    HWND owner = app_GetParent(NULL, pane);
-    if (!owner) return app_DefWindowProcW(NULL, pane, message, wParam, lParam);
+    Application* app = mainthread_try_getapp();
+    HWND owner = app_GetParent(app, pane);
+    if (!owner) return app_DefWindowProcW(app, pane, message, wParam, lParam);
 
     if (message == WM_MOUSEWHEEL || message == WM_MOUSEHWHEEL || message == WM_INPUT)
-        return app_SendMessageW(NULL, owner, message, wParam, lParam);
+        return app_SendMessageW(app, owner, message, wParam, lParam);
 
     POINT p;
     p.x = (int)LOWORD(lParam);
     p.y = (int)HIWORD(lParam);
-    gle_warnif(!app_MapWindowPoints(NULL, pane, owner, &p, 1));
-    return app_SendMessageW(NULL, owner, message, wParam, MAKELPARAM((short)p.x, (short)p.y));
+    gle_warnif(!app_MapWindowPoints(app, pane, owner, &p, 1));
+    return app_SendMessageW(app, owner, message, wParam, MAKELPARAM((short)p.x, (short)p.y));
 }
 
 static LRESULT WINAPI pane_window_proc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
 {
+    Application* app = mainthread_try_getapp();
     switch (message) {
         case WM_ERASEBKGND:
             return 1;                        /* the swap chain covers every pixel */
         case WM_PAINT: {
             PAINTSTRUCT ps;
-            app_BeginPaint(NULL, hwnd, &ps);
-            app_EndPaint(NULL, hwnd, &ps);
+            app_BeginPaint(app, hwnd, &ps);
+            app_EndPaint(app, hwnd, &ps);
             return 0;
         }
         case WM_SETCURSOR:
             /* The pane has no cursor of its own: the owner picks it from the
                pointer's position, which is the media rect the pane covers. */
             if (LOWORD(lParam) == HTCLIENT) return hand_mouse_to_owner(hwnd, message, wParam, lParam);
-            return app_DefWindowProcW(NULL, hwnd, message, wParam, lParam);
+            return app_DefWindowProcW(mainthread_try_getapp(), hwnd, message, wParam, lParam);
         case WM_MOUSEMOVE:
         case WM_MOUSELEAVE:
         case WM_LBUTTONDOWN:
@@ -546,7 +548,7 @@ static LRESULT WINAPI pane_window_proc(HWND hwnd, UINT message, WPARAM wParam, L
         case WM_INPUT:
             return hand_mouse_to_owner(hwnd, message, wParam, lParam);
         default:
-            return app_DefWindowProcW(NULL, hwnd, message, wParam, lParam);
+            return app_DefWindowProcW(mainthread_try_getapp(), hwnd, message, wParam, lParam);
     }
 }
 

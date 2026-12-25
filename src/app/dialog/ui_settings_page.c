@@ -410,9 +410,9 @@ static void place_page(SettingsWindow* s, const ConfigKey* table, UINT dpi)
 static void set_button_state(HWND h, bool enabled)
 {
     if (!h) return;
-    if (app_IsWindowEnabled(NULL, h) != (BOOL)enabled) {
-        app_EnableWindow(NULL, h, enabled);
-        gle_warnif(!app_InvalidateRect(NULL, h, NULL, FALSE));   /* EnableWindow does not repaint */
+    if (app_IsWindowEnabled(mainthread_try_getapp(), h) != (BOOL)enabled) {
+        app_EnableWindow(mainthread_try_getapp(), h, enabled);
+        gle_warnif(!app_InvalidateRect(mainthread_try_getapp(), h, NULL, FALSE));   /* EnableWindow does not repaint */
     }
 }
 

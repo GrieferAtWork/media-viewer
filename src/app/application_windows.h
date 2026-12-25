@@ -7,10 +7,9 @@
 /* --------------------------------------------------------------------------
    application_windows.c - every window operation the app performs goes through
    an app_* wrapper whose first argument is the app the operation belongs to.
-   A call whose app is not in reach - a message procedure's first lookup of its
-   own object, a process-wide message queue, a window the app does not own -
-   passes NULL. In a build without the self-test suite the wrappers are macros
-   that call the system function directly.
+   A call made inside a message procedure has no object in reach and passes
+   mainthread_try_getapp(). In a build without the self-test suite the wrappers
+   are macros that call the system function directly.
    -------------------------------------------------------------------------- */
 
 #ifdef WITHOUT_TESTS
@@ -50,6 +49,8 @@
 #define app_GetFocus(app)                    GetFocus()
 #define app_SetFocus(app, ...)               SetFocus(__VA_ARGS__)
 #define app_SetCapture(app, ...)             SetCapture(__VA_ARGS__)
+#define app_GetCapture(app)                  GetCapture()
+#define app_ReleaseCapture(app)              ReleaseCapture()
 #define app_GetWindowThreadProcessId(app, ...) GetWindowThreadProcessId(__VA_ARGS__)
 #define app_ClientToScreen(app, ...)         ClientToScreen(__VA_ARGS__)
 #define app_ScreenToClient(app, ...)         ScreenToClient(__VA_ARGS__)
@@ -129,6 +130,8 @@ BOOL      app_GetWindowPlacement(Application* _app, HWND hWnd, WINDOWPLACEMENT* 
 HWND      app_GetFocus(Application* _app);
 HWND      app_SetFocus(Application* _app, HWND hWnd);
 HWND      app_SetCapture(Application* _app, HWND hWnd);
+HWND      app_GetCapture(Application* _app);
+BOOL      app_ReleaseCapture(Application* _app);
 DWORD     app_GetWindowThreadProcessId(Application* _app, HWND hWnd, LPDWORD lpdwProcessId);
 BOOL      app_ClientToScreen(Application* _app, HWND hWnd, LPPOINT lpPoint);
 BOOL      app_ScreenToClient(Application* _app, HWND hWnd, LPPOINT lpPoint);

@@ -625,16 +625,16 @@ const Test phase14_dialog_tests[] = {
     INTEGRATION_TEST("T14.2", "Confirm renames the file",          t14_2_confirm_renames),
     INTEGRATION_TEST("T14.3", "Cancel changes nothing",            t14_3_cancel_no_effect),
     INTEGRATION_TEST("T14.4", "a taken name is refused",           t14_4_collision),
-    INTEGRATION_TEST("T14.5", "extension change re-detects kind",  t14_5_extension_change),
+    REAL_INTEGRATION_TEST("T14.5", "extension change re-detects kind",  t14_5_extension_change),
     INTEGRATION_TEST("T14.6", "show in Explorer stub",             t14_6_show_in_explorer_stub),
     INTEGRATION_TEST("T14.13", "the edit has the focus and the stem selected", t14_13_field_focus_and_stem_selection),
     TEST_TABLE_END
 };
 
 const Test phase14_pair_tests[] = {
-    INTEGRATION_TEST("T14.7",  "a pair renames as a whole",        t14_7_pair_renamed_together),
-    INTEGRATION_TEST("T14.8",  "paired extension is locked",       t14_8_pair_extension_locked),
-    INTEGRATION_TEST("T14.9",  "a refused rename stays open",      t14_9_refused_rename_stays),
+    REAL_INTEGRATION_TEST("T14.7",  "a pair renames as a whole",        t14_7_pair_renamed_together),
+    REAL_INTEGRATION_TEST("T14.8",  "paired extension is locked",       t14_8_pair_extension_locked),
+    REAL_INTEGRATION_TEST("T14.9",  "a refused rename stays open",      t14_9_refused_rename_stays),
     INTEGRATION_TEST("T14.10", "no media, no popup",               t14_10_no_media_no_popup),
     INTEGRATION_TEST("T14.11", "popup geometry and faces",         t14_11_popup_painted),
     INTEGRATION_TEST("T14.12", "each button face carries its label", t14_12_each_button_names_itself),

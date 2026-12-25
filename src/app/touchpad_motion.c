@@ -54,7 +54,7 @@ static void forget_pan(TouchpadMotion* m)
 static bool more_pad_packets(void)
 {
     MSG msg;
-    return app_PeekMessageW(NULL, &msg, NULL, WM_INPUT, WM_INPUT, PM_NOREMOVE) != FALSE;
+    return app_PeekMessageW(mainthread_try_getapp(), &msg, NULL, WM_INPUT, WM_INPUT, PM_NOREMOVE) != FALSE;
 }
 
 static void flush_repaint(TouchpadMotion* m)

@@ -10,12 +10,12 @@
 
 /* --------------------------------------------------------------------------
    mock_windows.c - stand-in windows for the self-test. When an app runs with
-   `fake_windows`, every app_* wrapper whose handle belongs to its mock table
-   (application_windows.c) calls the functions below instead of the system one.
-   A mock window holds what a real one holds for this app: geometry, style,
-   title, children, a message queue and a client-area pixel buffer. Nothing is
-   displayed: there is no compositor, no window manager and no z-order against
-   other processes. doc/win-wrappers.md.
+   `fake_windows`, every app_* wrapper (application_windows.c) calls the
+   functions below instead of the system one. A mock window holds what a real
+   one holds for this app: geometry, style, title, children, a message queue
+   and a client-area pixel buffer. Nothing is displayed: there is no
+   compositor, no window manager and no z-order against other processes.
+   doc/win-wrappers.md.
    -------------------------------------------------------------------------- */
 
 #ifndef WITHOUT_TESTS
@@ -23,21 +23,9 @@
 typedef struct MockWindow  MockWindow;   /* opaque: defined by mock_windows.c */
 typedef struct MockWindows MockWindows;  /* opaque: the app's mock window table */
 
-/* The app a mock call runs on: the one handed in, or the app of the test the
-   calling thread is running when no app is in reach. NULL outside a self-test. */
-Application* mock_app(Application* app);
-
-/* true when the app runs with fake windows at all. */
-bool mock_on(Application* app);
-
-/* The mock window behind `hwnd`: NULL when the handle is not one of this app's
-   fake windows (a handle of 0, a destroyed one, or a real window). */
-MockWindow* mock_window(Application* app, HWND hwnd);
-
-/* true when this call goes to the mock table: the app runs with fake windows and
-   `hwnd` is one of them. A NULL handle is a call that does not name a window
-   (creating one, reading the queue), so it stays on the mock side. */
-bool mock_here(Application* app, HWND hwnd);
+/* The fake window behind `hwnd` in this app's table: NULL when the app has no
+   such window (a handle of 0 or a destroyed one). */
+MockWindow* mock_window_of(Application* app, HWND hwnd);
 
 /* Release every fake window of this app. Called by app_fini. */
 void mock_release(Application* app);
@@ -85,6 +73,8 @@ BOOL      mock_GetWindowPlacement(Application* app, HWND hwnd, WINDOWPLACEMENT* 
 HWND      mock_GetFocus(Application* app);
 HWND      mock_SetFocus(Application* app, HWND hwnd);
 HWND      mock_SetCapture(Application* app, HWND hwnd);
+HWND      mock_GetCapture(Application* app);
+BOOL      mock_ReleaseCapture(Application* app);
 DWORD     mock_GetWindowThreadProcessId(Application* app, HWND hwnd, LPDWORD process);
 BOOL      mock_ClientToScreen(Application* app, HWND hwnd, LPPOINT point);
 BOOL      mock_ScreenToClient(Application* app, HWND hwnd, LPPOINT point);

@@ -171,6 +171,11 @@ unwinds to `main.c`'s `__try/__except`, which prints the code and stops the run.
   workers blocked on it wait on the pool's `drain` event, which is set when the last
   running test finishes. Each one is justified in the `Solo tests` table of
   `doc/selftest.md`.
+- `REAL_UNIT_TEST(...)` / `REAL_INTEGRATION_TEST(...)` / `REAL_SOLO_INTEGRATION_TEST(...)`
+  — the test needs behaviour the
+  mock window table does not imitate. `Test.real_windows` is set, so `test_attempt()`
+  clears `Application.fake_windows` before the window is created (unless the run
+  already forces real windows with `--real-windows`). doc/win-wrappers.md.
 
 Before every test attempt `test_attempt()` rebuilds the app (`test_context_reset()`),
 which starts from a fresh config holding
@@ -203,11 +208,12 @@ expect_region_is(frame, x0, y0, x1, y1, pixel_bgra_of(b, g, r, a), "what it is")
 ```
 
 `expect` is a macro: detail arguments are evaluated only on failure. The running test
-id is implicit. On failure the harness prints `FAIL <ID> <detail>`, dumps the captured
-frame to `build\selftest\fail-<ID>.png` with the offending region outlined in red, and
-records the failure. Both also fail when the region lies outside the frame — use
-`expect_region_is` for every pixel/region check; single-pixel probes (`test_frame_px`)
-are fine when the point itself is the assertion.
+id is implicit. On failure the harness prints `FAIL <ID> <detail>` and records the
+failure. `expect_region_is` additionally dumps the captured frame to
+`build\selftest\fail-<ID>.png` with the offending region outlined in red. Both also
+fail when the region lies outside the frame — use `expect_region_is` for every
+pixel/region check; single-pixel probes (`test_frame_px`) are fine when the point
+itself is the assertion.
 
 `test_probe_begin()` / `test_probe_end()` temporarily allow failures (used by `T0.1`
 to prove a broken assertion is detected).

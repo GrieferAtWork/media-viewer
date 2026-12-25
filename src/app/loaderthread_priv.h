@@ -49,6 +49,10 @@ long long loader_now_ms(LoaderThread* loader);
 /* Queue a stage and post its nudge, taking the lock. */
 void publish_stage(LoaderThread* loader, MediaStage* s);
 
+/* Reference the pane device this loader draws into, if it has one. Taken outside
+   loader->_lock: the UI thread reads loader state while holding the device lock. */
+void loader_take_device(LoaderThread* loader);
+
 /* Queue a stage and post its nudge. Caller holds loader->_lock. */
 void publish_stage_locked(LoaderThread* loader, MediaStage* s);
 

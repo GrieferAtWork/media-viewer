@@ -255,7 +255,7 @@ static bool about_register(void)
 static AboutWindow* about_object(HWND hwnd)
 {
     if (!hwnd) return NULL;
-    return (AboutWindow*)app_GetWindowLongPtrW(NULL, hwnd, GWLP_USERDATA);
+    return (AboutWindow*)app_GetWindowLongPtrW(mainthread_try_getapp(), hwnd, GWLP_USERDATA);
 }
 
 /* The windows of the dialog, made once: the notice area, the band's DC, the
@@ -309,8 +309,8 @@ static void about_object_free(AboutWindow* a)
 /* ESC and F1 close the About window, also while the notice area holds the focus. */
 static LRESULT CALLBACK notice_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
-    AboutWindow* a = (AboutWindow*)app_GetWindowLongPtrW(NULL, hwnd, GWLP_USERDATA);
-    if (!a) return app_DefWindowProcW(NULL, hwnd, msg, wp, lp);
+    AboutWindow* a = (AboutWindow*)app_GetWindowLongPtrW(mainthread_try_getapp(), hwnd, GWLP_USERDATA);
+    if (!a) return app_DefWindowProcW(mainthread_try_getapp(), hwnd, msg, wp, lp);
     if (msg == WM_KEYDOWN && (wp == VK_ESCAPE || wp == VK_F1)) {
         about_window_close(a);
         return 0;
@@ -334,7 +334,7 @@ static LRESULT CALLBACK about_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         return 0;
     }
 
-    AboutWindow* a = (AboutWindow*)app_GetWindowLongPtrW(NULL, hwnd, GWLP_USERDATA);
+    AboutWindow* a = (AboutWindow*)app_GetWindowLongPtrW(mainthread_try_getapp(), hwnd, GWLP_USERDATA);
 
     switch (msg) {
         case WM_SIZE:
@@ -345,7 +345,7 @@ static LRESULT CALLBACK about_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             if (!a) return 0;
             const RECT* suggested = (const RECT*)lp;
             make_fonts(a);                       /* the new DPI needs new fonts */
-            gle_warnif(!app_SetWindowPos(NULL, hwnd, NULL, suggested->left, suggested->top,
+            gle_warnif(!app_SetWindowPos(mainthread_try_getapp(), hwnd, NULL, suggested->left, suggested->top,
                                      suggested->right - suggested->left,
                                      suggested->bottom - suggested->top,
                                      SWP_NOZORDER | SWP_NOACTIVATE));   /* -> WM_SIZE -> layout */
@@ -357,15 +357,15 @@ static LRESULT CALLBACK about_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             return 1;   /* WM_PAINT fills the client area itself */
 
         case WM_PAINT: {
-            if (!a) return app_DefWindowProcW((a ? a->_app : NULL), hwnd, msg, wp, lp);
+            if (!a) return app_DefWindowProcW(mainthread_try_getapp(), hwnd, msg, wp, lp);
             PAINTSTRUCT ps;
-            HDC dc = app_BeginPaint((a ? a->_app : NULL), hwnd, &ps);
+            HDC dc = app_BeginPaint(mainthread_try_getapp(), hwnd, &ps);
             gle_warnif(!dc);
 
             if (a->_bg_brush) gle_warnif(!FillRect(dc, &ps.rcPaint, a->_bg_brush));
             if (a->_band_dib) gle_warnif(!BitBlt(dc, 0, 0, a->_band_w, a->_band_h, a->_band_dc, 0, 0, SRCCOPY));
 
-            app_EndPaint((a ? a->_app : NULL), hwnd, &ps);
+            app_EndPaint(mainthread_try_getapp(), hwnd, &ps);
             return 0;
         }
 
@@ -373,7 +373,7 @@ static LRESULT CALLBACK about_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
            colours instead of the system's white. */
         case WM_CTLCOLORSTATIC: {
             if (a && a->_bg_brush) {
-                const Config* c = app_config((a ? a->_app : NULL));
+                const Config* c = app_config(mainthread_try_getapp());
                 gle_warnif(SetTextColor((HDC)wp, RGB(color_bgr_getr(c->text_fg),
                                                      color_bgr_getg(c->text_fg),
                                                      color_bgr_getb(c->text_fg))) == CLR_INVALID);
@@ -393,7 +393,7 @@ static LRESULT CALLBACK about_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         case WM_CLOSE:
             /* Closing goes through the object, which owns this window. */
             if (a) about_window_close(a);
-            else   gle_warnif(!app_DestroyWindow((a ? a->_app : NULL), hwnd));
+            else   gle_warnif(!app_DestroyWindow(mainthread_try_getapp(), hwnd));
             return 0;
 
         case WM_DESTROY:
@@ -401,13 +401,13 @@ static LRESULT CALLBACK about_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                loses its handle first, so its own WM_DESTROY cannot use a freed
                object. The message loop belongs to the main window. */
             if (a) {
-                gle_warnif(!app_SetWindowLongPtrW((a ? a->_app : NULL), a->_notices, GWLP_USERDATA, 0));
+                gle_warnif(!app_SetWindowLongPtrW(mainthread_try_getapp(), a->_notices, GWLP_USERDATA, 0));
                 about_object_free(a);
             }
-            gle_warnif(!app_SetWindowLongPtrW((a ? a->_app : NULL), hwnd, GWLP_USERDATA, 0));
+            gle_warnif(!app_SetWindowLongPtrW(mainthread_try_getapp(), hwnd, GWLP_USERDATA, 0));
             return 0;
     }
-    return app_DefWindowProcW((a ? a->_app : NULL), hwnd, msg, wp, lp);
+    return app_DefWindowProcW(mainthread_try_getapp(), hwnd, msg, wp, lp);
 }
 
 HWND about_window_create(Application* app, Window* owner)

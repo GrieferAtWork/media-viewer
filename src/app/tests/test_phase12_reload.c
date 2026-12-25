@@ -576,7 +576,7 @@ const Test phase12_reload_tests[] = {
     INTEGRATION_TEST("T12.25", "Reload picks up a file replaced on disk",            t12_25_reload_picks_up_a_replaced_file),
     INTEGRATION_TEST("T12.26", "the menu entry, its glyph and its greying",          t12_26_reload_menu_entry_and_glyph),
     INTEGRATION_TEST("T12.27", "f5 and ctrl+r reload, an unbound Reload stays on the menu", t12_27_reload_key),
-    INTEGRATION_TEST("T12.28", "a split unit reloads as a whole",                    t12_28_reload_keeps_a_split_unit),
+    REAL_INTEGRATION_TEST("T12.28", "a split unit reloads as a whole",                    t12_28_reload_keeps_a_split_unit),
     INTEGRATION_TEST("T12.31", "Reload during a load keeps the picture on screen",   t12_31_reload_during_a_load_keeps_the_picture),
     INTEGRATION_TEST("T12.32", "the error view's controls carry their command glyphs", t12_32_error_view_controls_show_their_glyphs),
     TEST_TABLE_END

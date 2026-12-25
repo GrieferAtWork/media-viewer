@@ -1156,7 +1156,7 @@ const Test phase8_play_tests[] = {
     INTEGRATION_TEST("T8.10", "autoplay=false opens paused on frame 0",          t8_10_autoplay_config),
     INTEGRATION_TEST("T8.11a","an APNG plays, a still PNG does not",             t8_11a_apng_vs_still_png),
     INTEGRATION_TEST("T8.11b","a multi-frame GIF plays, a one-frame GIF does not",t8_11b_animated_gif_vs_still_gif),
-    INTEGRATION_TEST("T8.12", "Play/Pause and seek exist only for animation",    t8_12_play_pause_only_for_animation),
+    REAL_INTEGRATION_TEST("T8.12", "Play/Pause and seek exist only for animation",    t8_12_play_pause_only_for_animation),
     INTEGRATION_TEST("T8.18", "a double-click on the media keeps it playing",     t8_18_double_click_keeps_the_media_playing),
     UNIT_TEST("T8.13", "streaming is off when the handle cannot be re-wound", t8_13_streaming_disabled_if_not_seekable),
     INTEGRATION_TEST("T8.14", "a thumb drag pauses the frame and the release resumes it", t8_14_drag_holds_and_restores),

@@ -355,8 +355,8 @@ static void t12_21_menu_glyph_and_key(Window* win)
 const Test phase12_trash_tests[] = {
     INTEGRATION_TEST("T12.16",  "answering no moves nothing",                 t12_16_refused_move),
     INTEGRATION_TEST("T12.17",  "a single file goes to the Bin",              t12_17_single_file),
-    INTEGRATION_TEST("T12.18",  "a media pair is moved as a unit",            t12_18_media_pair),
-    INTEGRATION_TEST("T12.19", "an order with nothing live shows the message", t12_19_order_empty),
+    REAL_INTEGRATION_TEST("T12.18",  "a media pair is moved as a unit",            t12_18_media_pair),
+    REAL_INTEGRATION_TEST("T12.19", "an order with nothing live shows the message", t12_19_order_empty),
     INTEGRATION_TEST("T12.20", "navigation skips deleted entries",           t12_20_skipping_entries),
     INTEGRATION_TEST("T12.21", "the menu entry, its glyph and delete",       t12_21_menu_glyph_and_key),
     TEST_TABLE_END

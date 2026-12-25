@@ -8,6 +8,7 @@
 #include "pixel.h"         /* pixel_bgra */
 #include "util.h"          /* heap_alloc, heap_alloc_zero, DBG_memset */
 #include "test_context.h"  /* the app of the test a thread is running */
+#include "application_windows.h" /* mainthread_try_getapp */
 
 #ifndef WITHOUT_TESTS
 
@@ -42,6 +43,8 @@ struct MockWindow {
     wchar_t*    cls;              /* [0..1] [owned] the class it was created from */
     HBRUSH      background;       /* [0..1] the class background brush, owned by the system */
     HFONT       font;             /* [0..1] the font WM_SETFONT handed it */
+    HICON       icon_small;       /* [0..1] the icons WM_SETICON handed it */
+    HICON       icon_big;
 
     int x, y, w, h;               /* outer rect: screen coordinates for a top-level window,
                                    a spot inside the parent's client area for a child */
@@ -60,8 +63,10 @@ struct MockWindow {
     bool        maximized;
 
     int         check;            /* BST_CHECKED / BST_UNCHECKED of a checkbox */
+    int         sel_start, sel_end; /* an edit control's selection: caret when empty */
     int         lo, hi, pos;      /* track bar and spin button: range and thumb */
     int         line, page;       /* track bar line and page steps */
+    bool        dragging;         /* the pointer is holding a track bar thumb */
     wchar_t**   items;            /* [1..1] [owned] [0..item_count] [owned] combo box strings */
     int         item_count;
     int         item_sel;
@@ -71,7 +76,8 @@ struct MockWindow {
 };
 
 struct MockWindows {
-    SRWLOCK      lock;            /* guards the window list and the message queue */
+    CRITICAL_SECTION lock;        /* guards every field below; reentrant, so a mock call
+                                    that reaches another mock call is safe */
     MockWindow** windows;         /* [1..1] [owned] [0..count] [owned]: handle = index + 1 */
     size_t       count, space;
     MockMsg*     head, *tail;     /* [0..1] [owned] posted messages, oldest first */
@@ -82,6 +88,9 @@ struct MockWindows {
     size_t       queued, dequeued, released; /* [dbg] message bookkeeping */
 };
 
+/* Every mock_* entry point below takes this lock for its whole duration; the
+   static helpers assume it is already held. */
+
 /* -------------------------------------------------------------- the table */
 
 static MockWindow* mock_at(MockWindows* table, HWND hwnd)
@@ -91,54 +100,50 @@ static MockWindow* mock_at(MockWindows* table, HWND hwnd)
     return table->windows[index - 1];
 }
 
+/* The app's table, built on first use. Two threads can build one at the same
+   time: the one whose table is installed stays, the other frees its own. The
+   lock lives inside the table, so it exists before any call can take it. */
 static MockWindows* mock_table(Application* app)
 {
-    if (!app) return NULL;
-    if (app->mock) return app->mock;
+    app_assert(app != NULL);
+    MockWindows* table = (MockWindows*)app->mock;
+    if (table) return table;
 
-    MockWindows* table = (MockWindows*)heap_alloc_zero(sizeof(MockWindows));
-    if (!table) return NULL;
-    InitializeSRWLock(&table->lock);
-    printf("[dbg] mock_table for app %p (sizeof MockWindow=%zu MockMsg=%zu MockWindows=%zu)\n",
-           (void*)app, sizeof(MockWindow), sizeof(MockMsg), sizeof(MockWindows));
-    app->mock = table;
-    return table;
-}
+    MockWindows* fresh = (MockWindows*)heap_alloc_zero(sizeof(MockWindows));
+    if (!fresh) { SetLastError(ERROR_OUTOFMEMORY); return NULL; }
+    InitializeCriticalSection(&fresh->lock);
 
-Application* mock_app(Application* app) // TODO: Remove function -- instead, assert that "app != NULL"
-{
-    if (app) return app;
-    TestContext* ctx = test_try_getcontext(); // TODO: Can't use this -- doesn't work in child threads of tests
-    return ctx ? test_context_app(ctx) : NULL;
-}
-
-bool mock_on(Application* app)
-{
-    Application* owner = mock_app(app);
-    return owner && owner->fake_windows;
-}
-
-MockWindow* mock_window(Application* app, HWND hwnd)
-{
-    if (!mock_on(app)) return NULL;
-    return mock_at(mock_app(app)->mock, hwnd);
-}
-
-bool mock_here(Application* app, HWND hwnd) // TODO: when mocking is on, **all** HWNDs must be mocked for that test -- no hybrid behavior!
-{
-    if (!mock_on(app)) return false;
-    /* The dispatch is taken: last error starts clean, as the system's calls do. */
+    MockWindows* installed = (MockWindows*)InterlockedCompareExchangePointer(&app->mock, fresh, NULL);
+    if (installed) {                 /* another thread got there first */
+        DeleteCriticalSection(&fresh->lock);
+        free(fresh);
+        SetLastError(ERROR_SUCCESS);
+        return installed;
+    }
     SetLastError(ERROR_SUCCESS);
-    if (!hwnd) return true;                        /* queue and creation calls name no window */
-
-    /* A handle inside the table's range is a mock handle even when its slot is
-       empty: a destroyed window stays a handle the system rejects. */
-    MockWindows* table = mock_app(app)->mock;
-    uintptr_t index = (uintptr_t)hwnd;
-    return index != 0 && index <= table->count;
+    return fresh;
 }
 
-static LRESULT CALLBACK mock_defproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
+/* The fake window a handle stands for: NULL when this app's table has no entry
+   for it (a handle of 0, or one of a window that is gone). No table is built
+   here: an app that has not created a window yet has no fake one either. */
+MockWindow* mock_window_of(Application* app, HWND hwnd)
+{
+    app_assert(app != NULL);
+    MockWindows* table = (MockWindows*)app->mock;
+    if (!table) { SetLastError(ERROR_INVALID_HANDLE); return NULL; }
+
+    EnterCriticalSection(&table->lock);
+    MockWindow* m = mock_at(table, hwnd);
+    LeaveCriticalSection(&table->lock);
+
+    SetLastError(m ? ERROR_SUCCESS : ERROR_INVALID_HANDLE);
+    return m;
+}
+
+static LRESULT mock_defproc(Application* app, HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
+static LRESULT CALLBACK mock_stock_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
+static LRESULT mock_deliver(MockWindow* m, UINT msg, WPARAM wp, LPARAM lp);
 static BOOL mock_destroy(MockWindows* table, MockWindow* m);
 
 /* A window class belongs to this app when its procedure lives in the exe image;
@@ -159,7 +164,7 @@ static WNDPROC mock_class_proc(LPCWSTR cls)
     WNDCLASSEXW wc;
     if (cls && GetClassInfoExW(GetModuleHandleW(NULL), cls, &wc) && mock_proc_is_mine(wc.lpfnWndProc))
         return wc.lpfnWndProc;
-    return mock_defproc;
+    return mock_stock_proc;
 }
 
 static wchar_t* wide_copy(LPCWSTR text)
@@ -176,6 +181,34 @@ static wchar_t* wide_copy(LPCWSTR text)
 
 int mock_client_width(const MockWindow* m)  { return m->w - 2 * m->frame; }
 int mock_client_height(const MockWindow* m) { return m->h - m->caption - 2 * m->frame; }
+
+/* The thumb of a track bar: one sixth of the track, at least one pixel. */
+static int mock_thumb_width(const MockWindow* m)
+{
+    int thumb = mock_client_width(m) / 6;
+    return thumb < 1 ? 1 : thumb;
+}
+
+/* The rect the thumb occupies: it travels over the client width minus its own. */
+static RECT mock_thumb_rect(const MockWindow* m)
+{
+    int thumb = mock_thumb_width(m);
+    int span  = mock_client_width(m) - thumb;
+    int left  = (m->hi > m->lo && span > 0)
+                ? (int)((long long)(m->pos - m->lo) * span / (m->hi - m->lo)) : 0;
+    return (RECT){ left, 0, left + thumb, mock_client_height(m) };
+}
+
+/* The position whose thumb centre sits under a client x coordinate. */
+static int mock_thumb_pos(const MockWindow* m, int px)
+{
+    int span = mock_client_width(m) - mock_thumb_width(m);
+    if (span <= 0 || m->hi <= m->lo) return m->lo;
+    int pos = m->lo + (int)((long long)(px - mock_thumb_width(m) / 2) * (m->hi - m->lo) / span);
+    if (pos < m->lo) pos = m->lo;
+    if (pos > m->hi) pos = m->hi;
+    return pos;
+}
 
 static void mock_invalidate(MockWindow* m, CONST RECT* rect);
 
@@ -257,7 +290,7 @@ static void mock_rebuffer(MockWindow* m)
     int cw = mock_client_width(m), ch = mock_client_height(m);
     if (m->dib && m->pw == cw && m->ph == ch) return;
 
-    if (m->dib) { gle_warnif(!SelectObject(m->dc, NULL)); gle_warnif(!DeleteObject(m->dib)); m->dib = NULL; }
+    if (m->dib) { gle_warnif(!DeleteObject(m->dib)); m->dib = NULL; }
     if (m->dc)  { gle_warnif(!DeleteDC(m->dc));     m->dc  = NULL; }
     m->pixels = NULL;
     m->pw = m->ph = 0;
@@ -306,9 +339,14 @@ static void mock_reorder(MockWindows* table, MockWindow* m, HWND after)
     if (!own) return;
 
     if (after == HWND_BOTTOM) {
-        MockWindow* last = own->first_child; // FIXME: HWND != MockWindow* -- see compiler warning
-        while (last && last->next) last = mock_at(table, last->next);
-        if (last) { last->next = m->self; m->prev = last; return; }
+        HWND last = own->first_child;                       /* the lowest child */
+        while (last && mock_at(table, last)->next) last = mock_at(table, last)->next;
+        if (last) {
+            MockWindow* low = mock_at(table, last);
+            low->next = m->self;
+            m->prev   = low->self;
+            return;
+        }
         own->first_child = m->self;
         return;
     }
@@ -330,11 +368,18 @@ static void mock_queue(MockWindows* table, HWND hwnd, UINT msg, WPARAM wp, LPARA
     node->wParam  = wp;
     node->lParam  = lp;
 
-    AcquireSRWLockExclusive(&table->lock);
     if (table->tail) table->tail->next = node;
     else             table->head = node;
     table->tail = node;
-    ReleaseSRWLockExclusive(&table->lock);
+}
+
+/* A control's notification reaches its parent window the way the system sends it:
+   synchronously, so the parent's state is updated before the call that caused the
+   notification returns. */
+static void mock_notify(MockWindows* table, const MockWindow* m, UINT msg, WPARAM wp, LPARAM lp)
+{
+    MockWindow* parent = m->parent ? mock_at(table, m->parent) : NULL;
+    if (parent) mock_deliver(parent, msg, wp, lp);
 }
 
 static bool mock_descendant(MockWindows* table, HWND parent, HWND child)
@@ -355,12 +400,21 @@ static bool mock_match(MockWindows* table, const MockMsg* node, HWND hwnd, UINT 
     return node->message >= lo && node->message <= hi;
 }
 
+/* A window is displayed only when it and every window it sits on are visible;
+   only a displayed one has an update region. */
+static bool mock_displayed(MockWindows* table, const MockWindow* m)
+{
+    for (const MockWindow* cur = m; cur; ) {
+        if (!(cur->style & WS_VISIBLE)) return false;
+        cur = cur->parent ? mock_at(table, cur->parent) : NULL;
+    }
+    return true;
+}
+
 /* The next message of the queue, paint requests included. false when nothing is
    waiting: a mock queue never blocks. */
 static bool mock_next(MockWindows* table, MSG* out, HWND hwnd, UINT lo, UINT hi, bool remove)
 {
-    AcquireSRWLockExclusive(&table->lock);
-
     MockMsg* prev = NULL;
     MockMsg* node = table->head;
     while (node) {
@@ -377,25 +431,24 @@ static bool mock_next(MockWindows* table, MSG* out, HWND hwnd, UINT lo, UINT hi,
                 free(node);
             }
             if (out->message == WM_QUIT) table->quit = false;
-            ReleaseSRWLockExclusive(&table->lock);
             return true;
         }
         prev = node;
         node = node->next;
     }
 
-    /* The system generates paint requests instead of having them posted: a
-       window with a dirty client area asks for WM_PAINT when nothing else waits. */
+    /* The system generates paint requests instead of having them posted: only a
+       visible window has an update region, so an invisible one owes nothing. */
     for (size_t i = 0; i < table->count; ++i) {
         MockWindow* m = table->windows[i];
         if (!m || !m->paint) continue;
+        if (!mock_displayed(table, m)) continue;
         if (hwnd && m->self != hwnd && !mock_descendant(table, hwnd, m->self)) continue;
         out->hwnd    = m->self;
         out->message = WM_PAINT;
         out->wParam  = 0;
         out->lParam  = 0;
         if (remove) m->paint = false;
-        ReleaseSRWLockExclusive(&table->lock);
         return true;
     }
 
@@ -405,25 +458,32 @@ static bool mock_next(MockWindows* table, MSG* out, HWND hwnd, UINT lo, UINT hi,
         out->message = WM_QUIT;
         out->wParam  = 0;
         out->lParam  = 0;
-        ReleaseSRWLockExclusive(&table->lock);
         return true;
     }
 
-    ReleaseSRWLockExclusive(&table->lock);
     SetLastError(ERROR_SUCCESS);
     return false;
 }
 
+/* A stock control has no procedure of its own: its messages run through the
+   mock system's default procedure, which needs the app. */
 static LRESULT mock_deliver(MockWindow* m, UINT msg, WPARAM wp, LPARAM lp)
 {
     return m->proc(m->self, msg, wp, lp);
 }
 
+/* The window procedure of every mock window: the message reaches it without the
+   app, which the main thread's test context supplies. */
+static LRESULT CALLBACK mock_stock_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
+{
+    return mock_defproc(mainthread_try_getapp(), hwnd, msg, wp, lp);
+}
+
 /* The answers the system itself gives to messages a window does not handle,
    stock controls included. */
-static LRESULT CALLBACK mock_defproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
+static LRESULT mock_defproc(Application* app, HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
-    MockWindow* m = mock_window(NULL, hwnd);
+    MockWindow* m = mock_window_of(app, hwnd);
     if (!m) return 0;
     MockWindows* table = m->app->mock;
 
@@ -471,7 +531,8 @@ static LRESULT CALLBACK mock_defproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
         case WM_SETTEXT: {
             free(m->title);
-            m->title = wide_copy((LPCWSTR)wp);
+            m->title = wide_copy((LPCWSTR)lp);
+            m->sel_start = m->sel_end = m->title ? (int)wcslen(m->title) : 0;
             return 1;
         }
         case WM_GETTEXT: {
@@ -490,11 +551,46 @@ static LRESULT CALLBACK mock_defproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         case WM_SETFONT: m->font = (HFONT)wp; return 0;
         case WM_GETFONT: return (LRESULT)m->font;
 
+        case WM_SETICON:
+            if ((int)wp == ICON_SMALL) m->icon_small = (HICON)lp;
+            else                       m->icon_big   = (HICON)lp;
+            return 0;
+        case WM_GETICON:
+            return (LRESULT)((int)wp == ICON_SMALL ? m->icon_small : m->icon_big);
+
         case BM_SETCHECK: m->check = (int)wp; return 0;
         case BM_GETCHECK: return (LRESULT)m->check;
         case BM_GETSTATE: return 0;
+
+        /* An edit control's selection: the caret sits at the end of the text the
+           control holds until a selection is made. */
+        case EM_SETSEL: {
+            int len = m->title ? (int)wcslen(m->title) : 0;
+            int start = (int)wp, end = (int)lp;
+            if (start == 0 && end == -1)      { start = 0;   end = len; }
+            else if (start == -1)             { start = len; end = len; }
+            else {
+                if (start < 0) start = 0;
+                if (end   < 0) end   = 0;
+                if (start > len) start = len;
+                if (end   > len) end   = len;
+            }
+            m->sel_start = start;
+            m->sel_end   = end;
+            return 0;
+        }
+        case EM_GETSEL: {
+            int lo = m->sel_start < m->sel_end ? m->sel_start : m->sel_end;
+            int hi = m->sel_start < m->sel_end ? m->sel_end   : m->sel_start;
+            if (wp) *(DWORD*)wp = (DWORD)lo;
+            if (lp) *(DWORD*)lp = (DWORD)hi;
+            return (lo > 0xFFFF || hi > 0xFFFF) ? -1 : (LRESULT)MAKELONG(lo, hi);
+        }
+        /* A simulated click runs the press and the release of the pointer on the
+           button itself; the notification to the parent comes out of the release. */
         case BM_CLICK:
-            if (m->parent) mock_queue(table, m->parent, WM_COMMAND, MAKEWPARAM(m->id, BN_CLICKED), 0);
+            mock_deliver(m, WM_LBUTTONDOWN, 0, MAKELPARAM(0, 0));
+            mock_deliver(m, WM_LBUTTONUP,  0, MAKELPARAM(0, 0));
             return 0;
 
         case TBM_SETRANGE:
@@ -525,6 +621,31 @@ static LRESULT CALLBACK mock_defproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         case TBM_SETPAGESIZE: m->page = (int)lp; return 1;
         case TBM_GETPAGESIZE: return (LRESULT)m->page;
 
+        case TBM_GETCHANNELRECT: {
+            RECT* rect = (RECT*)lp;
+            if (!rect) return 0;
+            int cw = mock_client_width(m);
+            int thumb = mock_thumb_width(m);
+            rect->left   = thumb / 2;
+            rect->top    = 0;
+            rect->right  = cw - thumb / 2;
+            rect->bottom = mock_client_height(m);
+            return 1;
+        }
+        case TBM_GETTHUMBRECT: {
+            RECT* rect = (RECT*)lp;
+            if (!rect) return 0;
+            int cw = mock_client_width(m), ch = mock_client_height(m);
+            int thumb = mock_thumb_width(m);
+            int span = cw - thumb;
+            int left = (m->hi > m->lo) ? (int)((long long)(m->pos - m->lo) * span / (m->hi - m->lo)) : 0;
+            rect->left   = left;
+            rect->top    = 0;
+            rect->right  = left + thumb;
+            rect->bottom = ch;
+            return 1;
+        }
+
         case CB_ADDSTRING: {
             wchar_t* copy = wide_copy((LPCWSTR)wp);
             if (!copy) return (LRESULT)CB_ERR;
@@ -548,36 +669,66 @@ static LRESULT CALLBACK mock_defproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         case UDM_GETBUDDY: return (LRESULT)m->buddy;
 
         case WM_KEYDOWN: {
-            /* An arrow key steps a track bar by its line size and reports the
-               move to the window that owns the control. */
+            /* An arrow key steps a track bar by its line size, Home/End jump it to
+               the ends of its range, and the move is reported to the window that
+               owns the control. */
             if (m->cls && wcscmp(m->cls, TRACKBAR_CLASSW) == 0 && m->hi > m->lo) {
                 int step = m->line ? m->line : 1;
                 int pos = m->pos;
                 if ((int)wp == VK_LEFT || (int)wp == VK_UP)        pos -= step;
                 else if ((int)wp == VK_RIGHT || (int)wp == VK_DOWN) pos += step;
+                else if ((int)wp == VK_HOME) pos = m->lo;
+                else if ((int)wp == VK_END)  pos = m->hi;
                 else return 0;
                 if (pos < m->lo) pos = m->lo;
                 if (pos > m->hi) pos = m->hi;
                 m->pos = pos;
-                if (m->parent) mock_queue(table, m->parent, WM_HSCROLL,
-                                         MAKEWORD(SB_THUMBPOSITION, (WORD)pos), 0);
+                mock_notify(table, m, WM_HSCROLL, MAKEWPARAM(SB_THUMBPOSITION, (WORD)pos), (LPARAM)m->self);
+            }
+            return 0;
+        }
+
+        case WM_LBUTTONDOWN: {
+            /* A press on a track bar grabs the thumb; a press on the bare channel
+               pulls the thumb to the pointer. */
+            if (m->cls && wcscmp(m->cls, TRACKBAR_CLASSW) == 0 && m->hi > m->lo) {
+                int px = (int)(short)LOWORD(lp);
+                RECT thumb = mock_thumb_rect(m);
+                if (px >= thumb.left && px < thumb.right) m->dragging = true;
+                else {
+                    m->pos = mock_thumb_pos(m, px);
+                    mock_notify(table, m, WM_HSCROLL, MAKEWPARAM(TB_THUMBPOSITION, (WORD)m->pos), (LPARAM)m->self);
+                }
+            }
+            return 0;
+        }
+
+        case WM_MOUSEMOVE: {
+            /* A thumb held by the pointer follows it. */
+            if (m->cls && wcscmp(m->cls, TRACKBAR_CLASSW) == 0 && m->dragging && m->hi > m->lo) {
+                int pos = mock_thumb_pos(m, (int)(short)LOWORD(lp));
+                if (pos != m->pos) {
+                    m->pos = pos;
+                    mock_notify(table, m, WM_HSCROLL, MAKEWPARAM(TB_THUMBTRACK, (WORD)pos), (LPARAM)m->self);
+                }
             }
             return 0;
         }
 
         case WM_LBUTTONUP: {
-            /* A click on a track bar pulls the thumb to the pointer. */
+            /* A released button reports its click to the parent window. */
+            if (m->cls && wcscmp(m->cls, L"BUTTON") == 0) {
+                if ((m->style & BS_AUTOCHECKBOX) != 0)
+                    m->check = (m->check == BST_CHECKED) ? BST_UNCHECKED : BST_CHECKED;
+                if (m->parent)
+                    mock_notify(table, m, WM_COMMAND, MAKEWPARAM(m->id, BN_CLICKED), (LPARAM)m->self);
+                return 0;
+            }
+            /* A track bar releases its thumb: the position it ended at is reported. */
             if (m->cls && wcscmp(m->cls, TRACKBAR_CLASSW) == 0 && m->hi > m->lo) {
-                int cw = mock_client_width(m);
-                if (cw > 0) {
-                    int px = (int)(short)LOWORD(lp);
-                    if (px < 0) px = 0;
-                    if (px > cw - 1) px = cw - 1;
-                    int pos = m->lo + (int)((long long)px * (m->hi - m->lo) / cw);
-                    m->pos = pos;
-                    if (m->parent) mock_queue(table, m->parent, WM_HSCROLL,
-                                             MAKEWORD(SB_THUMBPOSITION, (WORD)pos), 0);
-                }
+                if (!m->dragging) m->pos = mock_thumb_pos(m, (int)(short)LOWORD(lp));
+                m->dragging = false;
+                mock_notify(table, m, WM_HSCROLL, MAKEWPARAM(TB_THUMBPOSITION, (WORD)m->pos), (LPARAM)m->self);
             }
             return 0;
         }
@@ -602,7 +753,7 @@ static LRESULT CALLBACK mock_defproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
 static void mock_free(MockWindow* m)
 {
-    if (m->dib) { gle_warnif(!SelectObject(m->dc, NULL)); gle_warnif(!DeleteObject(m->dib)); }
+    if (m->dib) { gle_warnif(!DeleteObject(m->dib)); }
     if (m->dc)  { gle_warnif(!DeleteDC(m->dc)); }
     for (int i = 0; i < m->item_count; ++i) free(m->items[i]);
     free(m->items);
@@ -612,10 +763,25 @@ static void mock_free(MockWindow* m)
     free(m);
 }
 
+/* WM_DESTROY and then WM_NCDESTROY for a window and everything under it, deepest
+   first. A window procedure frees what its creation left behind only on
+   WM_NCDESTROY, so both messages are handed out. The table lock is not held: the
+   procedures reached here call mock functions themselves. */
+static void mock_destroy_tree(MockWindows* table, MockWindow* m)
+{
+    for (HWND child = m->first_child; child; ) {
+        MockWindow* c = mock_at(table, child);
+        HWND next = c ? c->next : NULL;
+        if (c) mock_destroy_tree(table, c);
+        child = next;
+    }
+    mock_deliver(m, WM_NCDESTROY, 0, 0);
+    mock_deliver(m, WM_DESTROY, 0, 0);
+}
+
 static BOOL mock_destroy(MockWindows* table, MockWindow* m)
 {
     HWND self = m->self;
-    mock_deliver(m, WM_DESTROY, 0, 0);
 
     HWND child = m->first_child;
     while (child) {
@@ -644,12 +810,21 @@ static BOOL mock_destroy(MockWindows* table, MockWindow* m)
 
 void mock_release(Application* app)
 {
-    MockWindows* table = app->mock;
+    MockWindows* table = (MockWindows*)app->mock;
     if (!table) return;
 
-    printf("[dbg] mock_release created=%zu freed=%zu queued=%zu dequeued=%zu\n",
-           table->created, table->freed, table->queued, table->dequeued);
-    fflush(stdout);
+    EnterCriticalSection(&table->lock);
+
+    /* Every window still standing gets its destroy messages first: a procedure
+       that opened something at creation frees it only on WM_NCDESTROY. */
+    for (size_t i = 0; i < table->count; ++i) {
+        MockWindow* root = table->windows[i];
+        if (!root || root->parent) continue;
+        HWND self = root->self;
+        mock_destroy_tree(table, root);
+        MockWindow* live = mock_at(table, self);
+        if (live) mock_destroy(table, live);
+    }
 
     for (size_t i = 0; i < table->count; ++i) {
         MockWindow* m = table->windows[i];
@@ -661,9 +836,12 @@ void mock_release(Application* app)
         free(node);
         node = next;
     }
+
+    LeaveCriticalSection(&table->lock);
+    DeleteCriticalSection(&table->lock);
+    app->mock = NULL;
     free(table->windows);
     free(table);
-    app->mock = NULL;
 }
 
 /* ------------------------------------------------------- wrapped calls */
@@ -673,16 +851,29 @@ HWND mock_CreateWindowExW(Application* app, DWORD exstyle, LPCWSTR cls, LPCWSTR 
                           HMENU menu, HINSTANCE instance, LPVOID param)
 {
     (void)instance;
-    Application* owner = mock_app(app);
-    MockWindows* table = mock_table(owner);
-    if (!owner || !table) { SetLastError(ERROR_OUTOFMEMORY); return NULL; }
+    app_assert(app != NULL);
+
+#ifndef WITHOUT_TESTS
+    if (cls && wcscmp(cls, L"Scintilla") == 0) {
+        TestContext* c = test_try_getcontext();
+        printf("DBG scintilla pane in %s\n", c ? c->current_id : "(no test)");
+    }
+#endif
+
+    MockWindows* table = mock_table(app);
+    if (!table) return NULL;
+    EnterCriticalSection(&table->lock);
 
     WNDPROC proc = mock_class_proc(cls);
 
     MockWindow* m = (MockWindow*)heap_alloc_zero(sizeof(MockWindow));
-    if (!m) { SetLastError(ERROR_OUTOFMEMORY); return NULL; }
+    if (!m) {
+        LeaveCriticalSection(&table->lock);
+        SetLastError(ERROR_OUTOFMEMORY);
+        return NULL;
+    }
 
-    m->app     = owner;
+    m->app     = app;
     m->parent  = mock_at(table, parent) ? parent : NULL;
     m->style   = style;
     m->exstyle = exstyle;
@@ -698,12 +889,11 @@ HWND mock_CreateWindowExW(Application* app, DWORD exstyle, LPCWSTR cls, LPCWSTR 
     mock_measure_frame(m);
     mock_clamp_size(m);
 
-    AcquireSRWLockExclusive(&table->lock);
     if (table->space <= table->count) {
         size_t want = table->space ? table->space * 2 : 16;
         MockWindow** grown = (MockWindow**)realloc(table->windows, want * sizeof(MockWindow*));
         if (!grown) {
-            ReleaseSRWLockExclusive(&table->lock);
+            LeaveCriticalSection(&table->lock);
             mock_free(m);
             SetLastError(ERROR_OUTOFMEMORY);
             return NULL;
@@ -716,11 +906,26 @@ HWND mock_CreateWindowExW(Application* app, DWORD exstyle, LPCWSTR cls, LPCWSTR 
     table->created++;
     m->self = (HWND)(uintptr_t)table->count;
     if (m->parent) mock_reorder(table, m, NULL);
-    ReleaseSRWLockExclusive(&table->lock);
 
     mock_rebuffer(m);
 
-    mock_deliver(m, WM_CREATE, 0, (LPARAM)param);
+    LeaveCriticalSection(&table->lock);
+
+    /* The system hands WM_CREATE a CREATESTRUCT whose lpCreateParams is the
+       creation parameter; a window procedure reads it through that struct. */
+    CREATESTRUCTW cs;
+    memset(&cs, 0, sizeof(cs));
+    cs.lpCreateParams = param;
+    cs.hMenu      = menu;
+    cs.hwndParent = m->parent;
+    cs.x = m->x;
+    cs.y = m->y;
+    cs.cx = m->w;
+    cs.cy = m->h;
+    cs.style = m->style;
+    cs.lpszClass = m->cls;
+
+    mock_deliver(m, WM_CREATE, 0, (LPARAM)&cs);
     if ((style & WS_VISIBLE) || m->parent) {
         mock_deliver(m, WM_SIZE, 0, MAKELONG(mock_client_width(m), mock_client_height(m)));
     }
@@ -729,15 +934,35 @@ HWND mock_CreateWindowExW(Application* app, DWORD exstyle, LPCWSTR cls, LPCWSTR 
 
 BOOL mock_DestroyWindow(Application* app, HWND hwnd)
 {
-    MockWindow* m = mock_window(app, hwnd);
+    MockWindows* table = mock_table(app);
+    if (!table) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+
+    EnterCriticalSection(&table->lock);
+    MockWindow* m = mock_at(table, hwnd);
+    LeaveCriticalSection(&table->lock);
     if (!m) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
-    return mock_destroy(m->app->mock, m);
+
+    mock_destroy_tree(table, m);
+
+    EnterCriticalSection(&table->lock);
+    m = mock_at(table, hwnd);               /* the app may have torn it down itself */
+    BOOL ok = m ? mock_destroy(table, m) : FALSE;
+    LeaveCriticalSection(&table->lock);
+    return ok;
 }
 
 BOOL mock_ShowWindow(Application* app, HWND hwnd, int cmd)
 {
-    MockWindow* m = mock_window(app, hwnd);
-    if (!m) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+    MockWindows* table = mock_table(app);
+    if (!table) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+    EnterCriticalSection(&table->lock);
+
+    MockWindow* m = mock_at(table, hwnd);
+    if (!m) {
+        LeaveCriticalSection(&table->lock);
+        SetLastError(ERROR_INVALID_HANDLE);
+        return FALSE;
+    }
 
     bool was_visible = (m->style & WS_VISIBLE) != 0;
     switch (cmd) {
@@ -751,31 +976,57 @@ BOOL mock_ShowWindow(Application* app, HWND hwnd, int cmd)
     }
     mock_measure_frame(m);
     mock_rebuffer(m);
-    if (!was_visible && (m->style & WS_VISIBLE)) {
-        mock_deliver(m, WM_SIZE, 0, MAKELONG(mock_client_width(m), mock_client_height(m)));
-    }
+    bool shown_now = (m->style & WS_VISIBLE) != 0;
+    LONG size = MAKELONG(mock_client_width(m), mock_client_height(m));
+
+    LeaveCriticalSection(&table->lock);
+
+    if (!was_visible && shown_now) mock_deliver(m, WM_SIZE, 0, size);
     return was_visible ? TRUE : FALSE;
 }
 
 LONG_PTR mock_GetWindowLongPtrW(Application* app, HWND hwnd, int index)
 {
-    MockWindow* m = mock_window(app, hwnd);
-    if (!m) { SetLastError(ERROR_INVALID_HANDLE); return 0; }
+    MockWindows* table = mock_table(app);
+    if (!table) { SetLastError(ERROR_INVALID_HANDLE); return 0; }
+    EnterCriticalSection(&table->lock);
 
-    switch (index) {
-        case GWL_STYLE:       return (LONG_PTR)m->style;
-        case GWL_EXSTYLE:     return (LONG_PTR)m->exstyle;
-        case GWLP_WNDPROC:    return (LONG_PTR)m->proc;
-        case GWLP_USERDATA:   return m->userdata;
-        case GWL_ID:          return (LONG_PTR)m->id;
-        default:              SetLastError(ERROR_INVALID_PARAMETER); return 0;
+    MockWindow* m = mock_at(table, hwnd);
+    if (!m) {
+        LeaveCriticalSection(&table->lock);
+        SetLastError(ERROR_INVALID_HANDLE);
+        return 0;
     }
+
+    LONG_PTR value;
+    switch (index) {
+        case GWL_STYLE:     value = (LONG_PTR)m->style;   break;
+        case GWL_EXSTYLE:   value = (LONG_PTR)m->exstyle; break;
+        case GWLP_WNDPROC:  value = (LONG_PTR)m->proc;    break;
+        case GWLP_USERDATA: value = m->userdata;          break;
+        case GWL_ID:        value = (LONG_PTR)m->id;      break;
+        default:
+            LeaveCriticalSection(&table->lock);
+            SetLastError(ERROR_INVALID_PARAMETER);
+            return 0;
+    }
+    LeaveCriticalSection(&table->lock);
+    SetLastError(ERROR_SUCCESS);
+    return value;
 }
 
 LONG_PTR mock_SetWindowLongPtrW(Application* app, HWND hwnd, int index, LONG_PTR value)
 {
-    MockWindow* m = mock_window(app, hwnd);
-    if (!m) { SetLastError(ERROR_INVALID_HANDLE); return 0; }
+    MockWindows* table = mock_table(app);
+    if (!table) { SetLastError(ERROR_INVALID_HANDLE); return 0; }
+    EnterCriticalSection(&table->lock);
+
+    MockWindow* m = mock_at(table, hwnd);
+    if (!m) {
+        LeaveCriticalSection(&table->lock);
+        SetLastError(ERROR_INVALID_HANDLE);
+        return 0;
+    }
 
     LONG_PTR old = 0;
     switch (index) {
@@ -785,35 +1036,46 @@ LONG_PTR mock_SetWindowLongPtrW(Application* app, HWND hwnd, int index, LONG_PTR
             m->enabled = !(m->style & WS_DISABLED);
             mock_measure_frame(m);
             mock_rebuffer(m);
-            return old;
+            break;
         case GWL_EXSTYLE:
             old = (LONG_PTR)m->exstyle;
             m->exstyle = (DWORD)value;
-            return old;
+            break;
         case GWLP_WNDPROC:
             old = (LONG_PTR)m->proc;
             m->proc = (WNDPROC)value;
-            return old;
+            break;
         case GWLP_USERDATA:
             old = m->userdata;
             m->userdata = value;
-            return old;
+            break;
         case GWL_ID:
             old = (LONG_PTR)m->id;
             m->id = (UINT)value;
-            return old;
+            break;
         default:
+            LeaveCriticalSection(&table->lock);
             SetLastError(ERROR_INVALID_PARAMETER);
             return 0;
     }
+    LeaveCriticalSection(&table->lock);
+    SetLastError(ERROR_SUCCESS);
+    return old;
 }
 
 BOOL mock_SetWindowPos(Application* app, HWND hwnd, HWND after, int X, int Y,
                        int W, int H, UINT flags)
 {
-    MockWindow* m = mock_window(app, hwnd);
-    if (!m) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
-    MockWindows* table = m->app->mock;
+    MockWindows* table = mock_table(app);
+    if (!table) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+    EnterCriticalSection(&table->lock);
+
+    MockWindow* m = mock_at(table, hwnd);
+    if (!m) {
+        LeaveCriticalSection(&table->lock);
+        SetLastError(ERROR_INVALID_HANDLE);
+        return FALSE;
+    }
 
     int old_x = m->x, old_y = m->y, old_w = m->w, old_h = m->h;
     if (!(flags & SWP_NOMOVE)) { m->x = X; m->y = Y; }
@@ -823,19 +1085,20 @@ BOOL mock_SetWindowPos(Application* app, HWND hwnd, HWND after, int X, int Y,
     if (flags & SWP_FRAMECHANGED) mock_measure_frame(m);
     mock_clamp_size(m);
 
-    if (!(flags & SWP_NOZORDER) && m->parent) {
-        AcquireSRWLockExclusive(&table->lock);
-        mock_reorder(table, m, after);
-        ReleaseSRWLockExclusive(&table->lock);
-    }
+    if (!(flags & SWP_NOZORDER) && m->parent) mock_reorder(table, m, after);
 
     mock_rebuffer(m);
 
-    if (m->w != old_w || m->h != old_h)
-        mock_deliver(m, WM_SIZE, 0, MAKELONG(mock_client_width(m), mock_client_height(m)));
-    if (m->x != old_x || m->y != old_y)
-        mock_deliver(m, WM_MOVE, 0, MAKELONG(m->x, m->y));
+    bool resized = (m->w != old_w || m->h != old_h);
+    bool moved   = (m->x != old_x || m->y != old_y);
+    LONG size = MAKELONG(mock_client_width(m), mock_client_height(m));
+    LONG pos  = MAKELONG(m->x, m->y);
     if (!(flags & SWP_NOREDRAW)) mock_invalidate(m, NULL);
+
+    LeaveCriticalSection(&table->lock);
+
+    if (resized) mock_deliver(m, WM_SIZE, 0, size);
+    if (moved)   mock_deliver(m, WM_MOVE, 0, pos);
     return TRUE;
 }
 
@@ -848,68 +1111,132 @@ BOOL mock_MoveWindow(Application* app, HWND hwnd, int X, int Y, int W, int H, BO
 
 BOOL mock_GetWindowRect(Application* app, HWND hwnd, LPRECT rect)
 {
-    MockWindow* m = mock_window(app, hwnd);
-    if (!m || !rect) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+    MockWindows* table = mock_table(app);
+    if (!table || !rect) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+    EnterCriticalSection(&table->lock);
+
+    MockWindow* m = mock_at(table, hwnd);
+    if (!m) {
+        LeaveCriticalSection(&table->lock);
+        SetLastError(ERROR_INVALID_HANDLE);
+        return FALSE;
+    }
     mock_outer_rect(m, rect);
+
+    LeaveCriticalSection(&table->lock);
     return TRUE;
 }
 
 BOOL mock_GetClientRect(Application* app, HWND hwnd, LPRECT rect)
 {
-    MockWindow* m = mock_window(app, hwnd);
-    if (!m || !rect) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
-    rect->left = 0;
-    rect->top  = 0;
-    rect->right = mock_client_width(m);
+    MockWindows* table = mock_table(app);
+    if (!table || !rect) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+    EnterCriticalSection(&table->lock);
+
+    MockWindow* m = mock_at(table, hwnd);
+    if (!m) {
+        LeaveCriticalSection(&table->lock);
+        SetLastError(ERROR_INVALID_HANDLE);
+        return FALSE;
+    }
+    rect->left   = 0;
+    rect->top    = 0;
+    rect->right  = mock_client_width(m);
     rect->bottom = mock_client_height(m);
+
+    LeaveCriticalSection(&table->lock);
     return TRUE;
 }
 
 BOOL mock_SetWindowTextW(Application* app, HWND hwnd, LPCWSTR text)
 {
-    MockWindow* m = mock_window(app, hwnd);
-    if (!m) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+    MockWindows* table = mock_table(app);
+    if (!table) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+    EnterCriticalSection(&table->lock);
+
+    MockWindow* m = mock_at(table, hwnd);
+    if (!m) {
+        LeaveCriticalSection(&table->lock);
+        SetLastError(ERROR_INVALID_HANDLE);
+        return FALSE;
+    }
     free(m->title);
     m->title = wide_copy(text);
+
+    LeaveCriticalSection(&table->lock);
     return TRUE;
 }
 
 int mock_GetWindowTextW(Application* app, HWND hwnd, LPWSTR out, int max)
 {
-    MockWindow* m = mock_window(app, hwnd);
-    if (!m || !out || max <= 0) { SetLastError(ERROR_INVALID_HANDLE); return 0; }
+    MockWindows* table = mock_table(app);
+    if (!table || !out || max <= 0) { SetLastError(ERROR_INVALID_HANDLE); return 0; }
+    EnterCriticalSection(&table->lock);
+
+    MockWindow* m = mock_at(table, hwnd);
+    if (!m) {
+        LeaveCriticalSection(&table->lock);
+        SetLastError(ERROR_INVALID_HANDLE);
+        return 0;
+    }
     int taken = m->title ? (int)wcslen(m->title) : 0;
     if (taken > max - 1) taken = max - 1;
     if (taken > 0) memcpy(out, m->title, (size_t)taken * sizeof(wchar_t));
     out[taken] = 0;
+
+    LeaveCriticalSection(&table->lock);
     return taken;
 }
 
 int mock_GetWindowTextLengthW(Application* app, HWND hwnd)
 {
-    MockWindow* m = mock_window(app, hwnd);
-    if (!m) { SetLastError(ERROR_INVALID_HANDLE); return 0; }
-    return (int)(m->title ? wcslen(m->title) : 0);
+    MockWindows* table = mock_table(app);
+    if (!table) { SetLastError(ERROR_INVALID_HANDLE); return 0; }
+    EnterCriticalSection(&table->lock);
+
+    MockWindow* m = mock_at(table, hwnd);
+    int length = m ? (int)(m->title ? wcslen(m->title) : 0) : 0;
+    if (!m) SetLastError(ERROR_INVALID_HANDLE);
+
+    LeaveCriticalSection(&table->lock);
+    return length;
 }
 
 BOOL mock_InvalidateRect(Application* app, HWND hwnd, CONST RECT* rect, BOOL erase)
 {
-    MockWindow* m = mock_window(app, hwnd);
-    if (!m) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+    MockWindows* table = mock_table(app);
+    if (!table) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+    EnterCriticalSection(&table->lock);
+
+    MockWindow* m = mock_at(table, hwnd);
+    if (!m) {
+        LeaveCriticalSection(&table->lock);
+        SetLastError(ERROR_INVALID_HANDLE);
+        return FALSE;
+    }
     mock_invalidate(m, rect);
     (void)erase;
+
+    LeaveCriticalSection(&table->lock);
     return TRUE;
 }
 
 BOOL mock_RedrawWindow(Application* app, HWND hwnd, CONST RECT* update, HRGN region, UINT flags)
 {
-    MockWindow* m = mock_window(app, hwnd);
-    if (!m) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+    MockWindows* table = mock_table(app);
+    if (!table) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+    EnterCriticalSection(&table->lock);
+
+    MockWindow* m = mock_at(table, hwnd);
+    if (!m) {
+        LeaveCriticalSection(&table->lock);
+        SetLastError(ERROR_INVALID_HANDLE);
+        return FALSE;
+    }
     (void)region;
 
     if (flags & RDW_INVALIDATE) mock_invalidate(m, update);
     if (flags & RDW_ALLCHILDREN) {
-        MockWindows* table = m->app->mock;
         for (HWND child = m->first_child; child; ) {
             MockWindow* c = mock_at(table, child);
             if (!c) break;
@@ -917,235 +1244,435 @@ BOOL mock_RedrawWindow(Application* app, HWND hwnd, CONST RECT* update, HRGN reg
             child = c->next;
         }
     }
-    if (flags & RDW_UPDATENOW) {
-        m->paint = false;
-        mock_deliver(m, WM_PAINT, 0, 0);
-    }
+    m->paint = false;
+
+    LeaveCriticalSection(&table->lock);
+    if (flags & RDW_UPDATENOW) mock_deliver(m, WM_PAINT, 0, 0);
     return TRUE;
 }
 
 HDC mock_BeginPaint(Application* app, HWND hwnd, PAINTSTRUCT* paint)
 {
-    MockWindow* m = mock_window(app, hwnd);
-    if (!m || !paint) { SetLastError(ERROR_INVALID_HANDLE); return NULL; }
+    MockWindows* table = mock_table(app);
+    if (!table || !paint) { SetLastError(ERROR_INVALID_HANDLE); return NULL; }
+    EnterCriticalSection(&table->lock);
+
+    MockWindow* m = mock_at(table, hwnd);
+    if (!m) {
+        LeaveCriticalSection(&table->lock);
+        SetLastError(ERROR_INVALID_HANDLE);
+        return NULL;
+    }
 
     mock_rebuffer(m);
-    paint->hdc     = m->dc;
-    paint->fErase  = FALSE;
-    paint->rcPaint = m->paint ? m->paint_rect : (RECT){ 0, 0, 0, 0 };
+    paint->hdc      = m->dc;
+    paint->fErase   = FALSE;
+    paint->rcPaint  = m->paint ? m->paint_rect : (RECT){ 0, 0, 0, 0 };
     paint->fRestore = paint->fIncUpdate = 0;
     m->paint = false;
-    if (!m->dc) { SetLastError(ERROR_INVALID_HANDLE); return NULL; }
+    if (!m->dc) {
+        LeaveCriticalSection(&table->lock);
+        SetLastError(ERROR_INVALID_HANDLE);
+        return NULL;
+    }
+
+    LeaveCriticalSection(&table->lock);
     return m->dc;
 }
 
 BOOL mock_EndPaint(Application* app, HWND hwnd, CONST PAINTSTRUCT* paint)
 {
     (void)paint;
-    if (!mock_window(app, hwnd)) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
-    return TRUE;
+    MockWindows* table = mock_table(app);
+    if (!table) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+    EnterCriticalSection(&table->lock);
+
+    BOOL ok = mock_at(table, hwnd) != NULL;
+    if (!ok) SetLastError(ERROR_INVALID_HANDLE);
+
+    LeaveCriticalSection(&table->lock);
+    return ok;
 }
 
 LRESULT mock_DefWindowProcW(Application* app, HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
-    (void)app;
-    return mock_defproc(hwnd, msg, wp, lp);
+    MockWindows* table = mock_table(app);
+    if (!table) return 0;
+    EnterCriticalSection(&table->lock);
+    LRESULT result = mock_defproc(app, hwnd, msg, wp, lp);
+    LeaveCriticalSection(&table->lock);
+    return result;
 }
 
 LRESULT mock_CallWindowProcW(Application* app, WNDPROC proc, HWND hwnd, UINT msg,
                              WPARAM wp, LPARAM lp)
 {
     if (!proc) { SetLastError(ERROR_INVALID_HANDLE); return 0; }
-    (void)app;
-    return proc(hwnd, msg, wp, lp);
+    MockWindows* table = mock_table(app);
+    if (!table) return proc(hwnd, msg, wp, lp);
+
+    bool mine = mock_proc_is_mine(proc);
+    EnterCriticalSection(&table->lock);
+    MockWindow* m = mock_at(table, hwnd);
+    LeaveCriticalSection(&table->lock);
+
+    /* A stock control procedure never sees a fake handle: the mock default
+       procedure plays its role instead. */
+    return mine ? proc(hwnd, msg, wp, lp)
+                : (m ? mock_defproc(app, hwnd, msg, wp, lp) : 0);
 }
 
 BOOL mock_PostMessageW(Application* app, HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
-    MockWindows* table = mock_table(mock_app(app));
+    MockWindows* table = mock_table(app);
     if (!table) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
-    if (hwnd && !mock_window(app, hwnd)) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+    EnterCriticalSection(&table->lock);
+
+    if (hwnd && !mock_at(table, hwnd)) {
+        LeaveCriticalSection(&table->lock);
+        SetLastError(ERROR_INVALID_HANDLE);
+        return FALSE;
+    }
     if (msg == WM_QUIT) table->quit = true;
     mock_queue(table, hwnd, msg, wp, lp);
+
+    LeaveCriticalSection(&table->lock);
     return TRUE;
 }
 
 LRESULT mock_SendMessageW(Application* app, HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
-    MockWindow* m = mock_window(app, hwnd);
+    MockWindows* table = mock_table(app);
+    if (!table) { SetLastError(ERROR_INVALID_HANDLE); return 0; }
+    EnterCriticalSection(&table->lock);
+    MockWindow* m = mock_at(table, hwnd);
+    LeaveCriticalSection(&table->lock);
+
     if (!m) { SetLastError(ERROR_INVALID_HANDLE); return 0; }
     return mock_deliver(m, msg, wp, lp);
 }
 
 BOOL mock_GetMessageW(Application* app, MSG* msg, HWND hwnd, UINT lo, UINT hi)
 {
-    MockWindows* table = mock_table(mock_app(app));
+    MockWindows* table = mock_table(app);
     if (!table || !msg) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
-    return mock_next(table, msg, hwnd, lo, hi, true) ? TRUE : FALSE;
+    EnterCriticalSection(&table->lock);
+    BOOL ok = mock_next(table, msg, hwnd, lo, hi, true) ? TRUE : FALSE;
+    LeaveCriticalSection(&table->lock);
+    return ok;
 }
 
 BOOL mock_PeekMessageW(Application* app, MSG* msg, HWND hwnd, UINT lo, UINT hi, UINT remove)
 {
-    MockWindows* table = mock_table(mock_app(app));
+    MockWindows* table = mock_table(app);
     if (!table || !msg) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
-    return mock_next(table, msg, hwnd, lo, hi, (remove & PM_NOREMOVE) == 0) ? TRUE : FALSE;
+    EnterCriticalSection(&table->lock);
+    BOOL ok = mock_next(table, msg, hwnd, lo, hi, (remove & PM_REMOVE) != 0) ? TRUE : FALSE;
+    LeaveCriticalSection(&table->lock);
+    return ok;
 }
 
 LRESULT mock_DispatchMessageW(Application* app, CONST MSG* msg)
 {
     if (!msg) { SetLastError(ERROR_INVALID_HANDLE); return 0; }
-    MockWindow* m = mock_window(app, msg->hwnd);
+    MockWindows* table = mock_table(app);
+    if (!table) { SetLastError(ERROR_INVALID_HANDLE); return 0; }
+    EnterCriticalSection(&table->lock);
+    MockWindow* m = mock_at(table, msg->hwnd);
+    LeaveCriticalSection(&table->lock);
+
     if (!m) { SetLastError(ERROR_INVALID_HANDLE); return 0; }
     return mock_deliver(m, msg->message, msg->wParam, msg->lParam);
 }
 
 HWND mock_GetWindow(Application* app, HWND hwnd, UINT cmd)
 {
-    MockWindow* m = mock_window(app, hwnd);
-    if (!m) return NULL;
+    MockWindows* table = mock_table(app);
+    if (!table) return NULL;
+    EnterCriticalSection(&table->lock);
+
+    MockWindow* m = mock_at(table, hwnd);
+    HWND result = NULL;
+    if (!m) {
+        LeaveCriticalSection(&table->lock);
+        SetLastError(ERROR_INVALID_HANDLE);
+        return NULL;
+    }
 
     switch (cmd) {
-        case GW_CHILD:     return m->first_child;
-        case GW_HWNDNEXT:  return m->next;
-        case GW_HWNDPREV:  return m->prev;
+        case GW_CHILD:     result = m->first_child; break;
+        case GW_HWNDNEXT:  result = m->next;        break;
+        case GW_HWNDPREV:  result = m->prev;        break;
         case GW_HWNDFIRST: {
-            MockWindows* table = m->app->mock;
             HWND cur = m->self;
             while (mock_at(table, cur)->prev) cur = mock_at(table, cur)->prev;
-            return cur;
+            result = cur;
+            break;
         }
         case GW_HWNDLAST: {
-            MockWindows* table = m->app->mock;
             HWND cur = m->self;
             while (mock_at(table, cur)->next) cur = mock_at(table, cur)->next;
-            return cur;
+            result = cur;
+            break;
         }
-        default:           return NULL;
+        default: break;
     }
+
+    LeaveCriticalSection(&table->lock);
+    return result;
 }
 
 HWND mock_GetParent(Application* app, HWND hwnd)
 {
-    MockWindow* m = mock_window(app, hwnd);
-    return m ? m->parent : NULL;
+    MockWindows* table = mock_table(app);
+    if (!table) return NULL;
+    EnterCriticalSection(&table->lock);
+    MockWindow* m = mock_at(table, hwnd);
+    HWND parent = m ? m->parent : NULL;
+    LeaveCriticalSection(&table->lock);
+    return parent;
 }
 
 BOOL mock_IsWindow(Application* app, HWND hwnd)
 {
-    return mock_window(app, hwnd) != NULL;
+    return mock_window_of(app, hwnd) != NULL;
 }
 
 BOOL mock_IsWindowVisible(Application* app, HWND hwnd)
 {
-    MockWindow* m = mock_window(app, hwnd);
-    if (!m) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
-    return (m->style & WS_VISIBLE) ? TRUE : FALSE;
+    MockWindows* table = mock_table(app);
+    if (!table) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+    EnterCriticalSection(&table->lock);
+
+    MockWindow* m = mock_at(table, hwnd);
+    if (!m) {
+        LeaveCriticalSection(&table->lock);
+        SetLastError(ERROR_INVALID_HANDLE);
+        return FALSE;
+    }
+    BOOL visible = (m->style & WS_VISIBLE) ? TRUE : FALSE;
+
+    LeaveCriticalSection(&table->lock);
+    return visible;
 }
 
 BOOL mock_IsWindowEnabled(Application* app, HWND hwnd)
 {
-    MockWindow* m = mock_window(app, hwnd);
-    if (!m) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
-    return m->enabled ? TRUE : FALSE;
+    MockWindows* table = mock_table(app);
+    if (!table) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+    EnterCriticalSection(&table->lock);
+
+    MockWindow* m = mock_at(table, hwnd);
+    if (!m) {
+        LeaveCriticalSection(&table->lock);
+        SetLastError(ERROR_INVALID_HANDLE);
+        return FALSE;
+    }
+    BOOL enabled = m->enabled ? TRUE : FALSE;
+
+    LeaveCriticalSection(&table->lock);
+    return enabled;
 }
 
 BOOL mock_EnableWindow(Application* app, HWND hwnd, BOOL enable)
 {
-    MockWindow* m = mock_window(app, hwnd);
-    if (!m) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+    MockWindows* table = mock_table(app);
+    if (!table) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+    EnterCriticalSection(&table->lock);
+
+    MockWindow* m = mock_at(table, hwnd);
+    if (!m) {
+        LeaveCriticalSection(&table->lock);
+        SetLastError(ERROR_INVALID_HANDLE);
+        return FALSE;
+    }
     BOOL was = m->enabled ? TRUE : FALSE;
     m->enabled = enable ? true : false;
     if (enable) m->style &= ~(DWORD)WS_DISABLED;
     else        m->style |= WS_DISABLED;
+
+    LeaveCriticalSection(&table->lock);
     return was;
 }
 
 BOOL mock_IsChild(Application* app, HWND parent, HWND child)
 {
-    MockWindow* p = mock_window(app, parent);
-    MockWindow* c = mock_window(app, child);
-    if (!p || !c) return FALSE;
-    return mock_descendant(p->app->mock, parent, child) ? TRUE : FALSE;
+    MockWindows* table = mock_table(app);
+    if (!table) return FALSE;
+    EnterCriticalSection(&table->lock);
+    BOOL ok = mock_at(table, parent) && mock_at(table, child)
+              ? (mock_descendant(table, parent, child) ? TRUE : FALSE)
+              : FALSE;
+    LeaveCriticalSection(&table->lock);
+    return ok;
 }
 
 BOOL mock_IsIconic(Application* app, HWND hwnd)
 {
-    MockWindow* m = mock_window(app, hwnd);
-    if (!m) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
-    return m->iconic ? TRUE : FALSE;
+    MockWindows* table = mock_table(app);
+    if (!table) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+    EnterCriticalSection(&table->lock);
+
+    MockWindow* m = mock_at(table, hwnd);
+    if (!m) {
+        LeaveCriticalSection(&table->lock);
+        SetLastError(ERROR_INVALID_HANDLE);
+        return FALSE;
+    }
+    BOOL iconic = m->iconic ? TRUE : FALSE;
+
+    LeaveCriticalSection(&table->lock);
+    return iconic;
 }
 
 BOOL mock_GetWindowPlacement(Application* app, HWND hwnd, WINDOWPLACEMENT* place)
 {
-    MockWindow* m = mock_window(app, hwnd);
-    if (!m || !place) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+    MockWindows* table = mock_table(app);
+    if (!table || !place) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+    EnterCriticalSection(&table->lock);
 
+    MockWindow* m = mock_at(table, hwnd);
+    if (!m) {
+        LeaveCriticalSection(&table->lock);
+        SetLastError(ERROR_INVALID_HANDLE);
+        return FALSE;
+    }
     memset(place, 0, sizeof(*place));
-    place->length = sizeof(WINDOWPLACEMENT);
-    place->flags  = 0;
-    place->showCmd = m->iconic ? SW_SHOWMINIMIZED : (m->maximized ? SW_SHOWMAXIMIZED : SW_SHOWNORMAL);
+    place->length   = sizeof(WINDOWPLACEMENT);
+    place->flags    = 0;
+    place->showCmd  = m->iconic ? SW_SHOWMINIMIZED : (m->maximized ? SW_SHOWMAXIMIZED : SW_SHOWNORMAL);
     mock_outer_rect(m, &place->rcNormalPosition);
+
+    LeaveCriticalSection(&table->lock);
     return TRUE;
 }
 
 HWND mock_GetFocus(Application* app)
 {
-    MockWindows* table = mock_table(mock_app(app));
-    return table ? table->focus : NULL;
+    MockWindows* table = mock_table(app);
+    if (!table) return NULL;
+    EnterCriticalSection(&table->lock);
+    HWND focus = table->focus;
+    LeaveCriticalSection(&table->lock);
+    return focus;
 }
 
 HWND mock_SetFocus(Application* app, HWND hwnd)
 {
-    MockWindows* table = mock_table(mock_app(app));
+    MockWindows* table = mock_table(app);
     if (!table) { SetLastError(ERROR_INVALID_HANDLE); return NULL; }
+    EnterCriticalSection(&table->lock);
+
     HWND old = table->focus;
-    table->focus = mock_window(app, hwnd) ? hwnd : NULL;
-    if (table->focus) mock_deliver(mock_window(app, table->focus), WM_SETFOCUS, 0, 0);
+    MockWindow* m = mock_at(table, hwnd);
+    table->focus = m ? hwnd : NULL;
+
+    LeaveCriticalSection(&table->lock);
+
+    if (m) mock_deliver(m, WM_SETFOCUS, 0, 0);
     return old;
+}
+
+/* A capture that moves hands WM_CAPTURECHANGED to the window that lost it. */
+static void mock_capture_set(MockWindows* table, HWND next)
+{
+    HWND old = table->capture;
+    if (old == next) return;
+    table->capture = next;
+    MockWindow* lost = mock_at(table, old);
+    if (lost) mock_queue(table, lost->self, WM_CAPTURECHANGED, 0, (LPARAM)next);
 }
 
 HWND mock_SetCapture(Application* app, HWND hwnd)
 {
-    MockWindows* table = mock_table(mock_app(app));
+    MockWindows* table = mock_table(app);
     if (!table) { SetLastError(ERROR_INVALID_HANDLE); return NULL; }
+    EnterCriticalSection(&table->lock);
+
     HWND old = table->capture;
-    table->capture = mock_window(app, hwnd) ? hwnd : NULL;
+    mock_capture_set(table, mock_at(table, hwnd) ? hwnd : NULL);
+
+    LeaveCriticalSection(&table->lock);
+    SetLastError(ERROR_SUCCESS);
     return old;
+}
+
+HWND mock_GetCapture(Application* app)
+{
+    MockWindows* table = mock_table(app);
+    if (!table) { SetLastError(ERROR_INVALID_HANDLE); return NULL; }
+    EnterCriticalSection(&table->lock);
+    HWND capture = table->capture;
+    LeaveCriticalSection(&table->lock);
+    SetLastError(ERROR_SUCCESS);
+    return capture;
+}
+
+BOOL mock_ReleaseCapture(Application* app)
+{
+    MockWindows* table = mock_table(app);
+    if (!table) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+    EnterCriticalSection(&table->lock);
+    mock_capture_set(table, NULL);
+    LeaveCriticalSection(&table->lock);
+    SetLastError(ERROR_SUCCESS);
+    return TRUE;
 }
 
 DWORD mock_GetWindowThreadProcessId(Application* app, HWND hwnd, LPDWORD process)
 {
-    if (!mock_window(app, hwnd)) { SetLastError(ERROR_INVALID_HANDLE); return 0; }
+    if (!mock_window_of(app, hwnd)) { SetLastError(ERROR_INVALID_HANDLE); return 0; }
     if (process) *process = GetCurrentProcessId();
     return GetCurrentThreadId();
 }
 
 BOOL mock_ClientToScreen(Application* app, HWND hwnd, LPPOINT point)
 {
-    MockWindow* m = mock_window(app, hwnd);
-    if (!m || !point) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+    MockWindows* table = mock_table(app);
+    if (!table || !point) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+    EnterCriticalSection(&table->lock);
+
+    MockWindow* m = mock_at(table, hwnd);
+    if (!m) {
+        LeaveCriticalSection(&table->lock);
+        SetLastError(ERROR_INVALID_HANDLE);
+        return FALSE;
+    }
     int ox, oy;
     mock_client_origin(m, &ox, &oy);
     point->x = ox + point->x;
     point->y = oy + point->y;
+
+    LeaveCriticalSection(&table->lock);
     return TRUE;
 }
 
 BOOL mock_ScreenToClient(Application* app, HWND hwnd, LPPOINT point)
 {
-    MockWindow* m = mock_window(app, hwnd);
-    if (!m || !point) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+    MockWindows* table = mock_table(app);
+    if (!table || !point) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+    EnterCriticalSection(&table->lock);
+
+    MockWindow* m = mock_at(table, hwnd);
+    if (!m) {
+        LeaveCriticalSection(&table->lock);
+        SetLastError(ERROR_INVALID_HANDLE);
+        return FALSE;
+    }
     int ox, oy;
     mock_client_origin(m, &ox, &oy);
     point->x -= ox;
     point->y -= oy;
+
+    LeaveCriticalSection(&table->lock);
     return TRUE;
 }
 
 HWND mock_WindowFromPoint(Application* app, POINT point)
 {
-    MockWindows* table = mock_table(mock_app(app));
+    MockWindows* table = mock_table(app);
     if (!table) return NULL;
+    EnterCriticalSection(&table->lock);
 
     HWND best = NULL;
     for (size_t i = 0; i < table->count; ++i) {
@@ -1159,14 +1686,24 @@ HWND mock_WindowFromPoint(Application* app, POINT point)
         /* A child covers its parent; between siblings the topmost one wins. */
         if (mock_descendant(table, best, m->self)) best = m->self;
     }
+
+    LeaveCriticalSection(&table->lock);
     return best;
 }
 
 int mock_MapWindowPoints(Application* app, HWND from, HWND to, LPPOINT points, UINT count)
 {
-    MockWindow* src = mock_window(app, from);
-    MockWindow* dst = mock_window(app, to);
-    if (!dst || !points) { SetLastError(ERROR_INVALID_HANDLE); return 0; }
+    MockWindows* table = mock_table(app);
+    if (!table || !points) { SetLastError(ERROR_INVALID_HANDLE); return 0; }
+    EnterCriticalSection(&table->lock);
+
+    MockWindow* src = mock_at(table, from);
+    MockWindow* dst = mock_at(table, to);
+    if (!dst) {
+        LeaveCriticalSection(&table->lock);
+        SetLastError(ERROR_INVALID_HANDLE);
+        return 0;
+    }
 
     int sx = 0, sy = 0;
     if (src) mock_client_origin(src, &sx, &sy);
@@ -1178,13 +1715,20 @@ int mock_MapWindowPoints(Application* app, HWND from, HWND to, LPPOINT points, U
         points[i].x += sx - tx;
         points[i].y += sy - ty;
     }
+
+    LeaveCriticalSection(&table->lock);
     return (int)count;
 }
 
 BOOL mock_SetForegroundWindow(Application* app, HWND hwnd)
 {
-    if (!mock_window(app, hwnd)) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
-    return TRUE;
+    MockWindows* table = mock_table(app);
+    if (!table) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+    EnterCriticalSection(&table->lock);
+    BOOL ok = mock_at(table, hwnd) != NULL;
+    if (!ok) SetLastError(ERROR_INVALID_HANDLE);
+    LeaveCriticalSection(&table->lock);
+    return ok;
 }
 
 int mock_ScrollWindowEx(Application* app, HWND hwnd, int dx, int dy,
@@ -1192,8 +1736,16 @@ int mock_ScrollWindowEx(Application* app, HWND hwnd, int dx, int dy,
                         LPRECT update, UINT flags)
 {
     (void)region; (void)flags;
-    MockWindow* m = mock_window(app, hwnd);
-    if (!m) { SetLastError(ERROR_INVALID_HANDLE); return 0; }
+    MockWindows* table = mock_table(app);
+    if (!table) { SetLastError(ERROR_INVALID_HANDLE); return 0; }
+    EnterCriticalSection(&table->lock);
+
+    MockWindow* m = mock_at(table, hwnd);
+    if (!m) {
+        LeaveCriticalSection(&table->lock);
+        SetLastError(ERROR_INVALID_HANDLE);
+        return 0;
+    }
 
     int cw = mock_client_width(m), ch = mock_client_height(m);
     if (m->pixels && (dx || dy)) {
@@ -1222,13 +1774,23 @@ int mock_ScrollWindowEx(Application* app, HWND hwnd, int dx, int dy,
     }
     mock_invalidate(m, NULL);
     if (update) { update->left = 0; update->top = 0; update->right = cw; update->bottom = ch; }
+
+    LeaveCriticalSection(&table->lock);
     return 1;
 }
 
 int mock_SetScrollInfo(Application* app, HWND hwnd, int bar, CONST SCROLLINFO* info, BOOL redraw)
 {
-    MockWindow* m = mock_window(app, hwnd);
-    if (!m || !info || bar < 0 || bar > 1) { SetLastError(ERROR_INVALID_HANDLE); return 0; }
+    MockWindows* table = mock_table(app);
+    if (!table || !info || bar < 0 || bar > 1) { SetLastError(ERROR_INVALID_HANDLE); return 0; }
+    EnterCriticalSection(&table->lock);
+
+    MockWindow* m = mock_at(table, hwnd);
+    if (!m) {
+        LeaveCriticalSection(&table->lock);
+        SetLastError(ERROR_INVALID_HANDLE);
+        return 0;
+    }
 
     SCROLLINFO* slot = &m->scroll[bar];
     if (info->fMask & SIF_RANGE)   { slot->nMin = info->nMin; slot->nMax = info->nMax; }
@@ -1236,34 +1798,62 @@ int mock_SetScrollInfo(Application* app, HWND hwnd, int bar, CONST SCROLLINFO* i
     if (info->fMask & SIF_POS)     slot->nPos  = info->nPos;
     if ((info->fMask & SIF_RANGE) && !info->nPage && !info->nMax) slot->nMax = 0;
     (void)redraw;
+
+    LeaveCriticalSection(&table->lock);
     return 1;
 }
 
 BOOL mock_GetScrollInfo(Application* app, HWND hwnd, int bar, SCROLLINFO* info)
 {
-    MockWindow* m = mock_window(app, hwnd);
-    if (!m || !info || bar < 0 || bar > 1) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+    MockWindows* table = mock_table(app);
+    if (!table || !info || bar < 0 || bar > 1) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+    EnterCriticalSection(&table->lock);
+
+    MockWindow* m = mock_at(table, hwnd);
+    if (!m) {
+        LeaveCriticalSection(&table->lock);
+        SetLastError(ERROR_INVALID_HANDLE);
+        return FALSE;
+    }
 
     const SCROLLINFO* slot = &m->scroll[bar];
-    info->cbSize = sizeof(SCROLLINFO);
-    info->fMask  = SIF_ALL;
-    info->nMin   = slot->nMin;
-    info->nMax   = slot->nMax;
-    info->nPage  = slot->nPage;
-    info->nPos   = slot->nPos;
+    info->cbSize    = sizeof(SCROLLINFO);
+    info->fMask     = SIF_ALL;
+    info->nMin      = slot->nMin;
+    info->nMax      = slot->nMax;
+    info->nPage     = slot->nPage;
+    info->nPos      = slot->nPos;
     info->nTrackPos = slot->nPos;
+
+    LeaveCriticalSection(&table->lock);
     return TRUE;
 }
 
 /* The scroll bars a style asks for, as rectangles and a thumb position. */
 BOOL mock_GetScrollBarInfo(Application* app, HWND hwnd, LONG object, SCROLLBARINFO* info)
 {
-    MockWindow* m = mock_window(app, hwnd);
-    if (!m || !info) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+    MockWindows* table = mock_table(app);
+    if (!table || !info) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+    EnterCriticalSection(&table->lock);
+
+    MockWindow* m = mock_at(table, hwnd);
+    if (!m) {
+        LeaveCriticalSection(&table->lock);
+        SetLastError(ERROR_INVALID_HANDLE);
+        return FALSE;
+    }
 
     bool vertical = (object == OBJID_VSCROLL);
-    if (!vertical && object != OBJID_HSCROLL) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
-    if (vertical ? !(m->style & WS_VSCROLL) : !(m->style & WS_HSCROLL)) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+    if (!vertical && object != OBJID_HSCROLL) {
+        LeaveCriticalSection(&table->lock);
+        SetLastError(ERROR_INVALID_PARAMETER);
+        return FALSE;
+    }
+    if (vertical ? !(m->style & WS_VSCROLL) : !(m->style & WS_HSCROLL)) {
+        LeaveCriticalSection(&table->lock);
+        SetLastError(ERROR_INVALID_HANDLE);
+        return FALSE;
+    }
 
     RECT outer;
     mock_outer_rect(m, &outer);
@@ -1301,37 +1891,67 @@ BOOL mock_GetScrollBarInfo(Application* app, HWND hwnd, LONG object, SCROLLBARIN
     info->xyThumbTop    = off;
     info->xyThumbBottom = off + thumb;
     info->rgstate[0]    = (m->style & WS_VISIBLE) ? 0 : (STATE_SYSTEM_OFFSCREEN | STATE_SYSTEM_INVISIBLE);
+
+    LeaveCriticalSection(&table->lock);
     return TRUE;
 }
 
 UINT mock_GetDpiForWindow(Application* app, HWND hwnd)
 {
     (void)hwnd;
-    if (!mock_app(app)) { SetLastError(ERROR_INVALID_HANDLE); return 0; }
+    app_assert(app != NULL);
     return GetDpiForSystem();
 }
 
 HDC mock_GetDC(Application* app, HWND hwnd)
 {
-    MockWindow* m = mock_window(app, hwnd);
-    if (!m) { SetLastError(ERROR_INVALID_HANDLE); return NULL; }
+    MockWindows* table = mock_table(app);
+    if (!table) { SetLastError(ERROR_INVALID_HANDLE); return NULL; }
+    EnterCriticalSection(&table->lock);
+
+    MockWindow* m = mock_at(table, hwnd);
+    if (!m) {
+        LeaveCriticalSection(&table->lock);
+        SetLastError(ERROR_INVALID_HANDLE);
+        return NULL;
+    }
     mock_rebuffer(m);
-    if (!m->dc) { SetLastError(ERROR_INVALID_HANDLE); return NULL; }
+    if (!m->dc) {
+        LeaveCriticalSection(&table->lock);
+        SetLastError(ERROR_INVALID_HANDLE);
+        return NULL;
+    }
+
+    LeaveCriticalSection(&table->lock);
     return m->dc;
 }
 
 int mock_ReleaseDC(Application* app, HWND hwnd, HDC dc)
 {
-    MockWindow* m = mock_window(app, hwnd);
-    if (!m || m->dc != dc) return 0;
-    return 1;
+    MockWindows* table = mock_table(app);
+    if (!table) return 0;
+    EnterCriticalSection(&table->lock);
+    MockWindow* m = mock_at(table, hwnd);
+    int ok = (m && m->dc == dc) ? 1 : 0;
+    LeaveCriticalSection(&table->lock);
+    return ok;
 }
 
 HMONITOR mock_MonitorFromWindow(Application* app, HWND hwnd, DWORD flags)
 {
-    MockWindow* m = mock_window(app, hwnd);
-    if (!m) { SetLastError(ERROR_INVALID_HANDLE); return NULL; }
+    MockWindows* table = mock_table(app);
+    if (!table) { SetLastError(ERROR_INVALID_HANDLE); return NULL; }
+    EnterCriticalSection(&table->lock);
+
+    MockWindow* m = mock_at(table, hwnd);
+    if (!m) {
+        LeaveCriticalSection(&table->lock);
+        SetLastError(ERROR_INVALID_HANDLE);
+        return NULL;
+    }
     POINT at = { m->x, m->y };
+
+    LeaveCriticalSection(&table->lock);
     return MonitorFromPoint(at, flags);
 }
 
@@ -1344,35 +1964,54 @@ HMONITOR mock_MonitorFromPoint(Application* app, POINT pt, DWORD flags)
 HDWP mock_DeferWindowPos(Application* app, HDWP defer, HWND hwnd, HWND after,
                          int x, int y, int cx, int cy, UINT flags)
 {
-    if (!mock_window(app, hwnd)) { SetLastError(ERROR_INVALID_HANDLE); return NULL; }
-    mock_SetWindowPos(app, hwnd, after, x, y, cx, cy, flags);
-    return defer;
+    if (!mock_window_of(app, hwnd)) { SetLastError(ERROR_INVALID_HANDLE); return NULL; }
+    return mock_SetWindowPos(app, hwnd, after, x, y, cx, cy, flags) ? defer : NULL;
 }
 
 int mock_GetClassNameW(Application* app, HWND hwnd, LPWSTR out, int max)
 {
-    MockWindow* m = mock_window(app, hwnd);
-    if (!m || !out || max <= 0) { SetLastError(ERROR_INVALID_HANDLE); return 0; }
+    MockWindows* table = mock_table(app);
+    if (!table || !out || max <= 0) { SetLastError(ERROR_INVALID_HANDLE); return 0; }
+    EnterCriticalSection(&table->lock);
+
+    MockWindow* m = mock_at(table, hwnd);
+    if (!m) {
+        LeaveCriticalSection(&table->lock);
+        SetLastError(ERROR_INVALID_HANDLE);
+        return 0;
+    }
     int taken = m->cls ? (int)wcslen(m->cls) : 0;
     if (taken > max - 1) taken = max - 1;
     if (taken > 0) memcpy(out, m->cls, (size_t)taken * sizeof(wchar_t));
     out[taken] = 0;
+
+    LeaveCriticalSection(&table->lock);
     return taken;
 }
 
 int mock_MessageBoxW(Application* app, HWND hwnd, LPCWSTR text, LPCWSTR caption, UINT type)
 {
     (void)type;
-    Application* owner = mock_app(app);
-    if (!owner) { SetLastError(ERROR_INVALID_HANDLE); return IDOK; }
     (void)hwnd;
+    app_assert(app != NULL);
+
+    MockWindows* table = mock_table(app);
+    if (!table) return IDOK;
+    EnterCriticalSection(&table->lock);
 
     char* note = heap_format("%s: %s", caption ? caption : L"", text ? text : L"");
-    if (!note) { SetLastError(ERROR_OUTOFMEMORY); return IDOK; }
-    free(owner->last_confirm);
-    owner->last_confirm = note;
-    owner->confirm_count++;
-    return owner->confirm_answer ? IDYES : IDNO;
+    if (!note) {
+        LeaveCriticalSection(&table->lock);
+        SetLastError(ERROR_OUTOFMEMORY);
+        return IDOK;
+    }
+    free(app->last_confirm);
+    app->last_confirm = note;
+    app->confirm_count++;
+    int answer = app->confirm_answer ? IDYES : IDNO;
+
+    LeaveCriticalSection(&table->lock);
+    return answer;
 }
 
 #endif // !WITHOUT_TESTS

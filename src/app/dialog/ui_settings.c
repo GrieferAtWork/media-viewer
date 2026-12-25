@@ -319,13 +319,13 @@ static BOOL CALLBACK settings_notify_window(HWND hwnd, LPARAM unused)
     (void)unused;
 
     DWORD pid = 0;
-    app_GetWindowThreadProcessId(NULL, hwnd, &pid);
+    app_GetWindowThreadProcessId(mainthread_try_getapp(), hwnd, &pid);
     if (pid != GetCurrentProcessId()) return TRUE;
 
     wchar_t cls[countof(WINDOW_CLASS_NAME)];
-    if (app_GetClassNameW(NULL, hwnd, cls, (int)countof(cls)) > 0 &&
+    if (app_GetClassNameW(mainthread_try_getapp(), hwnd, cls, (int)countof(cls)) > 0 &&
         _wcsicmp(cls, WINDOW_CLASS_NAME) == 0)
-        gle_warnif(!app_PostMessageW(NULL, hwnd, WM_SETTINGS_CHANGED, 0, 0));
+        gle_warnif(!app_PostMessageW(mainthread_try_getapp(), hwnd, WM_SETTINGS_CHANGED, 0, 0));
     return TRUE;
 }
 
@@ -516,7 +516,7 @@ LRESULT settings_command(SettingsWindow* s, WPARAM wp, LPARAM lp)
    system colour. */
 static SettingsWindow* settings_of_child(HWND hwnd)
 {
-    HWND parent = app_GetParent(NULL, hwnd);
+    HWND parent = app_GetParent(mainthread_try_getapp(), hwnd);
     gle_warnif(!parent);
     return settings_object(parent);
 }
@@ -524,7 +524,7 @@ static SettingsWindow* settings_of_child(HWND hwnd)
 static LRESULT CALLBACK strip_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
     SettingsWindow* s = settings_of_child(hwnd);
-    if (!s || !s->_tabs_proc) return app_DefWindowProcW(NULL, hwnd, msg, wp, lp);
+    if (!s || !s->_tabs_proc) return app_DefWindowProcW(mainthread_try_getapp(), hwnd, msg, wp, lp);
 
     if (msg == WM_ERASEBKGND) {
         RECT r;
@@ -743,7 +743,7 @@ static LRESULT CALLBACK settings_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     /* Every message after creation runs on the object; a window without one is
        not a settings window anymore. */
     SettingsWindow* s = settings_object(hwnd);
-    if (!s) return app_DefWindowProcW(NULL, hwnd, msg, wp, lp);
+    if (!s) return app_DefWindowProcW(mainthread_try_getapp(), hwnd, msg, wp, lp);
 
     switch (msg) {
         case WM_SIZE:
@@ -798,8 +798,8 @@ static LRESULT CALLBACK settings_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                app forgets the handle through the validity check on its getter. */
             gle_warnif(!app_SetWindowLongPtrW(s->_app, s->_panel, GWLP_USERDATA, 0));
             gle_warnif(!app_SetWindowLongPtrW(s->_app, s->_foot,  GWLP_USERDATA, 0));
-            settings_object_free(s);
             gle_warnif(!app_SetWindowLongPtrW(s->_app, hwnd, GWLP_USERDATA, 0));
+            settings_object_free(s);
             return 0;
     }
     return app_DefWindowProcW(s->_app, hwnd, msg, wp, lp);
@@ -828,7 +828,7 @@ static bool settings_register(void)
 static SettingsWindow* settings_object(HWND settings)
 {
     if (!settings) return NULL;
-    return (SettingsWindow*)app_GetWindowLongPtrW(NULL, settings, GWLP_USERDATA);
+    return (SettingsWindow*)app_GetWindowLongPtrW(mainthread_try_getapp(), settings, GWLP_USERDATA);
 }
 
 SettingsWindow* settings_window_current(Application* app)

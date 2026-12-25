@@ -154,6 +154,7 @@ static void publish_cached_preview(LoaderThread* loader, LoaderWorker* worker,
     s.kind         = kind;
     s.info         = info;
 
+    loader_take_device(loader);
     AcquireSRWLockExclusive(&loader->_lock);
     publish_stage_locked(loader, &s);
     loader->_preview_published = true;
@@ -480,6 +481,7 @@ void video_loader_body(LoaderThread* loader, MediaProbe* probe,
     /* The stage carries geometry, not a picture: the pane stays empty until the
        first frame is taken, so the overlay stays armed for as long as the decode
        has been running. */
+    loader_take_device(loader);
     AcquireSRWLockExclusive(&loader->_lock);
     if (loader->_abandoned) {
         loader_clear_stage(&stage);

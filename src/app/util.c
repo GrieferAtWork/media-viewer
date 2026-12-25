@@ -657,7 +657,7 @@ void show_messagebox(const char* fmt, ...)
     va_end(ap);
 
     wchar_t* wide = wide_from_utf8(msg ? msg : "");
-    gle_warnif(!app_MessageBoxW(NULL, NULL, wide ? wide : L"", L"Media viewer", MB_OK | MB_ICONERROR));
+    gle_warnif(!app_MessageBoxW(mainthread_try_getapp(), NULL, wide ? wide : L"", L"Media viewer", MB_OK | MB_ICONERROR));
     free(wide);
     free(msg);
 }

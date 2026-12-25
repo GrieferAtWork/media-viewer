@@ -619,7 +619,7 @@ static UIBarControl* bar_slot_of_id(UIBar* bar, UINT control_id)
    when the bar created it. */
 static UIBar* bar_of_control_window(HWND hwnd)
 {
-    return (UIBar*)app_GetWindowLongPtrW(NULL, hwnd, GWLP_USERDATA);
+    return (UIBar*)app_GetWindowLongPtrW(mainthread_try_getapp(), hwnd, GWLP_USERDATA);
 }
 
 /* The command a click on a bar control runs: nothing for a hidden or disabled
@@ -653,7 +653,7 @@ bool ui_bar_control_box(UIBar* bar, BarSlot slot, int* x, int* y, int* w, int* h
 static LRESULT CALLBACK bar_button_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
     UIBar* bar = bar_of_control_window(hwnd);
-    if (!bar || !bar->_stock_button_proc) return app_DefWindowProcW(NULL, hwnd, msg, wp, lp);
+    if (!bar || !bar->_stock_button_proc) return app_DefWindowProcW(mainthread_try_getapp(), hwnd, msg, wp, lp);
 
     /* The face is painted in one piece over the whole button. */
     if (msg == WM_ERASEBKGND) return 1;
@@ -731,7 +731,7 @@ static void slider_start_drag(UIBar* bar, HWND hwnd, int x, int y)
 static LRESULT CALLBACK bar_slider_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
     UIBar* bar = bar_of_control_window(hwnd);
-    if (!bar || !bar->_stock_slider_proc) return app_DefWindowProcW(NULL, hwnd, msg, wp, lp);
+    if (!bar || !bar->_stock_slider_proc) return app_DefWindowProcW(mainthread_try_getapp(), hwnd, msg, wp, lp);
 
     /* A double-click is a press as well: the thumb is grabbed again. */
     if (msg == WM_LBUTTONDOWN || msg == WM_LBUTTONDBLCLK) {

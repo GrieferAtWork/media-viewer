@@ -51,3 +51,50 @@ macro that drops the app argument and calls the system function directly:
 
 `application_windows.c` is compiled only when the wrappers are real functions, so
 the release binary contains no wrapper layer: the macro expands at the call site.
+
+## Fake windows
+
+`Application.fake_windows` (false by default) makes every wrapper call
+`mock_<Api>(app, ...)` instead of the system function. The self-test turns it on
+for every test (`test_attempt`); `--real-windows` skips that, and a test
+registered with `REAL_UNIT_TEST`/`REAL_INTEGRATION_TEST` keeps system windows for
+its own attempt, since the flag is set before its window is created.
+
+`src/app/mock_windows.c` implements the stand-in windows; `mock_windows.h`
+declares them. A mock window holds what a real one holds for this app: geometry,
+style bits, title, class, children, focus/capture, a message queue and a client
+area as an in-memory BGRA buffer. There is no compositor: nothing is displayed.
+
+- Handles are table positions: `app->mock` is a `MockWindows*`, handle `n` is the
+  (n-1)th entry. `mock_window_of(app, hwnd)` returns the window behind a handle.
+- The table is built on first use by the first mock call of that app
+  (`InterlockedCompareExchangePointer`; a thread whose table loses is freed).
+  `mock_release(app)` empties it, called by `app_fini`.
+- `MockWindows.lock` is a `CRITICAL_SECTION` (reentrant) that guards the table and
+  every window's fields. It is held only while the table itself is read or changed:
+  a window procedure the mock calls runs with it released, so app code that waits
+  on another lock (a loader, a pane) cannot deadlock against a helper thread that
+  posts to the mock queue. The static helpers inside `mock_windows.c` do not take
+  it: their callers hold it.
+- A window procedure handed to `mock_CallWindowProcW` is called only when it
+  lives in the exe image; a stock control procedure runs through the mock's
+  default procedure instead, since a fake handle means nothing to it.
+- `DestroyWindow` sends `WM_DESTROY` then `WM_NCDESTROY` to the window and its
+  children, deepest first, before the table entry is removed; `mock_release` does
+  the same for every window still standing.
+- A procedure that keeps its own state in the window through the system calls
+  (`Scintilla`, the text pane) cannot run against a fake handle: it stores its
+  instance with `SetWindowLongPtrW` and reads it back with the unwrapped system
+  function. Tests that display a text pane are registered `REAL_*`. So are the
+  phase-42 tests, whose media pane hosts a Direct3D swap chain.
+- Failures are reported the system way: the function returns false/0 and
+  `GetLastError()` holds the reason (`ERROR_INVALID_HANDLE` for an unknown
+  handle, and so on).
+- The default procedure emulates the stock controls the app uses: buttons
+  (`WM_COMMAND`/`BN_CLICKED` to the parent, checkbox toggling), track bars
+  (range, position, thumb and channel rects, `WM_HSCROLL` on a click), combo
+  boxes, spin buttons, scroll bars, `WM_SETICON`/`WM_GETICON`, `WM_SETFONT`,
+  `WM_GETTEXT`. `WM_PAINT` is generated for a window whose client area is dirty
+  rather than posted, and only for a window visible with every parent visible.
+  `PeekMessageW`/`GetMessageW` take a message off the queue only when `PM_REMOVE`
+  is in the flags.

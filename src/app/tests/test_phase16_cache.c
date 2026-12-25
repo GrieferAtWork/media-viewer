@@ -548,14 +548,14 @@ static void t16_44_forward_shift_keeps_the_ahead_window(Window* win)
 
 const Test phase16_cache_tests[] = {
     INTEGRATION_TEST("T16.31", "the step onto a cached item paints it",                t16_31_navigation_paints_the_cached_item),
-    INTEGRATION_TEST("T16.32", "a cached description side gets its pane",              t16_32_cached_text_side_gets_its_pane),
+    REAL_INTEGRATION_TEST("T16.32", "a cached description side gets its pane",              t16_32_cached_text_side_gets_its_pane),
     INTEGRATION_TEST("T16.33", "a cached video plays after the step",                  t16_33_cached_video_plays_after_the_step),
     INTEGRATION_TEST("T16.34", "stepping back repaints the pane",                      t16_34_rotation_back_repaints_the_whole_pane),
     INTEGRATION_TEST("T16.35", "a cached picture keeps decoding to full size",         t16_35_cached_picture_keeps_decoding),
     INTEGRATION_TEST("T16.36", "a cached video plays after a round trip",              t16_36_cached_video_survives_a_round_trip),
     INTEGRATION_TEST("T16.37", "navigation resets zoom and pan",                       t16_37_navigation_resets_zoom_and_pan),
-    INTEGRATION_TEST("T16.38", "the description side loads every way",                 t16_38_description_side_loads_every_way),
-    INTEGRATION_TEST("T16.39", "a cached description does not fill the media pane",    t16_39_text_behind_the_cursor_stays_in_its_pane),
+    REAL_INTEGRATION_TEST("T16.38", "the description side loads every way",                 t16_38_description_side_loads_every_way),
+    REAL_INTEGRATION_TEST("T16.39", "a cached description does not fill the media pane",    t16_39_text_behind_the_cursor_stays_in_its_pane),
     INTEGRATION_TEST("T16.40", "a cached item comes back at its default zoom",         t16_40_cached_item_starts_clean),
     INTEGRATION_TEST("T16.42", "a forward shift keeps the deeper prev slot",           t16_42_forward_shift_keeps_the_deeper_slot),
     INTEGRATION_TEST("T16.43", "a backward shift keeps the entries behind the cursor", t16_43_backward_shift_keeps_the_behind_window),

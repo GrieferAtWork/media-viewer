@@ -726,7 +726,7 @@ static void t7_51_middle_button_zoom(Window* win)
     /* The release closes the mode: the pointer keeps moving, nothing zooms. */
     test_ui_mouse_middle_up(win, 150, 77);
     expect(!test_input_middle_zoom(win), "the middle release left the zoom mode open");
-    expect(GetCapture() == NULL, "the middle release left the mouse captured");
+    expect(app_GetCapture(test_app()) == NULL, "the middle release left the mouse captured");
 
     test_ui_mouse_move(win, 100, 20);
     transform_zoom_rational(view, &n, &d);
@@ -783,12 +783,12 @@ static void t7_52_middle_zoom_pointer(Window* win)
     test_ui_mouse_middle_up(win, cw / 2, band_top / 2);
     expect(!test_input_middle_zoom(win), "the release did not close the zoom mode");
     expect(input_cursor_at(win, cw / 2, band_top / 2) == arrow, "the pointer kept the zoom arrow after the release");
-    expect(GetCapture() == NULL, "the release left the mouse captured");
+    expect(app_GetCapture(test_app()) == NULL, "the release left the mouse captured");
 
     /* A press inside the band: no mode, no capture, no pointer change. */
     test_ui_mouse_middle_down(win, cw - 2, band_top + 2);
     expect(!test_input_middle_zoom(win), "a middle press inside the band opened the zoom mode");
-    expect(GetCapture() == NULL, "a middle press inside the band took the mouse capture");
+    expect(app_GetCapture(test_app()) == NULL, "a middle press inside the band took the mouse capture");
     expect(input_cursor_at(win, cw - 2, band_top + 2) == arrow, "the pointer inside the band changed shape");
     test_ui_mouse_middle_up(win, cw - 2, band_top + 2);
 
@@ -797,14 +797,14 @@ static void t7_52_middle_zoom_pointer(Window* win)
     test_ui_mouse_down(win, cw / 2, band_top / 2);
     test_ui_mouse_middle_down(win, cw / 2, band_top / 2);
     test_ui_mouse_up(win, cw / 2, band_top / 2);
-    expect(GetCapture() == window_handle(win),
+    expect(app_GetCapture(test_app()) == window_handle(win),
           "the drag's release dropped the capture the zoom hold still needs");
     test_ui_mouse_middle_up(win, cw / 2, band_top / 2);
-    expect(GetCapture() == NULL, "the capture stayed after the hold and the drag both ended");
+    expect(app_GetCapture(test_app()) == NULL, "the capture stayed after the hold and the drag both ended");
 
     /* A lost capture ends the mode: the pointer stops zooming. */
     test_ui_mouse_middle_down(win, cw / 2, band_top / 2);
-    gle_warnif(!ReleaseCapture());   /* the system took it away */
+    gle_warnif(!app_ReleaseCapture(test_app()));   /* the capture is taken away */
     test_input_pump(win);
     expect(!test_input_middle_zoom(win), "a lost capture left the zoom mode open");
     expect(input_cursor_at(win, cw / 2, band_top / 2) == arrow, "the lost capture kept the zoom pointer");

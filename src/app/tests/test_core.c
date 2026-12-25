@@ -130,19 +130,10 @@ void test_bar_on(Window* win)
 }
 
 /* --------------------------------------------------------------------------
-   Fake windows. Every attempt runs with the app's mock window table; the tests
-   that need behaviour the mock does not imitate call test_real_windows() first,
-   which puts system windows back for the rest of the attempt. doc/win-wrappers.md.
+   Fake windows. Every attempt runs with the app's mock window table; a test
+   registered with a *_REAL_* macro runs against system windows instead.
+   doc/win-wrappers.md.
    -------------------------------------------------------------------------- */
-
-static bool g_suite_real_windows = false;   /* --real-windows: set once before the run */ // TODO: REMOVE -- use parameter
-
-void test_use_real_windows(bool on) { g_suite_real_windows = on; } // TODO: REMOVE -- use parameter
-
-void test_real_windows(void)
-{
-    test_app()->fake_windows = false;
-}
 
 
 /* --------------------------------------------------------------------------
@@ -751,13 +742,13 @@ static void run_test(TestContext* ctx, const Test *test)
 /* One attempt at a test: reset the shared state, run it, measure it. An attempt
    that runs past the budget is discarded - its assertions are rolled back, so
    the next attempt decides on its own. Returns false when it was too slow. */
-static bool test_attempt(const Test *test, long long *elapsed_out)
+static bool test_attempt(const Test *test, long long *elapsed_out, bool force_real_windows)
 {
     TestContext* ctx = test_context();
     test_context_reset(ctx); /* Also resets config to defaults */
-    /* Windows are stand-ins from the app's mock table; `--real-windows` runs the
-       suite against system windows instead. doc/win-wrappers.md. */
-    test_context_app(ctx)->fake_windows = !g_suite_real_windows; // TODO: Must be passed by parameter
+    /* Windows are stand-ins from the app's mock table, unless `--real-windows` was
+       given or the test is registered with a *_REAL_* macro. doc/win-wrappers.md. */
+    test_context_app(ctx)->fake_windows = !(force_real_windows || test->real_windows);
     Config* cfg = app_config(test_context_app(ctx));
     config_set(cfg, "default-zoom-image",     "100");
     config_set(cfg, "default-zoom-animation", "100");
@@ -809,7 +800,7 @@ static bool string_in_list(const char** list, int count, const char* value)
     return false;
 }
 
-void test_run_one(const Test* test)
+void test_run_one(const Test* test, bool force_real_windows)
 {
     TestContext* ctx = test_context_init(test->id);
     long long ms[TEST_BUDGET_ATTEMPTS] = {0};
@@ -824,7 +815,7 @@ void test_run_one(const Test* test)
            The zoom pin keeps the composite 1:1, so pixel probes can compare a
            screen pixel with a media pixel directly; the zoom and pan tests set
            their own mode. */
-        if (!test_attempt(test, &ms[attempts])) {
+        if (!test_attempt(test, &ms[attempts], force_real_windows)) {
             if (!test_budget_is_last_attempt(attempt)) {
                 test_context_printf("WARN  %-8s %-42s attempt %d/%d ran past the budget "
                                     "(%lld ms > %d ms): re-running\n",
@@ -893,18 +884,21 @@ typedef struct TestPool {
     int running_count;           /* tests in progress right now */
     int solo_running;            /* > 0 while a solo test is in progress */
     int worker_count;            /* threads feeding the pool */
+    bool force_real_windows;     /* every test of this run uses system windows */
     CRITICAL_SECTION lock;       /* [lock] next, running, running_count, last_take */
     LARGE_INTEGER last_take;     /* QPC reading of the most recent hand-out */
     HANDLE drain;                /* [owned] [1..1] set while no test is running */
 } TestPool;
 
-static void test_pool_init(TestPool* pool, const Test** tests, int count, int workers)
+static void test_pool_init(TestPool* pool, const Test** tests, int count, int workers,
+                           bool force_real_windows)
 {
     app_assert(pool != NULL);
     memset(pool, 0, sizeof(*pool));
     pool->tests        = tests;
     pool->count        = count;
     pool->worker_count = workers;
+    pool->force_real_windows = force_real_windows;
     pool->running      = heap_alloc_zero((size_t)count * sizeof(char));
     pool->drain        = CreateEvent(NULL, TRUE, TRUE, NULL);
     app_assert(pool->drain != NULL);
@@ -970,7 +964,7 @@ static DWORD WINAPI test_pool_worker(void* arg)
     for (;;) {
         int idx = test_pool_take(pool);
         if (idx < 0) break;
-        test_run_one(pool->tests[idx]);
+        test_run_one(pool->tests[idx], pool->force_real_windows);
         test_pool_finish(pool, idx);
     }
     TRACE_THREAD_CRASHES_END("test worker thread");
@@ -979,7 +973,9 @@ static DWORD WINAPI test_pool_worker(void* arg)
     return 0;
 }
 
+#ifdef _DEBUG
 static void dump_thread_stacks(void);
+#endif
 
 /* Joins the workers one exit at a time: the wait ends as soon as any worker is
    done, and lasts at most as long as the stall deadline leaves. A hand-out moves
@@ -1011,7 +1007,9 @@ static void test_pool_join(TestPool* pool, HANDLE* workers)
                            pool->tests[i]->id, pool->tests[i]->name);
             printf("Thread dump:\n");
             fflush(stdout);
+#ifdef _DEBUG
             dump_thread_stacks();
+#endif
             ExitProcess(TEST_STALL_EXIT_CODE);
         }
         LeaveCriticalSection(&pool->lock);
@@ -1032,7 +1030,8 @@ static void test_pool_join(TestPool* pool, HANDLE* workers)
 }
 
 void test_run_all_impl(const int* phases, int phase_count,
-                       const char** only_ids, int only_count, int threads)
+                       const char** only_ids, int only_count, int threads,
+                       bool real_windows)
 {
     app_assert(threads >= 1);
 
@@ -1061,7 +1060,7 @@ void test_run_all_impl(const int* phases, int phase_count,
     if (workers < 1) workers = 1;
 
     TestPool pool;
-    test_pool_init(&pool, list, n, workers);
+    test_pool_init(&pool, list, n, workers, real_windows);
 
     HANDLE* handles = heap_alloc((size_t)workers * sizeof(HANDLE));
     for (int i = 0; i < workers; ++i) {
@@ -1086,7 +1085,8 @@ void test_run_all_impl(const int* phases, int phase_count,
    `FAIL` line always accompanies an assertion failure, a `WARN` line marks a test
    that needed a re-run, and a `PASS` line per test only when `verbose` is set. */
 int test_run_all(const int* phases, int phase_count,
-                 const char** only_ids, int only_count, int times, int threads)
+                 const char** only_ids, int only_count, int times, int threads,
+                 bool real_windows)
 {
     app_assert(times >= 1);
     app_assert(threads >= 1);
@@ -1098,7 +1098,7 @@ int test_run_all(const int* phases, int phase_count,
     for (int run = 1; run <= times; ++run) {
         if (times > 1) { printf("run %d of %d\n", run, times); fflush(stdout); }
 
-        test_run_all_impl(phases, phase_count, only_ids, only_count, threads);
+        test_run_all_impl(phases, phase_count, only_ids, only_count, threads, real_windows);
         fflush(stdout);
 
         /* A failing run, or one where the filter matched nothing, ends the loop. */
@@ -1265,15 +1265,40 @@ static void _test_report_context(PCONTEXT context)
 static const char* exception_name(DWORD code)
 {
     switch (code) {
-        case 0xC0000005: return "access violation";
-        case 0xC0000006: return "array bounds exceeded";
-        case 0xC0000007: return "unhandled floating-point exception";
-        case 0xC0000008: return "divide by zero";
-        case 0xC0000009: return "integer overflow";
-        case 0xC00000FD: return "stack overflow";
-        case 0xC0000409: return "stack buffer overrun / guard failure";
-        default:         return "unhandled exception";
+        case EXCEPTION_ACCESS_VIOLATION:         return "ACCESS_VIOLATION";
+        case EXCEPTION_DATATYPE_MISALIGNMENT:    return "DATATYPE_MISALIGNMENT";
+        case EXCEPTION_BREAKPOINT:               return "BREAKPOINT";
+        case EXCEPTION_SINGLE_STEP:              return "SINGLE_STEP";
+        case EXCEPTION_ARRAY_BOUNDS_EXCEEDED:    return "ARRAY_BOUNDS_EXCEEDED";
+        case EXCEPTION_FLT_DENORMAL_OPERAND:     return "FLT_DENORMAL_OPERAND";
+        case EXCEPTION_FLT_DIVIDE_BY_ZERO:       return "FLT_DIVIDE_BY_ZERO";
+        case EXCEPTION_FLT_INEXACT_RESULT:       return "FLT_INEXACT_RESULT";
+        case EXCEPTION_FLT_INVALID_OPERATION:    return "FLT_INVALID_OPERATION";
+        case EXCEPTION_FLT_OVERFLOW:             return "FLT_OVERFLOW";
+        case EXCEPTION_FLT_STACK_CHECK:          return "FLT_STACK_CHECK";
+        case EXCEPTION_FLT_UNDERFLOW:            return "FLT_UNDERFLOW";
+        case EXCEPTION_INT_DIVIDE_BY_ZERO:       return "INT_DIVIDE_BY_ZERO";
+        case EXCEPTION_INT_OVERFLOW:             return "INT_OVERFLOW";
+        case EXCEPTION_PRIV_INSTRUCTION:         return "PRIV_INSTRUCTION";
+        case EXCEPTION_IN_PAGE_ERROR:            return "IN_PAGE_ERROR";
+        case EXCEPTION_ILLEGAL_INSTRUCTION:      return "ILLEGAL_INSTRUCTION";
+        case EXCEPTION_NONCONTINUABLE_EXCEPTION: return "NONCONTINUABLE_EXCEPTION";
+        case EXCEPTION_STACK_OVERFLOW:           return "STACK_OVERFLOW";
+        case EXCEPTION_INVALID_DISPOSITION:      return "INVALID_DISPOSITION";
+        case EXCEPTION_GUARD_PAGE:               return "GUARD_PAGE";
+        case EXCEPTION_INVALID_HANDLE:           return "INVALID_HANDLE";
+        case CONTROL_C_EXIT:                     return "CONTROL_C_EXIT";
+        default:                                 return "UNKNOWN_EXCEPTION";
     }
+}
+
+void _test_context_flush_safe(TestContext* ctx)
+{
+    if (!ctx->_out.len) return;
+    (void)WriteFile(GetStdHandle(STD_OUTPUT_HANDLE), ctx->_out.data,
+                    (DWORD)ctx->_out.len, NULL, NULL);
+    ctx->_out.data[ctx->_out.len] = '\0';
+    OutputDebugStringA(ctx->_out.data);
 }
 
 int _test_exception_filter(const char* thread_name, /*DWORD*/unsigned long code, void *info)
@@ -1282,7 +1307,7 @@ int _test_exception_filter(const char* thread_name, /*DWORD*/unsigned long code,
     TestContext* ctx = test_try_getcontext();
     _test_subsystem_output_lock(); /* Prevent other test reports. */
     if (ctx)
-        test_context_flush(ctx); /* Print any partial output of failing test */
+        _test_context_flush_safe(ctx); /* Print any partial output of failing test */
     _test_report_context(ptrs->ContextRecord);
     /* For access violations, show whether it was a bad read/write and where */
     if (code == EXCEPTION_ACCESS_VIOLATION && ptrs && ptrs->ExceptionRecord &&
@@ -1336,7 +1361,7 @@ __declspec(noreturn) void _app_assert(const char* expr, const char* file, int li
         if (!last_test) last_test = "before first test / after last test / in other thread";
         _test_subsystem_output_lock(); /* Prevent other test reports. */
         if (ctx)
-            test_context_flush(ctx); /* Print any partial output of failing test */
+            _test_context_flush_safe(ctx); /* Print any partial output of failing test */
     }
 restart:
 #define MSG_FMT  "%s(%d): %s: assertion failure%s%s%s: %s\n"

@@ -38,10 +38,10 @@ void media_overlay_init(MediaOverlay* overlay)
 void media_overlay_fini(MediaOverlay* overlay)
 {
     app_assert(overlay != NULL);
-    if (overlay->_open_externally_button && app_IsWindow(NULL, overlay->_open_externally_button))
-        gle_warnif(!app_DestroyWindow(NULL, overlay->_open_externally_button));
-    if (overlay->_retry_button && app_IsWindow(NULL, overlay->_retry_button))
-        gle_warnif(!app_DestroyWindow(NULL, overlay->_retry_button));
+    if (overlay->_open_externally_button && app_IsWindow(mainthread_try_getapp(), overlay->_open_externally_button))
+        gle_warnif(!app_DestroyWindow(mainthread_try_getapp(), overlay->_open_externally_button));
+    if (overlay->_retry_button && app_IsWindow(mainthread_try_getapp(), overlay->_retry_button))
+        gle_warnif(!app_DestroyWindow(mainthread_try_getapp(), overlay->_retry_button));
     if (overlay->_button_theme) {
         LibUxtheme* ux = uxtheme_require();
         if (ux) gle_warnif(ux->CloseThemeData(overlay->_button_theme) != S_OK);
@@ -53,10 +53,10 @@ void media_overlay_fini(MediaOverlay* overlay)
 void media_overlay_hide_error_buttons(MediaOverlay* overlay)
 {
     app_assert(overlay != NULL);
-    if (overlay->_open_externally_button && app_IsWindow(NULL, overlay->_open_externally_button))
-        app_ShowWindow(NULL, overlay->_open_externally_button, SW_HIDE);
-    if (overlay->_retry_button && app_IsWindow(NULL, overlay->_retry_button))
-        app_ShowWindow(NULL, overlay->_retry_button, SW_HIDE);
+    if (overlay->_open_externally_button && app_IsWindow(mainthread_try_getapp(), overlay->_open_externally_button))
+        app_ShowWindow(mainthread_try_getapp(), overlay->_open_externally_button, SW_HIDE);
+    if (overlay->_retry_button && app_IsWindow(mainthread_try_getapp(), overlay->_retry_button))
+        app_ShowWindow(mainthread_try_getapp(), overlay->_retry_button, SW_HIDE);
 }
 
 static LRESULT CALLBACK overlay_button_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
@@ -104,14 +104,14 @@ static HWND ensure_button(MediaOverlay* overlay, HWND* slot, Window* window,
    created. */
 static MediaOverlay* overlay_of_button_window(HWND hwnd)
 {
-    return (MediaOverlay*)app_GetWindowLongPtrW(NULL, hwnd, GWLP_USERDATA);
+    return (MediaOverlay*)app_GetWindowLongPtrW(mainthread_try_getapp(), hwnd, GWLP_USERDATA);
 }
 
 static LRESULT CALLBACK overlay_button_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
     MediaOverlay* overlay = overlay_of_button_window(hwnd);
     if (!overlay || !overlay->_stock_button_proc)
-        return app_DefWindowProcW(NULL, hwnd, msg, wp, lp);
+        return app_DefWindowProcW(mainthread_try_getapp(), hwnd, msg, wp, lp);
 
     /* The face is painted in one piece over the whole control. */
     if (msg == WM_ERASEBKGND) return 1;
@@ -119,7 +119,7 @@ static LRESULT CALLBACK overlay_button_proc(HWND hwnd, UINT msg, WPARAM wp, LPAR
     /* The second press of a double-click reaches the control as a plain press, so
        its release dispatches a click. */
     if (msg == WM_LBUTTONDBLCLK)
-        return app_CallWindowProcW(NULL, overlay->_stock_button_proc, hwnd, WM_LBUTTONDOWN, MK_LBUTTON, lp);
+        return app_CallWindowProcW(mainthread_try_getapp(), overlay->_stock_button_proc, hwnd, WM_LBUTTONDOWN, MK_LBUTTON, lp);
 
     bool* hot = (hwnd == overlay->_open_externally_button) ? &overlay->_open_hot
                                                            : &overlay->_retry_hot;
@@ -137,11 +137,11 @@ static LRESULT CALLBACK overlay_button_proc(HWND hwnd, UINT msg, WPARAM wp, LPAR
     } else if (msg == WM_MOUSELEAVE) {
         if (*hot) {
             *hot = false;
-            gle_warnif(!app_RedrawWindow(NULL, hwnd, NULL, NULL, RDW_INVALIDATE | RDW_UPDATENOW));
+            gle_warnif(!app_RedrawWindow(mainthread_try_getapp(), hwnd, NULL, NULL, RDW_INVALIDATE | RDW_UPDATENOW));
         }
     }
 
-    return app_CallWindowProcW(NULL, overlay->_stock_button_proc, hwnd, msg, wp, lp);
+    return app_CallWindowProcW(mainthread_try_getapp(), overlay->_stock_button_proc, hwnd, msg, wp, lp);
 }
 
 /* --------------------------------------------------------------------------

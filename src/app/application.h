@@ -97,6 +97,10 @@ void app_fini(Application* app);
 /* The settings of this app. */
 Config* app_config(Application* app);
 
+/* true when this app's windows are the self-test's stand-ins rather than system
+   ones: behaviour that needs a real window is then left out. doc/win-wrappers.md. */
+bool app_fake_windows(Application* app);
+
 #ifndef WITHOUT_TESTS
 /* The session file a session end of this app writes: the path set here, or the
    process temp file when nothing was set. Setting it replaces the previous one;

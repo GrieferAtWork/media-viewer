@@ -107,8 +107,9 @@ void settings_foot_paint(SettingsWindow* s, HDC dc)
 
 LRESULT CALLBACK settings_foot_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
-    SettingsWindow* s = (SettingsWindow*)app_GetWindowLongPtrW(NULL, hwnd, GWLP_USERDATA);
-    if (!s) return app_DefWindowProcW(NULL, hwnd, msg, wp, lp);
+    Application* app = mainthread_try_getapp();
+    SettingsWindow* s = (SettingsWindow*)app_GetWindowLongPtrW(app, hwnd, GWLP_USERDATA);
+    if (!s) return app_DefWindowProcW(app, hwnd, msg, wp, lp);
 
     switch (msg) {
         case WM_PAINT: {

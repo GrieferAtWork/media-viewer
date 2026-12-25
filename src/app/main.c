@@ -211,9 +211,9 @@ static int run_selftest(CliOptions* opt)
         return 0;
     }
 
-    test_use_real_windows(opt->real_windows);
     rc = test_run_all(opt->phases, opt->phase_count,
-                      opt->only_ids, opt->only_count, opt->times, opt->threads);
+                      opt->only_ids, opt->only_count, opt->times, opt->threads,
+                      opt->real_windows);
     cli_fini(opt);
     test_subsystem_fini();
     shutdown_globals();

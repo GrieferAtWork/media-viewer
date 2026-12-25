@@ -511,9 +511,11 @@ void drop_target_fini(DropTarget* target)
 
     feed_end(target);                          /* the drop's pipe and its feeder go with the window */
 
-    HWND hwnd = window_handle(target->_owner_window);
-    if (target->_registered && hwnd)
-        gle_warnif(FAILED(RevokeDragDrop(hwnd)));
+    /* Only a registered target has an owner window to revoke from. */
+    if (target->_registered) {
+        HWND hwnd = window_handle(target->_owner_window);
+        if (hwnd) gle_warnif(FAILED(RevokeDragDrop(hwnd)));
+    }
 
     target->_registered = false;
     DBG_memset(target, sizeof(DropTarget));

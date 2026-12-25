@@ -1104,7 +1104,7 @@ static void t7_100_play_pause_entries_take_the_action_they_name(Window* win)
 const Test phase7_menu_tests[] = {
     INTEGRATION_TEST("T7.11", "the default layout orders the menu, hides the media-gated entries, and nests sub-menus", t7_11_menu_items),
     INTEGRATION_TEST("T7.27", "the menu's volume entries step the level and mute the media", t7_27_menu_volume_actions),
-    INTEGRATION_TEST("T7.45", "menu entries the current state cannot use are greyed or hidden", t7_45_unusable_menu_entries_are_greyed),
+    REAL_INTEGRATION_TEST("T7.45", "menu entries the current state cannot use are greyed or hidden", t7_45_unusable_menu_entries_are_greyed),
     INTEGRATION_TEST("T7.47", "pan/zoom need viewable media, Explorer/open-external/rename/copy-filename a file", t7_47_menu_entries_need_viewable_media),
     INTEGRATION_TEST("T7.51", "the frame entries exist for animated media and dispatch their commands", t7_51_menu_frame_entries),
     INTEGRATION_TEST("T7.52", "Copy filename puts the current file's absolute path on the clipboard", t7_52_menu_copy_filename),

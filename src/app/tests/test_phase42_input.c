@@ -280,11 +280,11 @@ static void t42_32_a_drag_on_the_pane_pan_the_media(Window* win)
 }
 
 const Test phase42_input_tests[] = {
-    INTEGRATION_TEST("T42.27", "the mouse back and forward buttons on the pane navigate",      t42_27_x_buttons_on_the_pane_navigate),
-    INTEGRATION_TEST("T42.28", "the middle button on the pane arms and ends the zoom gesture", t42_28_middle_button_on_the_pane_zooms),
-    INTEGRATION_TEST("T42.29", "a double click on the pane toggles fullscreen",                t42_29_double_click_on_the_pane_toggles_fullscreen),
-    INTEGRATION_TEST("T42.30", "a pointer on the pane arms the touchpad hook",                 t42_30_pointer_on_the_pane_arms_the_touchpad),
-    INTEGRATION_TEST("T42.31", "raw input posted to the pane reaches the window",              t42_31_raw_input_reaches_the_window),
-    INTEGRATION_TEST("T42.32", "a drag begun on the pane pans the media",                      t42_32_a_drag_on_the_pane_pan_the_media),
+    REAL_INTEGRATION_TEST("T42.27", "the mouse back and forward buttons on the pane navigate",      t42_27_x_buttons_on_the_pane_navigate),
+    REAL_INTEGRATION_TEST("T42.28", "the middle button on the pane arms and ends the zoom gesture", t42_28_middle_button_on_the_pane_zooms),
+    REAL_INTEGRATION_TEST("T42.29", "a double click on the pane toggles fullscreen",                t42_29_double_click_on_the_pane_toggles_fullscreen),
+    REAL_INTEGRATION_TEST("T42.30", "a pointer on the pane arms the touchpad hook",                 t42_30_pointer_on_the_pane_arms_the_touchpad),
+    REAL_INTEGRATION_TEST("T42.31", "raw input posted to the pane reaches the window",              t42_31_raw_input_reaches_the_window),
+    REAL_INTEGRATION_TEST("T42.32", "a drag begun on the pane pans the media",                      t42_32_a_drag_on_the_pane_pan_the_media),
     TEST_TABLE_END,
 };

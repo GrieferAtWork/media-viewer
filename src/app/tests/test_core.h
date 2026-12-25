@@ -40,27 +40,28 @@ typedef struct Test {
     const char* name;
     void (*fn)(void); // Actual typing depends on kind
     TestKind kind;
-    bool solo;        // runs only while no other test is running (see *_SOLO_* macros)
+    bool solo;        // runs only while no other test is running (see SOLO_* macros)
+    bool real_windows;// needs system windows: the mock table is off for this test (see REAL_* macros)
 } Test;
 
-#define UNIT_TEST(id, name, fn)        { id, name, &fn, TEST_KIND_UNIT, false }
-#define INTEGRATION_TEST(id, name, fn) { id, name, (void (*)(void))&fn, TEST_KIND_INTEGRATION, false }
+#define UNIT_TEST(id, name, fn)        { id, name, &fn, TEST_KIND_UNIT, false, false }
+#define INTEGRATION_TEST(id, name, fn) { id, name, (void (*)(void))&fn, TEST_KIND_INTEGRATION, false, false }
 
 /* SOLO_*: the test counts a process-wide resource, so it is handed out only when
    no other test is running, and nothing else starts while it runs. Every SOLO_*
    registration needs a rationale in the `Solo tests` table of doc/selftest.md; a
    test that only reads per-test state (the thread-local test_app() counters, its
    own window, its own private files) is registered normally. */
-#define SOLO_UNIT_TEST(id, name, fn)        { id, name, &fn, TEST_KIND_UNIT, true }
-#define SOLO_INTEGRATION_TEST(id, name, fn) { id, name, (void (*)(void))&fn, TEST_KIND_INTEGRATION, true }
+#define SOLO_UNIT_TEST(id, name, fn)        { id, name, &fn, TEST_KIND_UNIT, true, false }
+#define SOLO_INTEGRATION_TEST(id, name, fn) { id, name, (void (*)(void))&fn, TEST_KIND_INTEGRATION, true, false }
 
-#define TEST_TABLE_END                 { NULL, NULL, NULL, TEST_KIND_UNIT, false }
+/* REAL_*: the test needs behaviour the mock window table does not imitate, so
+   its window calls go to system windows. doc/win-wrappers.md. */
+#define REAL_UNIT_TEST(id, name, fn)        { id, name, &fn, TEST_KIND_UNIT, false, true }
+#define REAL_INTEGRATION_TEST(id, name, fn) { id, name, (void (*)(void))&fn, TEST_KIND_INTEGRATION, false, true }
+#define REAL_SOLO_INTEGRATION_TEST(id, name, fn) { id, name, (void (*)(void))&fn, TEST_KIND_INTEGRATION, true, true }
 
-/* Window calls go to the app's mock window table by default. `test_use_real_windows`
-   is the `--real-windows` switch for the whole run; `test_real_windows()` turns
-   system windows back on for the test that calls it. doc/win-wrappers.md. */
-void test_use_real_windows(bool on);
-void test_real_windows(void);
+#define TEST_TABLE_END                 { NULL, NULL, NULL, TEST_KIND_UNIT, false, false }
 
 
 /* The control band and the display area of a window's client area, exactly as the
@@ -100,7 +101,8 @@ void test_bar_on(Window* win);
    actually took place. `threads` (>= 1) is the number of worker threads the tests are
     handed out to. */
 int test_run_all(const int* phases, int phase_count,
-                 const char** only_ids, int only_count, int times, int threads);
+                 const char** only_ids, int only_count, int times, int threads,
+                 bool real_windows);
 void test_list(void);
 
 /* Assertion. The message arguments are evaluated only when the predicate fails,
