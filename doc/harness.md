@@ -319,7 +319,8 @@ default (`--threads`, see the report section above); every thread that runs a te
 carries its own `TestContext`. Nothing polls: every wait is a
 blocked `WaitForSingleObject` on an event the producer sets, so an idle app uses no CPU.
 Tests state an async expectation as a wait (`test_media_wait_loaded`, `loader_wait_idle`,
-`test_loader_wait_terminal`, `test_loader_wait_thumbnail`, `test_loader_wait_overlay`) —
+`test_loader_wait_terminal`, `test_loader_wait_thumbnail`, `test_loader_wait_overlay`,
+`test_loader_wait_sitting`) —
 the timeout is a safety net, not a delay. A decode that must still be in flight while the
 UI is looked at is stopped at its unit of work instead of made large:
 `test_loader_hold_upcoming(true)` marks every loader created afterwards as held,

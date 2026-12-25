@@ -176,6 +176,16 @@ Seen once in a release run of the whole suite (debug and the runs around it pass
 the media object handed to the render after a navigation step is still the one the
 previous item owned.
 
+### T18.13
+
+```
+  FAIL  T18.13   the times of 'walk-a.png' could not be opened
+```
+
+Seen once in a release run of the whole suite (a run of the test alone passes): the
+private file `test_write_png` just wrote is not openable by `CreateFileW` yet when the
+times are set on it.
+
 ## Budget issues
 
 These tests are often seen with the `budget exceeded on all 3 attempts` failure. Report here and move on.

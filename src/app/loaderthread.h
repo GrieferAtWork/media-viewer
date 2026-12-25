@@ -253,6 +253,7 @@ void test_loader_hold_upcoming(bool hold);            /* decodes created from no
 bool test_loader_step(LoaderThread* loader);          // [lock] one unit of work of a held decode
 void test_loader_release(LoaderThread* loader);       // [lock] let a held decode run to its end
 bool test_loader_held(LoaderThread* loader);          // [lock] the decode waits at a boundary
+bool test_loader_wait_sitting(LoaderThread* loader, int timeout_ms); // [lock] the held decode reached a boundary
 
 DWORD test_loader_thread_id(LoaderThread* loader);              // [lock]  its worker thread id, 0 while down
 

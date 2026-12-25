@@ -170,7 +170,9 @@ decode to sit at the next boundary, `test_loader_release` clears `_held` so it r
 its end. The overlay timer keeps running through the sitting. `_hold_gate` is auto
 reset and is also set by `loader_abandon` and `loader_thread_fini`, so a held worker
 always sees the stop; `_hold_sitting` is set each time a held decode starts waiting,
-which is how a step knows the decode is back at a boundary. An embedded preview reaches the queue through `preview_sink`, which sets
+which is how a step knows the decode is back at a boundary. `_held` is set when the
+loader is created, so a test that needs the decode to be sitting waits on
+`test_loader_wait_sitting` instead of reading the flag. An embedded preview reaches the queue through `preview_sink`, which sets
 `_preview_published`; a cached thumbnail is queued the same way and sets the same
 flag. A preview stage's `info` is the media's own geometry, not the preview's pixel
 size: the item displays the preview at that size (`doc/media.md`).

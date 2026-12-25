@@ -1108,6 +1108,20 @@ bool test_loader_held(LoaderThread* loader)        // [lock]
     return loader_flag(loader, &loader->_held);
 }
 
+/* Block until this held decode has reached a unit of work and is waiting there.
+   A decode created while the hold is on is marked held before its worker runs, so
+   `_held` alone says nothing about the decode having started. */
+bool test_loader_wait_sitting(LoaderThread* loader, int timeout_ms) // [lock]
+{
+    app_assert(loader != NULL);
+
+    AcquireSRWLockExclusive(&loader->_lock);
+    HANDLE sitting = loader->_hold_sitting;
+    ReleaseSRWLockExclusive(&loader->_lock);
+
+    return sitting && WaitForSingleObject(sitting, (DWORD)timeout_ms) == WAIT_OBJECT_0;
+}
+
 bool test_loader_decode_now(Config* cfg, const char* path, MediaStage* out)
 {
     app_assert(out != NULL);

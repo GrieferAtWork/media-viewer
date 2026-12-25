@@ -431,7 +431,7 @@ static void t5_4_previous_stays(Window* win)
     render_show(window_render(win), coming);
     LoaderThread* second = media_loader(split_side_a(render_split(window_render(win))));
     expect(second != NULL, "the navigation produced no pipeline for the incoming media: %s", util_last_error());
-    expect(test_loader_held(second), "the held decode never stopped at a unit of work");
+    expect(test_loader_wait_sitting(second, 2000), "the held decode never stopped at a unit of work");
     expect(loader_status(second) == LOADER_RUNNING,
            "the incoming media is %s before the screen is composited", loader_state(second));
     expect(test_loader_pending_stages(second) == 0, "the incoming media published a stage while held");
