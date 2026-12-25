@@ -306,7 +306,7 @@ static void mock_reorder(MockWindows* table, MockWindow* m, HWND after)
     if (!own) return;
 
     if (after == HWND_BOTTOM) {
-        MockWindow* last = own->first_child;
+        MockWindow* last = own->first_child; // FIXME: HWND != MockWindow* -- see compiler warning
         while (last && last->next) last = mock_at(table, last->next);
         if (last) { last->next = m->self; m->prev = last; return; }
         own->first_child = m->self;
@@ -459,8 +459,11 @@ static LRESULT CALLBACK mock_defproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         }
 
         case WM_GETMINMAXINFO: {
-            MINMAXINFO* mmi = (MINMAXINFO*)lp;
-            mock_client_origin(m, &mmi->ptMinTrackSize.x, &mmi->ptMinTrackSize.y);
+            PMINMAXINFO mmi = (PMINMAXINFO)lp;
+            int ox, oy;
+            mock_client_origin(m, &ox, &oy);
+            mmi->ptMinTrackSize.x = ox;
+            mmi->ptMinTrackSize.y = oy;
             mmi->ptMaxSize.x = m->w;
             mmi->ptMaxSize.y = m->h;
             return 0;
@@ -547,7 +550,7 @@ static LRESULT CALLBACK mock_defproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         case WM_KEYDOWN: {
             /* An arrow key steps a track bar by its line size and reports the
                move to the window that owns the control. */
-            if (m->cls && !wcscmp(m->cls, TRACKBAR_CLASSW) && m->hi > m->lo) {
+            if (m->cls && wcscmp(m->cls, TRACKBAR_CLASSW) == 0 && m->hi > m->lo) {
                 int step = m->line ? m->line : 1;
                 int pos = m->pos;
                 if ((int)wp == VK_LEFT || (int)wp == VK_UP)        pos -= step;
@@ -564,7 +567,7 @@ static LRESULT CALLBACK mock_defproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
         case WM_LBUTTONUP: {
             /* A click on a track bar pulls the thumb to the pointer. */
-            if (m->cls && !wcscmp(m->cls, TRACKBAR_CLASSW) && m->hi > m->lo) {
+            if (m->cls && wcscmp(m->cls, TRACKBAR_CLASSW) == 0 && m->hi > m->lo) {
                 int cw = mock_client_width(m);
                 if (cw > 0) {
                     int px = (int)(short)LOWORD(lp);

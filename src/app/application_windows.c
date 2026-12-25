@@ -9,7 +9,7 @@
    with `app->fake_windows` on and the handle in that table, the call is served by
    mock_windows.c. doc/win-wrappers.md. */
 
-#define MOCK(hwnd) mock_here(_app, (hwnd))
+#define MOCK(hwnd) mock_here(_app, (hwnd)) // TODO: Instead of accepting "NULL", all functions here must `app_assert(_app != NULL)`
 
 HWND app_CreateWindowExW(Application* _app, DWORD dwExStyle, LPCWSTR lpClassName,
                          LPCWSTR lpWindowName, DWORD dwStyle, int X, int Y,
