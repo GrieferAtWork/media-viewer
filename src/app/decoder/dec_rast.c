@@ -386,7 +386,7 @@ static LoadStatus rast_picture_decode(RastCtx* c, int index, Image* out,
     LoadStatus st = rast_picture_bytes(p, c->data, c->data_len, px, cancel, cancel_cookie);
     if (st != LOAD_OK) { free(px); return st; }
 
-    pixel_bgra* bgra = (pixel_bgra*)malloc((size_t)p->w * (size_t)p->h * 4);
+    pixel_bgra* bgra = (pixel_bgra*)malloc((size_t)p->w * (size_t)p->h * sizeof(pixel_bgra));
     if (!bgra) {
         free(px);
         util_set_error("out of memory for the sun raster image %dx%d", p->w, p->h);

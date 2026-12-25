@@ -282,7 +282,7 @@ static LoadStatus sgi_decode_plain(SgiCtx* c, pixel_bgra** px_out, bool* any_alp
     }
     sgi_row_samples(row, hd->bpc, hd->width);
 
-    pixel_bgra* px = (pixel_bgra*)malloc((size_t)hd->width * (size_t)hd->height * 4);
+    pixel_bgra* px = (pixel_bgra*)malloc((size_t)hd->width * (size_t)hd->height * sizeof(pixel_bgra));
     if (!px) {
         free(row);
         util_set_error("out of memory for the sgi picture of %dx%d", hd->width, hd->height);
@@ -345,7 +345,7 @@ static LoadStatus sgi_decode_rle(SgiCtx* c, pixel_bgra** px_out, bool* any_alpha
         return LOAD_ERROR;
     }
 
-    pixel_bgra* px = (pixel_bgra*)malloc((size_t)hd->width * (size_t)hd->height * 4);
+    pixel_bgra* px = (pixel_bgra*)malloc((size_t)hd->width * (size_t)hd->height * sizeof(pixel_bgra));
     if (!px) {
         free(tables);
         util_set_error("out of memory for the sgi picture of %dx%d", hd->width, hd->height);

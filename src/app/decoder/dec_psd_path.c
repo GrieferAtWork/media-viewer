@@ -141,7 +141,7 @@ bool psd_path_mask(const unsigned char* data, size_t len, int w, int h,
 
     PathKnot* knots = (PathKnot*)calloc((size_t)knot_total, sizeof(PathKnot));
     PathSub*  subs  = (PathSub*)calloc((size_t)sub_total, sizeof(PathSub));
-    Crossing* hits  = (Crossing*)calloc((size_t)knot_total * PSD_PATH_STEPS, sizeof(Crossing));
+    Crossing* hits  = (Crossing*)calloc((size_t)knot_total, PSD_PATH_STEPS * sizeof(Crossing));
     if (!knots || !subs || !hits) {
         free(knots); free(subs); free(hits);
         return false;

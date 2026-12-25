@@ -121,7 +121,7 @@ static void raw_hook(RawCtx* c, CancelCheckFn cancel, void* cancel_cookie)
    Returns NULL when the allocation fails. */
 static pixel_bgra* rgb_to_bgra(const unsigned char* rgb, size_t pixels)
 {
-    pixel_bgra* bgra = (pixel_bgra*)malloc(pixels * 4);
+    pixel_bgra* bgra = (pixel_bgra*)malloc(pixels * sizeof(pixel_bgra));
     if (!bgra) return NULL;
 
     for (size_t i = 0; i < pixels; ++i)

@@ -60,7 +60,7 @@ static LoadStatus ff_decode(FfCtx* c, CancelCheckFn cancel, void* cancel_cookie)
         return LOAD_ERROR;
     }
 
-    pixel_bgra* raster = (pixel_bgra*)malloc((size_t)c->w * (size_t)c->h * 4);
+    pixel_bgra* raster = (pixel_bgra*)malloc((size_t)c->w * (size_t)c->h * sizeof(pixel_bgra));
     if (!raster) {
         free(row);
         util_set_error("out of memory for the farbfeld image %dx%d", c->w, c->h);

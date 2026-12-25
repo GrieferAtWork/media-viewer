@@ -105,7 +105,7 @@ static LoadStatus jbig_raster(JbigCtx* c, Image* out)
     size_t   line_bytes = (size_t)((w + 7) / 8);
     unsigned scale     = (1u << (unsigned)c->planes) - 1u;
 
-    pixel_bgra* raster = (pixel_bgra*)malloc(pixels * 4);
+    pixel_bgra* raster = (pixel_bgra*)malloc(pixels * sizeof(pixel_bgra));
     if (!raster) {
         util_set_error("out of memory for the JBIG image %dx%d", w, h);
         return LOAD_ERROR;

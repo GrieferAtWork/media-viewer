@@ -425,7 +425,7 @@ static bool pdn_composite(PdnCtx* c, const LayerState* want, int want_count, pix
     app_assert(c != NULL);
     app_assert(out != NULL);
 
-    pixel_bgra* canvas = (pixel_bgra*)calloc((size_t)c->w * (size_t)c->h * 4, 1);
+    pixel_bgra* canvas = (pixel_bgra*)calloc((size_t)c->w * (size_t)c->h, sizeof(pixel_bgra));
     if (!canvas) {
         util_set_error("out of memory for the pdn image %dx%d", c->w, c->h);
         return false;
@@ -575,7 +575,7 @@ static bool pdn_header_thumb(PdnCtx* c, Image* out)
     png_set_interlace_handling(p);
     png_read_update_info(p, inf);
 
-    raster = (pixel_bgra*)calloc((size_t)w * (size_t)h * 4, 1);
+    raster = (pixel_bgra*)calloc((size_t)w * (size_t)h, sizeof(pixel_bgra));
     rows   = (png_bytep*)calloc((size_t)h, sizeof(png_bytep));
     if (!raster || !rows) {
         free(rows);

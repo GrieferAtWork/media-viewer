@@ -321,7 +321,7 @@ static LoadStatus pcx_page_decode(PcxCtx* c, int index, Image* out,
         return LOAD_ERROR;
     }
 
-    pixel_bgra* px = (pixel_bgra*)malloc((size_t)p->w * (size_t)p->h * 4);
+    pixel_bgra* px = (pixel_bgra*)malloc((size_t)p->w * (size_t)p->h * sizeof(pixel_bgra));
     if (!px) {
         free(row);
         util_set_error("out of memory for a %dx%d PCX page", p->w, p->h);

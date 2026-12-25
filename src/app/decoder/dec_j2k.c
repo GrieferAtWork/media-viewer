@@ -208,7 +208,7 @@ static LoadStatus j2k_decode(J2kCtx* c, opj_codec_t* codec, opj_stream_t* stream
         return LOAD_ERROR;
     }
 
-    pixel_bgra* raster = (pixel_bgra*)malloc((size_t)w * (size_t)h * 4);
+    pixel_bgra* raster = (pixel_bgra*)malloc((size_t)w * (size_t)h * sizeof(pixel_bgra));
     if (!raster) {
         util_set_error("out of memory for the JPEG 2000 image %dx%d", w, h);
         return LOAD_ERROR;

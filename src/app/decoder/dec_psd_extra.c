@@ -85,7 +85,7 @@ static void blend_if_read(const unsigned char* d, size_t len, PsdBlendIf* out)
     int pairs = (int)(len / 8u);
     if (pairs <= 0) return;
 
-    out->ranges = (int*)calloc((size_t)pairs * 4, sizeof(int));
+    out->ranges = (int*)calloc((size_t)pairs, 4 * sizeof(int));
     if (!out->ranges) return;
 
     out->pairs = pairs;

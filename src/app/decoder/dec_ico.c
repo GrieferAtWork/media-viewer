@@ -271,7 +271,7 @@ static LoadStatus ico_decode_bmp(const IcoEntry* e, const unsigned char* data,
         return LOAD_ERROR;
     }
 
-    pixel_bgra* px = (pixel_bgra*)malloc((size_t)w * (size_t)h * 4);
+    pixel_bgra* px = (pixel_bgra*)malloc((size_t)w * (size_t)h * sizeof(pixel_bgra));
     if (!px) {
         util_set_error("out of memory for a %dx%d icon frame", w, h);
         return LOAD_ERROR;

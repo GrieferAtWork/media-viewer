@@ -442,7 +442,7 @@ static LoadStatus jxr_raster(JxrCtx* c, Image* out)
         bool        gray   = (dst.cfColorFormat == Y_ONLY);
         alpha_state state  = ALPHA_NO;
 
-        raster = (pixel_bgra*)malloc((size_t)w * (size_t)h * 4);
+        raster = (pixel_bgra*)malloc((size_t)w * (size_t)h * sizeof(pixel_bgra));
         if (!raster) {
             util_set_error("out of memory for the JPEG XR image %dx%d", w, h);
             goto done;

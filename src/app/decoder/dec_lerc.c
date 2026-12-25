@@ -289,7 +289,7 @@ static LoadStatus lerc_raster(const unsigned char* blob, size_t blob_size,
         return LOAD_ERROR;
     }
 
-    pixel_bgra* raster = (pixel_bgra*)malloc(pixels * 4);
+    pixel_bgra* raster = (pixel_bgra*)malloc(pixels * sizeof(pixel_bgra));
     if (!raster) {
         free(raw);
         free(valid);
