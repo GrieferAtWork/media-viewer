@@ -12,16 +12,17 @@
 #include "util.h"   /* Buf */
 
 /* --------------------------------------------------------------------------
-   test_context.c - the singleton holding every runtime state the self-test
-   suite carries: the Application the tests run on and the harness's own
-   counters. `test_context()` is the only way in; stubs.c and test_core.c write
-   the fields directly. The side effects the stubs record live on the
-   Application (application.h).
+   test_context.c - the runtime state the self-test suite carries: one context
+   per test worker thread (thread-local), each with its own Application and its
+   own harness counters. `test_context()` is the only way in and asserts that a
+   context is active on the calling thread; stubs.c and test_core.c write the
+   fields directly. The side effects the stubs record live on the Application
+   (application.h).
    -------------------------------------------------------------------------- */
 
 #ifndef WITHOUT_TESTS
 typedef struct TestContext {
-    Application _app;         /* [1..1] the app every test runs on */
+    Application _app;         /* [1..1] the app this thread's test runs on */
     Buf         _out;         /* [owned] pending stdout output, written by flush */
 
     /* Harness state (test_core.c). */
@@ -83,7 +84,7 @@ void test_context_vprintf(const char* format, va_list args);
 void _test_subsystem_output_lock(void);
 void _test_subsystem_output_unlock(void);
 
-/* The Application the suite runs on. */
+/* The Application of the calling thread's test. */
 #define test_context_app(ctx) (&(ctx)->_app)
 #define test_app() test_context_app(test_context())
 #endif // !WITHOUT_TESTS

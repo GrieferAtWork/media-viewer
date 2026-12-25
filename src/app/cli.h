@@ -24,7 +24,8 @@ typedef struct CliOptions {
     int   only_count;       /* 0 = every id */
     bool  verbose;          /* print PASS lines; implied by --only/--phase */
     int   times;            /* --times=<N>: run the suite N times, 1 by default */
-    int   threads;          /* --threads=<N>: tests handed out to N worker threads */
+    int   threads;          /* --threads=<N>: tests handed out to N worker threads;
+                             half the logical processor count (2 with --real-windows) when absent */
     bool  perf_log;         /* perf_trace() lines go to a log file next to the exe */
     bool  real_windows;     /* --real-windows: the suite uses system windows instead of the
                              mock table the harness builds by default */

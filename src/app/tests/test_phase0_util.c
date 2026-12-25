@@ -1006,10 +1006,32 @@ static void t0_31_threads_flag(void)
     expect(o.threads == 1, "--threads=1 gave %d", o.threads);
     cli_fini(&o);
 
-    /* Without the flag two workers take the tests. */
+    /* Without the flag: half the logical processors, 2 with --real-windows. */
+    SYSTEM_INFO si;
+    GetSystemInfo(&si);
+    int half = (int)si.dwNumberOfProcessors / 2;
+    if (half < 1) half = 1;
+
     char* x3[] = { "media-viewer.exe", "--selftest" };
     expect(cli_init((int)countof(x3), x3, &o, true), "a plain self-test run was rejected");
-    expect(o.threads == 2, "the default thread count is %d", o.threads);
+    expect(o.threads == half, "the default thread count is %d, expected %d (%u logical processors)",
+           o.threads, half, si.dwNumberOfProcessors);
+    cli_fini(&o);
+
+    char* x3b[] = { "media-viewer.exe", "--selftest", "--real-windows" };
+    expect(cli_init((int)countof(x3b), x3b, &o, true), "a --real-windows run was rejected");
+    expect(o.threads == 2, "--real-windows without --threads gave %d", o.threads);
+    cli_fini(&o);
+
+    /* An explicit count wins over the default, whatever the order. */
+    char* x3c[] = { "media-viewer.exe", "--selftest", "--real-windows", "--threads", "5" };
+    expect(cli_init((int)countof(x3c), x3c, &o, true), "--real-windows --threads 5 was rejected");
+    expect(o.threads == 5, "--threads 5 with --real-windows gave %d", o.threads);
+    cli_fini(&o);
+
+    char* x3d[] = { "media-viewer.exe", "--selftest", "--threads", "5", "--real-windows" };
+    expect(cli_init((int)countof(x3d), x3d, &o, true), "--threads 5 --real-windows was rejected");
+    expect(o.threads == 5, "--threads 5 before --real-windows gave %d", o.threads);
     cli_fini(&o);
 
     /* A repeated flag keeps the last value. */

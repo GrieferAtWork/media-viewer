@@ -64,7 +64,8 @@ void cli_print_usage(void)
     printf("                             implies --selftest and --verbose\n");
     printf("  --verbose                  print a PASS line for every test that runs; without it only failures are printed\n");
     printf("  --times <N>               run the filtered suite N times, stopping at the first failing run (`--times 3`, `--times=3`)\n");
-    printf("  --threads <N>             run tests on N worker threads (`--threads 4`, `--threads=4`); 2 by default\n");
+    printf("  --threads <N>             run tests on N worker threads (`--threads 4`, `--threads=4`);\n");
+    printf("                             half the logical processor count by default, 2 with --real-windows\n");
     printf("  --perf-log                 write perf_trace() lines to media-viewer-perf.log next to the exe\n");
     printf("  --real-windows             run the suite against system windows instead of the mock window\n");
     printf("                             table every test uses by default\n");
@@ -78,6 +79,20 @@ void cli_print_usage(void)
     printf("                             previous run: its window, its media and its view-order\n");
 }
 
+/* Worker count when --threads is absent: half the logical processors, or 2
+   when the suite runs against real system windows. */
+#ifndef WITHOUT_TESTS
+static int default_worker_threads(bool real_windows)
+{
+    if (real_windows) return 2;
+
+    SYSTEM_INFO si;
+    GetSystemInfo(&si);               /* logical processors in the current group */
+    int n = (int)si.dwNumberOfProcessors / 2;
+    return n < 1 ? 1 : n;
+}
+#endif // !WITHOUT_TESTS
+
 /* quiet: no message is printed, for callers (the self-test) that check the
    result without wanting the usage text in their report. */
 bool cli_init(int argc, char** argv, CliOptions* out, bool quiet)
@@ -86,7 +101,7 @@ bool cli_init(int argc, char** argv, CliOptions* out, bool quiet)
     memset(out, 0, sizeof(*out));
 #ifndef WITHOUT_TESTS
     out->times   = 1;
-    out->threads = 2;
+    out->threads = 0;                 /* 0 = not given: filled in after the scan */
 #endif // !WITHOUT_TESTS
 
     for (int i = 1; i < argc; ++i) {
@@ -253,6 +268,9 @@ bool cli_init(int argc, char** argv, CliOptions* out, bool quiet)
             out->initial_file = heap_strdup(a);
         }
     }
+#ifndef WITHOUT_TESTS
+    if (out->threads == 0) out->threads = default_worker_threads(out->real_windows);
+#endif // !WITHOUT_TESTS
     return true;
 }
 
