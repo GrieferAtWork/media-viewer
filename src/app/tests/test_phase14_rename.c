@@ -472,7 +472,7 @@ static void t14_11_popup_painted(Window* win)
     expect(f != NULL, "the popup could not be captured: %s", util_last_error());
     if (!f) { click(r, "cancel"); free(a); return; }
 
-    expect_region_is(f, 0, 0, 2, 2, color_bgr_aspixel(cfg->display_bg, 0),
+    expect_region_is(f, 0, 0, 2, 2, color_bgr_aspixel(cfg->display_bg, 255),
                      "the popup background");
 
     int x, y, w, h;

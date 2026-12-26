@@ -94,6 +94,9 @@ static void print_window_tree(HWND hwnd, HDC dc, int ox, int oy)
 {
     SaveDC(dc);
     gle_warnif(!SetWindowOrgEx(dc, -ox, -oy, NULL));
+
+    /* The window paints itself; a clip it sets (the page band, say) also bounds
+       every control printed on top of it. */
     app_SendMessageW(test_app(), hwnd, WM_PRINTCLIENT, (WPARAM)dc, PRF_CLIENT);
 
     for (HWND child = app_GetWindow(test_app(), hwnd, GW_CHILD); child; child = app_GetWindow(test_app(), child, GW_HWNDNEXT)) {
@@ -173,7 +176,13 @@ Frame* test_window_capture(HWND hwnd)
         f->h = h;
         f->bgra = (pixel_bgra*)malloc((size_t)w * h * sizeof(pixel_bgra));
         if (!f->bgra) { free(f); f = NULL; }
-        else memcpy(f->bgra, bits, (size_t)w * h * sizeof(pixel_bgra));
+        else {
+            /* GDI writes the three colour channels only: a DIB it painted into
+               has a zero alpha, which would make the failure dumps invisible. */
+            const pixel_bgra* src = (const pixel_bgra*)bits;
+            size_t count = (size_t)w * (size_t)h;
+            for (size_t i = 0; i < count; ++i) f->bgra[i] = src[i] | 0xFF000000u;
+        }
     } else {
         util_set_error("test_window_capture: out of memory for a %dx%d capture", w, h);
     }

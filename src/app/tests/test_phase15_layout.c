@@ -84,12 +84,15 @@ static void t15_34_no_line_between_the_tab_strip_and_the_page(void)
                "the tab band is %d px tall while the tabs end at %d px: %d px of dead space "
                "below the tabs", band, tab_bottom, band - tab_bottom);
 
+        /* A tight band leaves no row of its own below the tab rows: the strip face
+           reaches the band's bottom edge, so the page colour never shows through
+           between the strip and the page. */
         Frame* f = test_window_capture(h);
         if (f) {
             int cw = client_width(h);
-            expect_region_rgb_is(f, cw / 2, tab_bottom, cw / 2, band - 1,
-                                 color_bgr_aspixel(cfg->display_bg, 255), 0,
-                                 "the strip band holds dead space below the tabs");
+            expect_region_ink(f, cw / 2, band - 1, cw / 2, band - 1,
+                              color_bgr_aspixel(cfg->display_bg, 255), 1,
+                              "the strip band is not painted down to its bottom row");
             test_frame_free(f);
         }
     }
@@ -133,9 +136,9 @@ static void t15_37_a_vertical_resize_keeps_the_strip_tight(void)
         Frame* f = test_window_capture(h);
         if (f) {
             int cw = client_width(h);
-            expect_region_rgb_is(f, cw / 2, tabs, cw / 2, band - 1,
-                                 color_bgr_aspixel(cfg->display_bg, 255), 0,
-                                 "the strip band holds dead space below the tabs");
+            expect_region_ink(f, cw / 2, band - 1, cw / 2, band - 1,
+                              color_bgr_aspixel(cfg->display_bg, 255), 1,
+                              "the strip band is not painted down to its bottom row");
             test_frame_free(f);
         }
     }

@@ -52,8 +52,9 @@ struct MockWindow {
     int pw, ph;                   /* [valid_if(pixels)] size of the client buffer */
 
     pixel_bgra* pixels;           /* [0..1] [owned] the client area, top-down BGRA */
-    HDC         dc;               /* [0..1] memory DC bound to `dib` */
-    HBITMAP     dib;              /* [0..1] [owned] the bitmap `pixels` points into */
+    HDC         dc;               /* [0..1] memory DC bound to `dib`: open only while painting */
+    HBITMAP     dib;              /* [0..1] [owned] the bitmap `dc` draws into */
+    pixel_bgra* dib_bits;         /* [0..1] [valid_if(dib)] the bitmap's bits */
 
     bool        paint;            /* a WM_PAINT is owed */
     RECT        paint_rect;       /* the part of the client area that needs it */
@@ -71,6 +72,12 @@ struct MockWindow {
     int         item_count;
     int         item_sel;
     HWND        buddy;            /* [0..1] a spin button's buddy */
+
+    wchar_t**   tab_text;         /* [1..1] [owned] [0..tab_count] [owned] tab captions */
+    RECT*       tab_rect;         /* [1..1] [owned] [0..tab_count] each caption's place */
+    int         tab_count;
+    int         tab_rows;         /* rows the captions wrapped into */
+    int         tab_sel;          /* selected tab: -1 when there is none */
 
     SCROLLINFO  scroll[2];        /* [SBI_HORZ], [SBI_VERT] */
 };
@@ -211,6 +218,53 @@ static int mock_thumb_pos(const MockWindow* m, int px)
 }
 
 static void mock_invalidate(MockWindow* m, CONST RECT* rect);
+static void mock_close_dc(MockWindow* m);
+
+/* The tab strip: captions laid out left to right, wrapping to a new row when the
+   control is too narrow for the next caption. Row height is the tallest caption
+   in it. */
+static void mock_tab_layout(MockWindow* m)
+{
+    if (m->tab_count <= 0) { m->tab_rows = 0; return; }
+
+    RECT* rects = (RECT*)calloc((size_t)m->tab_count, sizeof(RECT));
+    if (!rects) return;
+    free(m->tab_rect);
+    m->tab_rect = rects;
+
+    const int edge = 2, pad = 4, gap = 4;
+    int cw = mock_client_width(m);
+    if (cw < 1) cw = 1;
+
+    int x = edge, y = edge, row_h = 0, rows = 1;
+    HDC dc = CreateCompatibleDC(NULL);
+    for (int i = 0; i < m->tab_count; ++i) {
+        int tw, hh;
+        if (dc) {
+            if (i == 0 && m->font) gle_warnif(SelectObject(dc, m->font) == HGDI_ERROR);
+            SIZE sz;
+            tw = hh = 0;
+            if (GetTextExtentPoint32W(dc, m->tab_text[i], (int)wcslen(m->tab_text[i]), &sz)) {
+                tw = sz.cx;
+                hh = sz.cy;
+            }
+        } else {
+            tw = (int)wcslen(m->tab_text[i]) * 8;
+            hh = 16;
+        }
+
+        int w = tw + 2 * pad;
+        hh += 2 * pad;
+        if (x + w > cw && x > edge) { x = edge; y += row_h + gap; row_h = 0; ++rows; }
+        rects[i] = (RECT){ x, y, x + w, y + hh };
+        if (hh > row_h) row_h = hh;
+        x += w + gap;
+    }
+    if (dc) gle_warnif(!DeleteDC(dc));
+
+    m->tab_rows = rows;
+}
+
 
 /* The top-left pixel of a window's client area, in screen coordinates. */
 static void mock_client_origin(MockWindow* m, int* x, int* y)
@@ -284,44 +338,81 @@ static void mock_invalidate(MockWindow* m, CONST RECT* rect)
     if (r.bottom > m->paint_rect.bottom) m->paint_rect.bottom = r.bottom;
 }
 
-/* The client-area pixel buffer, rebuilt whenever the client size changes. */
-static void mock_rebuffer(MockWindow* m)
+/* The client area's pixel buffer: its size follows the window; its content is
+   allocated when something is drawn into it. */
+static void mock_resize(MockWindow* m)
 {
     int cw = mock_client_width(m), ch = mock_client_height(m);
-    if (m->dib && m->pw == cw && m->ph == ch) return;
+    if (m->pw == cw && m->ph == ch) return;
 
-    if (m->dib) { gle_warnif(!DeleteObject(m->dib)); m->dib = NULL; }
-    if (m->dc)  { gle_warnif(!DeleteDC(m->dc));     m->dc  = NULL; }
+    mock_close_dc(m);
+    free(m->pixels);
     m->pixels = NULL;
-    m->pw = m->ph = 0;
-    if (cw <= 0 || ch <= 0) return;
+    m->pw = cw;
+    m->ph = ch;
+    mock_invalidate(m, NULL);
+    if (m->tab_count) mock_tab_layout(m);
+}
+
+static pixel_bgra* mock_pixels(MockWindow* m)
+{
+    if (m->pixels) return m->pixels;
+    if (m->pw <= 0 || m->ph <= 0) return NULL;
+    m->pixels = (pixel_bgra*)calloc((size_t)m->pw * (size_t)m->ph, sizeof(pixel_bgra));
+    return m->pixels;
+}
+
+/* The drawing DC of a paint or a GetDC: open while it is held, closed when it
+   is handed back. A window that is not being painted holds no GDI object. */
+static HDC mock_open_dc(MockWindow* m)
+{
+    if (m->dc) return m->dc;
+    if (!mock_pixels(m)) { SetLastError(ERROR_INVALID_HANDLE); return NULL; }
 
     BITMAPINFO bmi;
     memset(&bmi, 0, sizeof(bmi));
     bmi.bmiHeader.biSize        = sizeof(BITMAPINFOHEADER);
-    bmi.bmiHeader.biWidth       = cw;
-    bmi.bmiHeader.biHeight      = -ch;              /* top-down */
+    bmi.bmiHeader.biWidth       = m->pw;
+    bmi.bmiHeader.biHeight      = -m->ph;              /* top-down */
     bmi.bmiHeader.biPlanes      = 1;
     bmi.bmiHeader.biBitCount    = 32;
     bmi.bmiHeader.biCompression = BI_RGB;
 
     void* bits = NULL;
     HDC  dc    = CreateCompatibleDC(NULL);
-    if (!dc) return;
+    if (!dc) { SetLastError(ERROR_OUTOFMEMORY); return NULL; }
+
     HBITMAP bmp = CreateDIBSection(dc, &bmi, DIB_RGB_COLORS, &bits, NULL, 0);
     if (!bmp || !bits) {
         gle_warnif(!DeleteDC(dc));
         if (bmp) gle_warnif(!DeleteObject(bmp));
-        return;
+        SetLastError(ERROR_OUTOFMEMORY);
+        return NULL;
     }
     gle_warnif(SelectObject(dc, bmp) == HGDI_ERROR);
+    memcpy(bits, m->pixels, (size_t)m->pw * (size_t)m->ph * sizeof(pixel_bgra));
 
-    m->dc     = dc;
-    m->dib    = bmp;
-    m->pixels = (pixel_bgra*)bits;
-    m->pw     = cw;
-    m->ph     = ch;
-    mock_invalidate(m, NULL);
+    m->dc      = dc;
+    m->dib     = bmp;
+    m->dib_bits = (pixel_bgra*)bits;
+    return dc;
+}
+
+/* GDI draws RGB only, so the alpha of the surface is restored whenever the DC
+   is given back: every mock window's client area is opaque. */
+static void mock_close_dc(MockWindow* m)
+{
+    if (!m->dc) return;
+    if (m->dib_bits && m->pixels) {
+        size_t count = (size_t)m->pw * (size_t)m->ph;
+        for (size_t i = 0; i < count; ++i)
+            m->pixels[i] = m->dib_bits[i] | 0xFF000000u;
+    }
+    gle_warnif(!DeleteObject(m->dib));
+    gle_warnif(!DeleteDC(m->dc));
+    m->dc = NULL;
+    m->dib = NULL;
+    m->dib_bits = NULL;
 }
 
 /* Children stand topmost first; `after` is the sibling to slide in front of
@@ -465,6 +556,148 @@ static bool mock_next(MockWindows* table, MSG* out, HWND hwnd, UINT lo, UINT hi,
     return false;
 }
 
+/* The text a window shows: a dropdown shows the string of its selected entry,
+   every other window its own title. */
+static const wchar_t* mock_shown_text(const MockWindow* m)
+{
+    if (m->cls && wcscmp(m->cls, L"COMBOBOX") == 0 && m->item_count > 0) {
+        int sel = (m->item_sel >= 0 && m->item_sel < m->item_count) ? m->item_sel : 0;
+        return m->items[sel];
+    }
+    return m->title ? m->title : L"";
+}
+
+/* The height of one dropdown list entry: a line of the control's font. */
+static int mock_combo_item_height(const MockWindow* m)
+{
+    HDC dc = CreateCompatibleDC(NULL);
+    int height = 0;
+    if (dc) {
+        if (m->font) gle_warnif(SelectObject(dc, m->font) == HGDI_ERROR);
+        SIZE sz;
+        if (GetTextExtentPoint32W(dc, L"W", 1, &sz)) height = sz.cy;
+        gle_warnif(!DeleteDC(dc));
+    }
+    return height > 0 ? height : 16;
+}
+
+/* The colour message a control class sends to its parent before being drawn. */
+static UINT mock_color_message(const MockWindow* m)
+{
+    if (!m->cls) return WM_CTLCOLORSTATIC;
+    if (wcscmp(m->cls, L"EDIT") == 0)     return WM_CTLCOLOREDIT;
+    if (wcscmp(m->cls, L"BUTTON") == 0)   return WM_CTLCOLORSTATIC;
+    if (wcscmp(m->cls, L"COMBOBOX") == 0) return WM_CTLCOLOREDIT;
+    return WM_CTLCOLORSTATIC;
+}
+
+/* The brush a control's face is painted with: the brush its parent answers the
+   colour message with, otherwise the class background. */
+static HBRUSH mock_face_brush(const MockWindow* m, HDC dc)
+{
+    MockWindow* parent = m->parent ? mock_at(m->app->mock, m->parent) : NULL;
+    if (parent) {
+        LRESULT brush = mock_deliver(parent, mock_color_message(m),
+                                     (WPARAM)dc, (LPARAM)m->self);
+        if (brush) return (HBRUSH)(INT_PTR)brush;
+    }
+    return m->background ? m->background : GetStockObject(WHITE_BRUSH);
+}
+
+/* Text drawn inside a control's face: anything past the face is clipped away,
+   so a long value never bleeds into the window behind the control. */
+static void mock_draw_text(HDC dc, const wchar_t* text, RECT clip, int x, int y)
+{
+    int len = (int)wcslen(text);
+    if (len <= 0) return;
+    SaveDC(dc);
+    gle_warnif(!IntersectClipRect(dc, clip.left, clip.top, clip.right, clip.bottom));
+    gle_warnif(!TextOutW(dc, x, y, text, len));
+    RestoreDC(dc, -1);
+}
+
+/* The face of a stock control: its background, then the text or glyph it shows.
+   A paint and a print both use it. */
+static void mock_paint_face(MockWindow* m, HDC dc)
+{
+    if (!dc) return;
+
+    RECT face = { 0, 0, mock_client_width(m), mock_client_height(m) };
+
+    /* A closed dropdown only shows its selection field: the rest of the window
+       is room for the list, which stays unpainted until it is dropped. */
+    if (m->cls && wcscmp(m->cls, L"COMBOBOX") == 0) {
+        int item_h = mock_combo_item_height(m);
+        if (item_h < face.bottom) face.bottom = item_h;
+    }
+
+    gle_warnif(!FillRect(dc, &face, mock_face_brush(m, dc)));
+
+    if (m->font) gle_warnif(SelectObject(dc, m->font) == HGDI_ERROR);
+
+    if (m->cls && wcscmp(m->cls, WC_TABCONTROLW) == 0) {
+        for (int i = 0; i < m->tab_count; ++i) {
+            const RECT* r = &m->tab_rect[i];
+            mock_draw_text(dc, m->tab_text[i], *r, r->left + 4, r->top + 2);
+        }
+        return;
+    }
+
+    const wchar_t* text = mock_shown_text(m);
+
+    if (m->cls && wcscmp(m->cls, L"BUTTON") == 0) {
+        DWORD kind = m->style & 0x0F;   /* the BS_* bits */
+        if (kind == BS_CHECKBOX || kind == BS_AUTOCHECKBOX ||
+            kind == BS_RADIOBUTTON || kind == BS_AUTORADIOBUTTON) {
+            int box = 12;
+            RECT mark  = { 2, (face.bottom - box) / 2, 2 + box, (face.bottom + box) / 2 };
+            RECT inner = { 4, (face.bottom - box) / 2 + 2, 2 + box - 2, (face.bottom + box) / 2 - 2 };
+            /* The box is a light square on the control's face, so the check
+               inside it is readable whatever the face colour is. */
+            gle_warnif(!FillRect(dc, &mark, GetStockObject(WHITE_BRUSH)));
+            gle_warnif(!FrameRect(dc, &mark, GetStockObject(BLACK_BRUSH)));
+            if (m->check != BST_UNCHECKED) gle_warnif(!FillRect(dc, &inner, GetStockObject(BLACK_BRUSH)));
+        }
+        if (text[0]) {
+            SIZE sz;
+            int x = 2, y = 2;
+            if (GetTextExtentPoint32W(dc, text, (int)wcslen(text), &sz)) {
+                int half_w = (face.right - sz.cx) / 2;
+                int half_h = (face.bottom - sz.cy) / 2;
+                if (half_w > x) x = half_w;
+                if (half_h > y) y = half_h;
+            }
+            mock_draw_text(dc, text, face, x, y);
+        }
+    } else if (m->cls && wcscmp(m->cls, L"COMBOBOX") == 0) {
+        int arrow_w = 16;
+        RECT field  = { 0, 0, face.right - arrow_w, face.bottom };
+        RECT box    = { face.right - arrow_w, 0, face.right, face.bottom };
+        SIZE sz;
+        int y = 2;
+        if (text[0] && GetTextExtentPoint32W(dc, text, (int)wcslen(text), &sz)) {
+            int half_h = (field.bottom - sz.cy) / 2;
+            if (half_h > y) y = half_h;
+            mock_draw_text(dc, text, field, 3, y);
+        }
+        gle_warnif(!FrameRect(dc, &box, GetStockObject(BLACK_BRUSH)));
+        if (field.bottom > 8) {
+            POINT tri[3] = {
+                { box.left + 3, (field.bottom - 4) / 2 },
+                { box.right - 3, (field.bottom - 4) / 2 },
+                { (box.left + box.right) / 2, (field.bottom + 4) / 2 },
+            };
+            HGDIOBJ old_brush = SelectObject(dc, GetStockObject(BLACK_BRUSH));
+            HGDIOBJ old_pen  = SelectObject(dc, GetStockObject(BLACK_PEN));
+            gle_warnif(!Polygon(dc, tri, 3));
+            SelectObject(dc, old_brush);
+            SelectObject(dc, old_pen);
+        }
+    } else if (m->cls && wcscmp(m->cls, L"EDIT") == 0) {
+        mock_draw_text(dc, text, face, 2, 2);
+    }
+}
+
 /* A stock control has no procedure of its own: its messages run through the
    mock system's default procedure, which needs the app. */
 static LRESULT mock_deliver(MockWindow* m, UINT msg, WPARAM wp, LPARAM lp)
@@ -506,14 +739,21 @@ static LRESULT mock_defproc(Application* app, HWND hwnd, UINT msg, WPARAM wp, LP
                     mock_deliver(owner, WM_DRAWITEM, (WPARAM)m->self, (LPARAM)&dis);
                 }
             }
+            else mock_paint_face(m, m->dc);
             mock_EndPaint(m->app, m->self, &ps);
             return 0;
         }
 
+        case WM_PRINTCLIENT: {
+            mock_paint_face(m, (HDC)wp);
+            return 0;
+        }
+
         case WM_ERASEBKGND: {
-            if (m->pixels) {
+            pixel_bgra* pixels = m->dc ? m->dib_bits : mock_pixels(m);
+            if (pixels) {
                 pixel_bgra fill = pixel_bgra_of(255, 255, 255, 255);
-                for (int i = 0; i < m->pw * m->ph; ++i) m->pixels[i] = fill;
+                for (int i = 0; i < m->pw * m->ph; ++i) pixels[i] = fill;
             }
             return 1;
         }
@@ -533,20 +773,23 @@ static LRESULT mock_defproc(Application* app, HWND hwnd, UINT msg, WPARAM wp, LP
             free(m->title);
             m->title = wide_copy((LPCWSTR)lp);
             m->sel_start = m->sel_end = m->title ? (int)wcslen(m->title) : 0;
+            if (m->cls && wcscmp(m->cls, L"EDIT") == 0)
+                mock_notify(table, m, WM_COMMAND, MAKEWPARAM(m->id, EN_CHANGE), (LPARAM)m->self);
             return 1;
         }
         case WM_GETTEXT: {
             LPWSTR buffer = (LPWSTR)lp;
             int max = (int)wp;
             if (!buffer || max <= 0) return 0;
-            int taken = m->title ? (int)wcslen(m->title) : 0;
+            const wchar_t* text = mock_shown_text(m);
+            int taken = (int)wcslen(text);
             if (taken > max - 1) taken = max - 1;
-            if (taken > 0) memcpy(buffer, m->title, (size_t)taken * sizeof(wchar_t));
+            if (taken > 0) memcpy(buffer, text, (size_t)taken * sizeof(wchar_t));
             buffer[taken] = 0;
             return taken;
         }
         case WM_GETTEXTLENGTH:
-            return (LRESULT)(m->title ? wcslen(m->title) : 0);
+            return (LRESULT)wcslen(mock_shown_text(m));
 
         case WM_SETFONT: m->font = (HFONT)wp; return 0;
         case WM_GETFONT: return (LRESULT)m->font;
@@ -586,6 +829,52 @@ static LRESULT mock_defproc(Application* app, HWND hwnd, UINT msg, WPARAM wp, LP
             if (lp) *(DWORD*)lp = (DWORD)hi;
             return (lo > 0xFFFF || hi > 0xFFFF) ? -1 : (LRESULT)MAKELONG(lo, hi);
         }
+        /* An edit takes its own character input: the keystrokes typed into it are
+           not dialog navigation keys. */
+        case WM_GETDLGCODE:
+            if (m->cls && wcscmp(m->cls, L"EDIT") == 0) return (LRESULT)DLGC_WANTCHARS;
+            return 0;
+
+        /* Typing writes at the caret of an edit control: a character replaces
+           the selection, a backspace erases the selection or the character in
+           front of the caret. Every change is reported to the parent. */
+        case WM_CHAR: {
+            if (!m->cls || wcscmp(m->cls, L"EDIT") != 0) return 0;
+            wchar_t ch = (wchar_t)(wp & 0xFFFFu);
+            int len = m->title ? (int)wcslen(m->title) : 0;
+            int lo = (m->sel_start < m->sel_end) ? m->sel_start : m->sel_end;
+            int hi = (m->sel_start < m->sel_end) ? m->sel_end : m->sel_start;
+            if (lo > len) lo = len;
+            if (hi > len) hi = len;
+            bool erase = (ch == '\b');
+
+            if (erase) {
+                if (lo == hi) {
+                    if (lo == 0) return 0;
+                    hi = lo;
+                    lo = hi - 1;
+                }
+            } else if (ch == '\r' && (m->style & ES_MULTILINE)) {
+                ch = '\n';
+            } else if (ch < 0x20 || ch == 0x7F) {
+                return 0;
+            }
+
+            int taken = len - (hi - lo) + (erase ? 0 : 1);
+            wchar_t* text = (wchar_t*)malloc((size_t)taken * sizeof(wchar_t) + sizeof(wchar_t));
+            if (!text) { SetLastError(ERROR_OUTOFMEMORY); return 0; }
+            if (lo > 0) memcpy(text, m->title, (size_t)lo * sizeof(wchar_t));
+            if (!erase) text[lo] = ch;
+            if (hi < len) memcpy(text + lo + (erase ? 0 : 1), m->title + hi,
+                                 (size_t)(len - hi) * sizeof(wchar_t));
+            text[taken] = 0;
+            free(m->title);
+            m->title = text;
+            m->sel_start = m->sel_end = lo + (erase ? 0 : 1);
+            mock_notify(table, m, WM_COMMAND, MAKEWPARAM(m->id, EN_CHANGE), (LPARAM)m->self);
+            return 0;
+        }
+
         /* A simulated click runs the press and the release of the pointer on the
            button itself; the notification to the parent comes out of the release. */
         case BM_CLICK:
@@ -646,8 +935,45 @@ static LRESULT mock_defproc(Application* app, HWND hwnd, UINT msg, WPARAM wp, LP
             return 1;
         }
 
+        case TCM_INSERTITEMW: {
+            const TCITEMW* item = (const TCITEMW*)lp;
+            int index = (int)wp;
+            if (!item || index < 0 || index > m->tab_count) return (LRESULT)-1;
+            wchar_t* text = wide_copy((item->mask & TCIF_TEXT) ? item->pszText : L"");
+            if (!text) return (LRESULT)-1;
+            wchar_t** grown = (wchar_t**)realloc(m->tab_text,
+                                                (size_t)(m->tab_count + 1) * sizeof(wchar_t*));
+            if (!grown) { free(text); return (LRESULT)-1; }
+            m->tab_text = grown;
+            for (int i = m->tab_count; i > index; --i) m->tab_text[i] = m->tab_text[i - 1];
+            m->tab_text[index] = text;
+            ++m->tab_count;
+            if (m->tab_sel < 0) m->tab_sel = 0;
+            mock_tab_layout(m);
+            return (LRESULT)index;
+        }
+        case TCM_GETITEMCOUNT: return (LRESULT)m->tab_count;
+        case TCM_GETCURSEL:    return m->tab_count ? (LRESULT)m->tab_sel : (LRESULT)-1;
+        case TCM_SETCURSEL: {
+            int index = (int)wp;
+            if (index < 0 || index >= m->tab_count) return (LRESULT)-1;
+            int prev = m->tab_sel;
+            m->tab_sel = index;
+            return (LRESULT)prev;
+        }
+        case TCM_GETITEMRECT: {
+            RECT* rc = (RECT*)lp;
+            int index = (int)wp;
+            if (!rc || index < 0 || index >= m->tab_count) return 0;
+            if (!m->tab_rect) mock_tab_layout(m);
+            *rc = m->tab_rect[index];
+            return 1;
+        }
+        case TCM_GETROWCOUNT: return (LRESULT)m->tab_rows;
+
         case CB_ADDSTRING: {
-            wchar_t* copy = wide_copy((LPCWSTR)wp);
+            /* MSDN: the string is in lParam; wParam is unused. */
+            wchar_t* copy = wide_copy((LPCWSTR)lp);
             if (!copy) return (LRESULT)CB_ERR;
             wchar_t** grown = (wchar_t**)realloc(m->items,
                                                 (size_t)(m->item_count + 1) * sizeof(wchar_t*));
@@ -659,8 +985,57 @@ static LRESULT mock_defproc(Application* app, HWND hwnd, UINT msg, WPARAM wp, LP
         case CB_GETCOUNT:  return (LRESULT)m->item_count;
         case CB_SETCURSEL: m->item_sel = (int)wp; return 1;
         case CB_GETCURSEL: return (LRESULT)m->item_sel;
+        case CB_GETLBTEXT: {
+            int index = (int)wp;
+            LPWSTR out = (LPWSTR)lp;
+            if (!out || index < 0 || index >= m->item_count) return (LRESULT)CB_ERR;
+            int len = (int)wcslen(m->items[index]);
+            memcpy(out, m->items[index], (size_t)(len + 1) * sizeof(wchar_t));
+            return (LRESULT)len;
+        }
+        case CB_GETLBTEXTLEN: {
+            int index = (int)wp;
+            if (index < 0 || index >= m->item_count) return (LRESULT)CB_ERR;
+            return (LRESULT)wcslen(m->items[index]);
+        }
+        case CB_SELECTSTRING: {
+            /* The search starts after wParam and matches a prefix, case
+               insensitive. */
+            const wchar_t* want = (const wchar_t*)lp;
+            if (!want) return (LRESULT)CB_ERR;
+            int want_len = (int)wcslen(want);
+            int first = (int)wp + 1;
+            if (first < 0) first = 0;
+            for (int step = 0; step < m->item_count; ++step) {
+                int i = (first + step) % m->item_count;
+                if (_wcsnicmp(m->items[i], want, (size_t)want_len) == 0) {
+                    m->item_sel = i;
+                    return (LRESULT)i;
+                }
+            }
+            return (LRESULT)CB_ERR;
+        }
+        /* The list of a dropdown is never opened in the mock: it would be a
+           window outside every app window. */
+        case CB_GETDROPPEDSTATE: return 0;
+        case CB_GETDROPPEDCONTROLRECT: {
+            RECT* rc = (RECT*)lp;
+            if (!rc) return 0;
+            /* The window is as tall as the selection field plus one row per
+               option, so that is the rectangle the list drops into. */
+            mock_outer_rect(m, rc);
+            return 1;
+        }
+        case CB_GETITEMHEIGHT:
+            return (wp == -1) ? (LRESULT)mock_client_height(m)
+                              : (LRESULT)mock_combo_item_height(m);
 
         case UDM_SETRANGE: m->lo = (short)LOWORD(wp); m->hi = (short)HIWORD(wp); return 1;
+        case UDM_SETRANGE32: m->lo = (int)wp; m->hi = (int)lp; return 1;
+        case UDM_GETRANGE32:
+            if (wp) *(int*)wp = m->lo;
+            if (lp) *(int*)lp = m->hi;
+            return 0;
         case UDM_SETPOS:   m->pos = (int)(short)LOWORD(wp); return 1;
         case UDM_GETPOS:   return (LRESULT)MAKEWORD(m->pos, 0);
         case UDM_SETPOS32: m->pos = (int)lp; return 1;
@@ -698,6 +1073,43 @@ static LRESULT mock_defproc(Application* app, HWND hwnd, UINT msg, WPARAM wp, LP
                 else {
                     m->pos = mock_thumb_pos(m, px);
                     mock_notify(table, m, WM_HSCROLL, MAKEWPARAM(TB_THUMBPOSITION, (WORD)m->pos), (LPARAM)m->self);
+                }
+            }
+            /* A press on a tab caption selects that tab. */
+            else if (m->cls && wcscmp(m->cls, WC_TABCONTROLW) == 0 && m->tab_rect) {
+                int px = (int)(short)LOWORD(lp), py = (int)(short)HIWORD(lp);
+                for (int i = 0; i < m->tab_count; ++i) {
+                    const RECT* r = &m->tab_rect[i];
+                    if (px >= r->left && px < r->right && py >= r->top && py < r->bottom) {
+                        if (m->tab_sel != i) {
+                            m->tab_sel = i;
+                            NMHDR hdr;
+                            hdr.hwndFrom = m->self;
+                            hdr.idFrom   = m->id;
+                            hdr.code     = TCN_SELCHANGE;
+                            mock_notify(table, m, WM_NOTIFY, (WPARAM)m->self, (LPARAM)&hdr);
+                        }
+                        break;
+                    }
+                }
+            }
+            /* A press on an up-down arrow steps its position: the top half is the
+               up button. With a buddy holding the number, the buddy's text follows,
+               and the movement is reported to the owner window. */
+            else if (m->cls && wcscmp(m->cls, UPDOWN_CLASSW) == 0 && m->hi >= m->lo) {
+                int py = (int)(short)HIWORD(lp);
+                int pos = m->pos + (py < mock_client_height(m) / 2 ? 1 : -1);
+                if (pos < m->lo) pos = m->lo;
+                if (pos > m->hi) pos = m->hi;
+                if (pos != m->pos) {
+                    m->pos = pos;
+                    MockWindow* buddy = m->buddy ? mock_at(table, m->buddy) : NULL;
+                    if (buddy && (m->style & UDS_SETBUDDYINT)) {
+                        wchar_t text[16];
+                        if (swprintf(text, countof(text), L"%d", pos) > 0)
+                            mock_deliver(buddy, WM_SETTEXT, 0, (LPARAM)text);
+                    }
+                    mock_notify(table, m, WM_HSCROLL, MAKEWPARAM(m->id, TB_THUMBPOSITION), (LPARAM)m->self);
                 }
             }
             return 0;
@@ -753,10 +1165,13 @@ static LRESULT mock_defproc(Application* app, HWND hwnd, UINT msg, WPARAM wp, LP
 
 static void mock_free(MockWindow* m)
 {
-    if (m->dib) { gle_warnif(!DeleteObject(m->dib)); }
-    if (m->dc)  { gle_warnif(!DeleteDC(m->dc)); }
+    mock_close_dc(m);
+    free(m->pixels);
     for (int i = 0; i < m->item_count; ++i) free(m->items[i]);
     free(m->items);
+    for (int i = 0; i < m->tab_count; ++i) free(m->tab_text[i]);
+    free(m->tab_text);
+    free(m->tab_rect);
     free(m->title);
     free(m->cls);
     DBG_memset(m, sizeof(*m));
@@ -907,7 +1322,7 @@ HWND mock_CreateWindowExW(Application* app, DWORD exstyle, LPCWSTR cls, LPCWSTR 
     m->self = (HWND)(uintptr_t)table->count;
     if (m->parent) mock_reorder(table, m, NULL);
 
-    mock_rebuffer(m);
+    mock_resize(m);
 
     LeaveCriticalSection(&table->lock);
 
@@ -975,7 +1390,7 @@ BOOL mock_ShowWindow(Application* app, HWND hwnd, int cmd)
         default: break;
     }
     mock_measure_frame(m);
-    mock_rebuffer(m);
+    mock_resize(m);
     bool shown_now = (m->style & WS_VISIBLE) != 0;
     LONG size = MAKELONG(mock_client_width(m), mock_client_height(m));
 
@@ -1035,7 +1450,7 @@ LONG_PTR mock_SetWindowLongPtrW(Application* app, HWND hwnd, int index, LONG_PTR
             m->style = (DWORD)value;
             m->enabled = !(m->style & WS_DISABLED);
             mock_measure_frame(m);
-            mock_rebuffer(m);
+            mock_resize(m);
             break;
         case GWL_EXSTYLE:
             old = (LONG_PTR)m->exstyle;
@@ -1087,7 +1502,7 @@ BOOL mock_SetWindowPos(Application* app, HWND hwnd, HWND after, int X, int Y,
 
     if (!(flags & SWP_NOZORDER) && m->parent) mock_reorder(table, m, after);
 
-    mock_rebuffer(m);
+    mock_resize(m);
 
     bool resized = (m->w != old_w || m->h != old_h);
     bool moved   = (m->x != old_x || m->y != old_y);
@@ -1162,6 +1577,9 @@ BOOL mock_SetWindowTextW(Application* app, HWND hwnd, LPCWSTR text)
     }
     free(m->title);
     m->title = wide_copy(text);
+    m->sel_start = m->sel_end = m->title ? (int)wcslen(m->title) : 0;
+    if (m->cls && wcscmp(m->cls, L"EDIT") == 0)
+        mock_notify(table, m, WM_COMMAND, MAKEWPARAM(m->id, EN_CHANGE), (LPARAM)m->self);
 
     LeaveCriticalSection(&table->lock);
     return TRUE;
@@ -1179,9 +1597,10 @@ int mock_GetWindowTextW(Application* app, HWND hwnd, LPWSTR out, int max)
         SetLastError(ERROR_INVALID_HANDLE);
         return 0;
     }
-    int taken = m->title ? (int)wcslen(m->title) : 0;
+    const wchar_t* text = mock_shown_text(m);
+    int taken = (int)wcslen(text);
     if (taken > max - 1) taken = max - 1;
-    if (taken > 0) memcpy(out, m->title, (size_t)taken * sizeof(wchar_t));
+    if (taken > 0) memcpy(out, text, (size_t)taken * sizeof(wchar_t));
     out[taken] = 0;
 
     LeaveCriticalSection(&table->lock);
@@ -1195,7 +1614,7 @@ int mock_GetWindowTextLengthW(Application* app, HWND hwnd)
     EnterCriticalSection(&table->lock);
 
     MockWindow* m = mock_at(table, hwnd);
-    int length = m ? (int)(m->title ? wcslen(m->title) : 0) : 0;
+    int length = m ? (int)wcslen(mock_shown_text(m)) : 0;
     if (!m) SetLastError(ERROR_INVALID_HANDLE);
 
     LeaveCriticalSection(&table->lock);
@@ -1264,20 +1683,21 @@ HDC mock_BeginPaint(Application* app, HWND hwnd, PAINTSTRUCT* paint)
         return NULL;
     }
 
-    mock_rebuffer(m);
-    paint->hdc      = m->dc;
+    mock_resize(m);
+    HDC dc = mock_open_dc(m);
+    paint->hdc      = dc;
     paint->fErase   = FALSE;
     paint->rcPaint  = m->paint ? m->paint_rect : (RECT){ 0, 0, 0, 0 };
     paint->fRestore = paint->fIncUpdate = 0;
     m->paint = false;
-    if (!m->dc) {
+    if (!dc) {
         LeaveCriticalSection(&table->lock);
         SetLastError(ERROR_INVALID_HANDLE);
         return NULL;
     }
 
     LeaveCriticalSection(&table->lock);
-    return m->dc;
+    return dc;
 }
 
 BOOL mock_EndPaint(Application* app, HWND hwnd, CONST PAINTSTRUCT* paint)
@@ -1287,8 +1707,10 @@ BOOL mock_EndPaint(Application* app, HWND hwnd, CONST PAINTSTRUCT* paint)
     if (!table) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
     EnterCriticalSection(&table->lock);
 
-    BOOL ok = mock_at(table, hwnd) != NULL;
-    if (!ok) SetLastError(ERROR_INVALID_HANDLE);
+    MockWindow* m = mock_at(table, hwnd);
+    BOOL ok = m != NULL;
+    if (ok) mock_close_dc(m);
+    else SetLastError(ERROR_INVALID_HANDLE);
 
     LeaveCriticalSection(&table->lock);
     return ok;
@@ -1748,19 +2170,19 @@ int mock_ScrollWindowEx(Application* app, HWND hwnd, int dx, int dy,
     }
 
     int cw = mock_client_width(m), ch = mock_client_height(m);
-    if (m->pixels && (dx || dy)) {
-        RECT area = scroll ? *scroll : (RECT){ 0, 0, cw, ch };
-        if (clip) {
-            if (area.left < clip->left)   area.left = clip->left;
-            if (area.top < clip->top)     area.top = clip->top;
-            if (area.right > clip->right) area.right = clip->right;
-            if (area.bottom > clip->bottom) area.bottom = clip->bottom;
-        }
-        if (area.left < 0) area.left = 0;
-        if (area.top < 0)  area.top = 0;
-        if (area.right > cw) area.right = cw;
-        if (area.bottom > ch) area.bottom = ch;
+    RECT area = scroll ? *scroll : (RECT){ 0, 0, cw, ch };
+    if (clip) {
+        if (area.left < clip->left)   area.left = clip->left;
+        if (area.top < clip->top)     area.top = clip->top;
+        if (area.right > clip->right) area.right = clip->right;
+        if (area.bottom > clip->bottom) area.bottom = clip->bottom;
+    }
+    if (area.left < 0) area.left = 0;
+    if (area.top < 0)  area.top = 0;
+    if (area.right > cw) area.right = cw;
+    if (area.bottom > ch) area.bottom = ch;
 
+    if (m->pixels && (dx || dy)) {
         for (int y = area.bottom - 1; y >= area.top; --y) {
             int sy = y - dy;
             if (sy < area.top || sy >= area.bottom) continue;
@@ -1772,6 +2194,17 @@ int mock_ScrollWindowEx(Application* app, HWND hwnd, int dx, int dy,
             }
         }
     }
+
+    /* Children travel with the content they stand on. */
+    if ((flags & SW_SCROLLCHILDREN) && (dx || dy)) {
+        for (size_t i = 0; i < table->count; ++i) {
+            MockWindow* child = table->windows[i];
+            if (!child || child->parent != m->self) continue;
+            child->x += dx;
+            child->y += dy;
+        }
+    }
+
     mock_invalidate(m, NULL);
     if (update) { update->left = 0; update->top = 0; update->right = cw; update->bottom = ch; }
 
@@ -1876,8 +2309,10 @@ BOOL mock_GetScrollBarInfo(Application* app, HWND hwnd, LONG object, SCROLLBARIN
     int span = vertical ? (bar.bottom - bar.top) : (bar.right - bar.left);
     const SCROLLINFO* slot = &m->scroll[vertical ? 1 : 0];
     int range = slot->nMax - slot->nMin;
+    /* A page that covers the whole range has nothing to scroll: no bar is drawn. */
+    bool fits = (range <= 0) || (slot->nPage > 0 && (int)slot->nPage > range);
     int thumb = span;
-    if (range > 0 && slot->nPage > 0 && (int)slot->nPage < range) {
+    if (!fits && slot->nPage > 0 && (int)slot->nPage < range) {
         thumb = (int)((long long)span * slot->nPage / range);
         if (thumb < 1) thumb = 1;
     }
@@ -1890,7 +2325,8 @@ BOOL mock_GetScrollBarInfo(Application* app, HWND hwnd, LONG object, SCROLLBARIN
     info->dxyLineButton = 16;
     info->xyThumbTop    = off;
     info->xyThumbBottom = off + thumb;
-    info->rgstate[0]    = (m->style & WS_VISIBLE) ? 0 : (STATE_SYSTEM_OFFSCREEN | STATE_SYSTEM_INVISIBLE);
+    info->rgstate[0]    = (!(m->style & WS_VISIBLE) || fits)
+                           ? (STATE_SYSTEM_OFFSCREEN | STATE_SYSTEM_INVISIBLE) : 0;
 
     LeaveCriticalSection(&table->lock);
     return TRUE;
@@ -1915,15 +2351,16 @@ HDC mock_GetDC(Application* app, HWND hwnd)
         SetLastError(ERROR_INVALID_HANDLE);
         return NULL;
     }
-    mock_rebuffer(m);
-    if (!m->dc) {
+    mock_resize(m);
+    HDC dc = mock_open_dc(m);
+    if (!dc) {
         LeaveCriticalSection(&table->lock);
         SetLastError(ERROR_INVALID_HANDLE);
         return NULL;
     }
 
     LeaveCriticalSection(&table->lock);
-    return m->dc;
+    return dc;
 }
 
 int mock_ReleaseDC(Application* app, HWND hwnd, HDC dc)
@@ -1933,6 +2370,7 @@ int mock_ReleaseDC(Application* app, HWND hwnd, HDC dc)
     EnterCriticalSection(&table->lock);
     MockWindow* m = mock_at(table, hwnd);
     int ok = (m && m->dc == dc) ? 1 : 0;
+    if (ok) mock_close_dc(m);
     LeaveCriticalSection(&table->lock);
     return ok;
 }

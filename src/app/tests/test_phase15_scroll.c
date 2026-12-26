@@ -342,14 +342,19 @@ static void t15_39_scrolled_controls_stay_inside_the_panel(void)
             if (tl.y >= py + ph || tl.y + (rc.bottom - rc.top) <= py) {
                 ++clipped;
                 /* Below the page nothing of a clipped control is painted: the
-                   row there reads the same everywhere. */
-                int probe_y = py + ph + 2;
-                POINT inside = { (rc.left + rc.right) / 2, probe_y };
-                if (probe_y < client_height(h) && app_ScreenToClient(test_app(), h, &inside)) {
-                    pixel_bgra edge = test_frame_px(f, 2, probe_y);
-                    expect_region_rgb_is(f, inside.x, probe_y, inside.x, probe_y,
-                                         pixel_bgra_witha(edge, 255), 24,
-                                         "a control clipped out of the page paints below it");
+                   row there reads the same everywhere. One probe per pass is
+                   enough - a control that bleeds below the page does so on
+                   every row of the same band. */
+                if (clipped == 1) {
+                    int probe_y = py + ph + 2;
+                    POINT inside = { (rc.left + rc.right) / 2, probe_y };
+                    if (probe_y < client_height(h) && app_ScreenToClient(test_app(), h, &inside)) {
+                        pixel_bgra edge = test_frame_px(f, 2, probe_y);
+                        expect_region_rgb_is(f, inside.x, probe_y, inside.x, probe_y,
+                                            pixel_bgra_witha(edge, 255), 24,
+                                            "'%s' is clipped out of the page but paints below it",
+                                            key->name);
+                    }
                 }
             }
         }

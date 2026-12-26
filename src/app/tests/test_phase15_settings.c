@@ -550,9 +550,10 @@ static void t15_16_swatch_visible_against_dark_panel(void)
     Frame* f = capture_settings(s);
     if (!f) { settings_window_close(s); return; }
 
-    expect_region_close(f, x + w / 2, y + h / 2, x + w / 2, y + h / 2,
-                        color_bgr_aspixel(want, 255), 8,
-                        "the swatch does not show the configured colour");
+    /* A window capture has no alpha: the GDI face is compared by RGB. */
+    expect_region_rgb_is(f, x + w / 2, y + h / 2, x + w / 2, y + h / 2,
+                         color_bgr_aspixel(want, 255), 8,
+                         "the swatch does not show the configured colour");
 
     /* The page beside the swatch is the panel colour: the swatch has to stand
        out from it. */
@@ -632,7 +633,8 @@ static void t15_18_clicking_a_tab_selects_it(void)
     expect(test_settings_control(s, "zoom-step") == NULL, "the zoom key is visible on the general tab");
 
     RECT item;
-    expect(TabCtrl_GetItemRect(test_settings_tab_control(s), 4, &item), "tab 4 has no rectangle");
+    expect(app_SendMessageW(test_app(), test_settings_tab_control(s), TCM_GETITEMRECT, 4, (LPARAM)&item),
+           "tab 4 has no rectangle");
 
     HWND tabs = test_settings_tab_control(s);
     app_SendMessageW(test_app(), tabs, WM_LBUTTONDOWN, 0,

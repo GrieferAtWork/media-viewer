@@ -71,7 +71,7 @@ bool test_settings_select_tab(SettingsWindow* s, int index)
 {
     app_assert(s != NULL);
     if (index < 0 || index >= SETTINGS_TAB_COUNT) return false;
-    if (TabCtrl_SetCurSel(s->_tabs, index) < 0) return false;
+    if (app_SendMessageW(s->_app, s->_tabs, TCM_SETCURSEL, (WPARAM)index, 0) < 0) return false;
     s->_dirty = true;
     settings_layout(s);
     return true;
@@ -305,7 +305,7 @@ int test_settings_strip_rows(const SettingsWindow* s)
     int tops[SETTINGS_TAB_COUNT];
     for (int i = 0; i < SETTINGS_TAB_COUNT; ++i) {
         RECT ir;
-        if (!TabCtrl_GetItemRect(s->_tabs, i, &ir)) continue;
+        if (!app_SendMessageW(s->_app, s->_tabs, TCM_GETITEMRECT, (WPARAM)i, (LPARAM)&ir)) continue;
         bool seen = false;
         for (int r = 0; r < rows && !seen; ++r) seen = tops[r] == ir.top;
         if (!seen) tops[rows++] = ir.top;
@@ -331,7 +331,7 @@ bool test_settings_tab_rect(const SettingsWindow* s, int index,
     if (!x || !y || !w || !h || index < 0 || index >= SETTINGS_TAB_COUNT) return false;
 
     RECT rc;
-    if (!TabCtrl_GetItemRect(s->_tabs, index, &rc)) return false;
+    if (!app_SendMessageW(s->_app, s->_tabs, TCM_GETITEMRECT, (WPARAM)index, (LPARAM)&rc)) return false;
 
     /* Item rectangles are relative to the tab control's client area. */
     RECT box;

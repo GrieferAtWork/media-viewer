@@ -92,8 +92,9 @@ area as an in-memory BGRA buffer. There is no compositor: nothing is displayed.
   handle, and so on).
 - The default procedure emulates the stock controls the app uses: buttons
   (`WM_COMMAND`/`BN_CLICKED` to the parent, checkbox toggling), track bars
-  (range, position, thumb and channel rects, `WM_HSCROLL` on a click), combo
-  boxes, spin buttons, scroll bars, `WM_SETICON`/`WM_GETICON`, `WM_SETFONT`,
+  (range, position, thumb and channel rects, `WM_HSCROLL` on a click), tab strips
+  (caption rects, `WM_NOTIFY`/`TCN_SELCHANGE` to the parent on a caption click),
+  combo boxes, spin buttons, scroll bars, `WM_SETICON`/`WM_GETICON`, `WM_SETFONT`,
   `WM_GETTEXT`. `WM_PAINT` is generated for a window whose client area is dirty
   rather than posted, and only for a window visible with every parent visible.
   `PeekMessageW`/`GetMessageW` take a message off the queue only when `PM_REMOVE`

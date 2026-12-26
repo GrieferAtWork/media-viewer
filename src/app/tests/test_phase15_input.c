@@ -405,6 +405,7 @@ static void t15_69_the_preview_repaints_on_a_change(void)
     expect_region_rgb_is(f, x + w / 2, y + h / 2, x + w / 2, y + h / 2,
                          pixel_bgra_of(0x2c, 0x1b, 0x0a, 255), 0,
                          "the preview shows a colour other than the one typed in");
+    test_frame_free(f);
 
     settings_window_close(s);
 }

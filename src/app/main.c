@@ -244,13 +244,13 @@ static int run_selftest(CliOptions* opt)
    the capture. */
 static int run_settings_shot(const char* tab)
 {
-    Application app;
-    app_init(&app);
-    config_load(app_config(&app));
-    SettingsWindow* s = app_settings_open(&app, NULL);
+    test_context_init("settings-shot");
+    Application *app = test_app();
+    config_load(app_config(app));
+    SettingsWindow* s = app_settings_open(app, NULL);
     if (!s) {
         printf("could not open the settings window: %s\n", util_last_error());
-        app_fini(&app);
+        test_context_fini(test_context());
         return 1;
     }
 
@@ -262,7 +262,7 @@ static int run_settings_shot(const char* tab)
         if (idx < 0) {
             printf("no settings tab named '%s'\n", tab);
             settings_window_close(s);
-            app_fini(&app);
+            test_context_fini(test_context());
             return 2;
         }
         first = last = idx;
@@ -298,7 +298,7 @@ static int run_settings_shot(const char* tab)
 
     settings_window_close(s);
     fflush(stdout);
-    app_fini(&app);
+    test_context_fini(test_context());
     return rc;
 }
 #endif // !WITHOUT_TESTS

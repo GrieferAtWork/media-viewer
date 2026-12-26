@@ -144,7 +144,7 @@ static void measure_strip(SettingsWindow* s, int w, UINT dpi)
     int used = 0;
     for (int i = 0; i < SETTINGS_TAB_COUNT; ++i) {
         RECT ir;
-        if (TabCtrl_GetItemRect(s->_tabs, i, &ir) && ir.bottom > used) used = (int)ir.bottom;
+        if (app_SendMessageW(s->_app, s->_tabs, TCM_GETITEMRECT, (WPARAM)i, (LPARAM)&ir) && ir.bottom > used) used = (int)ir.bottom;
     }
     s->_tab_h = used > 0 ? used : tab_row_h;
     gle_warnif(!app_MoveWindow(s->_app, s->_tabs, 0, 0, w, s->_tab_h, TRUE));
@@ -513,7 +513,7 @@ void settings_layout(SettingsWindow* s)
     UINT dpi = app_GetDpiForWindow(s->_app, s->_hwnd);
     const ConfigKey* table = config_key_table();
 
-    s->_tab = (int)TabCtrl_GetCurSel(s->_tabs);
+    s->_tab = (int)app_SendMessageW(s->_app, s->_tabs, TCM_GETCURSEL, 0, 0);
     if (s->_tab < 0 || s->_tab >= SETTINGS_TAB_COUNT) s->_tab = 0;
 
     s->_pad    = dpi_scale(SET_PAD, dpi);
