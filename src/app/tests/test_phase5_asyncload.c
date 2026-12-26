@@ -593,13 +593,19 @@ static void t5_7_main_thread_never_blocks(Window* win)
     expect(test_loader_thread_id(loader) != GetCurrentThreadId(),
            "the decode runs on the UI thread (%lu)", (unsigned long)test_loader_thread_id(loader));
 
-    /* The call returned while the held decode was still at its first unit of
-       work: the unit was painted once, and the decode is not terminal. */
+    /* render_show came back with the pipeline up and its decode not terminal: the
+       new unit was painted once. */
     int composited = test_render_composite_count(window_render(win)) - c0;
     expect(composited == 1, "bringing up a pipeline composited %d scenes", composited);
     expect(loader_status(loader) != LOADER_LOADED, "render_show returned a finished decode");
 
-    expect(test_loader_held(loader), "the held decode never stopped at a unit of work");
+    /* The claimed worker wakes on its own schedule: the sitting event is what
+       proves the decode is in flight and stopped at a boundary. `held` alone is
+       set at loader creation and says nothing about that. */
+    expect(test_loader_wait_sitting(loader, 4000),
+           "the held decode never stopped at a unit of work");
+    expect(loader_status(loader) == LOADER_RUNNING,
+           "the decode is %s at its first boundary", loader_state(loader));
 
     c0 = test_render_composite_count(window_render(win));
     m0 = test_render_commit_count(window_render(win));

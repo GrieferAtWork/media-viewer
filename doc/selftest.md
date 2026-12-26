@@ -179,19 +179,6 @@ Seen once in a release run of the whole suite (debug and the runs around it pass
 the media object handed to the render after a navigation step is still the one the
 previous item owned.
 
-### T5.7
-
-```
-  FAIL  T5.7     the UI thread's repaint came back after the decode was pending
-```
-
-Seen twice in a full debug run with many workers; a run of the test alone and a
-`--phase 5` run pass. `decode_hold` lives on the calling thread's `TestContext`, so no
-other worker can clear it: the decode the test expects to still sit at a unit of work
-came to its end on its own worker. The repaint the test asks for runs a recompose on
-that same worker, which is the async step that can step the held decode past its
-boundary.
-
 ### T9.5
 
 ```
