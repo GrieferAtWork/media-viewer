@@ -158,7 +158,7 @@ static void t7_88_mode_commands_set_the_rule(Window* win)
     require_fixture_media100x50_ppm();
     require_fixture_media1200x600_ppm();
     Config* cfg = window_config(win);
-    p7_bar_always();
+    test_p7_bar_always();
     Frame* f = test_scene(win, "media100x50.ppm", 600, 400);
 
     int cw = 0, ch = 0;
@@ -184,7 +184,7 @@ static void t7_88_mode_commands_set_the_rule(Window* win)
                "%s ends in mode %d, expected %d", modes[i].name,
                (int)transform_mode(view), (int)modes[i].mode);
 
-        char* label = p7_control_text(win, SLOT_ZOOMFIT);
+        char* label = test_p7_control_text(win, SLOT_ZOOMFIT);
         expect(strcmp(label, modes[i].name) == 0,
                "the zoom button reads \"%s\" in %s mode", label, modes[i].name);
         free(label);
@@ -260,7 +260,7 @@ static void t7_88_mode_commands_set_the_rule(Window* win)
 static void t7_89_the_button_shows_the_rule(Window* win)
 {
     require_fixture_media100x50_ppm();
-    p7_bar_always();
+    test_p7_bar_always();
     Frame* f = test_scene(win, "media100x50.ppm", 600, 400);
 
     int cw = 0, ch = 0;
@@ -352,7 +352,7 @@ static void t7_90_custom_level_shows_its_percent(Window* win)
 {
     require_fixture_media100x50_ppm();
     Config* cfg = window_config(win);
-    p7_bar_always();
+    test_p7_bar_always();
     config_set(cfg, "zoom-step", "0.5");
     Frame* f = test_scene(win, "media100x50.ppm", 600, 400);
 
@@ -377,7 +377,7 @@ static void t7_90_custom_level_shows_its_percent(Window* win)
     expect(glyph == CMD_ICON_ZOOM_CUSTOM, "a custom level shows glyph %d", glyph);
     expect(tw > 0 && th > 0, "the custom level letters no percentage");
 
-    char* label = p7_control_text(win, SLOT_ZOOMFIT);
+    char* label = test_p7_control_text(win, SLOT_ZOOMFIT);
     char accessible[24];
     snprintf(accessible, sizeof(accessible), "%s%%", text);
     expect(strcmp(label, accessible) == 0, "the button reads \"%s\", its overlay \"%s\"",

@@ -38,27 +38,27 @@
 static bool menu_present(Window* win, Command cmd)
 {
     int parent = 0, index = 0;
-    return p7_menu_spot(win, cmd, &parent, &index);
+    return test_p7_menu_spot(win, cmd, &parent, &index);
 }
 
 static bool menu_enabled(Window* win, Command cmd)
 {
     int parent = 0, index = 0;
-    if (!p7_menu_spot(win, cmd, &parent, &index)) return false;
+    if (!test_p7_menu_spot(win, cmd, &parent, &index)) return false;
     return test_ui_menu_item_enabled_at(window_menu(win), parent, index);
 }
 
 static bool menu_invoke(Window* win, Command cmd)
 {
     int parent = 0, index = 0;
-    if (!p7_menu_spot(win, cmd, &parent, &index)) return false;
+    if (!test_p7_menu_spot(win, cmd, &parent, &index)) return false;
     return test_ui_menu_invoke_at(window_menu(win), parent, index);
 }
 
 static const char* menu_label(Window* win, Command cmd)
 {
     int parent = 0, index = 0;
-    if (!p7_menu_spot(win, cmd, &parent, &index)) return "";
+    if (!test_p7_menu_spot(win, cmd, &parent, &index)) return "";
     return test_ui_menu_item_text_at(window_menu(win), parent, index);
 }
 
@@ -102,9 +102,9 @@ static void t7_11_menu_items(Window* win)
     expect(test_ui_menu_item_spacer(m, 14), "entry 14 is not a separator");
     expect(!test_ui_menu_item_spacer(m, 0), "Previous is a separator");
 
-    expect(p7_menu_index_of(win, CMD_PLAY_PAUSE) < 0, "a still image offers Play / pause");
-    expect(p7_menu_index_of(win, CMD_VOLUME_MUTE) < 0, "a still image offers mute");
-    expect(p7_menu_index_of(win, CMD_EXIT_FULLSCREEN) < 0, "outside fullscreen offers Exit fullscreen");
+    expect(test_p7_menu_index_of(win, CMD_PLAY_PAUSE) < 0, "a still image offers Play / pause");
+    expect(test_p7_menu_index_of(win, CMD_VOLUME_MUTE) < 0, "a still image offers mute");
+    expect(test_p7_menu_index_of(win, CMD_EXIT_FULLSCREEN) < 0, "outside fullscreen offers Exit fullscreen");
     expect(test_ui_menu_submenu_count(m, 3) == 8, "the zoom entry has %d sub-entries",
            test_ui_menu_submenu_count(m, 3));
     expect(test_ui_menu_submenu_count(m, 4) == 4, "the Pan entry has %d sub-entries",
@@ -194,7 +194,7 @@ static void t7_11_menu_items(Window* win)
 static void t7_27_menu_volume_actions(Window* win)
 {
     require_fixture_video_av_mkv();
-    p7_bar_always();
+    test_p7_bar_always();
     Frame* f = test_scene(win, "video_av.mkv", 800, 300);
 
     ui_invalidate(window_render(win));
@@ -261,7 +261,7 @@ static void t7_45_unusable_menu_entries_are_greyed(Window* win)
     require_fixture_seed64_png();
     require_fixture_seed8_png();
     Config* cfg = window_config(win);
-    p7_bar_always();
+    test_p7_bar_always();
 
     char* a = fixture_path("seed8.png");
     char* b = fixture_path("seed16.png");
@@ -299,7 +299,7 @@ static void t7_45_unusable_menu_entries_are_greyed(Window* win)
     vo_set_index(window_view_order(win), 0);
     ui_invalidate(window_render(win));
 
-    int prev_at = p7_menu_index_of(win, CMD_PREV);
+    int prev_at = test_p7_menu_index_of(win, CMD_PREV);
     expect(prev_at >= 0, "the menu has no Prev entry");
     expect(!test_ui_menu_item_enabled(window_menu(win), prev_at),
            "Prev is enabled at the first item with looping off");
@@ -307,7 +307,7 @@ static void t7_45_unusable_menu_entries_are_greyed(Window* win)
     expect(vo_index(window_view_order(win)) == 0, "the greyed Prev moved the view-order to %d",
            vo_index(window_view_order(win)));
 
-    int next_at = p7_menu_index_of(win, CMD_NEXT);
+    int next_at = test_p7_menu_index_of(win, CMD_NEXT);
     expect(test_ui_menu_item_enabled(window_menu(win), next_at),
            "Next is greyed although a second item exists");
     expect(test_ui_menu_invoke(window_menu(win), next_at), "the Next entry could not be invoked");
@@ -372,7 +372,7 @@ static void t7_47_menu_entries_need_viewable_media(Window* win)
 {
     require_fixture_seed8_png();
     require_fixture_truncated_png();
-    p7_bar_always();
+    test_p7_bar_always();
 
     char* a = fixture_path("seed8.png");
     const char* order[1] = { a };
@@ -481,7 +481,7 @@ static void t7_51_menu_frame_entries(Window* win)
 {
     require_fixture_anim4_gif();
     require_fixture_media100x50_ppm();
-    p7_bar_always();
+    test_p7_bar_always();
     Frame* f = test_scene(win, "media100x50.ppm", 600, 400);
     ui_invalidate(window_render(win));
     expect(!menu_present(win, CMD_PREV_FRAME), "a still image has a Previous frame entry");
@@ -492,9 +492,9 @@ static void t7_51_menu_frame_entries(Window* win)
     ui_invalidate(window_render(win));
 
     int parent = 0, at = 0;
-    expect(p7_menu_spot(win, CMD_PREV_FRAME, &parent, &at) && parent == 0,
+    expect(test_p7_menu_spot(win, CMD_PREV_FRAME, &parent, &at) && parent == 0,
            "the Previous frame entry is not in the Play / pause sub-menu");
-    expect(p7_menu_spot(win, CMD_NEXT_FRAME, &parent, &at) && parent == 0,
+    expect(test_p7_menu_spot(win, CMD_NEXT_FRAME, &parent, &at) && parent == 0,
            "the Next frame entry is not in the Play / pause sub-menu");
 
     expect(strcmp(menu_label(win, CMD_PREV_FRAME), "Previous frame") == 0,
@@ -506,7 +506,7 @@ static void t7_51_menu_frame_entries(Window* win)
     expect(test_icon_mask(CMD_PREV_FRAME, 32, mask), "the Previous frame entry has no glyph");
     expect(test_icon_mask(CMD_NEXT_FRAME, 32, mask), "the Next frame entry has no glyph");
     int prev_parent = 0, prev_index = 0;
-    expect(p7_menu_spot(win, CMD_PREV_FRAME, &prev_parent, &prev_index),
+    expect(test_p7_menu_spot(win, CMD_PREV_FRAME, &prev_parent, &prev_index),
            "the Previous frame entry is gone");
     expect(test_ui_menu_item_icon_at(window_menu(win), prev_parent, prev_index) == CMD_ICON_PREV_FRAME,
            "the frame entry's glyph is %d",
@@ -537,7 +537,7 @@ static void t7_51_menu_frame_entries(Window* win)
 static void t7_52_menu_copy_filename(Window* win)
 {
     require_fixture_seed8_png();
-    p7_bar_always();
+    test_p7_bar_always();
 
     char* a = fixture_path("seed8.png");
     const char* order[1] = { a };
@@ -586,7 +586,7 @@ static void t7_52_menu_copy_filename(Window* win)
 static void t7_53_mute_is_a_soft_override(Window* win)
 {
     require_fixture_video_av_mkv();
-    p7_bar_always();
+    test_p7_bar_always();
     Frame* f = test_scene(win, "video_av.mkv", 800, 300);
     ui_invalidate(window_render(win));
 
@@ -678,7 +678,7 @@ static void t7_92_zoom_rule_entries_set_and_mark_the_rule(Window* win)
 {
     require_fixture_media100x50_ppm();
     Config* cfg = window_config(win);
-    p7_bar_always();
+    test_p7_bar_always();
     Frame* f = test_scene(win, "media100x50.ppm", 600, 400);
 
     static const Command rules[] = { CMD_ZOOM_AUTO, CMD_ZOOM_FIT, CMD_ZOOM_FILL, CMD_ZOOM_HUNDRED };
@@ -703,7 +703,7 @@ static void t7_92_zoom_rule_entries_set_and_mark_the_rule(Window* win)
         int marked = 0;
         for (size_t j = 0; j < n; ++j) {
             int parent = 0, at = 0;
-            if (p7_menu_spot(win, rules[j], &parent, &at) &&
+            if (test_p7_menu_spot(win, rules[j], &parent, &at) &&
                 test_ui_menu_item_active_at(window_menu(win), parent, at))
                 ++marked;
         }
@@ -719,7 +719,7 @@ static void t7_92_zoom_rule_entries_set_and_mark_the_rule(Window* win)
     expect(custom == ZOOM_CUSTOM, "a zoom step left rule %d", (int)custom);
     for (size_t j = 0; j < n; ++j) {
         int parent = 0, at = 0;
-        if (p7_menu_spot(win, rules[j], &parent, &at))
+        if (test_p7_menu_spot(win, rules[j], &parent, &at))
             expect(!test_ui_menu_item_active_at(window_menu(win), parent, at),
                    "the entry \"%s\" is marked under a custom level", menu_label(win, rules[j]));
     }
@@ -737,7 +737,7 @@ static void t7_92_zoom_rule_entries_set_and_mark_the_rule(Window* win)
 static void t7_94_menu_layout_config(Window* win)
 {
     Config* cfg = window_config(win);
-    p7_bar_always();
+    test_p7_bar_always();
     Frame* f = test_scene(win, "seed8.png", 600, 400);
     ui_invalidate(window_render(win));
 
@@ -755,8 +755,8 @@ static void t7_94_menu_layout_config(Window* win)
     expect(!menu_present(win, CMD_SETTINGS), "an entry outside the layout is on the menu");
 
     /* Reordering puts Next before Previous, and the entries keep their commands. */
-    expect(p7_menu_index_of(win, CMD_NEXT) == 0, "Next is not first");
-    expect(p7_menu_index_of(win, CMD_PREV) == 1, "Previous is not second");
+    expect(test_p7_menu_index_of(win, CMD_NEXT) == 0, "Next is not first");
+    expect(test_p7_menu_index_of(win, CMD_PREV) == 1, "Previous is not second");
 
     /* A sub-menu nested inside another one: the header repeats itself as the
        first item of its own sub-menu, where a click can run it. */
@@ -846,7 +846,7 @@ static void t7_94_menu_layout_config(Window* win)
 static char* menu_shortcut(Window* win, Command cmd)
 {
     int parent = 0, index = 0;
-    if (!p7_menu_spot(win, cmd, &parent, &index)) return NULL;
+    if (!test_p7_menu_spot(win, cmd, &parent, &index)) return NULL;
     return test_ui_menu_item_shortcut_at(window_menu(win), parent, index);
 }
 
@@ -868,14 +868,14 @@ static int menu_width_at(Window* win, int parent, int index)
 static int menu_width(Window* win, Command cmd)
 {
     int parent = 0, index = 0;
-    if (!p7_menu_spot(win, cmd, &parent, &index)) return 0;
+    if (!test_p7_menu_spot(win, cmd, &parent, &index)) return 0;
     return menu_width_at(win, parent, index);
 }
 
 static void t7_95_menu_entries_show_their_bindings(Window* win)
 {
     Config* cfg = window_config(win);
-    p7_bar_always();
+    test_p7_bar_always();
     Frame* f = test_scene(win, "seed8.png", 600, 400);
     ui_invalidate(window_render(win));
 
@@ -954,7 +954,7 @@ static void t7_95_menu_entries_show_their_bindings(Window* win)
 static void t7_96_menu_key_opens_the_menu(Window* win)
 {
     Config* cfg = window_config(win);
-    p7_bar_always();
+    test_p7_bar_always();
     Frame* f = test_scene(win, "seed8.png", 600, 400);
     ui_invalidate(window_render(win));
 
@@ -1002,7 +1002,7 @@ static void t7_96_menu_key_opens_the_menu(Window* win)
 static void t7_97_a_header_runs_its_command_as_the_first_sub_entry(Window* win)
 {
     Config* cfg = window_config(win);
-    p7_bar_always();
+    test_p7_bar_always();
     Frame* f = test_scene(win, "media100x50.ppm", 600, 400);
     ui_invalidate(window_render(win));
 
@@ -1065,7 +1065,7 @@ static void t7_97_a_header_runs_its_command_as_the_first_sub_entry(Window* win)
 static void t7_100_play_pause_entries_take_the_action_they_name(Window* win)
 {
     require_fixture_anim4_gif();
-    p7_bar_always();
+    test_p7_bar_always();
     Frame* f = test_scene(win, "anim4.gif", 600, 400);
     ui_invalidate(window_render(win));
 

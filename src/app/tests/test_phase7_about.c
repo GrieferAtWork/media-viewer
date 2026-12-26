@@ -197,7 +197,7 @@ static void t7_75_about_dies_with_owner(Window* win)
 static void t7_76_about_has_no_menu_entry(Window* win)
 {
     expect(ui_menu_label(CMD_ABOUT) != NULL, "the About command carries no menu label");
-    expect(p7_menu_index_of(win, CMD_ABOUT) < 0, "the right-click menu offers an About entry");
+    expect(test_p7_menu_index_of(win, CMD_ABOUT) < 0, "the right-click menu offers an About entry");
 }
 
 /* -------------------------------------------------------------- T7.77 */

@@ -202,7 +202,7 @@ static int channel_delta(pixel_channel a, pixel_channel b)
     return d < 0 ? -d : d;
 }
 
-bool channels_close(pixel_bgra a, pixel_bgra b, int tolerance)
+bool test_channels_close(pixel_bgra a, pixel_bgra b, int tolerance)
 {
     return channel_delta(pixel_bgra_getb(a), pixel_bgra_getb(b)) <= tolerance &&
            channel_delta(pixel_bgra_getg(a), pixel_bgra_getg(b)) <= tolerance &&
@@ -210,7 +210,7 @@ bool channels_close(pixel_bgra a, pixel_bgra b, int tolerance)
            channel_delta(pixel_bgra_geta(a), pixel_bgra_geta(b)) <= tolerance;
 }
 
-bool colours_close(color_bgr a, color_bgr b, int tolerance)
+bool test_colours_close(color_bgr a, color_bgr b, int tolerance)
 {
     return channel_delta(color_bgr_getb(a), color_bgr_getb(b)) <= tolerance &&
            channel_delta(color_bgr_getg(a), color_bgr_getg(b)) <= tolerance &&

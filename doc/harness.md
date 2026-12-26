@@ -123,7 +123,9 @@ Settings are read through the window the test drives: `window_config(win)`.
 | `cli.c` | argument parsing |
 | `definc.h` | CRT debug config, `LEAK_DBG_*`, `countof()`, `app_assert()` (first include everywhere) |
 | `test_context.c` | the `TestContext` singleton: the suite's `Application`, its pending output `Buf`, the harness counters |
-| `test_core.c` | phase tables, `expect()`, failure dumps, report, `test_reset_state()`, shared scene helpers (`test_open_scene`, `test_scene`, `test_press`, `test_display_rect`, `test_control_shown`, `test_window_title`, …) |
+| `test_core.c` | phase tables, the test pool, the report |
+| `test_utils.c` | `expect()`, the pixel assertions, failure dumps, the budget clock, private files, shared scene helpers (`test_open_scene`, `test_scene`, `test_press`, `test_display_rect`, `test_control_shown`, `test_window_title`, …) |
+| `test_debug.c` | exception/crash reporting, the `app_assert()` message, `gle_warnif()` warnings, the thread stack dump |
 | `test_frame.c` | captured frame: `test_frame_capture()`, `test_frame_px()`, `test_frame_free()` |
 | `test_phase<N>_<part>.c` | every phase source file carries the phase number and the part of the phase it covers (`test_phase20_raw.c`, `test_phase15_settings.c`) |
 | `fixtures*.c` | seed-derived media writers: text in every encoding, GIF, APNG, SVG, icons. Each fixture is written by its `require_fixture_<name>()` on the first call (`doc/selftest.md`, per format in `doc/decoders/`) |
@@ -197,9 +199,10 @@ A test that changes the config does not restore it: the next attempt starts from
 defaults again. `test_frame_free()` frees the captured frame.
 
 Every test function is `static`; helpers shared between files are the exceptions:
-general ones in `test_core.c` (`test_`), fixtures in `fixtures*.c` (`fixture_`,
+general ones in `test_utils.c` (`test_`), fixtures in `fixtures*.c` (`fixture_`,
 `require_fixture_`),
-phase-specific ones with the phase prefix (`p7_bar_always`, `p7_menu_index_of`).
+phase-specific ones with the phase prefix after `test_` (`test_p7_bar_always`,
+`test_p7_menu_index_of`).
 
 ## Assertions
 

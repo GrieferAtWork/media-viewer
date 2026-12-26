@@ -68,7 +68,7 @@ both for a navigation.
 
 A test never writes into a fixture: files it creates, rewrites or deletes
 live in `build\selftest\media\private-<test id>-<thread id>` (`test_private_*` and
-`test_write_*`, `src/app/tests/test_core.h`). `test_private_clean()` deletes every
+`test_write_*`, `src/app/tests/test_utils.h`). `test_private_clean()` deletes every
 `private-*` directory left by an earlier run before the first test starts. Watch tests keep the watched files
 there as well, since a watch covers one directory. A test that saves the config (`config_save()`, or a session end) aims it at
 its own directory with `test_config_here("<name>.ini")`, so the `.ini` beside the exe is

@@ -31,10 +31,10 @@ extern const Test phase7_zoom_tests[];     /* T7.88 - T7.91 */
 /* Helpers shared by the Phase-7 test files: the only non-static symbols in
    them, hence the `p7_` prefix. Scene setup comes from test_core.c. Every test
    function itself is static. */
-void   p7_bar_always(void);
-char*  p7_control_text(Window* win, BarSlot slot);
-int    p7_shown_bar_controls(Window* win);
-int    p7_menu_index_of(Window* win, Command cmd);     /* top-level entry carrying `cmd`, or -1 */
-bool   p7_menu_spot(Window* win, Command cmd, int* out_parent, int* out_index); /* entry carrying `cmd`; parent -1 = top level */
+void   test_p7_bar_always(void);
+char*  test_p7_control_text(Window* win, BarSlot slot);
+int    test_p7_shown_bar_controls(Window* win);
+int    test_p7_menu_index_of(Window* win, Command cmd);     /* top-level entry carrying `cmd`, or -1 */
+bool   test_p7_menu_spot(Window* win, Command cmd, int* out_parent, int* out_index); /* entry carrying `cmd`; parent -1 = top level */
 
 #endif

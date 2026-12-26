@@ -35,14 +35,14 @@
 
 /* The bar is normally hidden for still media; these tests need the controls,
    so they turn it on explicitly. Shared with test_phase7_input.c. */
-void p7_bar_always(void)
+void test_p7_bar_always(void)
 {
     Config* cfg = app_config(test_app());
     config_set(cfg, "control-bar-visibility", "always");
 }
 
 /* Text on a control: the band's labels are short, so a fixed buffer suffices. */
-char* p7_control_text(Window* win, BarSlot slot)
+char* test_p7_control_text(Window* win, BarSlot slot)
 {
     HWND h = ui_bar_control(window_bar(win), slot);
     if (!h || !app_IsWindow(test_app(), h)) return heap_strdup("");
@@ -53,7 +53,7 @@ char* p7_control_text(Window* win, BarSlot slot)
     return utf8 ? utf8 : heap_strdup("");
 }
 
-int p7_shown_bar_controls(Window* win)
+int test_p7_shown_bar_controls(Window* win)
 {
     int n = 0;
     for (BarSlot i = 0; i < SLOT_COUNT; ++i)
@@ -72,7 +72,7 @@ static void t7_1_prev_next_state(Window* win)
     require_fixture_seed64_png();
     require_fixture_seed8_png();
     Config* cfg = window_config(win);
-    p7_bar_always();
+    test_p7_bar_always();
 
     char* a = fixture_path("seed8.png");
     char* b = fixture_path("seed16.png");
@@ -153,7 +153,7 @@ static View view_now(Window* win)
     ui_invalidate(window_render(win));
     v.fullscreen     = window_is_fullscreen(win);
     v.bar_visible    = ui_bar_is_visible(window_bar(win));
-    v.controls_shown = p7_shown_bar_controls(win);
+    v.controls_shown = test_p7_shown_bar_controls(win);
     window_get_client_size(win, &v.client_w, &v.client_h);
     return v;
 }
@@ -173,7 +173,7 @@ static void t7_2_fullscreen_button(Window* win)
 {
     Config* cfg = window_config(win);
     window_set_size(win, 640, 480);
-    p7_bar_always();
+    test_p7_bar_always();
     ui_invalidate(window_render(win));
 
     View before = view_now(win);
@@ -216,7 +216,7 @@ static void t7_3_F11_equals_button(Window* win)
 {
     Config* cfg = window_config(win);
     window_set_size(win, 640, 480);
-    p7_bar_always();
+    test_p7_bar_always();
     config_set(cfg, "fullscreen-bar-visibility", "always");
     ui_invalidate(window_render(win));
 
@@ -249,7 +249,7 @@ static void t7_3_F11_equals_button(Window* win)
 static void t7_4_double_click(Window* win)
 {
     window_set_size(win, 640, 480);
-    p7_bar_always();
+    test_p7_bar_always();
     ui_invalidate(window_render(win));
 
     View outside = view_now(win);
@@ -276,7 +276,7 @@ static void t7_4_double_click(Window* win)
 static void t7_5_esc_exits_fullscreen(Window* win)
 {
     window_set_size(win, 640, 480);
-    p7_bar_always();
+    test_p7_bar_always();
     ui_invalidate(window_render(win));
 
     int before = test_input_command_exec_count(win, CMD_EXIT_FULLSCREEN);
@@ -307,7 +307,7 @@ static void t7_6_zoom_cycle(Window* win)
 {
     require_fixture_media100x50_ppm();
     Config* cfg = window_config(win);
-    p7_bar_always();
+    test_p7_bar_always();
     Frame* f = test_scene(win, "media100x50.ppm", 600, 400);
     int cw = 0, ch = 0;
     window_get_client_size(win, &cw, &ch);
@@ -317,7 +317,7 @@ static void t7_6_zoom_cycle(Window* win)
            "the harness pins the zoom to 100%%, the model says %d", transform_mode(media_view(render_media(window_render(win)))));
     expect(test_ui_bar_control_shown(window_bar(win), SLOT_ZOOMFIT), "the zoom control is missing from the bar");
 
-    char* label = p7_control_text(win, SLOT_ZOOMFIT);
+    char* label = test_p7_control_text(win, SLOT_ZOOMFIT);
     expect(strcmp(label, "100%") == 0, "the zoom button reads \"%s\" at 100%% zoom", label);
     free(label);
 
@@ -329,19 +329,19 @@ static void t7_6_zoom_cycle(Window* win)
            "Fit of a 100x50 media in a %dx%d area gives %dx%d",
            cw, area_h, x1 - x0, y1 - y0);
 
-    label = p7_control_text(win, SLOT_ZOOMFIT);
+    label = test_p7_control_text(win, SLOT_ZOOMFIT);
     expect(strcmp(label, "Fit") == 0, "the zoom button reads \"%s\" in Fit mode", label);
     free(label);
 
     test_ui_click_button(win, ui_bar_control(window_bar(win), SLOT_ZOOMFIT));
     expect(transform_mode(media_view(render_media(window_render(win)))) == ZOOM_FILL, "the second press gives %d, expected Fill", transform_mode(media_view(render_media(window_render(win)))));
-    label = p7_control_text(win, SLOT_ZOOMFIT);
+    label = test_p7_control_text(win, SLOT_ZOOMFIT);
     expect(strcmp(label, "Fill") == 0, "the zoom button reads \"%s\" in Fill mode", label);
     free(label);
 
     test_ui_click_button(win, ui_bar_control(window_bar(win), SLOT_ZOOMFIT));
     expect(transform_mode(media_view(render_media(window_render(win)))) == ZOOM_HUNDRED, "the third press returns to 100%%, got %d", transform_mode(media_view(render_media(window_render(win)))));
-    label = p7_control_text(win, SLOT_ZOOMFIT);
+    label = test_p7_control_text(win, SLOT_ZOOMFIT);
     expect(strcmp(label, "100%") == 0, "the zoom button reads \"%s\" back at 100%%", label);
     free(label);
 
@@ -429,8 +429,8 @@ static void t7_8_bar_visibility_modes(Window* win)
     ui_invalidate(window_render(win));
     expect(!ui_bar_is_visible(window_bar(win)), "'never' shows the bar for a still image");
     expect(band < 0, "the hidden bar still paints a band at row %d", band);
-    expect(p7_shown_bar_controls(win) == 0, "a hidden bar still has %d controls shown",
-           p7_shown_bar_controls(win));
+    expect(test_p7_shown_bar_controls(win) == 0, "a hidden bar still has %d controls shown",
+           test_p7_shown_bar_controls(win));
     expect_region_is(f, 0, f->h - 1, f->w - 1, f->h - 1,
                      color_bgr_aspixel(cfg->display_bg, 255),
                      "the row where the bar would be is not the display background");
@@ -444,7 +444,7 @@ static void t7_8_bar_visibility_modes(Window* win)
     expect_region_is(g, 0, band, g->w - 1, g->h - 1,
                      color_bgr_aspixel(cfg->bar_bg, 255),
                      "'always' does not paint the control bar in its own colour");
-    expect(p7_shown_bar_controls(win) >= 3, "'always' shows only %d controls", p7_shown_bar_controls(win));
+    expect(test_p7_shown_bar_controls(win) >= 3, "'always' shows only %d controls", test_p7_shown_bar_controls(win));
     test_frame_free(g);
 
     /* "video+animation": the media on screen decides. */
@@ -551,16 +551,16 @@ static void t7_10_drag_pan(Window* win)
 
 /* Position of the entry running `cmd` in the top level of the menu, or -1 when
    the menu has no such entry at that level (it may still sit in a sub-menu). */
-int p7_menu_index_of(Window* win, Command cmd)
+int test_p7_menu_index_of(Window* win, Command cmd)
 {
     int parent = -1, index = -1;
-    if (!p7_menu_spot(win, cmd, &parent, &index) || parent != -1) return -1;
+    if (!test_p7_menu_spot(win, cmd, &parent, &index) || parent != -1) return -1;
     return index;
 }
 
 /* Where the entry running `cmd` sits: *out_parent is -1 for the top level,
    otherwise the index of the top-level entry whose sub-menu holds it. */
-bool p7_menu_spot(Window* win, Command cmd, int* out_parent, int* out_index)
+bool test_p7_menu_spot(Window* win, Command cmd, int* out_parent, int* out_index)
 {
     return test_ui_menu_find(window_menu(win), cmd, out_parent, out_index);
 }
@@ -614,7 +614,7 @@ static void t7_13_zoom_not_shown_for_text(Window* win)
 {
     require_fixture_notes_txt();
     require_fixture_seed8_png();
-    p7_bar_always();
+    test_p7_bar_always();
     Frame* f = test_scene(win, "notes.txt", 400, 300);
 
     expect(media_kind(render_media(window_render(win))) == KIND_TEXT, "notes.txt is detected as kind %d, expected text",
@@ -643,7 +643,7 @@ static void t7_14_media_specific_controls(Window* win)
     require_fixture_anim4_gif();
     require_fixture_seed8_png();
     require_fixture_video_av_mkv();
-    p7_bar_always();
+    test_p7_bar_always();
     Frame* f = test_scene(win, "seed8.png", 800, 300);
 
     expect(!test_ui_bar_control_shown(window_bar(win), SLOT_PLAYPAUSE), "a still image shows a play/pause button");
@@ -691,7 +691,7 @@ static void t7_79_time_label_follows_playable_media(Window* win)
     require_fixture_notes_txt();
     require_fixture_seed8_png();
     require_fixture_video_av_mkv();
-    p7_bar_always();
+    test_p7_bar_always();
     Frame* f = test_scene(win, "seed8.png", 800, 300);
 
     expect(!test_ui_bar_control_shown(window_bar(win), SLOT_TIME), "a still image shows a time label");
@@ -739,11 +739,11 @@ static void t7_80_time_label_mode(Window* win)
 {
     require_fixture_video_long_mkv();
     Config* cfg = window_config(win);
-    p7_bar_always();
+    test_p7_bar_always();
     config_set(cfg, "time-label-mode", "current");
     Frame* f = test_scene(win, "video_long.mkv", 800, 300);
 
-    char* label = p7_control_text(win, SLOT_TIME);
+    char* label = test_p7_control_text(win, SLOT_TIME);
     expect(strcmp(label, "00:00 / 01:00") == 0, "the start of a 60 s run reads \"%s\"", label);
     free(label);
 
@@ -756,7 +756,7 @@ static void t7_80_time_label_mode(Window* win)
     test_input_pump(win);
     ui_invalidate(window_render(win));
 
-    label = p7_control_text(win, SLOT_TIME);
+    label = test_p7_control_text(win, SLOT_TIME);
     expect(strcmp(label, "00:45 / 01:00") == 0, "45 s into the run the label reads \"%s\"", label);
     free(label);
 
@@ -764,7 +764,7 @@ static void t7_80_time_label_mode(Window* win)
            "the time label is not clickable");
     ui_invalidate(window_render(win));
 
-    label = p7_control_text(win, SLOT_TIME);
+    label = test_p7_control_text(win, SLOT_TIME);
     expect(strcmp(label, "-00:15 / 01:00") == 0, "after the click the label reads \"%s\"", label);
     expect(cfg->time_label_mode == TIME_LABEL_REMAINING, "the click left time-label-mode at %d",
            (int)cfg->time_label_mode);
@@ -773,7 +773,7 @@ static void t7_80_time_label_mode(Window* win)
     /* Clicking again returns to the time played. */
     test_ui_click_button(win, ui_bar_control(window_bar(win), SLOT_TIME));
     ui_invalidate(window_render(win));
-    label = p7_control_text(win, SLOT_TIME);
+    label = test_p7_control_text(win, SLOT_TIME);
     expect(strcmp(label, "00:45 / 01:00") == 0, "the second click reads \"%s\"", label);
     expect(cfg->time_label_mode == TIME_LABEL_CURRENT, "the second click left time-label-mode at %d",
            (int)cfg->time_label_mode);
@@ -790,7 +790,7 @@ static void t7_81_time_label_of_an_animation(Window* win)
 {
     require_fixture_slow75_gif();
     Config* cfg = window_config(win);
-    p7_bar_always();
+    test_p7_bar_always();
     config_set(cfg, "autoplay", "false");
     config_set(cfg, "time-label-mode", "current");
 
@@ -800,7 +800,7 @@ static void t7_81_time_label_of_an_animation(Window* win)
     expect(seek != NULL, "an animation has no seek control");
     if (!seek) { test_frame_free(f); return; }
 
-    char* label = p7_control_text(win, SLOT_TIME);
+    char* label = test_p7_control_text(win, SLOT_TIME);
     expect(strcmp(label, "00:00 / 01:15") == 0, "frame 0 of a 75 s run reads \"%s\"", label);
     free(label);
 
@@ -811,13 +811,13 @@ static void t7_81_time_label_of_an_animation(Window* win)
            "the thumb at 30 did not settle");
     ui_invalidate(window_render(win));
 
-    label = p7_control_text(win, SLOT_TIME);
+    label = test_p7_control_text(win, SLOT_TIME);
     expect(strcmp(label, "00:30 / 01:15") == 0, "frame 30 reads \"%s\"", label);
     free(label);
 
     test_ui_click_button(win, ui_bar_control(window_bar(win), SLOT_TIME));
     ui_invalidate(window_render(win));
-    label = p7_control_text(win, SLOT_TIME);
+    label = test_p7_control_text(win, SLOT_TIME);
     expect(strcmp(label, "-00:45 / 01:15") == 0, "in remaining mode frame 30 reads \"%s\"", label);
     free(label);
 
@@ -832,7 +832,7 @@ static void t7_83_volume_slider_is_capped(Window* win)
 {
     require_fixture_video_av_mkv();
     Config* cfg = window_config(win);
-    p7_bar_always();
+    test_p7_bar_always();
     config_set(cfg, "volume-slider-max-width", "150");
     Frame* f = test_scene_logical(win, "video_av.mkv", 1200, 300);
     int dpi = (int)window_dpi(win);
@@ -877,7 +877,7 @@ static void t7_84_no_volume_control_without_audio(Window* win)
     require_fixture_video_100s_mkv();
     require_fixture_video_av_mkv();
     Config* cfg = window_config(win);
-    p7_bar_always();
+    test_p7_bar_always();
     config_set(cfg, "volume-slider-max-width", "100000");
     Frame* f = test_scene_logical(win, "video_av.mkv", 1200, 300);
 
@@ -909,7 +909,7 @@ static void t7_49_zoom_button_reads_auto_fit(Window* win)
 {
     require_fixture_media100x50_ppm();
     Config* cfg = window_config(win);
-    p7_bar_always();
+    test_p7_bar_always();
     config_set(cfg, "default-zoom-image", "auto-fit");
     Frame* f = test_scene(win, "media100x50.ppm", 400, 400);
     ui_invalidate(window_render(win));
@@ -917,7 +917,7 @@ static void t7_49_zoom_button_reads_auto_fit(Window* win)
     expect(transform_mode(media_view(render_media(window_render(win)))) == ZOOM_AUTO_FIT, "default-zoom=auto-fit left the mode at %d",
            (int)transform_mode(media_view(render_media(window_render(win)))));
 
-    char* label = p7_control_text(win, SLOT_ZOOMFIT);
+    char* label = test_p7_control_text(win, SLOT_ZOOMFIT);
     expect(strcmp(label, "Auto-fit") == 0, "the zoom button reads \"%s\" in auto-fit mode", label);
     free(label);
 
@@ -931,7 +931,7 @@ static void t7_49_zoom_button_reads_auto_fit(Window* win)
     expect(transform_mode(media_view(render_media(window_render(win)))) == ZOOM_FIT, "four presses end the cycle at %d, expected Fit",
            transform_mode(media_view(render_media(window_render(win)))));
 
-    label = p7_control_text(win, SLOT_ZOOMFIT);
+    label = test_p7_control_text(win, SLOT_ZOOMFIT);
     expect(strcmp(label, "Fit") == 0, "after the cycle the zoom button reads \"%s\"", label);
     free(label);
 

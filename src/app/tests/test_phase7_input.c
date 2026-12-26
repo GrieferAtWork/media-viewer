@@ -41,7 +41,7 @@ static void t7_15_click_and_right_click(Window* win)
 {
     require_fixture_anim4_gif();
     require_fixture_seed8_png();
-    p7_bar_always();
+    test_p7_bar_always();
     Frame* f = test_scene(win, "seed8.png", 800, 300);
 
     expect(!ui_bar_playable(window_bar(win)), "a still image is treated as playable");
@@ -90,7 +90,7 @@ static void t7_16_menu_equals_key(Window* win)
     Frame* f = test_scene(win, "seed16.png", 300, 300);
 
     int parent = 0, zoom_out_at = 0;
-    expect(p7_menu_spot(win, CMD_ZOOM_OUT, &parent, &zoom_out_at),
+    expect(test_p7_menu_spot(win, CMD_ZOOM_OUT, &parent, &zoom_out_at),
            "the menu has no \"Zoom out\" entry");
 
     long long n, d;
@@ -112,7 +112,7 @@ static void t7_16_menu_equals_key(Window* win)
 
     /* "Open in default program" reaches the stubbed open path with the current file. */
     int open_parent = 0, open_at = 0;
-    expect(p7_menu_spot(win, CMD_OPEN_EXTERNALLY, &open_parent, &open_at),
+    expect(test_p7_menu_spot(win, CMD_OPEN_EXTERNALLY, &open_parent, &open_at),
            "the menu has no \"Open in default program\" entry");
     test_ui_menu_invoke_at(window_menu(win), open_parent, open_at);
     expect(test_last_open() && strcmp(test_last_open(), media_current_path(render_media(window_render(win)))) == 0,
@@ -130,7 +130,7 @@ static void t7_16_menu_equals_key(Window* win)
 static void t7_17_controls_fit_the_band(Window* win)
 {
     require_fixture_seed64_png();
-    p7_bar_always();
+    test_p7_bar_always();
     Frame* f = test_scene(win, "seed64.png", 800, 600);
 
     int cw = 0, ch = 0;
@@ -156,8 +156,8 @@ static void t7_17_controls_fit_the_band(Window* win)
     }
 
     expect(shown > 0, "not one control was laid out in the band");
-    expect(shown == p7_shown_bar_controls(win),
-           "%d controls are laid out but %d are flagged visible", shown, p7_shown_bar_controls(win));
+    expect(shown == test_p7_shown_bar_controls(win),
+           "%d controls are laid out but %d are flagged visible", shown, test_p7_shown_bar_controls(win));
 
     test_frame_free(f);
 }
@@ -170,7 +170,7 @@ static void t7_18_narrow_window(Window* win)
 {
     require_fixture_seed8_png();
     Config* cfg = window_config(win);
-    p7_bar_always();
+    test_p7_bar_always();
     /* Logical sizes: the band and its controls scale with the DPI together, so
        which controls fit is the same on every display. 130 logical px leave
        room for three buttons at the minimum width and nothing more. */
@@ -223,7 +223,7 @@ static void t7_18_narrow_window(Window* win)
 static void t7_19_seek_and_volume(Window* win)
 {
     require_fixture_video_av_mkv();
-    p7_bar_always();
+    test_p7_bar_always();
     Frame* f = test_scene(win, "video_av.mkv", 800, 300);
 
     ui_bar_set_seek_range(window_bar(win), 0, 100);
@@ -307,7 +307,7 @@ static void t7_20_play_pause_button(Window* win)
 {
     require_fixture_anim4_gif();
     const Config* cfg = window_config(win);
-    p7_bar_always();
+    test_p7_bar_always();
     Frame* f = test_scene(win, "anim4.gif", 800, 300);
     ui_invalidate(window_render(win));
 
@@ -316,7 +316,7 @@ static void t7_20_play_pause_button(Window* win)
            ui_bar_playing(window_bar(win)) ? "playing" : "paused",
            cfg->autoplay ? "on" : "off");
 
-    char* label = p7_control_text(win, SLOT_PLAYPAUSE);
+    char* label = test_p7_control_text(win, SLOT_PLAYPAUSE);
     expect(strcmp(label, cfg->autoplay ? "Pause" : "Play") == 0,
            "the play/pause button reads \"%s\" while the media is %s",
            label, ui_bar_playing(window_bar(win)) ? "playing" : "paused");
@@ -325,7 +325,7 @@ static void t7_20_play_pause_button(Window* win)
     test_ui_click_button(win, ui_bar_control(window_bar(win), SLOT_PLAYPAUSE));
     ui_invalidate(window_render(win));
     expect(!ui_bar_playing(window_bar(win)), "clicking Pause did not pause");
-    label = p7_control_text(win, SLOT_PLAYPAUSE);
+    label = test_p7_control_text(win, SLOT_PLAYPAUSE);
     expect(strcmp(label, "Play") == 0, "after pausing the button reads \"%s\"", label);
     free(label);
 
@@ -345,7 +345,7 @@ static void t7_21_reload_of_the_same_entry_restarts_playback(Window* win)
     require_fixture_anim4_gif();
     require_fixture_apng4_png();
     const Config* cfg = window_config(win);
-    p7_bar_always();
+    test_p7_bar_always();
     test_window_set_size_logical(win, 800, 600);
     char* path = fixture_path("anim4.gif");
     render_show(window_render(win), path);
@@ -394,7 +394,7 @@ static void t7_22_unusable_controls_dispatch_nothing(Window* win)
     require_fixture_seed16_png();
     require_fixture_seed8_png();
     Config* cfg = window_config(win);
-    p7_bar_always();
+    test_p7_bar_always();
     Frame* f = test_scene(win, "seed8.png", 800, 600);
 
     char* a = fixture_path("seed8.png");
@@ -447,7 +447,7 @@ static void t7_22_unusable_controls_dispatch_nothing(Window* win)
 static void t7_23_double_click_is_fullscreen_only(Window* win)
 {
     require_fixture_anim4_gif();
-    p7_bar_always();
+    test_p7_bar_always();
     Frame* f = test_scene(win, "anim4.gif", 600, 400);
     ui_invalidate(window_render(win));
 
@@ -484,7 +484,7 @@ static void t7_23_double_click_is_fullscreen_only(Window* win)
 static void t7_24_band_click_is_not_a_media_click(Window* win)
 {
     require_fixture_anim4_gif();
-    p7_bar_always();
+    test_p7_bar_always();
     Frame* f = test_scene(win, "anim4.gif", 600, 400);
     ui_invalidate(window_render(win));
 
@@ -513,7 +513,7 @@ static void t7_24_band_click_is_not_a_media_click(Window* win)
 static void t7_25_release_without_press(Window* win)
 {
     require_fixture_anim4_gif();
-    p7_bar_always();
+    test_p7_bar_always();
     Frame* f = test_scene(win, "anim4.gif", 600, 400);
     ui_invalidate(window_render(win));
 
@@ -548,7 +548,7 @@ static void t7_25_release_without_press(Window* win)
 static void t7_26_focus_returns_to_the_window_after_a_bar_click(Window* win)
 {
     require_fixture_seed8_png();
-    p7_bar_always();
+    test_p7_bar_always();
     Frame* f = test_scene(win, "seed8.png", 800, 600);
 
     HWND fullscreen = ui_bar_control(window_bar(win), SLOT_FULLSCREEN);
@@ -580,7 +580,7 @@ static void t7_29_pan_invert(Window* win)
 {
     require_fixture_seed8_png();
     Config* cfg = window_config(win);
-    p7_bar_always();
+    test_p7_bar_always();
     Frame* f = test_scene(win, "seed8.png", 640, 480);
     config_set(cfg, "zoom-step", "0.5");    /* one press = 4 px of an 8 px media */
 
@@ -626,7 +626,7 @@ static void t7_50_bar_button_double_click_runs_twice(Window* win)
 {
     require_fixture_seed8_png();
     Config* cfg = window_config(win);
-    p7_bar_always();
+    test_p7_bar_always();
     window_set_fullscreen(win, false);
     Frame* f = test_scene(win, "seed8.png", 800, 600);
     config_set(cfg, "zoom-step", "0.1");
@@ -751,7 +751,7 @@ static void t7_51_middle_button_zoom(Window* win)
 static void t7_52_middle_zoom_pointer(Window* win)
 {
     require_fixture_media100x50_ppm();
-    p7_bar_always();
+    test_p7_bar_always();
     Frame* f = test_scene(win, "media100x50.ppm", 600, 400);
 
     int cw = 0, ch = 0;
@@ -821,7 +821,7 @@ static void t7_52_middle_zoom_pointer(Window* win)
 static void t7_53_fullscreen_toggle_under_a_held_press(Window* win)
 {
     require_fixture_anim4_gif();
-    p7_bar_always();
+    test_p7_bar_always();
     Frame* f = test_scene(win, "anim4.gif", 600, 400);
     ui_invalidate(window_render(win));
 
@@ -901,7 +901,7 @@ static void t7_53_fullscreen_toggle_under_a_held_press(Window* win)
 static void t7_54_double_click_press_is_held_for_its_gesture(Window* win)
 {
     require_fixture_anim4_gif();
-    p7_bar_always();
+    test_p7_bar_always();
     Frame* f = test_scene(win, "anim4.gif", 600, 400);
     ui_invalidate(window_render(win));
 

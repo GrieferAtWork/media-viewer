@@ -22,6 +22,17 @@ typedef struct Frame {
     pixel_bgra* bgra;   /* w*h pixels, row-major, top row first */
 } Frame;
 
+/* A Frame over pixels the caller owns, so a capture that is not a Frame object
+   (a device read-back, an expected picture) can be reviewed as one. */
+static inline Frame test_frame_view(const pixel_bgra* px, int w, int h)
+{
+    Frame f;
+    f.w    = w;
+    f.h    = h;
+    f.bgra = (pixel_bgra*)px;
+    return f;
+}
+
 /* Copy the viewport `render` currently composites in `win`. The caller frees
    it with test_frame_free(). NULL when there is no window or no buffer. */
 Frame* test_frame_capture(Window* win, Render* render);
@@ -37,8 +48,8 @@ pixel_bgra test_frame_px(const Frame* f, int x, int y);
 
 /* True when every channel of `a` differs from the matching one of `b` by at most
    `tolerance`: for colours a lossy codec is allowed to shift. */
-bool channels_close(pixel_bgra a, pixel_bgra b, int tolerance);
-bool colours_close(color_bgr a, color_bgr b, int tolerance);
+bool test_channels_close(pixel_bgra a, pixel_bgra b, int tolerance);
+bool test_colours_close(color_bgr a, color_bgr b, int tolerance);
 
 /* Paint an opaque block of viewport pixels straight into the composite buffer:
    the harness marks the backdrop this way to see whether a composite repaints it. */

@@ -444,7 +444,7 @@ static void t7_32_bar_button_glyphs(Window* win)
                                      SLOT_ZOOMFIT, SLOT_ZOOMIN, SLOT_ZOOMOUT };
     static const char* names[] = { "Prev", "Next", "Fullscreen", "Zoom", "+", "-" };
     window_set_fullscreen(win, false);
-    p7_bar_always();
+    test_p7_bar_always();
     Frame* f = test_scene(win, "media100x50.ppm", 1200, 600);
 
     unsigned char mask[64 * 64];
@@ -529,7 +529,7 @@ static void t7_82_time_label_is_lettered(Window* win)
 {
     require_fixture_video_long_mkv();
     window_set_fullscreen(win, false);
-    p7_bar_always();
+    test_p7_bar_always();
     Frame* f = test_scene(win, "video_long.mkv", 1200, 600);
 
     int w = 0, h = 0;
@@ -540,7 +540,7 @@ static void t7_82_time_label_is_lettered(Window* win)
     expect(surface_open(w, h, 0, 0, 0, &s), "no surface for the time label");
     draw_bar_button(win, SLOT_TIME, &s);
 
-    char*  text  = p7_control_text(win, SLOT_TIME);
+    char*  text  = test_p7_control_text(win, SLOT_TIME);
     int    tw    = ui_bar_label_text_width(window_bar(win), text);
     expect(tw > 0, "the label \"%s\" measures %d px", text, tw);
 
@@ -600,7 +600,7 @@ static void t7_33_disabled_button_keeps_its_glyph(Window* win)
     require_fixture_seed8_png();
     Config* cfg = window_config(win);
     window_set_fullscreen(win, false);
-    p7_bar_always();
+    test_p7_bar_always();
     Frame* f = test_scene(win, "seed8.png", 1200, 600);
 
     char* path1 = fixture_path("seed8.png");
@@ -776,7 +776,7 @@ static void t7_34_menu_entries(Window* win)
 static void t7_35_menu_font_size(Window* win)
 {
     Config* cfg = window_config(win);
-    int index = p7_menu_index_of(win, CMD_SHOW_IN_EXPLORER);
+    int index = test_p7_menu_index_of(win, CMD_SHOW_IN_EXPLORER);
     expect(index >= 0, "the menu has no \"Show in Explorer\" entry");
 
     MEASUREITEMSTRUCT mis;
@@ -839,7 +839,7 @@ static void t7_36_glyph_drawing_leaks_nothing(Window* win)
 {
     require_fixture_media100x50_ppm();
     window_set_fullscreen(win, false);
-    p7_bar_always();
+    test_p7_bar_always();
     Frame* f = test_scene(win, "media100x50.ppm", 1200, 600);
     int items = test_ui_menu_item_count(window_menu(win));
 
@@ -876,7 +876,7 @@ static void t7_46_greyed_menu_entries_are_dimmed(Window* win)
     const char* order[1] = { a };
     vo_seed(window_view_order(win), order, 1, a);
 
-    int prev_at = p7_menu_index_of(win, CMD_PREV);
+    int prev_at = test_p7_menu_index_of(win, CMD_PREV);
     expect(prev_at >= 0, "the menu has no Prev entry");
     expect(!test_ui_menu_item_enabled(window_menu(win), prev_at), "Prev is not greyed for a file with no neighbours");
 
@@ -965,7 +965,7 @@ static int menu_entry_mark_ink(Window* win, int parent, int index, bool active)
 static void t7_93_the_active_zoom_rule_is_marked(Window* win)
 {
     require_fixture_media100x50_ppm();
-    p7_bar_always();
+    test_p7_bar_always();
     Frame* f = test_scene(win, "media100x50.ppm", 600, 400);
 
     static const Command rules[] = { CMD_ZOOM_AUTO, CMD_ZOOM_FIT, CMD_ZOOM_FILL, CMD_ZOOM_HUNDRED };
@@ -977,7 +977,7 @@ static void t7_93_the_active_zoom_rule_is_marked(Window* win)
         int marked = 0;
         for (size_t j = 0; j < n; ++j) {
             int parent = 0, at = 0;
-            expect(p7_menu_spot(win, rules[j], &parent, &at),
+            expect(test_p7_menu_spot(win, rules[j], &parent, &at),
                    "the menu has no entry for command %d", (int)rules[j]);
 
             bool active = test_ui_menu_item_active_at(window_menu(win), parent, at);
@@ -1240,7 +1240,7 @@ static void t7_98_glyphs_survive_concurrent_draws(void)
 static void t7_99_play_pause_glyph_follows_the_run(Window* win)
 {
     require_fixture_anim4_gif();
-    p7_bar_always();
+    test_p7_bar_always();
     Frame* f = test_scene(win, "anim4.gif", 800, 400);
     ui_invalidate(window_render(win));
 
@@ -1325,14 +1325,14 @@ static void t7_99_play_pause_glyph_follows_the_run(Window* win)
         /* The sub-menu holds the entry whose action the state calls for, with the
            dedicated glyph; the other one is gone. */
         int parent = 0, at = 0;
-        expect(p7_menu_spot(win, want_cmd, &parent, &at),
+        expect(test_p7_menu_spot(win, want_cmd, &parent, &at),
               "the sub-menu has no %s entry", running ? "Pause" : "Play");
         expect(parent == header, "the %s entry sits under header %d, not %d",
              running ? "Pause" : "Play", parent, header);
         expect(test_ui_menu_item_icon_at(m, parent, at) == want_glyph,
               "the sub-menu entry's glyph is %d, expected %d",
               test_ui_menu_item_icon_at(m, parent, at), want_glyph);
-        expect(!p7_menu_spot(win, running ? CMD_PLAY : CMD_PAUSE, &parent, &at),
+        expect(!test_p7_menu_spot(win, running ? CMD_PLAY : CMD_PAUSE, &parent, &at),
               "the sub-menu lists %s although the media is %s",
               running ? "Play" : "Pause", running ? "running" : "stopped");
     }

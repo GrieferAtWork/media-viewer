@@ -194,7 +194,7 @@ static int colour_box(const Frame* f, int area_w, int area_h, color_bgr colour,
     for (int y = 0; y < area_h; ++y) {
         for (int x = 0; x < area_w; ++x) {
             pixel_bgra px = test_frame_px(f, x, y);
-            if (colours_close(pixel_bgra_ascolor(px), colour, tol)) {
+            if (test_colours_close(pixel_bgra_ascolor(px), colour, tol)) {
                 ++count;
                 if (x < *left)  *left  = x;
                 if (y < *top)   *top   = y;
