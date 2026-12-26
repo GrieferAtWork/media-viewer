@@ -132,6 +132,9 @@ static void t0_1_negative_probe(Window* win)
         }
         expect(red_found, "the failure dump does not mark the region in red");
         free(dumped);
+
+        /* The failure is deliberate: the review image is not a real finding. */
+        expect(file_delete(dump), "could not remove the deliberate failure image '%s'", dump);
     }
     free(dump);
 
@@ -670,6 +673,9 @@ static void t0_35_tolerance_failure_writes_a_review_image(Window* win)
         expect(outline, "the review image does not outline the compared region");
         expect(marker, "the review image does not mark the offending pixel");
         free(dumped);
+
+        /* The failure is deliberate: the review image is not a real finding. */
+        expect(file_delete(dump), "could not remove the deliberate review image '%s'", dump);
     }
     free(dump);
     test_frame_free(f);

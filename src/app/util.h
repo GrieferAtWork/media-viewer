@@ -88,6 +88,7 @@ char* heap_read_file_dbg(const char* path, size_t* out_len LEAK_DBG__PARAMS); /*
 char* heap_read_file_head_dbg(const char* path, size_t max_bytes, size_t* out_len LEAK_DBG__PARAMS);
 #define heap_read_file_head(p, max, out_len) heap_read_file_head_dbg(p, max, out_len LEAK_DBG__HERE)
 bool  heap_write_file(const char* path, const void* data, size_t len);
+bool  file_delete(const char* path); /* false when the file is not there or the OS refuses */
 
 /* Split a wide command line (GetCommandLineW()) into heap-allocated UTF-8
    arguments. The CRT's argv is ANSI: non-ASCII characters in a file name are

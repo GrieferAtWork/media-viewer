@@ -240,7 +240,8 @@ w2, h2)`, which writes one grey picture per mask, side by side. Bounds are valid
 a region outside the frame fails, it is not skipped.
 
 `test_probe_begin()` / `test_probe_end()` temporarily allow failures (used by `T0.1`
-and `T0.35` to prove a broken assertion is detected and dumped).
+and `T0.35` to prove a broken assertion is detected and dumped). Those two tests
+`file_delete()` the review images they write before returning.
 
 ## Invariants (`app_assert`) and `countof`
 
