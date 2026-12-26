@@ -142,7 +142,7 @@ All files are formatted UTF-8/no-BOM/LF (auto-fixed by a pre-commit hook).
 - Run tests with `test.bat` first, `test.bat --release` second.
 - Don't directly run `media-viewer-X.exe -selftest` from the CLI. It is a `/SUBSYSTEM:WINDOWS` program, so powershell/cmd will not wait for it to exit before returning control. Instead, use `test.bat` or run it as `start /wait ...`. In pwsh, use `Start-Process ... -Wait`.
 	- NEVER filter output. Unless you pass `--verbose`, `--phase` or `--only`, only message from failing tests are included, alongside a summary. If you need to filter, ALWAYS output to a file so non-reproducible errors can be reviewed.
-	- ONLY run tests (`--only TX.Y`) / phases (`--phase N`) you're actually interested in. The entire test-suite should only be run during verification before commit.
+	- ONLY run tests (`--only TA.B,TX.Y`) / phases (`--phase N,M`) you're actually interested in. The entire test-suite should only be run during verification before commit.
 - If something doesn't work, add debug logs (remove once no longer needed), check which API(s) return errors, read their documentation, and go from there.
 	- Always translate `GetLastError()` with `win_error_text()`
 	- `perf_trace()`, `perf_span()`, ...: use to narrow down performance problems.
@@ -150,7 +150,6 @@ All files are formatted UTF-8/no-BOM/LF (auto-fixed by a pre-commit hook).
 - Don't write probe programs or analyze hex data. Read documentation. If incomplete or missing, request what you need.
 - Do not over-engineer, but don't omit features either:
 	- Things that don't need to be dynamic/extensible should NOT be. (e.g.: no resizable heap buffers that use enums/IDs with a fixed maximum)
-	- If a one-liner achieves the same goal as a redesign, pick the one-liner.
 	- No time-of-check-to-time-of-use bugs (don't `if (exists(file)) open(file)`; just `open(file)` and handle an error)
 	- Use OS APIs whenever possible. Only write your own functions as a last resort, or when doing so is objectively the best option.
 	- Do not increase complexity for the sake of tests; include functionality **iff** the app needs (or will need) it. (Only exception: a feature is required for tests not being flaky).
