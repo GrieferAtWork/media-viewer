@@ -87,16 +87,7 @@ static LoadStatus ico_open(const char* fixture, bool streaming,
 static void expect_ico_pixel(const Image* im, int x, int y,
                              unsigned int seed, int bpp, bool mask, const char* what)
 {
-    expect(image_is_valid(im) && x >= 0 && y >= 0 && x < im->w && y < im->h,
-           "%s has no pixel (%d,%d)", what, x, y);
-
-    pixel_bgra got  = test_image_px(im, x, y);
-    pixel_bgra want = fixture_ico_pixel(seed, x, y, bpp, mask);
-    expect(got == want,
-           "%s pixel (%d,%d) is %d,%d,%d,%d; the entry holds %d,%d,%d,%d",
-           what, x, y,
-           pixel_bgra_getr(got), pixel_bgra_getg(got), pixel_bgra_getb(got), pixel_bgra_geta(got),
-           pixel_bgra_getr(want), pixel_bgra_getg(want), pixel_bgra_getb(want), pixel_bgra_geta(want));
+    expect_image_is(im, x, y, x, y, fixture_ico_pixel(seed, x, y, bpp, mask), "%s", what);
 }
 
 /* Every pixel of the frame matches its entry. */
@@ -105,25 +96,14 @@ static void expect_ico_flat(const Image* im, unsigned int seed, int bpp, bool ma
 {
     if (!image_is_valid(im)) { expect(false, "%s carries no pixels", what); return; }
 
-    for (int y = 0; y < im->h && test_failure_count() <= 8; ++y)
+    pixel_bgra* want = (pixel_bgra*)malloc((size_t)im->w * (size_t)im->h * sizeof(pixel_bgra));
+    if (!want) { expect(false, "%s: out of memory for the expected picture", what); return; }
+    for (int y = 0; y < im->h; ++y)
         for (int x = 0; x < im->w; ++x)
-            expect_ico_pixel(im, x, y, seed, bpp, mask, what);
-}
+            want[(size_t)y * (size_t)im->w + (size_t)x] = fixture_ico_pixel(seed, x, y, bpp, mask);
 
-static int capture_difference(Window* win, const Frame* a, const Frame* b)
-{
-    MediaRect r = test_display_rect(win);
-    int diff = 0;
-    for (int y = r.y0; y < r.y1; ++y) {
-        for (int x = r.x0; x < r.x1; ++x) {
-            pixel_bgra pa = test_frame_px(a, x, y);
-            pixel_bgra pb = test_frame_px(b, x, y);
-            if (pixel_bgra_getr(pa) != pixel_bgra_getr(pb) ||
-                pixel_bgra_getg(pa) != pixel_bgra_getg(pb) ||
-                pixel_bgra_getb(pa) != pixel_bgra_getb(pb)) ++diff;
-        }
-    }
-    return diff;
+    expect_image_like(im, want, 0, "%s", what);
+    free(want);
 }
 
 typedef struct CancelProbe { int calls; int stop_after; } CancelProbe;
@@ -730,8 +710,10 @@ static void t8_76_seek_bar_spans_the_entries(Window* win)
         ui_invalidate(window_render(win));
         Frame* g = test_frame_capture(win, window_render(win));
         if (previous) {
-            expect(capture_difference(win, previous, g) > 0,
-                   "frame %d looks the same as the frame before it", pick[i]);
+            MediaRect r = test_display_rect(win);
+            expect_region_differs(previous, r.x0, r.y0, r.x1 - 1, r.y1 - 1,
+                                  g, r.x0, r.y0,
+                                  "frame looks the same as the frame before it");
             test_frame_free(previous);
         }
         previous = g;

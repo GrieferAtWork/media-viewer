@@ -87,12 +87,9 @@ static void t15_34_no_line_between_the_tab_strip_and_the_page(void)
         Frame* f = test_window_capture(h);
         if (f) {
             int cw = client_width(h);
-            for (int y = tab_bottom; y < band; ++y) {
-                pixel_bgra px = test_frame_px(f, cw / 2, y);
-                expect(pixel_bgra_ascolor(px) == cfg->display_bg,
-                       "row %d inside the tab band is %d,%d,%d instead of the panel background",
-                       y, pixel_bgra_getr(px), pixel_bgra_getg(px), pixel_bgra_getb(px));
-            }
+            expect_region_rgb_is(f, cw / 2, tab_bottom, cw / 2, band - 1,
+                                 color_bgr_aspixel(cfg->display_bg, 255), 0,
+                                 "the strip band holds dead space below the tabs");
             test_frame_free(f);
         }
     }
@@ -136,12 +133,9 @@ static void t15_37_a_vertical_resize_keeps_the_strip_tight(void)
         Frame* f = test_window_capture(h);
         if (f) {
             int cw = client_width(h);
-            for (int y = tabs; y < band; ++y) {
-                pixel_bgra px = test_frame_px(f, cw / 2, y);
-                expect(pixel_bgra_ascolor(px) == cfg->display_bg,
-                       "row %d of the strip band is %d,%d,%d instead of the panel background",
-                       y, pixel_bgra_getr(px), pixel_bgra_getg(px), pixel_bgra_getb(px));
-            }
+            expect_region_rgb_is(f, cw / 2, tabs, cw / 2, band - 1,
+                                 color_bgr_aspixel(cfg->display_bg, 255), 0,
+                                 "the strip band holds dead space below the tabs");
             test_frame_free(f);
         }
     }
@@ -298,12 +292,9 @@ static void t15_53_a_control_outside_the_page_is_clipped(void)
     Frame* f = test_window_capture(h);
     if (!f) { settings_window_close(s); return; }
 
-    pixel_bgra col = test_frame_px(f, px + 45, py + ph + 25);
-    expect(col != 0, "nothing was captured over the footer band");
-    expect(colours_close(pixel_bgra_ascolor(col), cfg->bar_bg, 24),
-           "the control outside the page is drawn at (%d,%d) as %d,%d,%d",
-           px + 45, py + ph + 25,
-           pixel_bgra_getr(col), pixel_bgra_getg(col), pixel_bgra_getb(col));
+    expect_region_rgb_is(f, px + 45, py + ph + 25, px + 45, py + ph + 25,
+                         color_bgr_aspixel(cfg->bar_bg, 255), 24,
+                         "the control outside the page is drawn over the footer band");
 
     test_frame_free(f);
     settings_window_close(s);
@@ -311,26 +302,11 @@ static void t15_53_a_control_outside_the_page_is_clipped(void)
 
 /* -------------------------------------------------------------- T15.54 */
 
-/* Pixels of ink in a rectangle of the page: text drawn over the page
-   background. */
-static int page_ink(const Frame* f, int x0, int y0, int x1, int y1)
-{
-    const Config* cfg = app_config(test_app());
-    int ink = 0;
-    for (int y = y0; y < y1; ++y) {
-        for (int x = x0; x < x1; ++x) {
-            pixel_bgra p = test_frame_px(f, x, y);
-            if (!colours_close(pixel_bgra_ascolor(p), cfg->display_bg, 16))
-                ++ink;
-        }
-    }
-    return ink;
-}
-
 /* A page change starts at the top: every row of the new page sits inside the
    page window and its label is painted. */
 static void t15_54_a_tab_change_starts_the_page_at_the_top(void)
 {
+    const Config* cfg = app_config(test_app());
     SettingsWindow* s = test_settings_open();
     if (!s) return;
 
@@ -368,14 +344,14 @@ static void t15_54_a_tab_change_starts_the_page_at_the_top(void)
     Frame* f = test_window_capture(h);
     if (!f) { settings_window_close(s); return; }
 
-    int painted = 0;
     for (int r = 0; r < rows; ++r) {
         const char* name = test_settings_control_name(s, r);
         int lx, ly, lw, lh;
         if (!test_settings_label_rect(s, name, &lx, &ly, &lw, &lh)) continue;
-        if (page_ink(f, lx, ly, lx + lw, ly + lh) > 0) ++painted;
+        expect_region_ink(f, lx, ly, lx + lw - 1, ly + lh - 1,
+                          color_bgr_aspixel(cfg->display_bg, 255), 1,
+                          "a label of the 'zoom' page is not painted");
     }
-    expect(painted == rows, "the 'zoom' page paints %d of its %d labels", painted, rows);
 
     test_frame_free(f);
     settings_window_close(s);

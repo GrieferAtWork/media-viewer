@@ -167,6 +167,7 @@ void test_context_reset(TestContext* ctx)
 {
     app_fini(&ctx->_app);
     app_init(&ctx->_app);
+    ctx->failure_images = 0; /* each attempt writes its own review images */
 }
 
 void test_context_fini(TestContext* ctx)

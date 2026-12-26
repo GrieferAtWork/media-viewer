@@ -132,11 +132,8 @@ static void t2_3_no_flicker(Window* win)
     if (after) {
         expect(after->w == before->w && after->h == before->h,
               "a redraw changed the frame size to %dx%d", after->w, after->h);
-        int first_diff = -1;
-        size_t n = (size_t)after->w * after->h;
-        for (size_t i = 0; i < n; ++i)
-            if (after->bgra[i] != before->bgra[i]) { first_diff = (int)i; break; }
-        expect(first_diff == -1, "redraw differs at pixel %d", first_diff);
+        expect_region_like(before, 0, 0, before->w - 1, before->h - 1,
+                           after, 0, 0, 0, "a redraw of the same view changed the picture");
         test_frame_free(after);
     }
 
@@ -604,13 +601,15 @@ static void t2_9_status_text_in_display_area(Window* win)
 
     int left = 0, right = 0;
     int ink = test_ink_extent(f, 0, band_top, &left, &right);
-    expect(ink > 0, "the status text is missing from the display area (rows 0..%d)",
-           band_top - 1);
+    expect_region_has_ink(f, 0, 0, f->w - 1, band_top - 1, 1,
+                          "the status text is missing from the display area");
     /* Centred horizontally in the display area. */
     if (ink > 0)
         expect((left + right) / 2 >= f->w / 2 - 3 && (left + right) / 2 <= f->w / 2 + 3,
                "the status text is not centred: it spans columns %d..%d of %d",
                left, right, f->w);
+    if (test_failure_count())
+        test_failure_image(f, 0, 0, f->w - 1, band_top - 1, left <= right ? left : -1, -1);
     expect_region_is(f, 0, band_top, f->w - 1, f->h - 1,
                      color_bgr_aspixel(cfg->bar_bg, 255),
                      "the status text spilled into the control-bar band");
@@ -624,11 +623,14 @@ static void t2_9_status_text_in_display_area(Window* win)
     if (f) {
         expect(test_band_top(win) < 0, "'never' still reserves a control-bar band");
         ink = test_ink_extent(f, 0, f->h, &left, &right);
-        expect(ink > 0, "the status text vanishes when the control bar is hidden");
+        expect_region_has_ink(f, 0, 0, f->w - 1, f->h - 1, 1,
+                              "the status text vanishes when the control bar is hidden");
         if (ink > 0)
             expect((left + right) / 2 >= f->w / 2 - 3 && (left + right) / 2 <= f->w / 2 + 3,
                    "the status text is not centred without a bar: columns %d..%d of %d",
                    left, right, f->w);
+        if (test_failure_count())
+            test_failure_image(f, 0, 0, f->w - 1, f->h - 1, left <= right ? left : -1, -1);
         test_frame_free(f);
     }
 
@@ -644,7 +646,8 @@ static void t2_9_status_text_in_display_area(Window* win)
         /* Scan only the middle rows: the text is centred vertically. */
         int mid = f->h / 2;
         ink = test_ink_extent(f, mid / 2, mid + f->h / 2, &left, &right);
-        expect(ink > 0, "the status text is not painted in fullscreen");
+        expect_region_has_ink(f, 0, mid / 2, f->w - 1, mid + f->h / 2 - 1, 1,
+                              "the status text is not painted in fullscreen");
         test_frame_free(f);
     }
     window_set_fullscreen(win, false);
@@ -658,8 +661,9 @@ static void t2_9_status_text_in_display_area(Window* win)
     if (f) {
         band_top = test_band_top(win);
         expect(band_top > 0, "the control bar disappeared after leaving fullscreen");
-        expect(test_ink_extent(f, 0, band_top, &left, &right) == 0,
-               "rows of the display area are painted with no status text set");
+        expect_region_rgb_is(f, 0, 0, f->w - 1, band_top - 1,
+                             color_bgr_aspixel(cfg->display_bg, 255), 0,
+                             "rows of the display area are painted with no status text set");
         test_frame_free(f);
     }
 

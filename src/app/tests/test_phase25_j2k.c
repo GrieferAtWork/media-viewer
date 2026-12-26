@@ -106,23 +106,18 @@ static void expect_j2k_rgb(const Image* im, unsigned int seed, bool alpha,
 {
     expect(im->w > 0 && im->h > 0, "%s decoded to %dx%d", what, im->w, im->h);
 
+    pixel_bgra* want = (pixel_bgra*)malloc((size_t)im->w * (size_t)im->h * sizeof(pixel_bgra));
+    if (!want) { expect(false, "%s: out of memory for the expected picture", what); return; }
     for (int y = 0; y < im->h; ++y) {
         for (int x = 0; x < im->w; ++x) {
-            pixel_bgra got  = test_image_px(im, x, y);
-            pixel_bgra want = fixture_expected_pixel(seed, x, y);
-            if (alpha) want = pixel_bgra_witha(want, (int)fixture_alpha_at(seed, x, y));
-
-            expect(pixel_bgra_getr(got) == pixel_bgra_getr(want) &&
-                   pixel_bgra_getg(got) == pixel_bgra_getg(want) &&
-                   pixel_bgra_getb(got) == pixel_bgra_getb(want),
-                   "%s pixel %d,%d is %d,%d,%d; the codestream says %d,%d,%d",
-                   what, x, y, pixel_bgra_getr(got), pixel_bgra_getg(got), pixel_bgra_getb(got),
-                   pixel_bgra_getr(want), pixel_bgra_getg(want), pixel_bgra_getb(want));
-            expect(pixel_bgra_geta(got) == pixel_bgra_geta(want),
-                   "%s pixel %d,%d has alpha %d, not %d", what, x, y,
-                   pixel_bgra_geta(got), pixel_bgra_geta(want));
+            pixel_bgra px = fixture_expected_pixel(seed, x, y);
+            if (alpha) px = pixel_bgra_witha(px, (int)fixture_alpha_at(seed, x, y));
+            want[(size_t)y * (size_t)im->w + (size_t)x] = px;
         }
     }
+
+    expect_image_like(im, want, 0, "%s", what);
+    free(want);
 }
 
 /* Every pixel of a seeded gray fixture is that coordinate's luminance. */
@@ -131,17 +126,16 @@ static void expect_j2k_gray(const Image* im, unsigned int seed, const char* what
     expect(im->w > 0 && im->h > 0, "%s decoded to %dx%d", what, im->w, im->h);
     expect(!image_has_alpha(im), "%s carries alpha it does not have", what);
 
-    for (int y = 0; y < im->h; ++y) {
+    pixel_bgra* want = (pixel_bgra*)malloc((size_t)im->w * (size_t)im->h * sizeof(pixel_bgra));
+    if (!want) { expect(false, "%s: out of memory for the expected picture", what); return; }
+    for (int y = 0; y < im->h; ++y)
         for (int x = 0; x < im->w; ++x) {
-            int want = (int)fixture_gray_at(seed, x, y);
-            pixel_bgra got = test_image_px(im, x, y);
-            expect(pixel_bgra_getr(got) == want && pixel_bgra_getg(got) == want &&
-                   pixel_bgra_getb(got) == want && pixel_bgra_geta(got) == 255,
-                   "%s pixel %d,%d is %d,%d,%d,%d; the codestream says %d gray",
-                   what, x, y, pixel_bgra_getr(got), pixel_bgra_getg(got),
-                   pixel_bgra_getb(got), pixel_bgra_geta(got), want);
+            int gray = (int)fixture_gray_at(seed, x, y);
+            want[(size_t)y * (size_t)im->w + (size_t)x] = pixel_bgra_of(gray, gray, gray, 255);
         }
-    }
+
+    expect_image_like(im, want, 0, "%s", what);
+    free(want);
 }
 
 /* -------------------------------- T25.1 JPEG 2000 is routed to libopenjpeg */

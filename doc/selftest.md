@@ -11,6 +11,7 @@ tests the optimized build).
 | 0 | T0.1 – T0.9 | harness |
 | 0 | T0.10 – T0.32 | util, command-line parsing, name comparison |
 | 0 | T0.33 – T0.34 | the `pixel_bgra` type: byte order, packing, channel edits |
+| 0 | T0.35 | pixel assertions: a tolerance failure writes a review image |
 | 1 | T1.1 – T1.21 | config, window geometry |
 | 2 | T2.1 – T2.26 | window shell, dropped files |
 | 3 | T3.1 – T3.13 | format detection |
@@ -72,7 +73,9 @@ live in `build\selftest\media\private-<test id>-<thread id>` (`test_private_*` a
 there as well, since a watch covers one directory. A test that saves the config (`config_save()`, or a session end) aims it at
 its own directory with `test_config_here("<name>.ini")`, so the `.ini` beside the exe is
 untouched. Failure images (`build\selftest\fail-T<id>.png`) are review artifacts and
-stay in `build\selftest`.
+stay in `build\selftest`. Every assertion that inspects pixels - tolerance-based ones
+included - writes one: the captured frame with the compared region outlined in red and
+the offending pixel marked yellow (`doc/harness.md`, "Assertions").
 
 ## Fixture media
 
@@ -188,6 +191,16 @@ other worker can clear it: the decode the test expects to still sit at a unit of
 came to its end on its own worker. The repaint the test asks for runs a recompose on
 that same worker, which is the async step that can step the held decode past its
 boundary.
+
+### T9.5
+
+```
+  FAIL  T9.5     the error text is "failed to read "broken.svg": the decoder produced no pixels"
+```
+
+Seen once in a `--phase 9` debug run (the test alone and the run right after it pass):
+the parse of the unterminated tag reaches the "no pixels" path before the error string
+from the parser is written to the stage.
 
 ### T18.13
 

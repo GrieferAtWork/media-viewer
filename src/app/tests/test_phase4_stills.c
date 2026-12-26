@@ -66,13 +66,8 @@ static void expect_golden_pixels(Window* win, const char* fixture, unsigned int 
         else           { ex = x;       ey = y;       }
 
         pixel_bgra want = fixture_expected_pixel(seed, ex, ey);
-        pixel_bgra got  = test_image_px(im, x, y);
-        expect(channels_close(got, want, tolerance),
-               "pixel (%d,%d) is %d,%d,%d,%d; the fixture has %d,%d,%d,%d",
-               x, y, pixel_bgra_getr(got), pixel_bgra_getg(got),
-               pixel_bgra_getb(got), pixel_bgra_geta(got),
-               pixel_bgra_getr(want), pixel_bgra_getg(want),
-               pixel_bgra_getb(want), pixel_bgra_geta(want));
+        expect_image_close(im, x, y, x, y, want, tolerance,
+                           "decoded pixel (%d,%d) of %s", x, y, fixture);
     }
 }
 
@@ -84,15 +79,9 @@ static void expect_flat_blocks(const Image* im, int block)
         for (int bx = 0; bx + block <= im->w; bx += block) {
             pixel_bgra base = test_image_px(im, bx, by);
             for (int y = by; y < by + block; ++y) {
-                for (int x = bx; x < bx + block; ++x) {
-                    pixel_bgra px = test_image_px(im, x, y);
-                    expect(px == base,
-                           "block at (%d,%d) is not flat: pixel (%d,%d) is %d,%d,%d while "
-                           "the block starts at %d,%d,%d",
-                           bx, by, x, y,
-                           pixel_bgra_getr(px), pixel_bgra_getg(px), pixel_bgra_getb(px),
-                           pixel_bgra_getr(base), pixel_bgra_getg(base), pixel_bgra_getb(base));
-                }
+                for (int x = bx; x < bx + block; ++x)
+                    expect_image_is(im, x, y, x, y, base,
+                                    "the block at (%d,%d) stays flat", bx, by);
             }
         }
     }
@@ -118,16 +107,9 @@ static void expect_screen_matches_image(Window* win, const Frame* f, const Image
         int iy = sy - origin_y;
 
         pixel_bgra want = test_image_px(im, ix, iy);
-        pixel_bgra got  = test_frame_px(f, sx, sy);
 
-        expect(got != 0, "screen pixel (%d,%d) is outside the capture", sx, sy);
-        expect(pixel_bgra_getr(got) == pixel_bgra_getr(want) &&
-               pixel_bgra_getg(got) == pixel_bgra_getg(want) &&
-               pixel_bgra_getb(got) == pixel_bgra_getb(want),
-               "screen pixel (%d,%d) is %d,%d,%d; image pixel (%d,%d) is %d,%d,%d",
-               sx, sy, pixel_bgra_getr(got), pixel_bgra_getg(got), pixel_bgra_getb(got),
-               ix, iy, pixel_bgra_getr(want), pixel_bgra_getg(want), pixel_bgra_getb(want));
-        expect(pixel_bgra_geta(got) == 255, "screen pixel (%d,%d) is not opaque", sx, sy);
+        expect_region_is(f, sx, sy, sx, sy, want,
+                         "the screen pixel over image pixel (%d,%d)", ix, iy);
     }
 }
 
@@ -241,12 +223,8 @@ static void t4_6_pgm_decodes_as_gray(Window* win)
 
         int gray = (int)fixture_gray_at(1, x, y);
 
-        pixel_bgra px = test_image_px(im, x, y);
-        expect(pixel_bgra_getr(px) == gray && pixel_bgra_getg(px) == gray &&
-               pixel_bgra_getb(px) == gray && pixel_bgra_geta(px) == 255,
-               "pixel (%d,%d) is %d,%d,%d,%d; the fixture's gray value is %d",
-               x, y, pixel_bgra_getr(px), pixel_bgra_getg(px),
-               pixel_bgra_getb(px), pixel_bgra_geta(px), gray);
+        expect_image_is(im, x, y, x, y, pixel_bgra_of(gray, gray, gray, 255),
+                        "the gray fixture pixel at (%d,%d)", x, y);
     }
 
     expect_screen_matches_image(win, f, im);
@@ -275,15 +253,8 @@ static void t4_7_grayscale_png_expands(Window* win)
 
             int gray = (int)fixture_gray_at(1, x, y);
 
-            pixel_bgra px = test_image_px(im, x, y);
-            expect(pixel_bgra_getr(px) == pixel_bgra_getg(px) &&
-                   pixel_bgra_getg(px) == pixel_bgra_getb(px),
-                   "pixel (%d,%d) is %d,%d,%d: grayscale is not R=G=B",
-                   x, y, pixel_bgra_getr(px), pixel_bgra_getg(px), pixel_bgra_getb(px));
-            expect(pixel_bgra_getr(px) == gray && pixel_bgra_geta(px) == 255,
-                   "pixel (%d,%d) is %d,%d,%d,%d, expected gray %d",
-                   x, y, pixel_bgra_getr(px), pixel_bgra_getg(px),
-                   pixel_bgra_getb(px), pixel_bgra_geta(px), gray);
+            expect_image_is(im, x, y, x, y, pixel_bgra_of(gray, gray, gray, 255),
+                            "the grayscale fixture pixel at (%d,%d)", x, y);
         }
         expect_screen_matches_image(win, f, im);
     }
@@ -310,19 +281,16 @@ static void t4_8_alpha_survives_decode(Window* win)
             pixel_bgra want = fixture_expected_pixel(4, x, y);
             unsigned int want_a = fixture_alpha_at(4, x, y);
 
-            pixel_bgra px = test_image_px(im, x, y);
-            expect(pixel_bgra_geta(px) == want_a,
-                   "pixel (%d,%d) has alpha %d, the fixture has %u",
-                   x, y, pixel_bgra_geta(px), want_a);
-            expect(pixel_bgra_getr(px) == pixel_bgra_getr(want) &&
-                   pixel_bgra_getg(px) == pixel_bgra_getg(want) &&
-                   pixel_bgra_getb(px) == pixel_bgra_getb(want),
-                   "pixel (%d,%d) is %d,%d,%d, the fixture has %d,%d,%d",
-                   x, y, pixel_bgra_getr(px), pixel_bgra_getg(px), pixel_bgra_getb(px),
-                   pixel_bgra_getr(want), pixel_bgra_getg(want), pixel_bgra_getb(want));
-            if (pixel_bgra_geta(px) == 255) ++opaque;
+            expect_image_is(im, x, y, x, y, pixel_bgra_witha(want, (int)want_a),
+                            "the alpha fixture pixel at (%d,%d)", x, y);
+
+            if (pixel_bgra_geta(test_image_px(im, x, y)) == 255) ++opaque;
         }
         expect(opaque < 20, "every alpha sample is 255: the alpha channel was not read");
+        if (test_failure_count()) {
+            Frame whole = test_frame_view(im->bgra, im->w, im->h);
+            test_failure_image(&whole, 0, 0, im->w - 1, im->h - 1, -1, -1);
+        }
 
         /* Alpha-aware compositing: over a solid media background a pixel with
            alpha a shows (rgb*a + bg*(255-a) + 127)/255. */
@@ -350,17 +318,9 @@ static void t4_8_alpha_survives_decode(Window* win)
             int origin_x, origin_y, unused;
             test_media_display_rect(render_media(window_render(win)), &origin_x, &origin_y, &unused, &unused);
 
-            pixel_bgra screen = test_frame_px(f, origin_x + x, origin_y + y);
-            expect(screen != 0, "screen pixel (%d,%d) is outside the capture",
-                   origin_x + x, origin_y + y);
-            expect(pixel_bgra_getr(screen) == sr && pixel_bgra_getg(screen) == sg &&
-                   pixel_bgra_getb(screen) == sb,
-                   "screen pixel (%d,%d) is %d,%d,%d; media pixel (%d,%d) with alpha %d "
-                   "blends to %d,%d,%d over %d,%d,%d",
-                   origin_x + x, origin_y + y,
-                   pixel_bgra_getr(screen), pixel_bgra_getg(screen), pixel_bgra_getb(screen),
-                   x, y, ea, sr, sg, sb, br, bg, bb);
-            expect(pixel_bgra_geta(screen) == 255, "the composite is never transparent");
+            expect_region_is(f, origin_x + x, origin_y + y, origin_x + x, origin_y + y,
+                             pixel_bgra_of(sb, sg, sr, 255),
+                             "the screen pixel over media pixel with alpha");
         }
     }
 
@@ -384,22 +344,15 @@ static void t4_9_16bit_samples_round(Window* win)
             int x = kProbe[i][0] * 7 / 7;
             int y = kProbe[i][1] * 7 / 7;
 
-            pixel_bgra px = test_image_px(im, x, y);
-
+            int want[3] = { 0, 0, 0 };
             for (int ch = 0; ch < 3; ++ch) {
                 unsigned int sample = fixture_png16_sample(5, x, y, ch);
-                unsigned int rounded = (sample + 128u) / 256u;
-                pixel_channel got = (ch == 0) ? pixel_bgra_getr(px)
-                                : (ch == 1) ? pixel_bgra_getg(px)
-                                : pixel_bgra_getb(px);
-
-                expect(got == rounded, "16-bit sample %u at (%d,%d,%d) decoded to %u, not the rounded %u",
-                       sample, x, y, ch, got, rounded);
-                if (got == (sample >> 8)) ++truncation_matches;
+                want[ch] = (int)((sample + 128u) / 256u);
+                if (want[ch] == (int)(sample >> 8)) ++truncation_matches;
             }
-            expect(pixel_bgra_geta(px) == 255,
-                   "pixel (%d,%d) has alpha %d; a 16-bit RGB png is opaque",
-                   x, y, pixel_bgra_geta(px));
+            expect_image_is(im, x, y, x, y,
+                            pixel_bgra_of(want[2], want[1], want[0], 255),
+                            "the 16-bit rounded pixel at (%d,%d)", x, y);
         }
 
         /* Every sample in this fixture ends in 0xFF, so rounding always differs
@@ -428,14 +381,8 @@ static void t4_10_psd_three_planes(Window* win)
                mediatype_format_name(test_media_format(render_media(window_render(win)))));
         expect_golden_pixels(win, "sample.psd", 6, 12, 9, 0, 0);
 
-        for (int i = 0; i < 20; ++i) {
-            int x = kProbe[i][0] * 11 / 7;
-            int y = kProbe[i][1] * 8 / 7;
-            pixel_bgra px = test_image_px(im, x, y);
-            expect(pixel_bgra_geta(px) == 255,
-                   "pixel (%d,%d) has alpha %d; a three-plane psd is opaque",
-                   x, y, pixel_bgra_geta(px));
-        }
+        expect_image_opaque(im, 0, 0, im->w - 1, im->h - 1,
+                            "a three-plane psd has no alpha channel");
         expect_screen_matches_image(win, f, im);
     }
 
@@ -469,9 +416,8 @@ static void t4_11_corrupt_file_reports_library_message(Window* win)
     expect(err && strstr(err, selftest_media_dir()) == NULL,
            "the message names the whole path: \"%s\"", err ? err : "(empty)");
 
-    int left, right;
-    int rows = test_ink_extent(f, 0, f->h, &left, &right);
-    expect(rows >= 0 && right > left, "the error text is not drawn (ink columns %d..%d)", left, right);
+    expect_region_has_ink(f, 0, 0, f->w - 1, f->h - 1, 1,
+                          "the error text is not drawn");
 
     expect(test_media_open_button(media_overlay(render_media(window_render(win)))) != NULL, "the error view has no Open Externally control");
     expect(test_ui_control_is_shown(test_media_open_button(media_overlay(render_media(window_render(win))))), "the Open Externally control is hidden for a failed load");
@@ -543,13 +489,7 @@ static void t4_12_extreme_sizes_decode(Window* win)
                image_byte_count(im));
 
         pixel_bgra want = fixture_expected_pixel(3, 0, 0);
-        pixel_bgra got  = test_image_px(im, 0, 0);
-        expect(got == want,
-               "the single pixel is %d,%d,%d,%d; the fixture has %d,%d,%d,%d",
-               pixel_bgra_getr(got), pixel_bgra_getg(got),
-               pixel_bgra_getb(got), pixel_bgra_geta(got),
-               pixel_bgra_getr(want), pixel_bgra_getg(want),
-               pixel_bgra_getb(want), pixel_bgra_geta(want));
+        expect_image_is(im, 0, 0, 0, 0, want, "the single pixel of dot.png");
         expect_screen_matches_image(win, f, im);
     }
     test_frame_free(f);
@@ -578,14 +518,7 @@ static void t4_12_extreme_sizes_decode(Window* win)
         pixel_bgra want = fixture_expected_pixel(9, ix, iy);
 
         int sx = f->w / 2, sy = f->h / 2;
-        pixel_bgra got = test_frame_px(f, sx, sy);
-        expect(got != 0, "the centre of the client is outside the capture");
-        expect(pixel_bgra_getr(got) == pixel_bgra_getr(want) &&
-               pixel_bgra_getg(got) == pixel_bgra_getg(want) &&
-               pixel_bgra_getb(got) == pixel_bgra_getb(want),
-               "screen pixel (%d,%d) is %d,%d,%d; image centre (%d,%d) is %d,%d,%d",
-               sx, sy, pixel_bgra_getr(got), pixel_bgra_getg(got), pixel_bgra_getb(got),
-               ix, iy, pixel_bgra_getr(want), pixel_bgra_getg(want), pixel_bgra_getb(want));
+        expect_region_is(f, sx, sy, sx, sy, want, "the screen pixel over the image centre");
     }
 
     test_frame_free(f);
@@ -641,7 +574,8 @@ static void t4_15_error_text_stays_inside_the_display_area(Window* win)
         int left, right;
         int ink = test_ink_extent(f, 0, f->h, &left, &right);
 
-        expect(ink > 0, "the error view drew nothing in a %dx%d frame", f->w, f->h);
+        expect_region_has_ink(f, 0, 0, f->w - 1, f->h - 1, 1,
+                              "the error view drew nothing");
         expect(left >= pad - overhang, "error text starts at column %d in a %d px frame with %d px padding",
                left, f->w, pad);
         expect(right <= f->w - pad - 1 + overhang, "error text ends at column %d in a %d px frame with %d px padding",
@@ -675,17 +609,8 @@ static void t4_25_grayscale_jpeg_expands_to_gray(void)
         int y = kProbe[i][1] * 31 / 7;
         unsigned int want = fixture_gray_at(2u, x / 8, y / 8);
 
-        pixel_bgra px = test_image_px(im, x, y);
-
-        expect(pixel_bgra_getr(px) == pixel_bgra_getg(px) &&
-               pixel_bgra_getg(px) == pixel_bgra_getb(px),
-               "a grayscale pixel is %d,%d,%d",
-               pixel_bgra_getr(px), pixel_bgra_getg(px), pixel_bgra_getb(px));
-        expect(abs((int)pixel_bgra_getr(px) - (int)want) <= 1,
-               "pixel (%d,%d) is %d; its block's gray is %u",
-               x, y, pixel_bgra_getr(px), want);
-        expect(pixel_bgra_geta(px) == 255, "a grayscale pixel carries alpha %d",
-               pixel_bgra_geta(px));
+        expect_image_close(im, x, y, x, y, pixel_bgra_of(want, want, want, 255), 1,
+                           "pixel (%d,%d), its block's gray", x, y);
     }
 
     expect_flat_blocks(im, 8);
@@ -717,19 +642,11 @@ static void t4_26_cmyk_jpeg_applies_its_key(void)
         int er, eg, eb;
         fixture_cmyk_pixel(2u, x, y, &er, &eg, &eb);
 
-        pixel_bgra px = test_image_px(im, x, y);
-
         /* Each sample comes back within one unit of what was written, and the
            key multiplies it, so a channel can be off by two. Ignoring the key
            would put the channels off by more than a hundred. */
-        expect(abs((int)pixel_bgra_getr(px) - er) <= 2 &&
-               abs((int)pixel_bgra_getg(px) - eg) <= 2 &&
-               abs((int)pixel_bgra_getb(px) - eb) <= 2,
-               "pixel (%d,%d) is %d,%d,%d; the stored CMYK samples give %d,%d,%d",
-               x, y, pixel_bgra_getr(px), pixel_bgra_getg(px), pixel_bgra_getb(px),
-               er, eg, eb);
-        expect(pixel_bgra_geta(px) == 255, "a CMYK pixel carries alpha %d",
-               pixel_bgra_geta(px));
+        expect_image_close(im, x, y, x, y, pixel_bgra_of(eb, eg, er, 255), 2,
+                           "pixel (%d,%d), its stored CMYK samples", x, y);
     }
 
     expect_flat_blocks(im, 8);
@@ -759,17 +676,15 @@ static void t4_29_non_ascii_name_decodes(void)
     const Image* im = &stage.pixels;
     expect(im->w == 8 && im->h == 8, "the unicode-named PNG decoded as %dx%d",
            im->w, im->h);
-    for (int y = 0; y < 8; ++y) {
-        for (int x = 0; x < 8; ++x) {
-            pixel_bgra want = fixture_expected_pixel(1, x, y);
-            pixel_bgra got  = test_image_px(im, x, y);
-            expect(got == want,
-                   "pixel (%d,%d) is %d,%d,%d,%d; the fixture has %d,%d,%d,%d",
-                   x, y, pixel_bgra_getr(got), pixel_bgra_getg(got),
-                   pixel_bgra_getb(got), pixel_bgra_geta(got),
-                   pixel_bgra_getr(want), pixel_bgra_getg(want),
-                   pixel_bgra_getb(want), pixel_bgra_geta(want));
-        }
+    pixel_bgra* want = (pixel_bgra*)malloc(8 * 8 * sizeof(pixel_bgra));
+    if (!want) {
+        expect(false, "out of memory for the expected picture");
+    } else {
+        for (int y = 0; y < 8; ++y)
+            for (int x = 0; x < 8; ++x)
+                want[(size_t)y * 8 + (size_t)x] = fixture_expected_pixel(1, x, y);
+        expect_image_like(im, want, 0, "the unicode-named PNG");
+        free(want);
     }
     loader_clear_stage(&stage);
     free(path);

@@ -53,8 +53,9 @@ HWND about_window_notices(const AboutWindow* about);
 /* Client-area rectangle of the notice area, in device pixels. */
 bool test_about_notice_rect(const AboutWindow* about, int* x, int* y, int* w, int* h);
 
-/* The header band: the icon's side and the rows it occupies. */
-bool test_about_header(const AboutWindow* about, int* icon_size, int* header_height);
+/* The header band: the icon's side, the rows it occupies and the band's width. */
+bool test_about_header(const AboutWindow* about, int* icon_size,
+                       int* header_height, int* band_width);
 
 /* One pixel of the composited header; 0 when it is outside the band. */
 pixel_bgra test_about_pixel(const AboutWindow* about, int x, int y);

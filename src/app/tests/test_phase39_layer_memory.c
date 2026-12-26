@@ -82,13 +82,14 @@ static void expect_composite(const Image* im, PdnSpec spec, const bool* visible,
 {
     for (int i = 0; i < spec.layers; ++i) spec.layer[i].visible = visible[i];
 
-    for (int y = 0; y < im->h; ++y) {
-        for (int x = 0; x < im->w; ++x) {
-            pixel_bgra want = fixture_pdn_pixel(&spec, x, y);
-            pixel_bgra got  = test_image_px(im, x, y);
-            expect(got == want, "%s pixel %d,%d differs", what, x, y);
-        }
-    }
+    pixel_bgra* want = (pixel_bgra*)malloc((size_t)im->w * (size_t)im->h * sizeof(pixel_bgra));
+    if (!want) { expect(false, "%s: out of memory for the expected picture", what); return; }
+    for (int y = 0; y < im->h; ++y)
+        for (int x = 0; x < im->w; ++x)
+            want[(size_t)y * (size_t)im->w + (size_t)x] = fixture_pdn_pixel(&spec, x, y);
+
+    expect_image_like(im, want, 0, "%s", what);
+    free(want);
 }
 
 /* Put another file on the pipeline: the layered item leaves the screen with it. */
@@ -100,24 +101,25 @@ static void show_elsewhere(Window* win, const char* fixture)
     free(path);
 }
 
-/* The pixel at the centre of the layer button's mark; false without the button. */
-static bool band_mark_pixel(Window* win, pixel_bgra* out)
+/* A fresh capture of the window and the centre of the layer button's mark;
+   NULL without the button. The caller frees the frame. */
+static Frame* band_mark_spot(Window* win, int* x, int* y)
 {
     UIBar* bar = window_bar(win);
     int bx = 0, by = 0, bw = 0, bh = 0;
-    if (!test_ui_bar_control_geometry(bar, SLOT_LAYERS, &bx, &by, &bw, &bh)) return false;
+    if (!test_ui_bar_control_geometry(bar, SLOT_LAYERS, &bx, &by, &bw, &bh)) return NULL;
 
     int gx = 0, gy = 0, gs = 0;
-    if (!test_ui_bar_control_glyph(bar, SLOT_LAYERS, &gx, &gy, &gs)) return false;
+    if (!test_ui_bar_control_glyph(bar, SLOT_LAYERS, &gx, &gy, &gs)) return NULL;
 
     Frame* f = test_window_capture(window_handle(win));
-    if (!f) return false;
+    if (!f) return NULL;
 
     int cx = 0, cy = 0;
     icon_layer_mark_centre(gx, gy, gs, &cx, &cy);
-    *out = test_frame_px(f, bx + cx, by + cy);
-    test_frame_free(f);
-    return true;
+    *x = bx + cx;
+    *y = by + cy;
+    return f;
 }
 
 /* ----------------------------------------- T39.1 a layer state round trip */
@@ -382,19 +384,29 @@ static void t39_8_the_band_button_is_marked_when_the_layers_differ(Window* win)
 
     Frame* f = test_scene(win, "pdn_names.pdn", 600, 400);
 
-    pixel_bgra plain = 0;
-    expect(band_mark_pixel(win, &plain), "the layer button has no glyph box");
-    expect(!colours_close(pixel_bgra_ascolor(plain), icon_layer_mark_ink(), 12),
-           "a button whose layers match the file carries the mark");
+    int mx, my;
+    Frame* mark = band_mark_spot(win, &mx, &my);
+    expect(mark != NULL, "the layer button has no glyph box");
+    if (mark) {
+        expect_region_colour_count(mark, mx, my, mx, my,
+                                   color_bgr_aspixel(icon_layer_mark_ink(), 255),
+                                   12, 0, 0,
+                                   "a button whose layers match the file carries the mark");
+        test_frame_free(mark);
+    }
     expect(!ui_bar_layer_marked(window_bar(win)), "the button reports a mark it does not have");
 
     flip_layer(win, 2);
     expect(ui_bar_layer_marked(window_bar(win)), "the button is not marked after a flip");
 
-    pixel_bgra marked = 0;
-    expect(band_mark_pixel(win, &marked), "the marked button has no glyph box");
-    expect(colours_close(pixel_bgra_ascolor(marked), icon_layer_mark_ink(), 12),
-           "the mark on the band button is not the blue of the mark glyph");
+    mark = band_mark_spot(win, &mx, &my);
+    expect(mark != NULL, "the marked button has no glyph box");
+    if (mark) {
+        expect_region_rgb_is(mark, mx, my, mx, my,
+                             color_bgr_aspixel(icon_layer_mark_ink(), 255), 12,
+                             "the mark on the band button is not the blue of the mark glyph");
+        test_frame_free(mark);
+    }
 
     test_frame_free(f);
 }
@@ -542,10 +554,15 @@ static void t39_12_a_remembered_selection_is_marked_on_the_next_open(Window* win
     expect(media_layer_differs(item, 1) && !media_layer_differs(item, 0),
            "the remembered layers are not marked against the file");
 
-    pixel_bgra marked = 0;
-    expect(band_mark_pixel(win, &marked), "the reopened button has no glyph box");
-    expect(colours_close(pixel_bgra_ascolor(marked), icon_layer_mark_ink(), 12),
-           "the reopened button carries no mark");
+    int mx, my;
+    Frame* mark = band_mark_spot(win, &mx, &my);
+    expect(mark != NULL, "the reopened button has no glyph box");
+    if (mark) {
+        expect_region_rgb_is(mark, mx, my, mx, my,
+                             color_bgr_aspixel(icon_layer_mark_ink(), 255), 12,
+                             "the reopened button carries no mark");
+        test_frame_free(mark);
+    }
 
     free(path);
     test_frame_free(f);

@@ -74,6 +74,16 @@ static void t7_69_about_notice_control(Window* win)
     window_close_about(win);
 }
 
+/* The header band copied into a frame, so a pixel failure has a picture to
+   review. `buf` must hold w * h pixels. */
+static Frame about_band_frame(const AboutWindow* about, int w, int h, pixel_bgra* buf)
+{
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x)
+            buf[(size_t)y * (size_t)w + (size_t)x] = test_about_pixel(about, x, y);
+    return test_frame_view(buf, w, h);
+}
+
 /* -------------------------------------------------------------- T7.72 */
 
 /* The icon is painted in the header: inside its box there is ink, outside there
@@ -86,25 +96,23 @@ static void t7_72_about_header_icon(Window* win)
     expect(about != NULL, "F1 did not open the About window: %s", util_last_error());
     if (!about) return;
 
-    int icon, header;
-    expect(test_about_header(about, &icon, &header), "the About window has no header band");
+    int icon, header, band_w;
+    expect(test_about_header(about, &icon, &header, &band_w), "the About window has no header band");
     expect(icon > 0, "the About window's icon is %d px wide", icon);
 
-    int ink = 0;
-    for (int y = 0; y < icon; ++y)
-        for (int x = 0; x < icon; ++x) {
-            pixel_bgra px = test_about_pixel(about, x, y);
-            if (pixel_bgra_ascolor(px) != cfg->display_bg) ++ink;
-        }
-    expect(ink > 0, "nothing was drawn in the header's icon box");
+    pixel_bgra* band = (pixel_bgra*)malloc((size_t)band_w * (size_t)header * sizeof(pixel_bgra));
+    expect(band != NULL, "out of memory for the header band");
+    if (!band) { window_close_about(win); return; }
+    Frame view = about_band_frame(about, band_w, header, band);
 
-    pixel_bgra px = test_about_pixel(about, 0, 0);
-    expect(pixel_bgra_ascolor(px) == cfg->display_bg,
-           "outside the header band the background is %d,%d,%d instead of %d,%d,%d",
-           pixel_bgra_getr(px), pixel_bgra_getg(px), pixel_bgra_getb(px),
-           color_bgr_getr(cfg->display_bg), color_bgr_getg(cfg->display_bg),
-           color_bgr_getb(cfg->display_bg));
+    expect_region_ink(&view, 0, 0, icon - 1, icon - 1,
+                      color_bgr_aspixel(cfg->display_bg, 255), 1,
+                      "nothing was drawn in the header's icon box");
+    expect_region_rgb_is(&view, icon + 2, 0, band_w - 1, 0,
+                         color_bgr_aspixel(cfg->display_bg, 255), 0,
+                         "the header band's background is not the configured one");
 
+    free(band);
     window_close_about(win);
 }
 
@@ -127,12 +135,14 @@ static void t7_73_about_resize(Window* win)
     expect(test_about_notice_rect(about, &x, &y, &w, &h), "no notice area to measure");
     expect(w > wide_w && h > wide_h, "enlarging the window left the notice area at %dx%d", w, h);
 
-    int icon, header;
-    expect(test_about_header(about, &icon, &header), "no header band at the large size");
+    int icon, header, band_w;
+    expect(test_about_header(about, &icon, &header, &band_w), "no header band at the large size");
+    expect(band_w > icon, "the band is %d px wide for a %d px icon", band_w, icon);
     int wide_icon = icon;
 
     test_about_set_size_logical(about, 120, 120);
-    expect(test_about_header(about, &icon, &header), "no header band after shrinking");
+    expect(test_about_header(about, &icon, &header, &band_w), "no header band after shrinking");
+    expect(band_w > 0, "the shrunk band is %d px wide", band_w);
     expect(icon < wide_icon, "the icon stayed %d px in a 120 px window", icon);
     expect(test_about_notice_rect(about, &x, &y, &w, &h), "no notice area after shrinking");
     expect(w > 0 && h > 0, "the notice area vanished: %dx%d", w, h);
@@ -205,22 +215,30 @@ static void t7_77_about_follows_config(Window* win)
     expect(about != NULL, "F1 did not open the About window: %s", util_last_error());
     if (!about) return;
 
-    int icon, header;
-    expect(test_about_header(about, &icon, &header), "the About window has no header band");
+    int icon, header, band_w;
+    expect(test_about_header(about, &icon, &header, &band_w), "the About window has no header band");
 
     expect(cfg->display_bg == color_bgr_of(0x10, 0x10, 0x10),
            "the About window did not take the configured background");
 
+    pixel_bgra* band = (pixel_bgra*)malloc((size_t)band_w * (size_t)header * sizeof(pixel_bgra));
+    expect(band != NULL, "out of memory for the header band");
+    if (!band) { window_close_about(win); return; }
+    Frame view = about_band_frame(about, band_w, header, band);
+
     int ink_rows = 0;
     for (int y = 0; y < header; ++y) {
         for (int x = icon + 2; x < 400; ++x) {
-            pixel_bgra px = test_about_pixel(about, x, y);
+            pixel_bgra px = test_frame_px(&view, x, y);
             if (px == 0) break;
             if (pixel_bgra_ascolor(px) == cfg->text_fg) { ++ink_rows; break; }
         }
     }
     expect(ink_rows >= 2, "the header letters %d lines in the configured text colour", ink_rows);
+    if (test_failure_count())
+        test_failure_image(&view, icon + 2, 0, band_w - 1, header - 1, -1, -1);
 
+    free(band);
     window_close_about(win);
 }
 
@@ -242,8 +260,9 @@ static void t7_78_about_notice_fits(Window* win)
 
     int x, y, w, h;
     expect(test_about_notice_rect(about, &x, &y, &w, &h), "no notice area to measure");
-    int icon, header;
-    expect(test_about_header(about, &icon, &header), "no header band in the small window");
+    int icon, header, band_w;
+    expect(test_about_header(about, &icon, &header, &band_w), "no header band in the small window");
+    expect(band_w > 0, "the small window's band is %d px wide", band_w);
 
     expect(y == header, "the notice area starts at row %d, the header band ends at %d", y, header);
     expect(x > 0 && x + w <= client.right, "the notice area sticks out sideways: x=%d w=%d of %d", x, w, client.right);

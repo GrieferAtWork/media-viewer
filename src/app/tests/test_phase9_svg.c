@@ -162,15 +162,19 @@ static void t9_1_the_raster_matches_the_shapes(void)
                     b = pixel_bgra_getb(px), a = pixel_bgra_geta(px);
 
                 if (want == PIX_NONE) {
-                    expect(a == 0, "pixel (%d,%d) is outside every shape but has alpha %d", x, y, a);
+                    expect_image_close(&raster, x, y, x, y, pixel_bgra_witha(px, 0), 0,
+                                       "a pixel outside every shape is not transparent");
                 } else if (want == PIX_FULL) {
-                    expect(a == 255 && r == er && g == eg && b == eb,
-                           "pixel (%d,%d) reads %d,%d,%d,%d; the shape there is %d,%d,%d",
-                           x, y, r, g, b, a, er, eg, eb);
+                    expect_image_is(&raster, x, y, x, y, pixel_bgra_of(eb, eg, er, 255),
+                                    "the pixel inside the shape is not the shape's colour");
                 } else {
-                    expect(a <= 255 && (a == 0 || (r == er && g == eg && b == eb)),
-                           "pixel (%d,%d) straddles an edge and reads %d,%d,%d,%d",
-                           x, y, r, g, b, a);
+                    if (!(a <= 255 && (a == 0 || (r == er && g == eg && b == eb)))) {
+                        expect(false, "pixel (%d,%d) straddles an edge and reads %d,%d,%d,%d",
+                               x, y, r, g, b, a);
+                        Frame f = test_frame_view(raster.bgra, raster.w, raster.h);
+                        test_failure_image(&f, x, y, x, y, x, y);
+                        return;
+                    }
                 }
                 ++checked;
             }
@@ -201,10 +205,11 @@ static void t9_2_the_shape_moves_exactly_with_the_zoom(void)
 
     /* Zoom 1: the rect ends at raster column 70, row 50. */
     if (raster_region(l, ctx, &raster, 1.0, w, h, 0.0, 0.0)) {
-        expect(pixel_bgra_geta(test_image_px(&raster, rect_right - 1, 30)) == 255,
-               "at zoom 1 the rect does not reach column %d", rect_right - 1);
-        expect(pixel_bgra_geta(test_image_px(&raster, rect_right, 30)) == 0,
-               "at zoom 1 the rect reaches column %d", rect_right);
+        expect_image_is(&raster, rect_right - 1, 30, rect_right - 1, 30,
+                        pixel_bgra_of(0, 0, 255, 255),
+                        "the zoom-1 rect does not reach its right edge");
+        expect_image_transparent(&raster, rect_right, 30, rect_right, 30,
+                                 "the zoom-1 rect reaches past its right edge");
     }
 
     /* Zoom 4: every boundary sits at 4x its zoom-1 position. */
@@ -214,41 +219,41 @@ static void t9_2_the_shape_moves_exactly_with_the_zoom(void)
                "the zoom-4 raster is %dx%d, the rect needs %dx%d",
                raster.w, raster.h, 4 * w, 4 * h);
 
-        expect(pixel_bgra_geta(test_image_px(&raster, 4 * rect_right - 1, 4 * 30)) == 255,
-               "at zoom 4 the rect stops before column %d", 4 * rect_right - 1);
-        expect(pixel_bgra_geta(test_image_px(&raster, 4 * rect_right, 4 * 30)) == 0,
-               "at zoom 4 the rect boundary is at column %d, not %d",
-               4 * rect_right, 4 * rect_right);
+        expect_image_is(&raster, 4 * rect_right - 1, 4 * 30, 4 * rect_right - 1, 4 * 30,
+                        pixel_bgra_of(0, 0, 255, 255),
+                        "the zoom-4 rect stops before its right edge");
+        expect_image_transparent(&raster, 4 * rect_right, 4 * 30, 4 * rect_right, 4 * 30,
+                                 "the zoom-4 rect right edge is at the wrong column");
 
-        expect(pixel_bgra_geta(test_image_px(&raster, 4 * 30, 4 * rect_bottom - 1)) == 255,
-               "at zoom 4 the rect stops before row %d", 4 * rect_bottom - 1);
-        expect(pixel_bgra_geta(test_image_px(&raster, 4 * 30, 4 * rect_bottom)) == 0,
-               "at zoom 4 the rect boundary is at row %d, not %d",
-               4 * rect_bottom, 4 * rect_bottom);
+        expect_image_is(&raster, 4 * 30, 4 * rect_bottom - 1, 4 * 30, 4 * rect_bottom - 1,
+                        pixel_bgra_of(0, 0, 255, 255),
+                        "the zoom-4 rect stops before its bottom edge");
+        expect_image_transparent(&raster, 4 * 30, 4 * rect_bottom, 4 * 30, 4 * rect_bottom,
+                                 "the zoom-4 rect bottom edge is at the wrong row");
 
-        pixel_bgra centre = test_image_px(&raster, 4 * 80, 4 * 80);
-        expect(pixel_bgra_geta(centre) == 255 && pixel_bgra_getb(centre) == 255,
-               "at zoom 4 the circle centre is not at (320,320)");
+        expect_image_is(&raster, 4 * 80, 4 * 80, 4 * 80, 4 * 80,
+                        pixel_bgra_of(255, 0, 0, 255),
+                        "the zoom-4 circle centre is not at (320,320)");
     }
 
     /* A raster that starts inside the drawing: its first pixel is the vector
        point (sub_x, sub_y). */
     image_clear(&raster);
     if (raster_region(l, ctx, &raster, 2.0, 100, 100, 30.0, 30.0)) {
-        expect(pixel_bgra_geta(test_image_px(&raster, 79, 10)) == 255,
-               "the sub-region raster does not reach column 79");
-        expect(pixel_bgra_geta(test_image_px(&raster, 80, 10)) == 0,
-               "the sub-region raster covers past its region at column 80");
+        expect_image_is(&raster, 79, 10, 79, 10, pixel_bgra_of(0, 0, 255, 255),
+                        "the sub-region raster does not reach its region's right edge");
+        expect_image_transparent(&raster, 80, 10, 80, 10,
+                                 "the sub-region raster covers past its region");
     }
 
     /* The same buffer rasterized again holds only the new region. */
     const pixel_bgra* held = raster.bgra;
     if (raster_region(l, ctx, &raster, 1.0, w, h, 20.0, 20.0)) {
-        expect(pixel_bgra_geta(test_image_px(&raster, rect_right - 21, 10)) == 255,
-               "the shifted raster does not reach column %d", rect_right - 21);
-        expect(pixel_bgra_geta(test_image_px(&raster, rect_right - 20, 10)) == 0,
-               "the shifted raster still carries the previous one at column %d",
-               rect_right - 20);
+        expect_image_is(&raster, rect_right - 21, 10, rect_right - 21, 10,
+                        pixel_bgra_of(0, 0, 255, 255),
+                        "the shifted raster does not reach the rect's right edge");
+        expect_image_transparent(&raster, rect_right - 20, 10, rect_right - 20, 10,
+                                 "the shifted raster still carries the previous one");
         expect(raster.bgra == held,
                "re-rasterizing a region of the same size allocated a new buffer");
     }

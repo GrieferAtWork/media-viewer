@@ -113,20 +113,16 @@ static void expect_jxr_pixels(const Image* im, const JxrSpec* spec, const char* 
 
     int tolerance = fixture_jxr_tolerance(spec);
 
-    for (int y = 0; y < im->h; ++y) {
-        for (int x = 0; x < im->w; ++x) {
-            pixel_bgra got  = test_image_px(im, x, y);
-            pixel_bgra want = fixture_jxr_pixel(spec, x, y);
+    pixel_bgra* want = (pixel_bgra*)malloc((size_t)im->w * (size_t)im->h * sizeof(pixel_bgra));
+    expect(want != NULL, "out of memory for the expected picture");
+    if (!want) return;
 
-            expect(channels_close(got, want, tolerance),
-                   "%s pixel %d,%d is %d,%d,%d,%d; the file says %d,%d,%d,%d",
-                   what, x, y,
-                   pixel_bgra_getr(got), pixel_bgra_getg(got),
-                   pixel_bgra_getb(got), pixel_bgra_geta(got),
-                   pixel_bgra_getr(want), pixel_bgra_getg(want),
-                   pixel_bgra_getb(want), pixel_bgra_geta(want));
-        }
-    }
+    for (int y = 0; y < im->h; ++y)
+        for (int x = 0; x < im->w; ++x)
+            want[(size_t)y * (size_t)im->w + (size_t)x] = fixture_jxr_pixel(spec, x, y);
+
+    expect_image_like(im, want, tolerance, "%s", what);
+    free(want);
 }
 
 /* A predicate that fires on its `stop_at`-th call. */
@@ -294,12 +290,6 @@ static void t28_6_a_gray_picture_fills_every_channel(void)
     if (jxr_decode_fixture("jxr_gray.jxr", &im)) {
         expect(!image_has_alpha(&im), "jxr_gray.jxr carries alpha");
         expect_jxr_pixels(&im, &JXR_GRAY, "jxr_gray.jxr");
-
-        pixel_bgra px = test_image_px(&im, 0, 0);
-        expect(pixel_bgra_getr(px) == pixel_bgra_getg(px) &&
-               pixel_bgra_getg(px) == pixel_bgra_getb(px),
-               "the gray pixel 0,0 is %d,%d,%d",
-               pixel_bgra_getr(px), pixel_bgra_getg(px), pixel_bgra_getb(px));
     }
     image_fini(&im);
 }
@@ -523,15 +513,8 @@ static void t28_16_a_16_bit_gray_picture_decodes(void)
     require_fixture_jxr_gray16_jxr();
     Image im;
     image_init(&im, test_app());
-    if (jxr_decode_fixture("jxr_gray16.jxr", &im)) {
+    if (jxr_decode_fixture("jxr_gray16.jxr", &im))
         expect_jxr_pixels(&im, &JXR_GRAY16, "jxr_gray16.jxr");
-
-        pixel_bgra px = test_image_px(&im, 0, 0);
-        expect(pixel_bgra_getr(px) == pixel_bgra_getg(px) &&
-               pixel_bgra_getg(px) == pixel_bgra_getb(px),
-               "the gray pixel 0,0 is %d,%d,%d",
-               pixel_bgra_getr(px), pixel_bgra_getg(px), pixel_bgra_getb(px));
-    }
     image_fini(&im);
 }
 

@@ -161,9 +161,11 @@ static void t11_33_a_decoding_side_keeps_the_media_pane(Window* win)
     ui_invalidate(window_render(win));
     Frame* after = test_frame_capture(win, window_render(win));
     int box_x = pane.x + tx, box_y = pane.y + ty;
-    expect(text_ink(after, box_x, box_y, box_x + tw, box_y + th) >
-           text_ink(before, box_x, box_y, box_x + tw, box_y + th),
-           "no loading text was drawn over the media the pane still holds");
+    int now = text_ink(after, box_x, box_y, box_x + tw, box_y + th);
+    int was = text_ink(before, box_x, box_y, box_x + tw, box_y + th);
+    expect(now > was, "no loading text was drawn over the media the pane still holds");
+    if (test_failure_count())
+        test_failure_image(after, box_x, box_y, box_x + tw - 1, box_y + th - 1, -1, -1);
 
     int rx0, ry0, rx1, ry1;
     test_media_display_rect(held, &rx0, &ry0, &rx1, &ry1);
@@ -220,13 +222,10 @@ static void t11_34_the_loading_text_survives_a_pan(Window* win)
     Frame* f = test_frame_capture(win, window_render(win));
 
     int box_x = pane.x + tx, box_y = pane.y + ty;
-    int pl, pt, pr, pb, pn;
-    gle_warnif(!ink_box(f, pane.x, pane.y, pane.x + pane.w, pane.y + pane.h,
-                        &pl, &pt, &pr, &pb, &pn));
-    expect(text_ink(f, box_x, box_y, box_x + tw, box_y + th) > 0,
-           "the loading text vanished when the pane was panned: ink in the pane "
-           "%d px at %d,%d..%d,%d, text box %d,%d %dx%d",
-           pn, pl, pt, pr, pb, box_x, box_y, tw, th);
+    expect_region_colour_count(f, box_x, box_y, box_x + tw - 1, box_y + th - 1,
+                               color_bgr_aspixel(app_config(test_app())->text_fg, 255),
+                               0, 1, 1000000,
+                               "the loading text vanished when the pane was panned");
 
     /* The media arrives: its own pixels replace the backdrop and the text. */
     test_loader_release(slow);
@@ -242,6 +241,9 @@ static void t11_34_the_loading_text_survives_a_pan(Window* win)
                    &left, &top, &right, &lower, &count), "the media pane is off screen");
     expect(right - left + 1 >= pane.w, "the media spans columns %d..%d, less than its pane",
            left, right);
+    if (test_failure_count())
+        test_failure_image(g, pane.x, pane.y, pane.x + pane.w - 1, pane.y + pane.h - 1,
+                           left, top);
 
     test_frame_free(f);
     test_frame_free(g);

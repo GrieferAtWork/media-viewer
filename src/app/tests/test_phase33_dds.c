@@ -116,18 +116,14 @@ static void expect_dds_pixels(const Image* im, const DdsSpec* spec, const char* 
 {
     expect(im->w == spec->w && im->h == spec->h, "%s decoded to %dx%d", what, im->w, im->h);
 
-    for (int y = 0; y < im->h; ++y) {
-        for (int x = 0; x < im->w; ++x) {
-            pixel_bgra got  = test_image_px(im, x, y);
-            pixel_bgra want = fixture_dds_pixel(spec, x, y);
+    pixel_bgra* want = (pixel_bgra*)malloc((size_t)im->w * (size_t)im->h * sizeof(pixel_bgra));
+    if (!want) { expect(false, "%s: out of memory for the expected picture", what); return; }
+    for (int y = 0; y < im->h; ++y)
+        for (int x = 0; x < im->w; ++x)
+            want[(size_t)y * (size_t)im->w + (size_t)x] = fixture_dds_pixel(spec, x, y);
 
-            expect(got == want,
-                   "%s pixel %d,%d is (%d,%d,%d,%d); the surface stores (%d,%d,%d,%d)",
-                   what, x, y,
-                   pixel_bgra_getr(got), pixel_bgra_getg(got), pixel_bgra_getb(got), pixel_bgra_geta(got),
-                   pixel_bgra_getr(want), pixel_bgra_getg(want), pixel_bgra_getb(want), pixel_bgra_geta(want));
-        }
-    }
+    expect_image_like(im, want, 0, "%s", what);
+    free(want);
 }
 
 /* A predicate that fires on its `stop_at`-th call. */
@@ -293,9 +289,8 @@ static void t33_4_the_masks_name_the_channels(void)
     Image im;
     image_init(&im, test_app());
     if (dds_picture("dds_rgb24.dds", &im)) {
-        pixel_bgra px = test_image_px(&im, 0, 0);
-        expect(pixel_bgra_geta(px) == 255, "a surface without an alpha mask has alpha %d",
-               pixel_bgra_geta(px));
+        expect_image_opaque(&im, 0, 0, im.w - 1, im.h - 1,
+                            "a surface without an alpha mask is opaque");
         expect(!image_has_alpha(&im), "dds_rgb24.dds reports alpha");
     }
     image_fini(&im);
@@ -303,9 +298,8 @@ static void t33_4_the_masks_name_the_channels(void)
     /* A 2-bit alpha keeps only four values. */
     image_init(&im, test_app());
     if (dds_picture("dds_r10a2.dds", &im)) {
-        pixel_bgra px = test_image_px(&im, 0, 0);
-        expect(pixel_bgra_geta(px) == 85, "an alpha of 100 stored in 2 bits reads as %d",
-               pixel_bgra_geta(px));
+        expect_image_is(&im, 0, 0, 0, 0, fixture_dds_pixel(&DDS_R10A2, 0, 0),
+                        "an alpha of 100 stored in 2 bits");
         expect(image_has_alpha(&im), "dds_r10a2.dds reports no alpha");
     }
     image_fini(&im);
@@ -328,18 +322,8 @@ static void t33_5_one_channel_is_luminance_or_alpha(void)
     for (int i = 0; i < (int)countof(cases); ++i) {
         Image im;
         image_init(&im, test_app());
-        if (dds_picture(cases[i].name, &im)) {
+        if (dds_picture(cases[i].name, &im))
             expect_dds_pixels(&im, cases[i].spec, cases[i].name);
-            for (int y = 0; y < im.h; ++y) {
-                for (int x = 0; x < im.w; ++x) {
-                    pixel_bgra px = test_image_px(&im, x, y);
-                    expect(pixel_bgra_getr(px) == pixel_bgra_getg(px) &&
-                           pixel_bgra_getg(px) == pixel_bgra_getb(px),
-                           "pixel %d,%d of a one-channel surface is (%d,%d,%d)",
-                           x, y, pixel_bgra_getr(px), pixel_bgra_getg(px), pixel_bgra_getb(px));
-                }
-            }
-        }
         image_fini(&im);
     }
 
@@ -365,15 +349,7 @@ static void t33_6_bc1_blocks_carry_two_colours(void)
         /* Every texel of a block is the block's colour: the 4x4 block at 0,0 is
            one flat colour. */
         pixel_bgra base = test_image_px(&im, 0, 0);
-        for (int y = 0; y < 4; ++y) {
-            for (int x = 0; x < 4; ++x) {
-                pixel_bgra px = test_image_px(&im, x, y);
-                expect(px == base, "texel %d,%d of block 0,0 is (%d,%d,%d); "
-                       "the block colour is (%d,%d,%d)", x, y,
-                       pixel_bgra_getr(px), pixel_bgra_getg(px), pixel_bgra_getb(px),
-                       pixel_bgra_getr(base), pixel_bgra_getg(base), pixel_bgra_getb(base));
-            }
-        }
+        expect_image_is(&im, 0, 0, 3, 3, base, "block 0,0 is not one flat colour");
         expect(!image_has_alpha(&im), "dds_bc1.dds reports alpha");
     }
     image_fini(&im);
@@ -385,14 +361,9 @@ static void t33_6_bc1_blocks_carry_two_colours(void)
         expect_dds_pixels(&im, &DDS_BC1_RAMP, "dds_bc1_ramp.dds");
 
         pixel_bgra mid = test_image_px(&im, 2, 0);
-        expect(pixel_bgra_geta(mid) == 255, "the midpoint texel has alpha %d",
-               pixel_bgra_geta(mid));
-        pixel_bgra inv = test_image_px(&im, 3, 0);
-        expect(pixel_bgra_getr(inv) == 0 && pixel_bgra_getg(inv) == 0 &&
-               pixel_bgra_getb(inv) == 0 && pixel_bgra_geta(inv) == 0,
-               "index 3 of a BC1 block reads as (%d,%d,%d,%d)",
-               pixel_bgra_getr(inv), pixel_bgra_getg(inv),
-               pixel_bgra_getb(inv), pixel_bgra_geta(inv));
+        expect_image_close(&im, 2, 0, 2, 0, pixel_bgra_witha(mid, 255), 0,
+                           "the midpoint texel is not opaque");
+        expect_image_is(&im, 3, 0, 3, 0, 0, "index 3 of a BC1 block is not transparent black");
         expect(image_has_alpha(&im), "the transparent BC1 texels report no alpha");
     }
     image_fini(&im);
@@ -403,14 +374,8 @@ static void t33_6_bc1_blocks_carry_two_colours(void)
     if (dds_picture("dds_bc1_trans.dds", &im)) {
         expect_dds_pixels(&im, &DDS_BC1_TRANS, "dds_bc1_trans.dds");
         expect(image_has_alpha(&im), "a fully transparent surface reports no alpha");
-        for (int y = 0; y < im.h; ++y) {
-            for (int x = 0; x < im.w; ++x) {
-                pixel_bgra px = test_image_px(&im, x, y);
-                expect(px == 0, "texel %d,%d is (%d,%d,%d,%d)", x, y,
-                       pixel_bgra_getr(px), pixel_bgra_getg(px),
-                       pixel_bgra_getb(px), pixel_bgra_geta(px));
-            }
-        }
+        expect_image_is(&im, 0, 0, im.w - 1, im.h - 1, 0,
+                        "a fully transparent surface has a texel with a value");
     }
     image_fini(&im);
 
@@ -420,15 +385,8 @@ static void t33_6_bc1_blocks_carry_two_colours(void)
     if (dds_picture("dds_bc1_opaque.dds", &im)) {
         expect_dds_pixels(&im, &DDS_BC1_OPAQUE, "dds_bc1_opaque.dds");
 
-        pixel_bgra black = test_image_px(&im, 1, 0);
-        expect(pixel_bgra_getr(black) == 0 && pixel_bgra_getg(black) == 0 &&
-               pixel_bgra_getb(black) == 0,
-               "index 1 of a block with colour1 0 reads as (%d,%d,%d,%d)",
-               pixel_bgra_getr(black), pixel_bgra_getg(black),
-               pixel_bgra_getb(black), pixel_bgra_geta(black));
-        expect(pixel_bgra_geta(black) == 255,
-               "a black texel of an opaque BC1 block has alpha %d",
-               pixel_bgra_geta(black));
+        expect_image_is(&im, 1, 0, 1, 0, fixture_dds_pixel(&DDS_BC1_OPAQUE, 1, 0),
+                        "index 1 of a block with colour1 0");
         expect(!image_has_alpha(&im), "dds_bc1_opaque.dds reports alpha");
     }
     image_fini(&im);
@@ -445,18 +403,12 @@ static void t33_7_bc2_stores_a_per_texel_alpha(void)
         expect_dds_pixels(&im, &DDS_BC2, "dds_bc2.dds");
 
         /* The colour is the block's, the alpha is the texel's. */
-        pixel_bgra p0 = test_image_px(&im, 0, 0);
-        pixel_bgra p1 = test_image_px(&im, 1, 0);
-        expect(pixel_bgra_getr(p0) == pixel_bgra_getr(p1) &&
-               pixel_bgra_getg(p0) == pixel_bgra_getg(p1) &&
-               pixel_bgra_getb(p0) == pixel_bgra_getb(p1),
-               "texels 0,0 and 1,0 of one block differ in colour: "
-               "(%d,%d,%d) and (%d,%d,%d)",
-               pixel_bgra_getr(p0), pixel_bgra_getg(p0), pixel_bgra_getb(p0),
-               pixel_bgra_getr(p1), pixel_bgra_getg(p1), pixel_bgra_getb(p1));
-        expect(pixel_bgra_geta(p0) == 255 && pixel_bgra_geta(p1) == 187,
-               "the nibbles of texels 0,0 and 1,0 read as %d and %d",
-               pixel_bgra_geta(p0), pixel_bgra_geta(p1));
+        expect_image_rgb_is(&im, 0, 0, 1, 0, fixture_dds_pixel(&DDS_BC2, 0, 0), 0,
+                            "texels of one block share the colour");
+        expect_image_is(&im, 0, 0, 0, 0, fixture_dds_pixel(&DDS_BC2, 0, 0),
+                        "the nibble of texel 0,0");
+        expect_image_is(&im, 1, 0, 1, 0, fixture_dds_pixel(&DDS_BC2, 1, 0),
+                        "the nibble of texel 1,0");
         expect(image_has_alpha(&im), "dds_bc2.dds reports no alpha");
     }
     image_fini(&im);
@@ -472,10 +424,10 @@ static void t33_8_bc3_interpolates_two_alpha_values(void)
     image_init(&im, test_app());
     if (dds_picture("dds_bc3.dds", &im)) {
         expect_dds_pixels(&im, &DDS_BC3, "dds_bc3.dds");
-        pixel_bgra px = test_image_px(&im, 0, 0);
-        int a = pixel_bgra_geta(px);
-        expect((a < 255) == image_has_alpha(&im), "dds_bc3.dds has alpha %d and reports "
-               "the alpha flag %d", a, image_has_alpha(&im) ? 1 : 0);
+        expect((pixel_bgra_geta(fixture_dds_pixel(&DDS_BC3, 0, 0)) < 255) ==
+               image_has_alpha(&im),
+               "dds_bc3.dds has a partly transparent texel and reports the alpha "
+               "flag %d", image_has_alpha(&im) ? 1 : 0);
     }
     image_fini(&im);
 
@@ -483,16 +435,15 @@ static void t33_8_bc3_interpolates_two_alpha_values(void)
        alpha1 and codes 2 and 3 step down from alpha0 in sevenths. */
     image_init(&im, test_app());
     if (dds_picture("dds_bc3_ramp.dds", &im)) {
+        pixel_bgra ramp[4] = {
+            fixture_dds_pixel(&DDS_BC3_RAMP, 0, 0), fixture_dds_pixel(&DDS_BC3_RAMP, 1, 0),
+            fixture_dds_pixel(&DDS_BC3_RAMP, 2, 0), fixture_dds_pixel(&DDS_BC3_RAMP, 3, 0)
+        };
+        Frame row = test_frame_view(im.bgra, 4, 1);
+        Frame ref = test_frame_view(ramp, 4, 1);
+        expect_region_like(&row, 0, 0, 3, 0, &ref, 0, 0, 0,
+                           "codes 0,1,2,3 of a block with alpha0 and alpha1 0");
         expect_dds_pixels(&im, &DDS_BC3_RAMP, "dds_bc3_ramp.dds");
-
-        pixel_bgra p0 = test_image_px(&im, 0, 0);
-        pixel_bgra p1 = test_image_px(&im, 1, 0);
-        pixel_bgra p2 = test_image_px(&im, 2, 0);
-        pixel_bgra p3 = test_image_px(&im, 3, 0);
-        int a0 = pixel_bgra_geta(p0), a1 = pixel_bgra_geta(p1),
-            a2 = pixel_bgra_geta(p2), a3 = pixel_bgra_geta(p3);
-        expect(a1 == 0 && a2 == (6 * a0) / 7 && a3 == (5 * a0) / 7,
-               "codes 1,2,3 of a block with alpha0=%d give %d, %d, %d", a0, a1, a2, a3);
     }
     image_fini(&im);
 }
@@ -543,14 +494,8 @@ static void t33_10_a_surface_of_odd_size_is_clipped(void)
         expect(im.w == 6 && im.h == 5, "dds_bc1_odd.dds decoded to %dx%d", im.w, im.h);
 
         /* The last block column and row hold texels outside the surface. */
-        pixel_bgra got  = test_image_px(&im, 5, 4);
-        pixel_bgra want = fixture_dds_pixel(&DDS_BC1_ODD, 5, 4);
-        expect(pixel_bgra_getr(got) == pixel_bgra_getr(want) &&
-               pixel_bgra_getg(got) == pixel_bgra_getg(want) &&
-               pixel_bgra_getb(got) == pixel_bgra_getb(want),
-               "texel 5,4 is (%d,%d,%d); its block colour is (%d,%d,%d)",
-               pixel_bgra_getr(got), pixel_bgra_getg(got), pixel_bgra_getb(got),
-               pixel_bgra_getr(want), pixel_bgra_getg(want), pixel_bgra_getb(want));
+        expect_image_rgb_is(&im, 5, 4, 5, 4, fixture_dds_pixel(&DDS_BC1_ODD, 5, 4), 0,
+                            "texel 5,4 takes its block colour");
     }
     image_fini(&im);
 }

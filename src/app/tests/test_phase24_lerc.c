@@ -103,23 +103,18 @@ static void expect_lerc_rgb(const Image* im, unsigned int seed, bool alpha,
 {
     expect(im->w > 0 && im->h > 0, "%s decoded to %dx%d", what, im->w, im->h);
 
+    pixel_bgra* want = (pixel_bgra*)malloc((size_t)im->w * (size_t)im->h * sizeof(pixel_bgra));
+    if (!want) { expect(false, "%s: out of memory for the expected picture", what); return; }
     for (int y = 0; y < im->h; ++y) {
         for (int x = 0; x < im->w; ++x) {
-            pixel_bgra got  = test_image_px(im, x, y);
-            pixel_bgra want = fixture_expected_pixel(seed, x, y);
-            if (alpha) want = pixel_bgra_witha(want, (int)fixture_alpha_at(seed, x, y));
-
-            expect(pixel_bgra_getr(got) == pixel_bgra_getr(want) &&
-                   pixel_bgra_getg(got) == pixel_bgra_getg(want) &&
-                   pixel_bgra_getb(got) == pixel_bgra_getb(want),
-                   "%s pixel %d,%d is %d,%d,%d; the blob says %d,%d,%d",
-                   what, x, y, pixel_bgra_getr(got), pixel_bgra_getg(got), pixel_bgra_getb(got),
-                   pixel_bgra_getr(want), pixel_bgra_getg(want), pixel_bgra_getb(want));
-            expect(pixel_bgra_geta(got) == pixel_bgra_geta(want),
-                   "%s pixel %d,%d has alpha %d, not %d",
-                   what, x, y, pixel_bgra_geta(got), pixel_bgra_geta(want));
+            pixel_bgra px = fixture_expected_pixel(seed, x, y);
+            if (alpha) px = pixel_bgra_witha(px, (int)fixture_alpha_at(seed, x, y));
+            want[(size_t)y * (size_t)im->w + (size_t)x] = px;
         }
     }
+
+    expect_image_like(im, want, 0, "%s", what);
+    free(want);
 }
 
 /* Every pixel of a seeded gray fixture is the luminance of that coordinate. */
@@ -128,17 +123,16 @@ static void expect_lerc_gray(const Image* im, unsigned int seed, const char* wha
     expect(im->w > 0 && im->h > 0, "%s decoded to %dx%d", what, im->w, im->h);
     expect(!image_has_alpha(im), "%s carries alpha it does not have", what);
 
-    for (int y = 0; y < im->h; ++y) {
+    pixel_bgra* want = (pixel_bgra*)malloc((size_t)im->w * (size_t)im->h * sizeof(pixel_bgra));
+    if (!want) { expect(false, "%s: out of memory for the expected picture", what); return; }
+    for (int y = 0; y < im->h; ++y)
         for (int x = 0; x < im->w; ++x) {
-            int want = (int)fixture_gray_at(seed, x, y);
-            pixel_bgra got = test_image_px(im, x, y);
-            expect(pixel_bgra_getr(got) == want && pixel_bgra_getg(got) == want &&
-                   pixel_bgra_getb(got) == want && pixel_bgra_geta(got) == 255,
-                   "%s pixel %d,%d is %d,%d,%d,%d; the blob says %d gray",
-                   what, x, y, pixel_bgra_getr(got), pixel_bgra_getg(got),
-                   pixel_bgra_getb(got), pixel_bgra_geta(got), want);
+            int gray = (int)fixture_gray_at(seed, x, y);
+            want[(size_t)y * (size_t)im->w + (size_t)x] = pixel_bgra_of(gray, gray, gray, 255);
         }
-    }
+
+    expect_image_like(im, want, 0, "%s", what);
+    free(want);
 }
 
 /* A float ramp: the blob's value range maps to 0..255 along `axis`. */
@@ -147,18 +141,17 @@ static void expect_lerc_ramp(const Image* im, int axis, int steps, const char* w
     expect(im->w > 0 && im->h > 0, "%s decoded to %dx%d", what, im->w, im->h);
     expect(!image_has_alpha(im), "%s carries alpha it does not have", what);
 
-    for (int y = 0; y < im->h; ++y) {
+    pixel_bgra* want = (pixel_bgra*)malloc((size_t)im->w * (size_t)im->h * sizeof(pixel_bgra));
+    if (!want) { expect(false, "%s: out of memory for the expected picture", what); return; }
+    for (int y = 0; y < im->h; ++y)
         for (int x = 0; x < im->w; ++x) {
             int i = (axis == 2) ? y : x;
-            int want = (int)(255.0 * i / (double)steps + 0.5);
-            pixel_bgra got = test_image_px(im, x, y);
-            expect(pixel_bgra_getr(got) == want && pixel_bgra_getg(got) == want &&
-                   pixel_bgra_getb(got) == want && pixel_bgra_geta(got) == 255,
-                   "%s pixel %d,%d is %d,%d,%d,%d; the ramp says %d gray",
-                   what, x, y, pixel_bgra_getr(got), pixel_bgra_getg(got),
-                   pixel_bgra_getb(got), pixel_bgra_geta(got), want);
+            int gray = (int)(255.0 * i / (double)steps + 0.5);
+            want[(size_t)y * (size_t)im->w + (size_t)x] = pixel_bgra_of(gray, gray, gray, 255);
         }
-    }
+
+    expect_image_like(im, want, 0, "%s", what);
+    free(want);
 }
 
 /* ------------------------------------- T24.1 Lerc is routed to liblerc */
@@ -311,24 +304,20 @@ static void t24_7_masked_pixels_are_transparent(void)
     expect(out.w == 18 && out.h == 14, "lerc_masked.lerc2 decoded to %dx%d", out.w, out.h);
     expect(image_has_alpha(&out), "lerc_masked.lerc2 has no transparent pixel");
 
-    for (int y = 0; y < out.h; ++y) {
-        for (int x = 0; x < out.w; ++x) {
-            pixel_bgra px = test_image_px(&out, x, y);
-            if ((x + y) % 3 == 0) {
-                expect(pixel_bgra_geta(px) == 0 && pixel_bgra_getr(px) == 0 &&
-                       pixel_bgra_getg(px) == 0 && pixel_bgra_getb(px) == 0,
-                       "lerc_masked.lerc2 pixel %d,%d is marked invalid but is %d,%d,%d,%d",
-                       x, y, pixel_bgra_getr(px), pixel_bgra_getg(px),
-                       pixel_bgra_getb(px), pixel_bgra_geta(px));
-            } else {
-                int want = (int)fixture_gray_at(44, x, y);
-                expect(pixel_bgra_geta(px) == 255 && pixel_bgra_getr(px) == want &&
-                       pixel_bgra_getg(px) == want && pixel_bgra_getb(px) == want,
-                       "lerc_masked.lerc2 pixel %d,%d is %d,%d,%d,%d; the blob says %d gray",
-                       x, y, pixel_bgra_getr(px), pixel_bgra_getg(px),
-                       pixel_bgra_getb(px), pixel_bgra_geta(px), want);
+    pixel_bgra* want = (pixel_bgra*)malloc((size_t)out.w * (size_t)out.h * sizeof(pixel_bgra));
+    expect(want != NULL, "out of memory for the expected picture");
+    if (want) {
+        for (int y = 0; y < out.h; ++y)
+            for (int x = 0; x < out.w; ++x) {
+                if ((x + y) % 3 == 0)
+                    want[(size_t)y * (size_t)out.w + (size_t)x] = 0;
+                else {
+                    int v = (int)fixture_gray_at(44, x, y);
+                    want[(size_t)y * (size_t)out.w + (size_t)x] = pixel_bgra_of(v, v, v, 255);
+                }
             }
-        }
+        expect_image_like(&out, want, 0, "the mask of lerc_masked.lerc2");
+        free(want);
     }
 
     image_fini(&out);
@@ -376,24 +365,36 @@ static void t24_10_lerc1_blob_decodes(void)
     /* The blob's value range maps to 0..255, so both extremes appear, and a
        pixel is either fully opaque or fully transparent. */
     int low = -1, high = -1;
+    int low_x = -1, low_y = -1, high_x = -1, high_y = -1;
     for (int y = 0; y < out.h; ++y) {
         for (int x = 0; x < out.w; ++x) {
             pixel_bgra px = test_image_px(&out, x, y);
             int a = pixel_bgra_geta(px);
-            expect(a == 0 || a == 255, "lerc1_world.lerc1 pixel %d,%d has alpha %d",
-                   x, y, a);
+            if (a != 0 && a != 255) {
+                expect(false, "lerc1_world.lerc1 pixel %d,%d has alpha %d", x, y, a);
+                Frame f = test_frame_view(out.bgra, out.w, out.h);
+                test_failure_image(&f, x, y, x, y, x, y);
+                return;
+            }
             if (a == 255) {
                 int r = pixel_bgra_getr(px);
-                expect(r == pixel_bgra_getg(px) && r == pixel_bgra_getb(px),
-                       "lerc1_world.lerc1 pixel %d,%d is %d,%d,%d",
-                       x, y, r, pixel_bgra_getg(px), pixel_bgra_getb(px));
-                if (low < 0 || r < low) low = r;
-                if (r > high) high = r;
+                expect_image_close(&out, x, y, x, y, pixel_bgra_of(r, r, r, 255), 0,
+                                   "a lerc1_world.lerc1 pixel is not grey");
+                if (low < 0 || r < low) { low = r; low_x = x; low_y = y; }
+                if (high < 0 || r > high) { high = r; high_x = x; high_y = y; }
             }
         }
     }
-    expect(low == 0, "the darkest opaque pixel of lerc1_world.lerc1 is %d", low);
-    expect(high == 255, "the brightest opaque pixel of lerc1_world.lerc1 is %d", high);
+    if (low != 0) {
+        expect(false, "the darkest opaque pixel of lerc1_world.lerc1 is %d", low);
+        Frame f = test_frame_view(out.bgra, out.w, out.h);
+        test_failure_image(&f, 0, 0, out.w - 1, out.h - 1, low_x, low_y);
+    }
+    if (high != 255) {
+        expect(false, "the brightest opaque pixel of lerc1_world.lerc1 is %d", high);
+        Frame f = test_frame_view(out.bgra, out.w, out.h);
+        test_failure_image(&f, 0, 0, out.w - 1, out.h - 1, high_x, high_y);
+    }
     image_fini(&out);
 }
 

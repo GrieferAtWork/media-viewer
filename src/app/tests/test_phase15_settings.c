@@ -457,22 +457,6 @@ static void t15_13_all_page_scrolls_and_filters(void)
 
 /* ----------------------------------------------------------- pixel checks */
 
-/* Pixels in the rectangle that differ from the one at its top-left corner: a
-   face filled with a single brush shows text as differing pixels. */
-static int differing_pixels(const Frame* f, int x, int y, int w, int h)
-{
-    pixel_bgra base = test_frame_px(f, x, y);
-
-    int n = 0;
-    for (int yy = y; yy < y + h; ++yy)
-        for (int xx = x; xx < x + w; ++xx) {
-            pixel_bgra px = test_frame_px(f, xx, yy);
-            if (pixel_bgra_getr(px) != pixel_bgra_getr(base) ||
-                pixel_bgra_getg(px) != pixel_bgra_getg(base) ||
-                pixel_bgra_getb(px) != pixel_bgra_getb(base)) ++n;
-        }
-    return n;
-}
 
 static Frame* capture_settings(const SettingsWindow* s)
 {
@@ -501,8 +485,9 @@ static void t15_14_tab_strip_paints_and_fits(void)
         expect(test_settings_tab_rect(s, i, &x, &y, &w, &h), "tab %d has no rectangle", i);
         expect(x >= 0 && y >= 0 && x + w <= cw, "the '%s' tab button sticks out of the window",
                test_settings_tab_id(s, i));
-        expect(differing_pixels(f, x, y, w, h) > 30, "the '%s' tab button has no label",
-               test_settings_tab_id(s, i));
+        expect_region_has_ink(f, x, y, x + w - 1, y + h - 1, 31,
+                              "the '%s' tab button has no label",
+                              test_settings_tab_id(s, i));
     }
 
     test_frame_free(f);
@@ -535,7 +520,8 @@ static void t15_15_row_labels_are_painted(void)
         int x, y, w, h;
         expect(test_settings_label_rect(s, table[i].name, &x, &y, &w, &h),
                "the '%s' row has no label rectangle", table[i].name);
-        expect(differing_pixels(f, x, y, w, h) > 20, "the '%s' row label is blank", table[i].name);
+        expect_region_has_ink(f, x, y, x + w - 1, y + h - 1, 21,
+                              "the '%s' row label is blank", table[i].name);
         test_frame_free(f);
         ++checked;
     }
@@ -564,31 +550,46 @@ static void t15_16_swatch_visible_against_dark_panel(void)
     Frame* f = capture_settings(s);
     if (!f) { settings_window_close(s); return; }
 
-    pixel_bgra swatch = test_frame_px(f, x + w / 2, y + h / 2);
-    expect(swatch != 0, "the swatch is outside the capture");
-    expect(colours_close(pixel_bgra_ascolor(swatch), want, 8),
-           "the swatch shows %d,%d,%d, expected %d,%d,%d",
-           pixel_bgra_getr(swatch), pixel_bgra_getg(swatch), pixel_bgra_getb(swatch),
-           color_bgr_getr(want), color_bgr_getg(want), color_bgr_getb(want));
+    expect_region_close(f, x + w / 2, y + h / 2, x + w / 2, y + h / 2,
+                        color_bgr_aspixel(want, 255), 8,
+                        "the swatch does not show the configured colour");
 
     /* The page beside the swatch is the panel colour: the swatch has to stand
        out from it. */
-    expect(differing_pixels(f, x - 3, y + h / 2, w + 3, 1) > 0,
-           "the swatch is the same colour as the page next to it");
-    expect(differing_pixels(f, x, y, w, h) > 0, "the swatch has no frame");
+    expect_region_has_ink(f, x - 3, y + h / 2, x + w - 1, y + h / 2, 1,
+                          "the swatch is the same colour as the page next to it");
+    expect_region_has_ink(f, x, y, x + w - 1, y + h - 1, 1, "the swatch has no frame");
 
     test_frame_free(f);
     settings_window_close(s);
 }
 
-static int ink_count(HWND hwnd, const Frame* f)
+/* The face of a control must hold ink: at least `min` pixels differ from its
+   top-left one. A blank face is dumped for review. */
+static void expect_widget_has_ink(HWND hwnd, const Frame* f, int min,
+                                  const char* format, ...)
 {
+    va_list ap;
+    va_start(ap, format);
+    char* what = heap_format_v(format, ap);
+    va_end(ap);
+
     RECT rc;
-    if (!app_GetWindowRect(test_app(), hwnd, &rc)) return 0;
+    if (!app_GetWindowRect(test_app(), hwnd, &rc)) {
+        expect(false, "%s: the control has no rectangle", what);
+        free(what);
+        return;
+    }
     POINT tl = { rc.left, rc.top };
     HWND parent = app_GetParent(test_app(), hwnd);
-    if (!parent || !app_ScreenToClient(test_app(), parent, &tl)) return 0;
-    return differing_pixels(f, tl.x, tl.y, rc.right - rc.left, rc.bottom - rc.top);
+    if (!parent || !app_ScreenToClient(test_app(), parent, &tl)) {
+        expect(false, "%s: the control is not inside the window", what);
+        free(what);
+        return;
+    }
+    expect_region_has_ink(f, tl.x, tl.y, rc.right - rc.left + tl.x - 1,
+                          rc.bottom - rc.top + tl.y - 1, min, "%s", what);
+    free(what);
 }
 
 /* -------------------------------------------------------------- T15.17 */
@@ -604,13 +605,14 @@ static void t15_17_footer_status_and_buttons(void)
 
     int x, y, w, h;
     expect(test_settings_status_rect(s, &x, &y, &w, &h), "the status line has no rectangle");
-    expect(differing_pixels(f, x, y, w, h) > 10, "the status line is blank");
+    expect_region_has_ink(f, x, y, x + w - 1, y + h - 1, 11, "the status line is blank");
 
     for (int i = 0; i < 3; ++i) {
         const char* name = (i == 0) ? "apply" : (i == 1) ? "save" : "cancel";
         HWND btn = test_settings_button(s, name);
         expect(btn != NULL, "there is no '%s' button", name);
-        expect(ink_count(btn, f) > 10, "the '%s' button face is blank", name);
+        expect_widget_has_ink(btn, f, 11,
+                              "the '%s' button face is blank", name);
     }
 
     test_frame_free(f);
@@ -708,21 +710,12 @@ static void t15_44_headings_are_bold_and_options_indented(void)
     if (!f) { settings_window_close(s); return; }
 
     color_bgr bg = cfg->display_bg;
-    bool heading_ink = false, gap_ink = false;
-    for (int y = hy; y < hy + hh; ++y) {
-        for (int x = hx; x < hx + indent; ++x) {
-            pixel_bgra px = test_frame_px(f, x, y);
-            if (!colours_close(pixel_bgra_ascolor(px), bg, 8)) heading_ink = true;
-        }
-    }
-    for (int y = ly; y < ly + lh; ++y) {
-        for (int x = pad; x < pad + indent; ++x) {
-            pixel_bgra px = test_frame_px(f, x, y);
-            if (!colours_close(pixel_bgra_ascolor(px), bg, 8)) gap_ink = true;
-        }
-    }
-    expect(heading_ink, "the heading text is not painted at its padding edge");
-    expect(!gap_ink, "an option is painted in the indented strip at its left");
+    expect_region_ink(f, hx, hy, hx + indent - 1, hy + hh - 1,
+                      color_bgr_aspixel(bg, 255), 1,
+                      "the heading text is not painted at its padding edge");
+    expect_region_rgb_is(f, pad, ly, pad + indent - 1, ly + lh - 1,
+                         color_bgr_aspixel(bg, 255), 8,
+                         "an option is painted in the indented strip at its left");
     test_frame_free(f);
     settings_window_close(s);
 }
@@ -793,14 +786,9 @@ static void t15_48_warnings_sit_in_the_status_band(void)
     Frame* f = test_window_capture(hwnd);
     if (f) {
         color_bgr ink = cfg->text_fg;
-        int painted = 0;
-        for (int y = wy; y < wy + wh; ++y) {
-            for (int x = wx; x < wx + ww; ++x) {
-                pixel_bgra px = test_frame_px(f, x, y);
-                if (colours_close(pixel_bgra_ascolor(px), ink, 8)) ++painted;
-            }
-        }
-        expect(painted > 0, "the warning line paints no ink");
+        expect_region_colour_count(f, wx, wy, wx + ww - 1, wy + wh - 1,
+                                   color_bgr_aspixel(ink, 255), 8, 1, 1000000,
+                                   "the warning line paints no ink");
         test_frame_free(f);
     }
     settings_window_close(s);

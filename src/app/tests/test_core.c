@@ -6,6 +6,7 @@
 #include "../test_context.h"
 #include "fixtures.h"
 #include "../util.h"
+#include "../image.h"
 #include "../window.h"
 #include "../render.h"
 #include "../config.h"
@@ -270,92 +271,539 @@ void _test_commit_failure(const char* fmt, ...)
     ctx->failure_line = 0;
 }
 
-static void mark_red(unsigned char* px, int w, int h, int x, int y)
+static void mark_colour(pixel_bgra* px, int w, int h, int x, int y, color_bgr colour)
 {
     if (x < 0 || y < 0 || x >= w || y >= h) return;
-    size_t i = ((size_t)y * (size_t)w + (size_t)x) * 4;
-    px[i] = 255; px[i + 1] = 0; px[i + 2] = 0; px[i + 3] = 255;
+    pixel_bgra_wr(px + (size_t)y * (size_t)w + (size_t)x, color_bgr_aspixel(colour, 255));
 }
 
-/* Write a PNG of the frame with the offending region outlined in red, so a
-   failing assertion is debuggable without eyeballing the GUI. */
-static void dump_failure_frame(const Frame* f, int x0, int y0, int x1, int y1)
-{
-    if (!f) return;
+static const color_bgr outline_colour = color_bgr_of(0, 0, 255);   /* red */
+static const color_bgr marker_colour  = color_bgr_of(0, 255, 255); /* yellow */
 
-    unsigned char* copy = malloc((size_t)f->w * f->h * 4);
+/* Write a PNG of the picture with the compared region outlined in red and the
+   offending pixel filled yellow, so a failing pixel assertion is debuggable
+   without eyeballing the GUI. The first failure of a test writes
+   `fail-<id>.png`; later ones of the same test get a `-<n>` suffix. */
+void test_failure_image(const Frame* f, int x0, int y0, int x1, int y1,
+                        int bad_x, int bad_y)
+{
+    if (!f || f->w <= 0 || f->h <= 0 || !f->bgra) return;
+
+    size_t count = (size_t)f->w * (size_t)f->h;
+    pixel_bgra* copy = (pixel_bgra*)malloc(count * sizeof(pixel_bgra));
     if (!copy) return;
 
-    const pixel_bgra* src = f->bgra;
-    for (size_t i = 0; i < (size_t)f->w * (size_t)f->h; ++i) {
-        pixel_bgra px = src[i];
-        copy[i * 4 + 0] = pixel_bgra_getr(px);   /* R */
-        copy[i * 4 + 1] = pixel_bgra_getg(px);   /* G */
-        copy[i * 4 + 2] = pixel_bgra_getb(px);   /* B */
-        copy[i * 4 + 3] = pixel_bgra_geta(px);   /* A */
-    }
+    memcpy(copy, f->bgra, count * sizeof(pixel_bgra));
 
     for (int x = x0; x <= x1; ++x) {
-        mark_red(copy, f->w, f->h, x, y0);
-        mark_red(copy, f->w, f->h, x, y1);
+        mark_colour(copy, f->w, f->h, x, y0, outline_colour);
+        mark_colour(copy, f->w, f->h, x, y1, outline_colour);
     }
     for (int y = y0; y <= y1; ++y) {
-        mark_red(copy, f->w, f->h, x0, y);
-        mark_red(copy, f->w, f->h, x1, y);
+        mark_colour(copy, f->w, f->h, x0, y, outline_colour);
+        mark_colour(copy, f->w, f->h, x1, y, outline_colour);
     }
+    mark_colour(copy, f->w, f->h, bad_x, bad_y, marker_colour);
 
-    const char* id = test_context()->current_id;
-    char* name = heap_format("fail-%s.png", id);
+    /* The copy is a BGRA raster; PNG wants RGBA. */
+    pixels_to_bgra(copy, count);
+
+    TestContext* ctx = test_context();
+    const char* id = ctx->current_id;
+    if (!id || !*id) id = "unknown";
+
+    int n = ctx->failure_images++;
+    char* name = n ? heap_format("fail-%s-%d.png", id, n) : heap_format("fail-%s.png", id);
     char* path = name ? heap_join_path(selftest_dir(), name) : NULL;
-    if (path) test_write_png_rgba(path, f->w, f->h, copy);
+    if (path) test_write_png_rgba(path, f->w, f->h, (const unsigned char*)copy);
     free(name);
     free(path);
     free(copy);
 }
 
-void expect_region_is(const Frame* f, int x0, int y0, int x1, int y1,
-                      pixel_bgra want, const char* what)
+/* Write a coverage mask (one byte per cell, 0 = empty, 255 = fully covered) as a
+   grey picture, so glyph coverage failures are reviewable the same way pixels
+   are. Two masks go side by side, separated by a black column. */
+void test_failure_mask(const unsigned char* first, int w, int h,
+                       const unsigned char* second, int w2, int h2)
 {
-    if (!f) {
-        record_failure("no frame to compare against");
-        return;
-    }
+    int total_w = w + (second ? 1 + w2 : 0);
+    int total_h = h > h2 ? h : h2;
+    if (total_w <= 0 || total_h <= 0) return;
 
-    if (x1 < x0 || y1 < y0 || x0 < 0 || y0 < 0 || x1 >= f->w || y1 >= f->h) {
-        char* msg = heap_format("%s: region (%d,%d)-(%d,%d) is outside the "
-                                "%dx%d captured frame", what, x0, y0, x1, y1,
-                                f->w, f->h);
-        record_failure(msg);
-        free(msg);
-        return;
-    }
+    pixel_bgra* px = (pixel_bgra*)malloc((size_t)total_w * (size_t)total_h * sizeof(pixel_bgra));
+    if (!px) return;
 
-    pixel_bgra got = 0;
-    int bad_x = -1, bad_y = -1;
-    for (int y = y0; y <= y1 && bad_x < 0; ++y) {
-        for (int x = x0; x <= x1; ++x) {
-            got = test_frame_px(f, x, y);
-            if (got != want) {
-                bad_x = x; bad_y = y;
-                break;
+    for (int y = 0; y < total_h; ++y) {
+        for (int x = 0; x < total_w; ++x) {
+            pixel_bgra v = pixel_bgra_of(0, 0, 0, 255);
+            if (x < w && y < h) {
+                int c = first[(size_t)y * (size_t)w + (size_t)x];
+                v = pixel_bgra_of(c, c, c, 255);
+            } else if (second && x > w && y < h2) {
+                int c = second[(size_t)y * (size_t)w2 + (size_t)(x - w - 1)];
+                v = pixel_bgra_of(c, c, c, 255);
             }
+            px[(size_t)y * (size_t)total_w + (size_t)x] = v;
         }
     }
 
-    if (bad_x < 0) return;
+    Frame f = test_frame_view(px, total_w, total_h);
+    test_failure_image(&f, 0, 0, w - 1, h - 1, -1, -1);
+    free(px);
+}
 
-    char* msg = heap_format("%s: region (%d,%d)-(%d,%d) expected %d,%d,%d,%d "
-                            "but got %d,%d,%d,%d at (%d,%d)",
-                            what, x0, y0, x1, y1,
-                            pixel_bgra_getr(want), pixel_bgra_getg(want),
-                            pixel_bgra_getb(want), pixel_bgra_geta(want),
-                            pixel_bgra_getr(got), pixel_bgra_getg(got),
-                            pixel_bgra_getb(got), pixel_bgra_geta(got),
-                            bad_x, bad_y);
+/* Both regions must exist; records the reason and returns false when they do not. */
+static bool regions_comparable(const Frame* a, int x0, int y0, int x1, int y1,
+                               const Frame* b, int bx0, int by0,
+                               const char* format, va_list ap)
+{
+    if (!a) {
+        record_failure("no frame to compare against");
+        return false;
+    }
+
+    if (x1 < x0 || y1 < y0 || x0 < 0 || y0 < 0 || x1 >= a->w || y1 >= a->h) {
+        char* what = heap_format_v(format, ap);
+        char* msg = heap_format("%s: region (%d,%d)-(%d,%d) is outside the "
+                                "%dx%d captured frame",
+                                what ? what : "the pixel check",
+                                x0, y0, x1, y1, a->w, a->h);
+        record_failure(msg);
+        free(msg);
+        free(what);
+        return false;
+    }
+
+    if (b) {
+        int b_x1 = bx0 + (x1 - x0), b_y1 = by0 + (y1 - y0);
+        if (bx0 < 0 || by0 < 0 || b_x1 >= b->w || b_y1 >= b->h) {
+            char* what = heap_format_v(format, ap);
+            char* msg = heap_format("%s: the compared region starts at (%d,%d) of "
+                                    "a %dx%d picture, which is too small for it",
+                                    what ? what : "the pixel check", bx0, by0, b->w, b->h);
+            record_failure(msg);
+            free(msg);
+            free(what);
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/* Compare the region (x0,y0)-(x1,y1) of `a` with the equally sized region of
+   `b` that starts at (bx0,by0); `b == NULL` compares against the solid colour
+   `want`. The first pixel whose channels differ by more than `tolerance` is
+   reported and written to the failure image. `check_alpha` says whether the
+   alpha channel takes part in the comparison. */
+static void expect_region_against(const Frame* a, int x0, int y0, int x1, int y1,
+                                  const Frame* b, int bx0, int by0,
+                                  pixel_bgra want, int tolerance,
+                                  bool check_alpha, const char* format, va_list ap)
+{
+    if (!regions_comparable(a, x0, y0, x1, y1, b, bx0, by0, format, ap)) return;
+
+    for (int y = y0; y <= y1; ++y) {
+        for (int x = x0; x <= x1; ++x) {
+            pixel_bgra got = test_frame_px(a, x, y);
+            pixel_bgra ref = b ? test_frame_px(b, bx0 + x - x0, by0 + y - y0) : want;
+            if (channels_close(check_alpha ? got : pixel_bgra_witha(got, 255),
+                              check_alpha ? ref : pixel_bgra_witha(ref, 255),
+                              tolerance)) continue;
+
+            char* what = heap_format_v(format, ap);
+            char* msg = heap_format("%s: region (%d,%d)-(%d,%d) expected %d,%d,%d,%d "
+                                    "but got %d,%d,%d,%d at (%d,%d)",
+                                    what ? what : "the pixel check", x0, y0, x1, y1,
+                                    pixel_bgra_getr(ref), pixel_bgra_getg(ref),
+                                    pixel_bgra_getb(ref), pixel_bgra_geta(ref),
+                                    pixel_bgra_getr(got), pixel_bgra_getg(got),
+                                    pixel_bgra_getb(got), pixel_bgra_geta(got),
+                                    x, y);
+            record_failure(msg);
+            free(msg);
+            free(what);
+
+            test_failure_image(a, x0, y0, x1, y1, x, y);
+            return;
+        }
+    }
+}
+
+/* Every assertion below takes the message as a format: the arguments are only
+   consumed when the check fails. */
+void expect_region_is(const Frame* f, int x0, int y0, int x1, int y1,
+                      pixel_bgra want, const char* format, ...)
+{
+    va_list ap;
+    va_start(ap, format);
+    expect_region_against(f, x0, y0, x1, y1, NULL, 0, 0, want, 0, true, format, ap);
+    va_end(ap);
+}
+
+void expect_region_close(const Frame* f, int x0, int y0, int x1, int y1,
+                         pixel_bgra want, int tolerance, const char* format, ...)
+{
+    va_list ap;
+    va_start(ap, format);
+    expect_region_against(f, x0, y0, x1, y1, NULL, 0, 0, want, tolerance, true, format, ap);
+    va_end(ap);
+}
+
+void expect_region_like(const Frame* a, int x0, int y0, int x1, int y1,
+                        const Frame* b, int bx0, int by0,
+                        int tolerance, const char* format, ...)
+{
+    va_list ap;
+    va_start(ap, format);
+    expect_region_against(a, x0, y0, x1, y1, b, bx0, by0, 0, tolerance, true, format, ap);
+    va_end(ap);
+}
+
+/* The same with the alpha channel ignored: a device capture keeps the media's
+   alpha in the texel while the composite flattens it to opaque. */
+void expect_region_like_rgb(const Frame* a, int x0, int y0, int x1, int y1,
+                            const Frame* b, int bx0, int by0,
+                            int tolerance, const char* format, ...)
+{
+    va_list ap;
+    va_start(ap, format);
+    expect_region_against(a, x0, y0, x1, y1, b, bx0, by0, 0, tolerance, false, format, ap);
+    va_end(ap);
+}
+
+/* The same against one solid colour, with the alpha channel ignored. */
+void expect_region_rgb_is(const Frame* a, int x0, int y0, int x1, int y1,
+                          pixel_bgra want, int tolerance, const char* format, ...)
+{
+    va_list ap;
+    va_start(ap, format);
+    expect_region_against(a, x0, y0, x1, y1, NULL, 0, 0, want, tolerance, false, format, ap);
+    va_end(ap);
+}
+
+/* Fail when the two regions are pixel-for-pixel identical: the picture must show
+   a difference. The region is dumped without a marked pixel. */
+static void expect_region_differs_v(const Frame* a, int x0, int y0, int x1, int y1,
+                                    const Frame* b, int bx0, int by0,
+                                    const char* format, va_list ap)
+{
+    if (!regions_comparable(a, x0, y0, x1, y1, b, bx0, by0, format, ap)) return;
+
+    for (int y = y0; y <= y1; ++y) {
+        for (int x = x0; x <= x1; ++x) {
+            pixel_bgra got = test_frame_px(a, x, y);
+            pixel_bgra ref = test_frame_px(b, bx0 + x - x0, by0 + y - y0);
+            if (!channels_close(got, ref, 0)) return;
+        }
+    }
+
+    char* what = heap_format_v(format, ap);
+    char* msg = heap_format("%s: region (%d,%d)-(%d,%d) is pixel-for-pixel the same "
+                            "as the region starting at (%d,%d)",
+                            what ? what : "the pixel check",
+                            x0, y0, x1, y1, bx0, by0);
     record_failure(msg);
     free(msg);
+    free(what);
 
-    dump_failure_frame(f, x0, y0, x1, y1);
+    test_failure_image(a, x0, y0, x1, y1, -1, -1);
+}
+
+void expect_region_differs(const Frame* a, int x0, int y0, int x1, int y1,
+                           const Frame* b, int bx0, int by0, const char* format, ...)
+{
+    va_list ap;
+    va_start(ap, format);
+    expect_region_differs_v(a, x0, y0, x1, y1, b, bx0, by0, format, ap);
+    va_end(ap);
+}
+
+/* Ink counts ignore alpha: a captured face is judged by its RGB only. */
+static bool rgb_close(pixel_bgra a, pixel_bgra b, int tolerance)
+{
+    return channels_close(pixel_bgra_witha(a, 255), pixel_bgra_witha(b, 255), tolerance);
+}
+
+/* At least `min` pixels of the region must differ in RGB from `base`: a face that
+   paints nothing fails and is dumped for review. */
+static void expect_region_ink_v(const Frame* a, int x0, int y0, int x1, int y1,
+                                pixel_bgra base, int min, const char* format, va_list ap)
+{
+    if (!regions_comparable(a, x0, y0, x1, y1, NULL, 0, 0, format, ap)) return;
+
+    int n = 0;
+    for (int y = y0; y <= y1; ++y)
+        for (int x = x0; x <= x1; ++x)
+            if (!rgb_close(test_frame_px(a, x, y), base, 0)) ++n;
+
+    if (n >= min) return;
+
+    char* what = heap_format_v(format, ap);
+    char* msg = heap_format("%s: region (%d,%d)-(%d,%d) has only %d inked pixel(s), "
+                            "expected at least %d",
+                            what ? what : "the pixel check",
+                            x0, y0, x1, y1, n, min);
+    record_failure(msg);
+    free(msg);
+    free(what);
+
+    test_failure_image(a, x0, y0, x1, y1, -1, -1);
+}
+
+void expect_region_ink(const Frame* a, int x0, int y0, int x1, int y1,
+                       pixel_bgra base, int min, const char* format, ...)
+{
+    va_list ap;
+    va_start(ap, format);
+    expect_region_ink_v(a, x0, y0, x1, y1, base, min, format, ap);
+    va_end(ap);
+}
+
+/* The same, with the region's own top-left pixel as the face colour. */
+void expect_region_has_ink(const Frame* a, int x0, int y0, int x1, int y1,
+                           int min, const char* format, ...)
+{
+    va_list ap;
+    va_start(ap, format);
+    expect_region_ink_v(a, x0, y0, x1, y1, test_frame_px(a, x0, y0), min, format, ap);
+    va_end(ap);
+}
+
+/* The region must hold between `min` and `max` pixels close to `want`: glyph ink
+   that is missing, or ink that should be gone, is dumped for review. */
+static void expect_region_colour_count_v(const Frame* a, int x0, int y0, int x1, int y1,
+                                         pixel_bgra want, int tolerance,
+                                         int min, int max, const char* format, va_list ap)
+{
+    if (!regions_comparable(a, x0, y0, x1, y1, NULL, 0, 0, format, ap)) return;
+
+    int n = 0, first_x = -1, first_y = -1;
+    for (int y = y0; y <= y1; ++y)
+        for (int x = x0; x <= x1; ++x) {
+            if (!rgb_close(test_frame_px(a, x, y), want, tolerance)) continue;
+            ++n;
+            if (first_x < 0) { first_x = x; first_y = y; }
+        }
+
+    if (n >= min && n <= max) return;
+
+    char* what = heap_format_v(format, ap);
+    char* msg = heap_format("%s: region (%d,%d)-(%d,%d) holds %d pixel(s) like "
+                            "%d,%d,%d,%d, expected %d..%d",
+                            what ? what : "the pixel check", x0, y0, x1, y1, n,
+                            pixel_bgra_getr(want), pixel_bgra_getg(want),
+                            pixel_bgra_getb(want), pixel_bgra_geta(want), min, max);
+    record_failure(msg);
+    free(msg);
+    free(what);
+
+    test_failure_image(a, x0, y0, x1, y1, first_x, first_y);
+}
+
+void expect_region_colour_count(const Frame* a, int x0, int y0, int x1, int y1,
+                                pixel_bgra want, int tolerance,
+                                int min, int max, const char* format, ...)
+{
+    va_list ap;
+    va_start(ap, format);
+    expect_region_colour_count_v(a, x0, y0, x1, y1, want, tolerance, min, max, format, ap);
+    va_end(ap);
+}
+
+/* Every pixel of the region must be exactly one of the two given values. */
+static void expect_region_is_one_of_v(const Frame* a, int x0, int y0, int x1, int y1,
+                                      pixel_bgra first, pixel_bgra second,
+                                      const char* format, va_list ap)
+{
+    if (!regions_comparable(a, x0, y0, x1, y1, NULL, 0, 0, format, ap)) return;
+
+    for (int y = y0; y <= y1; ++y) {
+        for (int x = x0; x <= x1; ++x) {
+            pixel_bgra got = test_frame_px(a, x, y);
+            if (got == first || got == second) continue;
+
+            char* what = heap_format_v(format, ap);
+            char* msg = heap_format("%s: region (%d,%d)-(%d,%d) has pixel %d,%d,%d,%d at "
+                                    "(%d,%d), which is neither of the two expected values",
+                                    what ? what : "the pixel check", x0, y0, x1, y1,
+                                    pixel_bgra_getr(got), pixel_bgra_getg(got),
+                                    pixel_bgra_getb(got), pixel_bgra_geta(got), x, y);
+            record_failure(msg);
+            free(msg);
+            free(what);
+
+            test_failure_image(a, x0, y0, x1, y1, x, y);
+            return;
+        }
+    }
+}
+
+void expect_region_is_one_of(const Frame* a, int x0, int y0, int x1, int y1,
+                             pixel_bgra first, pixel_bgra second,
+                             const char* format, ...)
+{
+    va_list ap;
+    va_start(ap, format);
+    expect_region_is_one_of_v(a, x0, y0, x1, y1, first, second, format, ap);
+    va_end(ap);
+}
+
+/* Every pixel of the region must have alpha 0; its RGB is free. */
+static void expect_region_transparent_v(const Frame* a, int x0, int y0, int x1, int y1,
+                                        const char* format, va_list ap)
+{
+    if (!regions_comparable(a, x0, y0, x1, y1, NULL, 0, 0, format, ap)) return;
+
+    for (int y = y0; y <= y1; ++y) {
+        for (int x = x0; x <= x1; ++x) {
+            pixel_bgra got = test_frame_px(a, x, y);
+            if (pixel_bgra_geta(got) == 0) continue;
+
+            char* what = heap_format_v(format, ap);
+            char* msg = heap_format("%s: region (%d,%d)-(%d,%d) has an opaque pixel "
+                                    "%d,%d,%d,%d at (%d,%d)",
+                                    what ? what : "the pixel check", x0, y0, x1, y1,
+                                    pixel_bgra_getr(got), pixel_bgra_getg(got),
+                                    pixel_bgra_getb(got), pixel_bgra_geta(got), x, y);
+            record_failure(msg);
+            free(msg);
+            free(what);
+
+            test_failure_image(a, x0, y0, x1, y1, x, y);
+            return;
+        }
+    }
+}
+
+void expect_region_transparent(const Frame* a, int x0, int y0, int x1, int y1,
+                               const char* format, ...)
+{
+    va_list ap;
+    va_start(ap, format);
+    expect_region_transparent_v(a, x0, y0, x1, y1, format, ap);
+    va_end(ap);
+}
+
+void expect_image_transparent(const Image* im, int x0, int y0, int x1, int y1,
+                              const char* format, ...)
+{
+    Frame f = { im ? im->w : 0, im ? im->h : 0, im ? im->bgra : NULL };
+    va_list ap;
+    va_start(ap, format);
+    expect_region_transparent_v(&f, x0, y0, x1, y1, format, ap);
+    va_end(ap);
+}
+
+/* Every pixel of the region must have alpha 255. */
+static void expect_region_opaque_v(const Frame* a, int x0, int y0, int x1, int y1,
+                                   const char* format, va_list ap)
+{
+    if (!regions_comparable(a, x0, y0, x1, y1, NULL, 0, 0, format, ap)) return;
+
+    for (int y = y0; y <= y1; ++y) {
+        for (int x = x0; x <= x1; ++x) {
+            pixel_bgra got = test_frame_px(a, x, y);
+            if (pixel_bgra_geta(got) == 255) continue;
+
+            char* what = heap_format_v(format, ap);
+            char* msg = heap_format("%s: region (%d,%d)-(%d,%d) has pixel "
+                                    "%d,%d,%d,%d with an alpha below 255 at (%d,%d)",
+                                    what ? what : "the pixel check", x0, y0, x1, y1,
+                                    pixel_bgra_getr(got), pixel_bgra_getg(got),
+                                    pixel_bgra_getb(got), pixel_bgra_geta(got), x, y);
+            record_failure(msg);
+            free(msg);
+            free(what);
+
+            test_failure_image(a, x0, y0, x1, y1, x, y);
+            return;
+        }
+    }
+}
+
+void expect_region_opaque(const Frame* a, int x0, int y0, int x1, int y1,
+                          const char* format, ...)
+{
+    va_list ap;
+    va_start(ap, format);
+    expect_region_opaque_v(a, x0, y0, x1, y1, format, ap);
+    va_end(ap);
+}
+
+void expect_image_opaque(const Image* im, int x0, int y0, int x1, int y1,
+                         const char* format, ...)
+{
+    Frame f = { im ? im->w : 0, im ? im->h : 0, im ? im->bgra : NULL };
+    va_list ap;
+    va_start(ap, format);
+    expect_region_opaque_v(&f, x0, y0, x1, y1, format, ap);
+    va_end(ap);
+}
+
+void expect_image_is(const Image* im, int x0, int y0, int x1, int y1,
+                     pixel_bgra want, const char* format, ...)
+{
+    Frame f = { im ? im->w : 0, im ? im->h : 0, im ? im->bgra : NULL };
+    va_list ap;
+    va_start(ap, format);
+    expect_region_against(&f, x0, y0, x1, y1, NULL, 0, 0, want, 0, true, format, ap);
+    va_end(ap);
+}
+
+void expect_image_close(const Image* im, int x0, int y0, int x1, int y1,
+                        pixel_bgra want, int tolerance, const char* format, ...)
+{
+    Frame f = { im ? im->w : 0, im ? im->h : 0, im ? im->bgra : NULL };
+    va_list ap;
+    va_start(ap, format);
+    expect_region_against(&f, x0, y0, x1, y1, NULL, 0, 0, want, tolerance, true, format, ap);
+    va_end(ap);
+}
+
+void expect_image_rgb_is(const Image* im, int x0, int y0, int x1, int y1,
+                         pixel_bgra want, int tolerance, const char* format, ...)
+{
+    Frame f = { im ? im->w : 0, im ? im->h : 0, im ? im->bgra : NULL };
+    va_list ap;
+    va_start(ap, format);
+    expect_region_against(&f, x0, y0, x1, y1, NULL, 0, 0, want, tolerance, false, format, ap);
+    va_end(ap);
+}
+
+void expect_image_like(const Image* im, const pixel_bgra* want, int tolerance,
+                       const char* format, ...)
+{
+    Frame a = test_frame_view(im ? im->bgra : NULL, im ? im->w : 0, im ? im->h : 0);
+    Frame b = test_frame_view(want, a.w, a.h);
+    va_list ap;
+    va_start(ap, format);
+    expect_region_against(&a, 0, 0, a.w - 1, a.h - 1, &b, 0, 0, 0, tolerance, true, format, ap);
+    va_end(ap);
+}
+
+/* The same for two pictures of any size matching their own frames. */
+void expect_images_like(const Image* a, const Image* b, int tolerance,
+                        const char* format, ...)
+{
+    Frame f = test_frame_view(a ? a->bgra : NULL, a ? a->w : 0, a ? a->h : 0);
+    Frame g = test_frame_view(b ? b->bgra : NULL, b ? b->w : 0, b ? b->h : 0);
+    va_list ap;
+    va_start(ap, format);
+    expect_region_against(&f, 0, 0, f.w - 1, f.h - 1, &g, 0, 0, 0, tolerance, true, format, ap);
+    va_end(ap);
+}
+
+void expect_pixels_like(const pixel_bgra* got, const pixel_bgra* want, int w, int h,
+                        int tolerance, const char* format, ...)
+{
+    Frame a = test_frame_view(got, w, h);
+    Frame b = test_frame_view(want, w, h);
+    va_list ap;
+    va_start(ap, format);
+    expect_region_against(&a, 0, 0, w - 1, h - 1, &b, 0, 0, 0, tolerance, true, format, ap);
+    va_end(ap);
 }
 
 void test_probe_begin(void) { TestContext* ctx = test_context(); ctx->probe_depth++; ctx->probe_failures = 0; }

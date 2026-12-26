@@ -292,17 +292,7 @@ static bool loading_cell(Window* win, int area_w, int area_h, int* x, int* y)
     return true;
 }
 
-static int text_ink(const Frame* f, int x0, int y0, int x1, int y1)
-{
-    const Config* cfg = app_config(test_app());
-    int count = 0;
-    for (int y = y0; y <= y1; ++y)
-        for (int x = x0; x <= x1; ++x) {
-            pixel_bgra px = test_frame_px(f, x, y);
-            if (colours_close(pixel_bgra_ascolor(px), cfg->text_fg, 6)) ++count;
-        }
-    return count;
-}
+/* The container stage carries numbers, not pixels: the pane keeps painting the
 
 /* The container stage carries numbers, not pixels: the pane keeps painting the
    item before it, the loading text appears over that picture, and the first
@@ -351,8 +341,10 @@ static void t13_19_a_decoding_video_keeps_the_picture(Window* win)
     video_display_area(win, &area_w, &area_h);
     expect(loading_cell(win, area_w, area_h, &cx, &cy), "the loading text cannot be measured");
     expect(render_media(r) == held, "the picture was dropped before the video had a frame");
-    expect(text_ink(during, cx, cy, cx + 100, cy + 40) > text_ink(before, cx, cy, cx + 100, cy + 40),
-           "no loading text appeared over the picture");
+    expect_region_colour_count(during, cx, cy, cx + 100, cy + 40,
+                               color_bgr_aspixel(app_config(test_app())->text_fg, 255),
+                               6, 1, 1000000,
+                               "no loading text appeared over the picture");
 
     /* The first frame lands: it is the media, the backdrop is let go, the text is gone. */
     test_loader_release(loader);

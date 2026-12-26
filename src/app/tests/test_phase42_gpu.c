@@ -158,7 +158,7 @@ static void t42_4_device_matches_cpu(Window* win)
     pixel_bgra* dev = device_pixels(win, &w, &h);
     expect(w == ax1 - ax0 && h == ay1 - ay0, "the device drew %dx%d of a %dx%d display area",
            w, h, ax1 - ax0, ay1 - ay0);
-    expect_region_like(cpu, ax0, ay0, dev, w, h, 2,
+    expect_device_matches_frame(cpu, ax0, ay0, dev, w, h, 2,
                        "the device paints the transparent media on the same backdrop");
 
     /* Everything outside the media rect is painted by the CPU as before. */
@@ -264,7 +264,7 @@ static void t42_7_refined_downsample(Window* win)
     pixel_bgra* dev = device_pixels(win, &w, &h);
     expect(w == ax1 - ax0 && h == ay1 - ay0, "the device drew %dx%d of the %dx%d display area",
            w, h, ax1 - ax0, ay1 - ay0);
-    expect_region_like(cpu, ax0, ay0, dev, w, h, 1,
+    expect_device_matches_frame(cpu, ax0, ay0, dev, w, h, 1,
                        "the device draws the same averaged picture the CPU sampled");
     free(dev);
     test_frame_free(cpu);
@@ -454,17 +454,9 @@ static void t42_9_loading_overlay_untouched(Window* win)
     }
 
     const Config* cfg = window_config(win);
-    int left = f->w, right = -1, top = f->h, bottom = -1;
-    for (int y = 0; y < f->h; ++y)
-        for (int x = 0; x < f->w; ++x)
-            if (pixel_bgra_ascolor(test_frame_px(f, x, y)) == cfg->text_fg) {
-                if (x < left) left = x;
-                if (x > right) right = x;
-                if (y < top) top = y;
-                if (y > bottom) bottom = y;
-            }
-    expect(right > left && bottom > top, "the loading text was not drawn (%d..%d, %d..%d)",
-          left, right, top, bottom);
+    expect_region_colour_count(f, 0, 0, f->w - 1, f->h - 1,
+                               color_bgr_aspixel(cfg->text_fg, 255), 0, 1, 1000000,
+                               "the loading text was not drawn");
 
     test_loader_hold_upcoming(false);
     test_frame_free(f);
@@ -492,7 +484,7 @@ static void t42_10_switch_off_is_exact(Window* win)
     Frame* cpu = test_frame_capture(win, window_render(win));
     expect(w == ax1 - ax0 && h == ay1 - ay0, "the device drew %dx%d of a %dx%d display area",
            w, h, ax1 - ax0, ay1 - ay0);
-    expect_region_like(cpu, ax0, ay0, dev, w, h, 0,
+    expect_device_matches_frame(cpu, ax0, ay0, dev, w, h, 0,
                        "the CPU composite paints the media exactly as it did before");
     free(dev);
     test_frame_free(cpu);
@@ -653,7 +645,7 @@ static void t42_15_software_video_frames_reach_the_pane(Window* win)
 
     /* The frame on screen is 32x24 bands of flat grey: the pane carries each band
        whole, at the colour the CPU sampled. */
-    expect_region_like(cpu, ax0, ay0, dev, w, h, 1,
+    expect_device_matches_frame(cpu, ax0, ay0, dev, w, h, 1,
                        "the pane shows the paused frame as the composite does");
     free(dev);
     test_frame_free(cpu);
@@ -1029,30 +1021,11 @@ static void t42_42_carried_cells_still_paint(Window* win)
     expect(dev != NULL && w == ax1 - ax0 && h == ay1 - ay0,
            "the pane drew %dx%d of the %dx%d display area", w, h, ax1 - ax0, ay1 - ay0);
 
-    int worst = 0, wx = nx0, wy = ny0;
     if (dev) {
-        for (int y = 0; y < ny1 - ny0; ++y) {
-            for (int x = 0; x < nx1 - nx0; ++x) {
-                pixel_bgra got  = dev[(size_t)(ny0 + y - ay0) * (size_t)w + (size_t)(nx0 + x - ax0)];
-                pixel_bgra aim  = want[(size_t)y * dw + x];
-                int diff = pixel_bgra_getr(got) - pixel_bgra_getr(aim); if (diff < 0) diff = -diff;
-                int d2   = pixel_bgra_getg(got) - pixel_bgra_getg(aim); if (d2 < 0) d2 = -d2;
-                if (d2 > diff) diff = d2;
-                d2 = pixel_bgra_getb(got) - pixel_bgra_getb(aim); if (d2 < 0) d2 = -d2;
-                if (d2 > diff) diff = d2;
-                if (diff > worst) { worst = diff; wx = nx0 + x; wy = ny0 + y; }
-            }
-        }
-    }
-
-    if (worst > 1) {
-        pixel_bgra got  = dev[(size_t)(wy - ay0) * (size_t)w + (size_t)(wx - ax0)];
-        pixel_bgra aim  = want[(size_t)(wy - ny0) * dw + (wx - nx0)];
-        expect(false, "the picture uploaded from cached cells differs from the averages by "
-                      "%d at (%d,%d): wanted %d,%d,%d, pane %d,%d,%d",
-               worst, wx, wy,
-               pixel_bgra_getr(aim), pixel_bgra_getg(aim), pixel_bgra_getb(aim),
-               pixel_bgra_getr(got),  pixel_bgra_getg(got),  pixel_bgra_getb(got));
+        Frame d = frame_view(dev, w, h);
+        Frame aim = { dw, dh, want };
+        expect_region_like_rgb(&d, nx0 - ax0, ny0 - ay0, nx1 - ax0 - 1, ny1 - ay0 - 1,
+                               &aim, 0, 0, 1, "the picture uploaded from cached cells");
     }
 
     free(dev);
@@ -1116,20 +1089,11 @@ static void t42_43_a_pan_keeps_the_refined_cells(Window* win)
            "the pan moved the rect by %d px and left %d,%d..%d,%d of it to compare",
            shift, from, ny0, to, ny1);
 
-    int worst = 0, wx = from, wy = ny0;
-    int checked = 0;
-    for (int y = ny0; y < ny1; ++y) {
-        for (int x = from; x < to; ++x) {
-            pixel_bgra kept = dev_pixel(after, w, ax0, ay0, x, y);
-            pixel_bgra aim  = dev_pixel(before, w, ax0, ay0, x - shift, y);
-            int diff = abs((int)pixel_bgra_getr(kept) - (int)pixel_bgra_getr(aim));
-            if (diff > worst) { worst = diff; wx = x; wy = y; }
-            ++checked;
-        }
-    }
-    expect(worst == 0,
-           "the pan repainted %d already refined cells, worst %d at (%d,%d)",
-           checked, worst, wx, wy);
+    Frame kept = frame_view(after, w, h);
+    Frame aim  = frame_view(before, w, h);
+    expect_region_like(&kept, from - ax0, ny0 - ay0, to - 1 - ax0, ny1 - 1 - ay0,
+                       &aim, from - shift - ax0, ny0 - ay0, 0,
+                       "the cells the pan carried over");
 
     render_refine(r);
     expect_device_like_cpu(win, 1, "the pan's exposed cells are averaged too");

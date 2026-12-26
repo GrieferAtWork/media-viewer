@@ -130,21 +130,15 @@ static void expect_page_pixels(const Image* im, unsigned int seed, int samples, 
     expect(image_is_valid(im), "%s decoded no pixels: %s", what, util_last_error());
     if (!image_is_valid(im)) return;
 
-    for (int y = 0; y < im->h; ++y) {
-        for (int x = 0; x < im->w; ++x) {
-            pixel_bgra want = fixture_tiff_pixel(seed, x, y, samples, bits, palette, alpha);
-            pixel_bgra got  = test_image_px(im, x, y);
-            if (got != want) {
-                expect(false, "%s pixel (%d,%d) is %d,%d,%d,%d; the page stores %d,%d,%d,%d",
-                       what, x, y,
-                       pixel_bgra_getr(got), pixel_bgra_getg(got),
-                       pixel_bgra_getb(got), pixel_bgra_geta(got),
-                       pixel_bgra_getr(want), pixel_bgra_getg(want),
-                       pixel_bgra_getb(want), pixel_bgra_geta(want));
-                return;
-            }
-        }
-    }
+    pixel_bgra* want = (pixel_bgra*)malloc((size_t)im->w * (size_t)im->h * sizeof(pixel_bgra));
+    if (!want) { expect(false, "%s: out of memory for the expected picture", what); return; }
+    for (int y = 0; y < im->h; ++y)
+        for (int x = 0; x < im->w; ++x)
+            want[(size_t)y * (size_t)im->w + (size_t)x] =
+                fixture_tiff_pixel(seed, x, y, samples, bits, palette, alpha);
+
+    expect_image_like(im, want, 0, "%s", what);
+    free(want);
 }
 
 /* --------------------------------------- T22.1 TIFF is routed to libtiff */

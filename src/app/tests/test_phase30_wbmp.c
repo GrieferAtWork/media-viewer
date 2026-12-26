@@ -109,19 +109,16 @@ static void expect_wbmp_pixels(const Image* im, const WbmpSpec* spec, const char
 {
     expect(im->w == spec->w && im->h == spec->h, "%s decoded to %dx%d", what, im->w, im->h);
 
-    for (int y = 0; y < im->h; ++y) {
+    pixel_bgra* want = (pixel_bgra*)malloc((size_t)im->w * (size_t)im->h * sizeof(pixel_bgra));
+    if (!want) { expect(false, "%s: out of memory for the expected picture", what); return; }
+    for (int y = 0; y < im->h; ++y)
         for (int x = 0; x < im->w; ++x) {
-            pixel_bgra px = test_image_px(im, x, y);
             int v = (int)fixture_wbmp_bit(spec, x, y) * 255;
-
-            expect(pixel_bgra_getr(px) == v && pixel_bgra_getg(px) == v &&
-                   pixel_bgra_getb(px) == v,
-                   "%s pixel %d,%d is %d,%d,%d; the bitmap bit says %d",
-                   what, x, y, pixel_bgra_getr(px), pixel_bgra_getg(px), pixel_bgra_getb(px), v);
-            expect(pixel_bgra_geta(px) == 255, "%s pixel %d,%d has alpha %d",
-                   what, x, y, pixel_bgra_geta(px));
+            want[(size_t)y * (size_t)im->w + (size_t)x] = pixel_bgra_of(v, v, v, 255);
         }
-    }
+
+    expect_image_like(im, want, 0, "%s", what);
+    free(want);
 }
 
 /* A predicate that fires on its `stop_at`-th call. */

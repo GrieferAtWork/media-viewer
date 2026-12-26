@@ -84,19 +84,10 @@ static void t42_20_presenting_twice_draws_the_same_frame(Window* win)
     expect(w1 == w2 && h1 == h2, "the pane's frame changed size: %dx%d then %dx%d",
            w1, h1, w2, h2);
 
-    int worst = 0, wx = 0, wy = 0;
-    for (int y = 0; y < h1 && a && b; ++y) {
-        for (int x = 0; x < w1; ++x) {
-            pixel_bgra p = a[y * w1 + x], q = b[y * w1 + x];
-            int d = abs((int)pixel_bgra_getr(p) - (int)pixel_bgra_getr(q));
-            int g = abs((int)pixel_bgra_getg(p) - (int)pixel_bgra_getg(q));
-            int c = abs((int)pixel_bgra_getb(p) - (int)pixel_bgra_getb(q));
-            if (g > d) d = g;
-            if (c > d) d = c;
-            if (d > worst) { worst = d; wx = x; wy = y; }
-        }
-    }
-    expect(worst == 0, "the pane's second frame differs at texel (%d,%d)", wx, wy);
+    Frame a_view = frame_view(a, w1, h1);
+    Frame b_view = frame_view(b, w2, h2);
+    expect_region_like(&a_view, 0, 0, w1 - 1, h1 - 1, &b_view, 0, 0, 0,
+                       "the pane's second frame");
 
     free(a);
     free(b);
@@ -139,13 +130,8 @@ static void t42_21_a_media_without_alpha_never_shows_the_backdrop(Window* win)
     expect(dev != NULL && w == ax1 - ax0 && h == ay1 - ay0,
            "the pane drew %dx%d of the %dx%d display area", w, h, ax1 - ax0, ay1 - ay0);
 
-    int transparent = 0, background = 0, bx = 0, by = 0;
-    count_media_backdrop(win, dev, w, h, ax0, ay0, x0, y0, x1, y1, &bg,
-                         &transparent, &background, &bx, &by);
-    expect(transparent == 0, "%d of the %d texels of an alpha-less media are transparent",
-           transparent, (x1 - x0) * (y1 - y0));
-    expect(background == 0, "%d texels of an alpha-less media show the media background "
-                            "(first at (%d,%d))", background, bx, by);
+    expect_no_backdrop_texels(win, dev, w, h, ax0, ay0, x0, y0, x1, y1, &bg,
+                              "the media rect of an alpha-less media");
 
     free(dev);
 }
@@ -176,7 +162,7 @@ static void t42_22_pan_at_100_percent_shows_the_media_pixels(Window* win)
     transform_set_mode(media_view(render_media(r)), ZOOM_HUNDRED);
     pane_redraw(win);
 
-    for (int step = 0; step < 6; ++step) {
+    for (int n = 0; n < 6; ++n) {
         int x0, y0, x1, y1;
         media_rect(win, &x0, &y0, &x1, &y1);
         expect_pane_on_the_display_area(win, "the pane at pan step");
@@ -186,12 +172,8 @@ static void t42_22_pan_at_100_percent_shows_the_media_pixels(Window* win)
         int w = 0, h = 0;
         pixel_bgra* dev = device_pixels(win, &w, &h);
 
-        int transparent = 0, backdrop = 0, first_x = 0, first_y = 0;
-        count_media_backdrop(win, dev, w, h, ax0, ay0, x0, y0, x1, y1, &bg,
-                             &transparent, &backdrop, &first_x, &first_y);
-        expect(transparent == 0, "pan step %d: %d texels are transparent", step, transparent);
-        expect(backdrop == 0, "pan step %d: %d texels show the media background (first at (%d,%d))",
-               step, backdrop, first_x, first_y);
+        expect_no_backdrop_texels(win, dev, w, h, ax0, ay0, x0, y0, x1, y1, &bg,
+                                  "the media rect after pan step %d", n);
         free(dev);
 
         test_press(win, CMD_PAN_RIGHT, 1);
@@ -312,18 +294,16 @@ static void t42_25_zoom_steps_draw_the_view_right(Window* win)
         media_rect(win, &x0, &y0, &x1, &y1);
         expect(x1 > x0 && y1 > y0, "zoom step %d: the media rect is empty", step);
 
-        char what[64];
-        sprintf(what, "the media after zoom step %d", step);
-        expect_device_is_the_media_texels(win, 9, 1200, 600, 0, what);
+        expect_device_is_the_media_texels(win, 9, 1200, 600, 0,
+                                         "the media after zoom step %d", step);
     }
 
     for (int step = 0; step < 4; ++step) {
         test_press(win, CMD_ZOOM_OUT, 1);
         pane_redraw(win);
 
-        char what[64];
-        sprintf(what, "the media after zoom-out step %d", step);
-        expect_device_is_the_media_texels(win, 9, 1200, 600, 0, what);
+        expect_device_is_the_media_texels(win, 9, 1200, 600, 0,
+                                         "the media after zoom-out step %d", step);
     }
 }
 

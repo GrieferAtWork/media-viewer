@@ -531,10 +531,34 @@ static bool control_glyph_ink(Window* win, MediaOverlay* ov, HWND ctl, Command c
     return true;
 }
 
+/* Writes the ink the control carries beside the glyph mask it should match. */
+static void dump_glyph_ink(const ControlFace* bare, const ControlFace* painted,
+                           const unsigned char* mask, int gs)
+{
+    if (!test_failure_count()) return;
+
+    int w = painted->w, h = painted->h;
+    unsigned char* ink = (unsigned char*)calloc((size_t)w * (size_t)h, sizeof(unsigned char));
+    if (!ink) return;
+
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            int ar, ag, ab, br, bg, bb;
+            face_pixel(bare, x, y, &ar, &ag, &ab);
+            face_pixel(painted, x, y, &br, &bg, &bb);
+            ink[(size_t)y * (size_t)w + (size_t)x] = (ar == br && ag == bg && ab == bb) ? 0 : 255;
+        }
+    }
+    test_failure_mask(ink, w, h, mask, gs, gs);
+    free(ink);
+}
+
 static void t12_32_error_view_controls_show_their_glyphs(Window* win)
 {
     require_fixture_truncated_png();
-    static unsigned char mask[128 * 128];
+    unsigned char* mask = (unsigned char*)calloc(128 * 128, sizeof(unsigned char));
+    expect(mask != NULL, "out of memory for the glyph mask");
+    if (!mask) return;
 
     Frame* f = test_scene(win, "truncated.png", 600, 400);
 
@@ -546,27 +570,30 @@ static void t12_32_error_view_controls_show_their_glyphs(Window* win)
     ControlFace bare, painted;
     GlyphInk ink;
 
-    expect(control_glyph_ink(win, ov, open, CMD_OPEN_EXTERNALLY, mask, (int)countof(mask),
+    expect(control_glyph_ink(win, ov, open, CMD_OPEN_EXTERNALLY, mask, 128 * 128,
                             &bare, &painted, &ink),
            "the Open Externally control could not be painted with a glyph");
     expect(ink.ink > 0, "the Open Externally control is painted with no glyph");
     expect(ink.outside == 0, "the Open Externally control has ink outside its glyph box: lettering");
     expect(ink.mismatch == 0, "the Open Externally control carries ink where its glyph has none: %d cells",
            ink.mismatch);
+    dump_glyph_ink(&bare, &painted, mask, ink.gs);
     control_face_close(&bare);
     control_face_close(&painted);
 
-    expect(control_glyph_ink(win, ov, retry, CMD_RELOAD, mask, (int)countof(mask),
+    expect(control_glyph_ink(win, ov, retry, CMD_RELOAD, mask, 128 * 128,
                             &bare, &painted, &ink),
            "the Retry control could not be painted with a glyph");
     expect(ink.ink > 0, "the Retry control is painted with no glyph");
     expect(ink.outside == 0, "the Retry control has ink outside its glyph box: lettering");
     expect(ink.mismatch == 0, "the Retry control carries ink where its glyph has none: %d cells",
            ink.mismatch);
+    dump_glyph_ink(&bare, &painted, mask, ink.gs);
     control_face_close(&bare);
     control_face_close(&painted);
 
     test_frame_free(f);
+    free(mask);
 }
 
 const Test phase12_reload_tests[] = {

@@ -205,19 +205,39 @@ phase-specific ones with the phase prefix (`p7_bar_always`, `p7_menu_index_of`).
 
 ```c
 expect(cond, "printf-style detail", args...);
-expect_region_is(frame, x0, y0, x1, y1, pixel_bgra_of(b, g, r, a), "what it is");
+expect_region_is(frame, x0, y0, x1, y1, pixel_bgra_of(b, g, r, a),
+                 "the pixel over media pixel (%d,%d)", mx, my);
 ```
 
 `expect` is a macro: detail arguments are evaluated only on failure. The running test
 id is implicit. On failure the harness prints `FAIL <ID> <detail>` and records the
-failure. `expect_region_is` additionally dumps the captured frame to
-`build\selftest\fail-<ID>.png` with the offending region outlined in red. Both also
-fail when the region lies outside the frame — use `expect_region_is` for every
-pixel/region check; single-pixel probes (`test_frame_px`) are fine when the point
-itself is the assertion.
+failure.
+
+Every pixel check goes through the region/image helpers, so any failure - tolerance
+based ones included - writes `build\selftest\fail-<ID>.png`: the captured frame with
+the compared region outlined in red and the offending pixel marked yellow. A second
+failure in the same test writes `fail-<ID>-2.png`, and so on. Like `expect`, the last
+argument of every helper is a printf-style format: its arguments are formatted only
+when the assertion fails.
+
+| helper | compares |
+| --- | --- |
+| `expect_region_is` / `expect_region_close` | region vs one colour, exact / within `tolerance` |
+| `expect_region_rgb_is` / `expect_region_like` / `expect_region_like_rgb` | region vs a region of another frame, alpha ignored in the `_rgb`/`_like` variants |
+| `expect_region_differs` | two regions that must not be identical (dump has no marked pixel) |
+| `expect_region_opaque` / `expect_region_transparent` | alpha of every pixel in the region |
+| `expect_region_ink` / `expect_region_has_ink` | at least `min` pixels differ from a base colour (the region's top-left pixel with `expect_region_has_ink`) |
+| `expect_region_colour_count` | how many pixels match a colour, within `min`/`max` |
+| `expect_region_is_one_of` | every pixel is one of two colours |
+| `expect_image_is` / `expect_image_close` / `expect_image_rgb_is` / `expect_image_like` | the same on an `Image` instead of a captured frame |
+| `expect_images_like`, `expect_pixels_like` | two decoded images, or a pixel array against a reference |
+
+Coverage masks (glyph masks) are dumped with `test_failure_mask(first, w, h, second,
+w2, h2)`, which writes one grey picture per mask, side by side. Bounds are validated:
+a region outside the frame fails, it is not skipped.
 
 `test_probe_begin()` / `test_probe_end()` temporarily allow failures (used by `T0.1`
-to prove a broken assertion is detected).
+and `T0.35` to prove a broken assertion is detected and dumped).
 
 ## Invariants (`app_assert`) and `countof`
 

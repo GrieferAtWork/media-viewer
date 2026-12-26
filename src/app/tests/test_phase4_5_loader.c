@@ -78,19 +78,14 @@ static void expect_pixels_match(const Image* im, unsigned int seed, const char* 
 {
     if (!image_is_valid(im)) { expect(false, "%s carries no pixels", what); return; }
 
-    for (int y = 0; y < im->h; ++y) {
-        for (int x = 0; x < im->w; ++x) {
-            pixel_bgra want = fixture_expected_pixel(seed, x, y);
-            pixel_bgra got  = test_image_px(im, x, y);
-            expect(got == want,
-                   "%s pixel (%d,%d) is %d,%d,%d,%d; the fixture has %d,%d,%d,%d",
-                   what, x, y, pixel_bgra_getr(got), pixel_bgra_getg(got),
-                   pixel_bgra_getb(got), pixel_bgra_geta(got),
-                   pixel_bgra_getr(want), pixel_bgra_getg(want),
-                   pixel_bgra_getb(want), pixel_bgra_geta(want));
-            if (test_failure_count() > 8) return;   /* one dump of detail is enough */
-        }
-    }
+    pixel_bgra* want = (pixel_bgra*)malloc((size_t)im->w * (size_t)im->h * sizeof(pixel_bgra));
+    if (!want) { expect(false, "%s: out of memory for the expected picture", what); return; }
+    for (int y = 0; y < im->h; ++y)
+        for (int x = 0; x < im->w; ++x)
+            want[(size_t)y * (size_t)im->w + (size_t)x] = fixture_expected_pixel(seed, x, y);
+
+    expect_image_like(im, want, 0, "%s", what);
+    free(want);
 }
 
 /* ------------------------------------------------ T4.16 geometry from the header */
@@ -233,10 +228,8 @@ static void t4_17_last_call_gives_frame_0_to_the_caller(void)
     expect(jpeg->first(jctx, &g, 1, &fi, NULL, NULL) == LOAD_OK,
            "the JPEG's second frame 0 failed: %s", util_last_error());
     expect(e.bgra != g.bgra, "two JPEG transfers returned the same buffer");
-    for (int i = 0; i < 32 * 32; ++i)
-        expect(e.bgra[i] == g.bgra[i], "the re-decoded JPEG differs at pixel %d", i);
-    expect(pixel_bgra_geta(g.bgra[0]) == 255, "a JPEG frame carries an alpha of %d",
-           pixel_bgra_geta(g.bgra[0]));
+    expect_pixels_like(e.bgra, g.bgra, 32, 32, 0, "the re-decoded JPEG picture");
+    expect_image_opaque(&g, 0, 0, 0, 0, "a JPEG frame is opaque");
 
     image_fini(&e);
     image_fini(&g);
@@ -360,8 +353,7 @@ static void t4_19_handover_moves_or_copies_as_asked(void)
     expect(loader_hand_over_frame(&out, &f0, false, true), "the streaming hand-over failed");
     expect(out.bgra != original, "a streaming caller was given the loader's buffer");
     expect(f0.bgra == original, "the context lost frame 0 it should keep for looping");
-    expect(memcmp(out.bgra, original, 6 * sizeof(pixel_bgra)) == 0,
-           "the copied frame 0 differs from the stored one");
+    expect_images_like(&out, &f0, 0, "the copied frame 0 differs from the stored one");
     expect(image_has_alpha(&out), "the copied transparent image reports no alpha");
     /* A caller that caches every frame needs nothing from the context. */
     expect(loader_hand_over_frame(&out, &f0, false, false), "the non-streaming hand-over failed");
@@ -385,8 +377,8 @@ static void t4_19_handover_moves_or_copies_as_asked(void)
 
     Image dup; image_init(&dup, test_app());
     expect(image_copy(&dup, &frame), "image_copy failed");
-    expect(dup.bgra != frame.bgra && memcmp(dup.bgra, frame.bgra, image_byte_count(&frame)) == 0,
-           "image_copy did not copy the pixels");
+    expect(dup.bgra != frame.bgra, "image_copy shares the source buffer");
+    expect_images_like(&dup, &frame, 0, "image_copy did not copy the pixels");
     image_fini(&dup);
     image_fini(&frame);
 }
@@ -688,7 +680,7 @@ static void t4_21_a_frame_sequence_ends_with_load_end(void)
     expect(g_seq_loader.first(ctx, &img, 0, &fi, NULL, NULL) == LOAD_OK,
            "first() after LOAD_END did not rewind");
     expect(fi.index == 0, "the rewound frame is %d", fi.index);
-    expect(memcmp(img.bgra, frame0, sizeof(frame0)) == 0, "the rewound frame is not frame 0");
+    expect_pixels_like(img.bgra, frame0, img.w, img.h, 0, "the rewound frame is not frame 0");
 
     Image target; image_init(&target, test_app());
     expect(g_seq_loader.seek(ctx, 2, &target, &fi, NULL, NULL) == LOAD_OK, "seek(2) failed");
@@ -709,16 +701,12 @@ static void t4_21_a_frame_sequence_ends_with_load_end(void)
     expect(raster.w == req.dst_w && raster.h == req.dst_h,
            "the raster is %dx%d, the request asked for %dx%d",
            raster.w, raster.h, req.dst_w, req.dst_h);
-    pixel_bgra px = test_image_px(&raster, 0, 0);
-    expect(pixel_bgra_getr(px) == 125 && pixel_bgra_geta(px) == 255,
-           "the raster at zoom 2.5 starts with %d,%d,%d,%d",
-           pixel_bgra_getr(px), pixel_bgra_getg(px),
-           pixel_bgra_getb(px), pixel_bgra_geta(px));
-    px = test_image_px(&raster, 5, 3);
-    expect(pixel_bgra_getr(px) == 125 && pixel_bgra_getg(px) == 4 + 1 + 5 &&
-           pixel_bgra_getb(px) == 3 + 2 + 3,
-           "the raster corner is %d,%d,%d",
-           pixel_bgra_getr(px), pixel_bgra_getg(px), pixel_bgra_getb(px));
+    expect_image_is(&raster, 0, 0, 0, 0,
+                    pixel_bgra_of(3 + 2 + 0, 4 + 1 + 0, 125, 255),
+                    "the raster at zoom 2.5 starts with the zoom value in red");
+    expect_image_is(&raster, 5, 3, 5, 3,
+                    pixel_bgra_of(3 + 2 + 3, 4 + 1 + 5, 125, 255),
+                    "the raster corner blends the sub-position and the offset");
     image_fini(&raster);
 
     image_fini(&img);
@@ -774,10 +762,8 @@ static void t4_22_the_sink_owns_what_it_is_handed(void)
     expect(g_adopted_thumb.w == 2 && g_adopted_thumb.h == 2,
            "the thumbnail is %dx%d, the handler built 2x2",
            g_adopted_thumb.w, g_adopted_thumb.h);
-    pixel_bgra px = test_image_px(&g_adopted_thumb, 1, 1);
-    expect(px == pixel_bgra_of(50, 40, 90, 255), "the thumbnail pixel is %d,%d,%d,%d",
-           pixel_bgra_getr(px), pixel_bgra_getg(px),
-           pixel_bgra_getb(px), pixel_bgra_geta(px));
+    expect_image_is(&g_adopted_thumb, 1, 1, 1, 1, pixel_bgra_of(50, 40, 90, 255),
+                    "the thumbnail pixel the handler built");
     image_fini(&g_adopted_thumb);
     g_seq_loader.close(ctx);
 

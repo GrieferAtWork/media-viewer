@@ -90,41 +90,46 @@ static pixel_bgra dev_pixel(const pixel_bgra* dev, int w, int ax0, int ay0, int 
     return dev[(size_t)(y - ay0) * (size_t)w + (size_t)(x - ax0)];
 }
 
-/* The largest per-channel difference between a region of a captured frame and
-   the pixels the device drew into the same rect. */
-static void expect_region_like(const Frame* f, int x0, int y0,
-                               const pixel_bgra* dev, int w, int h,
-                               int tolerance, const char* what)
+/* A Frame over pixels the caller owns: the review image of a device capture is
+   the picture the pane drew, not the CPU composite. */
+static Frame frame_view(const pixel_bgra* px, int w, int h)
 {
-    if (!dev) { expect(false, "%s: the device drew no pixels", what); return; }
+    Frame f;
+    f.w    = w;
+    f.h    = h;
+    f.bgra = (pixel_bgra*)px;
+    return f;
+}
 
-    int worst = 0, wx = 0, wy = 0;
-    pixel_bgra a = 0, b = 0;
-    for (int y = 0; y < h; ++y) {
-        for (int x = 0; x < w; ++x) {
-            pixel_bgra p = test_frame_px(f, x0 + x, y0 + y);
-            pixel_bgra q = dev[y * w + x];
-            int d = abs((int)pixel_bgra_getr(p) - (int)pixel_bgra_getr(q));
-            int g = abs((int)pixel_bgra_getg(p) - (int)pixel_bgra_getg(q));
-            int c = abs((int)pixel_bgra_getb(p) - (int)pixel_bgra_getb(q));
-            if (g > d) d = g;
-            if (c > d) d = c;
-            if (d > worst) { worst = d; wx = x0 + x; wy = y0 + y; a = p; b = q; }
-        }
-    }
+/* The pixels the device drew compared with the same rect of a captured frame.
+   `dev` covers the display area starting at (ax0, ay0). The message is a format. */
+static void expect_device_matches_frame(const Frame* screen, int ax0, int ay0,
+                                        const pixel_bgra* dev, int w, int h,
+                                        int tolerance, const char* format, ...)
+{
+    va_list ap;
+    va_start(ap, format);
+    char* what = heap_format_v(format, ap);
+    va_end(ap);
 
-    expect(worst <= tolerance,
-           "%s: the largest difference is %d at (%d,%d): screen %d,%d,%d, "
-           "device %d,%d,%d", what, worst, wx, wy,
-           pixel_bgra_getr(a), pixel_bgra_getg(a), pixel_bgra_getb(a),
-           pixel_bgra_getr(b), pixel_bgra_getg(b), pixel_bgra_getb(b));
+    if (!dev || w <= 0 || h <= 0) { expect(false, "%s: the device drew no pixels", what); free(what); return; }
+
+    Frame d = frame_view(dev, w, h);
+    Frame s = { screen->w, screen->h, screen->bgra };
+    expect_region_like_rgb(&d, 0, 0, w - 1, h - 1, &s, ax0, ay0, tolerance, "%s", what);
+    free(what);
 }
 
 /* The picture the pane shows against the one the CPU composite paints for the
    same view: the device is put aside for the reference capture. Both sides are
    refined to completion first, so the comparison is of finished pictures. */
-static void expect_device_like_cpu(Window* win, int tolerance, const char* what)
+static void expect_device_like_cpu(Window* win, int tolerance, const char* format, ...)
 {
+    va_list ap;
+    va_start(ap, format);
+    char* what = heap_format_v(format, ap);
+    va_end(ap);
+
     Render* r = window_render(win);
 
     gpu_off(win);
@@ -143,18 +148,24 @@ static void expect_device_like_cpu(Window* win, int tolerance, const char* what)
     pixel_bgra* dev = device_pixels(win, &w, &h);
     expect(w == ax1 - ax0 && h == ay1 - ay0, "%s: the pane is %dx%d of a %dx%d display area",
            what, w, h, ax1 - ax0, ay1 - ay0);
-    expect_region_like(cpu, ax0, ay0, dev, w, h, tolerance, what);
+    expect_device_matches_frame(cpu, ax0, ay0, dev, w, h, tolerance, "%s", what);
 
     free(dev);
+    free(what);
     test_frame_free(cpu);
 }
 
 /* The pane window covers the display area exactly: same place, same size. */
-static void expect_pane_on_the_display_area(Window* win, const char* what)
+static void expect_pane_on_the_display_area(Window* win, const char* format, ...)
 {
+    va_list ap;
+    va_start(ap, format);
+    char* what = heap_format_v(format, ap);
+    va_end(ap);
+
     GpuRenderer* gpu = pane_of(win);
     expect(gpu != NULL, "%s: the window has no media pane", what);
-    if (!gpu) return;
+    if (!gpu) { free(what); return; }
 
     int ax0, ay0, ax1, ay1;
     display_area(win, &ax0, &ay0, &ax1, &ay1);
@@ -163,6 +174,7 @@ static void expect_pane_on_the_display_area(Window* win, const char* what)
     expect(px0 == ax0 && py0 == ay0 && px1 == ax1 && py1 == ay1,
            "%s: the pane sits at %d,%d..%d,%d of the display area %d,%d..%d,%d",
            what, px0, py0, px1, py1, ax0, ay0, ax1, ay1);
+    free(what);
 }
 
 /* Every pixel a transparent media leaves inside the media rect must be the
@@ -171,60 +183,83 @@ static void expect_pane_on_the_display_area(Window* win, const char* what)
 static void expect_backdrop_is_the_checker(Window* win, const pixel_bgra* dev,
                                            int dev_w, int dev_h, int ax0, int ay0,
                                            int x0, int y0, int x1, int y1,
-                                           const char* what)
+                                           const char* format, ...)
 {
+    va_list ap;
+    va_start(ap, format);
+    char* what = heap_format_v(format, ap);
+    va_end(ap);
+
     const Config* cfg = window_config(win);
     MediaBg bg;
     bg.mode = cfg->media_bg_mode;
     bg.rgb  = cfg->media_bg;
     bg.tile = dpi_scale(cfg->checker_tile, window_dpi(win));
 
+    if (!dev || dev_w <= 0 || dev_h <= 0) { expect(false, "%s: the device drew no pixels", what); free(what); return; }
     if (x0 < ax0) x0 = ax0;
     if (y0 < ay0) y0 = ay0;
     if (x1 > ax0 + dev_w) x1 = ax0 + dev_w;
     if (y1 > ay0 + dev_h) y1 = ay0 + dev_h;
+    if (x1 <= x0 || y1 <= y0) { expect(false, "%s: the media rect is empty", what); free(what); return; }
 
-    for (int y = y0; y < y1; ++y) {
-        for (int x = x0; x < x1; ++x) {
-            pixel_bgra want = color_bgr_aspixel(media_bg_colour(&bg, x, y), 255);
-            pixel_bgra got  = dev_pixel(dev, dev_w, ax0, ay0, x, y);
-            expect(got == want,
-                   "%s: pane pixel (%d,%d) is %d,%d,%d, the backdrop at screen (%d,%d) is %d,%d,%d",
-                   what, x, y, pixel_bgra_getr(got), pixel_bgra_getg(got), pixel_bgra_getb(got),
-                   x, y,
-                   pixel_bgra_getr(want), pixel_bgra_getg(want), pixel_bgra_getb(want));
-        }
-    }
+    int rw = x1 - x0, rh = y1 - y0;
+    pixel_bgra* want = (pixel_bgra*)calloc((size_t)rw * (size_t)rh, sizeof(pixel_bgra));
+    if (!want) { expect(false, "%s: out of memory for the expected backdrop", what); free(what); return; }
+    for (int y = 0; y < rh; ++y)
+        for (int x = 0; x < rw; ++x)
+            want[(size_t)y * (size_t)rw + (size_t)x] =
+                color_bgr_aspixel(media_bg_colour(&bg, x0 + x, y0 + y), 255);
+
+    Frame d = frame_view(dev, dev_w, dev_h);
+    Frame e = { rw, rh, want };
+    expect_region_like_rgb(&d, x0 - ax0, y0 - ay0, x1 - ax0 - 1, y1 - ay0 - 1,
+                           &e, 0, 0, 0, "%s", what);
+    free(want);
+    free(what);
 }
 
-/* Inside the media rect, how many pixels are transparent and how many are one of
-   the media background's colours. `dev` is a capture of the display area. */
-static void count_media_backdrop(Window* win, const pixel_bgra* dev, int dev_w, int dev_h,
-                                 int ax0, int ay0, int x0, int y0, int x1, int y1,
-                                 const MediaBg* bg, int* transparent, int* backdrop,
-                                 int* first_x, int* first_y)
+/* No texel of the media rect the device drew may be transparent or the backdrop
+   colour that screen position falls in. Fails on the first one and writes the
+   pane's picture with the rect and the texel marked. */
+static void expect_no_backdrop_texels(Window* win, const pixel_bgra* dev, int dev_w, int dev_h,
+                                      int ax0, int ay0, int x0, int y0, int x1, int y1,
+                                      const MediaBg* bg, const char* format, ...)
 {
-    *transparent = 0; *backdrop = 0; *first_x = 0; *first_y = 0;
-    if (!dev || dev_w <= 0 || dev_h <= 0) return;
+    va_list ap;
+    va_start(ap, format);
+    char* what = heap_format_v(format, ap);
+    va_end(ap);
+
+    if (!dev || dev_w <= 0 || dev_h <= 0) { expect(false, "%s: the device drew no pixels", what); free(what); return; }
 
     if (x0 < ax0) x0 = ax0;
     if (y0 < ay0) y0 = ay0;
     if (x1 > ax0 + dev_w) x1 = ax0 + dev_w;
     if (y1 > ay0 + dev_h) y1 = ay0 + dev_h;
+    if (x1 <= x0 || y1 <= y0) { expect(false, "%s: the media rect is empty", what); free(what); return; }
 
     for (int y = y0; y < y1; ++y) {
         for (int x = x0; x < x1; ++x) {
-            pixel_bgra p = dev_pixel(dev, dev_w, ax0, ay0, x, y);
-            if (pixel_bgra_geta(p) < 255) { ++*transparent; continue; }
+            pixel_bgra p    = dev_pixel(dev, dev_w, ax0, ay0, x, y);
             pixel_bgra tile = color_bgr_aspixel(media_bg_colour(bg, x, y), 255);
             pixel_bgra body = pixel_bgra_of(pixel_bgra_getb(p), pixel_bgra_getg(p),
                                            pixel_bgra_getr(p), 0);
-            if (body == tile) {
-                ++*backdrop;
-                if (!*first_x && !*first_y) { *first_x = x; *first_y = y; }
-            }
+            if (pixel_bgra_geta(p) >= 255 && body != tile) continue;
+
+            expect(false, "%s: texel (%d,%d) is %d,%d,%d,%d; the backdrop there is %d,%d,%d",
+                   what, x, y, pixel_bgra_getr(p), pixel_bgra_getg(p),
+                   pixel_bgra_getb(p), pixel_bgra_geta(p),
+                   pixel_bgra_getr(tile), pixel_bgra_getg(tile), pixel_bgra_getb(tile));
+            Frame d = frame_view(dev, dev_w, dev_h);
+            test_failure_image(&d, x0 - ax0, y0 - ay0, x1 - ax0 - 1, y1 - ay0 - 1,
+                               x - ax0, y - ay0);
+            free(what);
+            return;
         }
     }
+
+    free(what);
 }
 
 /* The source index the nearest kernel puts at screen column `d` of a view of
@@ -242,8 +277,13 @@ static int nearest_index(int d, int sw, int dw)
    stretched nor shifted. */
 static void expect_device_is_the_media_texels(Window* win, unsigned int seed,
                                               int sw, int sh, int tolerance,
-                                              const char* what)
+                                              const char* format, ...)
 {
+    va_list ap;
+    va_start(ap, format);
+    char* what = heap_format_v(format, ap);
+    va_end(ap);
+
     MediaRect view = test_display_rect(win);
     int x0, y0, x1, y1;
     media_rect(win, &x0, &y0, &x1, &y1);
@@ -256,64 +296,26 @@ static void expect_device_is_the_media_texels(Window* win, unsigned int seed,
     expect(dev != NULL && w == ax1 - ax0 && h == ay1 - ay0,
            "%s: the pane drew %dx%d of the display area %d,%d..%d,%d",
            what, w, h, ax0, ay0, ax1, ay1);
-    if (!dev || w <= 0 || h <= 0) { free(dev); return; }
+    if (!dev || w <= 0 || h <= 0) { free(dev); free(what); return; }
 
-    int worst = 0, wx = 0, wy = 0;
-    pixel_bgra a = 0, b = 0;
-    for (int y = y0; y < y1; ++y) {
-        int sy = nearest_index(y - view.y0, sh, view.dh);
-        for (int x = x0; x < x1; ++x) {
-            pixel_bgra want = fixture_expected_pixel(seed, nearest_index(x - view.x0, sw, view.dw), sy);
-            pixel_bgra got  = dev_pixel(dev, w, ax0, ay0, x, y);
-            int d = abs((int)pixel_bgra_getr(want) - (int)pixel_bgra_getr(got));
-            int e = abs((int)pixel_bgra_getg(want) - (int)pixel_bgra_getg(got));
-            if (e > d) d = e;
-            e = abs((int)pixel_bgra_getb(want) - (int)pixel_bgra_getb(got));
-            if (e > d) d = e;
-            if (d > worst) { worst = d; wx = x; wy = y; a = want; b = got; }
-        }
+    int rw = x1 - x0, rh = y1 - y0;
+    pixel_bgra* want = (pixel_bgra*)calloc((size_t)rw * (size_t)rh, sizeof(pixel_bgra));
+    if (!want) { expect(false, "%s: out of memory for the expected texels", what); free(dev); free(what); return; }
+    for (int y = 0; y < rh; ++y) {
+        int sy = nearest_index(y0 + y - view.y0, sh, view.dh);
+        for (int x = 0; x < rw; ++x)
+            want[(size_t)y * (size_t)rw + (size_t)x] =
+                fixture_expected_pixel(seed, nearest_index(x0 + x - view.x0, sw, view.dw), sy);
     }
 
-    expect(worst <= tolerance,
-           "%s: texel (%d,%d) is %d,%d,%d but the media's nearest pixel is %d,%d,%d",
-           what, wx, wy, pixel_bgra_getr(b), pixel_bgra_getg(b), pixel_bgra_getb(b),
-           pixel_bgra_getr(a), pixel_bgra_getg(a), pixel_bgra_getb(a));
+    Frame d = frame_view(dev, w, h);
+    Frame e = { rw, rh, want };
+    expect_region_like_rgb(&d, x0 - ax0, y0 - ay0, x1 - ax0 - 1, y1 - ay0 - 1,
+                           &e, 0, 0, tolerance, "%s", what);
+
+    free(want);
     free(dev);
-}
-
-/* No pixel of the media rect the device drew is one of the media background's
-   colours. */
-static void expect_no_backdrop(Window* win, const pixel_bgra* dev, int dev_w,
-                               int ax0, int ay0, int x0, int y0, int x1, int y1,
-                               const Config* cfg, const char* what)
-{
-    if (!dev || dev_w <= 0) { expect(false, "%s: the device drew no pixels", what); return; }
-
-    pixel_bgra base = cfg->media_bg;
-    pixel_bgra other = base;
-    pixel_channel v;
-    v = color_bgr_getb(other); other = color_bgr_withb(other, v + 64 <= 255 ? v + 64 : v - 64);
-    v = color_bgr_getg(other); other = color_bgr_withg(other, v + 64 <= 255 ? v + 64 : v - 64);
-    v = color_bgr_getr(other); other = color_bgr_withr(other, v + 64 <= 255 ? v + 64 : v - 64);
-
-    for (int y = y0; y < y1; ++y) {
-        for (int x = x0; x < x1; ++x) {
-            pixel_bgra p = dev_pixel(dev, dev_w, ax0, ay0, x, y);
-            if (pixel_bgra_geta(p) < 255) {
-                expect(false, "%s: texel (%d,%d) is transparent (%d,%d,%d,%d) and falls into the media background",
-                       what, x, y, pixel_bgra_getr(p), pixel_bgra_getg(p),
-                       pixel_bgra_getb(p), pixel_bgra_geta(p));
-                return;
-            }
-            pixel_bgra body = pixel_bgra_of(pixel_bgra_getb(p), pixel_bgra_getg(p),
-                                           pixel_bgra_getr(p), 0);
-            if (body == base || body == other) {
-                expect(false, "%s: texel (%d,%d) is the media background %d,%d,%d",
-                       what, x, y, pixel_bgra_getr(p), pixel_bgra_getg(p), pixel_bgra_getb(p));
-                return;
-            }
-        }
-    }
+    free(what);
 }
 
 #endif /* APP_TESTS_TEST_PHASE42_HELPERS_H */

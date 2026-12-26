@@ -69,42 +69,29 @@ static void expect_flat(const Image* im, int index, const char* what)
 
     int er, eg, eb;
     fixture_gif_color(index, &er, &eg, &eb);
-    pixel_bgra want = pixel_bgra_of(eb, eg, er, 255);
-    for (int y = 0; y < im->h && test_failure_count() <= 8; ++y) {
-        for (int x = 0; x < im->w; ++x) {
-            pixel_bgra got = test_image_px(im, x, y);
-            expect(got == want,
-                   "%s pixel (%d,%d) is %d,%d,%d,%d; the fixture has %d,%d,%d,255",
-                   what, x, y, pixel_bgra_getr(got), pixel_bgra_getg(got),
-                   pixel_bgra_getb(got), pixel_bgra_geta(got), er, eg, eb);
-        }
-    }
+    expect_image_is(im, 0, 0, im->w - 1, im->h - 1, pixel_bgra_of(eb, eg, er, 255), "%s", what);
 }
 
 static void expect_color_at(const Image* im, int x, int y, int index, const char* what)
 {
     int er, eg, eb;
     fixture_gif_color(index, &er, &eg, &eb);
-    pixel_bgra got  = test_image_px(im, x, y);
-    pixel_bgra want = pixel_bgra_of(eb, eg, er, 255);
-    expect(got == want,
-           "%s pixel (%d,%d) is %d,%d,%d,%d; the fixture has %d,%d,%d,255",
-           what, x, y, pixel_bgra_getr(got), pixel_bgra_getg(got),
-           pixel_bgra_getb(got), pixel_bgra_geta(got), er, eg, eb);
+    expect_image_is(im, x, y, x, y, pixel_bgra_of(eb, eg, er, 255), "%s", what);
 }
 
 static void expect_blank_at(const Image* im, int x, int y, const char* what)
 {
-    pixel_bgra got = test_image_px(im, x, y);
-    expect(pixel_bgra_geta(got) == 0, "%s pixel (%d,%d) has alpha %d; nothing was painted there",
-           what, x, y, pixel_bgra_geta(got));
+    expect_image_transparent(im, x, y, x, y, "%s", what);
 }
 
-static bool pixels_equal(const Image* a, const Image* b)
+static void expect_the_same_pixels(const Image* a, const Image* b, const char* what)
 {
-    if (!image_is_valid(a) || !image_is_valid(b)) return false;
-    if (a->w != b->w || a->h != b->h) return false;
-    return memcmp(a->bgra, b->bgra, image_byte_count(a)) == 0;
+    if (!image_is_valid(a) || !image_is_valid(b) || a->w != b->w || a->h != b->h) {
+        expect(false, "%s: %dx%d and %dx%d pictures cannot be compared",
+               what, a ? a->w : 0, a ? a->h : 0, b ? b->w : 0, b ? b->h : 0);
+        return;
+    }
+    expect_image_like(a, b->bgra, 0, "%s", what);
 }
 
 typedef struct CancelProbe { int calls; int stop_after; } CancelProbe;
@@ -374,7 +361,7 @@ static void t8_26_dispose_2_clears_the_frame(void)
     l->first(ctx, &walk, true, &fi, NULL, NULL);
     l->next(ctx, &walk, &fi, NULL, NULL);
     l->next(ctx, &walk, &fi, NULL, NULL);
-    expect(pixels_equal(&out, &walk), "walking to frame 2 gives a different canvas than seeking it");
+    expect_the_same_pixels(&out, &walk, "walking to frame 2 gives the same canvas as seeking it");
 
     image_fini(&walk);
     image_fini(&out);

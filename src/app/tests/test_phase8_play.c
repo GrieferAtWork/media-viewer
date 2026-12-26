@@ -62,24 +62,7 @@ static void expect_flat_on_screen(Window* win, const Frame* f, int index, const 
     MediaRect r = test_display_rect(win);
     int er, eg, eb;
     fixture_gif_color(index, &er, &eg, &eb);
-    expect_region_is(f, r.x0, r.y0, r.x1 - 1, r.y1 - 1, pixel_bgra_of(eb, eg, er, 255), what);
-}
-
-/* Do two captures differ anywhere inside the media rectangle? */
-static int capture_difference(Window* win, const Frame* a, const Frame* b)
-{
-    MediaRect r = test_display_rect(win);
-    int diff = 0;
-    for (int y = r.y0; y < r.y1; ++y) {
-        for (int x = r.x0; x < r.x1; ++x) {
-            pixel_bgra pa = test_frame_px(a, x, y);
-            pixel_bgra pb = test_frame_px(b, x, y);
-            if (pixel_bgra_getr(pa) != pixel_bgra_getr(pb) ||
-                pixel_bgra_getg(pa) != pixel_bgra_getg(pb) ||
-                pixel_bgra_getb(pa) != pixel_bgra_getb(pb)) ++diff;
-        }
-    }
-    return diff;
+    expect_region_is(f, r.x0, r.y0, r.x1 - 1, r.y1 - 1, pixel_bgra_of(eb, eg, er, 255), "%s", what);
 }
 
 /* The colour the media background paints at a screen position: the solid
@@ -200,8 +183,9 @@ static void t8_3_pause_stops_the_frames(Window* win)
     Frame* b = play_capture(win);
     expect(test_anim_frame_index(media_anim(render_media(window_render(win)))) == before, "the paused animation moved to frame %d",
            test_anim_frame_index(media_anim(render_media(window_render(win)))));
-    int diff = capture_difference(win, a, b);
-    expect(diff == 0, "the paused capture changed in %d pixels", diff);
+    MediaRect r = test_display_rect(win);
+    expect_region_like(a, r.x0, r.y0, r.x1 - 1, r.y1 - 1, b, r.x0, r.y0, 0,
+                       "the paused capture changed the picture");
     test_frame_free(a);
     test_frame_free(b);
 
@@ -482,11 +466,10 @@ static void t8_8_gif_transparency(Window* win)
             }
             if (y % 4 != 0) continue;
             color_bgr want = test_media_bg_at(win, r.x0 + x, r.y0 + y);
-            expect(pixel_bgra_ascolor(px) == want,
-                   "the transparent pixel (%d,%d) is %d,%d,%d; the tile there is %d,%d,%d",
-                   r.x0 + x, r.y0 + y,
-                   pixel_bgra_getr(px), pixel_bgra_getg(px), pixel_bgra_getb(px),
-                   color_bgr_getr(want), color_bgr_getg(want), color_bgr_getb(want));
+            expect_region_close(g, r.x0 + x, r.y0 + y, r.x0 + x, r.y0 + y,
+                                color_bgr_aspixel(want, 255), 0,
+                                "the transparent gif pixel at (%d,%d)",
+                                r.x0 + x, r.y0 + y);
         }
     }
     test_frame_free(g);
@@ -979,9 +962,9 @@ static void t8_15_pipe_fed_stb_image(void)
         expect(direct.pixels.w == piped.pixels.w && direct.pixels.h == piped.pixels.h,
                "%s decodes to different sizes from the pipe and from the file",
                fixtures[i]);
-        expect(memcmp(direct.pixels.bgra, piped.pixels.bgra,
-                      image_byte_count(&direct.pixels)) == 0,
-               "%s differs between the pipe decode and the file decode", fixtures[i]);
+        expect_images_like(&direct.pixels, &piped.pixels, 0,
+                           "%s: the pipe decode differs from the file decode",
+                           fixtures[i]);
 
         loader_clear_stage(&piped);
         loader_clear_stage(&direct);

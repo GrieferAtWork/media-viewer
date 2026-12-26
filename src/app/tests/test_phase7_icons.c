@@ -52,6 +52,12 @@ static void surface_pixel(const Surface* s, int x, int y, int* r, int* g, int* b
     *r = p[2]; *g = p[1]; *b = p[0];
 }
 
+/* The surface bits are top-down BGRA, so they are a frame as it is. */
+static Frame surface_view(const Surface* s)
+{
+    return test_frame_view((const pixel_bgra*)s->bits, s->w, s->h);
+}
+
 static void surface_fill(Surface* s, int r, int g, int b)
 {
     for (int i = 0; i < s->w * s->h; ++i) {
@@ -248,6 +254,7 @@ static void t7_28_embedded_glyphs(Window* win)
                 if (a[(size_t)y * 32 + x]) ++covered;
         expect(covered * 20 > 32 * 32 && covered * 20 < 19 * 32 * 32,
                "the glyph of command %d fills %d of 1024 cells at 32 px", cmd, covered);
+        if (test_failure_count()) test_failure_mask(a, 32, 32, NULL, 0, 0);
 
         long long f16 = 0, f96 = 0;
         test_icon_mask(cmd, 16, a);
@@ -260,6 +267,7 @@ static void t7_28_embedded_glyphs(Window* win)
         expect(diff <= 6 * 9216,
                "command %d averages %lld/256 coverage at 16 px and %lld/9216 at 96 px",
                cmd, f16, f96);
+        if (test_failure_count()) test_failure_mask(a, 16, 16, b, 96, 96);
     }
 
     expect(n > 15, "only %d commands have a glyph", n);
@@ -273,6 +281,7 @@ static void t7_28_embedded_glyphs(Window* win)
             for (int k = 0; k < 24 * 24; ++k) if (a[k] != b[k]) { same = false; break; }
             expect(!same, "commands %d and %d are drawn with the same glyph",
                    (int)with_glyph[i], (int)with_glyph[j]);
+            if (test_failure_count()) test_failure_mask(a, 24, 24, b, 24, 24);
         }
     }
 }
@@ -321,45 +330,37 @@ static void t7_30_blending_is_exact(void)
     expect(test_icon_mask(CMD_ZOOM_IN, S, mask), "no glyph for the zoom-in command at 32 px");
     expect(icon_draw(s.dc, CMD_ZOOM_IN, X, Y, S, color_bgr_of(0, 0, 255)), "icon_draw failed");
 
+    pixel_bgra want[48 * 48];
     int full = 0, partial = 0;
-    for (int y = 0; y < S; ++y) {
-        for (int x = 0; x < S; ++x) {
-            int a = mask[(size_t)y * S + x];
-            int r, g, b;
-            surface_pixel(&s, X + x, Y + y, &r, &g, &b);
-            int er = (70 * (255 - a) + 255 * a) / 255;
-            int eg = (130 * (255 - a) +   0 * a) / 255;
-            int eb = (190 * (255 - a) +   0 * a) / 255;
-            expect(r == er && g == eg && b == eb,
-                   "cell (%d,%d) with coverage %d is (%d,%d,%d), expected (%d,%d,%d)",
-                   x, y, a, r, g, b, er, eg, eb);
-            if (a == 255) ++full;
-            else if (a > 0) ++partial;
-        }
-    }
-    expect(full > 0, "the zoom-in glyph has no fully covered cell at 32 px");
-    expect(partial > 0, "the zoom-in glyph has no anti-aliased cell at 32 px");
-
-    /* Pixels outside the glyph box keep their colour. */
     for (int y = 0; y < 48; ++y) {
         for (int x = 0; x < 48; ++x) {
-            if (x >= X && x < X + S && y >= Y && y < Y + S) continue;
-            int r, g, b;
-            surface_pixel(&s, x, y, &r, &g, &b);
-            expect(r == 70 && g == 130 && b == 190,
-                   "pixel (%d,%d) outside the glyph became (%d,%d,%d)", x, y, r, g, b);
+            int er = 70, eg = 130, eb = 190;
+            if (x >= X && x < X + S && y >= Y && y < Y + S) {
+                int a = mask[(size_t)(y - Y) * S + (size_t)(x - X)];
+                er = (70 * (255 - a) + 255 * a) / 255;
+                eg = (130 * (255 - a) +   0 * a) / 255;
+                eb = (190 * (255 - a) +   0 * a) / 255;
+                if (a == 255) ++full;
+                else if (a > 0) ++partial;
+            }
+            want[(size_t)y * 48 + (size_t)x] = pixel_bgra_of((unsigned char)eb,
+                                                             (unsigned char)eg,
+                                                             (unsigned char)er, 255);
         }
     }
+    expect_pixels_like((const pixel_bgra*)s.bits, want, 48, 48, 0,
+                       "the glyph blended into the surface");
+    expect(full > 0, "the zoom-in glyph has no fully covered cell at 32 px");
+    expect(partial > 0, "the zoom-in glyph has no anti-aliased cell at 32 px");
+    if (test_failure_count()) test_failure_mask(mask, S, S, NULL, 0, 0);
 
     /* A command without a glyph draws nothing. */
     surface_fill(&s, 70, 130, 190);
     expect(!icon_draw(s.dc, CMD_SETTINGS_CLOSE, X, Y, S, color_bgr_of(0, 0, 0)),
            "icon_draw drew something for a command without a glyph");
-    int changed = 0;
-    for (int i = 0; i < 48 * 48; ++i)
-        if (s.bits[i * 4] != 190 || s.bits[i * 4 + 1] != 130 || s.bits[i * 4 + 2] != 70)
-            ++changed;
-    expect(changed == 0, "drawing a glyph-less command changed %d pixels", changed);
+    Frame face = surface_view(&s);
+    expect_region_rgb_is(&face, 0, 0, 47, 47, pixel_bgra_of(190, 130, 70, 255), 0,
+                         "drawing a glyph-less command changed the surface");
 
     surface_close(&s);
 }
@@ -480,9 +481,12 @@ static void t7_32_bar_button_glyphs(Window* win)
         int fr, fg, fb;
         surface_pixel(&s, gx, gy, &fr, &fg, &fb);
         int face = lum(fr, fg, fb);
+        pixel_bgra face_px = pixel_bgra_of((unsigned char)fb, (unsigned char)fg,
+                                          (unsigned char)fr, 255);
+        Frame view = surface_view(&s);
 
         /* Cells the glyph leaves empty keep the button's face. */
-        int stray = 0;
+        int stray = 0, stray_x = -1, stray_y = -1;
         for (int y = 0; y < gs; ++y) {
             for (int x = 0; x < gs; ++x) {
                 if (mask[(size_t)y * gs + x]) continue;
@@ -490,18 +494,26 @@ static void t7_32_bar_button_glyphs(Window* win)
                 surface_pixel(&s, gx + x, gy + y, &r, &g, &b);
                 int d = lum(r, g, b) - face;
                 if (d < 0) d = -d;
-                if (d >= INK_LUM_DISTANCE) ++stray;
+                if (d >= INK_LUM_DISTANCE) {
+                    ++stray;
+                    if (stray_x < 0) { stray_x = gx + x; stray_y = gy + y; }
+                }
             }
         }
         expect(stray == 0, "the \"%s\" button has %d ink cells where its glyph is empty", name, stray);
+        if (test_failure_count())
+            test_failure_image(&view, gx, gy, gx + gs - 1, gy + gs - 1, stray_x, stray_y);
 
         int mx0, my0, mx1, my1, ix0, iy0, ix1, iy1, cx, cy;
         mask_bbox(mask, gs, &mx0, &my0, &mx1, &my1);
         int ink = ink_extent(&s, gx, gy, gs, face, &ix0, &iy0, &ix1, &iy1, &cx, &cy);
-        expect(ink > 0, "the \"%s\" button paints no glyph", name);
+        expect_region_ink(&view, gx, gy, gx + gs - 1, gy + gs - 1, face_px, 1,
+                          "the button paints no glyph");
         expect(ix0 >= mx0 - 2 && ix1 <= mx1 + 2 && iy0 >= my0 - 2 && iy1 <= my1 + 2,
                "the \"%s\" glyph is inked from (%d,%d) to (%d,%d), its mask covers (%d,%d) to (%d,%d)",
                name, ix0, iy0, ix1, iy1, mx0, my0, mx1, my1);
+        if (test_failure_count())
+            test_failure_image(&view, gx, gy, gx + gs - 1, gy + gs - 1, -1, -1);
 
         surface_close(&s);
     }
@@ -567,6 +579,11 @@ static void t7_82_time_label_is_lettered(Window* win)
     expect(ink > 0, "the label \"%s\" is not inked on its face (face %d)", text, face);
     expect(ix1 - ix0 + 1 <= tw, "the ink spans %d px inside a %d px text box", ix1 - ix0 + 1, tw);
     expect(iy1 - iy0 + 1 <= h - 2 * m, "the ink runs %d rows in a %d row face", iy1 - iy0 + 1, h);
+    if (test_failure_count()) {
+        Frame view = surface_view(&s);
+        test_failure_image(&view, x0, m, x1 - 1, h - m - 1, ix0 <= ix1 ? ix0 : -1,
+                           ix0 <= ix1 ? iy0 : -1);
+    }
 
     free(text);
     surface_close(&s);
@@ -647,6 +664,10 @@ static void t7_33_disabled_button_keeps_its_glyph(Window* win)
     int ix0, iy0, ix1, iy1, cx, cy;
     int ink = ink_extent(&off, gx, gy, gs, face_off, &ix0, &iy0, &ix1, &iy1, &cx, &cy);
     expect(ink > 0, "the disabled Prev button shows no glyph");
+    if (test_failure_count()) {
+        Frame view = surface_view(&off);
+        test_failure_image(&view, gx, gy, gx + gs - 1, gy + gs - 1, -1, -1);
+    }
 
     surface_close(&on);
     surface_close(&off);
@@ -705,13 +726,16 @@ static void t7_34_menu_entries(Window* win)
         int fr, fg, fb;
         surface_pixel(&s, gx - 1, gy - 1, &fr, &fg, &fb);
 
-        int ink = 0, mismatch = 0;
+        int ink = 0, mismatch = 0, bad_x = -1, bad_y = -1;
         for (int y = 0; y < gs; ++y) {
             for (int x = 0; x < gs; ++x) {
                 int r, g, b;
                 surface_pixel(&s, gx + x, gy + y, &r, &g, &b);
                 if (!mask[(size_t)y * gs + x]) {
-                    if (r != fr || g != fg || b != fb) ++mismatch;
+                    if (r != fr || g != fg || b != fb) {
+                        ++mismatch;
+                        if (bad_x < 0) { bad_x = gx + x; bad_y = gy + y; }
+                    }
                 } else if (r != br || g != bg || b != bb) {
                     ++ink;
                 }
@@ -719,6 +743,10 @@ static void t7_34_menu_entries(Window* win)
         }
         expect(mismatch == 0, "menu entry %d inks %d cells its glyph leaves empty", i, mismatch);
         expect(ink > 0, "menu entry %d shows no glyph", i);
+        if (test_failure_count()) {
+            Frame view = surface_view(&s);
+            test_failure_image(&view, gx, gy, gx + gs - 1, gy + gs - 1, bad_x, bad_y);
+        }
 
         bool label = false;
         for (int y = 0; y < h && !label; ++y)
@@ -881,8 +909,9 @@ static void t7_46_greyed_menu_entries_are_dimmed(Window* win)
 /* --------------------------------------------------------------- T7.93 */
 
 /* Ink inside the square drawn behind entry `index`'s glyph, outside the glyph
-    mask itself: 0 when the entry carries no mark. */
-static int menu_entry_mark_ink(Window* win, int parent, int index)
+   mask itself: 0 when the entry carries no mark. A mark that disagrees with
+   `active` is recorded with the drawn entry as the review image. */
+static int menu_entry_mark_ink(Window* win, int parent, int index, bool active)
 {
     MEASUREITEMSTRUCT mis;
     memset(&mis, 0, sizeof(mis));
@@ -918,6 +947,15 @@ static int menu_entry_mark_ink(Window* win, int parent, int index)
         }
     }
 
+    if (active != (ink > 0)) {
+        expect(active == (ink > 0),
+               "entry \"%s\" is %s but paints %d marked px",
+               test_ui_menu_item_text_at(window_menu(win), parent, index),
+               active ? "active" : "inactive", ink);
+        Frame view = surface_view(&s);
+        test_failure_image(&view, gx, gy, gx + gs - 1, gy + gs - 1, -1, -1);
+    }
+
     surface_close(&s);
     return ink;
 }
@@ -942,12 +980,8 @@ static void t7_93_the_active_zoom_rule_is_marked(Window* win)
             expect(p7_menu_spot(win, rules[j], &parent, &at),
                    "the menu has no entry for command %d", (int)rules[j]);
 
-            int ink = menu_entry_mark_ink(win, parent, at);
             bool active = test_ui_menu_item_active_at(window_menu(win), parent, at);
-            expect(active == (ink > 0),
-                   "entry \"%s\" is %s but paints %d marked px",
-                   test_ui_menu_item_text_at(window_menu(win), parent, at),
-                   active ? "active" : "inactive", ink);
+            int ink = menu_entry_mark_ink(win, parent, at, active);
             if (ink > 0) ++marked;
         }
         expect(marked == 1, "%d zoom-rule entries are marked while rule %d is in effect",
@@ -996,6 +1030,10 @@ static void t7_63_application_icon_is_registered(Window* win)
 
     surface_pixel(&s, 0, 0, &r, &g, &b);
     expect(lum(r, g, b) == 255, "the rounded corner is not transparent: %d", lum(r, g, b));
+    if (test_failure_count()) {
+        Frame view = surface_view(&s);
+        test_failure_image(&view, 0, 0, 31, 31, 16, 16);
+    }
 
     surface_close(&s);
 
@@ -1156,19 +1194,25 @@ static void t7_98_glyphs_survive_concurrent_draws(void)
     for (int i = 0; i < 4; ++i) {
         expect(threads[i].ok, "thread %d reported a failed draw", i);
 
-        int wrong = 0;
-        for (int y = 0; y < threads[i].size; ++y) {
-            for (int x = 0; x < threads[i].size; ++x) {
-                int a = threads[i].mask[(size_t)y * threads[i].size + x];
-                int er = (120 * (255 - a) + color_bgr_getr(threads[i].ink) * a) / 255;
-                int eg = (160 * (255 - a) + color_bgr_getg(threads[i].ink) * a) / 255;
-                int eb = (200 * (255 - a) + color_bgr_getb(threads[i].ink) * a) / 255;
-                int r, g, b;
-                surface_pixel(&threads[i].s, x, y, &r, &g, &b);
-                if (r != er || g != eg || b != eb) ++wrong;
+        int size = threads[i].size;
+        pixel_bgra* want = (pixel_bgra*)malloc((size_t)size * (size_t)size * sizeof(pixel_bgra));
+        expect(want != NULL, "out of memory for the expected glyph");
+        if (want) {
+            for (int y = 0; y < size; ++y) {
+                for (int x = 0; x < size; ++x) {
+                    int a = threads[i].mask[(size_t)y * (size_t)size + (size_t)x];
+                    int er = (120 * (255 - a) + color_bgr_getr(threads[i].ink) * a) / 255;
+                    int eg = (160 * (255 - a) + color_bgr_getg(threads[i].ink) * a) / 255;
+                    int eb = (200 * (255 - a) + color_bgr_getb(threads[i].ink) * a) / 255;
+                    want[(size_t)y * (size_t)size + (size_t)x] =
+                        pixel_bgra_of((unsigned char)eb, (unsigned char)eg,
+                                      (unsigned char)er, 255);
+                }
             }
+            expect_pixels_like((const pixel_bgra*)threads[i].s.bits, want, size, size, 0,
+                               "the glyph thread %d drew");
+            free(want);
         }
-        expect(wrong == 0, "thread %d left %d wrong pixels for its glyph", i, wrong);
         surface_close(&threads[i].s);
     }
 
@@ -1183,6 +1227,8 @@ static void t7_98_glyphs_survive_concurrent_draws(void)
         for (int i2 = 0; i2 < sizes[i] * sizes[i]; ++i2)
             if (after[i2] != masks[i][i2]) ++differs;
         expect(differs == 0, "the cache for command %d changed in %d cells", (int)cmds[i], differs);
+        if (test_failure_count())
+            test_failure_mask(after, sizes[i], sizes[i], masks[i], sizes[i], sizes[i]);
     }
 }
 
@@ -1239,7 +1285,7 @@ static void t7_99_play_pause_glyph_follows_the_run(Window* win)
         surface_pixel(&s, gx, gy, &fr, &fg, &fb);
         int face = lum(fr, fg, fb);
 
-        int stray = 0;
+        int stray = 0, bad_x = -1, bad_y = -1;
         for (int y = 0; y < gs; ++y) {
             for (int x = 0; x < gs; ++x) {
                 if (mask[(size_t)y * gs + x]) continue;
@@ -1247,18 +1293,33 @@ static void t7_99_play_pause_glyph_follows_the_run(Window* win)
                 surface_pixel(&s, gx + x, gy + y, &r, &g, &b);
                 int d = lum(r, g, b) - face;
                 if (d < 0) d = -d;
-                if (d >= INK_LUM_DISTANCE) ++stray;
+                if (d >= INK_LUM_DISTANCE) {
+                    ++stray;
+                    if (bad_x < 0) { bad_x = gx + x; bad_y = gy + y; }
+                }
             }
         }
         expect(stray == 0, "the button inks %d cells glyph %d leaves empty", stray, want_glyph);
+        if (test_failure_count()) {
+            Frame view = surface_view(&s);
+            test_failure_image(&view, gx, gy, gx + gs - 1, gy + gs - 1, bad_x, bad_y);
+        }
 
         int mx0, my0, mx1, my1, ix0, iy0, ix1, iy1, cx, cy;
         mask_bbox(mask, gs, &mx0, &my0, &mx1, &my1);
         int ink = ink_extent(&s, gx, gy, gs, face, &ix0, &iy0, &ix1, &iy1, &cx, &cy);
         expect(ink > 0, "the button paints no glyph");
+        if (test_failure_count()) {
+            Frame view = surface_view(&s);
+            test_failure_image(&view, gx, gy, gx + gs - 1, gy + gs - 1, -1, -1);
+        }
         expect(ix0 >= mx0 - 2 && ix1 <= mx1 + 2 && iy0 >= my0 - 2 && iy1 <= my1 + 2,
                "the button's ink spans (%d,%d) to (%d,%d), glyph %d covers (%d,%d) to (%d,%d)",
                ix0, iy0, ix1, iy1, want_glyph, mx0, my0, mx1, my1);
+        if (test_failure_count()) {
+            Frame view = surface_view(&s);
+            test_failure_image(&view, gx, gy, gx + gs - 1, gy + gs - 1, ix0, iy0);
+        }
         surface_close(&s);
 
         /* The sub-menu holds the entry whose action the state calls for, with the

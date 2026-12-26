@@ -477,8 +477,7 @@ static void t14_11_popup_painted(Window* win)
 
     int x, y, w, h;
     expect(test_rename_rect(r, "heading", &x, &y, &w, &h), "the heading has no rectangle");
-    int left, right;
-    expect(test_ink_extent(f, y, y + h, &left, &right) > 0, "the heading is not drawn");
+    expect_region_has_ink(f, x, y, x + w - 1, y + h - 1, 1, "the heading is not drawn");
 
     expect(test_rename_rect(r, "confirm", &x, &y, &w, &h), "Confirm has no rectangle");
     pixel_bgra bright = test_frame_px(f, x + w / 2, y + h / 2);
@@ -487,6 +486,8 @@ static void t14_11_popup_painted(Window* win)
            pixel_bgra_getg(bright) > color_bgr_getg(cfg->bar_bg) ||
            pixel_bgra_getb(bright) > color_bgr_getb(cfg->bar_bg),
            "the enabled Confirm face is the plain bar colour");
+    if (test_failure_count())
+        test_failure_image(f, x, y, x + w - 1, y + h - 1, x + w / 2, y + h / 2);
 
     test_rename_type(r, "");
     expect(!test_rename_confirm_enabled(r), "an empty name leaves Confirm enabled");
@@ -498,6 +499,8 @@ static void t14_11_popup_painted(Window* win)
                pixel_bgra_getg(dull) <= pixel_bgra_getg(bright) &&
                pixel_bgra_getb(dull) <= pixel_bgra_getb(bright),
                "the disabled Confirm face is brighter than the enabled one");
+        if (test_failure_count())
+            test_failure_image(dim, x, y, x + w - 1, y + h - 1, x + w / 2, y + h / 2);
         test_frame_free(dim);
     }
 
@@ -569,9 +572,13 @@ static void t14_12_each_button_names_itself(Window* win)
     int cancel_ink  = face_ink_columns(f, cx, cy, cw, ch, face, cancel_cols);
     expect(confirm_ink > 0, "the Confirm face has no label drawn");
     expect(cancel_ink > 0, "the Cancel face has no label drawn");
+    if (test_failure_count()) {
+        test_failure_image(f, x, y, x + w - 1, y + h - 1, -1, -1);
+        test_failure_image(f, cx, cy, cx + cw - 1, cy + ch - 1, -1, -1);
+    }
 
-    expect(memcmp(confirm_cols, cancel_cols, (size_t)w * sizeof(int)) != 0,
-           "both button faces are painted with the same label");
+    expect_region_differs(f, x, y, x + w - 1, y + h - 1, f, cx, cy,
+                          "both button faces are painted with the same label");
 
     free(confirm_cols);
     free(cancel_cols);

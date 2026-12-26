@@ -206,38 +206,38 @@ static void t20_3_each_band_of_the_raw_plane_is_one_colour(void)
         band_px[b] = test_image_px(&out, x, y);
     }
 
-    for (int b = 0; b < bands && test_failure_count() <= 8; ++b) {
-        for (int y = b * (h / bands); y < (b + 1) * (h / bands); ++y) {
-            for (int x = 0; x < w; ++x) {
-                if (x >= out.w || y >= out.h) {
-                    expect(false, "band %d has no pixel (%d,%d)", b, x, y);
-                    continue;
-                }
-                pixel_bgra px = test_image_px(&out, x, y);
-                expect(px == band_px[b],
-                       "band %d pixel (%d,%d) is %d,%d,%d; the band's reference is %d,%d,%d",
-                       b, x, y,
-                       pixel_bgra_getr(px), pixel_bgra_getg(px), pixel_bgra_getb(px),
-                       pixel_bgra_getr(band_px[b]), pixel_bgra_getg(band_px[b]),
-                       pixel_bgra_getb(band_px[b]));
-            }
-        }
+    for (int b = 0; b < bands; ++b) {
+        int y0 = b * (h / bands), y1 = (b + 1) * (h / bands) - 1;
+        if (y0 >= out.h) continue;
+        if (y1 >= out.h) y1 = out.h - 1;
+        expect_image_close(&out, 0, y0, out.w - 1, y1, band_px[b], 0,
+                           "band %d of raw_bands.dng is not its flat colour", b);
     }
 
     /* Band values rise with the raw samples, so the decoded bands do too. */
     for (int b = 1; b < bands; ++b) {
-        expect(pixel_bgra_getr(band_px[b]) > pixel_bgra_getr(band_px[b - 1]) &&
-               pixel_bgra_getg(band_px[b]) > pixel_bgra_getg(band_px[b - 1]) &&
-               pixel_bgra_getb(band_px[b]) > pixel_bgra_getb(band_px[b - 1]),
-               "band %d (%d,%d,%d) is not brighter than band %d (%d,%d,%d)",
-               b, pixel_bgra_getr(band_px[b]), pixel_bgra_getg(band_px[b]),
-               pixel_bgra_getb(band_px[b]), b - 1,
-               pixel_bgra_getr(band_px[b - 1]), pixel_bgra_getg(band_px[b - 1]),
-               pixel_bgra_getb(band_px[b - 1]));
+        bool rise = pixel_bgra_getr(band_px[b]) > pixel_bgra_getr(band_px[b - 1]) &&
+                    pixel_bgra_getg(band_px[b]) > pixel_bgra_getg(band_px[b - 1]) &&
+                    pixel_bgra_getb(band_px[b]) > pixel_bgra_getb(band_px[b - 1]);
+        if (!rise) {
+            expect(false, "band %d is not brighter than band %d: (%d,%d,%d) against (%d,%d,%d)",
+                   b, b - 1,
+                   pixel_bgra_getr(band_px[b]), pixel_bgra_getg(band_px[b]),
+                   pixel_bgra_getb(band_px[b]),
+                   pixel_bgra_getr(band_px[b - 1]), pixel_bgra_getg(band_px[b - 1]),
+                   pixel_bgra_getb(band_px[b - 1]));
+            Frame f = test_frame_view(out.bgra, out.w, out.h);
+            test_failure_image(&f, 0, 0, out.w - 1, out.h - 1, w / 2,
+                               b * (h / bands) + (h / bands) / 2);
+        }
     }
 
     /* Not a flat fill: the decoded plane has more than one distinct colour. */
     expect(band_px[0] != band_px[bands - 1], "every band decoded to the same colour");
+    if (test_failure_count()) {
+        Frame f = test_frame_view(out.bgra, out.w, out.h);
+        test_failure_image(&f, 0, 0, out.w - 1, out.h - 1, 0, 0);
+    }
 
     image_fini(&out);
     l->close(ctx);
@@ -266,20 +266,25 @@ static void t20_4_a_bitmap_preview_is_shown_as_a_thumbnail(void)
            catch_.w, catch_.h);
 
     if (catch_.px) {
-        for (int y = 0; y < catch_.h && test_failure_count() <= 8; ++y) {
-            for (int x = 0; x < catch_.w; ++x) {
-                const unsigned char* p = catch_.px + ((size_t)y * (size_t)catch_.w + (size_t)x) * 4;
-                pixel_bgra got  = pixel_bgra_rd(p);
-                pixel_bgra want = fixture_expected_pixel(301, x, y);
-                expect(got == want,
-                       "preview pixel (%d,%d) is %d,%d,%d,%d; the fixture has %d,%d,%d,%d",
-                       x, y,
-                       pixel_bgra_getr(got), pixel_bgra_getg(got),
-                       pixel_bgra_getb(got), pixel_bgra_geta(got),
-                       pixel_bgra_getr(want), pixel_bgra_getg(want),
-                       pixel_bgra_getb(want), pixel_bgra_geta(want));
+        pixel_bgra* got  = (pixel_bgra*)malloc((size_t)catch_.w * (size_t)catch_.h * sizeof(pixel_bgra));
+        pixel_bgra* want = (pixel_bgra*)malloc((size_t)catch_.w * (size_t)catch_.h * sizeof(pixel_bgra));
+        if (!got || !want) {
+            expect(false, "out of memory for the preview comparison");
+        } else {
+            for (int y = 0; y < catch_.h; ++y) {
+                for (int x = 0; x < catch_.w; ++x) {
+                    const unsigned char* p = catch_.px + ((size_t)y * (size_t)catch_.w + (size_t)x) * 4;
+                    got[(size_t)y * (size_t)catch_.w + (size_t)x]  = pixel_bgra_rd(p);
+                    want[(size_t)y * (size_t)catch_.w + (size_t)x] = fixture_expected_pixel(301, x, y);
+                }
             }
+            Frame f = test_frame_view(got, catch_.w, catch_.h);
+            Frame e = test_frame_view(want, catch_.w, catch_.h);
+            expect_region_like(&f, 0, 0, catch_.w - 1, catch_.h - 1, &e, 0, 0, 0,
+                               "the preview of raw_bands.dng is not the fixture's picture");
         }
+        free(got);
+        free(want);
     }
 
     free(catch_.px);

@@ -104,19 +104,14 @@ static void expect_ff_pixels(const Image* im, const FfSpec* spec, const char* wh
 {
     expect(im->w > 0 && im->h > 0, "%s decoded to %dx%d", what, im->w, im->h);
 
-    for (int y = 0; y < im->h; ++y) {
-        for (int x = 0; x < im->w; ++x) {
-            pixel_bgra got  = test_image_px(im, x, y);
-            pixel_bgra want = fixture_ff_pixel(spec, x, y);
+    pixel_bgra* want = (pixel_bgra*)malloc((size_t)im->w * (size_t)im->h * sizeof(pixel_bgra));
+    if (!want) { expect(false, "%s: out of memory for the expected picture", what); return; }
+    for (int y = 0; y < im->h; ++y)
+        for (int x = 0; x < im->w; ++x)
+            want[(size_t)y * (size_t)im->w + (size_t)x] = fixture_ff_pixel(spec, x, y);
 
-            expect(got == want,
-                   "%s pixel %d,%d is %d,%d,%d,%d; the file says %d,%d,%d,%d",
-                   what, x, y, pixel_bgra_getr(got), pixel_bgra_getg(got),
-                   pixel_bgra_getb(got), pixel_bgra_geta(got),
-                   pixel_bgra_getr(want), pixel_bgra_getg(want),
-                   pixel_bgra_getb(want), pixel_bgra_geta(want));
-        }
-    }
+    expect_image_like(im, want, 0, "%s", what);
+    free(want);
 }
 
 /* A predicate that fires on its `stop_at`-th call. */
@@ -253,10 +248,6 @@ static void t27_5_the_fourth_channel_is_alpha(void)
 
     expect(image_has_alpha(&im), "ff_alpha.ff is reported as opaque");
     expect_ff_pixels(&im, &FF_ALPHA, "ff_alpha.ff");
-
-    pixel_bgra px = test_image_px(&im, 0, 0);
-    expect(pixel_bgra_geta(px) == (int)fixture_alpha_at(FF_ALPHA.seed, 0, 0),
-           "pixel 0,0 has alpha %d", pixel_bgra_geta(px));
     image_fini(&im);
 }
 

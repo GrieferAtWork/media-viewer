@@ -345,21 +345,11 @@ static void t15_39_scrolled_controls_stay_inside_the_panel(void)
                    row there reads the same everywhere. */
                 int probe_y = py + ph + 2;
                 POINT inside = { (rc.left + rc.right) / 2, probe_y };
-                pixel_bgra edge  = 0;
-                pixel_bgra where = 0;
                 if (probe_y < client_height(h) && app_ScreenToClient(test_app(), h, &inside)) {
-                    edge  = test_frame_px(f, 2, probe_y);
-                    where = test_frame_px(f, inside.x, probe_y);
-                }
-                if (edge && where) {
-                    expect(abs(pixel_bgra_getr(where) - pixel_bgra_getr(edge)) <= 24 &&
-                           abs(pixel_bgra_getg(where) - pixel_bgra_getg(edge)) <= 24 &&
-                           abs(pixel_bgra_getb(where) - pixel_bgra_getb(edge)) <= 24,
-                           "the control clipped at row %d paints %d,%d,%d at (%d,%d), "
-                           "which reads %d,%d,%d",
-                           r, pixel_bgra_getr(where), pixel_bgra_getg(where),
-                           pixel_bgra_getb(where), inside.x, probe_y,
-                           pixel_bgra_getr(edge), pixel_bgra_getg(edge), pixel_bgra_getb(edge));
+                    pixel_bgra edge = test_frame_px(f, 2, probe_y);
+                    expect_region_rgb_is(f, inside.x, probe_y, inside.x, probe_y,
+                                         pixel_bgra_witha(edge, 255), 24,
+                                         "a control clipped out of the page paints below it");
                 }
             }
         }
@@ -698,15 +688,9 @@ static void t15_60_scrolling_shifts_every_control_with_the_page(void)
             if (!test_settings_label_rect(s, name, &lx, &ly, &lw, &lh)) continue;
             if (ly < py || ly + lh > py + ph) continue;
 
-            int ink = 0;
-            for (int y = ly; y < ly + lh; ++y) {
-                for (int x = lx; x < lx + lw; ++x) {
-                    pixel_bgra p = test_frame_px(f, x, y);
-                    if (!colours_close(pixel_bgra_ascolor(p), cfg->display_bg, 16)) ++ink;
-                }
-            }
-            expect(ink > 0, "the label of row %d has no ink after scrolling to %d",
-                   r, s->_scroll_pos);
+            expect_region_ink(f, lx, ly, lx + lw - 1, ly + lh - 1,
+                              color_bgr_aspixel(cfg->display_bg, 255), 1,
+                              "the label of a scrolled row has no ink");
         }
         test_frame_free(f);
     }

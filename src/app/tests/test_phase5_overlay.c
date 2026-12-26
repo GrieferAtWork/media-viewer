@@ -62,27 +62,24 @@ static void media_origin(Window* win, int* ox, int* oy)
     *oy = (display_area_bottom(win) - im->h) / 2;
 }
 static int ink_box(const Frame* f, int y1, int* left, int* top, int* right,
-                   int* bottom, int* brightest)
+                   int* bottom)
 {
     const Config* cfg = app_config(test_app());
     int count = 0;
 
-    *left = f->w; *top = f->h; *right = -1; *bottom = -1; *brightest = 0;
+    *left = f->w; *top = f->h; *right = -1; *bottom = -1;
     if (y1 > f->h) y1 = f->h;
     if (y1 <= 0) return 0;
 
     for (int y = 0; y < y1; ++y) {
         for (int x = 0; x < f->w; ++x) {
-            pixel_bgra px = test_frame_px(f, x, y);
-            int r = pixel_bgra_getr(px), g = pixel_bgra_getg(px), b = pixel_bgra_getb(px);
-            if (pixel_bgra_ascolor(px) == cfg->display_bg)
+            if (pixel_bgra_ascolor(test_frame_px(f, x, y)) == cfg->display_bg)
                 continue;
             ++count;
             if (x < *left)   *left   = x;
             if (y < *top)    *top    = y;
             if (x > *right)  *right  = x;
             if (y > *bottom) *bottom = y;
-            if (r + g + b > *brightest) *brightest = r + g + b;
         }
     }
     return count;
@@ -109,16 +106,10 @@ static void expect_screen_matches(Window* win, const Frame* f, unsigned int seed
 
         if (block > 1) { ex = ix / block; ey = iy / block; }
         pixel_bgra want = fixture_expected_pixel(seed, ex, ey);
-        pixel_bgra got  = test_frame_px(f, xs[i], ys[i]);
-        int er = pixel_bgra_getr(want), eg = pixel_bgra_getg(want),
-            eb = pixel_bgra_getb(want), ea = pixel_bgra_geta(want);
-        int r = pixel_bgra_getr(got), g = pixel_bgra_getg(got),
-            b = pixel_bgra_getb(got), a = pixel_bgra_geta(got);
 
-        expect(abs(r - er) <= tolerance && abs(g - eg) <= tolerance &&
-               abs(b - eb) <= tolerance && a == ea,
-               "screen pixel (%d,%d) is %d,%d,%d,%d; media pixel (%d,%d) is %d,%d,%d,%d",
-               xs[i], ys[i], r, g, b, a, ix, iy, er, eg, eb, ea);
+        expect_region_close(f, xs[i], ys[i], xs[i], ys[i], want, tolerance,
+                            "screen pixel (%d,%d), media pixel (%d,%d)",
+                            xs[i], ys[i], ix, iy);
     }
 
     if (centre) {
@@ -128,15 +119,10 @@ static void expect_screen_matches(Window* win, const Frame* f, unsigned int seed
 
         if (block > 1) { ex = ix / block; ey = iy / block; }
         pixel_bgra want = fixture_expected_pixel(seed, ex, ey);
-        pixel_bgra got  = test_frame_px(f, sx, sy);
-        int er = pixel_bgra_getr(want), eg = pixel_bgra_getg(want),
-            eb = pixel_bgra_getb(want);
-        int r = pixel_bgra_getr(got), g = pixel_bgra_getg(got), b = pixel_bgra_getb(got);
 
-        expect(abs(r - er) <= tolerance && abs(g - eg) <= tolerance &&
-               abs(b - eb) <= tolerance,
-               "screen pixel (%d,%d) is %d,%d,%d; media pixel (%d,%d) is %d,%d,%d",
-               sx, sy, r, g, b, ix, iy, er, eg, eb);
+        expect_region_close(f, sx, sy, sx, sy, want, tolerance,
+                            "screen pixel (%d,%d), media pixel (%d,%d)",
+                            sx, sy, ix, iy);
     }
 }
 static bool overlay_text_box(Window* win, int area_w, int area_h, int* x, int* y, int* w, int* h)
@@ -176,11 +162,6 @@ static bool changed_box(const Frame* a, const Frame* b, int y1, int* left, int* 
     }
     return true;
 }
-static bool frames_equal(const Frame* a, const Frame* b)
-{
-    if (!a || !b || a->w != b->w || a->h != b->h) return false;
-    return memcmp(a->bgra, b->bgra, (size_t)a->w * (size_t)a->h * 4) == 0;
-}
 /* T5.11 overlay_by_nudge: only the loader's message makes the UI
    composite. The test never repaints after posting the request; the
    "Loading..." text appears and disappears through the loader's nudge. */
@@ -213,10 +194,16 @@ static void t5_11_overlay_comes_and_goes_by_nudge(Window* win)
     int area = display_area_bottom(win);
     Frame* f = test_frame_capture(win, window_render(win));
 
-    int left, top, right, bottom, ink, bright;
-    expect(changed_box(before, f, area, &left, &top, &right, &bottom, &ink),
-           "the two captures cannot be compared");
-    expect(ink > 0, "the nudge repainted nothing: the display area is still empty");
+    int left, top, right, bottom, ink;
+    if (!changed_box(before, f, area, &left, &top, &right, &bottom, &ink)) {
+        expect(false, "the two captures cannot be compared");
+        return;
+    }
+    if (ink == 0) {
+        expect(false, "the nudge repainted nothing: the display area is still empty");
+        test_failure_image(f, 0, 0, f->w - 1, area - 1, -1, -1);
+        return;
+    }
 
     int tx, ty, tw, th;
     expect(overlay_text_box(win, f->w, area, &tx, &ty, &tw, &th),
@@ -225,18 +212,18 @@ static void t5_11_overlay_comes_and_goes_by_nudge(Window* win)
            top >= ty - 1 && bottom <= ty + th + 1,
            "the ink spans columns %d..%d rows %d..%d; the centred \"Loading...\" cell "
            "is %d..%d, %d..%d", left, right, top, bottom, tx, tx + tw - 1, ty, ty + th - 1);
+    if (test_failure_count())
+        test_failure_image(f, 0, 0, f->w - 1, area - 1, left, top);
 
-    ink_box(f, area, &left, &top, &right, &bottom, &bright);
-    expect(bright * 5 >= 3 * (color_bgr_getr(cfg->text_fg) + color_bgr_getg(cfg->text_fg) +
-                              color_bgr_getb(cfg->text_fg)),
-           "the overlay ink peaks at %d, not near the text colour %d,%d,%d",
-           bright, color_bgr_getr(cfg->text_fg), color_bgr_getg(cfg->text_fg),
-           color_bgr_getb(cfg->text_fg));
+    expect_region_colour_count(f, tx - 1, ty - 1, tx + tw + 1, ty + th + 1,
+                               color_bgr_aspixel(cfg->text_fg, 255), 8, 1, 1000000,
+                               "the overlay ink is not the configured text colour");
 
     /* The frame the nudge painted is the frame the app composites. */
     ui_invalidate(window_render(win));
     Frame* forced = test_frame_capture(win, window_render(win));
-    expect(frames_equal(f, forced), "the nudged frame differs from a forced composite");
+    expect_region_like(f, 0, 0, f->w - 1, f->h - 1, forced, 0, 0, 0,
+                       "the nudged frame differs from a forced composite");
     test_frame_free(forced);
     test_frame_free(f);
 
@@ -299,9 +286,15 @@ static void t5_12_overlay_over_previous_media(Window* win)
     expect_screen_matches(win, f, 7, 0, 0, 0);         /* the previous item is still shown */
 
     int left, top, right, bottom, ink;
-    expect(changed_box(before, f, area, &left, &top, &right, &bottom, &ink),
-           "the two captures cannot be compared");
-    expect(ink > 0, "the overlay never appeared over the previous media");
+    if (!changed_box(before, f, area, &left, &top, &right, &bottom, &ink)) {
+        expect(false, "the two captures cannot be compared");
+        return;
+    }
+    if (ink == 0) {
+        expect(false, "the overlay never appeared over the previous media");
+        test_failure_image(f, 0, 0, f->w - 1, area - 1, -1, -1);
+        return;
+    }
 
     int tx, ty, tw, th;
     expect(overlay_text_box(win, f->w, area, &tx, &ty, &tw, &th),
@@ -328,18 +321,21 @@ static void t5_12_overlay_over_previous_media(Window* win)
 
     /* Only the neighbour's own pixels are inked now: nothing reaches beyond the
        media's rect, where the 160 px wide text would have been. */
-    int cl, ct, cr, cb, bright;
-    int painted = ink_box(g, area, &cl, &ct, &cr, &cb, &bright);
+    int cl, ct, cr, cb;
+    int painted = ink_box(g, area, &cl, &ct, &cr, &cb);
     int rx0, ry0, rx1, ry1;
     test_media_display_rect(render_media(window_render(win)), &rx0, &ry0, &rx1, &ry1);
     expect(painted == 0 || (cl >= rx0 && cr < rx1 && ct >= ry0 && cb < ry1),
            "ink spans %d..%d, %d..%d; the media on screen occupies %d..%d, %d..%d",
            cl, cr, ct, cb, rx0, rx1 - 1, ry0, ry1 - 1);
+    if (test_failure_count())
+        test_failure_image(g, rx0, ry0, rx1 - 1, ry1 - 1, cl, ct);
 
     /* The scene is settled: another composite pass paints the same frame. */
     ui_invalidate(window_render(win));
     Frame* forced = test_frame_capture(win, window_render(win));
-    expect(frames_equal(g, forced), "a second composite pass paints a different frame");
+    expect_region_like(g, 0, 0, g->w - 1, g->h - 1, forced, 0, 0, 0,
+                       "a second composite pass paints a different frame");
     test_frame_free(forced);
 
     test_frame_free(g);
@@ -428,9 +424,10 @@ static void t5_14_overlay_shadow(Window* win)
     expect(overlay_text_box(win, f->w, area, &tx, &ty, &tw, &th),
            "the overlay text cannot be measured");
 
-    int left, top, right, bottom, bright;
-    int ink = ink_box(f, area, &left, &top, &right, &bottom, &bright);
-    expect(ink > 0, "no shadow ink: the area holds only the background");
+    int left, top, right, bottom;
+    ink_box(f, area, &left, &top, &right, &bottom);
+    expect_region_has_ink(f, 0, 0, f->w - 1, area - 1, 1,
+                          "no shadow ink: the area holds only the background");
     expect(left >= tx + 1 && top >= ty + 1,
           "the ink starts at %d,%d; a shadow offset by one pixel cannot start "
           "before %d,%d", left, top, tx + 1, ty + 1);
@@ -439,9 +436,11 @@ static void t5_14_overlay_shadow(Window* win)
            left, right, top, bottom, tx, tx + tw, ty, ty + th);
     expect(right - left + 1 >= tw / 2, "the ink is %d px wide, too narrow for \"%s\"",
            right - left + 1, "Loading...");
-    expect(bright >= (color_bgr_getr(shade) + color_bgr_getg(shade) + color_bgr_getb(shade)) * 3 / 4,
-           "the shadow ink peaks at %d, not near %d,%d,%d", bright,
-           color_bgr_getr(shade), color_bgr_getg(shade), color_bgr_getb(shade));
+    if (test_failure_count())
+        test_failure_image(f, 0, 0, f->w - 1, area - 1, left, top);
+    expect_region_colour_count(f, tx + 1, ty + 1, tx + tw, ty + th,
+                               color_bgr_aspixel(shade, 255), 8, 1, 1000000,
+                               "the shadow ink is not the shadow colour");
 
     test_frame_free(f);
     test_loader_release(loader);
@@ -449,11 +448,15 @@ static void t5_14_overlay_shadow(Window* win)
     expect(!loader_overlay_armed(loader), "the overlay is still armed once the media is loaded");
     ui_invalidate(window_render(win));
     f = test_frame_capture(win, window_render(win));
-    int cl, ct, cr, cb, lum;
-    ink = ink_box(f, area, &cl, &ct, &cr, &cb, &lum);
-    expect(ink > 0 && cl <= left - 1 && ct <= top - 1,
-           "the media did not replace the overlay: ink still spans %d..%d, %d..%d",
-           left, right, top, bottom);
+    int cl, ct, cr, cb;
+    ink_box(f, area, &cl, &ct, &cr, &cb);
+    expect_region_has_ink(f, 0, 0, f->w - 1, area - 1, 1,
+                          "the media did not replace the overlay");
+    expect(cl <= left - 1 && ct <= top - 1,
+           "the media did not widen the ink: it spans %d..%d, %d..%d instead of "
+           "reaching past %d..%d, %d..%d", cl, cr, ct, cb, left, right, top, bottom);
+    if (test_failure_count())
+        test_failure_image(f, 0, 0, f->w - 1, area - 1, cl, ct);
     test_frame_free(f);
 
     test_frame_free(scene);

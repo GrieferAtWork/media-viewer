@@ -118,18 +118,14 @@ static void expect_pdn_pixels(const Image* im, const PdnSpec* spec, const char* 
 {
     expect(im->w == spec->w && im->h == spec->h, "%s decoded to %dx%d", what, im->w, im->h);
 
-    for (int y = 0; y < im->h; ++y) {
-        for (int x = 0; x < im->w; ++x) {
-            pixel_bgra got  = test_image_px(im, x, y);
-            pixel_bgra want = fixture_pdn_pixel(spec, x, y);
+    pixel_bgra* want = (pixel_bgra*)malloc((size_t)im->w * (size_t)im->h * sizeof(pixel_bgra));
+    if (!want) { expect(false, "%s: out of memory for the expected picture", what); return; }
+    for (int y = 0; y < im->h; ++y)
+        for (int x = 0; x < im->w; ++x)
+            want[(size_t)y * (size_t)im->w + (size_t)x] = fixture_pdn_pixel(spec, x, y);
 
-            expect(got == want,
-                   "%s pixel %d,%d is (%d,%d,%d,%d); the layers composite to (%d,%d,%d,%d)",
-                   what, x, y,
-                   pixel_bgra_getr(got), pixel_bgra_getg(got), pixel_bgra_getb(got), pixel_bgra_geta(got),
-                   pixel_bgra_getr(want), pixel_bgra_getg(want), pixel_bgra_getb(want), pixel_bgra_geta(want));
-        }
-    }
+    expect_image_like(im, want, 0, "%s", what);
+    free(want);
 }
 
 typedef struct CancelCounter { int calls; int stop_at; } CancelCounter;
@@ -150,12 +146,16 @@ static void thumb_check_seed(void* cookie, Image* thumb)
     t->w = thumb->w;
     t->h = thumb->h;
 
-    for (int y = 0; y < thumb->h && y < 8; ++y) {
-        for (int x = 0; x < thumb->w && x < 8; ++x) {
-            pixel_bgra want = fixture_expected_pixel(t->seed, x, y);
-            expect(test_image_px(thumb, x, y) == want,
-                   "the preview pixel %d,%d is not the seeded one", x, y);
-        }
+    int cw = thumb->w < 8 ? thumb->w : 8;
+    int ch = thumb->h < 8 ? thumb->h : 8;
+    pixel_bgra* want = (pixel_bgra*)malloc((size_t)cw * (size_t)ch * sizeof(pixel_bgra));
+    expect(want != NULL, "out of memory for the expected preview");
+    if (want) {
+        for (int y = 0; y < ch; ++y)
+            for (int x = 0; x < cw; ++x)
+                want[(size_t)y * (size_t)cw + (size_t)x] = fixture_expected_pixel(t->seed, x, y);
+        expect_pixels_like(thumb->bgra, want, cw, ch, 0, "the seeded preview pixels");
+        free(want);
     }
     image_fini(thumb);   /* the sink owns the image it is handed */
 }
@@ -381,7 +381,10 @@ static void t34_10_opacity_scales_a_layer(void)
 
     /* The top layer is not opaque, so its pixels differ from the bottom one. */
     pixel_bgra bottom = fixture_expected_pixel(529, 3, 2);
-    expect(test_image_px(&im, 3, 2) != bottom, "an opaque layer on top left the canvas unchanged");
+    Frame ref = test_frame_view(&bottom, 1, 1);
+    Frame pic = test_frame_view(im.bgra, im.w, im.h);
+    expect_region_differs(&pic, 3, 2, 3, 2, &ref, 0, 0,
+                          "an opaque layer on top left the canvas unchanged");
     image_fini(&im);
 }
 
@@ -410,7 +413,7 @@ static void t34_12_layers_are_clipped_to_the_document(void)
 
     /* Outside the 6x4 layer, the canvas holds only the layer below it. */
     pixel_bgra want = fixture_expected_pixel(535, 9, 7);
-    expect(test_image_px(&im, 9, 7) == want, "pixel 9,7 is not the top layer alone");
+    expect_image_is(&im, 9, 7, 9, 7, want, "pixel 9,7 is not the top layer alone");
     image_fini(&im);
 }
 
@@ -461,13 +464,9 @@ static void t34_16_an_alpha_layer_premultiplies(void)
     expect(image_has_alpha(&im), "a layer with alpha 128 reports no alpha");
 
     /* On an empty canvas the composited colour is the source times its alpha. */
-    pixel_bgra src = fixture_expected_pixel(526, 2, 1);
+    pixel_bgra src  = fixture_expected_pixel(526, 2, 1);
     pixel_bgra want = fixture_pdn_pixel(&PDN_ALPHA, 2, 1);
-    expect(test_image_px(&im, 2, 1) == want, "pixel 2,1 is (%d,%d,%d,%d), not the premultiplied "
-           "(%d,%d,%d,%d)",
-           pixel_bgra_getr(test_image_px(&im, 2, 1)), pixel_bgra_getg(test_image_px(&im, 2, 1)),
-           pixel_bgra_getb(test_image_px(&im, 2, 1)), pixel_bgra_geta(test_image_px(&im, 2, 1)),
-           pixel_bgra_getr(want), pixel_bgra_getg(want), pixel_bgra_getb(want), pixel_bgra_geta(want));
+    expect_image_is(&im, 2, 1, 2, 1, want, "the premultiplied pixel 2,1");
     expect(pixel_bgra_geta(want) == 128, "the canvas alpha is %d", pixel_bgra_geta(want));
     expect(pixel_bgra_getr(src) != pixel_bgra_getr(want), "the alpha did not scale the colour");
     image_fini(&im);

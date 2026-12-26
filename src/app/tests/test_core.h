@@ -11,6 +11,7 @@
 #include "../media.h"     /* Media: test_reset_view_zoom */
 #include "../posstore.h"  /* PosStore: the position helpers below */
 #include "test_frame.h"   /* Frame, test_frame_capture/free/px */
+#include "../image.h"     /* Image: the pixel assertions read a decoded picture */
 #include "fixtures.h"     /* require_fixture_*: the media files a test needs */
 
 /* --------------------------------------------------------------------------
@@ -113,10 +114,84 @@ void _test_commit_failure(const char* fmt, ...);
 #define expect(pred, ...) (void)((pred) || (_test_start_failure(#pred, __FILE__, __LINE__), \
                                             _test_commit_failure(__VA_ARGS__), 0))
 
-/* Region golden check: fails if the region is outside the frame or any pixel
-   differs. Dumps build\selftest\fail-T<id>.png with the region marked red. */
+/* Pixel assertions. Every test that inspects pixels - including tolerance-based
+    ones - goes through these, so a failure always writes
+    build\selftest\fail-<id>.png: the picture with the compared region outlined in
+    red and the offending pixel filled yellow. A test that fails more than once
+    gets fail-<id>-2.png, fail-<id>-3.png, ...
+    `expect_region_close` and `expect_region_like` allow each channel to differ by
+    up to `tolerance`; `expect_region_is` is the exact case. The message is a
+    format: its arguments are evaluated only when the assertion fails. */
 void expect_region_is(const Frame* f, int x0, int y0, int x1, int y1,
-                      pixel_bgra want, const char* what);
+                      pixel_bgra want, const char* format, ...);
+void expect_region_close(const Frame* f, int x0, int y0, int x1, int y1,
+                         pixel_bgra want, int tolerance, const char* format, ...);
+void expect_region_like(const Frame* a, int x0, int y0, int x1, int y1,
+                        const Frame* b, int bx0, int by0,
+                        int tolerance, const char* format, ...);
+void expect_region_like_rgb(const Frame* a, int x0, int y0, int x1, int y1,
+                            const Frame* b, int bx0, int by0,
+                            int tolerance, const char* format, ...);
+void expect_region_rgb_is(const Frame* a, int x0, int y0, int x1, int y1,
+                          pixel_bgra want, int tolerance, const char* format, ...);
+void expect_region_differs(const Frame* a, int x0, int y0, int x1, int y1,
+                           const Frame* b, int bx0, int by0, const char* format, ...);
+void expect_region_ink(const Frame* a, int x0, int y0, int x1, int y1,
+                       pixel_bgra base, int min, const char* format, ...);
+void expect_region_has_ink(const Frame* a, int x0, int y0, int x1, int y1,
+                           int min, const char* format, ...);
+void expect_region_colour_count(const Frame* a, int x0, int y0, int x1, int y1,
+                                pixel_bgra want, int tolerance,
+                                int min, int max, const char* format, ...);
+void expect_region_is_one_of(const Frame* a, int x0, int y0, int x1, int y1,
+                             pixel_bgra first, pixel_bgra second,
+                             const char* format, ...);
+void expect_region_transparent(const Frame* a, int x0, int y0, int x1, int y1,
+                               const char* format, ...);
+
+/* The same assertions on a decoded picture instead of a captured frame. */
+void expect_image_is(const Image* im, int x0, int y0, int x1, int y1,
+                     pixel_bgra want, const char* format, ...);
+void expect_image_close(const Image* im, int x0, int y0, int x1, int y1,
+                        pixel_bgra want, int tolerance, const char* format, ...);
+void expect_image_rgb_is(const Image* im, int x0, int y0, int x1, int y1,
+                         pixel_bgra want, int tolerance, const char* format, ...);
+
+/* The whole decoded picture against an expected row-major pixel array. */
+void expect_image_like(const Image* im, const pixel_bgra* want, int tolerance,
+                       const char* format, ...);
+void expect_images_like(const Image* a, const Image* b, int tolerance,
+                        const char* format, ...);
+void expect_pixels_like(const pixel_bgra* got, const pixel_bgra* want, int w, int h,
+                        int tolerance, const char* format, ...);
+void expect_image_transparent(const Image* im, int x0, int y0, int x1, int y1,
+                              const char* format, ...);
+void expect_region_opaque(const Frame* a, int x0, int y0, int x1, int y1,
+                          const char* format, ...);
+void expect_image_opaque(const Image* im, int x0, int y0, int x1, int y1,
+                         const char* format, ...);
+
+/* A Frame over pixels the caller owns, so a capture that is not a Frame object
+   (a device read-back, an expected picture) can be reviewed as one. */
+static inline Frame test_frame_view(const pixel_bgra* px, int w, int h)
+{
+    Frame f;
+    f.w    = w;
+    f.h    = h;
+    f.bgra = (pixel_bgra*)px;
+    return f;
+}
+
+/* Write the review PNG for a pixel check that fails for a reason the region
+   assertions above cannot express (a count, a colour that must not appear).
+   `bad_x`/`bad_y` is the offending pixel; pass -1 when there is none. */
+void test_failure_image(const Frame* f, int x0, int y0, int x1, int y1,
+                        int bad_x, int bad_y);
+/* Write a coverage mask (one byte per cell: 0 empty, 255 covered) as a grey
+   picture. `second` may be NULL; when present it is drawn to the right of the
+   first, split by a black column. */
+void test_failure_mask(const unsigned char* first, int w, int h,
+                       const unsigned char* second, int w2, int h2);
 
 /* Negative probe: assertions made inside a probe are expected to fail; the
    harness must catch them without failing the enclosing test. */

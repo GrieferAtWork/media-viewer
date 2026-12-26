@@ -56,10 +56,10 @@ static void t42_38_a_playing_video_advances_on_the_pane(Window* win)
     expect(w2 == w && h2 == h, "the pane changed size during the seek: %dx%d to %dx%d",
            w, h, w2, h2);
 
-    int changed = 0;
-    for (int i = 0; i < w * h; ++i)
-        if (first[i] != later[i]) ++changed;
-    expect(changed > 0, "the pane shows the same picture after seeking to 500 ms");
+    Frame before = test_frame_view(first, w, h);
+    Frame after  = test_frame_view(later, w2, h2);
+    expect_region_differs(&before, 0, 0, w - 1, h - 1, &after, 0, 0,
+                          "the pane shows the same picture after seeking to 500 ms");
     expect(video_position_ms(video) == 500, "the seek landed at %d ms",
            video_position_ms(video));
     expect_device_like_cpu(win, 0, "the video frame at 500 ms");

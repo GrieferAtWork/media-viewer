@@ -114,17 +114,10 @@ static void expect_screen_matches(Window* win, const Frame* f, unsigned int seed
 
         if (block > 1) { ex = ix / block; ey = iy / block; }
         pixel_bgra want = fixture_expected_pixel(seed, ex, ey);
-        pixel_bgra got  = test_frame_px(f, xs[i], ys[i]);
 
-        expect(abs(pixel_bgra_getr(got) - pixel_bgra_getr(want)) <= tolerance &&
-               abs(pixel_bgra_getg(got) - pixel_bgra_getg(want)) <= tolerance &&
-               abs(pixel_bgra_getb(got) - pixel_bgra_getb(want)) <= tolerance &&
-               pixel_bgra_geta(got) == pixel_bgra_geta(want),
-               "screen pixel (%d,%d) is %d,%d,%d,%d; media pixel (%d,%d) is %d,%d,%d,%d",
-               xs[i], ys[i], pixel_bgra_getr(got), pixel_bgra_getg(got),
-               pixel_bgra_getb(got), pixel_bgra_geta(got),
-               ix, iy, pixel_bgra_getr(want), pixel_bgra_getg(want),
-               pixel_bgra_getb(want), pixel_bgra_geta(want));
+        expect_region_close(f, xs[i], ys[i], xs[i], ys[i], want, tolerance,
+                            "screen pixel (%d,%d), media pixel (%d,%d)",
+                            xs[i], ys[i], ix, iy);
     }
 
     if (centre) {
@@ -135,33 +128,27 @@ static void expect_screen_matches(Window* win, const Frame* f, unsigned int seed
 
         if (block > 1) { ex = ix / block; ey = iy / block; }
         pixel_bgra want = fixture_expected_pixel(seed, ex, ey);
-        pixel_bgra got  = test_frame_px(f, sx, sy);
 
-        expect(abs(pixel_bgra_getr(got) - pixel_bgra_getr(want)) <= tolerance &&
-               abs(pixel_bgra_getg(got) - pixel_bgra_getg(want)) <= tolerance &&
-               abs(pixel_bgra_getb(got) - pixel_bgra_getb(want)) <= tolerance,
-               "screen pixel (%d,%d) is %d,%d,%d; media pixel (%d,%d) is %d,%d,%d",
-               sx, sy, pixel_bgra_getr(got), pixel_bgra_getg(got), pixel_bgra_getb(got),
-               ix, iy, pixel_bgra_getr(want), pixel_bgra_getg(want), pixel_bgra_getb(want));
+        expect_region_close(f, sx, sy, sx, sy, want, tolerance,
+                            "screen pixel (%d,%d), media pixel (%d,%d)",
+                            sx, sy, ix, iy);
     }
 }
 
-/* Ink in rows 0..y1-1 (pixels that differ from the display background): its
-   bounding box and the brightest ink found, as a channel sum. */
-static int ink_box(const Frame* f, int y1, int* left, int* top, int* right,
-                   int* bottom, int* brightest)
+/* Ink in rows 0..y1-1 (pixels that differ from the display background): the
+   bounding box it spans. */
+static int ink_box(const Frame* f, int y1, int* left, int* top, int* right, int* bottom)
 {
     const Config* cfg = app_config(test_app());
     int count = 0;
 
-    *left = f->w; *top = f->h; *right = -1; *bottom = -1; *brightest = 0;
+    *left = f->w; *top = f->h; *right = -1; *bottom = -1;
     if (y1 > f->h) y1 = f->h;
     if (y1 <= 0) return 0;
 
     for (int y = 0; y < y1; ++y) {
         for (int x = 0; x < f->w; ++x) {
             pixel_bgra px = test_frame_px(f, x, y);
-            int r = pixel_bgra_getr(px), g = pixel_bgra_getg(px), b = pixel_bgra_getb(px);
             if (pixel_bgra_ascolor(px) == cfg->display_bg)
                 continue;
             ++count;
@@ -169,7 +156,6 @@ static int ink_box(const Frame* f, int y1, int* left, int* top, int* right,
             if (y < *top)    *top    = y;
             if (x > *right)  *right  = x;
             if (y > *bottom) *bottom = y;
-            if (r + g + b > *brightest) *brightest = r + g + b;
         }
     }
     return count;
@@ -263,13 +249,16 @@ static void t5_1_thumbnail_first(Window* win)
     int area_w, area_h;
     window_get_client_size(win, &area_w, &area_h);
     area_h = display_area_bottom(win);
-    int left, top, right, bottom, bright;
-    int ink = ink_box(f, area_h, &left, &top, &right, &bottom, &bright);
-    expect(ink == area_w * area_h, "%d pixels are inked; the preview covers %dx%d",
-           ink, area_w, area_h);
+    int left, top, right, bottom;
+    ink_box(f, area_h, &left, &top, &right, &bottom);
+    expect_region_ink(f, 0, 0, area_w - 1, area_h - 1,
+                      color_bgr_aspixel(app_config(test_app())->display_bg, 255),
+                      area_w * area_h, "the preview does not cover the display area");
     expect(left == 0 && top == 0 && right == area_w - 1 && bottom == area_h - 1,
            "the ink spans %d..%d x %d..%d of the %dx%d display area",
            left, right, top, bottom, area_w, area_h);
+    if (test_failure_count())
+        test_failure_image(f, 0, 0, area_w - 1, area_h - 1, left, top);
 
     int rx0, ry0, rx1, ry1;
     test_media_display_rect(render_media(window_render(win)), &rx0, &ry0, &rx1, &ry1);
@@ -331,9 +320,10 @@ static void t5_2_loading_overlay(Window* win)
     int tx, ty, tw, th;
     expect(overlay_text_box(win, f->w, area, &tx, &ty, &tw, &th), "the overlay text cannot be measured");
 
-    int left, top, right, bottom, bright;
-    int ink = ink_box(f, area, &left, &top, &right, &bottom, &bright);
-    expect(ink > 0, "no overlay was drawn: the display area is empty");
+    int left, top, right, bottom;
+    ink_box(f, area, &left, &top, &right, &bottom);
+    expect_region_has_ink(f, 0, 0, f->w - 1, area - 1, 1,
+                          "no overlay was drawn: the display area is empty");
     /* The shadow sits one pixel down and right of the glyphs, so the ink may
        reach one column and one row past the text box. */
     expect(left >= tx - 1 && right <= tx + tw + 1,
@@ -342,16 +332,18 @@ static void t5_2_loading_overlay(Window* win)
     expect(top >= ty - 1 && bottom <= ty + th + 1,
            "the overlay ink spans rows %d..%d; the text box is %d..%d",
            top, bottom, ty, ty + th - 1);
+    if (test_failure_count())
+        test_failure_image(f, 0, 0, f->w - 1, area - 1, left, top);
     expect(right - left + 1 >= tw / 2, "the ink is %d px wide, too narrow for \"%s\"",
            right - left + 1, "Loading...");
+    if (test_failure_count())
+        test_failure_image(f, 0, 0, f->w - 1, area - 1, left, top);
 
-    /* The ink is the text colour: antialiased glyph edges dim the outer pixels,
-       so the brightest ink must be most of the configured text colour. */
-    expect(bright * 5 >= 3 * (color_bgr_getr(cfg->text_fg) + color_bgr_getg(cfg->text_fg) +
-                              color_bgr_getb(cfg->text_fg)),
-           "the overlay ink peaks at %d, not near the text colour %d,%d,%d",
-           bright, color_bgr_getr(cfg->text_fg), color_bgr_getg(cfg->text_fg),
-           color_bgr_getb(cfg->text_fg));
+    /* The ink is the text colour: glyph interiors carry it untouched by the
+       antialiasing of the edges. */
+    expect_region_colour_count(f, tx - 1, ty - 1, tx + tw + 1, ty + th + 1,
+                               color_bgr_aspixel(cfg->text_fg, 255), 8, 1, 1000000,
+                               "the overlay ink is not the configured text colour");
     test_frame_free(f);
 
     test_loader_release(loader);
@@ -363,10 +355,12 @@ static void t5_2_loading_overlay(Window* win)
 
     ui_invalidate(window_render(win));
     f = test_frame_capture(win, window_render(win));
-    ink = ink_box(f, area, &left, &top, &right, &bottom, &bright);
+    ink_box(f, area, &left, &top, &right, &bottom);
     expect(left == 0 && right == f->w - 1 && top == 0 && bottom == area - 1,
            "the media does not fill the display area: ink spans %d..%d, %d..%d",
            left, right, top, bottom);
+    if (test_failure_count())
+        test_failure_image(f, 0, 0, f->w - 1, area - 1, left, top);
     /* Where the overlay sat, the media's own pixels are now visible. */
     expect_screen_matches(win, f, 9, 0, 0, 1);
     test_frame_free(f);
@@ -397,11 +391,15 @@ static void t5_3_no_overlay_for_fast(Window* win)
     ui_invalidate(window_render(win));
     Frame* f = test_frame_capture(win, window_render(win));
 
-    int left, top, right, bottom, bright;
-    int ink = ink_box(f, area, &left, &top, &right, &bottom, &bright);
-    expect(ink == 16 * 16, "%d pixels are inked; the 16x16 media is 256 pixels", ink);
+    int left, top, right, bottom;
+    ink_box(f, area, &left, &top, &right, &bottom);
+    expect_region_ink(f, 0, 0, f->w - 1, area - 1,
+                      color_bgr_aspixel(app_config(test_app())->display_bg, 255),
+                      16 * 16, "the 16x16 media paints fewer than 256 pixels");
     expect(right - left + 1 == 16 && bottom - top + 1 == 16,
            "the ink spans %dx%d, wider than the media itself", right - left + 1, bottom - top + 1);
+    if (test_failure_count())
+        test_failure_image(f, 0, 0, f->w - 1, area - 1, left, top);
     expect_screen_matches(win, f, 11, 0, 0, 1);
 
     test_frame_free(f);
@@ -730,10 +728,8 @@ static void t5_9_psd_preview_first(Window* win)
     expect(w == 1200 && h == 900, "the preview is %dx%d, the PSD's preview plane is 1200x900", w, h);
     expect(test_media_displayed_is_preview(render_media(window_render(win))), "the PSD preview is not recorded as a preview");
     /* Clipped to the display area: the whole area is covered by the preview. */
-    int left, top, right, bottom, bright;
     int area = display_area_bottom(win);
-    expect(ink_box(f, area, &left, &top, &right, &bottom, &bright) > 0,
-           "the PSD preview painted nothing");
+    expect_region_has_ink(f, 0, 0, f->w - 1, area - 1, 1, "the PSD preview painted nothing");
     expect_screen_matches(win, f, 12, 0, 0, 1);
 
     test_frame_free(f);
@@ -846,10 +842,9 @@ static void t5_19_preview_at_media_size(Window* win)
            "the preview covers %dx%d of the screen; the 800x800 picture clipped "
            "to the area covers %dx%d", rx1 - rx0, ry1 - ry0, area_w, area_h);
 
-    int left, top, right, bottom, bright;
-    int ink = ink_box(f, area_h, &left, &top, &right, &bottom, &bright);
-    expect(ink == area_w * area_h, "%d pixels are inked; the preview covers %dx%d",
-           ink, area_w, area_h);
+    expect_region_ink(f, 0, 0, area_w - 1, area_h - 1,
+                      color_bgr_aspixel(app_config(test_app())->display_bg, 255),
+                      area_w * area_h, "the preview does not cover the display area");
     expect_screen_matches(win, f, 6, 8, 1, 1);
 
     /* At 25% zoom the view is the preview's own size: one screen pixel per media
@@ -923,20 +918,25 @@ static void t5_20_loading_text_over_preview(Window* win)
     area_h = display_area_bottom(win);
 
     color_bgr shade = media_overlay_shadow_color(cfg);
-    int gl, gt, gr, gb, sl, st, slr, slb;
+    int gl, gt, gr, gb;
     int glyph  = colour_box(f, area_w, area_h, cfg->text_fg, 6, &gl, &gt, &gr, &gb);
-    int shadow = colour_box(f, area_w, area_h, shade, 6, &sl, &st, &slr, &slb);
 
-    expect(glyph > 20, "%d pixels of the text colour: the loading text is not drawn over the preview", glyph);
-    expect(shadow > 20, "%d pixels of the shadow colour: the loading text is not drawn over the preview", shadow);
+    expect_region_colour_count(f, 0, 0, area_w - 1, area_h - 1,
+                               color_bgr_aspixel(cfg->text_fg, 255), 6, 21, 1000000,
+                               "the loading text is not drawn over the preview");
+    expect_region_colour_count(f, 0, 0, area_w - 1, area_h - 1,
+                               color_bgr_aspixel(shade, 255), 6, 21, 1000000,
+                               "the loading text has no shadow over the preview");
     expect(abs((gl + gr) / 2 - area_w / 2) <= 3, "the text spans columns %d..%d of a %d wide area", gl, gr, area_w);
     expect(abs((gt + gb) / 2 - area_h / 2) <= 3, "the text spans rows %d..%d of a %d tall area", gt, gb, area_h);
 
     /* Everything the overlay does not ink is the preview standing for the media. */
-    int left, top, right, bottom, bright;
-    int ink = ink_box(f, area_h, &left, &top, &right, &bottom, &bright);
-    expect(ink + shadow == area_w * area_h, "%d inked and %d overlay pixels do not cover the %dx%d area",
-           ink, shadow, area_w, area_h);
+    int shadow = colour_box(f, area_w, area_h, shade, 6, &gl, &gt, &gr, &gb);
+    int bare   = colour_box(f, area_w, area_h, cfg->display_bg, 0, &gl, &gt, &gr, &gb);
+    expect(bare == shadow, "%d pixels show bare display background and %d are overlay "
+                           "shadow in the %dx%d area", bare, shadow, area_w, area_h);
+    if (test_failure_count())
+        test_failure_image(f, 0, 0, area_w - 1, area_h - 1, -1, -1);
     expect_screen_matches(win, f, 9, 8, 1, 0);
 
     test_loader_release(loader);
@@ -947,12 +947,15 @@ static void t5_20_loading_text_over_preview(Window* win)
     ui_invalidate(window_render(win));
     test_frame_free(f);
     f = test_frame_capture(win, window_render(win));
-    glyph  = colour_box(f, area_w, area_h, cfg->text_fg, 6, &gl, &gt, &gr, &gb);
-    shadow = colour_box(f, area_w, area_h, shade, 6, &sl, &st, &slr, &slb);
-    expect(glyph == 0, "%d pixels of the text colour are left after the decode", glyph);
-    expect(shadow == 0, "%d pixels of the shadow colour are left after the decode", shadow);
-    ink = ink_box(f, area_h, &left, &top, &right, &bottom, &bright);
-    expect(ink == area_w * area_h, "%d of the %dx%d area are inked by the picture", ink, area_w, area_h);
+    expect_region_colour_count(f, 0, 0, area_w - 1, area_h - 1,
+                               color_bgr_aspixel(cfg->text_fg, 255), 6, 0, 0,
+                               "the loading text is still on screen after the decode");
+    expect_region_colour_count(f, 0, 0, area_w - 1, area_h - 1,
+                               color_bgr_aspixel(shade, 255), 6, 0, 0,
+                               "the overlay shadow is still on screen after the decode");
+    expect_region_ink(f, 0, 0, area_w - 1, area_h - 1,
+                      color_bgr_aspixel(cfg->display_bg, 255), area_w * area_h,
+                      "the picture does not ink the whole display area");
     expect_screen_matches(win, f, 4, 8, 1, 1);
 
     test_frame_free(f);

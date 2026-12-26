@@ -130,23 +130,6 @@ static bool text_contains(const char* haystack, const char* needle)
     return haystack && strstr(haystack, needle) != NULL;
 }
 
-static int capture_difference(Window* win, const Frame* a, const Frame* b)
-{
-    MediaRect r = test_display_rect(win);
-    int diff = 0;
-    for (int y = r.y0; y < r.y1; ++y) {
-        for (int x = r.x0; x < r.x1; ++x) {
-            if (x >= a->w || y >= a->h || x >= b->w || y >= b->h) return -1;
-            pixel_bgra pa = test_frame_px(a, x, y);
-            pixel_bgra pb = test_frame_px(b, x, y);
-            if (pixel_bgra_getr(pa) != pixel_bgra_getr(pb) ||
-                pixel_bgra_getg(pa) != pixel_bgra_getg(pb) ||
-                pixel_bgra_getb(pa) != pixel_bgra_getb(pb)) ++diff;
-        }
-    }
-    return diff;
-}
-
 static int menu_index(Window* win, Command cmd)
 {
     int parent = -1, index = 0;
@@ -334,18 +317,15 @@ static void t17_5_hotspot_is_not_read_as_depth(void)
         expect(out.w == 16 && out.h == 16, "the entry decodes to %dx%d; it is 16x16",
                out.w, out.h);
         expect(image_has_alpha(&out), "the AND mask of the entry left no transparency");
-        for (int y = 0; y < out.h && test_failure_count() <= 8; ++y)
-            for (int x = 0; x < out.w; ++x) {
-                pixel_bgra got  = test_image_px(&out, x, y);
-                pixel_bgra want = fixture_ico_pixel(kCurSeed32, x, y, 32, true);
-                expect(got == want,
-                       "entry pixel (%d,%d) is %d,%d,%d,%d; the 32-bit entry holds %d,%d,%d,%d",
-                       x, y,
-                       pixel_bgra_getr(got), pixel_bgra_getg(got),
-                       pixel_bgra_getb(got), pixel_bgra_geta(got),
-                       pixel_bgra_getr(want), pixel_bgra_getg(want),
-                       pixel_bgra_getb(want), pixel_bgra_geta(want));
-            }
+        pixel_bgra* want = (pixel_bgra*)malloc((size_t)out.w * (size_t)out.h * sizeof(pixel_bgra));
+        if (!want) { expect(false, "out of memory for the expected entry"); return; }
+        for (int y = 0; y < out.h; ++y)
+            for (int x = 0; x < out.w; ++x)
+                want[(size_t)y * (size_t)out.w + (size_t)x] =
+                    fixture_ico_pixel(kCurSeed32, x, y, 32, true);
+
+        expect_image_like(&out, want, 0, "the 32-bit entry of the .cur file");
+        free(want);
     }
 
     image_fini(&out);
@@ -378,16 +358,9 @@ static void t17_6_png_entries_in_a_cursor(void)
         expect(out.w == size[i] && out.h == size[i],
                "PNG entry %d decodes to %dx%d; the directory says %dx%d",
                i, out.w, out.h, size[i], size[i]);
-        pixel_bgra got = test_image_px(&out, 3, 2);
-        if (got) {
-            pixel_bgra want = fixture_expected_pixel(seed[i], 3, 2);
-            expect(pixel_bgra_getr(got) == pixel_bgra_getr(want) &&
-                   pixel_bgra_getg(got) == pixel_bgra_getg(want) &&
-                   pixel_bgra_getb(got) == pixel_bgra_getb(want),
-                   "PNG entry %d pixel (3,2) is %d,%d,%d; the fixture holds %d,%d,%d",
-                   i, pixel_bgra_getr(got), pixel_bgra_getg(got), pixel_bgra_getb(got),
-                   pixel_bgra_getr(want), pixel_bgra_getg(want), pixel_bgra_getb(want));
-        }
+        pixel_bgra want = fixture_expected_pixel(seed[i], 3, 2);
+        expect_image_rgb_is(&out, 3, 2, 3, 2, want, 0,
+                            "PNG entry %d pixel (3,2)", i);
         st = l->next(ctx, &out, &fi, NULL, NULL);
     }
     expect(st == LOAD_END, "the PNG cursor has more than two entries");
@@ -499,23 +472,13 @@ static void t17_10_sequence_maps_steps(void)
 
     /* Every step shows the frame its sequence entry names. */
     for (int i = 0; i < 4 && test_failure_count() <= 8; ++i) {
-        pixel_bgra got    = test_image_px(&shown[i], 5, 6);
         pixel_bgra stored = fixture_ico_pixel(frame_seed[want[i]], 5, 6, 32, true);
-        expect(got == stored,
-               "step %d shows frame %d: pixel (5,6) is %d,%d,%d,%d; frame %d holds %d,%d,%d,%d",
-               i, want[i],
-               pixel_bgra_getr(got), pixel_bgra_getg(got),
-               pixel_bgra_getb(got), pixel_bgra_geta(got),
-               want[i],
-               pixel_bgra_getr(stored), pixel_bgra_getg(stored),
-               pixel_bgra_getb(stored), pixel_bgra_geta(stored));
+        expect_image_is(&shown[i], 5, 6, 5, 6, stored,
+                        "step %d shows frame %d at pixel (5,6)", i, want[i]);
     }
 
     /* Steps 1 and 2 show the same frame: their pixels are identical. */
-    for (int y = 0; y < shown[1].h && test_failure_count() <= 8; ++y)
-        for (int x = 0; x < shown[1].w; ++x)
-            expect(test_image_px(&shown[1], x, y) == test_image_px(&shown[2], x, y),
-                   "step 2 differs from step 1 at (%d,%d)", x, y);
+    expect_images_like(&shown[1], &shown[2], 0, "steps 1 and 2 show the same frame");
 
     /* The repeat did not read the file again: two frames, two reads. */
     expect(test_ani_step_count(ctx) == 4, "the context holds %d steps", test_ani_step_count(ctx));
@@ -847,19 +810,14 @@ static void t17_25_monochrome_cursor_entry(void)
     if (st == LOAD_OK) {
         expect(out.w == 32 && out.h == 32, "the 1-bit entry decodes to %dx%d", out.w, out.h);
         expect(image_has_alpha(&out), "the AND mask of the 1-bit entry left no transparency");
-        for (int y = 0; y < out.h && test_failure_count() <= 8; ++y) {
-            for (int x = 0; x < out.w; ++x) {
-                pixel_bgra got  = test_image_px(&out, x, y);
-                pixel_bgra want = fixture_ico_pixel(7u, x, y, 1, true);
-                expect(got == want,
-                       "entry pixel (%d,%d) is %d,%d,%d,%d; a 1-bit entry holds %d,%d,%d,%d",
-                       x, y,
-                       pixel_bgra_getr(got), pixel_bgra_getg(got),
-                       pixel_bgra_getb(got), pixel_bgra_geta(got),
-                       pixel_bgra_getr(want), pixel_bgra_getg(want),
-                       pixel_bgra_getb(want), pixel_bgra_geta(want));
-            }
-        }
+        pixel_bgra* want = (pixel_bgra*)malloc((size_t)out.w * (size_t)out.h * sizeof(pixel_bgra));
+        if (!want) { expect(false, "out of memory for the expected entry"); return; }
+        for (int y = 0; y < out.h; ++y)
+            for (int x = 0; x < out.w; ++x)
+                want[(size_t)y * (size_t)out.w + (size_t)x] = fixture_ico_pixel(7u, x, y, 1, true);
+
+        expect_image_like(&out, want, 0, "the 1-bit entry of the .cur file");
+        free(want);
     }
 
     image_fini(&out);
@@ -925,7 +883,9 @@ static void t17_13_ani_on_screen(Window* win)
     render_poll(window_render(win));
     ui_invalidate(window_render(win));
     Frame* b = test_frame_capture(win, window_render(win));
-    expect(capture_difference(win, a, b) > 0, "step 1 looks the same as step 0");
+    MediaRect r = test_display_rect(win);
+    expect_region_differs(a, r.x0, r.y0, r.x1 - 1, r.y1 - 1, b, r.x0, r.y0,
+                          "step 1 looks the same as step 0");
     test_frame_free(a);
     test_frame_free(b);
 

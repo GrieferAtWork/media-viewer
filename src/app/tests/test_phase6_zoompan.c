@@ -296,13 +296,7 @@ static void expect_checker_pixel(const Frame* f, int x, int y, int tile, const c
                             checker_shift(color_bgr_getg(want)),
                             checker_shift(color_bgr_getr(want)));
 
-    expect(pixel_bgra_ascolor(px) == want,
-           "%s: screen pixel (%d,%d) is %d,%d,%d; the tile (%d,%d) of a %d,%d,%d background "
-           "is %d,%d,%d", what, x, y,
-           pixel_bgra_getr(px), pixel_bgra_getg(px), pixel_bgra_getb(px), tx, ty,
-           color_bgr_getr(cfg->media_bg), color_bgr_getg(cfg->media_bg),
-           color_bgr_getb(cfg->media_bg),
-           color_bgr_getr(want), color_bgr_getg(want), color_bgr_getb(want));
+    expect_region_is(f, x, y, x, y, color_bgr_aspixel(want, 255), "%s", what);
 }
 
 static void t6_12_checkerboard_invariant(Window* win)
@@ -337,18 +331,8 @@ static void t6_12_checkerboard_invariant(Window* win)
     expect(r.x0 <= 316 && r.x1 >= 324 && r.y0 <= 236 && r.y1 >= 244,
            "the 4x media still covers the screen area being probed");
 
-    for (int y = 236; y < 244; ++y)
-        for (int x = 316; x < 324; ++x) {
-            pixel_bgra px = test_frame_px(f, x, y);
-            pixel_bgra py = test_frame_px(g, x, y);
-            expect(pixel_bgra_getr(px) == pixel_bgra_getr(py) &&
-                   pixel_bgra_getg(px) == pixel_bgra_getg(py) &&
-                   pixel_bgra_getb(px) == pixel_bgra_getb(py),
-                   "the checkerboard moved with the zoom: screen pixel (%d,%d) is %d,%d,%d at 4x "
-                   "but was %d,%d,%d at 1x", x, y,
-                    pixel_bgra_getr(py), pixel_bgra_getg(py), pixel_bgra_getb(py),
-                    pixel_bgra_getr(px), pixel_bgra_getg(px), pixel_bgra_getb(px));
-        }
+    expect_region_like_rgb(f, 316, 236, 323, 243, g, 316, 236, 0,
+                           "the checkerboard moved with the zoom");
 
     for (int x = 316; x < 324; ++x)
         expect_checker_pixel(g, x, 236, tile, "the same screen pixel at 4x zoom");
@@ -525,13 +509,9 @@ static void t6_16_zoom_rails(Window* win)
 
             int want[3];
             rail_expected(dx, dy, r.dw, want);
-            pixel_bgra px = test_frame_px(f, x, y);
-            expect(pixel_bgra_getr(px) == want[0] &&
-                   pixel_bgra_getg(px) == want[1] &&
-                   pixel_bgra_getb(px) == want[2],
-                   "a cell at the rail samples %d,%d,%d; its exact weights give "
-                   "%d,%d,%d", pixel_bgra_getr(px), pixel_bgra_getg(px),
-                   pixel_bgra_getb(px), want[0], want[1], want[2]);
+            expect_region_is(f, x, y, x, y,
+                             pixel_bgra_of(want[2], want[1], want[0], 255),
+                             "the rail cell at screen (%d,%d)", x, y);
             ++checked;
         }
     }

@@ -70,26 +70,27 @@ static LoadStatus webp_open(const char* fixture, bool streaming,
 static void expect_pixel_at(const Image* im, int x, int y, unsigned int seed,
                             int alpha, const char* what)
 {
-    pixel_bgra got = test_image_px(im, x, y);
-    if (got == 0) {
+    if (!image_is_valid(im) || x < 0 || y < 0 || x >= im->w || y >= im->h) {
         expect(false, "%s has no pixel (%d,%d)", what, x, y);
         return;
     }
-    pixel_bgra want = pixel_bgra_witha(fixture_expected_pixel(seed, x, y), alpha);
-    expect(got == want,
-           "%s pixel (%d,%d) is %d,%d,%d,%d; the fixture has %d,%d,%d,%d",
-           what, x, y,
-           pixel_bgra_getr(got), pixel_bgra_getg(got), pixel_bgra_getb(got), pixel_bgra_geta(got),
-           pixel_bgra_getr(want), pixel_bgra_getg(want), pixel_bgra_getb(want), alpha);
+    expect_image_is(im, x, y, x, y,
+                    pixel_bgra_witha(fixture_expected_pixel(seed, x, y), alpha), "%s", what);
 }
 
 static void expect_flat(const Image* im, unsigned int seed, int alpha, const char* what)
 {
     if (!image_is_valid(im)) { expect(false, "%s carries no pixels", what); return; }
 
-    for (int y = 0; y < im->h && test_failure_count() <= 8; ++y)
+    pixel_bgra* want = (pixel_bgra*)malloc((size_t)im->w * (size_t)im->h * sizeof(pixel_bgra));
+    if (!want) { expect(false, "%s: out of memory for the expected picture", what); return; }
+    for (int y = 0; y < im->h; ++y)
         for (int x = 0; x < im->w; ++x)
-            expect_pixel_at(im, x, y, seed, alpha, what);
+            want[(size_t)y * (size_t)im->w + (size_t)x] =
+                pixel_bgra_witha(fixture_expected_pixel(seed, x, y), alpha);
+
+    expect_image_like(im, want, 0, "%s", what);
+    free(want);
 }
 
 static int in_rect(int x, int y, int rx, int ry, int rw, int rh)
@@ -198,21 +199,17 @@ static void t19_3_alpha_channels_survive(void)
            "webp_alpha.webp failed: %s", util_last_error());
     expect(image_has_alpha(&out), "the alpha channel of webp_alpha.webp is not read");
 
-    for (int y = 0; y < info.height && test_failure_count() <= 8; ++y)
-        for (int x = 0; x < info.width; ++x) {
-            if (x >= out.w || y >= out.h) { expect(false, "no pixel (%d,%d)", x, y); continue; }
-            pixel_bgra got = test_image_px(&out, x, y);
-            pixel_bgra want = fixture_expected_pixel(7, x, y);
-            expect(pixel_bgra_getr(got) == pixel_bgra_getr(want) &&
-                   pixel_bgra_getg(got) == pixel_bgra_getg(want) &&
-                   pixel_bgra_getb(got) == pixel_bgra_getb(want),
-                   "pixel (%d,%d) is %d,%d,%d; the fixture has %d,%d,%d",
-                   x, y, pixel_bgra_getr(got), pixel_bgra_getg(got), pixel_bgra_getb(got),
-                   pixel_bgra_getr(want), pixel_bgra_getg(want), pixel_bgra_getb(want));
-            expect(pixel_bgra_geta(got) == (int)fixture_webp_alpha_at(7, x, y),
-                   "pixel (%d,%d) has alpha %d; the fixture has %d",
-                   x, y, pixel_bgra_geta(got), (int)fixture_webp_alpha_at(7, x, y));
-        }
+    pixel_bgra* want = (pixel_bgra*)malloc((size_t)out.w * (size_t)out.h * sizeof(pixel_bgra));
+    if (!want) { expect(false, "out of memory for the expected picture"); }
+    else {
+        for (int y = 0; y < out.h; ++y)
+            for (int x = 0; x < out.w; ++x)
+                want[(size_t)y * (size_t)out.w + (size_t)x] =
+                    pixel_bgra_witha(fixture_expected_pixel(7, x, y),
+                                     (int)fixture_webp_alpha_at(7, x, y));
+        expect_image_like(&out, want, 0, "webp_alpha.webp");
+        free(want);
+    }
 
     image_fini(&out);
     l->close(ctx);
@@ -233,13 +230,7 @@ static void t19_4_a_clear_webp_is_transparent(void)
     expect(l->first(ctx, &out, true, &fi, NULL, NULL) == LOAD_OK,
            "webp_clear.webp failed: %s", util_last_error());
     expect(image_has_alpha(&out), "a fully transparent WebP reports no alpha");
-    for (int y = 0; y < info.height && test_failure_count() <= 8; ++y)
-        for (int x = 0; x < info.width; ++x) {
-            if (x >= out.w || y >= out.h) { expect(false, "no pixel (%d,%d)", x, y); continue; }
-            pixel_bgra px = test_image_px(&out, x, y);
-            expect(pixel_bgra_geta(px) == 0, "pixel (%d,%d) of webp_clear.webp has alpha %d",
-                   x, y, pixel_bgra_geta(px));
-        }
+    expect_image_transparent(&out, 0, 0, out.w - 1, out.h - 1, "webp_clear.webp");
 
     image_fini(&out);
     l->close(ctx);
@@ -314,21 +305,36 @@ static void t19_6_partial_frames_composite_on_the_canvas(void)
 
     st = l->next(ctx, &out, &fi, NULL, NULL);
     expect(st == LOAD_OK, "frame 1 failed: %s", util_last_error());
-    for (int y = 0; y < info.height && test_failure_count() <= 8; ++y) {
-        for (int x = 0; x < info.width; ++x) {
-            if (in_rect(x, y, 12, 8, 24, 16)) expect_pixel_at(&out, x, y, 202, 255, "the painted frame");
-            else                               expect_pixel_at(&out, x, y, 201, 255, "the canvas around it");
+    pixel_bgra* want = (pixel_bgra*)malloc((size_t)out.w * (size_t)out.h * sizeof(pixel_bgra));
+    if (!want) { expect(false, "out of memory for the expected picture"); }
+    else {
+        for (int y = 0; y < out.h; ++y) {
+            for (int x = 0; x < out.w; ++x) {
+                unsigned int seed = in_rect(x, y, 12, 8, 24, 16) ? 202 : 201;
+                want[(size_t)y * (size_t)out.w + (size_t)x] =
+                    pixel_bgra_witha(fixture_expected_pixel(seed, x, y), 255);
+            }
         }
+        expect_image_like(&out, want, 0, "webp_canvas.webp frame 1");
+        free(want);
     }
 
     st = l->next(ctx, &out, &fi, NULL, NULL);
     expect(st == LOAD_OK, "frame 2 failed: %s", util_last_error());
-    for (int y = 0; y < info.height && test_failure_count() <= 8; ++y) {
-        for (int x = 0; x < info.width; ++x) {
-            if (in_rect(x, y, 4, 4, 16, 16))       expect_pixel_at(&out, x, y, 203, 255, "the blended frame");
-            else if (in_rect(x, y, 12, 8, 24, 16)) expect_pixel_at(&out, x, y, 201, 0,   "the cleared region");
-            else                                   expect_pixel_at(&out, x, y, 201, 255, "the untouched canvas");
+    want = (pixel_bgra*)malloc((size_t)out.w * (size_t)out.h * sizeof(pixel_bgra));
+    if (!want) { expect(false, "out of memory for the expected picture"); }
+    else {
+        for (int y = 0; y < out.h; ++y) {
+            for (int x = 0; x < out.w; ++x) {
+                pixel_bgra px;
+                if (in_rect(x, y, 4, 4, 16, 16))       px = fixture_expected_pixel(203, x, y);
+                else if (in_rect(x, y, 12, 8, 24, 16)) px = pixel_bgra_of(0, 0, 0, 0);
+                else                                   px = fixture_expected_pixel(201, x, y);
+                want[(size_t)y * (size_t)out.w + (size_t)x] = px;
+            }
         }
+        expect_image_like(&out, want, 0, "webp_canvas.webp frame 2");
+        free(want);
     }
 
     st = l->next(ctx, &out, &fi, NULL, NULL);

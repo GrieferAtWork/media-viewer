@@ -313,14 +313,9 @@ static void t6_24_pan_reuses_cells(Window* win)
 
     /* A cell the pan carried over is the same picture one hundred px further
        right: nothing about it was recalculated. */
-    pixel_bgra before_px = test_frame_px(g0, view.x0 + 300, view.y0 + 100);
-    pixel_bgra after_px  = test_frame_px(g1, after.x0 + 300, after.y0 + 100);
-    expect(before_px != 0, "the carried-over cell is outside the frame");
-    expect(after_px != 0, "the panned cell is outside the frame");
-    expect(before_px == after_px,
-           "the carried-over cell changed from (%d,%d,%d) to (%d,%d,%d)",
-           pixel_bgra_getr(before_px), pixel_bgra_getg(before_px), pixel_bgra_getb(before_px),
-           pixel_bgra_getr(after_px), pixel_bgra_getg(after_px), pixel_bgra_getb(after_px));
+    expect_region_like(g0, view.x0 + 300, view.y0 + 100, view.x0 + 300, view.y0 + 100,
+                       g1, after.x0 + 300, after.y0 + 100, 0,
+                       "the carried-over cell was recalculated by the pan");
 
     /* The newly visible cells match the kernel applied directly to the media. */
     MediaBg bg;
@@ -333,16 +328,9 @@ static void t6_24_pan_reuses_cells(Window* win)
     scale_composite_row(test_media_image(render_media(window_render(win))), view.dw, view.dh, KERNEL_LINEAR,
                         row, view.dw, 0, 0, 0, 0, view.dw, &bg);
 
-    for (int i = 0; i < new_columns; ++i) {
-        pixel_bgra px = test_frame_px(g1, after.x0 + i, after.y0);
-        expect(px != 0, "the revealed cell at column %d is outside the frame", i);
-        expect(pixel_bgra_getr(px) == pixel_bgra_getr(row[i]) &&
-               pixel_bgra_getg(px) == pixel_bgra_getg(row[i]) &&
-               pixel_bgra_getb(px) == pixel_bgra_getb(row[i]),
-               "the revealed cell at column %d is (%d,%d,%d), the kernel gives (%d,%d,%d)",
-               i, pixel_bgra_getr(px), pixel_bgra_getg(px), pixel_bgra_getb(px),
-               pixel_bgra_getr(row[i]), pixel_bgra_getg(row[i]), pixel_bgra_getb(row[i]));
-    }
+    Frame ref = test_frame_view(row, new_columns, 1);
+    expect_region_like_rgb(g1, after.x0, after.y0, after.x0 + new_columns - 1, after.y0,
+                           &ref, 0, 0, 0, "the revealed cells differ from the kernel row");
     free(row);
 
     /* Space the media no longer covers is the display background. */
@@ -407,15 +395,9 @@ static void t6_25_cache_follows_visible_rect(Window* win)
        cells agree with the ones that were carried over. */
     Frame* g2 = test_frame_capture(win, window_render(win));
     MediaRect back = test_display_rect(win);
-    pixel_bgra there = test_frame_px(g, after.x0 + 300, after.y0 + 100);
-    pixel_bgra back_px = test_frame_px(g2, back.x0 + 300, back.y0 + 100);
-    expect(there != 0 && back_px != 0, "the checked cell is outside the frame");
-    expect(pixel_bgra_getr(there) == pixel_bgra_getr(back_px) &&
-           pixel_bgra_getg(there) == pixel_bgra_getg(back_px) &&
-           pixel_bgra_getb(there) == pixel_bgra_getb(back_px),
-           "the round trip changed the picture from (%d,%d,%d) to (%d,%d,%d)",
-           pixel_bgra_getr(there), pixel_bgra_getg(there), pixel_bgra_getb(there),
-           pixel_bgra_getr(back_px), pixel_bgra_getg(back_px), pixel_bgra_getb(back_px));
+    expect_region_like_rgb(g, after.x0 + 300, after.y0 + 100, after.x0 + 300, after.y0 + 100,
+                           g2, back.x0 + 300, back.y0 + 100, 0,
+                           "the round trip changed the picture");
 
     test_frame_free(g);
     test_frame_free(g2);

@@ -39,6 +39,7 @@ typedef struct TestContext {
     const char* failure_file; /* [0..1] */
     int         failure_line;
     DWORD       failure_thread; /* thread that raised that failure */
+    int         failure_images; /* review PNGs written so far in this attempt */
 } TestContext;
 
 extern bool _g_test_verbose_logging;

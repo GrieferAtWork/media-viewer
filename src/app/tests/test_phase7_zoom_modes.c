@@ -48,6 +48,12 @@ static void surface_pixel(const Surface* s, int x, int y, int* r, int* g, int* b
     *r = p[2]; *g = p[1]; *b = p[0];
 }
 
+/* The surface bits are top-down BGRA, so they are a frame as it is. */
+static Frame surface_view(const Surface* s)
+{
+    return test_frame_view((const pixel_bgra*)s->bits, s->w, s->h);
+}
+
 static bool surface_open(int w, int h, Surface* s)
 {
     BITMAPINFO bmi;
@@ -297,7 +303,7 @@ static void t7_89_the_button_shows_the_rule(Window* win)
         surface_pixel(&s, gx, gy, &fr, &fg, &fb);
         int face = lum(fr, fg, fb);
 
-        int empty_ink = 0;
+        int empty_ink = 0, bad_x = -1, bad_y = -1;
         for (int y = 0; y < gs; ++y) {
             for (int x = 0; x < gs; ++x) {
                 if (mask[(size_t)y * gs + x]) continue;
@@ -305,7 +311,10 @@ static void t7_89_the_button_shows_the_rule(Window* win)
                 surface_pixel(&s, gx + x, gy + y, &r, &g, &b);
                 int d = lum(r, g, b) - face;
                 if (d < 0) d = -d;
-                if (d >= INK_LUM_DISTANCE) ++empty_ink;
+                if (d >= INK_LUM_DISTANCE) {
+                    ++empty_ink;
+                    if (bad_x < 0) { bad_x = gx + x; bad_y = gy + y; }
+                }
             }
         }
         expect(empty_ink == 0, "the %s glyph inks %d cells its mask leaves empty",
@@ -318,6 +327,10 @@ static void t7_89_the_button_shows_the_rule(Window* win)
         expect(ix0 >= mx0 - 2 && ix1 <= mx1 + 2 && iy0 >= my0 - 2 && iy1 <= my1 + 2,
                "the %s glyph is inked from (%d,%d) to (%d,%d), its mask covers (%d,%d) to (%d,%d)",
                names[i], ix0, iy0, ix1, iy1, mx0, my0, mx1, my1);
+        if (test_failure_count()) {
+            Frame view = surface_view(&s);
+            test_failure_image(&view, gx, gy, gx + gs - 1, gy + gs - 1, bad_x, bad_y);
+        }
 
         glyph_of[i] = glyph;
     }
@@ -395,9 +408,17 @@ static void t7_90_custom_level_shows_its_percent(Window* win)
     expect(ix0 >= mx0 - 2 && ix1 <= mx1 + 2 && iy0 >= my0 - 2 && iy1 <= my1 + 2,
           "the custom glyph is inked from (%d,%d) to (%d,%d), its mask covers (%d,%d) to (%d,%d)",
           ix0, iy0, ix1, iy1, mx0, my0, mx1, my1);
+    if (test_failure_count()) {
+        Frame view = surface_view(&s);
+        test_failure_image(&view, gx, gy, gx + gs - 1, gy + gs - 1, -1, -1);
+    }
 
     int letters = ink_extent(&s, tx, ty, tw, th, face, &ix0, &iy0, &ix1, &iy1, &cx, &cy);
     expect(letters >= 4, "the percentage \"%s\" inks only %d cells", text, letters);
+    if (test_failure_count()) {
+        Frame view = surface_view(&s);
+        test_failure_image(&view, tx, ty, tx + tw - 1, ty + th - 1, -1, -1);
+    }
 
     /* A box barely wider than its glyph keeps the glyph alone. */
     UINT dpi = (UINT)window_dpi(win);
@@ -437,6 +458,7 @@ static void t7_91_zoom_glyphs_are_readable(void)
                 if (a[(size_t)y * 32 + x]) ++covered;
         expect(covered * 20 > 32 * 32 && covered * 20 < 19 * 32 * 32,
                "glyph %d fills %d of 1024 cells at 32 px", ids[i], covered);
+        if (test_failure_count()) test_failure_mask(a, 32, 32, NULL, 0, 0);
 
         long long f16 = 0, f96 = 0;
         test_icon_mask_id(ids[i], 16, a);
@@ -447,6 +469,7 @@ static void t7_91_zoom_glyphs_are_readable(void)
         if (diff < 0) diff = -diff;
         expect(diff <= 6 * 9216, "glyph %d averages %lld/256 coverage at 16 px and %lld/9216 at 96 px",
                ids[i], f16, f96);
+        if (test_failure_count()) test_failure_mask(a, 16, 16, b, 96, 96);
     }
 
     for (size_t i = 0; i < countof(ids); ++i) {
@@ -456,6 +479,7 @@ static void t7_91_zoom_glyphs_are_readable(void)
             bool same = true;
             for (int k = 0; k < 24 * 24; ++k) if (a[k] != b[k]) { same = false; break; }
             expect(!same, "glyphs %d and %d are the same image", ids[i], ids[j]);
+            if (test_failure_count()) test_failure_mask(a, 24, 24, b, 24, 24);
         }
     }
 

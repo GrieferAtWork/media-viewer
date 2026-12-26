@@ -407,24 +407,16 @@ static void t0_5_capture_is_deterministic(Window* win)
            "consecutive captures have different sizes: %dx%d vs %dx%d",
            a->w, a->h, b->w, b->h);
 
-    size_t pixels = (size_t)a->w * a->h;
-    int diff = 0;
-    if (a->w == b->w && a->h == b->h)
-        for (size_t i = 0; i < pixels; ++i)
-            if (a->bgra[i] != b->bgra[i]) diff++;
-
-    expect(diff == 0, "%d of %zu pixels differ between two captures", diff, pixels);
+    expect_region_like(a, 0, 0, a->w - 1, a->h - 1, b, 0, 0, 0,
+                       "two captures of the same view differ");
 
     /* A forced redraw must produce byte-identical output (no flicker). */
     ui_invalidate(window_render(win));
     Frame* c = test_frame_capture(win, window_render(win));
     expect(c != NULL, "third capture failed");
     if (c) {
-        int diff2 = 0;
-        if (c->w == a->w && c->h == a->h)
-            for (size_t i = 0; i < pixels; ++i)
-                if (a->bgra[i] != c->bgra[i]) diff2++;
-        expect(diff2 == 0, "an explicit ui_invalidate() changed %d pixels", diff2);
+        expect_region_like(a, 0, 0, a->w - 1, a->h - 1, c, 0, 0, 0,
+                           "an explicit ui_invalidate() changed the picture");
         test_frame_free(c);
     }
 
@@ -632,6 +624,57 @@ static void t0_9_buffers_and_file_reads(void)
     free(slot_b);
 }
 
+/* -------------------------------------------------------------- T0.35 */
+
+/* A pixel check with a tolerance fails when a channel moves past it, passes
+   when it stays inside, and every failure writes build\selftest\fail-<id>.png
+   with the compared region outlined and the offending pixel marked. */
+static void t0_35_tolerance_failure_writes_a_review_image(Window* win)
+{
+    test_bar_on(win);
+    Frame* f = test_frame_capture(win, window_render(win));
+    expect(f != NULL, "no capture of the window: %s", util_last_error());
+    if (!f) return;
+
+    pixel_bgra base = test_frame_px(f, 5, 5);
+    int shift = pixel_bgra_getb(base) > 250 ? -5 : 5;
+    pixel_bgra inside = pixel_bgra_withb(base, pixel_bgra_getb(base) + shift / 2);
+    pixel_bgra beyond = pixel_bgra_withb(base, pixel_bgra_getb(base) + shift);
+
+    test_probe_begin();
+    expect_region_close(f, 4, 4, 6, 6, inside, 2, "a channel inside the tolerance");
+    expect(test_probe_end() == 0, "a change inside the tolerance was rejected");
+
+    test_probe_begin();
+    expect_region_close(f, 4, 4, 6, 6, beyond, 2, "a channel past the tolerance");
+    expect(test_probe_end() >= 1, "a change past the tolerance was accepted");
+
+    char* dump = heap_join_path(selftest_dir(), "fail-T0.35.png");
+    int w = 0, h = 0;
+    unsigned char* dumped = fixture_decode_rgba(dump, &w, &h);
+    expect(dumped != NULL, "the tolerance failure wrote no review image '%s'", dump);
+    if (dumped) {
+        pixels_to_bgra((pixel_bgra*)dumped, (size_t)w * (size_t)h);
+        Frame view = { w, h, (pixel_bgra*)dumped };
+
+        bool outline = false, marker = false;
+        for (int y = 4; y <= 6 && !outline; ++y) {
+            pixel_bgra px = test_frame_px(&view, 4, y);
+            if (pixel_bgra_getr(px) == 255 && pixel_bgra_getg(px) == 0 &&
+                pixel_bgra_getb(px) == 0) outline = true;
+        }
+        pixel_bgra spot = test_frame_px(&view, 4, 4);
+        marker = pixel_bgra_getr(spot) == 255 && pixel_bgra_getg(spot) == 255 &&
+                 pixel_bgra_getb(spot) == 0;
+
+        expect(outline, "the review image does not outline the compared region");
+        expect(marker, "the review image does not mark the offending pixel");
+        free(dumped);
+    }
+    free(dump);
+    test_frame_free(f);
+}
+
 const Test phase0_tests[] = {
     INTEGRATION_TEST("T0.1", "harness negative probe", t0_1_negative_probe),
     INTEGRATION_TEST("T0.2", "window exists and captures", t0_2_window_and_capture),
@@ -642,5 +685,7 @@ const Test phase0_tests[] = {
     INTEGRATION_TEST("T0.7", "input injection: click vs drag", t0_7_input_injection),
     UNIT_TEST("T0.8", "stubbed side effects", t0_8_stubbed_effects),
     UNIT_TEST("T0.9", "dynamic buffers, reads, errors", t0_9_buffers_and_file_reads),
+    INTEGRATION_TEST("T0.35", "a tolerance failure writes a review image",
+                     t0_35_tolerance_failure_writes_a_review_image),
     TEST_TABLE_END,
 };

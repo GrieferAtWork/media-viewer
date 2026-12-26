@@ -131,20 +131,14 @@ static void expect_rast_pixels(const Image* im, const RastSpec* spec, const char
 {
     expect(im->w == spec->w && im->h == spec->h, "%s decoded to %dx%d", what, im->w, im->h);
 
-    for (int y = 0; y < im->h; ++y) {
-        for (int x = 0; x < im->w; ++x) {
-            pixel_bgra got  = test_image_px(im, x, y);
-            pixel_bgra want = fixture_rast_pixel(spec, x, y);
+    pixel_bgra* want = (pixel_bgra*)malloc((size_t)im->w * (size_t)im->h * sizeof(pixel_bgra));
+    if (!want) { expect(false, "%s: out of memory for the expected picture", what); return; }
+    for (int y = 0; y < im->h; ++y)
+        for (int x = 0; x < im->w; ++x)
+            want[(size_t)y * (size_t)im->w + (size_t)x] = fixture_rast_pixel(spec, x, y);
 
-            expect(got == want,
-                   "%s pixel %d,%d is (%d,%d,%d,%d); the picture stores (%d,%d,%d,%d)",
-                   what, x, y,
-                   pixel_bgra_getr(got), pixel_bgra_getg(got),
-                   pixel_bgra_getb(got), pixel_bgra_geta(got),
-                   pixel_bgra_getr(want), pixel_bgra_getg(want),
-                   pixel_bgra_getb(want), pixel_bgra_geta(want));
-        }
-    }
+    expect_image_like(im, want, 0, "%s", what);
+    free(want);
 }
 
 /* A predicate that fires on its `stop_at`-th call. */
@@ -316,16 +310,16 @@ static void t31_5_a_mapless_picture_uses_its_ramp(void)
     Image im;
     image_init(&im, test_app());
     if (rast_decode("rast_mono.ras", 0, &im)) {
-        for (int y = 0; y < im.h; ++y) {
-            for (int x = 0; x < im.w; ++x) {
-                pixel_bgra px = test_image_px(&im, x, y);
-                unsigned bit = fixture_rast_index(&RAST_MONO, x, y);
-                int v = bit ? 0 : 255;
-                expect(pixel_bgra_getr(px) == v && pixel_bgra_getg(px) == v &&
-                       pixel_bgra_getb(px) == v,
-                       "bit %u at %d,%d reads as %d,%d,%d", bit, x, y,
-                       pixel_bgra_getr(px), pixel_bgra_getg(px), pixel_bgra_getb(px));
-            }
+        pixel_bgra* want = (pixel_bgra*)malloc((size_t)im.w * (size_t)im.h * sizeof(pixel_bgra));
+        if (!want) { expect(false, "out of memory for the expected picture"); }
+        else {
+            for (int y = 0; y < im.h; ++y)
+                for (int x = 0; x < im.w; ++x) {
+                    int v = fixture_rast_index(&RAST_MONO, x, y) ? 0 : 255;
+                    want[(size_t)y * (size_t)im.w + (size_t)x] = pixel_bgra_of(v, v, v, 255);
+                }
+            expect_image_like(&im, want, 0, "rast_mono.ras");
+            free(want);
         }
     }
     image_fini(&im);
@@ -411,20 +405,8 @@ static void t31_8_24_bit_channels_follow_the_type(void)
     if (rast_decode("rast_bgr24.ras", 0, &bgr)) expect_rast_pixels(&bgr, &RAST_BGR24, "rast_bgr24.ras");
 
     /* The two files store the same colour, one red-first and one blue-first. */
-    if (image_is_valid(&rgb) && image_is_valid(&bgr) && rgb.w == bgr.w && rgb.h == bgr.h) {
-        for (int y = 0; y < rgb.h; ++y) {
-            for (int x = 0; x < rgb.w; ++x) {
-                pixel_bgra a = test_image_px(&rgb, x, y);
-                pixel_bgra b = test_image_px(&bgr, x, y);
-                expect(pixel_bgra_getr(a) == pixel_bgra_getr(b) &&
-                       pixel_bgra_getg(a) == pixel_bgra_getg(b) &&
-                       pixel_bgra_getb(a) == pixel_bgra_getb(b),
-                       "type 3 pixel %d,%d is (%d,%d,%d) and type 1 is (%d,%d,%d)",
-                       x, y, pixel_bgra_getr(a), pixel_bgra_getg(a), pixel_bgra_getb(a),
-                           pixel_bgra_getr(b), pixel_bgra_getg(b), pixel_bgra_getb(b));
-            }
-        }
-    }
+    if (image_is_valid(&rgb) && image_is_valid(&bgr) && rgb.w == bgr.w && bgr.h == bgr.h)
+        expect_images_like(&rgb, &bgr, 0, "the red-first and blue-first files disagree");
 
     image_fini(&rgb);
     image_fini(&bgr);
@@ -457,16 +439,9 @@ static void t31_9_a_32_bit_pixel_carries_alpha(void)
     /* The byte after the colour holds no colour: it is the alpha of the pixel. */
     Image im;
     image_init(&im, test_app());
-    if (rast_decode("rast_rgba.ras", 0, &im)) {
-        pixel_bgra px = test_image_px(&im, 0, 0);
-        expect(pixel_bgra_geta(px) == (int)fixture_alpha_at(RAST_RGBA.seed, 0, 0),
-               "pixel 0,0 has alpha %d; the byte after the colour says %u",
-               pixel_bgra_geta(px), fixture_alpha_at(RAST_RGBA.seed, 0, 0));
-        expect(pixel_bgra_getr(px) >= 16 && pixel_bgra_getg(px) >= 16 &&
-               pixel_bgra_getb(px) >= 16,
-               "the unused byte landed in the colour: %d,%d,%d",
-               pixel_bgra_getr(px), pixel_bgra_getg(px), pixel_bgra_getb(px));
-    }
+    if (rast_decode("rast_rgba.ras", 0, &im))
+        expect_image_is(&im, 0, 0, 0, 0, fixture_rast_pixel(&RAST_RGBA, 0, 0),
+                        "the pixel whose fourth byte is the alpha");
     image_fini(&im);
 
     /* A picture whose alpha bytes are all the same carries no transparency: its
@@ -475,9 +450,6 @@ static void t31_9_a_32_bit_pixel_carries_alpha(void)
     if (rast_decode("rast_alpha0.ras", 0, &im)) {
         expect_rast_pixels(&im, &RAST_ALPHA0, "rast_alpha0.ras");
         expect(!image_has_alpha(&im), "rast_alpha0.ras reports alpha");
-        pixel_bgra px = test_image_px(&im, 0, 0);
-        expect(pixel_bgra_geta(px) == 255, "an unused alpha byte reads as %d",
-               pixel_bgra_geta(px));
     }
     image_fini(&im);
 
@@ -487,9 +459,6 @@ static void t31_9_a_32_bit_pixel_carries_alpha(void)
     if (rast_decode("rast_alpha_diff.ras", 0, &im)) {
         expect_rast_pixels(&im, &RAST_ALPHA_DIFF, "rast_alpha_diff.ras");
         expect(!image_has_alpha(&im), "rast_alpha_diff.ras reports alpha");
-        pixel_bgra px = test_image_px(&im, 0, 0);
-        expect(pixel_bgra_geta(px) == 255, "a hidden colour reads as alpha %d",
-               pixel_bgra_geta(px));
     }
     image_fini(&im);
 
@@ -498,15 +467,6 @@ static void t31_9_a_32_bit_pixel_carries_alpha(void)
     if (rast_decode("rast_alpha_flat.ras", 0, &im)) {
         expect_rast_pixels(&im, &RAST_ALPHA_FLAT, "rast_alpha_flat.ras");
         expect(image_has_alpha(&im), "rast_alpha_flat.ras reports no alpha");
-        pixel_bgra first = test_image_px(&im, 0, 0);
-        expect(pixel_bgra_geta(first) == 255,
-               "a pixel the alpha does not hide reads as alpha %d", pixel_bgra_geta(first));
-        pixel_bgra hidden = test_image_px(&im, 5, 3);
-        expect(pixel_bgra_getr(hidden) == 100 && pixel_bgra_getg(hidden) == 100 &&
-               pixel_bgra_getb(hidden) == 100 && pixel_bgra_geta(hidden) == 0,
-               "a pixel with an invisible colour reads as (%d,%d,%d,%d)",
-               pixel_bgra_getr(hidden), pixel_bgra_getg(hidden),
-               pixel_bgra_getb(hidden), pixel_bgra_geta(hidden));
     }
     image_fini(&im);
 }
@@ -540,15 +500,10 @@ static void t31_10_a_run_length_stream_decodes(void)
     Image im;
     image_init(&im, test_app());
     if (rast_decode("rast_rle8.ras", 0, &im)) {
-        pixel_bgra px = test_image_px(&im, 0, 0);
-        expect(pixel_bgra_getr(px) == 128 && pixel_bgra_getg(px) == 128 &&
-               pixel_bgra_getb(px) == 128,
-               "the 128 pixel reads as %d,%d,%d",
-               pixel_bgra_getr(px), pixel_bgra_getg(px), pixel_bgra_getb(px));
-
-        px = test_image_px(&im, 4, 1);
-        expect(pixel_bgra_getr(px) == 200, "a byte inside a run reads as %d",
-               pixel_bgra_getr(px));
+        expect_image_is(&im, 0, 0, 0, 0, fixture_rast_pixel(&RAST_RLE8, 0, 0),
+                        "the pixel the first run paints");
+        expect_image_is(&im, 4, 1, 4, 1, fixture_rast_pixel(&RAST_RLE8, 4, 1),
+                        "a byte inside a run");
     }
     image_fini(&im);
 

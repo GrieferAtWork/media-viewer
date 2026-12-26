@@ -116,19 +116,14 @@ static void expect_psd_composite(const Image* im, const PsdSpec* spec,
 {
     expect(im->w == spec->w && im->h == spec->h, "%s decoded to %dx%d", what, im->w, im->h);
 
-    for (int y = 0; y < im->h; ++y) {
-        for (int x = 0; x < im->w; ++x) {
-            pixel_bgra want = fixture_psd_pixel(spec, x, y, painted);
-            pixel_bgra got  = test_image_px(im, x, y);
-            expect(got == want,
-                   "%s pixel %d,%d is (%d,%d,%d,%d); the layers composite to (%d,%d,%d,%d)",
-                   what, x, y,
-                   pixel_bgra_getr(got), pixel_bgra_getg(got),
-                   pixel_bgra_getb(got), pixel_bgra_geta(got),
-                   pixel_bgra_getr(want), pixel_bgra_getg(want),
-                   pixel_bgra_getb(want), pixel_bgra_geta(want));
-        }
-    }
+    pixel_bgra* want = (pixel_bgra*)malloc((size_t)im->w * (size_t)im->h * sizeof(pixel_bgra));
+    if (!want) { expect(false, "%s: out of memory for the expected picture", what); return; }
+    for (int y = 0; y < im->h; ++y)
+        for (int x = 0; x < im->w; ++x)
+            want[(size_t)y * (size_t)im->w + (size_t)x] = fixture_psd_pixel(spec, x, y, painted);
+
+    expect_image_like(im, want, 0, "%s", what);
+    free(want);
 }
 
 /* A two-layer file: `canvas` underneath, a solid top layer with blend `key`. */
@@ -338,16 +333,8 @@ static void t38_6_every_blend_mode_composites(void)
         loader_layers_free(layers, count);
 
         pixel_bgra want = pixel_bgra_of(g_expect[i].b, g_expect[i].g, g_expect[i].r, 255);
-        for (int y = 0; y < 8; ++y) {
-            for (int x = 0; x < 8; ++x) {
-                pixel_bgra got = test_image_px(&im, x, y);
-                expect(got == want,
-                       "blend \"%s\" pixel %d,%d is (%d,%d,%d), not (%d,%d,%d)",
-                       g_expect[i].key, x, y,
-                       pixel_bgra_getr(got), pixel_bgra_getg(got), pixel_bgra_getb(got),
-                       pixel_bgra_getr(want), pixel_bgra_getg(want), pixel_bgra_getb(want));
-            }
-        }
+        expect_image_is(&im, 0, 0, 7, 7, want,
+                        "blend \"%s\" is not the plane's colour", g_expect[i].key);
         image_fini(&im);
     }
 }
@@ -396,28 +383,18 @@ static void t38_7_dissolve_scatters_the_layer(void)
        rest stay exactly as they were. */
     pixel_bgra kept   = pixel_bgra_of(130, 130, 130, 255);
     pixel_bgra canvas = pixel_bgra_of(10, 10, 10, 255);
-    int painted = 0;
 
-    for (int y = 0; y < 16; ++y) {
-        for (int x = 0; x < 16; ++x) {
-            pixel_bgra got = test_image_px(&im, x, y);
-            expect(got == kept || got == canvas,
-                  "dissolve pixel %d,%d is neither the layer nor the canvas", x, y);
-            if (got == kept) ++painted;
-        }
-    }
-
-    expect(painted > 0 && painted < 256,
-           "the dissolve pattern painted %d of 256 pixels", painted);
+    Frame pic = test_frame_view(im.bgra, im.w, im.h);
+    expect_region_is_one_of(&pic, 0, 0, 15, 15,
+                            kept, canvas, "the dissolve pattern");
+    expect_region_colour_count(&pic, 0, 0, 15, 15, kept, 0, 1, 255,
+                               "the dissolve pattern paints all or none of its pixels");
 
     /* The pattern is fixed: the same file dissolves the same way twice. */
     Image again; image_init(&again, test_app());
     psd_picture("psd_dissolve.psd", NULL, 0, &again, &out, &count);
     loader_layers_free(out, count);
-    for (int y = 0; y < 16; ++y)
-        for (int x = 0; x < 16; ++x)
-            expect(test_image_px(&again, x, y) == test_image_px(&im, x, y),
-                   "the dissolve pattern changed at %d,%d", x, y);
+    expect_images_like(&again, &im, 0, "the dissolve pattern changed");
 
     image_fini(&im);
     image_fini(&again);
@@ -468,9 +445,9 @@ static void t38_8_a_layer_outside_the_canvas_is_clipped(void)
 
     pixel_bgra inside = pixel_bgra_of(230, 220, 210, 255);
     pixel_bgra outside = pixel_bgra_of(60, 40, 20, 255);
-    expect(test_image_px(&im, 0, 9) == inside, "pixel 0,9 is not covered by the clipped layer");
-    expect(test_image_px(&im, 9, 6) == inside, "pixel 9,6 is not covered by the clipped layer");
-    expect(test_image_px(&im, 0, 5) == outside, "pixel 0,5 is painted by a layer that starts at row 6");
+    expect_image_is(&im, 0, 9, 0, 9, inside,  "pixel 0,9 is not covered by the clipped layer");
+    expect_image_is(&im, 9, 6, 9, 6, inside,  "pixel 9,6 is not covered by the clipped layer");
+    expect_image_is(&im, 0, 5, 0, 5, outside, "pixel 0,5 is painted by a layer that starts at row 6");
 
     image_fini(&im);
 }
@@ -535,17 +512,26 @@ static void t38_10_the_preview_plane_becomes_the_thumbnail(void)
     expect(cap.got, "psd_preview.psd handed over no preview");
     expect(cap.w == 16 && cap.h == 12, "the preview is %dx%d, the plane is 16x12", cap.w, cap.h);
 
+    pixel_bgra* got  = (pixel_bgra*)malloc(16 * 12 * sizeof(pixel_bgra));
+    pixel_bgra* want = (pixel_bgra*)malloc(16 * 12 * sizeof(pixel_bgra));
+    if (!got || !want) {
+        expect(false, "out of memory for the preview comparison");
+        free(got);
+        free(want);
+        return;
+    }
     for (int y = 0; y < 12; ++y) {
         for (int x = 0; x < 16; ++x) {
-            pixel_bgra want = fixture_expected_pixel(4242, x, y);
-            pixel_bgra got  = cap.px[y * 64 + x];
-            expect(got == want, "preview pixel %d,%d is (%d,%d,%d,%d), not the plane's (%d,%d,%d,%d)",
-                   x, y, pixel_bgra_getr(got), pixel_bgra_getg(got),
-                   pixel_bgra_getb(got), pixel_bgra_geta(got),
-                   pixel_bgra_getr(want), pixel_bgra_getg(want),
-                   pixel_bgra_getb(want), pixel_bgra_geta(want));
+            got[(size_t)y * 16 + (size_t)x]  = cap.px[y * 64 + x];
+            want[(size_t)y * 16 + (size_t)x] = fixture_expected_pixel(4242, x, y);
         }
     }
+    Frame f = test_frame_view(got, 16, 12);
+    Frame e = test_frame_view(want, 16, 12);
+    expect_region_like(&f, 0, 0, 15, 11, &e, 0, 0, 0,
+                       "the preview of psd_preview.psd is not the plane's picture");
+    free(got);
+    free(want);
 }
 
 /* --------------------------- T38.11 no preview plane, no thumbnail */
@@ -580,13 +566,11 @@ static void t38_12_a_file_without_layers_shows_its_composite(void)
 
     expect(count == 0, "the layer-less psd reports %d layers", count);
     expect(im.w == 6 && im.h == 6, "the layer-less psd decoded to %dx%d", im.w, im.h);
-    for (int y = 0; y < 6; ++y) {
-        for (int x = 0; x < 6; ++x) {
-            pixel_bgra want = fixture_expected_pixel(6161, x, y);
-            expect(test_image_px(&im, x, y) == want,
-                   "pixel %d,%d is not the flattened composite", x, y);
-        }
-    }
+    pixel_bgra want[6][6];
+    for (int y = 0; y < 6; ++y)
+        for (int x = 0; x < 6; ++x)
+            want[y][x] = fixture_expected_pixel(6161, x, y);
+    expect_image_like(&im, &want[0][0], 0, "the flattened composite of a layer-less psd");
     image_fini(&im);
 }
 

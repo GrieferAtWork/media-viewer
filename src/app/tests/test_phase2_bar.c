@@ -165,9 +165,8 @@ static void t2_14_status_text_clipped_at_the_band(Window* win)
                      color_bgr_aspixel(cfg->bar_bg, 255),
                      "the status text was painted over the control-bar band");
 
-    int left = 0, right = 0;
-    int ink = test_ink_extent(f, 0, band_top, &left, &right);
-    expect(ink > 0, "the status text vanished from the %d-row display area", band_top);
+    expect_region_has_ink(f, 0, 0, f->w - 1, band_top - 1, 1,
+                          "the status text vanished from the display area");
 
     test_frame_free(f);
 }

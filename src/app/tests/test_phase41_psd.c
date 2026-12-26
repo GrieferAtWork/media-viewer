@@ -116,19 +116,14 @@ static void expect_psd_composite(const Image* im, const PsdSpec* spec,
 {
     expect(im->w == spec->w && im->h == spec->h, "%s decoded to %dx%d", what, im->w, im->h);
 
-    for (int y = 0; y < im->h; ++y) {
-        for (int x = 0; x < im->w; ++x) {
-            pixel_bgra want = fixture_psd_pixel(spec, x, y, painted);
-            pixel_bgra got  = test_image_px(im, x, y);
-            expect(got == want,
-                   "%s pixel %d,%d is (%d,%d,%d,%d); the layers composite to (%d,%d,%d,%d)",
-                   what, x, y,
-                   pixel_bgra_getr(got), pixel_bgra_getg(got),
-                   pixel_bgra_getb(got), pixel_bgra_geta(got),
-                   pixel_bgra_getr(want), pixel_bgra_getg(want),
-                   pixel_bgra_getb(want), pixel_bgra_geta(want));
-        }
-    }
+    pixel_bgra* want = (pixel_bgra*)malloc((size_t)im->w * (size_t)im->h * sizeof(pixel_bgra));
+    if (!want) { expect(false, "%s: out of memory for the expected picture", what); return; }
+    for (int y = 0; y < im->h; ++y)
+        for (int x = 0; x < im->w; ++x)
+            want[(size_t)y * (size_t)im->w + (size_t)x] = fixture_psd_pixel(spec, x, y, painted);
+
+    expect_image_like(im, want, 0, "%s", what);
+    free(want);
 }
 
 /* A picture of `fixture` with `want` visibility, checked against `spec`. */
@@ -160,10 +155,10 @@ static void t41_1_a_raster_mask_trims_the_layer(void)
     psd_picture("psd_mask.psd", NULL, 0, &im, &layers, &count);
     loader_layers_free(layers, count);
 
-    expect(test_image_px(&im, 1, 5) == red,
-           "column 1 is painted although the mask rectangle ends at column 3");
-    expect(test_image_px(&im, 4, 5) == green,
-           "column 4 is painted although the mask defaults to transparent there");
+    expect_image_is(&im, 1, 5, 1, 5, red,
+                    "column 1 is painted although the mask rectangle ends at column 3");
+    expect_image_is(&im, 4, 5, 4, 5, green,
+                    "column 4 is painted although the mask defaults to transparent there");
     image_fini(&im);
 }
 
@@ -220,10 +215,8 @@ static void t41_2_a_mask_default_fills_outside_its_rectangle(void)
 
     /* Half-opaque blue over the canvas: the default is a real mask value, not
        an all-or-nothing clip. */
-    pixel_bgra got = test_image_px(&im, 6, 4);
-    expect(got == pixel_bgra_of(153, 50, 100, 255),
-           "pixel 6,4 is (%d,%d,%d), not the layer blended at mask value 128",
-           pixel_bgra_getr(got), pixel_bgra_getg(got), pixel_bgra_getb(got));
+    expect_image_is(&im, 6, 4, 6, 4, pixel_bgra_of(153, 50, 100, 255),
+                    "the layer blended at mask value 128");
     image_fini(&im);
 }
 
@@ -242,8 +235,8 @@ static void t41_3_an_inverted_mask_keeps_the_outside(void)
     psd_picture("psd_mask.psd", NULL, 0, &im, &layers, &count);
     loader_layers_free(layers, count);
 
-    expect(test_image_px(&im, 7, 5) == green, "the inverted mask kept its own rectangle");
-    expect(test_image_px(&im, 10, 5) == blue, "the inverted mask hid the area outside its rectangle");
+    expect_image_is(&im, 7, 5, 7, 5, green, "the inverted mask kept its own rectangle");
+    expect_image_is(&im, 10, 5, 10, 5, blue, "the inverted mask hid the area outside its rectangle");
     image_fini(&im);
 }
 
@@ -261,8 +254,8 @@ static void t41_4_a_disabled_mask_paints_the_whole_layer(void)
     psd_picture("psd_mask.psd", NULL, 0, &im, &layers, &count);
     loader_layers_free(layers, count);
 
-    expect(test_image_px(&im, 13, 5) == yellow,
-           "a layer whose mask is disabled is not painted whole");
+    expect_image_is(&im, 13, 5, 13, 5, yellow,
+                    "a layer whose mask is disabled is not painted whole");
     image_fini(&im);
 }
 
@@ -283,10 +276,10 @@ static void t41_5_a_vector_mask_clips_its_layer(void)
     pixel_bgra blue  = pixel_bgra_of(255, 0, 0, 255);
     pixel_bgra green = pixel_bgra_of(0, 255, 0, 255);
 
-    expect(test_image_px(&im, 0, 0) == green, "the vector path did not cut out its interior");
-    expect(test_image_px(&im, 4, 5) == red,   "the layer outside its vector path is missing");
-    expect(test_image_px(&im, 8, 5) == blue,  "the vector path did not keep its interior");
-    expect(test_image_px(&im, 6, 0) == green, "the vector mask leaked beyond its path");
+    expect_image_is(&im, 0, 0, 0, 0, green, "the vector path did not cut out its interior");
+    expect_image_is(&im, 4, 5, 4, 5, red,   "the layer outside its vector path is missing");
+    expect_image_is(&im, 8, 5, 8, 5, blue,  "the vector path did not keep its interior");
+    expect_image_is(&im, 6, 0, 6, 0, green, "the vector mask leaked beyond its path");
     image_fini(&im);
 }
 
@@ -312,9 +305,9 @@ static void t41_6_a_clipped_layer_covers_only_its_base(void)
     pixel_bgra blue  = pixel_bgra_of(255, 0, 0, 255);
     pixel_bgra clear = pixel_bgra_of(0, 0, 0, 0);
 
-    expect(test_image_px(&im, 4, 5) == blue, "a clipped layer did not paint over its base");
-    expect(test_image_px(&im, 6, 5) == clear, "a clipped layer painted outside its base");
-    expect(test_image_px(&im, 1, 5) == red,  "the base layer underneath is missing");
+    expect_image_is(&im, 4, 5, 4, 5, blue,  "a clipped layer did not paint over its base");
+    expect_image_is(&im, 6, 5, 6, 5, clear, "a clipped layer painted outside its base");
+    expect_image_is(&im, 1, 5, 1, 5, red,   "the base layer underneath is missing");
     image_fini(&im);
 }
 
@@ -332,10 +325,8 @@ static void t41_7_blending_ranges_remap_the_red_channel(void)
     loader_layers_free(layers, count);
 
     /* Red 100 inside the range 0..125 moves into 200..250: 200 + 100 * 50 / 125. */
-    pixel_bgra got = test_image_px(&im, 3, 3);
-    expect(got == pixel_bgra_of(0, 0, 240, 255),
-           "pixel 3,3 is (%d,%d,%d), not the range-mapped (240,0,0)",
-           pixel_bgra_getr(got), pixel_bgra_getg(got), pixel_bgra_getb(got));
+    expect_image_is(&im, 3, 3, 3, 3, pixel_bgra_of(0, 0, 240, 255),
+                    "the range-mapped red channel");
     image_fini(&im);
 }
 
@@ -359,8 +350,8 @@ static void t41_8_a_group_opacity_dims_its_layers(void)
     pixel_bgra full    = pixel_bgra_of(0, 255, 0, 255);
     pixel_bgra dimmed  = pixel_bgra_of(127, 127, 127, 255);
 
-    expect(test_image_px(&im, 1, 1) == full,   "the layer outside the group is dimmed");
-    expect(test_image_px(&im, 5, 4) == dimmed, "the layer inside the group is not dimmed by the group");
+    expect_image_is(&im, 1, 1, 1, 1, full,   "the layer outside the group is dimmed");
+    expect_image_is(&im, 5, 4, 5, 4, dimmed, "the layer inside the group is not dimmed by the group");
     image_fini(&im);
 }
 
@@ -499,18 +490,26 @@ static void t41_15_the_embedded_thumbnail_is_the_preview(void)
     expect(cap.w == 5 && cap.h == 4, "the thumbnail preview is %dx%d, the resource is 5x4",
            cap.w, cap.h);
 
+    pixel_bgra* got  = (pixel_bgra*)malloc(5 * 4 * sizeof(pixel_bgra));
+    pixel_bgra* want = (pixel_bgra*)malloc(5 * 4 * sizeof(pixel_bgra));
+    if (!got || !want) {
+        expect(false, "out of memory for the thumbnail comparison");
+        free(got);
+        free(want);
+        return;
+    }
     for (int y = 0; y < 4; ++y) {
         for (int x = 0; x < 5; ++x) {
-            pixel_bgra want = fixture_expected_pixel(4321, x, y);
-            pixel_bgra got  = cap.px[y * 64 + x];
-            expect(got == want,
-                   "thumbnail pixel %d,%d is (%d,%d,%d,%d), not the resource's (%d,%d,%d,%d)",
-                   x, y, pixel_bgra_getr(got), pixel_bgra_getg(got),
-                   pixel_bgra_getb(got), pixel_bgra_geta(got),
-                   pixel_bgra_getr(want), pixel_bgra_getg(want),
-                   pixel_bgra_getb(want), pixel_bgra_geta(want));
+            got[(size_t)y * 5 + (size_t)x]  = cap.px[y * 64 + x];
+            want[(size_t)y * 5 + (size_t)x] = fixture_expected_pixel(4321, x, y);
         }
     }
+    Frame f = test_frame_view(got, 5, 4);
+    Frame e = test_frame_view(want, 5, 4);
+    expect_region_like(&f, 0, 0, 4, 3, &e, 0, 0, 0,
+                       "the thumbnail of psd_thumb.psd is not the resource's picture");
+    free(got);
+    free(want);
 }
 
 /* ------------------ T41.16 the composite beats the thumbnail */

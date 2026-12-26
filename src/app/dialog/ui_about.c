@@ -487,12 +487,14 @@ bool test_about_notice_rect(const AboutWindow* a, int* x, int* y, int* w, int* h
     return true;
 }
 
-bool test_about_header(const AboutWindow* a, int* icon_size, int* header_height)
+bool test_about_header(const AboutWindow* a, int* icon_size,
+                       int* header_height, int* band_width)
 {
     app_assert(a != NULL);
     if (!a->_hwnd) return false;
     *icon_size      = a->_icon_size;
     *header_height  = a->_band_h;
+    *band_width     = a->_band_w;
     return true;
 }
 

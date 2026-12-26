@@ -238,9 +238,8 @@ static void t12_19_order_empty(Window* win)
     test_input_pump(win);
     Frame* g = test_frame_capture(win, r);
     int band_top = test_band_top(win);
-    int left = 0, right = 0;
-    expect(test_ink_extent(g, 0, band_top, &left, &right) > 0,
-           "the display area is blank where the message belongs");
+    expect_region_has_ink(g, 0, 0, g->w - 1, band_top - 1, 1,
+                          "the display area is blank where the message belongs");
     test_frame_free(g);
 
     /* Stepping has nowhere to go. */

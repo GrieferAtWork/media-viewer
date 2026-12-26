@@ -91,7 +91,7 @@ void test_expect_flat_frame(Window* win, int frame, const char* what)
     if (x1 <= x0 || y1 <= y0) return;
 
     Frame* f = test_frame_capture(win, window_render(win));
-    expect_region_is(f, x0, y0, x1 - 1, y1 - 1, pixel_bgra_of(b, g, r, 255), what);
+    expect_region_is(f, x0, y0, x1 - 1, y1 - 1, pixel_bgra_of(b, g, r, 255), "%s", what);
     test_frame_free(f);
 }
 
@@ -436,30 +436,16 @@ static void t13_10_volume_only_with_audio(Window* win)
 
 /* ------------------ T13.11 the backdrop follows the view, not the frames */
 
-/* Pixels where two captures of the same viewport disagree. */
-static int frame_differences(const Frame* a, const Frame* b)
-{
-    if (!a || !b || a->w != b->w || a->h != b->h) return -1;
-    int diff = 0;
-    for (int i = 0; i < a->w * a->h; ++i)
-        if (a->bgra[i] != b->bgra[i]) ++diff;
-    return diff;
-}
-
 /* Pixels of the display area - the client area above the band - that lie outside the
-   media rect and are not the given display colour. */
-static int area_pixels_off_colour(const Frame* f, int band_top, int x0, int y0, int x1, int y1,
-                                  int r, int g, int b)
+   media rect must be the given display colour. */
+static void expect_area_outside_is_colour(const Frame* f, int band_top, int x0, int y0,
+                                         int x1, int y1, color_bgr colour, const char* what)
 {
-    int off = 0;
-    for (int y = 0; y < band_top; ++y)
-        for (int x = 0; x < f->w; ++x) {
-            if (x >= x0 && x < x1 && y >= y0 && y < y1) continue;
-            pixel_bgra px = test_frame_px(f, x, y);
-            if (pixel_bgra_getr(px) != r || pixel_bgra_getg(px) != g ||
-                pixel_bgra_getb(px) != b) ++off;
-        }
-    return off;
+    pixel_bgra want = color_bgr_aspixel(colour, 255);
+    if (y0 > 0)        expect_region_is(f, 0, 0, f->w - 1, y0 - 1, want, "%s", what);
+    if (y1 < band_top) expect_region_is(f, 0, y1, f->w - 1, band_top - 1, want, "%s", what);
+    if (x0 > 0)        expect_region_is(f, 0, y0, x0 - 1, y1 - 1, want, "%s", what);
+    if (x1 < f->w)     expect_region_is(f, x1, y0, f->w - 1, y1 - 1, want, "%s", what);
 }
 
 static void t13_11_backdrop_tracks_view(Window* win)
@@ -484,14 +470,15 @@ static void t13_11_backdrop_tracks_view(Window* win)
     ui_bar_composite_band(window_bar(win), a->w, a->h, &areas);
     int area_bottom = areas.display.bottom;
 
-    int off = area_pixels_off_colour(a, area_bottom, x0, y0, x1, y1, 0x11, 0x22, 0x33);
-    expect(off == 0, "%d area pixels are not the display background", off);
+    expect_area_outside_is_colour(a, area_bottom, x0, y0, x1, y1,
+                                  color_bgr_of(0x33, 0x22, 0x11),
+                                  "the area outside the video keeps the display background");
 
     /* Nothing changed: the area keeps the backdrop it already has. */
     test_video_settle(win);
     Frame* b = test_frame_capture(win, window_render(win));
-    int changed = frame_differences(a, b);
-    expect(changed == 0, "compositing the same view again changed %d pixels", changed);
+    expect_region_like(a, 0, 0, a->w - 1, a->h - 1, b, 0, 0, 0,
+                       "compositing the same view again changed the picture");
     test_frame_free(a);
     test_frame_free(b);
 
@@ -508,8 +495,9 @@ static void t13_11_backdrop_tracks_view(Window* win)
     test_config_set_colour(cfg, "display-background", color_bgr_of(0x66, 0x55, 0x44));
     test_video_settle(win);
     Frame* c = test_frame_capture(win, window_render(win));
-    off = area_pixels_off_colour(c, area_bottom, x0, y0, x1, y1, 0x44, 0x55, 0x66);
-    expect(off == 0, "the display-background change left %d area pixels on the old colour", off);
+    expect_area_outside_is_colour(c, area_bottom, x0, y0, x1, y1,
+                                  color_bgr_of(0x66, 0x55, 0x44),
+                                  "the display-background change repainted the area");
 
     /* A pan moves the rect: the area it vacated comes back to the background. */
     transform_set_mode(media_view(item), ZOOM_HUNDRED);
@@ -517,16 +505,17 @@ static void t13_11_backdrop_tracks_view(Window* win)
     test_video_settle(win);
     test_media_display_rect(item, &x0, &y0, &x1, &y1);
     Frame* d = test_frame_capture(win, window_render(win));
-    off = area_pixels_off_colour(d, area_bottom, x0, y0, x1, y1, 0x44, 0x55, 0x66);
-    expect(off == 0, "the panned view left %d area pixels of the previous frame", off);
+    expect_area_outside_is_colour(d, area_bottom, x0, y0, x1, y1,
+                                  color_bgr_of(0x66, 0x55, 0x44),
+                                  "the panned view left the previous frame in the area");
     test_frame_free(d);
 
     /* Panning back reproduces the earlier picture exactly. */
     transform_pan(media_view(item), -30, -20);
     test_video_settle(win);
     Frame* e = test_frame_capture(win, window_render(win));
-    changed = frame_differences(c, e);
-    expect(changed == 0, "panning back changed %d pixels", changed);
+    expect_region_like(c, 0, 0, c->w - 1, c->h - 1, e, 0, 0, 0,
+                       "panning back did not reproduce the earlier picture");
     test_frame_free(c);
     test_frame_free(e);
 }
@@ -537,20 +526,6 @@ enum { kBandRows = 8 };   /* video_bands.mkv: three eight-row bands of flat grey
 
 /* Index of the first pixel of the region that is not within `tol` of (r,g,b), -1 if
    the whole region matches. */
-static int region_off_colour(const Frame* f, int x0, int y0, int x1, int y1,
-                             int r, int g, int b, int tol)
-{
-    for (int y = y0; y <= y1; ++y) {
-        for (int x = x0; x <= x1; ++x) {
-            pixel_bgra px = test_frame_px(f, x, y);
-            if (abs(pixel_bgra_getr(px) - r) > tol || abs(pixel_bgra_getg(px) - g) > tol ||
-                abs(pixel_bgra_getb(px) - b) > tol)
-                return y * (x1 - x0 + 1) + x;
-        }
-    }
-    return -1;
-}
-
 static void t13_12_pan_above_top_edge(Window* win)
 {
     require_fixture_video_bands_mkv();
@@ -574,8 +549,9 @@ static void t13_12_pan_above_top_edge(Window* win)
     fixture_band_colour(0, bottom_band, &br, &bg, &bb);
 
     Frame* f = test_frame_capture(win, window_render(win));
-    int off = region_off_colour(f, x0, y0 + bottom_band * kBandRows, x1 - 1, y1 - 1, br, bg, bb, 2);
-    expect(off < 0, "the bottom band of the video is not its flat colour (pixel %d)", off);
+    expect_region_close(f, x0, y0 + bottom_band * kBandRows, x1 - 1, y1 - 1,
+                        pixel_bgra_of(bb, bg, br, 255), 2,
+                        "the bottom band of the video is not its flat colour");
 
     /* The colour the app renders for that band, taken as the reference for the pans. */
     pixel_bgra ref = test_frame_px(f, x0 + 1, y1 - 1);
@@ -603,9 +579,10 @@ static void t13_12_pan_above_top_edge(Window* win)
         if (x1 - x0 < 8 || y1 - y0 < 8) continue;
 
         f = test_frame_capture(win, window_render(win));
-        off = region_off_colour(f, x0, y0, x1 - 1, y1 - 1, br, bg, bb, 2);
-        expect(off < 0, "the frame panned up past the top edge (first source row %d) "
-                        "shows the wrong colour at pixel %d", sy0, off);
+        expect_region_close(f, x0, y0, x1 - 1, y1 - 1,
+                            pixel_bgra_of(bb, bg, br, 255), 2,
+                            "the frame panned past the top edge (first source row %d) "
+                            "shows the wrong colour", sy0);
         test_frame_free(f);
         ++views;
     }

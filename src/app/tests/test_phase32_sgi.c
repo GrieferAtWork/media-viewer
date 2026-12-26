@@ -115,20 +115,14 @@ static void expect_sgi_pixels(const Image* im, const SgiSpec* spec, const char* 
 {
     expect(im->w == spec->w && im->h == spec->h, "%s decoded to %dx%d", what, im->w, im->h);
 
-    for (int y = 0; y < im->h; ++y) {
-        for (int x = 0; x < im->w; ++x) {
-            pixel_bgra got  = test_image_px(im, x, y);
-            pixel_bgra want = fixture_sgi_pixel(spec, x, y);
+    pixel_bgra* want = (pixel_bgra*)malloc((size_t)im->w * (size_t)im->h * sizeof(pixel_bgra));
+    if (!want) { expect(false, "%s: out of memory for the expected picture", what); return; }
+    for (int y = 0; y < im->h; ++y)
+        for (int x = 0; x < im->w; ++x)
+            want[(size_t)y * (size_t)im->w + (size_t)x] = fixture_sgi_pixel(spec, x, y);
 
-            expect(got == want,
-                   "%s pixel %d,%d is (%d,%d,%d,%d); the picture stores (%d,%d,%d,%d)",
-                   what, x, y,
-                   pixel_bgra_getr(got), pixel_bgra_getg(got),
-                   pixel_bgra_getb(got), pixel_bgra_geta(got),
-                   pixel_bgra_getr(want), pixel_bgra_getg(want),
-                   pixel_bgra_getb(want), pixel_bgra_geta(want));
-        }
-    }
+    expect_image_like(im, want, 0, "%s", what);
+    free(want);
 }
 
 /* A predicate that fires on its `stop_at`-th call. */
@@ -311,16 +305,9 @@ static void t32_5_planes_are_separate_and_rows_bottom_first(void)
        order the viewer draws with. */
     Image im;
     image_init(&im, test_app());
-    if (sgi_decode("sgi_rgb.sgi", &im)) {
-        pixel_bgra got  = test_image_px(&im, 0, 0);
-        pixel_bgra want = fixture_sgi_pixel(&SGI_RGB, 0, 0);
-        expect(pixel_bgra_getr(got) == pixel_bgra_getr(want) &&
-               pixel_bgra_getg(got) == pixel_bgra_getg(want) &&
-               pixel_bgra_getb(got) == pixel_bgra_getb(want),
-               "pixel 0,0 is (%d,%d,%d); the planes store (%d,%d,%d)",
-               pixel_bgra_getr(got), pixel_bgra_getg(got), pixel_bgra_getb(got),
-               pixel_bgra_getr(want), pixel_bgra_getg(want), pixel_bgra_getb(want));
-    }
+    if (sgi_decode("sgi_rgb.sgi", &im))
+        expect_image_is(&im, 0, 0, 0, 0, fixture_sgi_pixel(&SGI_RGB, 0, 0),
+                        "the red, green and blue planes of sgi_rgb.sgi");
     image_fini(&im);
 }
 
@@ -333,15 +320,6 @@ static void t32_6_one_plane_is_gray(void)
     image_init(&im, test_app());
     if (sgi_decode("sgi_gray.sgi", &im)) {
         expect_sgi_pixels(&im, &SGI_GRAY, "sgi_gray.sgi");
-        for (int y = 0; y < im.h; ++y) {
-            for (int x = 0; x < im.w; ++x) {
-                pixel_bgra px = test_image_px(&im, x, y);
-                expect(pixel_bgra_getr(px) == pixel_bgra_getg(px) &&
-                       pixel_bgra_getg(px) == pixel_bgra_getb(px),
-                       "pixel %d,%d of a one-plane picture is (%d,%d,%d)",
-                       x, y, pixel_bgra_getr(px), pixel_bgra_getg(px), pixel_bgra_getb(px));
-            }
-        }
         expect(!image_has_alpha(&im), "sgi_gray.sgi reports alpha");
     }
     image_fini(&im);
@@ -364,9 +342,8 @@ static void t32_7_the_fourth_plane_carries_alpha(void)
 
     image_init(&im, test_app());
     if (sgi_decode("sgi_rgb.sgi", &im)) {
-        pixel_bgra px = test_image_px(&im, 0, 0);
-        expect(pixel_bgra_geta(px) == 255, "a picture with three planes has alpha %d",
-               pixel_bgra_geta(px));
+        expect_image_opaque(&im, 0, 0, im.w - 1, im.h - 1,
+                            "a picture with three planes has no alpha");
         expect(!image_has_alpha(&im), "sgi_rgb.sgi reports alpha");
     }
     image_fini(&im);
@@ -394,23 +371,14 @@ static void t32_8_two_byte_samples_are_scaled(void)
 
         /* Scanline 0 is the bottom row, so the samples written first sit in
            display row 1. */
+        pixel_bgra want[6];
         for (int x = 0; x < 3; ++x) {
-            pixel_bgra px = test_image_px(&im, x, 1);
-            int want = fixture_sgi_scaled(stored[x]);
-            expect(pixel_bgra_getr(px) == want && pixel_bgra_getg(px) == want &&
-                   pixel_bgra_getb(px) == want && pixel_bgra_geta(px) == 255,
-                   "sample %u at %d,1 reads as (%d,%d,%d,%d); dividing by 257 gives %d",
-                   stored[x], x, pixel_bgra_getr(px), pixel_bgra_getg(px),
-                   pixel_bgra_getb(px), pixel_bgra_geta(px), want);
+            int v = fixture_sgi_scaled(stored[x]);
+            want[(size_t)1 * 3 + (size_t)x] = pixel_bgra_of(v, v, v, 255);
+            v = fixture_sgi_scaled(stored[3 + x]);
+            want[(size_t)0 * 3 + (size_t)x] = pixel_bgra_of(v, v, v, 255);
         }
-        for (int x = 0; x < 3; ++x) {
-            pixel_bgra px = test_image_px(&im, x, 0);
-            int want = fixture_sgi_scaled(stored[3 + x]);
-            expect(pixel_bgra_getr(px) == want && pixel_bgra_getg(px) == want &&
-                   pixel_bgra_getb(px) == want,
-                   "sample %u at %d,0 reads as %d,%d,%d",
-                   stored[3 + x], x, pixel_bgra_getr(px), pixel_bgra_getg(px), pixel_bgra_getb(px));
-        }
+        expect_image_like(&im, want, 0, "the 16-bit samples of sgi_scale16.sgi");
         expect(!image_has_alpha(&im), "sgi_scale16.sgi reports alpha");
     }
     image_fini(&im);
@@ -479,20 +447,9 @@ static void t32_10_run_length_pictures_match_plain_ones(void)
         if (sgi_decode(cases[i].rle, &b))   expect_sgi_pixels(&b, cases[i].spec, cases[i].rle);
 
         if (image_is_valid(&a) && image_is_valid(&b) && a.w == b.w && a.h == b.h) {
-            for (int y = 0; y < a.h; ++y) {
-                for (int x = 0; x < a.w; ++x) {
-                    pixel_bgra pa = test_image_px(&a, x, y);
-                    pixel_bgra pb = test_image_px(&b, x, y);
-                    expect(pa == pb,
-                           "%s pixel %d,%d is (%d,%d,%d,%d) and %s is (%d,%d,%d,%d)",
-                           cases[i].plain, x, y,
-                           pixel_bgra_getr(pa), pixel_bgra_getg(pa),
-                           pixel_bgra_getb(pa), pixel_bgra_geta(pa),
-                           cases[i].rle, x, y,
-                           pixel_bgra_getr(pb), pixel_bgra_getg(pb),
-                           pixel_bgra_getb(pb), pixel_bgra_geta(pb));
-                }
-            }
+            expect_images_like(&a, &b, 0,
+                               "%s and %s decode to the same picture",
+                               cases[i].plain, cases[i].rle);
         }
 
         image_fini(&a);
@@ -535,14 +492,8 @@ static void t32_11_runs_and_terminators(void)
     image_init(&im, test_app());
     if (sgi_decode("sgi_rle_extra.sgi", &im)) {
         expect(im.w == 6 && im.h == 1, "sgi_rle_extra.sgi decoded to %dx%d", im.w, im.h);
-        for (int x = 0; x < im.w; ++x) {
-            pixel_bgra px = test_image_px(&im, x, 0);
-            expect(pixel_bgra_getr(px) == 100 && pixel_bgra_getg(px) == 100 &&
-                   pixel_bgra_getb(px) == 100 && pixel_bgra_geta(px) == 255,
-                   "the row past its samples reads as (%d,%d,%d,%d)",
-                   pixel_bgra_getr(px), pixel_bgra_getg(px),
-                   pixel_bgra_getb(px), pixel_bgra_geta(px));
-        }
+        expect_image_is(&im, 0, 0, im.w - 1, 0, pixel_bgra_of(100, 100, 100, 255),
+                        "the row past its samples");
     }
     image_fini(&im);
 }

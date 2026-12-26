@@ -86,18 +86,17 @@ static void expect_jbig_pixels(const Image* im, unsigned int seed, int planes,
     expect(im->w > 0 && im->h > 0, "%s decoded to %dx%d", what, im->w, im->h);
     expect(!image_has_alpha(im), "%s carries alpha it does not have", what);
 
-    for (int y = 0; y < im->h; ++y) {
+    pixel_bgra* want = (pixel_bgra*)malloc((size_t)im->w * (size_t)im->h * sizeof(pixel_bgra));
+    if (!want) { expect(false, "%s: out of memory for the expected picture", what); return; }
+    for (int y = 0; y < im->h; ++y)
         for (int x = 0; x < im->w; ++x) {
-            int want = fixture_jbig_luma(seed, x, y, planes);
-            pixel_bgra px = im->bgra[(size_t)y * (size_t)im->w + (size_t)x];
-            int got_b = pixel_bgra_getb(px), got_g = pixel_bgra_getg(px), got_r = pixel_bgra_getr(px);
-            expect(got_b == want && got_g == want && got_r == want,
-                   "%s pixel %d,%d is %d,%d,%d; the planes say %d",
-                   what, x, y, got_b, got_g, got_r, want);
-            expect(pixel_bgra_geta(px) == 255, "%s pixel %d,%d has alpha %d",
-                   what, x, y, pixel_bgra_geta(px));
+            int luma = fixture_jbig_luma(seed, x, y, planes);
+            want[(size_t)y * (size_t)im->w + (size_t)x] =
+                pixel_bgra_of(luma, luma, luma, 255);
         }
-    }
+
+    expect_image_like(im, want, 0, "%s", what);
+    free(want);
 }
 
 /* --------------------------------------- T23.1 JBIG is routed to libjbig */

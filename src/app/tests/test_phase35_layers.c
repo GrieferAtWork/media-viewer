@@ -114,19 +114,14 @@ static void expect_composite(const Image* im, PdnSpec spec, const bool* visible,
     for (int i = 0; i < spec.layers; ++i) spec.layer[i].visible = visible[i];
 
     expect(im->w == spec.w && im->h == spec.h, "%s decoded to %dx%d", what, im->w, im->h);
-    for (int y = 0; y < im->h; ++y) {
-        for (int x = 0; x < im->w; ++x) {
-            pixel_bgra want = fixture_pdn_pixel(&spec, x, y);
-            pixel_bgra got  = test_image_px(im, x, y);
-            expect(got == want,
-                   "%s pixel %d,%d is (%d,%d,%d,%d); the layers composite to (%d,%d,%d,%d)",
-                   what, x, y,
-                   pixel_bgra_getr(got), pixel_bgra_getg(got),
-                   pixel_bgra_getb(got), pixel_bgra_geta(got),
-                   pixel_bgra_getr(want), pixel_bgra_getg(want),
-                   pixel_bgra_getb(want), pixel_bgra_geta(want));
-        }
-    }
+    pixel_bgra* want = (pixel_bgra*)malloc((size_t)im->w * (size_t)im->h * sizeof(pixel_bgra));
+    if (!want) { expect(false, "%s: out of memory for the expected picture", what); return; }
+    for (int y = 0; y < im->h; ++y)
+        for (int x = 0; x < im->w; ++x)
+            want[(size_t)y * (size_t)im->w + (size_t)x] = fixture_pdn_pixel(&spec, x, y);
+
+    expect_image_like(im, want, 0, "%s", what);
+    free(want);
 }
 
 /* ---------------------------------------------------- T35.1 the reader names its layers */
