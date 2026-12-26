@@ -687,7 +687,7 @@ static void t2_24_shell_drop_files(Window* win)
     expect(test_render_composite_count(window_render(win)) > 0,
            "the shell drop did not redraw the window");
 
-    gle_warnif(!DeleteFileW(copy_w));
+    gle_warnif(!file_delete(copy));
     gle_warnif(!RemoveDirectoryW(dir_w));
 
     free(seed);

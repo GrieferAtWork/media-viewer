@@ -546,20 +546,14 @@ bool heap_write_file(const char* path, const void* data, size_t len)
 }
 
 /* Deletes a file given as a UTF-8 path. false when it does not exist or the OS
-   refuses; the reason goes into the calling thread's last-error slot. */
+   refuses; the reason is left in GetLastError. */
 bool file_delete(const char* path)
 {
-    if (!path) return false;
+    if (!path) { SetLastError(ERROR_INVALID_PARAMETER); return false; }
 
     wchar_t* wpath = wide_from_utf8(path);
     bool ok = wpath && DeleteFileW(wpath);
     free(wpath);
-
-    if (!ok) {
-        char* why = win_error_text(GetLastError());
-        util_set_error("could not delete '%s' (error %s)", path_basename(path), why);
-        free(why);
-    }
     return ok;
 }
 

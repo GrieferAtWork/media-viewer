@@ -615,11 +615,7 @@ static void t39_14_a_layerless_picture_never_opens_the_database(Window* win)
     expect(db != NULL, "the store has no database path");
     if (!db) return;
 
-    wchar_t* wide = wide_from_utf8(db);
-    if (wide) {
-        if (!DeleteFileW(wide)) SetLastError(0);
-        free(wide);
-    }
+    (void)file_delete(db);
 
     char* path = fixture_path("seed64.png");
     expect(test_render_load(window_render(win), path), "seed64.png could not be loaded");
@@ -631,10 +627,10 @@ static void t39_14_a_layerless_picture_never_opens_the_database(Window* win)
     expect(media_layer_count(item) == 0, "seed64.png reports %d layers",
            media_layer_count(item));
 
-    wide = wide_from_utf8(db);
+    wchar_t* wide = wide_from_utf8(db);
     expect(wide && GetFileAttributesW(wide) == INVALID_FILE_ATTRIBUTES,
            "opening a picture with no layers created %s", path_basename(db));
-    if (wide) free(wide);
+    free(wide);
 
     free(path);
 }

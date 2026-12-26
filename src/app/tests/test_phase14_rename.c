@@ -42,11 +42,7 @@ static bool file_present(const char* path)
 static void clear_fixture(const char* name)
 {
     char* path = test_private_path(name);
-    wchar_t* w = wide_from_utf8(path);
-    if (w) {
-        if (DeleteFileW(w) == FALSE) SetLastError(0);
-        free(w);
-    }
+    (void)file_delete(path);
     free(path);
 }
 

@@ -192,9 +192,7 @@ static void t10_4_gone_sibling(Window* win)
     const char* order[3] = { a, b, c };
     vo_seed(window_view_order(win), order, 3, a);
 
-    wchar_t* wb = wide_from_utf8(b);
-    expect(wb && DeleteFileW(wb), "the test could not delete the sibling");
-    free(wb);
+    expect(file_delete(b), "the test could not delete the sibling");
 
     expect(vo_index(window_view_order(win)) == 0, "the cursor is not at the start of the order");
     const char* landed = vo_move(window_view_order(win), +1);

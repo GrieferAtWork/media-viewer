@@ -842,8 +842,7 @@ static void t15_67_save_closes_the_dialog(void)
     Config* cfg = app_config(test_app());
 
     test_config_here("settings-phase15-save.ini");
-    wchar_t* wide = wide_from_utf8(config_path(cfg));
-    if (wide) { (void)DeleteFileW(wide); free(wide); }
+    file_delete(config_path(cfg));
 
     SettingsWindow* s = test_settings_open();
     if (!s) return;

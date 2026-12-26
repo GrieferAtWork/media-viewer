@@ -280,12 +280,10 @@ static void t12_5_delete_moves_to_next(Window* win)
 
     ChangeWatchManager* mgr = window_change_manager(win);
 
-    wchar_t* gone_w = wide_from_utf8(gone);
-    bool deleted = DeleteFileW(gone_w);
+    bool deleted = file_delete(gone);
     char* why = win_error_text(GetLastError());
     expect(deleted, "the fixture could not be deleted (error %s)", why);
     free(why);
-    free(gone_w);
     expect(watch_manager_wait_reload(mgr, gone, 2000), "the watch never saw the file go away");
     test_input_pump(win);
 

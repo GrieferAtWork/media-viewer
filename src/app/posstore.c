@@ -174,8 +174,7 @@ static sqlite3* store_db(PosStore* store)
 
         /* The last attempt opens a file that was just deleted, so it starts
            with the migrations this app knows. */
-        wchar_t* wide = wide_from_utf8(store->_path);
-        if (wide) { gle_warnif(!DeleteFileW(wide)); free(wide); }
+        gle_warnif(!file_delete(store->_path));
     }
 
     return NULL;

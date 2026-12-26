@@ -213,10 +213,7 @@ static void t40_5_session_end_writes_the_session(Window* win)
     expect(test_media_wait_loaded(render_media(window_render(win)), 2000),
            "the media never finished loading");
 
-    if (file_exists(path)) {
-        wchar_t* w = wide_from_utf8(path);
-        if (w) { gle_warnif(!DeleteFileW(w)); free(w); }
-    }
+    if (file_exists(path)) file_delete(path);
 
     int before = test_restart_count();
     expect(app_SendMessageW(test_app(), window_handle(win), WM_QUERYENDSESSION, 0, 0) != 0,
@@ -257,10 +254,7 @@ static void t40_6_no_session_when_off(Window* win)
     vo_seed(window_view_order(win), order, 1, a);
     render_show(window_render(win), a);
 
-    if (file_exists(path)) {
-        wchar_t* w = wide_from_utf8(path);
-        if (w) { gle_warnif(!DeleteFileW(w)); free(w); }
-    }
+    if (file_exists(path)) file_delete(path);
 
     app_SendMessageW(test_app(), window_handle(win), WM_QUERYENDSESSION, 0, 0);
     expect(!file_exists(path), "a session file was written with the switch off");

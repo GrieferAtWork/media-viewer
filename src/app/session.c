@@ -64,13 +64,6 @@ char* session_file_for(Application* app)
     return heap_session_filename();
 }
 
-static void delete_session_file(const char* path)
-{
-    wchar_t* wide = wide_from_utf8(path);
-    if (!wide) return;
-    gle_warnif(!DeleteFileW(wide));
-    free(wide);
-}
 
 /* Reads one int32 of the file at `pos`; false when the file is too short. */
 static bool take_int32(const char* data, size_t len, size_t* pos, int32_t* out)
@@ -105,7 +98,7 @@ bool session_read(const char* path, SessionSnapshot* snap, bool delete_after)
     if (!data) return false;
 
     /* The whole file is in memory: with delete_after it is no longer needed. */
-    if (delete_after) delete_session_file(path);
+    if (delete_after) gle_warnif(!file_delete(path));
 
     size_t pos = sizeof(k_session_magic);
     int32_t flags = 0, x = 0, y = 0, w = 0, h = 0, count = 0;
