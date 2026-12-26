@@ -521,7 +521,7 @@ LoadStatus dec_jxr_open(ByteSource* src, const LoaderOptions* opts,
         util_set_error("out of memory for the JPEG XR context");
         return LOAD_ERROR;
     }
-    c->src           = *src;
+    source_move(&c->src, src);
     c->app           = opts ? opts->app : NULL;
     c->streaming     = opts ? opts->stream_frames : true;
     c->cancel        = cancel;

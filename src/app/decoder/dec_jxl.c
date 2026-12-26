@@ -672,9 +672,9 @@ LoadStatus dec_jxl_open(ByteSource* src, const LoaderOptions* opts,
         util_set_error("out of memory for the JPEG XL context");
         return LOAD_ERROR;
     }
-    c->src           = *src;
+    source_move(&c->src, src);
     c->app           = opts ? opts->app : NULL;
-    c->sequential    = !src->seekable;
+    c->sequential    = !c->src.seekable;
     c->streaming     = (opts ? opts->stream_frames : true) && !c->sequential;
     c->cursor        = -1;
     c->cancel        = cancel;

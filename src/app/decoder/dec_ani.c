@@ -507,7 +507,7 @@ LoadStatus dec_ani_open(ByteSource* src, const LoaderOptions* opts,
         util_set_error("out of memory for the animated cursor context");
         return LOAD_ERROR;
     }
-    c->src       = *src;
+    source_move(&c->src, src);
     c->app       = opts ? opts->app : NULL;
     c->streaming = opts && opts->stream_frames;
     c->read_to   = ANI_HEAD_BYTES;
@@ -548,6 +548,7 @@ LoadStatus dec_ani_open(ByteSource* src, const LoaderOptions* opts,
         }
         free(c->seq);
         free(c->delay_ms);
+        source_close(&c->src);
         free(c);
         return st;
     }
@@ -557,7 +558,7 @@ LoadStatus dec_ani_open(ByteSource* src, const LoaderOptions* opts,
         info->height   = tallest;
         info->frames   = c->steps;
         info->loops    = 0;
-        info->can_seek = src->seekable;
+        info->can_seek = c->src.seekable;
     }
     *ctx = (LoaderCtx*)c;
     return LOAD_OK;

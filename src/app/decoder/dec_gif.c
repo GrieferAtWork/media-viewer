@@ -380,7 +380,7 @@ LoadStatus dec_gif_open(ByteSource* src, const LoaderOptions* opts,
         return LOAD_ERROR;
     }
 
-    c->src        = *src;
+    source_move(&c->src, src);
     c->app        = opts ? opts->app : NULL;
     c->sequential = !source_seek(&c->src, 0);
     c->streaming  = (opts ? opts->stream_frames : true) && !c->sequential;

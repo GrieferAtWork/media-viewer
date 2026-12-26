@@ -753,7 +753,7 @@ LoadStatus dec_psd_open(ByteSource* src, const LoaderOptions* opts,
         return LOAD_ERROR;
     }
 
-    c->src      = *src;
+    source_move(&c->src, src);
     c->app      = opts->app;
     c->streaming = opts->stream_frames;
     image_init(&c->frame0, c->app);

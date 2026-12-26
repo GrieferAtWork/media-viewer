@@ -27,6 +27,8 @@ size_t    source_read(ByteSource* s, void* dst, size_t count);      /* bytes del
 bool      source_skip(ByteSource* s, size_t count);                 /* false: stream ended */
 bool      source_seek(ByteSource* s, long long offset);             /* false: no re-wind */
 long long source_pos(const ByteSource* s);
+/* Copies `src` into `dst` and empties `src`: the source now has a single owner. */
+void      source_move(ByteSource* dst, ByteSource* src);
 void      source_close(ByteSource* s);
 
 #endif

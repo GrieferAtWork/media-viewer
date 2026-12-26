@@ -424,7 +424,7 @@ LoadStatus dec_ico_open(ByteSource* src, const LoaderOptions* opts,
         return LOAD_ERROR;
     }
 
-    c->src        = *src;
+    source_move(&c->src, src);
     c->app        = opts ? opts->app : NULL;
     c->streaming  = opts && opts->stream_frames;
     c->frames     = count;
@@ -438,7 +438,7 @@ LoadStatus dec_ico_open(ByteSource* src, const LoaderOptions* opts,
         info->height   = tallest;
         info->frames   = count;
         info->loops    = 1;
-        info->can_seek = src->seekable;
+        info->can_seek = c->src.seekable;
     }
 
     *ctx = (LoaderCtx*)c;

@@ -13,8 +13,9 @@ the stream, so a handle that cannot be re-wound (pipe, character device) still
 reads from the beginning in one pass. `source_open` checks `GetFileType` once and stores
 it in `ByteSource.seekable`; `source_seek`, `source_pos` and `LoaderInfo.can_seek`
 follow from it. `source_read`/`source_skip`/`source_seek`/`source_pos` are the only
-ways a decoder touches the file; the decoder's `close` closes the handle. All
-assert their source.
+ways a decoder touches the file; `open` takes the source with `source_move`, which
+copies it into the context and empties the caller's copy, and the decoder's `close`
+closes the handle. All assert their source.
 
 Decoders report faults without the file name; the caller prefixes the basename:
 `failed to read "<basename>": <decoder message>`.

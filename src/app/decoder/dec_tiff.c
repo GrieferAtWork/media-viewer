@@ -147,7 +147,7 @@ static LoadStatus tiff_take_raw(TiffCtx* c, const char* tiff_error, LoaderInfo* 
 
         LoaderInfo raw_info;
         st = dec_raw_open(&c->src, &opts, cancel, cancel_cookie, &c->raw, &raw_info);
-        memset(&c->src, 0, sizeof(c->src));   /* libraw owns the handle from here on */
+        /* libraw owns the handle from here on: dec_raw_open emptied c->src. */
 
         if (st == LOAD_OK) {
             if (c->tif) { TIFFClose(c->tif); c->tif = NULL; }
@@ -263,7 +263,7 @@ LoadStatus dec_tiff_open(ByteSource* src, const LoaderOptions* opts,
         util_set_error("out of memory for the TIFF context");
         return LOAD_ERROR;
     }
-    c->src       = *src;
+    source_move(&c->src, src);
     c->app       = opts ? opts->app : NULL;
     c->streaming = opts ? opts->stream_frames : true;
     c->cursor    = -1;

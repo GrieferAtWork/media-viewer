@@ -107,6 +107,16 @@ long long source_pos(const ByteSource* s)
     return f - (long long)s->head_len + (long long)s->head_pos;
 }
 
+/* Moves the handle and head buffer of `src` into `dst`, leaving `src` empty. */
+void source_move(ByteSource* dst, ByteSource* src)
+{
+    app_assert(dst != NULL);
+    app_assert(src != NULL);
+    app_assert(dst != src);
+    *dst = *src;
+    memset(src, 0, sizeof(*src));
+}
+
 void source_close(ByteSource* s)
 {
     app_assert(s != NULL);

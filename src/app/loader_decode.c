@@ -283,6 +283,7 @@ int decode_media(Config* cfg, Application* app, const char* path, MediaProbe* pr
                                      path_basename(path), util_last_error());
         } else {
             st = out->loader->open(&src, &opts, cancel, cancel_cookie, &ctx, &info);
+            source_close(&src);
             if (st == LOAD_OK) {
                 out->info = info;
                 const DecodeCookie* dc = (const DecodeCookie*)cancel_cookie;

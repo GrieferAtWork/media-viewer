@@ -27,8 +27,8 @@ typedef enum LoadStatus { LOAD_OK, LOAD_ERROR, LOAD_CANCELLED, LOAD_END } LoadSt
 | `close` | release everything the context owns, the handle included |
 
 A media file is opened once: the type probe opens the handle (`doc/mediatype.md`),
-`source_open` moves it into the `ByteSource` (`src/app/stream.c`), `open` adopts it and
-`close` releases it. Handlers take no path and never re-open the file; the bytes the
+`source_open` moves it into the `ByteSource` (`src/app/stream.c`), `open` adopts it with
+`source_move` — leaving the caller's `ByteSource` empty — and `close` releases it. Handlers take no path and never re-open the file; the bytes the
 probe read sit in `ByteSource.head`, so a handle that cannot be re-wound still starts
 at byte 0.
 
