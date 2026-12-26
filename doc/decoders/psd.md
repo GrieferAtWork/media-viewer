@@ -51,11 +51,12 @@ picture when it carries channel data or a solid-colour fill; group markers,
 adjustment layers and other records without planes are left out of the reported
 list entirely.
 
-`lsct` markers of type 1 or 2 open a group, type 3 closes it. A reported layer's
-name is its group path joined with `/` (`Group/Hidden`); a layer inside a group is
-hidden by the file when itself hidden **or** any group around it is, and its
-opacity is its own times the opacity of every group around it. Groups themselves
-never appear in the layer list and cannot be toggled.
+`lsct` markers of type 1 or 2 open a group and type 3 closes it: read top-down,
+a group's name record comes first, its layers next, its closing divider last. A
+reported layer's name is its group path joined with `/` (`Group/Hidden`); a layer
+inside a group is hidden by the file when itself hidden **or** any group around it
+is, and its opacity is its own times the opacity of every group around it. Groups
+themselves never appear in the layer list and cannot be toggled.
 
 ## Compositing
 
@@ -216,9 +217,10 @@ T38.1–T38.16 (extension and header routing of `.psd` and `.psb`, a flat docume
 the layer list order and names, caller visibility, the file's own visibility, every
 blend mode, dissolve, clipping, `.psb`, the composite as the thumbnail, a missing
 composite, a layer-less document, cancellation, the band's layer button, group
-names, a hidden group's layers) and T41.1–T41.17 (raster masks and their default,
+names, a hidden group's layers) and T41.1–T41.18 (raster masks and their default,
 inversion and disable flags, vector masks, clipping to a base layer, blending
 ranges, group opacity, solid-colour records, 16- and 32-bit samples, bitmap and
 grayscale, indexed, CMYK, Lab and multichannel, a masked `.psb` layer, the embedded
-thumbnail as the preview, the composite beating it, and the band toggling a masked
-layer). Full catalogue: `doc/selftest.md`.
+thumbnail as the preview, the composite beating it, the band toggling a masked
+layer, and the group markers of `psd_groups.psd` sitting where the format puts them).
+Full catalogue: `doc/selftest.md`.

@@ -52,7 +52,7 @@ tests the optimized build).
 | 38 | T38.1 – T38.16 | PSD/PSB |
 | 39 | T39.1 – T39.14 | Remembered layer visibility |
 | 40 | T40.1 – T40.10 | Session restore after a reboot |
-| 41 | T41.1 – T41.17 | PSD/PSB layer kinds |
+| 41 | T41.1 – T41.18 | PSD/PSB layer kinds |
 | 42 | T42.1 – T42.45 | GPU media rendering |
 
 ## Waiting for asynchronous work
@@ -263,6 +263,19 @@ budget: the host is down-clocked, not the code.
 - T11.35
 - T42.11
 - T42.12
+- T42.18
+- T42.19
+- T42.23
+- T42.25
+- T42.27
+- T42.28
+- T42.29
+- T42.30
+- T42.31
+- T42.32
+- T42.35
+- T42.36
+- T42.41
 - T13.19
 - T15.1
 - T15.2

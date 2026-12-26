@@ -505,9 +505,10 @@ pixel_bgra fixture_psd_layer_pixel(const PsdSpec* spec, int index, int x, int y)
     return pixel_bgra_of(b, g, r, l->alpha);
 }
 
-/* The groups enclosing a layer: records run bottom to top, so the array (which
-   is top first) is read backwards. `opacity` is the layer's own times that of
-   every group around it; `hidden` is true when one of those groups is hidden. */
+/* The groups enclosing a layer: the array is the display order (top first), so
+   the records above a layer are the entries before it. `opacity` is the layer's
+   own times that of every group around it; `hidden` is true when one of those
+   groups is hidden. */
 static void fixture_psd_groups(const PsdSpec* spec, int index,
                                int* opacity, bool* hidden)
 {
@@ -524,7 +525,7 @@ static void fixture_psd_groups(const PsdSpec* spec, int index,
     *hidden  = false;
 
     if (stack) {
-        for (int i = spec->layer_count - 1; i > index; --i) {
+        for (int i = 0; i < index; ++i) {
             const PsdLayerSpec* l = &spec->layers[i];
             if (l->group) {
                 stack[depth].opacity = l->opacity;
@@ -679,21 +680,21 @@ const PsdSpec PSD_FLAT_PREVIEW = { 16, 12, g_preview, 1, false, 4242, 0, 0, 0 };
 static const PsdLayerSpec g_stack[] = {
     L(0, 0, 20, 15, 101, 240, 40, 40, 255, 255, NULL, "Top",    true, false, false, NOEXTRA),
     L(4, 3, 12, 16, 0, 30, 180, 140, 255, 255, NULL, "Right",   true, false, false, NOEXTRA),
-    L(0, 0, 20, 15, 0, 0, 0, 0, 255, 255, NULL, "",             true, false, true,  NOEXTRA),
-    L(2, 2, 10, 14, 0, 90, 90, 220, 255, 255, NULL, "Hidden",   false, false, false, NOEXTRA),
     L(0, 0, 20, 15, 0, 0, 0, 0, 255, 255, NULL, "Group",        true, true,  false, NOEXTRA),
+    L(2, 2, 10, 14, 0, 90, 90, 220, 255, 255, NULL, "Hidden",   false, false, false, NOEXTRA),
+    L(0, 0, 20, 15, 0, 0, 0, 0, 255, 255, NULL, "",             true, false, true,  NOEXTRA),
     L(0, 0, 20, 15, 0, 200, 120, 80, 255, 255, NULL, "Bottom",  true, false, false, NOEXTRA)
 };
 const PsdSpec PSD_STACK = { 20, 15, g_stack, 6, false, 3131, 0, 0, 0 };
 
 static const PsdLayerSpec g_groups[] = {
     L(0, 0, 24, 18, 0, 240, 40, 40, 255, 255, NULL, "Top",     true, false, false, NOEXTRA),
-    L(0, 0, 24, 18, 0, 0, 0, 0, 255, 255, NULL, "",            true, false, true,  NOEXTRA),
-    L(2, 2, 10, 14, 0, 90, 90, 220, 255, 255, NULL, "Gift",    true, false, false, NOEXTRA),
-    L(0, 0, 24, 18, 0, 0, 0, 0, 255, 255, NULL, "",            true, false, true,  NOEXTRA),
-    L(4, 4, 12, 16, 0, 30, 180, 140, 255, 255, NULL, "Inside", true, false, false, NOEXTRA),
-    L(0, 0, 24, 18, 0, 0, 0, 0, 255, 255, NULL, "Off",         false, true, false, NOEXTRA),
     L(0, 0, 24, 18, 0, 0, 0, 0, 255, 255, NULL, "Wrap",        true, true,  false, NOEXTRA),
+    L(2, 2, 10, 14, 0, 90, 90, 220, 255, 255, NULL, "Gift",    true, false, false, NOEXTRA),
+    L(0, 0, 24, 18, 0, 0, 0, 0, 255, 255, NULL, "Off",         false, true, false, NOEXTRA),
+    L(4, 4, 12, 16, 0, 30, 180, 140, 255, 255, NULL, "Inside", true, false, false, NOEXTRA),
+    L(0, 0, 24, 18, 0, 0, 0, 0, 255, 255, NULL, "",            true, false, true,  NOEXTRA),
+    L(0, 0, 24, 18, 0, 0, 0, 0, 255, 255, NULL, "",            true, false, true,  NOEXTRA),
     L(0, 0, 24, 18, 0, 200, 120, 80, 255, 255, NULL, "Base",   true, false, false, NOEXTRA)
 };
 const PsdSpec PSD_GROUPS = { 24, 18, g_groups, 8, false, 5151, 0, 0, 0 };
@@ -745,9 +746,9 @@ const PsdSpec PSD_BLENDIF = { 10, 8, g_blendif, 2, false, 0, 0, 0, 0 };
 
 static const PsdLayerSpec g_gopacity[] = {
     L(0, 0, 2, 8, 0, 0, 255, 0, 255, 255, NULL, "Outside", true, false, false, NOEXTRA),
-    L(0, 0, 10, 8, 0, 0, 0, 0, 255, 255, NULL, "",        true, false, true,  NOEXTRA),
-    L(0, 0, 10, 8, 0, 0, 0, 0, 255, 255, NULL, "Inside",  true, false, false, NOEXTRA),
     L(0, 0, 10, 8, 0, 0, 0, 0, 255, 128, NULL, "Group",   true, true,  false, NOEXTRA),
+    L(0, 0, 10, 8, 0, 0, 0, 0, 255, 255, NULL, "Inside",  true, false, false, NOEXTRA),
+    L(0, 0, 10, 8, 0, 0, 0, 0, 255, 255, NULL, "",        true, false, true,  NOEXTRA),
     L(0, 0, 10, 8, 0, 255, 255, 255, 255, 255, NULL, "White", true, false, false, NOEXTRA)
 };
 const PsdSpec PSD_GROPACITY = { 10, 8, g_gopacity, 5, false, 0, 0, 0, 0 };

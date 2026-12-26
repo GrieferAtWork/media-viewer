@@ -15,6 +15,7 @@
 #include "../render.h"
 #include "../util.h"
 #include "../window.h"
+#include "../../external/libopenpsd/include/openpsd/psd.h"
 
 /* --------------------------------------------------------------------------
    Phase 41 (PSD/PSB): every colour mode, bit depth and layer kind a file can
@@ -579,6 +580,99 @@ static void t41_17_the_band_toggles_a_masked_layer(Window* win)
     test_frame_free(f);
 }
 
+/* ------------- T41.18 a group's markers bound its layers in the file itself */
+
+/* A whole-file byte source for libopenpsd. The buffer outlives the stream. */
+typedef struct PsdMemBuf { const char* data; size_t len; size_t pos; } PsdMemBuf;
+
+static int64_t psd_mem_read (psd_stream_t* s, void* out, size_t count, void* u)
+{
+    PsdMemBuf* b = (PsdMemBuf*)u;
+    if (b->pos >= b->len) return 0;
+    size_t n = count > b->len - b->pos ? b->len - b->pos : count;
+    memcpy(out, b->data + b->pos, n);
+    b->pos += n;
+    return (int64_t)n;
+}
+
+static int64_t psd_mem_write(psd_stream_t* s, const void* in, size_t count, void* u)
+{ (void)s; (void)in; (void)count; (void)u; return -1; }
+
+static int64_t psd_mem_seek (psd_stream_t* s, int64_t off, void* u)
+{
+    PsdMemBuf* b = (PsdMemBuf*)u;
+    if (off < 0 || (size_t)off > b->len) return -1;
+    b->pos = (size_t)off;
+    return off;
+}
+
+static int64_t psd_mem_tell (psd_stream_t* s, void* u)
+{ (void)s; return (int64_t)((PsdMemBuf*)u)->pos; }
+
+static void t41_18_the_group_markers_in_the_file_bound_its_layers(void)
+{
+    require_fixture_psd_groups_psd();
+
+    char* path  = fixture_path("psd_groups.psd");
+    size_t len  = 0;
+    char* bytes = heap_read_file(path, &len);
+    free(path);
+
+    expect(bytes != NULL, "psd_groups.psd could not be read: %s", util_last_error());
+    if (!bytes) return;
+
+    PsdMemBuf src = { bytes, len, 0 };
+    psd_stream_vtable_t v = {0};
+    v.read  = psd_mem_read;
+    v.write = psd_mem_write;
+    v.seek  = psd_mem_seek;
+    v.tell  = psd_mem_tell;
+
+    psd_stream_t* stream = psd_stream_create_custom(NULL, &v, &src);
+    expect(stream != NULL, "the byte source of psd_groups.psd could not be made");
+    if (!stream) { free(bytes); return; }
+
+    psd_status_t st = PSD_OK;
+    psd_document_t* doc = psd_parse_ex(stream, NULL, &st);
+    psd_stream_destroy(stream);
+    free(bytes);
+
+    expect(doc != NULL, "openpsd could not parse psd_groups.psd: %s", psd_error_string(st));
+    if (!doc) return;
+
+    int32_t total = 0;
+    psd_document_get_layer_count(doc, &total);
+    expect(total == 8, "psd_groups.psd carries %d records, not 8", total);
+
+    /* Records run bottom-up, and Photoshop places a group's name record above
+       the layers it holds and its closing divider below them: from the bottom
+       of the file up, Base, the two dividers, Inside, Off, Gift, Wrap, Top. */
+    static const int    want_kind[8]  = { 0, 2, 2, 0, 1, 0, 1, 0 };
+    static const char*  want_name[8]  = { "Base", "", "", "Inside", "Off", "Gift", "Wrap", "Top" };
+    static const char*  kind_text[3]  = { "a plain layer", "a group opener", "a group divider" };
+
+    for (int32_t i = 0; i < total && i < 8; ++i) {
+        psd_layer_features_t f;
+        expect(psd_document_get_layer_features(doc, i, &f) == PSD_OK,
+               "record %d could not be read", i);
+
+        int kind = f.is_group_start ? 1 : f.is_group_end ? 2 : 0;
+        expect(kind == want_kind[i], "record %d is %s, expected %s",
+               i, kind_text[kind], kind_text[want_kind[i]]);
+
+        const uint8_t* name = NULL;
+        size_t name_len = 0;
+        psd_document_get_layer_name(doc, i, &name, &name_len);
+
+        char own[16] = {0};
+        if (name && name_len < sizeof own) memcpy(own, name, name_len);
+        expect(strcmp(own, want_name[i]) == 0, "record %d is named \"%s\", not \"%s\"",
+               i, own, want_name[i]);
+    }
+
+    psd_document_free(doc);
+}
+
 const Test phase41_psd_tests[] = {
     UNIT_TEST("T41.1",  "a raster mask trims its layer",                t41_1_a_raster_mask_trims_the_layer),
     UNIT_TEST("T41.2",  "a mask default fills outside its rectangle",   t41_2_a_mask_default_fills_outside_its_rectangle),
@@ -597,5 +691,6 @@ const Test phase41_psd_tests[] = {
     UNIT_TEST("T41.15", "the embedded thumbnail is the preview",        t41_15_the_embedded_thumbnail_is_the_preview),
     UNIT_TEST("T41.16", "the flattened composite wins the thumbnail",   t41_16_the_flattened_composite_wins_the_thumbnail),
     INTEGRATION_TEST("T41.17", "the band toggles a masked psd layer",   t41_17_the_band_toggles_a_masked_layer),
+    UNIT_TEST("T41.18", "the group markers in the file bound its layers", t41_18_the_group_markers_in_the_file_bound_its_layers),
     { NULL }
 };

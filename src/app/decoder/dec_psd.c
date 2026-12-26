@@ -179,9 +179,9 @@ static bool psd_collect_layers(PsdCtx* c)
     int hidden       = 0;
     int count        = 0;
 
-    /* Records go bottom to top, so the group stack is only correct when read in
-       that order; the list is flipped afterwards. */
-    for (int i = 0; i < total; ++i) {
+    /* Records run bottom-up, so the group stack only stays balanced when read
+       top-down: a group's name record sits above the layers it holds. */
+    for (int i = total - 1; i >= 0; --i) {
         psd_layer_features_t features;
         if (psd_document_get_layer_features(c->doc, i, &features) != PSD_OK) continue;
 
@@ -266,13 +266,6 @@ static bool psd_collect_layers(PsdCtx* c)
 
     for (int d = 0; d < depth; ++d) free(stack[d].prefix);
     free(stack);
-
-    /* Top layer first, the order the rest of the viewer uses. */
-    for (int a = 0, b = count - 1; a < b; ++a, --b) {
-        PsdLayer swap = list[a];
-        list[a] = list[b];
-        list[b] = swap;
-    }
 
     c->layers = list;
     c->count  = count;
