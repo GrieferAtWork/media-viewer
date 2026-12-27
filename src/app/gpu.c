@@ -499,30 +499,28 @@ static SRWLOCK        g_pane_class_lock = SRWLOCK_INIT;
    and a raw-input report names a device: neither needs mapping. */
 static LRESULT hand_mouse_to_owner(HWND pane, UINT message, WPARAM wParam, LPARAM lParam)
 {
-    Application* app = mainthread_try_getapp();
-    HWND owner = app_GetParent(app, pane);
-    if (!owner) return app_DefWindowProcW(app, pane, message, wParam, lParam);
+    HWND owner = app_GetParent(mainthread_try_getapp(), pane);
+    if (!owner) return app_DefWindowProcW(mainthread_try_getapp(), pane, message, wParam, lParam);
 
     if (message == WM_MOUSEWHEEL || message == WM_MOUSEHWHEEL || message == WM_INPUT)
-        return app_SendMessageW(app, owner, message, wParam, lParam);
+        return app_SendMessageW(mainthread_try_getapp(), owner, message, wParam, lParam);
 
     POINT p;
     p.x = (int)LOWORD(lParam);
     p.y = (int)HIWORD(lParam);
-    gle_warnif(!app_MapWindowPoints(app, pane, owner, &p, 1));
-    return app_SendMessageW(app, owner, message, wParam, MAKELPARAM((short)p.x, (short)p.y));
+    gle_warnif(!app_MapWindowPoints(mainthread_try_getapp(), pane, owner, &p, 1));
+    return app_SendMessageW(mainthread_try_getapp(), owner, message, wParam, MAKELPARAM((short)p.x, (short)p.y));
 }
 
 static LRESULT WINAPI pane_window_proc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
 {
-    Application* app = mainthread_try_getapp();
     switch (message) {
         case WM_ERASEBKGND:
             return 1;                        /* the swap chain covers every pixel */
         case WM_PAINT: {
             PAINTSTRUCT ps;
-            app_BeginPaint(app, hwnd, &ps);
-            app_EndPaint(app, hwnd, &ps);
+            app_BeginPaint(mainthread_try_getapp(), hwnd, &ps);
+            app_EndPaint(mainthread_try_getapp(), hwnd, &ps);
             return 0;
         }
         case WM_SETCURSOR:

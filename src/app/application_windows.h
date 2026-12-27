@@ -9,7 +9,9 @@
    an app_* wrapper whose first argument is the app the operation belongs to.
    A call made inside a message procedure has no object in reach and passes
    mainthread_try_getapp(). In a build without the self-test suite the wrappers
-   are macros that call the system function directly.
+   are macros that call the system function directly, and mainthread_try_getapp()
+   is only valid written inline as the first argument of such a wrapper: a build
+   without the wrappers has no function to call it.
    -------------------------------------------------------------------------- */
 
 #ifdef WITHOUT_TESTS
@@ -77,6 +79,7 @@
  * test mode, the thread that started the test)
  *
  * ONLY use for the calls below, and ONLY do so:
+ * - written inline as the first argument of the call (never stored in a variable)
  * - when the application is not available by some other means
  * - and when you are being called by the "main" (UI) thread
  *

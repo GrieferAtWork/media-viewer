@@ -52,6 +52,13 @@ macro that drops the app argument and calls the system function directly:
 `application_windows.c` is compiled only when the wrappers are real functions, so
 the release binary contains no wrapper layer: the macro expands at the call site.
 
+`mainthread_try_getapp()` is not a callable function in that build either: it is
+`MUST_NOT_RESOLVE_WITHOUT_TESTS`. It may therefore appear only as the first
+argument of an `app_<Api>` call written inline on the same line; assigning it to a
+variable, or passing it to anything that is not a wrapped window call, does not
+compile. Where the owning object is in reach (`s->_app`, `a->_app`, ...), use it
+instead.
+
 ## Fake windows
 
 `Application.fake_windows` (false by default) makes every wrapper call

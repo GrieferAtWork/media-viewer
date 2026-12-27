@@ -373,7 +373,7 @@ static LRESULT CALLBACK about_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
            colours instead of the system's white. */
         case WM_CTLCOLORSTATIC: {
             if (a && a->_bg_brush) {
-                const Config* c = app_config(mainthread_try_getapp());
+                const Config* c = app_config(a->_app);
                 gle_warnif(SetTextColor((HDC)wp, RGB(color_bgr_getr(c->text_fg),
                                                      color_bgr_getg(c->text_fg),
                                                      color_bgr_getb(c->text_fg))) == CLR_INVALID);

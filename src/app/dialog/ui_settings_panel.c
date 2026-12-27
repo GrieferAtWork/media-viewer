@@ -128,9 +128,8 @@ static LRESULT panel_button_color(SettingsWindow* s, HDC dc, HWND btn)
 
 LRESULT CALLBACK settings_panel_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
-    Application* app = mainthread_try_getapp();
-    SettingsWindow* s = (SettingsWindow*)app_GetWindowLongPtrW(app, hwnd, GWLP_USERDATA);
-    if (!s) return app_DefWindowProcW(app, hwnd, msg, wp, lp);
+    SettingsWindow* s = (SettingsWindow*)app_GetWindowLongPtrW(mainthread_try_getapp(), hwnd, GWLP_USERDATA);
+    if (!s) return app_DefWindowProcW(mainthread_try_getapp(), hwnd, msg, wp, lp);
 
     switch (msg) {
         case WM_ERASEBKGND:
