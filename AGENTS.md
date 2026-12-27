@@ -150,6 +150,8 @@ All files are formatted UTF-8/no-BOM/LF (auto-fixed by a pre-commit hook).
 - Don't write probe programs or analyze hex data. Read documentation. If incomplete or missing, request what you need.
 - Do not over-engineer, but don't omit features either:
 	- Things that don't need to be dynamic/extensible should NOT be. (e.g.: no resizable heap buffers that use enums/IDs with a fixed maximum)
+	- If a one-liner achieves the same goal as a redesign, pick the one-liner.
+	- If you come across code you know could be rewritten to reduce complexity, do so.
 	- No time-of-check-to-time-of-use bugs (don't `if (exists(file)) open(file)`; just `open(file)` and handle an error)
 	- Use OS APIs whenever possible. Only write your own functions as a last resort, or when doing so is objectively the best option.
 	- Do not increase complexity for the sake of tests; include functionality **iff** the app needs (or will need) it. (Only exception: a feature is required for tests not being flaky).
