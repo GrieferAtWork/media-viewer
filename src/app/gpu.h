@@ -47,10 +47,6 @@ typedef struct GpuDraw {
     bool              area;            /* each cell is the average of the texels it covers */
 } GpuDraw;
 
-/* The shader walks a cell's span with a fixed count, so an average pass only
- * covers cells of at most GPU_AREA_SPAN texels in each axis. */
-#define GPU_AREA_SPAN 8
-
 /* The pane renderer of a window. NULL when Direct3D cannot be taken: every
  * media then goes through the CPU composite. */
 GpuRenderer*  gpu_create(Window* owner_window);

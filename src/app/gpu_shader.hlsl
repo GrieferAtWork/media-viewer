@@ -50,35 +50,29 @@ VsOut VS(float2 corner : POSITION)
 
 /* The exact average of the texels cell (gx, gy) of the display grid covers: the
    cell spans [gx*src/grid, (gx+1)*src/grid), so a texel counts for the part of
-   the cell it lies in. Whole numbers until the division, like the CPU pass.
-   A texture read in a loop is unrolled by the compiler, so the span is walked
-   with a fixed count: a pass is only opened for grids whose cells stay within
-   AREA_SPAN texels in each axis. Texels outside the cell weigh 0, so the fixed
-   count costs nothing but the compares. */
-static const int AREA_SPAN = 8;
-
+   the cell it lies in. Every texel of the span is read, however wide it is. */
 float4 cell_average(int gx, int gy)
 {
-    int x0 = (gx * src_w) / grid_w;
-    int y0 = (gy * src_h) / grid_h;
-
-    float2 uv0 = float2(((float)x0 + 0.5f) / (float)src_w,
-                        ((float)y0 + 0.5f) / (float)src_h);
-
     float lo_x = (float)gx * (float)src_w, hi_x = (float)(gx + 1) * (float)src_w;
     float lo_y = (float)gy * (float)src_h, hi_y = (float)(gy + 1) * (float)src_h;
+
+    int x0 = (int)(lo_x / (float)grid_w);
+    int x1 = (int)((hi_x + (float)grid_w - 1.0f) / (float)grid_w);
+    int y0 = (int)(lo_y / (float)grid_h);
+    int y1 = (int)((hi_y + (float)grid_h - 1.0f) / (float)grid_h);
+
     float4 acc = float4(0.0f, 0.0f, 0.0f, 0.0f);
 
-    for (int dy = 0; dy < AREA_SPAN; ++dy) {
-        int y = y0 + dy;
-        float wy = min((float)(y + 1) * (float)grid_h, hi_y) - max((float)y * (float)grid_h, lo_y);
+    for (int y = y0; y < y1; ++y) {
+        float wy = min((float)(y + 1) * (float)grid_h, hi_y) -
+                   max((float)y * (float)grid_h, lo_y);
         if (wy <= 0.0f) continue;
 
-        for (int dx = 0; dx < AREA_SPAN; ++dx) {
-            int x = x0 + dx;
-            float wx = min((float)(x + 1) * (float)grid_w, hi_x) - max((float)x * (float)grid_w, lo_x);
+        for (int x = x0; x < x1; ++x) {
+            float wx = min((float)(x + 1) * (float)grid_w, hi_x) -
+                       max((float)x * (float)grid_w, lo_x);
             if (wx <= 0.0f) continue;
-            acc += (wx * wy) * MediaTex.Sample(MediaSampler, uv0, int2(dx, dy));
+            acc += (wx * wy) * MediaTex.Load(int3(x, y, 0));
         }
     }
 

@@ -298,15 +298,10 @@ bool media_composite_picture(Media* m, GpuRenderer* gpu, const PaneRect* pane,
 
     ScaleKernel kernel = scale_method_for(c, source, sw, sh, view.dw, view.dh);
 
-    /* The shader averages a cell over a fixed span of texels, so the pass only
-       covers grids whose cells stay inside it; a coarser grid keeps the
-       bilinear sample of the source. */
+    /* Any grid that shrinks an axis gets the exact cell averages: the shader
+       walks each cell's whole span, whatever its width. */
     bool refine = kernel == KERNEL_LINEAR && !decoder && picture &&
-                  (view.dw < sw || view.dh < sh) &&
-                  (long long)view.dw * sw <= 0x7fffffffLL &&
-                  (long long)view.dh * sh <= 0x7fffffffLL &&
-                  sw <= (GPU_AREA_SPAN - 1) * view.dw &&
-                  sh <= (GPU_AREA_SPAN - 1) * view.dh;
+                  (view.dw < sw || view.dh < sh);
 
     if (x1 <= x0 || y1 <= y0) return pane_holds_background(m, gpu, pane, c);
 

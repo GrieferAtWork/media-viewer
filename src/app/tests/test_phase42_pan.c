@@ -16,6 +16,7 @@
 #include "../input.h"
 #include "../loaderthread.h"
 #include "../media.h"
+#include "../media_refine.h"
 #include "../render.h"
 #include "../transform.h"
 #include "../ui_bar.h"
@@ -54,6 +55,89 @@ static void t42_47_every_pan_step_draws_the_media(Window* win)
         expect_pane_on_the_display_area(win, "the pane after pan step");
         expect_device_like_cpu(win, 0, "the pane after pan step");
     }
+}
+
+/* -------------------------------------------------------------- T42.49 */
+
+/* The weight source texels [a0,a1) carry for destination cells [d0,d1) of an
+   axis of D destination cells built from S source texels. */
+static long long cell_overlap(int a0, int a1, int d0, int d1, int D, int S)
+{
+    long long lo = (long long)a0 * D > (long long)d0 * S ? (long long)a0 * D : (long long)d0 * S;
+    long long hi = (long long)a1 * D < (long long)d1 * S ? (long long)a1 * D : (long long)d1 * S;
+    return hi > lo ? hi - lo : 0;
+}
+
+/* A 1200x600 media zoomed down tenfold: every displayed cell covers dozens of
+   texels, and the pane averages all of them. */
+static void t42_49_a_wide_cell_averages_every_texel(Window* win)
+{
+    Config* cfg = window_config(win);
+    gpu_on(win);
+    config_set(cfg, "downscale-image", "linear");
+    require_fixture_media1200x600_ppm();
+
+    Frame* opened = test_scene(win, "media1200x600.ppm", 600, 400);
+    test_frame_free(opened);
+
+    Render* r = window_render(win);
+    transform_zoom_ratio(media_view(render_media(r)), 1, 10);   /* a tenfold downsample */
+    pane_redraw(win);
+    if (!test_render_wait_idle(r, 2000)) return;
+
+    MediaRect view = test_display_rect(win);
+    app_assert(view.dw > 0); app_assert(view.dh > 0);
+
+    int cw = 1200 / view.dw, ch = 600 / view.dh;
+    expect(cw > 8 && ch > 8, "the %dx%d view puts only %dx%d texels in a cell",
+           view.dw, view.dh, cw, ch);
+    expect(media_refine_is_device(media_refine(render_media(r))),
+           "the coarse downsample opened no device averaging pass");
+
+    int x0, y0, x1, y1;
+    media_rect(win, &x0, &y0, &x1, &y1);
+    expect(x1 > x0 && y1 > y0, "the media covers no rect");
+
+    /* The exact average of the texels the cell at the middle of the rect covers. */
+    int px = x0 + (x1 - x0) / 2, py = y0 + (y1 - y0) / 2;
+    int gx = px - view.x0, gy = py - view.y0;
+    int sx0 = gx * 1200 / view.dw, sy0 = gy * 600 / view.dh;
+    int sx1 = ((gx + 1) * 1200 + view.dw - 1) / view.dw;
+    int sy1 = ((gy + 1) * 600 + view.dh - 1) / view.dh;
+
+    long long sum[3] = { 0, 0, 0 };
+    for (int sy = sy0; sy < sy1; ++sy) {
+        long long wy = cell_overlap(sy, sy + 1, gy, gy + 1, view.dh, 600);
+        for (int sx = sx0; sx < sx1; ++sx) {
+            long long wx = cell_overlap(sx, sx + 1, gx, gx + 1, view.dw, 1200);
+            pixel_bgra c = fixture_expected_pixel(9, sx, sy);
+            sum[0] += wx * wy * color_bgr_getb(c);
+            sum[1] += wx * wy * color_bgr_getg(c);
+            sum[2] += wx * wy * color_bgr_getr(c);
+        }
+    }
+
+    int ax0, ay0, ax1, ay1;
+    display_area(win, &ax0, &ay0, &ax1, &ay1);
+    int w = 0, h = 0;
+    pixel_bgra* dev = device_pixels(win, &w, &h);
+    expect(dev != NULL && w == ax1 - ax0 && h == ay1 - ay0,
+           "the pane drew %dx%d of the %dx%d display area", w, h, ax1 - ax0, ay1 - ay0);
+    if (dev) {
+        pixel_bgra got = dev_pixel(dev, w, ax0, ay0, px, py);
+        int got_b = color_bgr_getb(got), got_g = color_bgr_getg(got), got_r = color_bgr_getr(got);
+        long long want_b = (sum[0] + 360000) / 720000;   /* the rounded byte */
+        long long want_g = (sum[1] + 360000) / 720000;
+        long long want_r = (sum[2] + 360000) / 720000;
+        expect(got_b >= want_b - 1 && got_b <= want_b + 1 &&
+               got_g >= want_g - 1 && got_g <= want_g + 1 &&
+               got_r >= want_r - 1 && got_r <= want_r + 1,
+               "the cell of %dx%d texels reads %d,%d,%d, expected %lld,%lld,%lld",
+               sx1 - sx0, sy1 - sy0, got_b, got_g, got_r, want_b, want_g, want_r);
+        free(dev);
+    }
+
+    expect_device_like_cpu(win, 1, "the pane averages every texel of a %dx%d cell", cw, ch);
 }
 
 /* -------------------------------------------------------------- T42.20 */
@@ -622,6 +706,7 @@ static void t42_40_a_drag_lets_go_of_every_texture(Window* win)
 
 const Test phase42_pan_tests[] = {
     REAL_INTEGRATION_TEST("T42.47", "every pan step draws the media through the pane",       t42_47_every_pan_step_draws_the_media),
+    REAL_INTEGRATION_TEST("T42.49", "a cell wider than any span is averaged texel by texel",  t42_49_a_wide_cell_averages_every_texel),
     REAL_INTEGRATION_TEST("T42.20", "presenting the same frame twice draws the same pixels", t42_20_presenting_twice_draws_the_same_frame),
     REAL_INTEGRATION_TEST("T42.21", "a media without alpha never shows the media background", t42_21_a_media_without_alpha_never_shows_the_backdrop),
     REAL_INTEGRATION_TEST("T42.22", "a 100% pan shows the media's own pixels",               t42_22_pan_at_100_percent_shows_the_media_pixels),

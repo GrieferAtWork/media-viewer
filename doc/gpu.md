@@ -166,9 +166,8 @@ the media's alpha; the media background is blended when the pane draws it, so
 carried-over cells sit on the tiles of the rect they are in, not of the one they
 came from. The source texels never come back to the CPU, so a pass costs the
 draws only. The shader
-walks a cell's span with a fixed count (`GPU_AREA_SPAN` texels per axis), so a
-pass is opened only for grids whose cells stay inside it; a coarser grid is
-drawn with the bilinear sample of the source.
+walks every texel of a cell's span, so a pass is opened for any grid that
+shrinks an axis.
 
 A pass opened for the same picture at the same zoom keeps the cells its old rect
 and the new one share: the shared cells are copied from the old pass texture, the
