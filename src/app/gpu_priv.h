@@ -116,9 +116,11 @@ struct GpuRenderer {
     long long       _present_count;            /* frames the swap chain showed */
 #endif // !WITHOUT_TESTS
 
-    /* Only the UI thread uses _context and the swap chain, so the pane itself needs
-     * no lock; this one serialises the decoder's device-context calls. */
-    CRITICAL_SECTION _ffmpeg_lock;
+    /* The device the pane and the decoder share. Every call on the pane's device
+     * context, video processor or swap chain is made under this lock, which is the
+     * same one FFmpeg's d3d11 device context uses for its own calls: a draw and a
+     * decode never run on the device at the same time. */
+    CRITICAL_SECTION _device_lock;
 };
 
 /* Helpers used by both files. */

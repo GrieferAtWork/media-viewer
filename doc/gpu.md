@@ -192,7 +192,9 @@ With `video-hardware-decode` picking `d3d11va`, `video-gpu-rendering` set to
 `d3d11` and a pane renderer present, the
 decoder's device context is the pane's device: `av_hwdevice_ctx_alloc` is filled
 with `gpu_device(gpu)` (AddRef'd, released when the device context is freed) and
-`gpu_ffmpeg_lock`/`gpu_ffmpeg_unlock` guard its use. A frame that comes out as
+`gpu_ffmpeg_lock`/`gpu_ffmpeg_unlock` guard its use; the pane's own draws, fence
+and swap-chain work take that same lock, so a draw and a decode are never on the
+device at once. A frame that comes out as
 `AV_PIX_FMT_D3D11` is passed through untouched; the pane draws it through the
 D3D11 video processor (`CreateVideoProcessorInputView` on the surface's array
 slice, `SetStreamSourceRect`/`SetStreamDestRect`, `VideoProcessorBlt`), so NV12

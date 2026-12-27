@@ -24,6 +24,11 @@
  * directly and belong to the caller. doc/gpu.md.
  * -------------------------------------------------------------------------- */
 
+/* Take the device the pane shares with a hardware decoder for one of the pane's
+ * own context or swap-chain calls. */
+static void device_lock(GpuRenderer* gpu)   { EnterCriticalSection(&gpu->_device_lock); }
+static void device_unlock(GpuRenderer* gpu) { LeaveCriticalSection(&gpu->_device_lock); }
+
 /* The second checkerboard tile: the configured media background shifted by 64
  * levels, away from whichever edge it is closest to. */
 color_bgr partner_colour(color_bgr cl)
@@ -69,6 +74,8 @@ bool fit_targets(GpuRenderer* gpu, int w, int h)
     if (w <= 0 || h <= 0) return false;
     if (gpu->_target && gpu->_width == w && gpu->_height == h) return true;
 
+    device_lock(gpu);
+
     /* The swap chain's buffers cannot be resized while one of them is still
      * referenced. */
     if (gpu->_back) { gpu->_back->lpVtbl->Release(gpu->_back); gpu->_back = NULL; }
@@ -79,6 +86,7 @@ bool fit_targets(GpuRenderer* gpu, int w, int h)
         char* why = win_error_text((unsigned long)hr);
         util_set_error("could not resize the media pane's swap chain (error %s)", why);
         free(why);
+        device_unlock(gpu);
         return false;
     }
 
@@ -92,6 +100,7 @@ bool fit_targets(GpuRenderer* gpu, int w, int h)
     if (FAILED(gpu->_chain->lpVtbl->GetBuffer(gpu->_chain, 0, &g_iid_texture2d,
                                               (void**)&back)) || !back) {
         util_set_error("could not reach the media pane's back buffer");
+        device_unlock(gpu);
         return false;
     }
     gpu->_back = back;
@@ -111,6 +120,7 @@ bool fit_targets(GpuRenderer* gpu, int w, int h)
     if (FAILED(gpu->_device->lpVtbl->CreateTexture2D(gpu->_device, &desc, NULL,
                                                      &gpu->_target)) || !gpu->_target) {
         util_set_error("could not allocate the media pane's render target");
+        device_unlock(gpu);
         return false;
     }
     if (FAILED(gpu->_device->lpVtbl->CreateRenderTargetView(gpu->_device, (ID3D11Resource*)gpu->_target,
@@ -119,11 +129,13 @@ bool fit_targets(GpuRenderer* gpu, int w, int h)
         util_set_error("could not view the media pane's render target");
         gpu->_target->lpVtbl->Release(gpu->_target);
         gpu->_target = NULL;
+        device_unlock(gpu);
         return false;
     }
 
     gpu->_width  = w;
     gpu->_height = h;
+    device_unlock(gpu);
     return true;
 }
 
@@ -379,9 +391,11 @@ void gpu_paint_target(GpuRenderer* gpu, GpuPicture* target, const GpuDraw* draw,
     if (ry1 > target->h) ry1 = target->h;
     if (rx1 <= rx0 || ry1 <= ry0) return;
 
+    device_lock(gpu);
     draw_picture(gpu, target->rtv, draw, draw->picture,
                  rx0, ry0, rx1, ry1, draw->src_w, draw->src_h, origin_x, origin_y,
                  false);
+    device_unlock(gpu);
 }
 
 /* The text overlay, centred in the pane and composited over the media: its
@@ -453,6 +467,7 @@ void gpu_wait(GpuRenderer* gpu)
 {
     app_assert(gpu != NULL);
 
+    device_lock(gpu);
     gpu->_context->lpVtbl->Flush(gpu->_context);
     if (gpu->_sync && gpu->_target) {
         D3D11_BOX box;
@@ -466,6 +481,7 @@ void gpu_wait(GpuRenderer* gpu)
                                                 0, D3D11_MAP_READ, 0, &mapped)))
             gpu->_context->lpVtbl->Unmap(gpu->_context, (ID3D11Resource*)gpu->_sync, 0);
     }
+    device_unlock(gpu);
 }
 
 /* The queued frame drawn again into the pane: the picture it names changed in
@@ -505,6 +521,8 @@ void gpu_present(GpuRenderer* gpu)
     if (ry1 > gpu->_height) ry1 = gpu->_height;
 
     if (gpu->_target) {
+        device_lock(gpu);
+
         D3D11_VIEWPORT vp;
         vp.TopLeftX = 0.0f;
         vp.TopLeftY = 0.0f;
@@ -537,6 +555,7 @@ void gpu_present(GpuRenderer* gpu)
             gpu->_context->lpVtbl->CopyResource(gpu->_context, (ID3D11Resource*)gpu->_back,
                                                 (ID3D11Resource*)gpu->_target);
         gle_warnif(gpu->_chain->lpVtbl->Present(gpu->_chain, 0, 0) != S_OK);
+        device_unlock(gpu);
 #ifndef WITHOUT_TESTS
         ++gpu->_present_count;
 #endif // !WITHOUT_TESTS
@@ -547,8 +566,8 @@ void gpu_present(GpuRenderer* gpu)
 /* The device a hardware decoder shares: the lock FFmpeg's d3d11 device context
  * uses for its context calls is the renderer's own, so decoder work and pane
  * draws never run at the same time. */
-void gpu_ffmpeg_lock(void* ctx)   { EnterCriticalSection(&((GpuRenderer*)ctx)->_ffmpeg_lock); }
-void gpu_ffmpeg_unlock(void* ctx) { LeaveCriticalSection(&((GpuRenderer*)ctx)->_ffmpeg_lock); }
+void gpu_ffmpeg_lock(void* ctx)   { EnterCriticalSection(&((GpuRenderer*)ctx)->_device_lock); }
+void gpu_ffmpeg_unlock(void* ctx) { LeaveCriticalSection(&((GpuRenderer*)ctx)->_device_lock); }
 
 /* Whoever keeps this pane's device holds one reference to it while it does. */
 void gpu_hold_device(GpuRenderer* gpu)
@@ -704,7 +723,7 @@ GpuRenderer* gpu_create(Window* owner_window)   // [lock]
 
     GpuRenderer* gpu = (GpuRenderer*)calloc(1, sizeof(GpuRenderer));
     if (!gpu) { util_set_error("out of memory for the media pane"); return NULL; }
-    InitializeCriticalSection(&gpu->_ffmpeg_lock);
+    InitializeCriticalSection(&gpu->_device_lock);
     gpu->_rest_event   = CreateEventW(NULL, TRUE, TRUE, NULL);
     gpu->_owner_window = owner_window;
 
@@ -877,7 +896,7 @@ void gpu_destroy(GpuRenderer* gpu)
     if (gpu->_device)           gpu->_device->lpVtbl->Release(gpu->_device);
     if (gpu->_pane)             gle_warnif(!app_DestroyWindow(window_app(gpu->_owner_window), gpu->_pane));
     if (gpu->_rest_event)       gle_warnif(!CloseHandle(gpu->_rest_event));
-    DeleteCriticalSection(&gpu->_ffmpeg_lock);
+    DeleteCriticalSection(&gpu->_device_lock);
 
     DBG_memset(gpu, sizeof(GpuRenderer));
     free(gpu);

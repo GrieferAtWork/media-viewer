@@ -748,7 +748,8 @@ static void slider_start_drag(UIBar* bar, HWND hwnd, int x, int y)
 static LRESULT CALLBACK bar_slider_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
     UIBar* bar = bar_of_control_window(hwnd);
-    if (!bar || !bar->_stock_slider_proc) return app_DefWindowProcW(mainthread_try_getapp(), hwnd, msg, wp, lp);
+    if (!bar || !bar->_stock_slider_proc)
+        return app_DefWindowProcW(mainthread_try_getapp(), hwnd, msg, wp, lp);
 
     /* A double-click is a press as well: the thumb is grabbed again. */
     if (msg == WM_LBUTTONDOWN || msg == WM_LBUTTONDBLCLK) {
