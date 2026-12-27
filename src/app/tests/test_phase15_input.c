@@ -19,13 +19,6 @@
    the dropdown, keystrokes in the edit - and the staged copy has to follow.
    -------------------------------------------------------------------------- */
 
-static const wchar_t* class_of(HWND h)
-{
-    static wchar_t buf[32];
-    gle_warnif(!app_GetClassNameW(test_app(), h, buf, (int)countof(buf)));
-    return buf;
-}
-
 static long long style_of(HWND h) { return app_GetWindowLongPtrW(test_app(), h, GWL_STYLE); }
 
 /* Type `text` into an edit the way the keyboard does: one WM_CHAR at a time,
@@ -80,24 +73,27 @@ static void t15_19_each_kind_uses_its_widget(void)
         expect(h != NULL, "'%s' has no control", key->name);
         if (!h) continue;
 
+        wchar_t cls[32] = L"";
+        gle_warnif(!app_GetClassNameW(test_app(), h, cls, (int)countof(cls)));
+
         if (key->kind == CFG_BOOL) {
-            expect(lstrcmpiW(class_of(h), L"BUTTON") == 0,
-                   "'%s' is a %ls, expected a button", key->name, class_of(h));
+            expect(lstrcmpiW(cls, L"BUTTON") == 0,
+                   "'%s' is a %ls, expected a button", key->name, cls);
             expect((style_of(h) & 0x3) == BS_AUTOCHECKBOX,
                    "the '%s' checkbox is not an auto-checkbox", key->name);
         } else if (key->kind == CFG_ENUM) {
-            expect(lstrcmpiW(class_of(h), L"COMBOBOX") == 0,
-                   "'%s' is a %ls, expected a combobox", key->name, class_of(h));
+            expect(lstrcmpiW(cls, L"COMBOBOX") == 0,
+                   "'%s' is a %ls, expected a combobox", key->name, cls);
             expect((style_of(h) & 0x3) == CBS_DROPDOWNLIST,
                    "the '%s' combo is not a dropdown list", key->name);
         } else if (key->kind == CFG_FONT) {
-            expect(lstrcmpiW(class_of(h), L"BUTTON") == 0,
-                   "'%s' is a %ls, expected a button", key->name, class_of(h));
+            expect(lstrcmpiW(cls, L"BUTTON") == 0,
+                   "'%s' is a %ls, expected a button", key->name, cls);
             expect((style_of(h) & 0x0FL) == BS_OWNERDRAW,
                    "the '%s' font button is not owner-drawn", key->name);
         } else {
-            expect(lstrcmpiW(class_of(h), L"EDIT") == 0,
-                   "'%s' is a %ls, expected an edit", key->name, class_of(h));
+            expect(lstrcmpiW(cls, L"EDIT") == 0,
+                   "'%s' is a %ls, expected an edit", key->name, cls);
             if (key->kind == CFG_INT)
                 expect((style_of(h) & ES_NUMBER) == 0,
                        "the '%s' number edit refuses everything but digits", key->name);
@@ -1011,7 +1007,11 @@ static void t15_64_every_edit_scrolls(void)
 
     for (int i = 0; i < config_key_count(); ++i) {
         HWND h = test_settings_control(s, table[i].name);
-        if (!h || lstrcmpiW(class_of(h), L"EDIT") != 0) continue;
+        if (!h) continue;
+
+        wchar_t cls[32] = L"";
+        gle_warnif(!app_GetClassNameW(test_app(), h, cls, (int)countof(cls)));
+        if (lstrcmpiW(cls, L"EDIT") != 0) continue;
 
         long long style = style_of(h);
         if (style & ES_MULTILINE)
@@ -1556,8 +1556,10 @@ static void t15_74_int_keys_get_updown_arrows(void)
         expect(spin != NULL, "'%s' has no up-down control", key->name);
         if (!spin) continue;
 
-        expect(lstrcmpiW(class_of(spin), L"msctls_updown32") == 0,
-               "the '%s' spinner is a %ls, expected an up-down control", key->name, class_of(spin));
+        wchar_t cls[32] = L"";
+        gle_warnif(!app_GetClassNameW(test_app(), spin, cls, (int)countof(cls)));
+        expect(lstrcmpiW(cls, L"msctls_updown32") == 0,
+               "the '%s' spinner is a %ls, expected an up-down control", key->name, cls);
         expect(control_shown(spin), "the arrows of '%s' are hidden on the '%s' tab",
                key->name, key->tab);
         expect((LONG_PTR)app_SendMessageW(test_app(), spin, UDM_GETBUDDY, 0, 0) ==

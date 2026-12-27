@@ -14,13 +14,6 @@
    characters, and keeps what was typed.
    -------------------------------------------------------------------------- */
 
-static const wchar_t* class_of(HWND h)
-{
-    static wchar_t buf[32];
-    gle_warnif(!app_GetClassNameW(test_app(), h, buf, (int)countof(buf)));
-    return buf;
-}
-
 static long long style_of(HWND h) { return app_GetWindowLongPtrW(test_app(), h, GWL_STYLE); }
 
 /* Type `text` into an edit the way the keyboard does: one WM_CHAR at a time,
@@ -69,7 +62,9 @@ static void t15_55_no_edit_refuses_typed_characters(void)
         if (!h) continue;
         expect((style_of(h) & WS_TABSTOP) != 0, "the '%s' control has no tab stop", key->name);
 
-        if (lstrcmpiW(class_of(h), L"EDIT") != 0) continue;
+        wchar_t cls[32] = L"";
+        gle_warnif(!app_GetClassNameW(test_app(), h, cls, (int)countof(cls)));
+        if (lstrcmpiW(cls, L"EDIT") != 0) continue;
 
         long long style = style_of(h);
         expect((style & ES_READONLY) == 0, "the '%s' edit is read-only", key->name);
@@ -153,7 +148,11 @@ static void t15_56_every_edit_wants_the_keyboard(void)
     for (int i = 0; i < config_key_count(); ++i) {
         const ConfigKey* key = &table[i];
         HWND h = test_settings_control(s, key->name);
-        if (!h || lstrcmpiW(class_of(h), L"EDIT") != 0) continue;
+        if (!h) continue;
+
+        wchar_t cls[32] = L"";
+        gle_warnif(!app_GetClassNameW(test_app(), h, cls, (int)countof(cls)));
+        if (lstrcmpiW(cls, L"EDIT") != 0) continue;
 
         long long code = app_SendMessageW(test_app(), h, WM_GETDLGCODE, 0, 0);
         expect((code & DLGC_WANTCHARS) != 0,

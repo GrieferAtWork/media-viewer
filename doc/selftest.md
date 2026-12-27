@@ -172,17 +172,6 @@ the issue starts.
 
 *Flaky tests go here*
 
-### T15.56
-
-```
-  FAIL  T15.56   the 'animation-gpu-rendering' edit does not want character messages
-```
-
-Seen once in a debug run of the whole suite (the test alone and the run right after it
-pass): the "all" tab lays out its controls lazily, so a key whose row has not been built
-yet returns a handle for a control that is not an `EDIT` and the DLGC check is skipped,
-or the edit is mid-creation and answers `WM_GETDLGCODE` before its class is set.
-
 ### T35.9
 
 ```
