@@ -1540,38 +1540,42 @@ static void t15_74_int_keys_get_updown_arrows(void)
     const ConfigKey* table = config_key_table();
     int ints = 0;
 
-    for (int i = 0; i < config_key_count(); ++i) {
-        const ConfigKey* key = &table[i];
-        if (!key->tab) continue;
+    for (int t = 0; t < test_settings_tab_count(s); ++t) {
+        const char* tab = test_settings_tab_id(s, t);
+        test_settings_tab(s, tab);
 
-        test_settings_tab(s, key->tab);
-        HWND spin = test_settings_spin(s, key->name);
+        for (int i = 0; i < config_key_count(); ++i) {
+            const ConfigKey* key = &table[i];
+            if (!key->tab || _stricmp(key->tab, tab) != 0) continue;
 
-        if (key->kind != CFG_INT) {
-            expect(spin == NULL, "'%s' is not an int key but has up-down arrows", key->name);
-            continue;
-        }
+            HWND spin = test_settings_spin(s, key->name);
 
-        ++ints;
-        expect(spin != NULL, "'%s' has no up-down control", key->name);
-        if (!spin) continue;
+            if (key->kind != CFG_INT) {
+                expect(spin == NULL, "'%s' is not an int key but has up-down arrows", key->name);
+                continue;
+            }
 
-        wchar_t cls[32] = L"";
-        gle_warnif(!app_GetClassNameW(test_app(), spin, cls, (int)countof(cls)));
-        expect(lstrcmpiW(cls, L"msctls_updown32") == 0,
-               "the '%s' spinner is a %ls, expected an up-down control", key->name, cls);
-        expect(control_shown(spin), "the arrows of '%s' are hidden on the '%s' tab",
-               key->name, key->tab);
-        expect((LONG_PTR)app_SendMessageW(test_app(), spin, UDM_GETBUDDY, 0, 0) ==
-               (LONG_PTR)test_settings_control(s, key->name),
-               "the arrows of '%s' are not buddies of its edit");
+            ++ints;
+            expect(spin != NULL, "'%s' has no up-down control", key->name);
+            if (!spin) continue;
 
-        int lo = 0, hi = 0;
-        app_SendMessageW(test_app(), spin, UDM_GETRANGE32, (WPARAM)&lo, (LPARAM)&hi);
-        if (key->has_range) {
-            expect(lo == (int)key->min && hi == (int)key->max,
-                   "the arrows of '%s' span [%d, %d] instead of [%g, %g]",
-                   key->name, lo, hi, key->min, key->max);
+            wchar_t cls[32] = L"";
+            gle_warnif(!app_GetClassNameW(test_app(), spin, cls, (int)countof(cls)));
+            expect(lstrcmpiW(cls, L"msctls_updown32") == 0,
+                   "the '%s' spinner is a %ls, expected an up-down control", key->name, cls);
+            expect(control_shown(spin), "the arrows of '%s' are hidden on the '%s' tab",
+                   key->name, key->tab);
+            expect((LONG_PTR)app_SendMessageW(test_app(), spin, UDM_GETBUDDY, 0, 0) ==
+                   (LONG_PTR)test_settings_control(s, key->name),
+                   "the arrows of '%s' are not buddies of its edit");
+
+            int lo = 0, hi = 0;
+            app_SendMessageW(test_app(), spin, UDM_GETRANGE32, (WPARAM)&lo, (LPARAM)&hi);
+            if (key->has_range) {
+                expect(lo == (int)key->min && hi == (int)key->max,
+                       "the arrows of '%s' span [%d, %d] instead of [%g, %g]",
+                       key->name, lo, hi, key->min, key->max);
+            }
         }
     }
 

@@ -220,6 +220,9 @@ The pump waits in T8.4, T8.5 and T8.79 (`the playback pump did not settle`, and 
 counts read right after it) expire only inside an attempt that already ran past the
 budget: the host is down-clocked, not the code.
 
+Whole phase 42 (GPU media rendering) and T15.55 / T15.62 take this form in a release run
+of the full suite at 16 threads; `--phase 42` alone passes every one of them.
+
 - T5.8
 - T5.9
 - T5.14
