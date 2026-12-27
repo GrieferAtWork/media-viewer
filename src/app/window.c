@@ -880,13 +880,15 @@ Window* window_create(Application* app, const char* title)
     memset(w, 0, sizeof(*w));
     w->_app    = app;
 
-    UINT dpi = 96;
+    /* A top-level window's frame is scaled by the DPI of the monitor it lands on.
+       A window the system places, or one placed at a remembered spot on the
+       monitor the system DPI was taken from, gets that DPI. */
+    UINT dpi = GetDpiForSystem();
     int logical_w = app_config(w->_app)->logical_w;
     int logical_h = app_config(w->_app)->logical_h;
 
-    /* Rough outer size first, then the client area is corrected exactly. */
-    RECT r = { 0, 0, (LONG)logical_w, (LONG)logical_h };
-    AdjustWindowRectExForDpi(&r, WS_OVERLAPPEDWINDOW, FALSE, 0, dpi);
+    RECT r = { 0, 0, (LONG)dpi_scale(logical_w, dpi), (LONG)dpi_scale(logical_h, dpi) };
+    gle_warnif(!AdjustWindowRectExForDpi(&r, WS_OVERLAPPEDWINDOW, FALSE, 0, dpi));
 
     /* A remembered placement is restored verbatim (its origin may legitimately
        be negative); with none stored, Windows chooses the placement. The show
@@ -919,8 +921,6 @@ Window* window_create(Application* app, const char* title)
     /* The file the window remembers positions in: its database is opened the
        first time one is written. */
     posstore_init(&w->_posstore, app_config(w->_app));
-
-    dpi = app_GetDpiForWindow(app, w->_hwnd);
 
     /* The window exists before anything is built on it, so every component can
        reference it from its constructor. */
@@ -956,8 +956,6 @@ Window* window_create(Application* app, const char* title)
        register their own files on them. A manager that cannot be set up leaves
        monitoring off; the window still works. */
     watch_manager_init(window_change_manager(w));
-
-    window_set_size(w, dpi_scale(logical_w, dpi), dpi_scale(logical_h, dpi));
 
     /* The show state belongs to the remembered placement: a window left
        maximized comes back maximized. Under the test stubs the window is never

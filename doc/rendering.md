@@ -35,6 +35,9 @@ of windows can exist.
   from rendering and a render pass happens only when the client area actually changed.
   Windows clamps a captioned window's geometry (1x1 becomes the OS minimum), so the
   app never assumes the request was honoured — it re-measures.
+- `window_create` hands `CreateWindowExW` the outer rect `AdjustWindowRectExForDpi`
+  works out for a client area of `window-width`/`window-height` logical px scaled by
+  `GetDpiForSystem()`, so the window starts at that size without a resize.
 - The window is created with `WS_CLIPCHILDREN`, so the composite blit can't paint over
   the control-bar buttons.
 - The title bar names the media the pipeline is on as `window-title` says — basename

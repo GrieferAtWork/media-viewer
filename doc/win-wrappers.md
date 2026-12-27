@@ -74,6 +74,9 @@ area as an in-memory BGRA buffer. There is no compositor: nothing is displayed.
 
 - Handles are table positions: `app->mock` is a `MockWindows*`, handle `n` is the
   (n-1)th entry. `mock_window_of(app, hwnd)` returns the window behind a handle.
+- A top-level mock window's non-client thickness (`frame`, `caption`) comes from
+  `AdjustWindowRectExForDpi` for its style at `GetDpiForSystem()`, the DPI every mock
+  window reports, so outer and client sizes relate the way the system's do.
 - The table is built on first use by the first mock call of that app
   (`InterlockedCompareExchangePointer`; a thread whose table loses is freed).
   `mock_release(app)` empties it, called by `app_fini`.

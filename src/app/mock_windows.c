@@ -296,11 +296,19 @@ static void mock_outer_rect(MockWindow* m, RECT* out)
     out->bottom = oy + m->h;
 }
 
-/* The border a style asks for. The app measures the non-client area instead of
-   assuming it, so only the difference between outer and client size matters. */
+/* The border a style asks for, at the DPI every mock window reports. The app
+   measures the non-client area instead of assuming it, so only the difference
+   between outer and client size matters. */
 static void mock_measure_frame(MockWindow* m)
 {
     if (m->style & WS_CHILD) { m->frame = 0; m->caption = 0; return; }
+
+    RECT r = { 0, 0, 1, 1 };
+    if (AdjustWindowRectExForDpi(&r, m->style, FALSE, m->exstyle, GetDpiForSystem())) {
+        m->frame   = (r.right - r.left - 1) / 2;
+        m->caption = (r.bottom - r.top - 1) - 2 * m->frame;
+        return;
+    }
     m->frame   = (m->style & WS_THICKFRAME) ? 4 : ((m->style & WS_BORDER) ? 1 : 0);
     m->caption = (m->style & WS_CAPTION) ? 31 : 0;
 }
