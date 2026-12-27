@@ -374,8 +374,8 @@ ZoomMode config_default_zoom(Config* cfg, MediaKind kind, bool animated)   // [l
 {
     config_rlock(cfg);
     ZoomMode mode = (kind == KIND_VIDEO) ? cfg->default_zoom_video
-                  : animated              ? cfg->default_zoom_animation
-                                          : cfg->default_zoom_image;
+                  : animated             ? cfg->default_zoom_animation
+                                         : cfg->default_zoom_image;
     config_runlock(cfg);
     return mode;
 }

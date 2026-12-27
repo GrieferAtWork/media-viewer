@@ -522,7 +522,6 @@ static void t6_46_a_side_band_survives_a_slide(Window* win)
     test_frame_free(fresh);
     test_frame_free(back);
     test_frame_free(fresh2);
-    config_reset(cfg);
     test_frame_free(f);
 }
 

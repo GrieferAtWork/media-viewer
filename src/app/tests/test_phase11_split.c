@@ -1094,8 +1094,6 @@ static void t11_40_panes_follow_the_bar_position(Window* win)
 
         test_frame_free(f);
     }
-
-    config_reset(cfg);
 }
 
 const Test phase11_split_tests[] = {

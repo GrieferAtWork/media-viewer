@@ -112,8 +112,6 @@ static void t2_28_the_band_sits_on_the_configured_edge(Window* win)
         }
         test_frame_free(f);
     }
-
-    config_reset(cfg);
 }
 
 /* --------------------------------------------------------------- T2.29 */
@@ -153,8 +151,6 @@ static void t2_29_thickness_is_measured_across_the_bar(Window* win)
     expect(areas.band.left == 0 && areas.band.right == cw,
            "a band thicker than the client does not fill it");
     expect(areas.display.right <= areas.display.left, "the band left a display area to paint");
-
-    config_reset(cfg);
 }
 
 /* --------------------------------------------------------------- T2.30 */
@@ -207,8 +203,6 @@ static void t2_30_controls_fill_from_the_configured_end(Window* win)
            "the Prev button is not on the side band");
     expect(py + ph == ch - pad, "an end-aligned side bar ends Prev at row %d, not %d",
            py + ph - 1, ch - pad - 1);
-
-    config_reset(cfg);
 }
 
 /* --------------------------------------------------------------- T2.31 */
@@ -272,7 +266,6 @@ static void t2_31_a_side_bar_seeks_vertically(Window* win)
     expect(strcmp(text, btext) == 0, "the zoom number reads \"%s\" on a side bar, \"%s\" on a bottom bar",
            text, btext);
 
-    config_reset(cfg);
     test_frame_free(f);
 }
 
@@ -313,7 +306,6 @@ static void t2_32_an_end_aligned_bar_seeks_from_that_end(Window* win)
            "the thumb at the far end seeked to frame %d instead of the last %d",
            test_anim_frame_index(anim), s->_max);
 
-    config_reset(cfg);
     test_frame_free(f);
 }
 
@@ -501,7 +493,6 @@ static void t2_33_the_time_label_turns_with_the_bar(Window* win)
            "the right label reads %d pixels counter-clockwise and %d clockwise: no clear turn",
            ccw, cw);
 
-    config_reset(cfg);
     test_frame_free(f);
 }
 

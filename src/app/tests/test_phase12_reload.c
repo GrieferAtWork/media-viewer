@@ -655,8 +655,6 @@ static void t12_33_error_controls_follow_the_bar_position(Window* win)
 
         test_frame_free(f);
     }
-
-    config_reset(cfg);
 }
 
 const Test phase12_reload_tests[] = {
