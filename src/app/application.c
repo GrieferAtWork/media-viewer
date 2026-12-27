@@ -68,22 +68,6 @@ void app_fini(Application* app)
 #endif // !WITHOUT_TESTS
 }
 
-Config* app_config(Application* app)
-{
-    app_assert(app != NULL);
-    return &app->_config;
-}
-
-bool app_fake_windows(Application* app)
-{
-    app_assert(app != NULL);
-#ifndef WITHOUT_TESTS
-    return app->fake_windows;
-#else
-    return false;
-#endif
-}
-
 #ifndef WITHOUT_TESTS
 void app_set_session_file(Application* app, const char* path)
 {
