@@ -216,6 +216,7 @@ static bool composite_vector(Media* m, HDC dc, pixel_bgra* dst, int world_w, int
         m->_rect_x0 = m->_rect_y0 = m->_rect_x1 = m->_rect_y1 = 0;
         media_overlay_draw_error(&m->_overlay, m->_owner_window, dc,
                                  pane->w, pane->h, vx + pane->x, vy + pane->y,
+                                 pane->x, pane->y,
                                  media_error_text(m), media_is_displayed(m));
         return true;
     }
@@ -422,6 +423,7 @@ bool media_composite(Media* m, HDC dc, pixel_bgra* dst, int world_w, int world_h
         if (media_error_text(m)[0]) {
             media_overlay_draw_error(&m->_overlay, m->_owner_window, dc,
                                      pane->w, pane->h, vx + pane->x, vy + pane->y,
+                                     pane->x, pane->y,
                                      media_error_text(m), media_is_displayed(m));
             m->_rect_x0 = m->_rect_y0 = m->_rect_x1 = m->_rect_y1 = 0;
             return true;

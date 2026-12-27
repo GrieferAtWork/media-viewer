@@ -23,6 +23,9 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
  * frame. */
 #define ERROR_ICON_MARGIN_LOGICAL 2
 
+/* Logical pixels between the two controls of the error view. */
+#define ERROR_BUTTON_GAP_LOGICAL 8
+
 /* The text a decode in flight letters over the media it has not reached. */
 #define OVERLAY_LOADING_TEXT L"Loading..."
 
@@ -46,11 +49,15 @@ void media_overlay_init(MediaOverlay* overlay);
 /* Destroy the buttons; the storage belongs to the caller. */
 void media_overlay_fini(MediaOverlay* overlay);
 
-/* The error text of a failed load. `controls` says whether the item that failed
- * is on screen: only then do its "Open Externally" and "Retry" buttons appear
- * under the text, side by side; otherwise both are hidden. */
+/* The error text of a failed load. `area_w`/`area_h` is the display area; `ox`/`oy`
+ * is where it sits in the picture `dc` paints, `client_x`/`client_y` where it sits
+ * in the window's client area - the controls are real windows, so they are placed
+ * in client coordinates. `controls` says whether the item that failed is on screen:
+ * only then do its "Open Externally" and "Retry" buttons appear under the text,
+ * side by side; otherwise both are hidden. */
 void media_overlay_draw_error(MediaOverlay* overlay, Window* window, HDC dc,
                               int area_w, int area_h, int ox, int oy,
+                              int client_x, int client_y,
                               const char* error_text, bool controls);
 
 /* Hide both buttons: they are shown only while an item failed to decode. */

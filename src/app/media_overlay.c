@@ -28,9 +28,6 @@
  * they cover.
  * -------------------------------------------------------------------------- */
 
-/* Logical pixels between the two controls of the error view. */
-#define ERROR_BUTTON_GAP_LOGICAL 8
-
 void media_overlay_init(MediaOverlay* overlay)
 {
     app_assert(overlay != NULL);
@@ -292,9 +289,11 @@ static int wrap_lines(const Config* cfg, const wchar_t* wide, int len, HDC dc,
 /* The error text of a failed load, drawn centred in the area. `controls` decides
  * whether the "Open Externally" and "Retry" buttons under it are put on screen:
  * they belong to the item that is on screen, so an item painting as a backdrop
- * leaves them hidden. */
+ * leaves them hidden. `ox`/`oy` is the area's position in the picture `dc` paints,
+ * `client_x`/`client_y` its position in the window's client area: the controls are
+ * real windows and are placed in client coordinates. */
 void media_overlay_draw_error(MediaOverlay* overlay, Window* window, HDC dc,
-                              int area_w, int area_h, int ox, int oy,
+                              int area_w, int area_h, int ox, int oy, int client_x, int client_y,
                               const char* error_text, bool controls)
 {
     app_assert(overlay != NULL);
@@ -366,7 +365,8 @@ void media_overlay_draw_error(MediaOverlay* overlay, Window* window, HDC dc,
     if (button_top < 0) button_top = 0;
 
     /* The pair is centred as a whole: the glyph that opens the file externally,
-     * then the glyph that reads it again. */
+     * then the glyph that reads it again. The controls are child windows, so their
+     * boxes are client coordinates: the area's own origin is added. */
     int row_left = (area_w - (2 * bw + bgap)) / 2;
     if (row_left < 0) row_left = 0;
 
@@ -379,11 +379,11 @@ void media_overlay_draw_error(MediaOverlay* overlay, Window* window, HDC dc,
                                    CMD_RELOAD, "retry");
 
         if (open && app_IsWindow(window_app(window), open)) {
-            gle_warnif(!app_SetWindowPos(window_app(window), open, NULL, row_left, button_top, bw, bh, SWP_NOZORDER));
+            gle_warnif(!app_SetWindowPos(window_app(window), open, NULL, client_x + row_left, client_y + button_top, bw, bh, SWP_NOZORDER));
             app_ShowWindow(window_app(window), open, SW_SHOW);
         }
         if (retry && app_IsWindow(window_app(window), retry)) {
-            gle_warnif(!app_SetWindowPos(window_app(window), retry, NULL, row_left + bw + bgap, button_top, bw, bh, SWP_NOZORDER));
+            gle_warnif(!app_SetWindowPos(window_app(window), retry, NULL, client_x + row_left + bw + bgap, client_y + button_top, bw, bh, SWP_NOZORDER));
             app_ShowWindow(window_app(window), retry, SW_SHOW);
         }
     }

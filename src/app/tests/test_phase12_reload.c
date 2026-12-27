@@ -596,6 +596,69 @@ static void t12_32_error_view_controls_show_their_glyphs(Window* win)
     free(mask);
 }
 
+/* -------------------------------------------------------------- T12.33 */
+
+/* The controls stand centred in the display area whatever edge the band runs
+ * along: a band at the top or on a side shifts that area away from the client
+ * origin, and the controls move with it. */
+static void t12_33_error_controls_follow_the_bar_position(Window* win)
+{
+    require_fixture_truncated_png();
+    Config* cfg = window_config(win);
+    config_set(cfg, "control-bar-visibility", "always");
+
+    static const char* positions[] = { "bottom", "top", "left", "right" };
+    for (size_t i = 0; i < countof(positions); ++i) {
+        config_set(cfg, "bar-position", positions[i]);
+        Frame* f = test_scene(win, "truncated.png", 600, 400);
+
+        Media* item = render_media(window_render(win));
+        expect(item != NULL, "%s: no media item on screen", positions[i]);
+        expect(media_error_text(item)[0], "%s: the broken fixture produced no error view",
+               positions[i]);
+
+        MediaOverlay* ov = media_overlay(item);
+        HWND open  = test_media_open_button(ov);
+        HWND retry = test_media_retry_button(ov);
+        expect(open && app_IsWindow(test_app(), open), "%s: no Open Externally control", positions[i]);
+        expect(retry && app_IsWindow(test_app(), retry), "%s: no Retry control", positions[i]);
+
+        BarAreas areas;
+        test_client_areas(win, &areas);
+        int dpi  = window_dpi(win);
+        int bw   = dpi_scale(cfg->button_w, dpi);
+        int bgap = dpi_scale(ERROR_BUTTON_GAP_LOGICAL, dpi);
+
+        POINT origin = { 0, 0 };
+        gle_warnif(!app_ClientToScreen(test_app(), window_handle(win), &origin));
+
+        RECT ro, rr;
+        expect(app_GetWindowRect(test_app(), open,  &ro), "%s: the Open Externally control has no rect", positions[i]);
+        expect(app_GetWindowRect(test_app(), retry, &rr), "%s: the Retry control has no rect", positions[i]);
+        ro.left -= origin.x; ro.right -= origin.x;
+        ro.top  -= origin.y; ro.bottom -= origin.y;
+        rr.left -= origin.x; rr.right -= origin.x;
+        rr.top  -= origin.y; rr.bottom -= origin.y;
+
+        int area_w = areas.display.right - areas.display.left;
+        int want_left = areas.display.left + (area_w - (2 * bw + bgap)) / 2;
+
+        expect(ro.left == want_left, "%s: the Open Externally control starts at column %d, not %d",
+               positions[i], ro.left, want_left);
+        expect(rr.left == want_left + bw + bgap, "%s: the Retry control starts at column %d, not %d",
+              positions[i], rr.left, want_left + bw + bgap);
+        expect(ro.top >= areas.display.top && ro.bottom <= areas.display.bottom,
+               "%s: the controls leave the display area (rows %d..%d of %d..%d)",
+               positions[i], ro.top, ro.bottom, areas.display.top, areas.display.bottom);
+        expect(ro.left >= areas.display.left && rr.right <= areas.display.right,
+               "%s: the controls spill into the band", positions[i]);
+
+        test_frame_free(f);
+    }
+
+    config_reset(cfg);
+}
+
 const Test phase12_reload_tests[] = {
     INTEGRATION_TEST("T12.22", "Retry sits beside Open Externally on an error view", t12_22_retry_beside_open_externally),
     INTEGRATION_TEST("T12.23", "clicking Retry reads the failed file again",          t12_23_retry_click_reloads_the_failed_file),
@@ -606,5 +669,6 @@ const Test phase12_reload_tests[] = {
     REAL_INTEGRATION_TEST("T12.28", "a split unit reloads as a whole",                    t12_28_reload_keeps_a_split_unit),
     INTEGRATION_TEST("T12.31", "Reload during a load keeps the picture on screen",   t12_31_reload_during_a_load_keeps_the_picture),
     INTEGRATION_TEST("T12.32", "the error view's controls carry their command glyphs", t12_32_error_view_controls_show_their_glyphs),
+    INTEGRATION_TEST("T12.33", "the error view's controls follow the bar's edge",      t12_33_error_controls_follow_the_bar_position),
     TEST_TABLE_END
 };

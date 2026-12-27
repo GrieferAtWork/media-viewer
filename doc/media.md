@@ -298,6 +298,8 @@ that paints an item without an error view calls it, as does an item taken off th
 (`media_set_displayed(m, false)`) and a `media_clear`. `media_overlay_draw_error(..., controls)`
 puts them on screen only for an item that is on screen (`media_is_displayed(m)`): an item
 painting the display area as a backdrop draws the text alone and leaves both controls hidden.
+Their boxes are client coordinates: the centred row is offset by the display area's own origin,
+which the band's edge moves.
 
 **The controls' face:** they are `BS_OWNERDRAW` — the owner window answers their
 `WM_DRAWITEM` with `media_overlay_draw_button()`, exactly like a band button: the
