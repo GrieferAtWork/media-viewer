@@ -57,7 +57,7 @@ decoder; `cuvid`, `qsv` and `amf` name a dedicated vendor decoder (`h264_qsv`,
 `hevc_cuvid`, ...) found by `avcodec_find_decoder_by_name`; `cuda`, `d3d11va` and
 `dxva2` attach a hwaccel device to the ordinary decoder through
 `av_hwdevice_ctx_create`, `ctx->hw_device_ctx` and a `get_format` that keeps the
-device's pixel format. `auto` tries cuvid, qsv, amf, cuda, d3d11va, dxva2 in that
+device's pixel format. `auto` tries d3d11va, cuvid, qsv, amf, cuda, dxva2 in that
 order and takes the first that opens. A dedicated decoder hands frames back in memory;
 a hwaccel frame is brought back with `av_hwframe_transfer_data` into a freshly allocated
 frame, which the decoder then owns. When the media pane has a Direct3D device

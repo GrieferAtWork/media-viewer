@@ -241,13 +241,13 @@ typedef struct HWWay {
     enum AVHWDeviceType device;          // [valid_if(!suffix)] the hwaccel device
 } HWWay;
 
-/* The order `auto` tries them in. */
+/* The order `auto` tries them in: d3d11va first. */
 static const HWWay g_hw_ways[] = {
+    { HW_D3D11VA, NULL,      AV_HWDEVICE_TYPE_D3D11VA },
     { HW_CUVID,   "cuvid",   AV_HWDEVICE_TYPE_NONE },
     { HW_QSV,     "qsv",     AV_HWDEVICE_TYPE_NONE },
     { HW_AMF,     "amf",     AV_HWDEVICE_TYPE_NONE },
     { HW_CUDA,    NULL,      AV_HWDEVICE_TYPE_CUDA },
-    { HW_D3D11VA, NULL,      AV_HWDEVICE_TYPE_D3D11VA },
     { HW_DXVA2,   NULL,      AV_HWDEVICE_TYPE_DXVA2 },
 };
 
