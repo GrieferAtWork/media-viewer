@@ -34,7 +34,7 @@ static int count_pixels_equal(const Frame* f, int x0, int y0, int x1, int y1,
 }
 
 /* PNG chunk-chain sanity: stb compresses IDAT, so the byte count is not
-   predictable, but the chunk layout and IHDR dimensions are. */
+ * predictable, but the chunk layout and IHDR dimensions are. */
 static void expect_png_structure(const char* raw, size_t len, int want_w, int want_h)
 {
     const char magic[8] = { (char)0x89, 'P', 'N', 'G', '\r', '\n', '\x1a', '\n' };
@@ -196,7 +196,7 @@ static void t0_2_window_and_capture(Window* win)
     expect(bar_top > 0, "the control bar fills the whole client area");
 
     /* The band boundary is exactly ui_bar_thickness(): bar colour below,
-       display background above. */
+     * display background above. */
     expect_region_is(f, w - 40, bar_top, w - 10, h - 1,
                      color_bgr_aspixel(cfg->bar_bg, 255),
                      "control-bar band");
@@ -299,7 +299,7 @@ static void t0_4_fixture_roundtrip(void)
     const unsigned int SEED = 42;
 
     /* Fixtures must land in build\selftest\media, never in the current
-       directory: a bare relative path would pollute the repo. */
+     * directory: a bare relative path would pollute the repo. */
     char* first = test_private_path("t03_seed.png");
     expect(strstr(first, "selftest") != NULL,
            "fixture path '%s' is not inside the self-test directory", first);
@@ -541,7 +541,7 @@ static void t0_7_input_injection(Window* win)
            "WM_MOUSEWHEEL delta lost (got %d, expected 120)",
            test_input_wheel_accum(win) - wheel0);
     /* WM_MOUSEWHEEL carries screen coordinates; the handler must turn them
-       back into client coordinates before using them. */
+     * back into client coordinates before using them. */
     expect(test_input_cursor_x(win) == 100 && test_input_cursor_y(win) == 100,
            "the wheel position is not in client coordinates (got %d,%d)",
            test_input_cursor_x(win), test_input_cursor_y(win));
@@ -630,8 +630,8 @@ static void t0_9_buffers_and_file_reads(void)
 /* -------------------------------------------------------------- T0.35 */
 
 /* A pixel check with a tolerance fails when a channel moves past it, passes
-   when it stays inside, and every failure writes build\selftest\fail-<id>.png
-   with the compared region outlined and the offending pixel marked. */
+ * when it stays inside, and every failure writes build\selftest\fail-<id>.png
+ * with the compared region outlined and the offending pixel marked. */
 static void t0_35_tolerance_failure_writes_a_review_image(Window* win)
 {
     test_bar_on(win);
@@ -684,8 +684,8 @@ static void t0_35_tolerance_failure_writes_a_review_image(Window* win)
 /* -------------------------------------------------------------- T0.36 */
 
 /* `--only`, the review images and the report all key on the test id, so one id
-   must name exactly one test. Every id used more than once is listed with the
-   names of the tests that carry it. */
+ * must name exactly one test. Every id used more than once is listed with the
+ * names of the tests that carry it. */
 static void t0_36_test_ids_are_unique(void)
 {
     int table_count = 0;

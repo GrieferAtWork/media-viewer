@@ -9,14 +9,14 @@
 #include "application.h"
 
 /* --------------------------------------------------------------------------
-   mock_windows.c - stand-in windows for the self-test. When an app runs with
-   `fake_windows`, every app_* wrapper (application_windows.c) calls the
-   functions below instead of the system one. A mock window holds what a real
-   one holds for this app: geometry, style, title, children, a message queue
-   and a client-area pixel buffer. Nothing is displayed: there is no
-   compositor, no window manager and no z-order against other processes.
-   doc/win-wrappers.md.
-   -------------------------------------------------------------------------- */
+ * mock_windows.c - stand-in windows for the self-test. When an app runs with
+ * `fake_windows`, every app_* wrapper (application_windows.c) calls the
+ * functions below instead of the system one. A mock window holds what a real
+ * one holds for this app: geometry, style, title, children, a message queue
+ * and a client-area pixel buffer. Nothing is displayed: there is no
+ * compositor, no window manager and no z-order against other processes.
+ * doc/win-wrappers.md.
+ * -------------------------------------------------------------------------- */
 
 #ifndef WITHOUT_TESTS
 
@@ -24,7 +24,7 @@ typedef struct MockWindow  MockWindow;   /* opaque: defined by mock_windows.c */
 typedef struct MockWindows MockWindows;  /* opaque: the app's mock window table */
 
 /* The fake window behind `hwnd` in this app's table: NULL when the app has no
-   such window (a handle of 0 or a destroyed one). */
+ * such window (a handle of 0 or a destroyed one). */
 MockWindow* mock_window_of(Application* app, HWND hwnd);
 
 /* Release every fake window of this app. Called by app_fini. */
@@ -35,7 +35,7 @@ int mock_client_width(const MockWindow* m);
 int mock_client_height(const MockWindow* m);
 
 /* One entry per wrapped system call. Each returns what the system call would,
-   with the reason for a failure in the thread's last error. */
+ * with the reason for a failure in the thread's last error. */
 HWND      mock_CreateWindowExW(Application* app, DWORD exstyle, LPCWSTR cls, LPCWSTR title,
                                DWORD style, int X, int Y, int W, int H, HWND parent,
                                HMENU menu, HINSTANCE instance, LPVOID param);

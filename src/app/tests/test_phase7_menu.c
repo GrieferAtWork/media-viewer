@@ -28,13 +28,13 @@
 #include <commctrl.h>
 
 /* --------------------------------------------------------------------------
-   Phase 7's right-click menu: what the `menu-items` layout puts on it, where
-   each entry sits, which of them the current state greys, and what invoking one
-   does.
-   -------------------------------------------------------------------------- */
+ * Phase 7's right-click menu: what the `menu-items` layout puts on it, where
+ * each entry sits, which of them the current state greys, and what invoking one
+ * does.
+ * -------------------------------------------------------------------------- */
 
 /* The entry carrying `cmd`, wherever it sits: invoke/enable/label helpers that
-   hide the position. */
+ * hide the position. */
 static bool menu_present(Window* win, Command cmd)
 {
     int parent = 0, index = 0;
@@ -65,9 +65,9 @@ static const char* menu_label(Window* win, Command cmd)
 /* -------------------------------------------------------------- T7.11 */
 
 /* The default layout: the order written in `menu-items`, separators and
-   sub-menus included. Entries marked `?` disappear when the media on screen
-   cannot carry them; the media-only actions that are not marked stay, greyed.
-   Every command has a name and a label, so a layout can list any of them. */
+ * sub-menus included. Entries marked `?` disappear when the media on screen
+ * cannot carry them; the media-only actions that are not marked stay, greyed.
+ * Every command has a name and a label, so a layout can list any of them. */
 static void t7_11_menu_items(Window* win)
 {
     require_fixture_seed8_png();
@@ -85,7 +85,7 @@ static void t7_11_menu_items(Window* win)
     const int top_n = (int)countof(top_labels);
 
     /* A still image outside fullscreen: Play / pause, mute and Exit fullscreen
-       are optional and the state cannot carry them, so they are left out. */
+     * are optional and the state cannot carry them, so they are left out. */
     Frame* still = test_scene(win, "seed8.png", 400, 300);
     test_frame_free(still);
 
@@ -131,7 +131,7 @@ static void t7_11_menu_items(Window* win)
            test_ui_menu_submenu_count(m, 1));
 
     /* The sub-menu lists the playback action the state calls for: the other one
-       is greyed and therefore left out. */
+     * is greyed and therefore left out. */
     bool running = ui_bar_playing(window_bar(win));
     expect(menu_present(win, running ? CMD_PAUSE : CMD_PLAY),
            "the Play / pause sub-menu offers neither Play nor Pause");
@@ -190,7 +190,7 @@ static void t7_11_menu_items(Window* win)
 /* -------------------------------------------------------------- T7.27 */
 
 /* The keyless menu actions do something: Volume up/down step the thumb, mute
-   silences it, and each entry is dispatched as its own command. */
+ * silences it, and each entry is dispatched as its own command. */
 static void t7_27_menu_volume_actions(Window* win)
 {
     require_fixture_video_av_mkv();
@@ -252,8 +252,8 @@ static void t7_27_menu_volume_actions(Window* win)
 /* -------------------------------------------------------------- T7.45 */
 
 /* An entry the current state cannot carry stays on the menu greyed - unless it
-   carries `?`, in which case it is left out. Invoking a greyed entry dispatches
-   nothing. */
+ * carries `?`, in which case it is left out. Invoking a greyed entry dispatches
+ * nothing. */
 static void t7_45_unusable_menu_entries_are_greyed(Window* win)
 {
     require_fixture_notes_txt();
@@ -287,7 +287,7 @@ static void t7_45_unusable_menu_entries_are_greyed(Window* win)
     expect(window_is_fullscreen(win), "the Enter fullscreen entry did not enter fullscreen");
 
     /* Inside fullscreen the roles swap: "Enter fullscreen" is gone and "Exit
-       fullscreen" appears. The toggle is not in the layout at all. */
+     * fullscreen" appears. The toggle is not in the layout at all. */
     expect(!menu_present(win, CMD_ENTER_FULLSCREEN), "Enter fullscreen is offered inside fullscreen");
     expect(menu_present(win, CMD_EXIT_FULLSCREEN), "Exit fullscreen is missing inside fullscreen");
     expect(!menu_present(win, CMD_TOGGLE_FULLSCREEN), "the menu carries the fullscreen toggle");
@@ -295,7 +295,7 @@ static void t7_45_unusable_menu_entries_are_greyed(Window* win)
     expect(!window_is_fullscreen(win), "the Exit fullscreen entry did not leave fullscreen");
 
     /* Neighbours: the first item with looping off has no previous one, and Prev
-       is not marked `?`, so it stays on the menu greyed. */
+     * is not marked `?`, so it stays on the menu greyed. */
     vo_set_index(window_view_order(win), 0);
     ui_invalidate(window_render(win));
 
@@ -363,11 +363,11 @@ static void t7_45_unusable_menu_entries_are_greyed(Window* win)
 /* -------------------------------------------------------------- T7.47 */
 
 /* Pan and zoom need media that actually shows something: with nothing loaded, or
-   with a file whose decode failed and whose error text stands in place of the
-   media, those entries are greyed and the band's zoom buttons are disabled.
-   "Open in default program", "Show in Explorer", "Rename file" and
-   "Copy filename" need only the file, so they are greyed only when there is no
-   file at all. */
+ * with a file whose decode failed and whose error text stands in place of the
+ * media, those entries are greyed and the band's zoom buttons are disabled.
+ * "Open in default program", "Show in Explorer", "Rename file" and
+ * "Copy filename" need only the file, so they are greyed only when there is no
+ * file at all. */
 static void t7_47_menu_entries_need_viewable_media(Window* win)
 {
     require_fixture_seed8_png();
@@ -476,7 +476,7 @@ static void t7_47_menu_entries_need_viewable_media(Window* win)
 /* -------------------------------------------------------------- T7.102 */
 
 /* The frame entries are on the menu only for animated media, are clickable
-   there, carry their own glyphs and dispatch their own commands. */
+ * there, carry their own glyphs and dispatch their own commands. */
 static void t7_102_menu_frame_entries(Window* win)
 {
     require_fixture_anim4_gif();
@@ -532,8 +532,8 @@ static void t7_102_menu_frame_entries(Window* win)
 /* -------------------------------------------------------------- T7.103 */
 
 /* "Copy filename" puts the absolute path of the file on screen onto the
-   clipboard. With no file it is on the menu but greyed, and invoking it copies
-   nothing. */
+ * clipboard. With no file it is on the menu but greyed, and invoking it copies
+ * nothing. */
 static void t7_103_menu_copy_filename(Window* win)
 {
     require_fixture_seed8_png();
@@ -582,7 +582,7 @@ static void t7_103_menu_copy_filename(Window* win)
 /* -------------------------------------------------------------- T7.104 */
 
 /* Mute is a soft override: the slider keeps the level, the media is silent, and
-   any level change unmutes. Unmuting restores the level that was there before. */
+ * any level change unmutes. Unmuting restores the level that was there before. */
 static void t7_104_mute_is_a_soft_override(Window* win)
 {
     require_fixture_video_av_mkv();
@@ -628,8 +628,8 @@ static void t7_104_mute_is_a_soft_override(Window* win)
 /* -------------------------------------------------------------- T7.65 */
 
 /* A menu is an object: two instances at once hold their own shortcut menu, their
-   own show count and their own entries, and emptying one leaves the other
-   intact. */
+ * own show count and their own entries, and emptying one leaves the other
+ * intact. */
 static void t7_65_menu_instances_are_independent(Window* win)
 {
     require_fixture_video_av_mkv();
@@ -673,7 +673,7 @@ static void t7_65_menu_instances_are_independent(Window* win)
 /* -------------------------------------------------------------- T7.92 */
 
 /* Each zoom-rule entry runs its own rule and carries the mark of the rule in
-   effect: exactly one of the four is marked, and a custom level marks none. */
+ * effect: exactly one of the four is marked, and a custom level marks none. */
 static void t7_92_zoom_rule_entries_set_and_mark_the_rule(Window* win)
 {
     require_fixture_media100x50_ppm();
@@ -731,9 +731,9 @@ static void t7_92_zoom_rule_entries_set_and_mark_the_rule(Window* win)
 /* -------------------------------------------------------------- T7.94 */
 
 /* The layout is the config: reordering moves entries, `-` inserts a separator,
-   `:{...}` nests a sub-menu that opens on hover, a quoted label carries no
-   command, `?` hides an entry the state cannot use, and an unusable layout is
-   rejected with a warning while the old one stays. */
+ * `:{...}` nests a sub-menu that opens on hover, a quoted label carries no
+ * command, `?` hides an entry the state cannot use, and an unusable layout is
+ * rejected with a warning while the old one stays. */
 static void t7_94_menu_layout_config(Window* win)
 {
     Config* cfg = window_config(win);
@@ -759,7 +759,7 @@ static void t7_94_menu_layout_config(Window* win)
     expect(test_p7_menu_index_of(win, CMD_PREV) == 1, "Previous is not second");
 
     /* A sub-menu nested inside another one: the header repeats itself as the
-       first item of its own sub-menu, where a click can run it. */
+     * first item of its own sub-menu, where a click can run it. */
     expect(config_set(cfg, "menu-items", "prev:{prev, next, settings:{settings, close}}"),
            "a nested layout was rejected");
     int prev_at = -1;
@@ -790,7 +790,7 @@ static void t7_94_menu_layout_config(Window* win)
     expect(test_ui_menu_item_icon_at(m, -1, pan_at) == CMD_ICON_PAN,
            "the label entry has glyph %d", test_ui_menu_item_icon_at(m, -1, pan_at));
     /* A header entry sends no command of its own: the system hands it the
-       sub-menu handle as its id, so clicking it only opens the sub-menu. */
+     * sub-menu handle as its id, so clicking it only opens the sub-menu. */
     int pan_runs = test_input_command_exec_count(win, CMD_PAN_LEFT);
     expect(!test_ui_menu_invoke_at(m, -1, pan_at), "the header entry was invoked as a command");
     expect(test_input_command_exec_count(win, CMD_PAN_LEFT) == pan_runs, "the header entry panned the media");
@@ -840,9 +840,9 @@ static void t7_94_menu_layout_config(Window* win)
 /* -------------------------------------------------------------- T7.95 */
 
 /* An entry with a key binding shows it in a second column; the column follows
-   the binding config and is absent for the keyless entries and for separators. */
+ * the binding config and is absent for the keyless entries and for separators. */
 /* The binding column of the entry carrying `cmd`, heap string, NULL when there
-   is none. */
+ * is none. */
 static char* menu_shortcut(Window* win, Command cmd)
 {
     int parent = 0, index = 0;
@@ -933,7 +933,7 @@ static void t7_95_menu_entries_show_their_bindings(Window* win)
            with, without);
 
     /* An entry that opens a sub-menu leaves room for the system's arrow, so the
-       column moves left instead of running under it. */
+     * column moves left instead of running under it. */
     config_set(cfg, "menu-items", "copy_filename");
     int plain = menu_width_at(win, -1, 0);
     config_set(cfg, "menu-items", "copy_filename:{next}");
@@ -950,7 +950,7 @@ static void t7_95_menu_entries_show_their_bindings(Window* win)
 /* -------------------------------------------------------------- T7.96 */
 
 /* The keyboard menu key opens the context menu: a key trigger like any other,
-   so it can be rebound or taken away. */
+ * so it can be rebound or taken away. */
 static void t7_96_menu_key_opens_the_menu(Window* win)
 {
     Config* cfg = window_config(win);
@@ -996,9 +996,9 @@ static void t7_96_menu_key_opens_the_menu(Window* win)
 /* -------------------------------------------------------------- T7.97 */
 
 /* An entry written with a sub-menu is a header: clicking it opens the sub-menu
-   and runs nothing. A command header is written again as the first item of its
-   own sub-menu; a layout that does not write it again leaves the command
-   unreachable there. A label-only header has no command to write. */
+ * and runs nothing. A command header is written again as the first item of its
+ * own sub-menu; a layout that does not write it again leaves the command
+ * unreachable there. A label-only header has no command to write. */
 static void t7_97_a_header_runs_its_command_as_the_first_sub_entry(Window* win)
 {
     Config* cfg = window_config(win);
@@ -1061,7 +1061,7 @@ static void t7_97_a_header_runs_its_command_as_the_first_sub_entry(Window* win)
 /* -------------------------------------------------------------- T7.100 */
 
 /* The sub-menu's playback entry is the one the state calls for, invoking it
-   takes that action, and the entry swaps as the state flips. */
+ * takes that action, and the entry swaps as the state flips. */
 static void t7_100_play_pause_entries_take_the_action_they_name(Window* win)
 {
     require_fixture_anim4_gif();

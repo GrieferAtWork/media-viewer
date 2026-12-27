@@ -12,16 +12,16 @@
 #include "../util.h"
 
 /* --------------------------------------------------------------------------
-   .ani: a RIFF/ACON container. Chunks are a fourcc plus a 4-byte length:
-   'anih' (the 36-byte animation header), optional 'rate' and 'seq ' tables of
-   cSteps DWORDs, an optional INFO list, and a LIST chunk typed 'fram' holding
-   one 'icon' chunk per unique frame, each a complete CUR resource.
+ * .ani: a RIFF/ACON container. Chunks are a fourcc plus a 4-byte length:
+ * 'anih' (the 36-byte animation header), optional 'rate' and 'seq ' tables of
+ * cSteps DWORDs, an optional INFO list, and a LIST chunk typed 'fram' holding
+ * one 'icon' chunk per unique frame, each a complete CUR resource.
 
-   A step is a playback position: step i shows frame seq[i] when a 'seq' chunk
-   exists, frame i otherwise, and is held for rate[i] jiffies when a 'rate' chunk
-   exists, jifRate otherwise. The handler's frames are the steps, so the loader's
-   frame count is cSteps. doc/decoders/ani.md.
-   -------------------------------------------------------------------------- */
+ * A step is a playback position: step i shows frame seq[i] when a 'seq' chunk
+ * exists, frame i otherwise, and is held for rate[i] jiffies when a 'rate' chunk
+ * exists, jifRate otherwise. The handler's frames are the steps, so the loader's
+ * frame count is cSteps. doc/decoders/ani.md.
+ * -------------------------------------------------------------------------- */
 
 #define ANI_HEAD_BYTES  12
 #define ANI_CHUNK_BYTES 8
@@ -462,7 +462,7 @@ static LoadStatus ani_decode_step(AniCtx* c, int step, Image* out,
     if (st != LOAD_OK) return st;
 
     /* A frame shown by several steps is kept so the repeat does not read the
-       file again. */
+     * file again. */
     if (fr->uses > 1) {
         Image kept;
         image_init(&kept, c->app);

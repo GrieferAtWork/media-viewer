@@ -17,11 +17,11 @@
 #include "stubs.h"
 
 /* --------------------------------------------------------------------------
-   The layer list the Layers button of the control bar opens: a pop-up window
-   owned by the main window, painted with one entry per layer of the media on
-   screen. It faces the centre of the window; the press that opened it is handed
-   to it, so the pointer can be dragged onto an entry and released there.
-   -------------------------------------------------------------------------- */
+ * The layer list the Layers button of the control bar opens: a pop-up window
+ * owned by the main window, painted with one entry per layer of the media on
+ * screen. It faces the centre of the window; the press that opened it is handed
+ * to it, so the pointer can be dragged onto an entry and released there.
+ * -------------------------------------------------------------------------- */
 
 static LRESULT CALLBACK layer_menu_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
 
@@ -44,8 +44,8 @@ static void menu_repaint(LayerMenu* m)
 }
 
 /* The box the list takes and where it sits: its edge along the bar lines up with
-   the far edge of the button, its edge across the bar touches the pointer, and
-   it grows towards the centre of the window. */
+ * the far edge of the button, its edge across the bar touches the pointer, and
+ * it grows towards the centre of the window. */
 static bool menu_place(LayerMenu* m, int press_x, int press_y)
 {
     app_assert(m != NULL);
@@ -96,9 +96,9 @@ static bool menu_place(LayerMenu* m, int press_x, int press_y)
 }
 
 /* The list is a pop-up window owned by the main window rather than a child of it:
-   the band is painted into the window's own client area, so a child window sitting
-   in that area is overpainted by it. The box is kept in client coordinates; the
-   window is placed in screen coordinates. */
+ * the band is painted into the window's own client area, so a child window sitting
+ * in that area is overpainted by it. The box is kept in client coordinates; the
+ * window is placed in screen coordinates. */
 static void menu_window_pos(LayerMenu* m)
 {
     POINT origin = { m->_x, m->_y };
@@ -145,7 +145,7 @@ static void menu_show(LayerMenu* m, int press_x, int press_y)
         gle_warnif(!app_ClientToScreen(window_app(m->_owner_window), window_handle(m->_owner_window), &origin));
 
         /* A pop-up window is its own window, so it is only shown where windows
-           are shown at all: the self-test keeps it off the screen. */
+         * are shown at all: the self-test keeps it off the screen. */
         DWORD style = WS_POPUP | (stubs_active() ? 0 : WS_VISIBLE);
 
         m->_hwnd = app_CreateWindowExW(window_app(m->_owner_window), 0, class_name, L"Layers", style,
@@ -251,7 +251,7 @@ bool layer_menu_pointer_up(LayerMenu* menu, int x, int y)
     int hit = menu_hit(menu, x, y);
     if (hit < 0) {
         /* A release on the button that opened the list leaves it standing; one
-           anywhere else is a click outside it. */
+         * anywhere else is a click outside it. */
         int bx = 0, by = 0, bw = 0, bh = 0;
         if (ui_bar_control_box(window_bar(menu->_owner_window), SLOT_LAYERS, &bx, &by, &bw, &bh) &&
             x >= bx && x < bx + bw && y >= by && y < by + bh)
@@ -284,7 +284,7 @@ bool layer_menu_pointer_move(LayerMenu* menu, int x, int y)
 }
 
 /* WM_PAINT and the pointer events of the popup window: its coordinates are
-   relative to itself, the client point is the list's box plus them. */
+ * relative to itself, the client point is the list's box plus them. */
 static LRESULT CALLBACK layer_menu_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
     LayerMenu* menu = (LayerMenu*)app_GetWindowLongPtrW(mainthread_try_getapp(), hwnd, GWLP_USERDATA);
@@ -359,7 +359,7 @@ static LRESULT CALLBACK layer_menu_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
 
         case WM_KEYDOWN:
             /* With the list focused the keys steer it: the cursor walks the
-               entries, Enter or Space flips the one it stands on. */
+             * entries, Enter or Space flips the one it stands on. */
             if (wp == VK_ESCAPE) { layer_menu_close(menu); return 0; }
             if (wp == VK_UP || wp == VK_DOWN) {
                 int next = menu->_hot < 0 ? 0 : menu->_hot + (wp == VK_UP ? -1 : 1);

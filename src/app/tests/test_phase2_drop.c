@@ -21,13 +21,13 @@
 #include "../ui_bar.h"
 
 /* --------------------------------------------------------------------------
-   Drops: the window is a drop target for the shell (WM_DROPFILES) and for an
-   OLE drag (IDropTarget). A dropped file replaces what is on screen the way a
-   command-line file does. These tests build their own data object and hand it
-   to the window's target.
-   -------------------------------------------------------------------------- */
+ * Drops: the window is a drop target for the shell (WM_DROPFILES) and for an
+ * OLE drag (IDropTarget). A dropped file replaces what is on screen the way a
+ * command-line file does. These tests build their own data object and hand it
+ * to the window's target.
+ * -------------------------------------------------------------------------- */
 /* A one-file data object: a descriptor plus contents, as a block or a stream,
-   or the shell's CF_HDROP list of real paths. */
+ * or the shell's CF_HDROP list of real paths. */
 typedef struct TestDropObject {
     IDataObject          _iface;          /* the COM interface: must be first */
     const wchar_t*       _name;           /* [const] name in the descriptor */
@@ -387,7 +387,7 @@ static DWORD drop_on_window(Window* win, TestDropObject* obj)
 }
 
 /* A CF_HDROP block: the header followed by `count` NUL-terminated wide names and
-   a final empty name. Heap-allocated; `*out_size` is its length. */
+ * a final empty name. Heap-allocated; `*out_size` is its length. */
 static char* make_hdrop_block(const wchar_t* const* names, int count, size_t* out_size)
 {
     size_t chars = 1;   /* the terminating empty name */
@@ -464,7 +464,7 @@ static size_t feed_written(Window* win)
 /* --------------------------------------------------------------- T2.19 */
 
 /* An OLE drop shows the file: DROPEFFECT_COPY, its contents come through a named
-   pipe under the dropped name, the title names it, and it is loaded. */
+ * pipe under the dropped name, the title names it, and it is loaded. */
 static void t2_19_ole_drop_shows_file(Window* win)
 {
     require_fixture_seed16_png();
@@ -510,7 +510,7 @@ static void t2_19_ole_drop_shows_file(Window* win)
 /* --------------------------------------------------------------- T2.20 */
 
 /* The drop re-initializes the view order: a seeded order of three is replaced by
-   the dropped file, the cursor starts at it, the window keeps its size and bar. */
+ * the dropped file, the cursor starts at it, the window keeps its size and bar. */
 static void t2_20_drop_reinitializes_view_order(Window* win)
 {
     require_fixture_seed16_png();
@@ -518,7 +518,7 @@ static void t2_20_drop_reinitializes_view_order(Window* win)
     require_fixture_seed8_png();
     Config* cfg = window_config(win);
     /* The bar rule hides the band for a still image; the shell itself is what a
-       drop must keep. */
+     * drop must keep. */
     config_set(cfg, "control-bar-visibility", "always");
 
     Frame* scene = test_scene(win, "seed16.png", 640, 480);
@@ -643,7 +643,7 @@ static void t2_23_drop_without_contents(Window* win)
 /* --------------------------------------------------------------- T2.24 */
 
 /* The shell route: WM_DROPFILES with a CF_HDROP block opens the first entry that
-   is a file; a directory listed first is skipped. */
+ * is a file; a directory listed first is skipped. */
 static void t2_24_shell_drop_files(Window* win)
 {
     require_fixture_seed16_png();
@@ -702,7 +702,7 @@ static void t2_24_shell_drop_files(Window* win)
 /* --------------------------------------------------------------- T2.25 */
 
 /* An OLE drop that carries the shell's CF_HDROP list opens the file under its
-   original path: nothing is staged, the directory listed first is skipped. */
+ * original path: nothing is staged, the directory listed first is skipped. */
 static void t2_25_ole_hdrop_keeps_original_path(Window* win)
 {
     require_fixture_seed16_png();
@@ -730,7 +730,7 @@ static void t2_25_ole_hdrop_keeps_original_path(Window* win)
     expect(test_render_wait_idle(window_render(win), 1000), "the dropped media never finished loading");
 
     /* The walk the drop starts clears the seeded list before the Explorer entries
-       arrive: the order is read once that walk has closed. */
+     * arrive: the order is read once that walk has closed. */
     expect(test_vo_wait_complete(window_view_order(win), 2000), "the dropped order never closed");
 
     const char* current = vo_current_path(window_view_order(win));
@@ -761,7 +761,7 @@ static void t2_25_ole_hdrop_keeps_original_path(Window* win)
 /* --------------------------------------------------------------- T2.26 */
 
 /* The DropTarget owns the feeder: a second drop ends the first feed and holds
-   exactly one of its own. */
+ * exactly one of its own. */
 static void t2_26_second_drop_replaces_the_feed(Window* win)
 {
     require_fixture_seed16_png();

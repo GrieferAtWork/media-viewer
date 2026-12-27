@@ -5,8 +5,8 @@
 #include <string.h>
 
 /* liblerc.lib is linked statically, so Lerc_c_api.h's prototypes must stay
-   plain: LERC_STATIC is what removes the dllimport decoration. The same define
-   is passed to the library by src\external\liblerc\build.bat. */
+ * plain: LERC_STATIC is what removes the dllimport decoration. The same define
+ * is passed to the library by src\external\liblerc\build.bat. */
 #ifndef LERC_STATIC
 #define LERC_STATIC
 #endif
@@ -18,11 +18,11 @@
 #include "../stream.h"
 
 /* --------------------------------------------------------------------------
-    liblerc (Lerc 4.3.1): the file is read whole into memory, lerc_getBlobInfo
-    reads the blob header and lerc_decode fills a raw array of the blob's own
-    data type, which is turned into 8-bit BGRA. One blob is one image, so
-    playback never advances on its own. doc/decoders/lerc.md.
-    -------------------------------------------------------------------------- */
+ * liblerc (Lerc 4.3.1): the file is read whole into memory, lerc_getBlobInfo
+ * reads the blob header and lerc_decode fills a raw array of the blob's own
+ * data type, which is turned into 8-bit BGRA. One blob is one image, so
+ * playback never advances on its own. doc/decoders/lerc.md.
+ * -------------------------------------------------------------------------- */
 
 #define LERC_READ_BLOCK 4096
 
@@ -95,7 +95,7 @@ static const char* lerc_status_text(lerc_status st)
 }
 
 /* The whole file into `out`. 1: read; 0: failed (reason in the last-error slot);
-   -1: cancelled. */
+ * -1: cancelled. */
 static int lerc_read_all(ByteSource* src, Buf* out,
                          CancelCheckFn cancel, void* cancel_cookie)
 {
@@ -160,7 +160,7 @@ static double lerc_value(const unsigned char* p, unsigned int dt)
 }
 
 /* 8 bits per sample: an 8-bit data type already is one (a signed char keeps its
-   bit pattern); every wider type is scaled from the blob's own value range. */
+ * bit pattern); every wider type is scaled from the blob's own value range. */
 static unsigned char lerc_sample(double v, double zMin, double zMax, unsigned int dt)
 {
     if (dt == LERC_DT_CHAR || dt == LERC_DT_BYTE)
@@ -175,7 +175,7 @@ static unsigned char lerc_sample(double v, double zMin, double zMax, unsigned in
 }
 
 /* Position of component `k` of pixel `px` in the decoded array: each band holds
-   its own run of pixels, inside a pixel the depth values are adjacent. */
+ * its own run of pixels, inside a pixel the depth values are adjacent. */
 static size_t lerc_index(size_t px, int k, int depth, size_t pixels)
 {
     return ((size_t)(k / depth) * pixels + px) * (size_t)depth + (size_t)(k % depth);
@@ -220,7 +220,7 @@ static LoadStatus lerc_raster(const unsigned char* blob, size_t blob_size,
     memset(info, 0, sizeof info);
 
     /* The data range is not requested: it is absent in older blobs, so the
-       decoded values themselves set the scale. */
+     * decoded values themselves set the scale. */
     lerc_status st = lerc_getBlobInfo(blob, (unsigned int)blob_size, info, NULL,
                                      (int)countof(info), 0);
     if (st != LERC_ERR_OK) {
@@ -298,7 +298,7 @@ static LoadStatus lerc_raster(const unsigned char* blob, size_t blob_size,
     }
 
     /* The blob's own decoded values set the scale: a wider data type is mapped
-       from its range to 0..255. */
+     * from its range to 0..255. */
     double comp_lo[4], comp_hi[4];
     lerc_data_range(raw, pixels, values, depth, elem, dt, valid, masks, comp_lo, comp_hi);
 

@@ -9,10 +9,10 @@
 #include "../tests/test_frame.h"
 
 /* --------------------------------------------------------------------------
-   ui_settings_tests.c - the hooks the self-test suite uses to reach the
-   settings dialog: tab selection, control handles, row and band rectangles.
-   They exist only in a build that carries the tests.
-   -------------------------------------------------------------------------- */
+ * ui_settings_tests.c - the hooks the self-test suite uses to reach the
+ * settings dialog: tab selection, control handles, row and band rectangles.
+ * They exist only in a build that carries the tests.
+ * -------------------------------------------------------------------------- */
 
 #ifndef WITHOUT_TESTS
 
@@ -228,7 +228,7 @@ bool test_settings_scroll(const SettingsWindow* s, int* max, int* pos)
 }
 
 /* Scroll the page until the row of `key` is inside the page window: rows below
-   its bottom are clipped by it and paint nothing. */
+ * its bottom are clipped by it and paint nothing. */
 bool test_settings_reveal_row(const SettingsWindow* s, const char* key)
 {
     app_assert(s != NULL);
@@ -297,7 +297,7 @@ int test_settings_strip_height(const SettingsWindow* s)
 }
 
 /* Rows the strip wrapped the tabs into: the tab items sit on that many distinct
-   rows. */
+ * rows. */
 int test_settings_strip_rows(const SettingsWindow* s)
 {
     app_assert(s != NULL);
@@ -314,7 +314,7 @@ int test_settings_strip_rows(const SettingsWindow* s)
 }
 
 /* The rectangle a key's control occupies, in the settings window's client
-   coordinates. */
+ * coordinates. */
 bool test_settings_row_rect(const SettingsWindow* s, const char* key,
                             int* x, int* y, int* w, int* h)
 {

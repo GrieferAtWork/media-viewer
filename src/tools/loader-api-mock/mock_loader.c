@@ -6,23 +6,23 @@
 #include <string.h>
 
 /* ===========================================================================
-   Mock animation decoder: a dummy "MOCK" container written by mock_consumer.c,
-   showing how a real decoder satisfies the interface - streaming, looping,
-   seeking, thumbnails, cancellation - without a third-party library.
+ * Mock animation decoder: a dummy "MOCK" container written by mock_consumer.c,
+ * showing how a real decoder satisfies the interface - streaming, looping,
+ * seeking, thumbnails, cancellation - without a third-party library.
 
-   Layout (little endian): "MOCK", u16 w, h, frames, delay_ms, u16 loops (0 =
-   forever, 1 = once, N = N passes then pause), u8 has_thumbnail, optional u16
-   tw/th plus tw*th*4 RGBA, then `frames` x ("FRAM" + w*h*4 RGBA).
+ * Layout (little endian): "MOCK", u16 w, h, frames, delay_ms, u16 loops (0 =
+ * forever, 1 = once, N = N passes then pause), u8 has_thumbnail, optional u16
+ * tw/th plus tw*th*4 RGBA, then `frames` x ("FRAM" + w*h*4 RGBA).
 
-   `open` reads the 15-byte header and the thumbnail record only.
-   =========================================================================== */
+ * `open` reads the 15-byte header and the thumbnail record only.
+ * =========================================================================== */
 
 #define MOCK_MAGIC "MOCK"
 #define MOCK_ROW_BLOCK 32     /* rows read per chunk: the cancellation probe point */
 
 typedef struct MockCtx {
-    char*       path;           /* [0..1] [owned] the file this context reads     */
-    FILE*       file;           /* [0..1] [owned] the handle the probe opened     */
+    char*       path;           /* [0..1] [owned] the file this context reads */
+    FILE*       file;           /* [0..1] [owned] the handle the probe opened */
     MediaFormat format;
 
     int w, h;
@@ -36,7 +36,7 @@ typedef struct MockCtx {
     long frames_offset;
 
     int next_index;           /* streaming cursor: the frame `next` will read */
-    Image first;              /* [owned] retained frame 0, in streaming mode    */
+    Image first;              /* [owned] retained frame 0, in streaming mode */
     bool  first_retained;
     bool  streaming;
     bool  seekable;
@@ -56,7 +56,7 @@ static long mock_frame_offset(const MockCtx* c, int index)
 }
 
 /* Read one whole frame from the current stream position into `dst`, checking
-   for cancellation between row blocks. Returns 0 on truncation. */
+ * for cancellation between row blocks. Returns 0 on truncation. */
 static int read_frame_into(MockCtx* c, Image* dst, CancelCheckFn cancel, void* cookie)
 {
     if (cancel && cancel(cookie)) return -1;
@@ -160,7 +160,7 @@ static LoadStatus mock_open(const char* path, const MediaProbe* probe,
     }
 
     /* A stream that cannot be re-positioned cannot be re-parsed for looping,
-       so streaming is refused and every frame has to be cached by the caller. */
+     * so streaming is refused and every frame has to be cached by the caller. */
     c->seekable = fseek(f, c->frames_offset, SEEK_SET) == 0;
     c->streaming = opts ? opts->stream_frames : true;
     if (!c->seekable) c->streaming = false;
@@ -214,7 +214,7 @@ static LoadStatus mock_load(MockCtx* c, ThumbnailSinkFn sink, void* sink_cookie,
     }
 
     /* Decode the first frame so the animation can start before the rest of
-       the file has been walked. */
+     * the file has been walked. */
     if (ensure_first(c, cancel, cancel_cookie) == -1) return LOAD_CANCELLED;
     if (!image_has_pixels(&c->first)) return LOAD_ERROR;
 
@@ -234,8 +234,8 @@ static LoadStatus mock_first(MockCtx* c, Image* out, bool last_call, FrameInfo* 
 
     if (last_call || !c->streaming) {
         /* Ownership of frame 0 moves to the caller: either this is the last
-           call the caller will make on this context, or the caller caches
-           frames itself (a non-seekable stream cannot be re-parsed). */
+         * call the caller will make on this context, or the caller caches
+         * frames itself (a non-seekable stream cannot be re-parsed). */
         image_fini(out);
         out->w = c->first.w;
         out->h = c->first.h;
@@ -326,11 +326,11 @@ bool mock_first_retained(const LoaderCtx* ctx_)
 }
 
 /* --------------------------------------------------------------------------
-   The "vector" mock: geometry known at open, pixels produced per render. This
-   is the shape a nanosvg handler would take: `first` gives the UI the natural
-   size without a bitmap, `raster` produces the pixels for one zoom/region and
-   the caller discards them after blitting.
-   -------------------------------------------------------------------------- */
+ * The "vector" mock: geometry known at open, pixels produced per render. This
+ * is the shape a nanosvg handler would take: `first` gives the UI the natural
+ * size without a bitmap, `raster` produces the pixels for one zoom/region and
+ * the caller discards them after blitting.
+ * -------------------------------------------------------------------------- */
 
 typedef struct VecCtx {
     char* path;      /* [0..1] [owned] the file this context reads */
@@ -366,8 +366,8 @@ static LoadStatus vec_open(const char* path, const MediaProbe* probe,
     c->path = (char*)malloc(strlen(path) + 1);
     if (c->path) strcpy(c->path, path);
     /* Done with the stream: a real handler parses the vector source here, so
-       that `raster` - called from the UI thread - does no I/O and changes
-       nothing in the context. */
+     * that `raster` - called from the UI thread - does no I/O and changes
+     * nothing in the context. */
     fclose(f);
 
     if (info) {
@@ -394,7 +394,7 @@ static LoadStatus vec_raster(const LoaderCtx* ctx_, Image* out, const RasterRequ
     }
 
     /* Stand-in for nsvg_raster(): a gradient whose period follows the zoom, so
-       a zoom change visibly moves the geometry without any cached bitmap. */
+     * a zoom change visibly moves the geometry without any cached bitmap. */
     if (!image_reuse(out, req->dst_w, req->dst_h)) {
         util_set_error("out of memory for a raster");
         return LOAD_ERROR;
@@ -425,8 +425,8 @@ static void vec_close(LoaderCtx* ctx_)
 }
 
 /* --------------------------------------------------------------------------
-   The registry: capability is expressed by which entry points are non-NULL.
-   -------------------------------------------------------------------------- */
+ * The registry: capability is expressed by which entry points are non-NULL.
+ * -------------------------------------------------------------------------- */
 static const Loader g_loaders[] = {
     /* animated mock: frame 0 + streaming frames + seeking */
     { "mock anim",  KIND_IMAGE, { FMT_MOCK, FMT_UNKNOWN },
@@ -457,7 +457,7 @@ bool loader_rasterizes(const Loader* l)     { return l && l->raster != NULL; }
 bool loader_can_seek(const Loader* l)       { return l && l->seek != NULL; }
 
 /* A handler is ready when it can open a stream and produce *something*: a
-   decoded frame, or a raster for a format that is rendered on demand. */
+ * decoded frame, or a raster for a format that is rendered on demand. */
 bool loader_decoder_ready(const Loader* l)
 {
     return l && l->open && l->close && (l->first || l->raster);

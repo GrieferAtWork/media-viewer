@@ -25,16 +25,16 @@ of a unit is a separate `Media` with its own loader thread.
 ```c
 struct Media {                      /* members are private to media.c (_) */
     Window*             _owner_window;  /* [1..1] [const] the window the item is shown in; NULL
-                                          once `media_destroy` has emptied the item and handed
-                                          it to `_loader` */
+                                         * once `media_destroy` has emptied the item and handed
+                                         * it to `_loader` */
     LoaderThread        _loader;    /* [owned] the thread that decodes and plays this item */
     Image               _pixels;    /* the pixels the pane composites: this item's own
-                                       buffer, or a view of a frame playback owns; empty
-                                       while a video shows a frame */
+                                     * buffer, or a view of a frame playback owns; empty
+                                     * while a video shows a frame */
     const AVFrame*      _video_frame; /* [0..1] the frame a video item displays, a view
-                                       of the picture its playback object queued */
+                                       * of the picture its playback object queued */
     SwsContext*         _sws;       /* [0..1] [owned] the scale that put the last video
-                                       frame into the world buffer */
+                                     * frame into the world buffer */
     char*               _error;     /* [0..1] [owned] why the item has no pixels */
     char*               _path;      /* [0..1] [owned] the file the pixels came from */
     WatchHandle*        _watch;     /* [0..1] [owned] the item's file in the window's change watch */
@@ -42,34 +42,34 @@ struct Media {                      /* members are private to media.c (_) */
     const Loader*       _handler;   /* [0..1] the handler that served it */
     bool                _preview;   /* _pixels came from a preview stage */
     int                 _preview_w, _preview_h;  /* the media's own resolution as the
-                                                   latest stage reported it; the view
-                                                   is zoomed against it while a preview
-                                                   is on screen */
+                                                  * latest stage reported it; the view
+                                                  * is zoomed against it while a preview
+                                                  * is on screen */
     int                 _frames;    /* 1 for a still, 0 when unknown */
     int                 _loops;     /* 0 = forever, 1 = once, N = N passes */
     int                 _rect_x0, _rect_y0, _rect_x1, _rect_y1;  /* on-screen rect */
     long long           _content_gen;  /* bumped whenever _pixels' pixels change */
 
     TextView            _textview;  /* [valid_if(_kind == KIND_TEXT)] [owned] the pane
-                                      of a text item */
+                                     * of a text item */
     Transform           _view;      /* the zoom/pan of the pane */
     LayerState*         _layers;    /* [0..1] [owned] [0.._layer_count] the layers of
-                                       this item's picture: `visible` is what the picture
-                                       is composited with, `file_visible` what the file
-                                       gives */
+                                     * this item's picture: `visible` is what the picture
+                                     * is composited with, `file_visible` what the file
+                                     * gives */
     int                 _layer_count;
     bool                _layers_dirty; /* the layer visibility differs from what the item
-                                        opened with, so there is something to remember */
+                                        * opened with, so there is something to remember */
     TextDoc             _text;      /* [0..1] [owned] the document a text item holds while
-                                       it sits in the preload cache; empty once its pane
-                                       takes it */
+                                     * it sits in the preload cache; empty once its pane
+                                     * takes it */
     bool                _inherited; /* _view came from the item this one replaces */
     bool                _text_pending; /* the saved reading place goes back into the pane
-                                        once the pane has its on-screen size */
+                                        * once the pane has its on-screen size */
     MediaOverlay        _overlay;   /* [owned] loading text, error view, its buttons */
     Anim*               _anim;      /* [0..1] [owned] the playback: the UI thread reads
-                                      it plainly, other threads only through
-                                      media_anim_ref [lock(_anim_lock)] */
+                                     * it plainly, other threads only through
+                                     * media_anim_ref [lock(_anim_lock)] */
 
     LoaderCtx*          _vec_ctx;   /* [0..1] [owned] the context of a raster-per-paint item */
     int                 _vec_w, _vec_h;    /* [valid_if(_vec_ctx)] the drawing's natural size */

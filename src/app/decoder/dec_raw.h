@@ -6,11 +6,11 @@
 #include "../loader.h"
 
 /* --------------------------------------------------------------------------
-   dec_raw.c - camera raw through LibRaw: open identifies the file and reports
-   its size, load hands over the embedded preview when the file carries one,
-   first unpacks the raw plane and delivers the processed image as 8-bit BGRA.
-   doc/decoders/raw.md.
-   -------------------------------------------------------------------------- */
+ * dec_raw.c - camera raw through LibRaw: open identifies the file and reports
+ * its size, load hands over the embedded preview when the file carries one,
+ * first unpacks the raw plane and delivers the processed image as 8-bit BGRA.
+ * doc/decoders/raw.md.
+ * -------------------------------------------------------------------------- */
 
 LoadStatus dec_raw_open(ByteSource* src, const LoaderOptions* opts,
                         CancelCheckFn cancel, void* cancel_cookie,

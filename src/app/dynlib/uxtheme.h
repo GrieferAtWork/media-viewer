@@ -2,8 +2,7 @@
  * uxtheme.h - the visual-theme functions reached through LoadLibrary/
  * GetProcAddress. Nothing links against uxtheme.lib: the entry points are
  * function pointers in the LibUxtheme singleton, which comes up the first time
- * a control bar needs its themed button face. doc/icons.md.
- */
+ * a control bar needs its themed button face. doc/icons.md. */
 #ifndef APP_DYNLIB_UXTHEME_H
 #define APP_DYNLIB_UXTHEME_H
 

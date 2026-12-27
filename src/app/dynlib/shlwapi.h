@@ -2,8 +2,7 @@
  * shlwapi.h - StrCmpLogicalW reached through LoadLibrary/GetProcAddress. Nothing
  * links against shlwapi.lib: the entry point is a function pointer in the
  * LibShlwapi singleton, which comes up the first time a name has to be compared
- * the way Explorer compares them. doc/vieworder.md.
- */
+ * the way Explorer compares them. doc/vieworder.md. */
 #ifndef APP_DYNLIB_SHLWAPI_H
 #define APP_DYNLIB_SHLWAPI_H
 

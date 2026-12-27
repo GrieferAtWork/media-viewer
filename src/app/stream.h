@@ -7,16 +7,16 @@
 #include "mediatype.h"
 
 /* --------------------------------------------------------------------------
-   stream.c - the byte source a decoder reads a file through. The handle the type
-   probe opened is handed to exactly one decoder, so a file is opened once; a
-   handle that cannot be re-wound is read in one pass. doc/decoders/index.md.
-   -------------------------------------------------------------------------- */
+ * stream.c - the byte source a decoder reads a file through. The handle the type
+ * probe opened is handed to exactly one decoder, so a file is opened once; a
+ * handle that cannot be re-wound is read in one pass. doc/decoders/index.md.
+ * -------------------------------------------------------------------------- */
 
 typedef struct ByteSource {
     FILE*                 file;      /* [0..1] [owned] the handle; NULL after source_close */
     bool                  seekable;  /* the handle can be re-wound, decided at open */
     unsigned char*        head;      /* [0..1] [owned] the bytes the probe read; NULL
-                                      once the handle was re-wound */
+                                      * once the handle was re-wound */
     size_t                head_len;  /* bytes in `head` */
     size_t                head_pos;  /* bytes of `head` already handed out */
 } ByteSource;

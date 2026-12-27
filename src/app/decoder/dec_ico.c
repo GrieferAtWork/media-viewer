@@ -15,15 +15,15 @@
 #include "../stream.h"
 
 /* --------------------------------------------------------------------------
-   .ico and .cur: 6-byte header, one 16-byte directory entry per image, then the
-   images. Each entry is a frame (size 0 means 256) whose delay is
-   FRAME_DELAY_FOREVER. The image at an entry's offset is either a bare
-   BITMAPINFOHEADER - whose declared height includes the rows of the 1-bit AND
-   mask - or a whole PNG. A cursor (type 2) keeps its hotspot in the record's
-   planes and bit-count fields, which are not read: the depth comes from the
-   entry's BITMAPINFOHEADER. The probe's handle is reused: a re-windable one seeks
-   by entry offset, otherwise the file is walked in order. doc/decoders/ico.md.
-   -------------------------------------------------------------------------- */
+ * .ico and .cur: 6-byte header, one 16-byte directory entry per image, then the
+ * images. Each entry is a frame (size 0 means 256) whose delay is
+ * FRAME_DELAY_FOREVER. The image at an entry's offset is either a bare
+ * BITMAPINFOHEADER - whose declared height includes the rows of the 1-bit AND
+ * mask - or a whole PNG. A cursor (type 2) keeps its hotspot in the record's
+ * planes and bit-count fields, which are not read: the depth comes from the
+ * entry's BITMAPINFOHEADER. The probe's handle is reused: a re-windable one seeks
+ * by entry offset, otherwise the file is walked in order. doc/decoders/ico.md.
+ * -------------------------------------------------------------------------- */
 
 #define ICO_HEADER_BYTES 6
 #define ICO_ENTRY_BYTES  16
@@ -71,7 +71,7 @@ static bool mask_bit(const unsigned char* mask, int w, int row, int x)
 }
 
 /* Parse a CUR/ICO directory held in memory: 6-byte header, then 16 bytes per
-   record. The record array is heap-allocated for the caller. */
+ * record. The record array is heap-allocated for the caller. */
 LoadStatus ico_directory_parse(const unsigned char* blob, size_t len,
                                IcoEntry** out, int* out_count)
 {
@@ -221,7 +221,7 @@ static LoadStatus ico_decode_png(const unsigned char* data, size_t len, Image* o
 }
 
 /* A BMP entry: the BITMAPINFOHEADER has no 'BM' signature, so the image begins
-   with the header itself. */
+ * with the header itself. */
 static LoadStatus ico_decode_bmp(const IcoEntry* e, const unsigned char* data,
                                  size_t len, Image* out)
 {
@@ -332,7 +332,7 @@ static LoadStatus ico_decode_bmp(const IcoEntry* e, const unsigned char* data,
 }
 
 /* Decode record `e` from the bytes of that record: `blob` holds the record's
-   image, `len` how many of them are readable. */
+ * image, `len` how many of them are readable. */
 LoadStatus ico_decode_record(const IcoEntry* e, const unsigned char* blob, size_t len,
                              Image* out)
 {

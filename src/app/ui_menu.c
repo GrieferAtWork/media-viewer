@@ -21,16 +21,16 @@
 #include "menu_layout.h"
 
 /* --------------------------------------------------------------------------
-   The right-click menu: its entries and their order come from the `menu-items`
-   config key (doc/config.md), so the layout is the one the user asked for.
-   Entries are MF_OWNERDRAW (glyph, name, and the key binding in a second
-   column) with id MENU_COMMAND_BASE + Command for a command, and
-   MENU_LABEL_ID_BASE + n for a label-only entry. Sub-menus are MF_POPUP items
-   whose id is the sub-menu handle, opened on hover or click; the layout writes
-   a command header again as the first entry of its own sub-menu. A UIMenu is an
-   instance the caller supplies.
-   Greying and coverage: doc/rendering.md.
-   -------------------------------------------------------------------------- */
+ * The right-click menu: its entries and their order come from the `menu-items`
+ * config key (doc/config.md), so the layout is the one the user asked for.
+ * Entries are MF_OWNERDRAW (glyph, name, and the key binding in a second
+ * column) with id MENU_COMMAND_BASE + Command for a command, and
+ * MENU_LABEL_ID_BASE + n for a label-only entry. Sub-menus are MF_POPUP items
+ * whose id is the sub-menu handle, opened on hover or click; the layout writes
+ * a command header again as the first entry of its own sub-menu. A UIMenu is an
+ * instance the caller supplies.
+ * Greying and coverage: doc/rendering.md.
+ * -------------------------------------------------------------------------- */
 
 /* Labels are ASCII: every one is a static literal handed out as-is. */
 const char* ui_menu_label(Command cmd)
@@ -111,9 +111,9 @@ static bool menu_action_shown(const UIMenu* m, Command cmd)
 }
 
 /* An entry is clickable only when the current state carries it: no neighbour, no
-   fullscreen to enter or leave, nothing on screen to pan or zoom. Reloading,
-   opening a file externally, revealing it in Explorer, renaming it and copying its
-   name need only the file. */
+ * fullscreen to enter or leave, nothing on screen to pan or zoom. Reloading,
+ * opening a file externally, revealing it in Explorer, renaming it and copying its
+ * name need only the file. */
 static bool menu_action_clickable(const UIMenu* m, Command cmd)
 {
     Render* r = window_render(m->_owner_window);
@@ -139,7 +139,7 @@ static bool menu_action_clickable(const UIMenu* m, Command cmd)
         case CMD_PAN_DOWN:        return viewable;
         case CMD_AUTO_SEPARATOR:  return split_active(render_split(window_render(m->_owner_window)));
         /* Of the two playback entries, only the one the state calls for runs:
-           a running media has nothing to play, a stopped one nothing to pause. */
+         * a running media has nothing to play, a stopped one nothing to pause. */
         case CMD_PLAY:            return ui_bar_playable(window_bar(m->_owner_window)) &&
                                      !ui_bar_playing(window_bar(m->_owner_window));
         case CMD_PAUSE:           return ui_bar_playing(window_bar(m->_owner_window));
@@ -170,7 +170,7 @@ static int menu_dpi(const UIMenu* m)
 }
 
 /* The text an entry carries: the label written in the layout, otherwise the
-   command's own. */
+ * command's own. */
 static const char* menu_entry_label(const MenuEntry* e)
 {
     if (e->label) return e->label;
@@ -186,7 +186,7 @@ static int menu_entry_icon(const MenuEntry* e)
 }
 
 /* Lettering of a key trigger in the menu: every word capitalised, `_` shown as
-   a space ("Ctrl+Shift+F11"). The .ini text is untouched. */
+ * a space ("Ctrl+Shift+F11"). The .ini text is untouched. */
 static void titlecase_trigger(char* s)
 {
     bool word_start = true;
@@ -198,7 +198,7 @@ static void titlecase_trigger(char* s)
 }
 
 /* The key bindings of an entry, in a second column. Heap string, NULL when the
-   command has no key trigger. */
+ * command has no key trigger. */
 static char* menu_entry_shortcut(const UIMenu* m, const MenuEntry* e)
 {
     if (e->cmd == CMD_NONE) return NULL;
@@ -226,7 +226,7 @@ static char* menu_entry_shortcut(const UIMenu* m, const MenuEntry* e)
 }
 
 /* true when `cmd` is one of the four zoom rules and the media on screen is under
-   exactly that rule. */
+ * exactly that rule. */
 static bool menu_rule_is_active(const UIMenu* m, Command cmd)
 {
     if (cmd < CMD_ZOOM_AUTO || cmd > CMD_ZOOM_HUNDRED) return false;
@@ -281,7 +281,7 @@ static int menu_text_width(UIMenu* m, const char* text)
 }
 
 /* The width the system's sub-menu arrow takes at the right edge of an entry
-   that opens a sub-menu: 0 when it opens none. */
+ * that opens a sub-menu: 0 when it opens none. */
 static int menu_arrow_px(UIMenu* m, const MenuEntry* e)
 {
     if (!e->submenu) return 0;
@@ -289,7 +289,7 @@ static int menu_arrow_px(UIMenu* m, const MenuEntry* e)
 }
 
 /* The size an entry needs: glyph, label, and the binding column when there is
-   one. */
+ * one. */
 bool ui_menu_entry_size(UIMenu* m, MenuEntry* e, int* out_w, int* out_h)
 {
     int dpi = menu_dpi(m);
@@ -331,9 +331,9 @@ static void node_register(UIMenu* m, MenuEntry* e, HMENU parent, UINT_PTR id, in
 }
 
 /* The entries of the "Layers" sub-menu: one per layer of the media on screen,
-   in the order the file lists them. A painted layer carries the tick glyph; a
-   hidden one carries none. The name comes from the file, or from the layer's
-   position when the file gives none. */
+ * in the order the file lists them. A painted layer carries the tick glyph; a
+ * hidden one carries none. The name comes from the file, or from the layer's
+ * position when the file gives none. */
 MenuEntry* ui_menu_layer_entries(UIMenu* m, int* out_count)
 {
     app_assert(m != NULL);
@@ -361,7 +361,7 @@ MenuEntry* ui_menu_layer_entries(UIMenu* m, int* out_count)
 }
 
 /* Append one level of the layout. An optional entry that the current state
-   cannot carry - and everything under it - is left out entirely. */
+ * cannot carry - and everything under it - is left out entirely. */
 static HMENU menu_build_level(UIMenu* m, MenuEntry* entries, int count)
 {
     HMENU menu = CreatePopupMenu();
@@ -471,7 +471,7 @@ static MenuEntry* menu_node_by_id(UIMenu* m, UINT_PTR id)
 {
     if (!id) return NULL;
     /* WM_DRAWITEM/WM_MEASUREITEM report the item id as a 32-bit value, so a
-       sub-menu handle is compared truncated. */
+     * sub-menu handle is compared truncated. */
     for (int i = 0; i < m->_node_count; ++i)
         if ((UINT_PTR)(UINT)m->_nodes[i]->item_id == (UINT_PTR)(UINT)id) return m->_nodes[i];
     return NULL;
@@ -486,7 +486,7 @@ static MenuEntry* menu_node_at(UIMenu* m, HMENU menu, int index)
 }
 
 /* The entries follow the media on screen: the held menu is rebuilt whenever it
-   is looked at or shown. */
+ * is looked at or shown. */
 static HMENU menu_current(UIMenu* m)
 {
     app_assert(m != NULL);
@@ -548,7 +548,7 @@ COLORREF ui_menu_mix(COLORREF a, COLORREF b, int percent_b)
 }
 
 /* WM_DRAWITEM for one entry: the glyph, the name, and the key binding of the
-   command right-aligned in the entry. */
+ * command right-aligned in the entry. */
 void ui_menu_draw_item(UIMenu* m, const DRAWITEMSTRUCT* dis)
 {
     app_assert(m != NULL);
@@ -585,8 +585,8 @@ void ui_menu_draw_item(UIMenu* m, const DRAWITEMSTRUCT* dis)
     int gy = r.top + (h - gs) / 2;
 
     /* The zoom rule the media on screen is under: its glyph sits on a square
-       tinted towards the ink, so the four rule entries show which one is in
-       effect. */
+     * tinted towards the ink, so the four rule entries show which one is in
+     * effect. */
     if (menu_rule_is_active(m, e->cmd)) {
         int pad = dpi_scale(MENU_ACTIVE_PAD_LOGICAL, dpi);
         RECT face = { gx - pad, gy - pad, gx + gs + pad, gy + gs + pad };
@@ -652,7 +652,7 @@ void ui_menu_show(UIMenu* m, int x, int y)
 
     if (stubs_active()) {
         /* The harness never shows the window, so no popup is drawn; the menu
-           was still built, and its contents are what the tests inspect. */
+         * was still built, and its contents are what the tests inspect. */
         return;
     }
 
@@ -663,7 +663,7 @@ void ui_menu_show(UIMenu* m, int x, int y)
     gle_warnif(!app_ClientToScreen(window_app(m->_owner_window), window_handle(m->_owner_window), &pt));
 
     /* TPM_RIGHTBUTTON: the menu was opened with the right button, so the right
-       button is what picks an item. */
+     * button is what picks an item. */
     if (!TrackPopupMenu(menu, TPM_LEFTALIGN | TPM_TOPALIGN | TPM_RIGHTBUTTON,
                         pt.x, pt.y, 0, window_handle(m->_owner_window), NULL)) {
         char* why = win_error_text(GetLastError());
@@ -804,7 +804,7 @@ bool test_ui_menu_item_enabled(UIMenu* m, int index)
 }
 
 /* true when entry `index` is a zoom rule the media on screen is under: its glyph
-   is drawn on a tinted square. */
+ * is drawn on a tinted square. */
 bool test_ui_menu_item_active_at(UIMenu* m, int parent, int index)
 {
     MenuEntry* e = menu_entry_at(m, parent, index);
@@ -817,7 +817,7 @@ bool test_ui_menu_item_active(UIMenu* m, int index)
 }
 
 /* Where an entry's glyph sits inside that entry (device px, relative to the
-   entry's rectangle). false when the entry has no room for one. */
+ * entry's rectangle). false when the entry has no room for one. */
 bool test_ui_menu_item_glyph_at(UIMenu* m, int parent, int index, int* x, int* y, int* size)
 {
     app_assert(m != NULL);
@@ -843,7 +843,7 @@ bool test_ui_menu_item_glyph(UIMenu* m, int index, int* x, int* y, int* size)
 }
 
 /* Post exactly the WM_COMMAND the system would send when that item is clicked.
-   A greyed entry is not clicked: nothing is posted and the call returns false. */
+ * A greyed entry is not clicked: nothing is posted and the call returns false. */
 bool test_ui_menu_invoke_at(UIMenu* m, int parent, int index)
 {
     app_assert(m != NULL);
@@ -877,9 +877,9 @@ bool test_ui_menu_invoke(UIMenu* m, int index)
 }
 
 /* Locate the entry that runs `cmd`: *out_parent is -1 for the top level,
-   otherwise the index of the header whose sub-menu holds it. A header carries
-   the command's label but runs nothing, so it is never the match. false when
-   the layout has no such entry. */
+ * otherwise the index of the header whose sub-menu holds it. A header carries
+ * the command's label but runs nothing, so it is never the match. false when
+ * the layout has no such entry. */
 bool test_ui_menu_find(UIMenu* m, Command cmd, int* out_parent, int* out_index)
 {
     app_assert(m != NULL);
@@ -909,7 +909,7 @@ bool test_ui_menu_find(UIMenu* m, Command cmd, int* out_parent, int* out_index)
 }
 
 /* The top-level header that owns the sub-menu of `cmd`, false when the layout
-   has no such header. *out_index is its position in the top level. */
+ * has no such header. *out_index is its position in the top level. */
 bool test_ui_menu_header_of(UIMenu* m, Command cmd, int* out_index)
 {
     app_assert(m != NULL);

@@ -15,9 +15,9 @@
 #endif // !WITHOUT_TESTS
 
 /* --------------------------------------------------------------------------
-   Rules run from the most specific magic to the most general. The sniff is pure:
-   it opens no file and allocates nothing.
-   -------------------------------------------------------------------------- */
+ * Rules run from the most specific magic to the most general. The sniff is pure:
+ * it opens no file and allocates nothing.
+ * -------------------------------------------------------------------------- */
 
 static bool head_has(const unsigned char* h, size_t len, size_t at, const char* lit)
 {
@@ -60,7 +60,7 @@ static HeaderProbe probe_result(MediaFormat fmt, const char* rule)
 }
 
 /* Header identified the family but no handler can decode it: conclusive, so the
-   extension is not consulted. */
+ * extension is not consulted. */
 static HeaderProbe probe_unsupported(const char* rule)
 {
     HeaderProbe r = probe_result(FMT_UNKNOWN, rule);
@@ -69,8 +69,8 @@ static HeaderProbe probe_unsupported(const char* rule)
 }
 
 /* A magic match counts only when the head holds a control byte (<0x20) or a
-   byte >=0x7F. A match inside pure printable ASCII is not trusted. SVG is
-   exempt: an SVG file is text. */
+ * byte >=0x7F. A match inside pure printable ASCII is not trusted. SVG is
+ * exempt: an SVG file is text. */
 static bool head_is_binary(const unsigned char* h, size_t len)
 {
     for (size_t i = 0; i < len; ++i)
@@ -79,8 +79,8 @@ static bool head_is_binary(const unsigned char* h, size_t len)
 }
 
 /* Text with nothing to confuse it with a container: no NUL and no control byte
-   besides whitespace. MPEG-TS packets are full of NULs, so a real stream never
-   passes here while a '.ts' source file does. */
+ * besides whitespace. MPEG-TS packets are full of NULs, so a real stream never
+ * passes here while a '.ts' source file does. */
 static bool head_is_unambiguous_text(const unsigned char* h, size_t len)
 {
     if (len == 0) return false;
@@ -93,9 +93,9 @@ static bool head_is_unambiguous_text(const unsigned char* h, size_t len)
 }
 
 /* TGA has no leading magic: it is identified structurally from the 18-byte
-   TrueVision header stb_image reads (id length, colormap flag/type/size/bits,
-   origin, width, height, bits per pixel, descriptor). The accepted combinations
-   are the ones stbi__tga_info accepts. */
+ * TrueVision header stb_image reads (id length, colormap flag/type/size/bits,
+ * origin, width, height, bits per pixel, descriptor). The accepted combinations
+ * are the ones stbi__tga_info accepts. */
 static bool looks_like_tga(const unsigned char* h, size_t len)
 {
     if (len < 18) return false;
@@ -111,7 +111,7 @@ static bool looks_like_tga(const unsigned char* h, size_t len)
 
     if (cmap_flag == 1) {
         /* paletted: raw (1) or RLE (9); palette entries are 8/15/16/24/32 bits
-           and the index is one or two bytes wide */
+         * and the index is one or two bytes wide */
         if (type != 1 && type != 9) return false;
         int cbits = h[7];
         if (cbits != 8 && cbits != 15 && cbits != 16 &&
@@ -129,9 +129,9 @@ static bool looks_like_tga(const unsigned char* h, size_t len)
 }
 
 /* PCX has no magic longer than its header byte: 0A, a version, the run-length
-   flag 1 and a plane depth, followed by the image's corners. The planes and the
-   scanline width sit further in the 128-byte header and are checked only when
-   the head reached them. */
+ * flag 1 and a plane depth, followed by the image's corners. The planes and the
+ * scanline width sit further in the 128-byte header and are checked only when
+ * the head reached them. */
 static bool looks_like_pcx(const unsigned char* h, size_t len)
 {
     if (len < 4 || h[0] != 0x0A) return false;
@@ -154,8 +154,8 @@ static bool looks_like_pcx(const unsigned char* h, size_t len)
 }
 
 /* JBIG (ITU-T T.82) has no magic: a BIE starts with its 20-byte BIH, which is
-   recognised structurally - the same field checks libjbig itself makes before
-   it starts decoding. */
+ * recognised structurally - the same field checks libjbig itself makes before
+ * it starts decoding. */
 static bool looks_like_jbig(const unsigned char* h, size_t len)
 {
     if (len < 20) return false;
@@ -182,9 +182,9 @@ static bool looks_like_jbig(const unsigned char* h, size_t len)
 }
 
 /* Read one septet number ("MBI" integer) out of the head: 7 data bits per
-   byte, bit 7 set when another septet follows, most significant first. Fails
-   when the head ends inside the number, when it runs past `max_septets`, or
-   when it starts with a zero septet. */
+ * byte, bit 7 set when another septet follows, most significant first. Fails
+ * when the head ends inside the number, when it runs past `max_septets`, or
+ * when it starts with a zero septet. */
 static bool head_septet(const unsigned char* h, size_t len, size_t* at,
                        unsigned int* out, int max_septets)
 {
@@ -203,10 +203,10 @@ static bool head_septet(const unsigned char* h, size_t len, size_t* at,
 }
 
 /* WBMP (the WAP wireless bitmap): no magic, so the structure decides - the type
-   field 0, the extended header (WBMP type 0 carries the single zero byte), then
-   the width and the height as septets ("MBI" integers), all of them inside the
-   head. Septets are 7 data bits per byte with bit 7 set on all but the last,
-   so a rule that accepted any septet would claim almost any binary head. */
+ * field 0, the extended header (WBMP type 0 carries the single zero byte), then
+ * the width and the height as septets ("MBI" integers), all of them inside the
+ * head. Septets are 7 data bits per byte with bit 7 set on all but the last,
+ * so a rule that accepted any septet would claim almost any binary head. */
 static bool looks_like_wbmp(const unsigned char* h, size_t len)
 {
     if (len < 4 || h[0] != 0 || h[1] != 0) return false;   /* type 0, empty extended header */
@@ -222,7 +222,7 @@ static bool looks_like_wbmp(const unsigned char* h, size_t len)
 }
 
 /* A Lerc blob carries its codec key: 'Lerc2 ' for the Lerc 2.x stream,
-   'CntZImage ' for the Lerc 1.0 one. */
+ * 'CntZImage ' for the Lerc 1.0 one. */
 static bool looks_like_lerc(const unsigned char* h, size_t len, const char** out_key)
 {
     if (head_has_n(h, len, 0, (const unsigned char*)"Lerc2 ", 6)) {
@@ -237,7 +237,7 @@ static bool looks_like_lerc(const unsigned char* h, size_t len, const char** out
 }
 
 /* Skip a byte-order mark / leading whitespace; return the offset of the first
-   meaningful byte. Returns len when the head is all whitespace. */
+ * meaningful byte. Returns len when the head is all whitespace. */
 static int skip_bom_and_ws(const unsigned char* h, size_t len)
 {
     size_t i = 0;
@@ -251,8 +251,8 @@ static int skip_bom_and_ws(const unsigned char* h, size_t len)
 }
 
 /* Do the NULs line up with a 16- or 32-bit encoding? UTF-16 puts them on one
-   side of every code unit; UTF-32 leaves at least one byte of every 4-byte
-   code unit free (the high bytes of a BMP character are always zero). */
+ * side of every code unit; UTF-32 leaves at least one byte of every 4-byte
+ * code unit free (the high bytes of a BMP character are always zero). */
 static bool nuls_are_utf16_or_utf32(const unsigned char* h, size_t len)
 {
     int per4[4] = { 0, 0, 0, 0 };
@@ -273,8 +273,8 @@ static bool nuls_are_utf16_or_utf32(const unsigned char* h, size_t len)
 }
 
 /* The text rule: accepts plain text and UTF-8/ANSI/UTF-16/UTF-32; rejects
-   anything with an unexplained control byte or a NUL pattern that is not a
-   valid 16/32-bit encoding. */
+ * anything with an unexplained control byte or a NUL pattern that is not a
+ * valid 16/32-bit encoding. */
 static bool looks_like_text(const unsigned char* h, size_t len)
 {
     if (len == 0) return false;
@@ -310,9 +310,9 @@ static bool looks_like_text(const unsigned char* h, size_t len)
 }
 
 /* Extend the head to `want` bytes so a rule without a magic can reach the fields
-   it needs. Used only while the format is still undecided; a format settled by a
-   magic is never extended. Does nothing without a handle or when the head already
-   reaches `want`; a file shorter than `want` yields what it has. */
+ * it needs. Used only while the format is still undecided; a format settled by a
+ * magic is never extended. Does nothing without a handle or when the head already
+ * reaches `want`; a file shorter than `want` yields what it has. */
 static void head_need_bytes(MediaProbe* p, FILE* stream, size_t want)
 {
     if (!stream || !p->head || p->head_len >= want) return;
@@ -332,8 +332,8 @@ static HeaderProbe mediatype_probe_header(MediaProbe* p, FILE* stream)
 
     if (head_is_binary(head, head_len)) {
         /* WBMP has no magic. A .wbmp name decides as soon as the type field is
-           0; without the name the septet structure does, and only after every
-           rule whose head also starts with a zero byte. */
+         * 0; without the name the septet structure does, and only after every
+         * rule whose head also starts with a zero byte. */
         if (head[0] == 0 && mediatype_format_from_extension(p->path) == FMT_WBMP)
             return probe_result(FMT_WBMP, "the WBMP type byte 0 and the '.wbmp' extension");
 
@@ -348,8 +348,8 @@ static HeaderProbe mediatype_probe_header(MediaProbe* p, FILE* stream)
             return probe_result(FMT_JPG, "JPEG signature FF D8 FF");
 
         /* JPEG 2000: a JP2 file opens with its signature box - a box length,
-           the 'jP  ' box type and the 0D 0A 87 0A signature - a bare codestream
-           with the two-byte SOC marker FF 4F. */
+         * the 'jP  ' box type and the 0D 0A 87 0A signature - a bare codestream
+         * with the two-byte SOC marker FF 4F. */
         if (head_has(head, head_len, 4, "jP  ") &&
             head_has_n(head, head_len, 8, (const unsigned char*)"\x0D\x0A\x87\x0A", 4))
             return probe_result(FMT_JP2, "JP2 signature box 'jP  ' at offset 4");
@@ -357,7 +357,7 @@ static HeaderProbe mediatype_probe_header(MediaProbe* p, FILE* stream)
             return probe_result(FMT_JP2, "JPEG 2000 codestream marker FF 4F");
 
         /* JPEG XL: a bare codestream starts with FF 0A, a container with the
-           12-byte signature box 00 00 00 0C 'JXL ' 0D 0A 87 0A. */
+         * 12-byte signature box 00 00 00 0C 'JXL ' 0D 0A 87 0A. */
         if (head_has_n(head, head_len, 0, (const unsigned char*)"\xFF\x0A", 2))
             return probe_result(FMT_JXL, "JPEG XL codestream marker FF 0A");
         if (head_has_n(head, head_len, 0,
@@ -396,7 +396,7 @@ static HeaderProbe mediatype_probe_header(MediaProbe* p, FILE* stream)
             return probe_result(FMT_MKV, "EBML tag 1A 45 DF A3");
 
         /* AVIF: an ISOBMFF container whose major brand is the AV1 image format;
-           'avis' is the image-sequence brand of an animated AVIF. */
+         * 'avis' is the image-sequence brand of an animated AVIF. */
         if (head_has(head, head_len, 4, "ftyp") &&
             (head_has(head, head_len, 8, "avif") || head_has(head, head_len, 8, "avis")))
             return probe_result(FMT_AVIF, "ISO box 'ftyp' at offset 4 with brand 'avif'/'avis'");
@@ -415,8 +415,8 @@ static HeaderProbe mediatype_probe_header(MediaProbe* p, FILE* stream)
             return probe_result(FMT_ASF, "ASF header GUID 30 26 B2 75");
 
         /* MPEG program stream: a sequence header (BA) or a GOP header (B3).
-           MPEG-TS has no signature inside the head: its packets are 188 bytes
-           wide, so only the extension identifies it. */
+         * MPEG-TS has no signature inside the head: its packets are 188 bytes
+         * wide, so only the extension identifies it. */
         if (head_has_n(head, head_len, 0, (const unsigned char*)"\x00\x00\x01\xBA", 4))
             return probe_result(FMT_MPEG, "MPEG sequence header 00 00 01 BA");
         if (head_has_n(head, head_len, 0, (const unsigned char*)"\x00\x00\x01\xB3", 4))
@@ -430,10 +430,10 @@ static HeaderProbe mediatype_probe_header(MediaProbe* p, FILE* stream)
             return probe_result(FMT_WEBP, "magic 'RIFF' + 'WEBP' at offset 8");
 
         /* The icon directory header: reserved 00 00, type 1 (icon) or 2 (cursor),
-           followed by the entry count. A raw TGA header starts with the same four
-           bytes as a cursor and a JBIG picture header (no resolution layers, one
-           plane) starts with those of an icon, so the count decides. An animated
-           cursor is a RIFF container carrying 'ACON'. */
+         * followed by the entry count. A raw TGA header starts with the same four
+         * bytes as a cursor and a JBIG picture header (no resolution layers, one
+         * plane) starts with those of an icon, so the count decides. An animated
+         * cursor is a RIFF container carrying 'ACON'. */
         if (head_has_n(head, head_len, 0, (const unsigned char*)"\x00\x00\x01\x00", 4) &&
             head_len >= 6 && (head[4] || head[5]))
             return probe_result(FMT_ICO, "icon header 00 00 01 00 with a directory entry");
@@ -444,8 +444,8 @@ static HeaderProbe mediatype_probe_header(MediaProbe* p, FILE* stream)
             return probe_result(FMT_CUR, "cursor header 00 00 02 00");
 
         /* PCX: the container magic of a multi-page .dcx, or a page header. A lone
-           0A byte is not a signature, so the head is extended to the byte holding
-           the plane count (offset 65) before the header is checked. */
+         * 0A byte is not a signature, so the head is extended to the byte holding
+         * the plane count (offset 65) before the header is checked. */
         if (head_has_n(head, head_len, 0, (const unsigned char*)"\xB1\x68\xDE\x3A", 4))
             return probe_result(FMT_PCX, "DCX container magic B1 68 DE 3A");
         if (head[0] == 0x0A) {
@@ -473,11 +473,11 @@ static HeaderProbe mediatype_probe_header(MediaProbe* p, FILE* stream)
             return probe_result(FMT_TGA, "structurally valid TGA header");
 
         /* LibRaw's own identify(): it picks a decoder for the header it was
-           handed, so a picked decoder means the head is a raw format LibRaw
-           understands. identify() walks the tables after the magic, so the head
-           is extended to the sniff's probe size first. Raw formats are TIFF
-           containers, so the verdict counts only when the name does not already
-           name TIFF or text: a plain `.tif` is a TIFF. */
+         * handed, so a picked decoder means the head is a raw format LibRaw
+         * understands. identify() walks the tables after the magic, so the head
+         * is extended to the sniff's probe size first. Raw formats are TIFF
+         * containers, so the verdict counts only when the name does not already
+         * name TIFF or text: a plain `.tif` is a TIFF. */
         head_need_bytes(p, stream, MEDIATYPE_HEAD_PROBE_BYTES);
         head     = p->head;
         head_len = p->head_len;
@@ -487,12 +487,12 @@ static HeaderProbe mediatype_probe_header(MediaProbe* p, FILE* stream)
             return probe_result(FMT_RAW, "header identified by LibRaw as camera raw");
 
         /* JPEG XR: the HD Photo container starts with its little-endian byte
-           order mark 'II' and the compression marker BC. */
+         * order mark 'II' and the compression marker BC. */
         if (head_len >= 3 && head[0] == 'I' && head[1] == 'I' && head[2] == 0xBC)
             return probe_result(FMT_JXR, "JPEG XR header 'II' with marker BC at offset 2");
 
         /* TIFF: the byte-order mark 'II'/'MM' followed by the version - 42 for
-           classic TIFF, 43 for BigTIFF - in the file's own byte order. */
+         * classic TIFF, 43 for BigTIFF - in the file's own byte order. */
         if (head_len >= 4 && head[0] == head[1] && (head[0] == 'I' || head[0] == 'M')) {
             unsigned int version = head[0] == 'M'
                                  ? (head[2] << 8) | head[3]
@@ -537,7 +537,7 @@ static HeaderProbe mediatype_probe_header(MediaProbe* p, FILE* stream)
     }
 
     /* The text rule decides only when neither the header nor the extension
-       identified the file. */
+     * identified the file. */
     if (looks_like_text(head, head_len)) {
         HeaderProbe r = probe_result(FMT_TXT,
                                      "content looks like plain text");
@@ -568,8 +568,8 @@ static const MediaKind g_format_kinds[] = {
 };
 
 /* Supported extensions. The header beats the extension. Every container here is
-   one FFmpeg demuxes: mp4/mov (ISOMBFF), matroska/webm, avi, flv, asf, MPEG
-   program streams, MPEG-TS and Ogg. */
+ * one FFmpeg demuxes: mp4/mov (ISOMBFF), matroska/webm, avi, flv, asf, MPEG
+ * program streams, MPEG-TS and Ogg. */
 static const struct { const char* ext; MediaFormat fmt; } g_ext_table[] = {
     {"bmp",  FMT_BMP}, {"jpg",  FMT_JPG}, {"jpeg", FMT_JPG}, {"jpe",  FMT_JPG},
     {"jif",  FMT_JPG}, {"jfif", FMT_JPG}, {"jfi",  FMT_JPG}, {"png",  FMT_PNG},
@@ -606,8 +606,8 @@ static const struct { const char* ext; MediaFormat fmt; } g_ext_table[] = {
     {"ogv",  FMT_OGG},
     {"webp", FMT_WEBP},
     /* Camera raw: the extensions every raw format is known under. The header
-       still decides when it is conclusive. Kept in step with
-       RAW_IMAGE_FORMAT_EXTENSIONS (config_keys.c). */
+     * still decides when it is conclusive. Kept in step with
+     * RAW_IMAGE_FORMAT_EXTENSIONS (config_keys.c). */
     {"3fr",  FMT_RAW}, {"ari",  FMT_RAW}, {"arw",  FMT_RAW}, {"bay",  FMT_RAW},
     {"braw", FMT_RAW}, {"crw",  FMT_RAW}, {"cr2",  FMT_RAW}, {"cr3",  FMT_RAW},
     {"cap",  FMT_RAW}, {"data", FMT_RAW}, {"dcs",  FMT_RAW}, {"dcr",  FMT_RAW},
@@ -658,8 +658,8 @@ const char* mediatype_kind_name(MediaKind kind)
 /* -------------------------------------------------------------- full probe */
 
 /* Build the probe from a head already read. `stream` is the handle the head came
-   from (NULL when the head is the caller's own bytes): the raw rule pre-reads
-   further through it. */
+ * from (NULL when the head is the caller's own bytes): the raw rule pre-reads
+ * further through it. */
 static bool mediatype_probe_stream(const char* path, const unsigned char* head,
                                    size_t head_len, FILE* stream, MediaProbe* out)
 {
@@ -686,8 +686,8 @@ static bool mediatype_probe_stream(const char* path, const unsigned char* head,
     MediaFormat ext = mediatype_format_from_extension(path);
 
     /* MPEG-TS is the one format the head can never confirm - its sync byte sits
-       188 bytes in - so plainly-text bytes outweigh the extension:
-       'app.ts' is TypeScript, not a transport stream. */
+     * 188 bytes in - so plainly-text bytes outweigh the extension:
+     * 'app.ts' is TypeScript, not a transport stream. */
     bool text_displaces_extension = ext == FMT_MPEGTS &&
                                     head_is_unambiguous_text(head, head_len);
 
@@ -773,7 +773,7 @@ bool mediatype_detect(const char* path, const unsigned char* head, size_t head_l
 }
 
 /* Read the head from the file and detect. The open handle stays in the probe
-   for the decoder that reads the same file. false on a read error (util_last_error()). */
+ * for the decoder that reads the same file. false on a read error (util_last_error()). */
 bool mediatype_probe_file(Config* cfg, const char* path, MediaProbe* out)
 {
     app_assert(path != NULL);

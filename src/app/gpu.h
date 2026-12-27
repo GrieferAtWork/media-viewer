@@ -1,8 +1,7 @@
 /*
  * gpu.h - the Direct3D 11 media pane: a child window of the main window covering
  * the display area, presented through a swap chain. The media rect is painted
- * inside it; the rest of the area is the display background. doc/gpu.md.
- */
+ * inside it; the rest of the area is the display background. doc/gpu.md. */
 #ifndef APP_GPU_H
 #define APP_GPU_H
 
@@ -105,18 +104,18 @@ void gpu_present(GpuRenderer* gpu);
 void gpu_set_overlay(GpuRenderer* gpu, const GpuPicture* overlay);
 
 /* A picture copied back into an image: what the CPU composite needs when the
-   switch has been turned off. */
+ * switch has been turned off. */
 bool gpu_picture_image(GpuRenderer* gpu, const GpuPicture* p, Image* out);
 
 /* A picture the app draws into instead of uploading pixels to: a render target
-   and a shader view over the same texture. NULL if the device refuses it. */
+ * and a shader view over the same texture. NULL if the device refuses it. */
 GpuPicture* gpu_picture_target(GpuRenderer* gpu, int w, int h);
 
 /* Draw one quad into a target picture: `draw` names the source and the region of
-   the target to paint, in client coordinates; `origin_x, origin_y` is where the
-   target's first pixel sits on screen. Transparent texels keep their alpha - a
-   target holds the media's own pixels, and the backdrop is blended when the pane
-   draws it. */
+ * the target to paint, in client coordinates; `origin_x, origin_y` is where the
+ * target's first pixel sits on screen. Transparent texels keep their alpha - a
+ * target holds the media's own pixels, and the backdrop is blended when the pane
+ * draws it. */
 void gpu_paint_target(GpuRenderer* gpu, GpuPicture* target, const GpuDraw* draw,
                       int origin_x, int origin_y);
 
@@ -129,7 +128,7 @@ void gpu_wait(GpuRenderer* gpu);
 #ifndef WITHOUT_TESTS
 int         test_gpu_device_holders(GpuRenderer* gpu);   /* decodes that still use this device */
 /* The anchor the checker tiles are drawn from: the client position the pane's
-   last gpu_place recorded. */
+ * last gpu_place recorded. */
 void        test_gpu_tile_anchor(const GpuRenderer* gpu, int* x, int* y);
 int         test_gpu_texture_count(GpuRenderer* gpu);      /* device textures still referenced */
 int         test_gpu_upload_count(GpuRenderer* gpu);       /* pictures ever copied to the device */

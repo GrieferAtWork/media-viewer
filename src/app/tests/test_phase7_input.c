@@ -27,16 +27,16 @@
 #include <math.h>
 
 /* --------------------------------------------------------------------------
-   Phase 7, the input half: what a click, a double-click and a stray release do,
-   the media-specific controls, the seek/volume bars and the play state. The bar
-   layout and its buttons are in test_phase7_bar.c, the pad gestures in
-   test_phase7_touchpad.c.
-   -------------------------------------------------------------------------- */
+ * Phase 7, the input half: what a click, a double-click and a stray release do,
+ * the media-specific controls, the seek/volume bars and the play state. The bar
+ * layout and its buttons are in test_phase7_bar.c, the pad gestures in
+ * test_phase7_touchpad.c.
+ * -------------------------------------------------------------------------- */
 
 /* -------------------------------------------------------------- T7.15 */
 
 /* A single click on the media plays or pauses it - and is a no-op for a still
-   image. A right click opens the menu. */
+ * image. A right click opens the menu. */
 static void t7_15_click_and_right_click(Window* win)
 {
     require_fixture_anim4_gif();
@@ -126,7 +126,7 @@ static void t7_16_menu_equals_key(Window* win)
 /* -------------------------------------------------------------- T7.17 */
 
 /* Every control the band displays sits inside the band, left to right, without
-   overlapping its neighbour or spilling out of the client area. */
+ * overlapping its neighbour or spilling out of the client area. */
 static void t7_17_controls_fit_the_band(Window* win)
 {
     require_fixture_seed64_png();
@@ -165,15 +165,15 @@ static void t7_17_controls_fit_the_band(Window* win)
 /* -------------------------------------------------------------- T7.18 */
 
 /* A window too narrow for the whole bar shrinks the buttons, and when even the
-   smallest button will not fit, drops the controls at the end of the band. */
+ * smallest button will not fit, drops the controls at the end of the band. */
 static void t7_18_narrow_window(Window* win)
 {
     require_fixture_seed8_png();
     Config* cfg = window_config(win);
     test_p7_bar_always();
     /* Logical sizes: the band and its controls scale with the DPI together, so
-       which controls fit is the same on every display. 130 logical px leave
-       room for three buttons at the minimum width and nothing more. */
+     * which controls fit is the same on every display. 130 logical px leave
+     * room for three buttons at the minimum width and nothing more. */
     Frame* f = test_scene_logical(win, "seed8.png", 130, 120);
 
     expect(test_ui_bar_control_shown(window_bar(win), SLOT_PREV), "the narrow bar dropped Prev");
@@ -219,7 +219,7 @@ static void t7_18_narrow_window(Window* win)
 /* -------------------------------------------------------------- T7.19 */
 
 /* The seek and volume controls are real track bars: their thumb and range are
-   set on the control itself, not only in the bar's own state. */
+ * set on the control itself, not only in the bar's own state. */
 static void t7_19_seek_and_volume(Window* win)
 {
     require_fixture_video_av_mkv();
@@ -277,7 +277,7 @@ static void t7_19_seek_and_volume(Window* win)
            ui_bar_volume(window_bar(win)));
 
     /* A reversed range is normalised: the bar and the control keep the same
-       thumb position instead of disagreeing about it. */
+     * thumb position instead of disagreeing about it. */
     ui_bar_set_seek_range(window_bar(win), 100, 0);
     ui_bar_set_seek(window_bar(win), 30);
     expect(test_ui_bar_seek_position(window_bar(win)) == 30, "a reversed range put the seek at %d",
@@ -287,7 +287,7 @@ static void t7_19_seek_and_volume(Window* win)
            (int)app_SendMessageW(test_app(), seek, TBM_GETPOS, 0, 0));
 
     /* A wider range with a thumb that has not moved is still a change, and the
-       control's own range follows the bar's. */
+     * control's own range follows the bar's. */
     ui_bar_set_seek_range(window_bar(win), 0, 200);
     int rmin = (int)app_SendMessageW(test_app(), seek, TBM_GETRANGEMIN, 0, 0);
     int rmax = (int)app_SendMessageW(test_app(), seek, TBM_GETRANGEMAX, 0, 0);
@@ -302,7 +302,7 @@ static void t7_19_seek_and_volume(Window* win)
 /* -------------------------------------------------------------- T7.20 */
 
 /* The play/pause button reads what the media is doing, and clicking it flips
-   that state. */
+ * that state. */
 static void t7_20_play_pause_button(Window* win)
 {
     require_fixture_anim4_gif();
@@ -339,7 +339,7 @@ static void t7_20_play_pause_button(Window* win)
 /* -------------------------------------------------------------- T7.21 */
 
 /* Showing the entry the pipeline already holds reloads it: both sides are built
-   from the start, and the play state comes from the autoplay config again. */
+ * from the start, and the play state comes from the autoplay config again. */
 static void t7_21_reload_of_the_same_entry_restarts_playback(Window* win)
 {
     require_fixture_anim4_gif();
@@ -388,7 +388,7 @@ static void t7_21_reload_of_the_same_entry_restarts_playback(Window* win)
 /* -------------------------------------------------------------- T7.22 */
 
 /* What the bar cannot use dispatches nothing: a disabled or dropped control is
-   not a command, so even the WM_COMMAND its button would send has no effect. */
+ * not a command, so even the WM_COMMAND its button would send has no effect. */
 static void t7_22_unusable_controls_dispatch_nothing(Window* win)
 {
     require_fixture_seed16_png();
@@ -441,9 +441,9 @@ static void t7_22_unusable_controls_dispatch_nothing(Window* win)
 /* -------------------------------------------------------------- T7.23 */
 
 /* The system reports a double-click as press, release, double-click, release: the
-   double-click runs the double-click gesture and stands for the second press, so
-   its release is a click too. A double-click on the media toggles fullscreen and
-   runs play/pause twice, leaving the play state as it was. */
+ * double-click runs the double-click gesture and stands for the second press, so
+ * its release is a click too. A double-click on the media toggles fullscreen and
+ * runs play/pause twice, leaving the play state as it was. */
 static void t7_23_double_click_is_fullscreen_only(Window* win)
 {
     require_fixture_anim4_gif();
@@ -480,7 +480,7 @@ static void t7_23_double_click_is_fullscreen_only(Window* win)
 /* -------------------------------------------------------------- T7.24 */
 
 /* The control-bar band is UI: a click inside it is not a click on the media and
-   does not play or pause anything. */
+ * does not play or pause anything. */
 static void t7_24_band_click_is_not_a_media_click(Window* win)
 {
     require_fixture_anim4_gif();
@@ -509,7 +509,7 @@ static void t7_24_band_click_is_not_a_media_click(Window* win)
 /* -------------------------------------------------------------- T7.25 */
 
 /* A release with no press ends nothing: it is not counted as a click and
-   dispatches no command. */
+ * dispatches no command. */
 static void t7_25_release_without_press(Window* win)
 {
     require_fixture_anim4_gif();
@@ -543,8 +543,8 @@ static void t7_25_release_without_press(Window* win)
 /* -------------------------------------------------------------- T7.26 */
 
 /* A bar control takes the keyboard focus when it is clicked. The dispatch hands
-   it back to the window, so the keyboard shortcuts keep working after any bar
-   interaction. */
+ * it back to the window, so the keyboard shortcuts keep working after any bar
+ * interaction. */
 static void t7_26_focus_returns_to_the_window_after_a_bar_click(Window* win)
 {
     require_fixture_seed8_png();
@@ -574,8 +574,8 @@ static void t7_26_focus_returns_to_the_window_after_a_bar_click(Window* win)
 /* -------------------------------------------------------------- T7.29 */
 
 /* `pan-invert` flips the direction the pan commands move the media: with it on,
-   a pan command moves the media the way its name says instead of steering the
-   view in that direction. */
+ * a pan command moves the media the way its name says instead of steering the
+ * view in that direction. */
 static void t7_29_pan_invert(Window* win)
 {
     require_fixture_seed8_png();
@@ -620,8 +620,8 @@ static void t7_29_pan_invert(Window* win)
 /* -------------------------------------------------------------- T7.50 */
 
 /* A real double-click reaches a bar button as press, release, double-click,
-   release. Each release clicks - the presses do not - so the command runs
-   twice, on the two releases. */
+ * release. Each release clicks - the presses do not - so the command runs
+ * twice, on the two releases. */
 static void t7_50_bar_button_double_click_runs_twice(Window* win)
 {
     require_fixture_seed8_png();
@@ -677,9 +677,9 @@ static void t7_50_bar_button_double_click_runs_twice(Window* win)
 /* -------------------------------------------------------------- T7.51 */
 
 /* The middle button held on the media turns the pointer's height into a zoom
-   dial: up zooms in, down zooms out, one middle-zoom-step of the zoom per screen
-   pixel, held about the point the press landed on. A sideways move does nothing,
-   and the release ends the mode. */
+ * dial: up zooms in, down zooms out, one middle-zoom-step of the zoom per screen
+ * pixel, held about the point the press landed on. A sideways move does nothing,
+ * and the release ends the mode. */
 static void t7_51_middle_button_zoom(Window* win)
 {
     require_fixture_media100x50_ppm();
@@ -744,10 +744,10 @@ static void t7_51_middle_button_zoom(Window* win)
 /* -------------------------------------------------------------- T7.52 */
 
 /* While the zoom mode is in effect the pointer is the vertical resize arrow. A
-   press inside the control-bar band is UI: it opens no mode and takes no
-   capture, and the pointer stays the window's arrow. The hold shares the mouse
-   capture with a left drag, and lets go of it when both are over; a capture the
-   system takes away ends the mode. */
+ * press inside the control-bar band is UI: it opens no mode and takes no
+ * capture, and the pointer stays the window's arrow. The hold shares the mouse
+ * capture with a left drag, and lets go of it when both are over; a capture the
+ * system takes away ends the mode. */
 static void t7_52_middle_zoom_pointer(Window* win)
 {
     require_fixture_media100x50_ppm();
@@ -775,7 +775,7 @@ static void t7_52_middle_zoom_pointer(Window* win)
           "the zoom mode follows the pointer into the band");
 
     /* WM_SETCURSOR is never delivered while the mouse is captured, so the press
-       installs the pointer shape itself. */
+     * installs the pointer shape itself. */
     SetCursor(input_cursor_at(win, cw / 2, band_top / 2));
     POINT p;
     if (GetCursorPos(&p)) expect(GetCursor() == zoom, "the middle hold left the pointer as something else");
@@ -793,7 +793,7 @@ static void t7_52_middle_zoom_pointer(Window* win)
     test_ui_mouse_middle_up(win, cw - 2, band_top + 2);
 
     /* A left drag and the zoom hold share the capture: the drag's release hands
-       it back only once the hold has ended. */
+     * it back only once the hold has ended. */
     test_ui_mouse_down(win, cw / 2, band_top / 2);
     test_ui_mouse_middle_down(win, cw / 2, band_top / 2);
     test_ui_mouse_up(win, cw / 2, band_top / 2);
@@ -815,9 +815,9 @@ static void t7_52_middle_zoom_pointer(Window* win)
 /* -------------------------------------------------------------- T7.53 */
 
 /* A fullscreen toggle moves the window under a pointer that is still held down,
-   and the system reports the pointer's new client position as a WM_MOUSEMOVE.
-   That move is not a drag: the media does not pan and the release is still a
-   click. */
+ * and the system reports the pointer's new client position as a WM_MOUSEMOVE.
+ * That move is not a drag: the media does not pan and the release is still a
+ * click. */
 static void t7_53_fullscreen_toggle_under_a_held_press(Window* win)
 {
     require_fixture_anim4_gif();
@@ -842,7 +842,7 @@ static void t7_53_fullscreen_toggle_under_a_held_press(Window* win)
     window_set_fullscreen(win, true);
 
     /* The position the system's move carries: the same screen spot, seen from
-       the client area the window now has. */
+     * the client area the window now has. */
     POINT moved = phys;
     gle_warnif(!app_ScreenToClient(test_app(), window_handle(win), &moved));
 
@@ -894,10 +894,10 @@ static void t7_53_fullscreen_toggle_under_a_held_press(Window* win)
 /* -------------------------------------------------------------- T7.54 */
 
 /* The double-click message stands for the second press of the pair: the press
-   handling runs first, so the gesture runs while that press is still held. A
-   fullscreen toggle started by the gesture then re-anchors the press, and the
-   move the system injects for the window that just moved under the pointer is
-   neither a drag nor a pan. */
+ * handling runs first, so the gesture runs while that press is still held. A
+ * fullscreen toggle started by the gesture then re-anchors the press, and the
+ * move the system injects for the window that just moved under the pointer is
+ * neither a drag nor a pan. */
 static void t7_54_double_click_press_is_held_for_its_gesture(Window* win)
 {
     require_fixture_anim4_gif();
@@ -920,7 +920,7 @@ static void t7_54_double_click_press_is_held_for_its_gesture(Window* win)
     int fullscreen_cmd     = test_input_command_exec_count(win, CMD_TOGGLE_FULLSCREEN);
 
     /* The messages one double-click really is, in the order they arrive: press,
-       release, second press, then the release that closes the second press. */
+     * release, second press, then the release that closes the second press. */
     test_ui_mouse_down(win, px, py);
     test_ui_mouse_up(win, px, py);
     gle_warnif(!app_PostMessageW(test_app(), window_handle(win), WM_LBUTTONDBLCLK, 0, MAKELONG(px, py)));

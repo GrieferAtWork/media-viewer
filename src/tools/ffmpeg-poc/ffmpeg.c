@@ -1,6 +1,5 @@
 /*
- * ffmpeg.c - locating, loading and binding the FFmpeg DLLs.
- */
+ * ffmpeg.c - locating, loading and binding the FFmpeg DLLs. */
 #include "ffmpeg.h"
 #include <stdio.h>
 #include <stdlib.h>

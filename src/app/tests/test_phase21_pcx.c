@@ -23,22 +23,22 @@
 #include "../window.h"
 
 /* --------------------------------------------------------------------------
-   Phase 21 (PCX): the .pcx/.pcc/.dcx handler - page geometry, palette and
-   true-colour planes, run-length decoding, multi-page walking, cancellation
-   and failure reports.
+ * Phase 21 (PCX): the .pcx/.pcc/.dcx handler - page geometry, palette and
+ * true-colour planes, run-length decoding, multi-page walking, cancellation
+ * and failure reports.
 
-   pcx_256.pcx  40x30, one 8-bit indexed page, origin (3,2), seed 12, palette
-                at the end of the file.
-   pcx_ega.pcx  16x12, one 4-bit indexed page, header palette only, seed 13.
-   pcx_mono.pcx 22x6, one 1-bit page, seed 14.
-   pcx_rgb.pcx  24x18, three 8-bit planes (RGB), seed 15.
-   pcx_rgba.pcx 12x10, four 8-bit planes (RGBA), seed 16.
-   pcx_rgi.pcx  10x8, four 1-bit planes indexing the 16 header colours, seed 17.
-   pcx_runs.pcx 200x4, one flat 8-bit page, seed 18: a row is three runs.
-   pcx_two.pcx  two 10x10 pages, seeds 111 and 112, carrying a plain .pcx name.
-   pcx_pages.dcx three pages: 20x16 indexed (seed 101), 12x12 4-bit (seed 102),
-                8x8 RGB (seed 103), addressed through the container index.
-   -------------------------------------------------------------------------- */
+ * pcx_256.pcx  40x30, one 8-bit indexed page, origin (3,2), seed 12, palette
+ *              at the end of the file.
+ * pcx_ega.pcx  16x12, one 4-bit indexed page, header palette only, seed 13.
+ * pcx_mono.pcx 22x6, one 1-bit page, seed 14.
+ * pcx_rgb.pcx  24x18, three 8-bit planes (RGB), seed 15.
+ * pcx_rgba.pcx 12x10, four 8-bit planes (RGBA), seed 16.
+ * pcx_rgi.pcx  10x8, four 1-bit planes indexing the 16 header colours, seed 17.
+ * pcx_runs.pcx 200x4, one flat 8-bit page, seed 18: a row is three runs.
+ * pcx_two.pcx  two 10x10 pages, seeds 111 and 112, carrying a plain .pcx name.
+ * pcx_pages.dcx three pages: 20x16 indexed (seed 101), 12x12 4-bit (seed 102),
+ *              8x8 RGB (seed 103), addressed through the container index.
+ * -------------------------------------------------------------------------- */
 
 /* ---------------------------------------------------------------- helpers */
 
@@ -416,7 +416,7 @@ static void t21_9_pages_are_counted_whatever_the_extension(void)
     l->close(ctx);
 
     /* A DCX whose index points past the end of the file fails, with the offset
-       named. */
+     * named. */
     LoaderCtx* bad = NULL;
     LoaderInfo bad_info;
     LoadStatus st = pcx_open("pcx_index.dcx", true, NULL, NULL, &bad, &bad_info);
@@ -445,7 +445,7 @@ static void t21_10_long_runs_are_split(void)
     expect(out.w == 200 && out.h == 4, "pcx_runs.pcx decoded to %dx%d", out.w, out.h);
 
     /* Each of the four rows of 200 identical bytes is stored as four pairs:
-       63, 63, 63 and 11. A run that is not split leaves the row short. */
+     * 63, 63, 63 and 11. A run that is not split leaves the row short. */
     expect_page_pixels(&out, 18, 1, 8, true, "pcx_runs.pcx");
 
     image_fini(&out);
@@ -615,7 +615,7 @@ static void t21_15_header_beats_extension(void)
     mediatype_probe_fini(&p);
 
     /* Bytes no PCX rule matches: the extension identifies the format, and the
-       decoder then says why the file is not a PCX. */
+     * decoder then says why the file is not a PCX. */
     path = fixture_path("not_pcx.pcx");
     expect(test_mediatype_probe_file(path, &p),
            "not_pcx.pcx could not be probed: %s", mediatype_error_text(&p));

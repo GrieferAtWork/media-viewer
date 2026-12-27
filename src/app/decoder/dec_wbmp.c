@@ -10,14 +10,14 @@
 #include "../stream.h"
 
 /* --------------------------------------------------------------------------
-   WBMP (.wbmp), the WAP wireless bitmap: the type field 0, an extended header
-   of septets ("MBI" integers: 7 data bits per byte, bit 7 set when another
-   septet follows, most significant first), then the width and the height as
-   septets, then ceil(width/8) * height bitmap bytes - 1 bit per pixel, MSB
-   first, every row padded to a byte boundary, 0 black and 1 white. The rows
-   are read one at a time, so only the decoded image and one row are resident.
-   doc/decoders/wbmp.md.
-   -------------------------------------------------------------------------- */
+ * WBMP (.wbmp), the WAP wireless bitmap: the type field 0, an extended header
+ * of septets ("MBI" integers: 7 data bits per byte, bit 7 set when another
+ * septet follows, most significant first), then the width and the height as
+ * septets, then ceil(width/8) * height bitmap bytes - 1 bit per pixel, MSB
+ * first, every row padded to a byte boundary, 0 black and 1 white. The rows
+ * are read one at a time, so only the decoded image and one row are resident.
+ * doc/decoders/wbmp.md.
+ * -------------------------------------------------------------------------- */
 
 #define WBMP_MAX_SEPTETS 5
 
@@ -31,7 +31,7 @@ typedef struct WbmpCtx {
 } WbmpCtx;
 
 /* One septet number off the stream. false on a truncated or malformed one,
-   with the reason in util_last_error(). */
+ * with the reason in util_last_error(). */
 static bool read_septet(ByteSource* src, unsigned int* out, const char* what)
 {
     unsigned int value = 0;
@@ -71,7 +71,7 @@ static bool read_header(ByteSource* src, unsigned int* w, unsigned int* h)
     }
 
     /* The extended header is a septet number of at least one byte: the septets
-       run until one has bit 7 clear. Its value is not used. */
+     * run until one has bit 7 clear. Its value is not used. */
     for (;;) {
         unsigned char b;
         if (source_read(src, &b, 1) < 1) {

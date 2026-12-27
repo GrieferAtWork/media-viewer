@@ -10,13 +10,13 @@
 #include "util.h"
 
 /* --------------------------------------------------------------------------
-   The unit under the cursor goes to the Recycle Bin as a whole: its media file and,
-   when the unit has one, the other pane's file. The moved entries stop being
-   navigable and the display steps to the next live unit. doc/rendering.md.
-   -------------------------------------------------------------------------- */
+ * The unit under the cursor goes to the Recycle Bin as a whole: its media file and,
+ * when the unit has one, the other pane's file. The moved entries stop being
+ * navigable and the display steps to the next live unit. doc/rendering.md.
+ * -------------------------------------------------------------------------- */
 
 /* The two files of the unit on screen, media first; a side the unit has no file
-   for is NULL. Returns how many files the unit has. */
+ * for is NULL. Returns how many files the unit has. */
 static int unit_files(const MediaSplit* unit, const char* paths[2])
 {
     const char* a = split_side_a_path(unit);
@@ -50,7 +50,7 @@ bool window_trash_current_unit(Window* win)
 
     if (moved) {
         /* The next live unit takes the cursor's place; with nothing live ahead,
-           the previous one. Nothing live at all empties the display area. */
+         * the previous one. Nothing live at all empties the display area. */
         if (!render_step(render, +1) && !render_step(render, -1))
             render_clear_display(render);
         ui_invalidate(render);

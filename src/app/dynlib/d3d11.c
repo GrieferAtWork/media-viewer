@@ -8,9 +8,9 @@
 #include "../util.h"
 
 /* --------------------------------------------------------------------------
-   The Direct3D binding singleton: d3d11_require() LoadLibrarys the system module
-   and resolves the entry points the media pane needs.
-   -------------------------------------------------------------------------- */
+ * The Direct3D binding singleton: d3d11_require() LoadLibrarys the system module
+ * and resolves the entry points the media pane needs.
+ * -------------------------------------------------------------------------- */
 
 static LibD3D11  g_d3d11;        /* the singleton: handle and pointers */
 static bool      g_d3d11_bound = false;

@@ -33,12 +33,12 @@
 #include "decoder/dec_txt.h"
 
 /* --------------------------------------------------------------------------
-   One struct per handler: this table is the whole loader - routing, which formats
-   exist, the entry points, and the capabilities no entry point expresses. Capability
-   is which pointers are present plus the bits in `caps`. A handler with no decoder
-   compiled in has NULL entry points and the media engine shows a technical message
-   instead of pixels. doc/loader.md.
-   -------------------------------------------------------------------------- */
+ * One struct per handler: this table is the whole loader - routing, which formats
+ * exist, the entry points, and the capabilities no entry point expresses. Capability
+ * is which pointers are present plus the bits in `caps`. A handler with no decoder
+ * compiled in has NULL entry points and the media engine shows a technical message
+ * instead of pixels. doc/loader.md.
+ * -------------------------------------------------------------------------- */
 
 static const Loader g_loaders[] = {
     /* name        kind        formats              caps             open          load          first         next  seek  raster text  close */

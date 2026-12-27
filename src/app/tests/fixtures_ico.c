@@ -11,18 +11,18 @@
 #include "../util.h"
 
 /* --------------------------------------------------------------------------
-    | bytes | contents                                        |
-    |-------|-----------------------------------------------|
-    | 0..5  | 00 00, 01 00 (icon), image count               |
-    | 6..   | 16 bytes per image: w, h, colours, planes,
-              length, offset                                 |
-    | then  | one image per record, in record order          |
+ * | bytes | contents                                        |
+ * |-------|-----------------------------------------------|
+ * | 0..5  | 00 00, 01 00 (icon), image count               |
+ * | 6..   | 16 bytes per image: w, h, colours, planes,
+ *            length, offset                                 |
+ * | then  | one image per record, in record order          |
 
-   An entry is a bare BITMAPINFOHEADER (height counts the mask rows) or a whole
-   PNG. Pixels come from fixture_expected_pixel; alpha from fixture_alpha_at:
-   the channel for 32-bit and PNG entries, the AND mask (bit 1 transparent) for
-   the rest.
-   -------------------------------------------------------------------------- */
+ * An entry is a bare BITMAPINFOHEADER (height counts the mask rows) or a whole
+ * PNG. Pixels come from fixture_expected_pixel; alpha from fixture_alpha_at:
+ * the channel for 32-bit and PNG entries, the AND mask (bit 1 transparent) for
+ * the rest.
+ * -------------------------------------------------------------------------- */
 
 static void put16(unsigned char* p, unsigned v)
 {
@@ -167,8 +167,8 @@ static unsigned char* build_png(int w, int h, unsigned int seed, size_t* out_len
 }
 
 /* The whole file: a 6-byte header, one record per image, then one body per
-   record. A type-2 (cursor) record keeps the hotspot in its planes and bit-count
-   bytes. */
+ * record. A type-2 (cursor) record keeps the hotspot in its planes and bit-count
+ * bytes. */
 static unsigned char* build_directory(int type, int hotspot_x, int hotspot_y,
                                       const IcoFrameSpec* frames, int count,
                                       size_t* out_len)
@@ -290,7 +290,7 @@ static const IcoFrameSpec ico_past_end[] = { { 8, 8, 32, 1, false, 0, 0, 100000 
 static const IcoFrameSpec ico_rows[]     = { { 6, 6, 24, 1, true, 18, 0, -1 } };
 
 /* Cursors: type 2, with the hotspot in the record's planes and bit-count
-   bytes. */
+ * bytes. */
 static const IcoFrameSpec cur_three[] = {
     { 16, 16, 32, 1, true,  0, 0, -1 },
     {  8,  8, 24, 2, true,  0, 0, -1 },

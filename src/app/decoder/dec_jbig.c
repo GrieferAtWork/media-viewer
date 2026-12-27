@@ -7,8 +7,8 @@
 #include <string.h>
 
 /* _LIB keeps jbig.h's prototypes plain: libjbig.lib is linked statically, and
-   without it the header decorates them with dllimport when _MT and _DLL are set.
-   src\external\libjbig\build.bat passes the same define to the library itself. */
+ * without it the header decorates them with dllimport when _MT and _DLL are set.
+ * src\external\libjbig\build.bat passes the same define to the library itself. */
 #ifndef _LIB
 #define _LIB
 #endif
@@ -19,11 +19,11 @@
 #include "../stream.h"
 
 /* --------------------------------------------------------------------------
-   libjbig (JBIG-KIT), delivering the whole picture as 8-bit BGRA. The file is
-   fed to jbg_dec_in in blocks through the handle the probe opened, so the
-   cancel predicate is consulted before every block. One BIE is one image, so
-   playback never advances on its own. doc/decoders/jbig.md.
-   -------------------------------------------------------------------------- */
+ * libjbig (JBIG-KIT), delivering the whole picture as 8-bit BGRA. The file is
+ * fed to jbg_dec_in in blocks through the handle the probe opened, so the
+ * cancel predicate is consulted before every block. One BIE is one image, so
+ * playback never advances on its own. doc/decoders/jbig.md.
+ * -------------------------------------------------------------------------- */
 
 #define JBIG_READ_BLOCK 4096
 #define JBIG_MAX_PLANES 8     /* a JBIG image carries one bit plane per bit */
@@ -77,9 +77,9 @@ static LoadStatus jbig_feed(JbigCtx* c)
 }
 
 /* The decoded bit planes as BGRA: plane 0 holds the most significant bit of the
-   pixel value, so the planes stack into a gray level. A bi-level picture carries
-   ink in a set bit (1 black, 0 background); a multi-plane one carries the pixel
-   value itself (0 black, all planes set white). */
+ * pixel value, so the planes stack into a gray level. A bi-level picture carries
+ * ink in a set bit (1 black, 0 background); a multi-plane one carries the pixel
+ * value itself (0 black, all planes set white). */
 static LoadStatus jbig_raster(JbigCtx* c, Image* out)
 {
     app_assert(c != NULL);

@@ -22,10 +22,10 @@
 #include "../util.h"
 
 /* --------------------------------------------------------------------------
-   Phase 5, part 2: the "Loading..." overlay painted over the media already on
-   screen, the loader messages that move it, and the release of a decode that
-   navigation abandoned.
-   -------------------------------------------------------------------------- */
+ * Phase 5, part 2: the "Loading..." overlay painted over the media already on
+ * screen, the loader messages that move it, and the release of a decode that
+ * navigation abandoned.
+ * -------------------------------------------------------------------------- */
 static const char* loader_state(LoaderThread* loader)
 {
     switch (loader_status(loader)) {
@@ -163,8 +163,8 @@ static bool changed_box(const Frame* a, const Frame* b, int y1, int* left, int* 
     return true;
 }
 /* T5.11 overlay_by_nudge: only the loader's message makes the UI
-   composite. The test never repaints after posting the request; the
-   "Loading..." text appears and disappears through the loader's nudge. */
+ * composite. The test never repaints after posting the request; the
+ * "Loading..." text appears and disappears through the loader's nudge. */
 static void t5_11_overlay_comes_and_goes_by_nudge(Window* win)
 {
     require_fixture_media1200x600_ppm();
@@ -175,7 +175,7 @@ static void t5_11_overlay_comes_and_goes_by_nudge(Window* win)
     test_loader_hold_upcoming(true);
 
     /* Captured before the media is put on the pipeline: the overlay cannot have
-       armed yet, so the difference the nudge makes is the text itself. */
+     * armed yet, so the difference the nudge makes is the text itself. */
     Frame* before = test_frame_capture(win, window_render(win));               /* nothing but the background */
     render_show(window_render(win), path);
     LoaderThread* loader = media_loader(render_media(window_render(win)));
@@ -190,7 +190,7 @@ static void t5_11_overlay_comes_and_goes_by_nudge(Window* win)
     test_input_pump(win);                                  /* no ui_invalidate() at all */
 
     /* The display area is measured at the moment of the composite: while nothing
-       is loaded the control bar is the window's shell. */
+     * is loaded the control bar is the window's shell. */
     int area = display_area_bottom(win);
     Frame* f = test_frame_capture(win, window_render(win));
 
@@ -237,7 +237,7 @@ static void t5_11_overlay_comes_and_goes_by_nudge(Window* win)
     f = test_frame_capture(win, window_render(win));
     expect(media_has_pixels(render_media(window_render(win))), "the loaded media never reached the screen");
     /* The media covers the whole area, so the pixels where the text sat are
-       the media's own - the overlay is gone. */
+     * the media's own - the overlay is gone. */
     expect_screen_matches(win, f, 9, 0, 0, 1);
     test_frame_free(f);
 
@@ -247,9 +247,9 @@ static void t5_11_overlay_comes_and_goes_by_nudge(Window* win)
 }
 
 /* T5.12 overlay_over_previous_media: the real GUI case - an item is already on
-   screen, a slow decode comes up beside it, and only the loader's nudge can
-   paint the overlay over it. Navigating on abandons that decode, and the
-   overlay has to go away again without any further input. */
+ * screen, a slow decode comes up beside it, and only the loader's nudge can
+ * paint the overlay over it. Navigating on abandons that decode, and the
+ * overlay has to go away again without any further input. */
 static void t5_12_overlay_over_previous_media(Window* win)
 {
     require_fixture_media1200x600_ppm();
@@ -305,7 +305,7 @@ static void t5_12_overlay_over_previous_media(Window* win)
            "is %d..%d, %d..%d", left, right, top, bottom, tx, tx + tw - 1, ty, ty + th - 1);
 
     /* Navigating on drops the pipeline mid-decode: nothing it decodes reaches
-       the screen, and the overlay is gone without another input. */
+     * the screen, and the overlay is gone without another input. */
     test_loader_hold_upcoming(false);
     test_ui_send_key(win, VK_RIGHT);
     Media* next = split_side_a(render_split(window_render(win)));
@@ -320,7 +320,7 @@ static void t5_12_overlay_over_previous_media(Window* win)
     expect(strcmp(shown_path(win), tiny) == 0, "the screen shows %s", shown_path(win));
 
     /* Only the neighbour's own pixels are inked now: nothing reaches beyond the
-       media's rect, where the 160 px wide text would have been. */
+     * media's rect, where the 160 px wide text would have been. */
     int cl, ct, cr, cb;
     int painted = ink_box(g, area, &cl, &ct, &cr, &cb);
     int rx0, ry0, rx1, ry1;
@@ -348,7 +348,7 @@ static void t5_12_overlay_over_previous_media(Window* win)
 }
 
 /* T5.13 pipelines_do_not_accumulate: a pipeline a navigation abandoned is gone -
-   its decode stopped, its pixel buffers released, its worker back in the pool. */
+ * its decode stopped, its pixel buffers released, its worker back in the pool. */
 static void t5_13_abandoned_pipelines_are_freed(Window* win)
 {
     require_fixture_media1200x600_ppm();
@@ -385,9 +385,9 @@ static void t5_13_abandoned_pipelines_are_freed(Window* win)
 }
 
 /* T5.14 overlay_shadow: the overlay's glyphs carry a shadow whose ink stands
-   away from the text colour. Setting the display background to the text colour
-   makes the glyphs themselves invisible, so the only ink in the area is the
-   shadow - one pixel down and right of the text box. */
+ * away from the text colour. Setting the display background to the text colour
+ * makes the glyphs themselves invisible, so the only ink in the area is the
+ * shadow - one pixel down and right of the text box. */
 static void t5_14_overlay_shadow(Window* win)
 {
     require_fixture_media1200x600_ppm();
@@ -464,7 +464,7 @@ static void t5_14_overlay_shadow(Window* win)
 }
 
 /* T5.15 title_names_the_item: the title bar names the file whose decode has just
-   started, long before its pixels reach the screen. */
+ * started, long before its pixels reach the screen. */
 static void t5_15_title_names_the_item(Window* win)
 {
     require_fixture_media1200x600_ppm();
@@ -511,7 +511,7 @@ static void t5_15_title_names_the_item(Window* win)
     free(title);
 
     /* The media object is emptied, the pipeline is not: the title keeps naming
-       the item. Only an empty pipeline shows the message the display area carries. */
+     * the item. Only an empty pipeline shows the message the display area carries. */
     test_media_clear(render_media(window_render(win)));
     title = test_window_title(win);
     expect(strcmp(title, "media1200x600.ppm") == 0,
@@ -530,7 +530,7 @@ static void t5_15_title_names_the_item(Window* win)
 }
 
 /* T5.16 two_media_objects: a Media owns its decode thread, its queue and its
-   stages. Two of them run side by side and know nothing about each other. */
+ * stages. Two of them run side by side and know nothing about each other. */
 static void t5_16_two_loader_objects_are_independent(Window* win)
 {
     require_fixture_seed64_png();

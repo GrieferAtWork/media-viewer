@@ -22,22 +22,22 @@
 #include "../window.h"
 
 /* --------------------------------------------------------------------------
-   Phase 25 (JPEG 2000): the libopenjpeg handler - routing, geometry, RGB,
-   gray and alpha pictures, a multi-tile codestream, a bare codestream,
-   truncated and foreign files, cancellation, and on-screen still media.
+ * Phase 25 (JPEG 2000): the libopenjpeg handler - routing, geometry, RGB,
+ * gray and alpha pictures, a multi-tile codestream, a bare codestream,
+ * truncated and foreign files, cancellation, and on-screen still media.
 
-   jp2_rgb.jp2    40x30 RGB, seed 60.
-   jp2_gray.jp2   24x18 gray, seed 61.
-   jp2_rgba.jp2   20x16 RGBA, seed 62.
-   jp2_tiles.jp2  64x48 RGB in 16x16 tiles, seed 63.
-   j2k_raw.j2c    32x24 RGB, a bare codestream, seed 64.
-   jp2_head_only.jp2  the JP2 header boxes of jp2_rgb.jp2, nothing else.
-   j2k_cut.j2c    the first 60 bytes of j2k_raw.j2c.
-   not_jp2.jp2    sixteen bytes that are no codestream.
-   jp2_as_txt.txt jp2_gray.jp2 under a text extension.
-   jpm_wrapped.jpm a codestream inside a container with boxes ahead of the
-                   codestream box.
-   -------------------------------------------------------------------------- */
+ * jp2_rgb.jp2    40x30 RGB, seed 60.
+ * jp2_gray.jp2   24x18 gray, seed 61.
+ * jp2_rgba.jp2   20x16 RGBA, seed 62.
+ * jp2_tiles.jp2  64x48 RGB in 16x16 tiles, seed 63.
+ * j2k_raw.j2c    32x24 RGB, a bare codestream, seed 64.
+ * jp2_head_only.jp2  the JP2 header boxes of jp2_rgb.jp2, nothing else.
+ * j2k_cut.j2c    the first 60 bytes of j2k_raw.j2c.
+ * not_jp2.jp2    sixteen bytes that are no codestream.
+ * jp2_as_txt.txt jp2_gray.jp2 under a text extension.
+ * jpm_wrapped.jpm a codestream inside a container with boxes ahead of the
+ *                 codestream box.
+ * -------------------------------------------------------------------------- */
 
 /* ---------------------------------------------------------------- helpers */
 
@@ -100,7 +100,7 @@ static bool j2k_decode_fixture(const char* fixture, Image* out)
 }
 
 /* Every pixel of a seeded fixture is fixture_expected_pixel's colour, with the
-   alpha fixture's alpha where the codestream carries a fourth component. */
+ * alpha fixture's alpha where the codestream carries a fourth component. */
 static void expect_j2k_rgb(const Image* im, unsigned int seed, bool alpha,
                            const char* what)
 {
@@ -179,7 +179,7 @@ static void t25_1_j2k_is_routed_to_libopenjpeg(void)
 }
 
 /* ----------------------- T25.2 the container and the codestream are both
-                            identified by their header */
+ *                          identified by their header */
 
 static void t25_2_headers_are_recognised(void)
 {

@@ -5,8 +5,8 @@
 #include "test_core.h"
 
 /* --------------------------------------------------------------------------
-   Phase 24 (Lerc): the liblerc handler. doc/selftest.md.
-   -------------------------------------------------------------------------- */
+ * Phase 24 (Lerc): the liblerc handler. doc/selftest.md.
+ * -------------------------------------------------------------------------- */
 
 extern const Test phase24_lerc_tests[];
 

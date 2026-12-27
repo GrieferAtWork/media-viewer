@@ -22,15 +22,15 @@
 #include <string.h>
 
 /* --------------------------------------------------------------------------
-   Painting one media item into the world buffer: its backdrop, the raster of a
-   vector, the frame of a video, and the composite pass that puts them together.
-   -------------------------------------------------------------------------- */
+ * Painting one media item into the world buffer: its backdrop, the raster of a
+ * vector, the frame of a video, and the composite pass that puts them together.
+ * -------------------------------------------------------------------------- */
 
 /* ---------------------------------------------------------------- composite */
 
 /* The overlay belongs to a decode whose media has not reached the screen: the
-   loader is past the 10 ms mark and the item paints either nothing of its own or
-   only a preview standing in for the media still being decoded. */
+ * loader is past the 10 ms mark and the item paints either nothing of its own or
+ * only a preview standing in for the media still being decoded. */
 bool media_overlay_wanted(Media* m)
 {
     app_assert(m != NULL);
@@ -39,9 +39,9 @@ bool media_overlay_wanted(Media* m)
 }
 
 /* Everything but the media rect's position is unchanged between the composited
-   scene and this view. An alpha-carrying item over a checkerboard is the
-   exception: the tiles are anchored to the client origin, so a slid viewport
-   would move them with the media. */
+ * scene and this view. An alpha-carrying item over a checkerboard is the
+ * exception: the tiles are anchored to the client origin, so a slid viewport
+ * would move them with the media. */
 static bool scene_matches(const Media* m, const MediaRect* view, const Image* im,
                           const MediaBg* bg, ScaleKernel kernel,
                           bool refine, bool loading,
@@ -83,9 +83,9 @@ static int rect_w(const RECT* r) { return r->right - r->left; }
 static int rect_h(const RECT* r) { return r->bottom - r->top; }
 
 /* The backdrop of the display area - the control-bar band and the display background
-   around the media rect - as this item last painted it. A composite that paints the
-   area records what it painted; one that paints nothing hands the area to the render
-   fallback, so the record goes. */
+ * around the media rect - as this item last painted it. A composite that paints the
+ * area records what it painted; one that paints nothing hands the area to the render
+ * fallback, so the record goes. */
 static void record_media_background(Media* m, int vx, int vy, const BarAreas* areas,
                                     int rect_x0, int rect_y0, int rect_x1, int rect_y1,
                                     const Config* c)
@@ -116,8 +116,8 @@ static bool media_background_matches(const Media* m, int vx, int vy, const BarAr
 }
 
 /* The band every composite, the display background only when the rect, the area, the
-   viewport or the display colour changed since this item last painted it: a new frame
-   of a playing item writes inside the media rect and nothing else. */
+ * viewport or the display colour changed since this item last painted it: a new frame
+ * of a playing item writes inside the media rect and nothing else. */
 static void paint_media_backdrop(Media* m, pixel_bgra* vb, int stride,
                                  int vx, int vy, const BarAreas* areas,
                                  int rect_x0, int rect_y0, int rect_x1, int rect_y1,
@@ -138,8 +138,8 @@ static void paint_media_backdrop(Media* m, pixel_bgra* vb, int stride,
 }
 
 /* A vector paints from a raster of its whole pane: the buffer is
-   window-sized and allocated once, the zoom decides only what the rasterizer
-   puts into it. Pixels outside the media rect stay the display background. */
+ * window-sized and allocated once, the zoom decides only what the rasterizer
+ * puts into it. Pixels outside the media rect stay the display background. */
 static bool composite_vector(Media* m, HDC dc, pixel_bgra* dst, int world_w, int world_h,
                              int* view_x, int* view_y, int client_w, int client_h,
                              const BarAreas* areas, const Config* c, bool loading,
@@ -191,7 +191,7 @@ static bool composite_vector(Media* m, HDC dc, pixel_bgra* dst, int world_w, int
     if (m->_handler && m->_handler->raster &&
         m->_handler->raster(m->_vec_ctx, &m->_vec_raster, &req, NULL, NULL) == LOAD_OK) {
         /* The raster is at the pane's size: the device presents it, and does the
-           scaling of every view of it. */
+         * scaling of every view of it. */
         GpuRenderer* gpu = render_gpu_visible(window_render(m->_owner_window));
         GpuPicture* raster_picture = gpu ? gpu_picture_create(gpu, m->_vec_raster.bgra,
                                                               pane->w, pane->h) : NULL;
@@ -233,8 +233,8 @@ static bool composite_vector(Media* m, HDC dc, pixel_bgra* dst, int world_w, int
 }
 
 /* The Scintilla pane of a text item: hidden when it holds no document. The saved
-   reading place is put back only once the pane has its on-screen size: a pane that
-   is not laid out yet clamps the top line to its own height. */
+ * reading place is put back only once the pane has its on-screen size: a pane that
+ * is not laid out yet clamps the top line to its own height. */
 void media_place_pane(Media* m, const PaneRect* pane)
 {
     app_assert(m != NULL);
@@ -246,8 +246,8 @@ void media_place_pane(Media* m, const PaneRect* pane)
 }
 
 /* The "Loading..." text of a decode not yet on screen, centred in the pane it will
-   fill. Not drawn while the decode is under the 10 ms mark, nor while the item's own
-   media - as opposed to a preview of it - is on screen. */
+ * fill. Not drawn while the decode is under the 10 ms mark, nor while the item's own
+ * media - as opposed to a preview of it - is on screen. */
 void media_draw_loading(Media* m, HDC dc, const PaneRect* pane, int view_x, int view_y)
 {
     app_assert(m != NULL);
@@ -266,8 +266,8 @@ static int sws_flags_for(ScaleKernel kernel, int sw, int sh, int dw, int dh)
 }
 
 /* The planes of `fr` moved to source pixel (x0, y0). A subsampled chroma plane is
-   half the width and half the height of the luma plane, so both its column and row
-   offsets are shifted. */
+ * half the width and half the height of the luma plane, so both its column and row
+ * offsets are shifted. */
 static void frame_planes(const LibFFmpeg* ff, const AVFrame* fr, int x0, int y0,
                          uint8_t* src[4], int stride[4])
 {
@@ -286,7 +286,7 @@ static void frame_planes(const LibFFmpeg* ff, const AVFrame* fr, int x0, int y0,
 }
 
 /* A video frame straight into the scene buffer: the part of the frame behind the
-   clipped media rect is scaled to that rect in one pass and written as BGRA. */
+ * clipped media rect is scaled to that rect in one pass and written as BGRA. */
 static void composite_ffmpeg_frame(Media* m, const AVFrame* fr, pixel_bgra* vb, int world_w,
                                    const MediaRect* view, int x0, int y0, int x1, int y1,
                                    ScaleKernel kernel)
@@ -338,7 +338,7 @@ bool media_composite(Media* m, HDC dc, pixel_bgra* dst, int world_w, int world_h
     app_assert(m != NULL);
 
     /* A text item decoded while it sat in the preload cache gets its Scintilla
-       pane the first time it is painted. */
+     * pane the first time it is painted. */
     open_deferred_document(m);
 
     if (!dc || !dst || client_w <= 0 || client_h <= 0 ||
@@ -355,7 +355,7 @@ bool media_composite(Media* m, HDC dc, pixel_bgra* dst, int world_w, int world_h
     }
 
     /* A text media is the pane: the composite fills the area it sits on and the
-       pane's own pixels come from Scintilla. */
+     * pane's own pixels come from Scintilla. */
     if (media_kind(m) == KIND_TEXT && textview_has_document(&m->_textview)) {
         int vx = (world_w - client_w) / 2;
         int vy = (world_h - client_h) / 2;
@@ -373,9 +373,9 @@ bool media_composite(Media* m, HDC dc, pixel_bgra* dst, int world_w, int world_h
     }
 
     /* A media rect the pane's swap chain owns: only the backdrop around it is
-       painted here, every sample of the picture comes from the device - a preview
-       of a media still decoding included. An item whose load failed paints its
-       error view on the CPU, which takes the pane out of the way. */
+     * painted here, every sample of the picture comes from the device - a preview
+     * of a media still decoding included. An item whose load failed paints its
+     * error view on the CPU, which takes the pane out of the way. */
     GpuRenderer* gpu = render_gpu_visible(window_render(m->_owner_window));
     if (gpu && !media_error_text(m)[0]) {
         int vx = (world_w - client_w) / 2;
@@ -392,8 +392,8 @@ bool media_composite(Media* m, HDC dc, pixel_bgra* dst, int world_w, int world_h
     }
 
     /* The CPU paints the media rect: the pane is put out of the way and whatever
-       it holds comes back to memory. The refinement of the device pass belongs to
-       a picture the pane no longer shows. */
+     * it holds comes back to memory. The refinement of the device pass belongs to
+     * a picture the pane no longer shows. */
     media_refine_clear(&m->_refine);
     if (gpu) gpu_hide(gpu);
     media_pixels_from_device(m);
@@ -429,7 +429,7 @@ bool media_composite(Media* m, HDC dc, pixel_bgra* dst, int world_w, int world_h
 
         media_overlay_hide_error_buttons(&m->_overlay);
         /* The render fallback paints this area itself: the background record no
-           longer describes it. */
+         * longer describes it. */
         m->_bg_valid = false;
         return false;
     }
@@ -440,9 +440,9 @@ bool media_composite(Media* m, HDC dc, pixel_bgra* dst, int world_w, int world_h
     int sh = fr ? fr->height : im->h;
 
     /* A preview stands for the media it previews: the zoom is computed against
-       the media's resolution and its pixels are sampled up into the rect that
-       size and the zoom describe. Everything else - each entry of a
-       multi-resolution icon included - is zoomed at the size of its own pixels. */
+     * the media's resolution and its pixels are sampled up into the rect that
+     * size and the zoom describe. Everything else - each entry of a
+     * multi-resolution icon included - is zoomed at the size of its own pixels. */
     int mw = (m->_preview && m->_preview_w > 0) ? m->_preview_w : sw;
     int mh = (m->_preview && m->_preview_h > 0) ? m->_preview_h : sh;
 
@@ -474,7 +474,7 @@ bool media_composite(Media* m, HDC dc, pixel_bgra* dst, int world_w, int world_h
 
     if (fr) {
         /* A video frame is scaled by FFmpeg into the scene buffer directly, so no
-           scene of its own is cached: the visible rect is painted whole. */
+         * scene of its own is cached: the visible rect is painted whole. */
         vx = (world_w - client_w) / 2;
         vy = (world_h - client_h) / 2;
         *view_x = vx; *view_y = vy;
@@ -482,21 +482,21 @@ bool media_composite(Media* m, HDC dc, pixel_bgra* dst, int world_w, int world_h
 
         pixel_bgra* vb = dst + (size_t)vy * (size_t)world_w + (size_t)vx;
         /* The frame writes inside the media rect and nowhere else: the band and the
-           display background around it keep what this view last painted. */
+         * display background around it keep what this view last painted. */
         paint_media_backdrop(m, vb, world_w, vx, vy, areas, x0, y0, x1, y1, c);
         if (x1 > x0 && y1 > y0)
             composite_ffmpeg_frame(m, fr, vb, world_w, &view, x0, y0, x1, y1, kernel);
     } else {
         /* Averaging source pixels is the only step slow enough to be worth painting
-           the nearest sample now and the exact average afterwards. The cell grid is
-           never bigger than the media it came from. */
+         * the nearest sample now and the exact average afterwards. The cell grid is
+         * never bigger than the media it came from. */
         bool refine = kernel == KERNEL_LINEAR && (view.dw < sw || view.dh < sh) &&
                       (long long)view.dw * (long long)view.dh <=
                       (long long)sw * (long long)sh;
 
         /* The viewport slides inside the world buffer while the media rect keeps its
-           world position, so a pure shift of the view needs no recompositing over the
-           part of the scene already drawn. */
+         * world position, so a pure shift of the view needs no recompositing over the
+         * part of the scene already drawn. */
         int shx = 0, shy = 0;
         bool slid = false;
         if (scene_matches(m, &view, im, &bg, kernel, refine, loading, client_w, client_h,
@@ -542,8 +542,8 @@ bool media_composite(Media* m, HDC dc, pixel_bgra* dst, int world_w, int world_h
 
         if (slid) {
             /* paint_exposed walks the display area, in area-local coordinates: the
-               media rect keeps its world position, the area slides with the
-               viewport. The band is not part of the area, so it is painted whole. */
+             * media rect keeps its world position, the area slides with the
+             * viewport. The band is not part of the area, so it is painted whole. */
             int ax = areas->display.left, ay = areas->display.top;
             view.x0 -= ax; view.y0 -= ay;
 

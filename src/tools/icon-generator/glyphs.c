@@ -1,7 +1,7 @@
 /* glyphs.c - the primitives and the glyph of every icon embedded by
-   src/app/res.rc. Glyphs sit inside the 16-unit grid with a comfortable
-   margin: 2.0 unit strokes for the main lines, 1.5-1.7 for detail. Each
-   primitive starts as white ink; the application icon tints its parts. */
+ * src/app/res.rc. Glyphs sit inside the 16-unit grid with a comfortable
+ * margin: 2.0 unit strokes for the main lines, 1.5-1.7 for detail. Each
+ * primitive starts as white ink; the application icon tints its parts. */
 
 #include <string.h>
 #include <math.h>
@@ -9,8 +9,8 @@
 #include "glyphs.h"
 
 /* ---------------------------------------------------------------------------
-   Primitive builders. Coordinates are grid units, x right, y down.
-   --------------------------------------------------------------------------- */
+ * Primitive builders. Coordinates are grid units, x right, y down.
+ * --------------------------------------------------------------------------- */
 
 static Prim* new_prim(Glyph* g)
 {
@@ -90,7 +90,7 @@ static void g_rect_outline(Glyph* g, double x, double y, double w, double h,
 }
 
 /* A stroked segment with a triangular arrowhead at its end. The shaft stops at
-   the head's base, so its round cap cannot blunt the point. */
+ * the head's base, so its round cap cannot blunt the point. */
 static void g_arrow(Glyph* g, double x0, double y0, double x1, double y1, double w)
 {
     double dx = x1 - x0, dy = y1 - y0;
@@ -111,8 +111,8 @@ static void g_arrow(Glyph* g, double x0, double y0, double x1, double y1, double
 }
 
 /* ---------------------------------------------------------------------------
-   The glyphs
-   --------------------------------------------------------------------------- */
+ * The glyphs
+ * --------------------------------------------------------------------------- */
 
 static void icon_prev(Glyph* g)
 {
@@ -156,9 +156,9 @@ static void icon_exit_fullscreen(Glyph* g)
 static void icon_rename(Glyph* g)
 {
     /* A pencil along the grid diagonal: tip at the lower left, shaft, eraser at the
-       upper right. `u` runs along the axis, `n` perpendicular to it; every part
-       is built from the axis. The gaps between the parts make it read as a
-       pencil. */
+     * upper right. `u` runs along the axis, `n` perpendicular to it; every part
+     * is built from the axis. The gaps between the parts make it read as a
+     * pencil. */
     const double ax = 2.4,  ay = 12.0;             /* the tip */
     const double ux = 0.7071, uy = -0.7071;        /* tip -> eraser */
     const double nx = 0.7071, ny = 0.7071;         /* across the pencil */
@@ -200,7 +200,7 @@ static void icon_folder(Glyph* g)
 static void icon_zoom_cycle(Glyph* g)
 {
     /* A magnifier with a cycle arrow turning around the lens. The arc's gap
-       faces the handle, so the two never overlap. */
+     * faces the handle, so the two never overlap. */
     double cx = 6.9, cy = 6.9, ar = 6.0;
     g_ring(g, cx, cy, 3.2, 1.8);
     g_seg(g, 9.2, 9.2, 13.4, 13.4, 2.0);
@@ -239,7 +239,7 @@ static void icon_zoom_out(Glyph* g)
 }
 
 /* The zoom rules: the outlined square is the display area, the solid shape inside
-   it the media as that rule displays it. */
+ * it the media as that rule displays it. */
 static void g_pane(Glyph* g)
 {
     g_rect_outline(g, 2.2, 2.2, 11.6, 11.6, 1.2, 1.5);
@@ -248,7 +248,7 @@ static void g_pane(Glyph* g)
 static void icon_zoom_auto(Glyph* g)
 {
     /* Auto-fit: the area and the letter A - fit, never below the media's own
-       pixels. */
+     * pixels. */
     g_pane(g);
     g_seg(g, 4.8, 11.2, 8.0, 4.6, 1.7);
     g_seg(g, 8.0, 4.6, 11.2, 11.2, 1.7);
@@ -333,7 +333,7 @@ static void icon_pause(Glyph* g)
 }
 
 /* One frame stepped across the frame boundary: a solid bar standing for the
-   frame edge, a solid triangle pointing at it. */
+ * frame edge, a solid triangle pointing at it. */
 static void icon_prev_frame(Glyph* g)
 {
     g_rect(g, 2.2, 3.6, 1.8, 8.8, 0.5);
@@ -349,7 +349,7 @@ static void icon_next_frame(Glyph* g)
 }
 
 /* Two triangles pointing the way the run jumps: rewind and fast-forward. The
-   back glyph is the forward one mirrored in the middle of the grid. */
+ * back glyph is the forward one mirrored in the middle of the grid. */
 static void icon_seek(Glyph* g, int dir)   /* 0 = back, 1 = forward */
 {
     static const double fwd[] = {
@@ -393,8 +393,8 @@ static void icon_volume_mute(Glyph* g)
 static void icon_settings(Glyph* g)
 {
     /* A cog: a solid wheel with eight flat-topped teeth and an axle hole. The
-       teeth are short, wide trapezoids, so the notches between them stay
-       readable even at 16 px. */
+     * teeth are short, wide trapezoids, so the notches between them stay
+     * readable even at 16 px. */
     double cx = 8.0, cy = 8.0;
     g_disc(g, cx, cy, 4.6);
 
@@ -423,7 +423,7 @@ static void icon_open_externally(Glyph* g)
 }
 
 /* The file and its copy: an outlined sheet behind a solid one whose top-right
-   corner is folded back. */
+ * corner is folded back. */
 static void icon_copy_filename(Glyph* g)
 {
     g_rect_outline(g, 2.0, 2.2, 8.0, 10.2, 1.2, 1.5);
@@ -435,8 +435,8 @@ static void icon_copy_filename(Glyph* g)
 }
 
 /* Quote marks and the colon that introduces a position. Each quote is one
-   stroked path of even width, so the tail flows out of the bar instead of
-   meeting it as a thinner separate stroke. */
+ * stroked path of even width, so the tail flows out of the bar instead of
+ * meeting it as a thinner separate stroke. */
 static void icon_copy_reference(Glyph* g)
 {
     static const double q1[] = { 4.6, 3.4, 4.6, 5.8, 3.4, 7.0 };
@@ -466,7 +466,7 @@ static void icon_move_to_trash(Glyph* g)
 static void icon_reload(Glyph* g)
 {
     /* One arrow turning almost a full circle. The head sits on the end of the
-       arc, pointing along the direction of travel into the gap. */
+     * arc, pointing along the direction of travel into the gap. */
     double cx = 8.0, cy = 8.0, ar = 5.4;
     g_arc(g, cx, cy, ar, 70.0, -300.0, 1.8);
 
@@ -491,10 +491,10 @@ static void icon_close(Glyph* g)
 }
 
 /* ---------------------------------------------------------------------------
-   The application icon: a dark bezelled panel split like the split-screen layout -
-   left half a picture (sun above mountains), right half text lines above a play
-   triangle. Amber = light, teal = content, pale grey = text, orange = playing.
-   --------------------------------------------------------------------------- */
+ * The application icon: a dark bezelled panel split like the split-screen layout -
+ * left half a picture (sun above mountains), right half text lines above a play
+ * triangle. Amber = light, teal = content, pale grey = text, orange = playing.
+ * --------------------------------------------------------------------------- */
 
 static void icon_app(Glyph* g)
 {
@@ -546,7 +546,7 @@ static void icon_layer_on(Glyph* g)
 }
 
 /* The mark of a layer selection that differs from the file's own: a solid disc
-   tangent to the top and right edges of the grid, drawn over another glyph. */
+ * tangent to the top and right edges of the grid, drawn over another glyph. */
 static void icon_layer_mark(Glyph* g)
 {
     g_disc(g, 11.3, 4.7, 4.68);
@@ -594,8 +594,8 @@ static void build_layermark(Glyph* g, int d)       { (void)d; icon_layer_mark(g)
 static void build_app(Glyph* g, int d)             { (void)d; icon_app(g); }
 
 /* The file names double as the resource names embedded in media-viewer.exe by
-   src/app/res.rc: "cmd-<command>" for the glyphs, "app-icon" for the icon
-   Windows shows for the executable. */
+ * src/app/res.rc: "cmd-<command>" for the glyphs, "app-icon" for the icon
+ * Windows shows for the executable. */
 static const int APP_ICON_SIZES[] = { 16, 24, 32, 48, 64, 128, 256 };
 
 const IconDef ICONS[] = {

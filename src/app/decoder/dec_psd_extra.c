@@ -7,12 +7,12 @@
 #include "../util.h"
 
 /* --------------------------------------------------------------------------
-   The extra data of a layer record: the mask header, the blending ranges, the
-   legacy Pascal name and the tagged blocks of the additional layer
-   information. Every block is read with its own bounds check: a record that
-   cannot be walked simply yields no mask, no ranges and no fill.
-   doc/decoders/psd.md.
-   -------------------------------------------------------------------------- */
+ * The extra data of a layer record: the mask header, the blending ranges, the
+ * legacy Pascal name and the tagged blocks of the additional layer
+ * information. Every block is read with its own bounds check: a record that
+ * cannot be walked simply yields no mask, no ranges and no fill.
+ * doc/decoders/psd.md.
+ * -------------------------------------------------------------------------- */
 
 static unsigned be16u(const unsigned char* p)
 {
@@ -98,10 +98,10 @@ static void blend_if_read(const unsigned char* d, size_t len, PsdBlendIf* out)
 }
 
 /* --------------------------------------------------------------------------
-   ActionDescriptor walker: class, property count, then key (Pascal string),
-   type and value. Objects, lists and references are descended into, so a
-   colour stored deep inside a fill record is still found.
-   -------------------------------------------------------------------------- */
+ * ActionDescriptor walker: class, property count, then key (Pascal string),
+ * type and value. Objects, lists and references are descended into, so a
+ * colour stored deep inside a fill record is still found.
+ * -------------------------------------------------------------------------- */
 
 typedef struct Desc {
     const unsigned char* d;
@@ -118,7 +118,7 @@ static bool desc_pascal(Desc* r, char* out, size_t cap)
     if (r->pos >= r->len) { r->ok = false; return false; }
 
     /* A key is a length followed by its name; writers also pad short names to
-       four bytes. Both spellings are accepted. */
+     * four bytes. Both spellings are accepted. */
     size_t chars = r->d[r->pos];
     if (chars >= 1 && chars <= 255 && r->pos + 1 + chars <= r->len) {
         size_t total = 1 + chars;

@@ -1,7 +1,6 @@
 /*
  * audio.h - FFmpeg audio -> XAudio2 (xaudio2_*.dll, LoadLibrary'ed lazily like
- * the FFmpeg DLLs).
- */
+ * the FFmpeg DLLs). */
 #ifndef FFMPEG_POC_AUDIO_H
 #define FFMPEG_POC_AUDIO_H
 

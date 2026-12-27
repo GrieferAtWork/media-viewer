@@ -20,10 +20,10 @@
 #include <stdlib.h>
 
 /* --------------------------------------------------------------------------
-   Phase 6, the resampling kernels and compositing: the kernels are checked
-   pixel by pixel, media and background meet in a single composite pass, and a
-   pan inside the world margin reuses the scene already painted.
-   -------------------------------------------------------------------------- */
+ * Phase 6, the resampling kernels and compositing: the kernels are checked
+ * pixel by pixel, media and background meet in a single composite pass, and a
+ * pan inside the world margin reuses the scene already painted.
+ * -------------------------------------------------------------------------- */
 
 /* --------------------------------------------------------- T6.8 nearest upscale */
 
@@ -62,7 +62,7 @@ static void t6_9_upscale_linear(void)
     expect(test_scale_linear(sq, 2, 2, out, 4, 4), "test_scale_linear could not run on a 2x2");
 
     /* Dest (1,1) overlaps the source span [0.5,1) on both axes, so it is the
-       average of the four corners with equal weight. */
+     * average of the four corners with equal weight. */
     Frame up = test_frame_view(out, 4, 4);
     expect_region_is(&up, 1, 1, 1, 1, pixel_bgra_of(0, 50, 50, 255),
                      "the linear 2x2 to 4x4 sample at (1,1)");
@@ -90,7 +90,7 @@ static void t6_10_downsample_area(void)
                        "the area average of 1,2,3,4 rounds to 3 and keeps the alpha");
 
     /* Nearest on a shrinking axis reads the source pixel at the centre of the
-       cell: [10,20] and [30,40] for the two destination pixels. */
+     * cell: [10,20] and [30,40] for the two destination pixels. */
     pixel_bgra nearest_dst[2];
     expect(test_scale_nearest(src, 4, 1, nearest_dst, 2, 1), "nearest downsample could not run");
     const pixel_bgra want_nearest[2] = { pixel_bgra_of(0, 0, 20, 255),
@@ -126,7 +126,7 @@ static void t6_11_scale_mode_configs(void)
            "a video that shrinks must use downscale-video (linear)");
 
     /* One axis grows while the other shrinks: the kernel of the axis that
-       moves is the one that matters. */
+     * moves is the one that matters. */
     expect(scale_method_for(cfg, SCALE_IMAGE, 10, 20, 20, 10) == KERNEL_LINEAR,
            "a mixed image pair follows the growing axis (upscale-image)");
     expect(scale_method_for(cfg, SCALE_IMAGE, 10, 10, 10, 10) == KERNEL_NEAREST,
@@ -155,7 +155,7 @@ static void t6_41_each_kind_uses_its_own_configs(Window* win)
     require_fixture_noisy_gif();
     Config* cfg = window_config(win);
     /* A half-size view of a 100x100 media: every screen cell covers more than
-       one source pixel, so nearest and area-average disagree. */
+     * one source pixel, so nearest and area-average disagree. */
     Frame* f = test_scene(win, "noisy.gif", 200, 200);
     test_anim_wait_quiet(media_anim(render_media(window_render(win))), 2000);
     anim_set_playing(media_anim(render_media(window_render(win))), false);
@@ -216,7 +216,7 @@ static void t6_41_each_kind_uses_its_own_configs(Window* win)
 /* ------------- T6.35 the composite blends media over background in one pass */
 
 /* The blend, spelled out from the rules: media and background meet in the
-   screen pixel, nothing is painted underneath it first. */
+ * screen pixel, nothing is painted underneath it first. */
 static int blend_ref(int c, int a, int back)
 {
     return (c * a + back * (255 - a) + 127) / 255;
@@ -260,7 +260,7 @@ static void t6_35_composite_blend_matches_the_formula(void)
     expect(dst != NULL, "could not allocate the composite row");
 
     /* Nearest at 1:1, starting mid-tile: every column is the source pixel over
-       the checkerboard. */
+     * the checkerboard. */
     scale_composite_row(&im, w, 1, KERNEL_NEAREST, dst, w, 0, 0, 0, 1, w, &bg);
 
     pixel_bgra* want = (pixel_bgra*)calloc((size_t)w, sizeof(pixel_bgra));
@@ -292,7 +292,7 @@ static void t6_35_composite_blend_matches_the_formula(void)
     expect_pixels_like(dst, opaque, w, 1, 0, "an opaque run ignores the background");
 
     /* Nearest 2x upscale: two screen columns share one source pixel, so runs of
-       two are written before the checkerboard blend runs over the whole row. */
+     * two are written before the checkerboard blend runs over the whole row. */
     int doubled = 2 * w;
     pixel_bgra* twice = (pixel_bgra*)calloc((size_t)doubled, sizeof(pixel_bgra));
     expect(twice != NULL, "could not allocate the doubled composite row");
@@ -318,7 +318,7 @@ static void t6_35_composite_blend_matches_the_formula(void)
     free(twice);
 
     /* Just above one-to-one: some columns get their own source pixel, some
-       share one, and four consecutive columns can be copied as a vector. */
+     * share one, and four consecutive columns can be copied as a vector. */
     int over = w + 3;
     pixel_bgra* near_dst = (pixel_bgra*)calloc((size_t)over, sizeof(pixel_bgra));
     expect(near_dst != NULL, "could not allocate the near-one-to-one row");
@@ -364,7 +364,7 @@ static void t6_35_composite_blend_matches_the_formula(void)
     free(near_dst);
 
     /* Linear upscale: the blend runs over interpolated pixels, so the runs are
-       shorter than the eight-pixel chunks. */
+     * shorter than the eight-pixel chunks. */
     int up = 3 * w;
     pixel_bgra* upsrc = (pixel_bgra*)malloc((size_t)up * sizeof(pixel_bgra));
     expect(upsrc != NULL, "could not allocate the upscaled row");
@@ -441,7 +441,7 @@ static void t6_36_pan_reuses_the_composited_scene(Window* win)
     test_frame_free(fresh);
 
     /* Sliding back the other way moves the control band over rows the world
-       buffer still holds as media. */
+     * buffer still holds as media. */
     transform_pan(media_view(render_media(window_render(win))), -40, -30);
     ui_invalidate(window_render(win));
     Frame* back = test_frame_capture(win, window_render(win));
@@ -462,7 +462,7 @@ static void t6_36_pan_reuses_the_composited_scene(Window* win)
 /* -------------- T6.46 a side band keeps its colour while the view slides */
 
 /* A left band travels with the viewport: the columns it leaves behind become
-   media again, and the recomposite must match a scene painted from scratch. */
+ * media again, and the recomposite must match a scene painted from scratch. */
 static void t6_46_a_side_band_survives_a_slide(Window* win)
 {
     require_fixture_media100x50_ppm();
@@ -502,7 +502,7 @@ static void t6_46_a_side_band_survives_a_slide(Window* win)
                      "bar colour sits in the display area next to the side band");
 
     /* Sliding back the other way moves the band over columns the world buffer
-        still holds as media. */
+     * still holds as media. */
     transform_pan(media_view(render_media(window_render(win))), -40, 0);
     ui_invalidate(window_render(win));
     Frame* back = test_frame_capture(win, window_render(win));
@@ -536,7 +536,7 @@ static void t6_37_pan_past_the_world_margin(Window* win)
     ui_invalidate(window_render(win));
 
     /* Four steps of 100 px: the last viewport no longer fits inside the world,
-       so that composite starts from scratch. */
+     * so that composite starts from scratch. */
     for (int i = 0; i < 4; ++i) {
         transform_pan(media_view(render_media(window_render(win))), 100, 0);
         ui_invalidate(window_render(win));
@@ -577,7 +577,7 @@ static void t6_38_alpha_pan_keeps_the_tiles_anchored(Window* win)
                        "the panned alpha view differs from a full recomposite");
 
     /* The tiles are anchored to the client origin, so a pixel of the media rect
-       still sits on the tile its screen position belongs to. */
+     * still sits on the tile its screen position belongs to. */
     MediaBg bg;
     bg.mode = MEDIA_BG_CHECKERBOARD;
     bg.rgb = cfg->media_bg;
@@ -651,8 +651,8 @@ static void t6_39_row_composite_matches_the_kernel(void)
 /* ------------- T6.43 nearest samples the cell the average covers */
 
 /* A linear downsample is painted with the nearest source pixel and later
-   replaced by the exact average of each cell. Both have to describe the same
-   point of the source, or the picture jumps when the refinement lands. */
+ * replaced by the exact average of each cell. Both have to describe the same
+ * point of the source, or the picture jumps when the refinement lands. */
 static void t6_43_nearest_samples_the_cell_centre(void)
 {
     const int S = 100, D = 60;                    /* cells cover 5/3 source pixels */
@@ -719,7 +719,7 @@ static void t6_42_view_objects_are_independent(Window* win)
     require_fixture_seed64_png();
     Config* cfg = window_config(win);
     /* Two views the test allocates and initializes itself. Both see the same
-       media and the same area, and each keeps its own zoom and pan. */
+     * media and the same area, and each keeps its own zoom and pan. */
     Transform a, b;
     transform_init(&a, cfg);
     transform_init(&b, cfg);

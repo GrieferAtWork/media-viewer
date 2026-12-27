@@ -10,9 +10,9 @@
 #include "../../external/libjxr/include/JXRGlue.h"
 
 /* --------------------------------------------------------------------------
-   fixtures_jxr.c - JPEG XR fixtures for the libjxr reader, encoded with the
-   vendored libjxr encoder. doc/decoders/jxr.md.
-   -------------------------------------------------------------------------- */
+ * fixtures_jxr.c - JPEG XR fixtures for the libjxr reader, encoded with the
+ * vendored libjxr encoder. doc/decoders/jxr.md.
+ * -------------------------------------------------------------------------- */
 
 /* Pixel formats a fixture can be encoded as. */
 typedef enum JxrPixFmt {
@@ -50,7 +50,7 @@ unsigned int fixture_jxr_sample(const JxrSpec* spec, int x, int y, int channel);
 pixel_bgra fixture_jxr_pixel(const JxrSpec* spec, int x, int y);
 
 /* The largest difference between a decoded pixel of a fixture and the colour
-   it was encoded from. */
+ * it was encoded from. */
 int fixture_jxr_tolerance(const JxrSpec* spec);
 
 

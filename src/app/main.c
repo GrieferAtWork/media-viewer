@@ -46,16 +46,16 @@ static void shutdown_globals(void)
 int main(void)
 {
     /* First thing this process does: the window in front is probably the
-       Explorer view that launched it. */
+     * Explorer view that launched it. */
     HWND startup_foreground = GetForegroundWindow();
     gle_warnif(!startup_foreground);
 
     /* Before any window or icon exists: the system picks icon sizes and window
-       metrics from the process's DPI awareness. */
+     * metrics from the process's DPI awareness. */
     gle_warnif(!SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2));
 
     /* The perf clock is anchored before anything else runs, so a trace reports
-       the time since this process really started. */
+     * the time since this process really started. */
 #ifndef WITHOUT_TESTS
     perf_trace_start();
 #endif // !WITHOUT_TESTS
@@ -64,12 +64,12 @@ int main(void)
     util_attach_console();
 
     /* Registering a window as a drop target needs OLE's COM initialisation:
-       with plain CoInitializeEx, RegisterDragDrop fails. */
+     * with plain CoInitializeEx, RegisterDragDrop fails. */
     g_ole_ready = SUCCEEDED(OleInitialize(NULL));
     gle_warnif(!g_ole_ready);
 
     /* The wide command line: the CRT's argv is ANSI, so a file name with
-       non-ASCII characters would arrive as '?'. */
+     * non-ASCII characters would arrive as '?'. */
     int    argc  = 0;
     char** argv  = command_line_split(GetCommandLineW(), &argc);
     if (!argv) { printf("could not read the command line\n"); return 2; }
@@ -110,9 +110,9 @@ int main(void)
     config_load(app_config(&app));
 
     /* MSDN: the initial registration for restart must occur before the
-       application meets an unhandled exception or becomes unresponsive. The
-       session file is not written yet: its name carries this process's id, so
-       no two runs of the app share one. */
+     * application meets an unhandled exception or becomes unresponsive. The
+     * session file is not written yet: its name carries this process's id, so
+     * no two runs of the app share one. */
     if (app_config(&app)->reopen_after_restart) {
         char* session = heap_session_filename();
         if (session) {
@@ -124,7 +124,7 @@ int main(void)
     }
 
     /* A reboot-relaunch comes back with the session the previous process wrote:
-       its window geometry, its view-order and the media it showed. */
+     * its window geometry, its view-order and the media it showed. */
     SessionSnapshot snap;
     const bool restored = session_read(opt.restore_session_file, &snap, true);
 
@@ -135,7 +135,7 @@ int main(void)
     }
 
     /* The title bar names the file the viewer opened with as `window-title` says;
-       with no file it shows the message the empty display area carries. */
+     * with no file it shows the message the empty display area carries. */
     char* title = config_window_title(app_config(&app),
                                       restored ? snap.shown : opt.initial_file);
     Window* win = window_create(&app, title);
@@ -151,13 +151,13 @@ int main(void)
 
     if (restored) {
         /* The order the session carried is the order this run walks: no
-           Explorer enumeration takes place. */
+         * Explorer enumeration takes place. */
         session_restore(win, &snap);
     } else if (opt.initial_file) {
         const char* file = opt.initial_file;
 
         /* A seed file gives the order verbatim: the Explorer enumeration is
-           skipped. It is a self-test facility. */
+         * skipped. It is a self-test facility. */
         bool seeded = false;
 #ifndef WITHOUT_TESTS
         seeded = opt.vo_seed_file &&
@@ -172,14 +172,14 @@ int main(void)
         render_show(window_render(win), file);                  /* decoded on the item's loader thread */
 
         /* Without a seed the order Explorer displays fills in on its own
-           thread while the first media is already on screen. */
+         * thread while the first media is already on screen. */
         if (!seeded) vo_start(window_view_order(win), file, startup_foreground, NULL, 0);
     }
 
     ui_invalidate(window_render(win));
 
     /* The UI thread's loop: message pump plus the frame timing of whatever is
-       playing. */
+     * playing. */
     window_loop(win);
 
     /* Written only when something actually changed. */
@@ -219,7 +219,7 @@ static int run_selftest(CliOptions* opt)
     shutdown_globals();
 
     /* The heap check runs inside the exception guard: corruption surfaces
-       as STATUS_HEAP_CORRUPTION. */
+     * as STATUS_HEAP_CORRUPTION. */
     if (!test_debug_heap_check()) {
         fprintf(stderr, "[heap] corruption detected at the end of the self-test\n");
         fflush(stderr);
@@ -239,9 +239,9 @@ static int run_selftest(CliOptions* opt)
 /* ---------------------------------------------------------------- settings shots */
 
 /* One PNG per requested tab of the settings window: `--settings-shot=colors`
-   writes build\selftest\settings-colors.png, `--settings-shot=all` one for every
-   tab. The window is painted by PrintWindow, so its child controls are part of
-   the capture. */
+ * writes build\selftest\settings-colors.png, `--settings-shot=all` one for every
+ * tab. The window is painted by PrintWindow, so its child controls are part of
+ * the capture. */
 static int run_settings_shot(const char* tab)
 {
     test_context_init("settings-shot");

@@ -15,16 +15,16 @@
 #include "../util.h"
 
 /* --------------------------------------------------------------------------
-   Phase 2, control-bar half: how the bar and its controls behave (fullscreen
-   toggle, visibility rules, hidden controls) and how the status text is clipped
-   to the display area.
-   -------------------------------------------------------------------------- */
+ * Phase 2, control-bar half: how the bar and its controls behave (fullscreen
+ * toggle, visibility rules, hidden controls) and how the status text is clipped
+ * to the display area.
+ * -------------------------------------------------------------------------- */
 
 /* --------------------------------------------------------------- T2.12 */
 
 /* Fullscreen is a toggle: F11 and the bar button both enter and leave it, ESC
-   always leaves. The geometry restored on exit is the one in place before
-   entry, not the config's logical size. */
+ * always leaves. The geometry restored on exit is the one in place before
+ * entry, not the config's logical size. */
 static void t2_12_fullscreen_toggles(Window* win)
 {
     test_bar_on(win);
@@ -76,9 +76,9 @@ static void t2_12_fullscreen_toggles(Window* win)
 /* --------------------------------------------------------------- T2.13 */
 
 /* A control the user cannot see cannot be clicked: hidden by the visibility
-   rule. A control taller than the band is kept, clamped to the client bottom.
-   The composite blits the whole client area; WS_CLIPCHILDREN keeps the controls
-   out of it. */
+ * rule. A control taller than the band is kept, clamped to the client bottom.
+ * The composite blits the whole client area; WS_CLIPCHILDREN keeps the controls
+ * out of it. */
 static void t2_13_hidden_controls_are_not_clickable(Window* win)
 {
     Config* cfg = window_config(win);
@@ -101,7 +101,7 @@ static void t2_13_hidden_controls_are_not_clickable(Window* win)
     expect(!window_is_fullscreen(win), "a hidden control entered fullscreen");
 
     /* A band shorter than the controls keeps them: they are held to the bottom
-       edge of the client area and hang above the band. */
+     * edge of the client area and hang above the band. */
     config_reset(cfg);
     test_config_gpu_off(cfg); /* the pane is d3d11 by default */
     window_set_size(win, 600, 20);
@@ -131,8 +131,8 @@ static void t2_13_hidden_controls_are_not_clickable(Window* win)
 /* --------------------------------------------------------------- T2.14 */
 
 /* The display area is a hard boundary. When the window is only a little taller
-   than the band, one line of status text is taller than the display area: it is
-   clipped at the band instead of painting over it. */
+ * than the band, one line of status text is taller than the display area: it is
+ * clipped at the band instead of painting over it. */
 static void t2_14_status_text_clipped_at_the_band(Window* win)
 {
     test_bar_on(win);
@@ -174,8 +174,8 @@ static void t2_14_status_text_clipped_at_the_band(Window* win)
 /* --------------------------------------------------------------- T2.15 */
 
 /* A window no taller than the band has no display area: the band fills the whole
-   client area, no status text is drawn, and the scene is still composited and
-   published instead of being left blank. */
+ * client area, no status text is drawn, and the scene is still composited and
+ * published instead of being left blank. */
 static void t2_15_band_covers_the_whole_window(Window* win)
 {
     test_bar_on(win);

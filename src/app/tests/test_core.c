@@ -66,16 +66,16 @@
 #include "test_phase39_layer_memory.h"
 
 /* --------------------------------------------------------------------------
-   Fake windows. Every attempt runs with the app's mock window table; a test
-   registered with a *_REAL_* macro runs against system windows instead.
-   doc/win-wrappers.md.
-   -------------------------------------------------------------------------- */
+ * Fake windows. Every attempt runs with the app's mock window table; a test
+ * registered with a *_REAL_* macro runs against system windows instead.
+ * doc/win-wrappers.md.
+ * -------------------------------------------------------------------------- */
 
 
 /* --------------------------------------------------------------------------
-   The suite is fixed at build time: every phase file exports its own table of
-   tests, terminated by a NULL entry. This lists them in run order.
-   -------------------------------------------------------------------------- */
+ * The suite is fixed at build time: every phase file exports its own table of
+ * tests, terminated by a NULL entry. This lists them in run order.
+ * -------------------------------------------------------------------------- */
 
 static const TestTable g_tables[] = {
     { 0, phase0_tests },
@@ -215,14 +215,14 @@ static void run_test(TestContext* ctx, const Test *test)
 
 
 /* One attempt at a test: reset the shared state, run it, measure it. An attempt
-   that runs past the budget is discarded - its assertions are rolled back, so
-   the next attempt decides on its own. Returns false when it was too slow. */
+ * that runs past the budget is discarded - its assertions are rolled back, so
+ * the next attempt decides on its own. Returns false when it was too slow. */
 static bool test_attempt(const Test *test, long long *elapsed_out, bool force_real_windows)
 {
     TestContext* ctx = test_context();
     test_context_reset(ctx); /* Also resets config to defaults */
     /* Windows are stand-ins from the app's mock table, unless `--real-windows` was
-       given or the test is registered with a *_REAL_* macro. doc/win-wrappers.md. */
+     * given or the test is registered with a *_REAL_* macro. doc/win-wrappers.md. */
     test_context_app(ctx)->fake_windows = !(force_real_windows || test->real_windows);
     Config* cfg = app_config(test_context_app(ctx));
     config_set(cfg, "default-zoom-image",     "100");
@@ -230,10 +230,10 @@ static bool test_attempt(const Test *test, long long *elapsed_out, bool force_re
     config_set(cfg, "default-zoom-video",     "100");
     config_set(cfg, "video-hardware-decode",  "none");
     /* The media pane is composed by the CPU in every test but the ones that turn
-       the GPU path on themselves. */
+     * the GPU path on themselves. */
     test_config_gpu_off(cfg);
     /* The bar takes client area from the media: tests that measure the display area
-       from the client size set the visibility themselves. */
+     * from the client size set the visibility themselves. */
     config_set(cfg, "control-bar-visibility", "never");
     test_config_set_int(cfg, "preload-prev-count", 0);
     test_config_set_int(cfg, "preload-next-count", 0);
@@ -244,7 +244,7 @@ static bool test_attempt(const Test *test, long long *elapsed_out, bool force_re
     config_set(cfg, "remember-layer-visibility", "false");
     config_set(cfg, "preserve-access-time", "false");
     /* Every test starts from a lone file: the ones that walk a folder set their
-       own fallback order. */
+     * own fallback order. */
     config_set(cfg, "view-order-fallback", "none");
 
     int failures_before = ctx->failure_count;
@@ -283,13 +283,13 @@ void test_run_one(const Test* test, bool force_real_windows)
     bool inside_budget = false;
 
     /* A test that runs past its budget is re-run (up to
-       TEST_BUDGET_ATTEMPTS times in total) and only failed if every
-       attempt is slow. */
+     * TEST_BUDGET_ATTEMPTS times in total) and only failed if every
+     * attempt is slow. */
     for (int attempt = 1; attempt <= TEST_BUDGET_ATTEMPTS; ++attempt) {
         /* A clean slate: every system's state, then the documented defaults.
-           The zoom pin keeps the composite 1:1, so pixel probes can compare a
-           screen pixel with a media pixel directly; the zoom and pan tests set
-           their own mode. */
+         * The zoom pin keeps the composite 1:1, so pixel probes can compare a
+         * screen pixel with a media pixel directly; the zoom and pan tests set
+         * their own mode. */
         if (!test_attempt(test, &ms[attempts], force_real_windows)) {
             if (!test_budget_is_last_attempt(attempt)) {
                 test_context_printf("WARN  %-8s %-42s attempt %d/%d ran past the budget "
@@ -342,11 +342,11 @@ void test_run_one(const Test* test, bool force_real_windows)
 }
 
 /* ---------------------------------------------------------------- the test pool
-   The filtered tests sit in one list; every worker takes the next pending test,
-   runs it, then takes the next one. `last_take` is the stall anchor: the hand-out
-   happens right after a test finished, so the join gives up 20 s after the last
-   test finished, not 20 s after the list ran out.
-   ---------------------------------------------------------------- */
+ * The filtered tests sit in one list; every worker takes the next pending test,
+ * runs it, then takes the next one. `last_take` is the stall anchor: the hand-out
+ * happens right after a test finished, so the join gives up 20 s after the last
+ * test finished, not 20 s after the list ran out.
+ * ---------------------------------------------------------------- */
 
 #define TEST_JOIN_TIMEOUT_MS  15000  /* no test handed out for this long: stalled */
 #define TEST_STALL_EXIT_CODE  7
@@ -368,7 +368,7 @@ typedef struct TestPool {
 } TestPool;
 
 /* `fail-<id>.png` and `fail-<id>-<n>.png` belong to the test with that id;
-   `fail-<id>...` of a longer id does not. */
+ * `fail-<id>...` of a longer id does not. */
 static bool old_fail_names_test(const char* name, const char* id)
 {
     static const char prefix[] = "fail-";
@@ -388,7 +388,7 @@ static bool old_fail_names_test(const char* name, const char* id)
 }
 
 /* Every `fail-*` review image still lying in build\selftest, read once before the
-   first test of the run starts. */
+ * first test of the run starts. */
 static void test_pool_scan_failures(TestPool* pool)
 {
     char* pattern_utf8 = heap_join_path(selftest_dir(), "fail-*");
@@ -462,9 +462,9 @@ static void test_pool_fini(TestPool* pool)
 }
 
 /* The next pending test, or -1 when the list is exhausted. Handing one out is
-   what resets the stall timer. A solo test - one that counts a process-wide
-   resource - is handed out only when the pool is empty, and nothing is handed
-   out while it runs, so the workers waiting for it are blocked on `drain`. */
+ * what resets the stall timer. A solo test - one that counts a process-wide
+ * resource - is handed out only when the pool is empty, and nothing is handed
+ * out while it runs, so the workers waiting for it are blocked on `drain`. */
 static int test_pool_take(TestPool* pool)
 {
     for (;;) {
@@ -505,7 +505,7 @@ static DWORD WINAPI test_pool_worker(void* arg)
     TestPool* pool = (TestPool*)arg;
 
     /* OLE is per thread: a worker that registers a drop target needs its own
-       OleInitialize, the main thread's does not cover it. */
+     * OleInitialize, the main thread's does not cover it. */
     bool ole = SUCCEEDED(OleInitialize(NULL));
     TRACE_THREAD_CRASHES_BEGIN();
     for (;;) {
@@ -522,11 +522,11 @@ static DWORD WINAPI test_pool_worker(void* arg)
 }
 
 /* Joins the workers one exit at a time: the wait ends as soon as any worker is
-   done, and lasts at most as long as the stall deadline leaves. A hand-out moves
-   that deadline, so a run is declared stalled only when no test was handed out for
-   TEST_JOIN_TIMEOUT_MS while a worker is still inside one. The stuck tests are
-   listed and the run ends with TEST_STALL_EXIT_CODE; tests that were never handed
-   out are not part of that list. */
+ * done, and lasts at most as long as the stall deadline leaves. A hand-out moves
+ * that deadline, so a run is declared stalled only when no test was handed out for
+ * TEST_JOIN_TIMEOUT_MS while a worker is still inside one. The stuck tests are
+ * listed and the run ends with TEST_STALL_EXIT_CODE; tests that were never handed
+ * out are not part of that list. */
 static void test_pool_join(TestPool* pool, HANDLE* workers)
 {
     LARGE_INTEGER freq;
@@ -569,7 +569,7 @@ static void test_pool_join(TestPool* pool, HANDLE* workers)
             --live;
         }
         /* WAIT_TIMEOUT: the deadline passed; the next pass re-reads it, which a
-           late hand-out may have moved. */
+         * late hand-out may have moved. */
     }
 }
 
@@ -626,8 +626,8 @@ void test_run_all_impl(const int* phases, int phase_count,
 }
 
 /* The report: the header line and the closing summary are always printed, a
-   `FAIL` line always accompanies an assertion failure, a `WARN` line marks a test
-   that needed a re-run, and a `PASS` line per test only when `verbose` is set. */
+ * `FAIL` line always accompanies an assertion failure, a `WARN` line marks a test
+ * that needed a re-run, and a `PASS` line per test only when `verbose` is set. */
 int test_run_all(const int* phases, int phase_count,
                  const char** only_ids, int only_count, int times, int threads,
                  bool real_windows)

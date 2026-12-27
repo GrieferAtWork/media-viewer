@@ -17,9 +17,9 @@
 #include "../window.h"
 
 /* --------------------------------------------------------------------------
-   Phase 42, the input half: every pointer gesture that starts on the media
-   pane has to reach the window that owns it. doc/gpu.md, doc/touchpad.md.
-   -------------------------------------------------------------------------- */
+ * Phase 42, the input half: every pointer gesture that starts on the media
+ * pane has to reach the window that owns it. doc/gpu.md, doc/touchpad.md.
+ * -------------------------------------------------------------------------- */
 
 /* The pane's own client coordinates, for posting messages to it. */
 static void pane_centre(Window* win, int* x, int* y)
@@ -89,7 +89,7 @@ static void t42_27_x_buttons_on_the_pane_navigate(Window* win)
 /* ------------------------------------- T42.28 the middle button gesture */
 
 /* Holding the middle button on the media arms the zoom gesture; the release
-   ends it. Without the release message the gesture stays armed for good. */
+ * ends it. Without the release message the gesture stays armed for good. */
 static void t42_28_middle_button_on_the_pane_zooms(Window* win)
 {
     gpu_on(win);
@@ -124,8 +124,8 @@ static void t42_28_middle_button_on_the_pane_zooms(Window* win)
 /* ------------------------------------- T42.29 a double click on the pane */
 
 /* The pane's own window class is what makes the system report a double click:
-   a class without CS_DBLCLKS is handed two plain presses and never a
-   WM_LBUTTONDBLCLK. */
+ * a class without CS_DBLCLKS is handed two plain presses and never a
+ * WM_LBUTTONDBLCLK. */
 static void expect_pane_class_sends_double_clicks(HWND pane)
 {
     wchar_t name[64];
@@ -187,7 +187,7 @@ static void t42_29_double_click_on_the_pane_toggles_fullscreen(Window* win)
 /* ------------------------------------- T42.30 the pointer over the pane */
 
 /* The pad reports are armed by a pointer move on the window: a pointer sitting
-   on the pane is a pointer on the window. */
+ * on the pane is a pointer on the window. */
 static void t42_30_pointer_on_the_pane_arms_the_touchpad(Window* win)
 {
     gpu_on(win);
@@ -222,7 +222,7 @@ static void t42_30_pointer_on_the_pane_arms_the_touchpad(Window* win)
 /* ------------------------------------- T42.31 raw input through the pane */
 
 /* A raw-input report handed to the pane is passed to the window's pad session
-   intact: the handle is forwarded, not swallowed by the pane's own proc. */
+ * intact: the handle is forwarded, not swallowed by the pane's own proc. */
 static void t42_31_raw_input_reaches_the_window(Window* win)
 {
     gpu_on(win);

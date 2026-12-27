@@ -14,14 +14,14 @@
 #include "util.h"
 
 /* --------------------------------------------------------------------------
-   A text pane is one Scintilla child window plus a caller-supplied TextView. All
-   Scintilla access goes through the object's direct function, so nothing travels
-   through the message queue. Appearance comes from the app's Config; the number margin
-   follows the widest line number. doc/textview.md.
-   -------------------------------------------------------------------------- */
+ * A text pane is one Scintilla child window plus a caller-supplied TextView. All
+ * Scintilla access goes through the object's direct function, so nothing travels
+ * through the message queue. Appearance comes from the app's Config; the number margin
+ * follows the widest line number. doc/textview.md.
+ * -------------------------------------------------------------------------- */
 
 /* The only shared state: how many panes are alive. Scintilla's window classes
-   are registered with the first pane and released with the last one. */
+ * are registered with the first pane and released with the last one. */
 static SRWLOCK g_pane_lock = SRWLOCK_INIT;
 static int     g_pane_count = 0;
 
@@ -139,9 +139,9 @@ static void set_number_margin(const TextView* tv)
 /* ------------------------ the pane's own window procedure ------------------ */
 
 /* A pointer on the pane sends its mouse messages to the pane. The extra buttons
-   are the application's gestures: they are taken here, with the position
-   converted to main-window client coordinates, which is what the binding rules
-   read. */
+ * are the application's gestures: they are taken here, with the position
+ * converted to main-window client coordinates, which is what the binding rules
+ * read. */
 static LRESULT pane_window_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
     TextView* tv = (TextView*)(intptr_t)app_GetWindowLongPtrW(mainthread_try_getapp(), hwnd, GWLP_USERDATA);
@@ -166,7 +166,7 @@ static LRESULT pane_window_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 }
 
 /* Open the pane window. Scintilla's classes are registered for as long as the
-   pane object lives, so only the window is created here. */
+ * pane object lives, so only the window is created here. */
 static bool pane_open(TextView* tv)
 {
     if (tv->_hwnd && app_IsWindow(window_app(tv->_owner_window), tv->_hwnd)) return true;
@@ -235,8 +235,8 @@ bool textview_set_text(TextView* tv, const TextDoc* doc)
     apply_style(tv);
 
     /* ADDTEXT takes a byte count, so NUL bytes inside the document survive;
-       the document is locked while the user reads it, so unlock it for the
-       insert and lock it again afterwards. */
+     * the document is locked while the user reads it, so unlock it for the
+     * insert and lock it again afterwards. */
     size_t len = doc ? doc->len : 0;
 
     sci(tv, SCI_SETREADONLY, 0, 0);
@@ -291,8 +291,8 @@ void textview_hide(TextView* tv)
     if (app_GetFocus(window_app(tv->_owner_window)) == tv->_hwnd) gle_warnif(!app_SetFocus(window_app(tv->_owner_window), window_handle(tv->_owner_window)));
 
     /* The pane belongs to the item that filled it. Destroying it releases the
-       editor object, its document and its render surface; a later document
-       opens the window again. */
+     * editor object, its document and its render surface; a later document
+     * opens the window again. */
     gle_warnif(!app_DestroyWindow(window_app(tv->_owner_window), tv->_hwnd));
     tv->_hwnd      = NULL;
     tv->_base_proc = NULL;
@@ -370,15 +370,15 @@ void textview_set_top_line(TextView* tv, int line)
     if (line >= lines) line = lines - 1;
 
     /* The caret goes to the start of the line so the line highlight lands on
-       what the pane shows. */
+     * what the pane shows. */
     sptr_t caret = sci(tv, SCI_POSITIONFROMLINE, (uptr_t)line, 0);
     sci(tv, SCI_SETSEL, (uptr_t)caret, (sptr_t)(intptr_t)caret);
     sci(tv, SCI_SETFIRSTVISIBLELINE, (uptr_t)line, 0);
 }
 
 /* Scintilla keeps its own picture of the system (mouse, colours, resolution) and
-   its docs ask the top-level window to forward these messages to it. A pane with
-   no window is not forwarded to. */
+ * its docs ask the top-level window to forward these messages to it. A pane with
+ * no window is not forwarded to. */
 void textview_forward_message(TextView* tv, UINT msg, WPARAM wp, LPARAM lp)
 {
     app_assert(tv != NULL);
@@ -388,8 +388,8 @@ void textview_forward_message(TextView* tv, UINT msg, WPARAM wp, LPARAM lp)
 /* -------------------------- input the pane does not consume ---------------- */
 
 /* Scintilla posts WM_NOTIFY only for keys it did not handle: ch is the key code,
-   modifiers the Scintilla modifier bits. The other notifications need margins,
-   hotspots, indicators, call tips or completion lists - this pane has none. */
+ * modifiers the Scintilla modifier bits. The other notifications need margins,
+ * hotspots, indicators, call tips or completion lists - this pane has none. */
 bool textview_handle_notify(const TextView* tv, LPARAM lp)
 {
     app_assert(tv != NULL);
@@ -446,15 +446,15 @@ void test_textview_paint(TextView* tv)
 }
 
 /* The pane's key map reads the physical modifier state, so an injected key is not
-   fully under the caller's control. These commands do the same thing without a
-   keyboard. */
+ * fully under the caller's control. These commands do the same thing without a
+ * keyboard. */
 void test_textview_send_command(TextView* tv, unsigned int command)
 {
     sci(tv, command, 0, 0);
 }
 
 /* The caret at a document position with nothing selected, or the range
-   [from,to) selected - a position without a keyboard. */
+ * [from,to) selected - a position without a keyboard. */
 void test_textview_set_caret(TextView* tv, int position)
 {
     sci(tv, SCI_SETSEL, (uptr_t)position, (sptr_t)(intptr_t)position);

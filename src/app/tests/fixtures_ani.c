@@ -11,15 +11,15 @@
 #include "../util.h"
 
 /* --------------------------------------------------------------------------
-    | bytes | contents                                             |
-    |-------|------------------------------------------------------|
-    | 0..11 | 'RIFF', container size - 8, 'ACON'                  |
-    | 12..  | 'anih' + a cbSizeof-sized header, optional 'rate'   |
-    |       | and 'seq ' tables of cSteps DWORDs, then a LIST      |
-    |       | chunk typed 'fram' with one chunk per frame          |
+ * | bytes | contents                                             |
+ * |-------|------------------------------------------------------|
+ * | 0..11 | 'RIFF', container size - 8, 'ACON'                  |
+ * | 12..  | 'anih' + a cbSizeof-sized header, optional 'rate'   |
+ * |       | and 'seq ' tables of cSteps DWORDs, then a LIST      |
+ * |       | chunk typed 'fram' with one chunk per frame          |
 
-   Every frame chunk is a whole cursor resource built by fixture_cur_blob.
-   -------------------------------------------------------------------------- */
+ * Every frame chunk is a whole cursor resource built by fixture_cur_blob.
+ * -------------------------------------------------------------------------- */
 
 static void put32(unsigned char* p, unsigned v)
 {

@@ -20,26 +20,26 @@
 #include "../window.h"
 
 /* --------------------------------------------------------------------------
-   Phase 30 (WBMP): the wbmp reader - routing, the septet header, the bitmap
-   bits, row padding, cut and malformed headers, the extension exception,
-   cancellation, frame handover, on-screen media.
+ * Phase 30 (WBMP): the wbmp reader - routing, the septet header, the bitmap
+ * bits, row padding, cut and malformed headers, the extension exception,
+ * cancellation, frame handover, on-screen media.
 
-      wbmp_plain.wbmp        24x16, seed 130.
-      wbmp_odd.wbmp          13x7, seed 131: rows end in padding bits.
-      wbmp_big.wbmp          200x130, seed 132: both dimensions need two septets.
-      wbmp_ext_header.wbmp   16x8, seed 133: a two-septet extended header.
-      wbmp_header_only.wbmp  a 4x4 header, no bitmap.
-      wbmp_cut.wbmp          20x10 whose bitmap stops after 7 rows.
-      wbmp_zero_width.wbmp   a width of 0.
-      wbmp_zero_width.bin    the same bytes, no .wbmp name.
-      wbmp_six_septets.bin   a width encoded in six septets.
-      wbmp_bad_type.wbmp     a type byte of 1 over a well-formed picture.
-      not_wbmp.wbmp          eight bytes that are no WBMP.
-      wbmp_odd.bin           wbmp_odd.wbmp with an unknown extension.
-      wbmp_as_txt.txt        wbmp_odd.wbmp under a text extension.
-      wbmp_as_ico.ico        wbmp_odd.wbmp under the .ico extension.
-      icon_as_wbmp.wbmp      icon1.ico under the .wbmp extension.
-   -------------------------------------------------------------------------- */
+ * wbmp_plain.wbmp        24x16, seed 130.
+ * wbmp_odd.wbmp          13x7, seed 131: rows end in padding bits.
+ * wbmp_big.wbmp          200x130, seed 132: both dimensions need two septets.
+ * wbmp_ext_header.wbmp   16x8, seed 133: a two-septet extended header.
+ * wbmp_header_only.wbmp  a 4x4 header, no bitmap.
+ * wbmp_cut.wbmp          20x10 whose bitmap stops after 7 rows.
+ * wbmp_zero_width.wbmp   a width of 0.
+ * wbmp_zero_width.bin    the same bytes, no .wbmp name.
+ * wbmp_six_septets.bin   a width encoded in six septets.
+ * wbmp_bad_type.wbmp     a type byte of 1 over a well-formed picture.
+ * not_wbmp.wbmp          eight bytes that are no WBMP.
+ * wbmp_odd.bin           wbmp_odd.wbmp with an unknown extension.
+ * wbmp_as_txt.txt        wbmp_odd.wbmp under a text extension.
+ * wbmp_as_ico.ico        wbmp_odd.wbmp under the .ico extension.
+ * icon_as_wbmp.wbmp      icon1.ico under the .wbmp extension.
+ * -------------------------------------------------------------------------- */
 
 /* ------------------------------------------------------------- fixture list */
 
@@ -249,7 +249,7 @@ static void t30_5_a_row_ends_in_padding_bits(void)
         expect_wbmp_pixels(&im, &WBMP_ODD, "wbmp_odd.wbmp");
 
         /* The 13 bits of a row live in two bytes: the last three are padding,
-           so the picture still has 13 pixels and no more. */
+         * so the picture still has 13 pixels and no more. */
         expect(im.w == 13, "wbmp_odd.wbmp has %d columns", im.w);
         expect(image_byte_count(&im) == (size_t)13 * 7 * 4,
                "wbmp_odd.wbmp holds %u pixels",
@@ -449,7 +449,7 @@ static void t30_13_cancellation_stops_the_decode(void)
     expect(ctx == NULL, "a decode cancelled at the start left a context behind");
 
     /* Cancelled while the bitmap is being read: the header costs one check, the
-       first row the second. */
+     * first row the second. */
     done.calls = 0; done.stop_at = 2;
     st = wbmp_open("wbmp_plain.wbmp", true, counter_cancel, &done, &ctx, &info);
     expect(st == LOAD_CANCELLED, "a decode cut mid-bitmap returned %d", (int)st);

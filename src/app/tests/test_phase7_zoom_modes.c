@@ -22,10 +22,10 @@
 #include <string.h>
 
 /* --------------------------------------------------------------------------
-   Phase 7, the zoom rules: the four mode commands, the glyph the zoom button
-   carries for the rule the media is under, and the percentage lettered beside
-   that glyph when the zoom is a level of its own.
-   -------------------------------------------------------------------------- */
+ * Phase 7, the zoom rules: the four mode commands, the glyph the zoom button
+ * carries for the rule the media is under, and the percentage lettered beside
+ * that glyph when the zoom is a level of its own.
+ * -------------------------------------------------------------------------- */
 
 /* Luminance distance from the button's face that counts as ink. */
 #define INK_LUM_DISTANCE 40
@@ -109,7 +109,7 @@ static bool draw_zoom_button(Window* win, Surface* s)
 }
 
 /* Ink inside a box of the surface: cells whose luminance stands away from the
-   face. Reports the ink's bounding box and its centre of mass. */
+ * face. Reports the ink's bounding box and its centre of mass. */
 static int ink_extent(const Surface* s, int x, int y, int w, int h, int face_lum,
                       int* ix0, int* iy0, int* ix1, int* iy1, int* cx, int* cy)
 {
@@ -151,8 +151,8 @@ static void mask_bbox(const unsigned char* mask, int size, int* x0, int* y0, int
 /* --------------------------------------------------------------- T7.88 */
 
 /* Each mode command puts the media under its rule, and the button reads the
-   rule's name. Auto-fit is Fit unless Fit would shrink the media below its own
-   pixels. */
+ * rule's name. Auto-fit is Fit unless Fit would shrink the media below its own
+ * pixels. */
 static void t7_88_mode_commands_set_the_rule(Window* win)
 {
     require_fixture_media100x50_ppm();
@@ -215,7 +215,7 @@ static void t7_88_mode_commands_set_the_rule(Window* win)
     }
 
     /* Auto-fit is Fit, capped at the media's own pixels: a media smaller than
-       the area keeps them. */
+     * the area keeps them. */
     long long fit_n, fit_d, auto_n, auto_d;
     input_execute_command(win, CMD_ZOOM_FIT);
     transform_zoom_rational(media_view(render_media(window_render(win))), &fit_n, &fit_d);
@@ -256,7 +256,7 @@ static void t7_88_mode_commands_set_the_rule(Window* win)
 /* --------------------------------------------------------------- T7.89 */
 
 /* The zoom button carries the glyph of the rule the media is under: the ink on
-   its face matches that rule's mask, and no two rules share a glyph. */
+ * its face matches that rule's mask, and no two rules share a glyph. */
 static void t7_89_the_button_shows_the_rule(Window* win)
 {
     require_fixture_media100x50_ppm();
@@ -347,7 +347,7 @@ static void t7_89_the_button_shows_the_rule(Window* win)
 /* --------------------------------------------------------------- T7.90 */
 
 /* A zoom of its own: the custom glyph, and the percentage lettered to its right
-   inside the button. A button too narrow for both drops the percentage. */
+ * inside the button. A button too narrow for both drops the percentage. */
 static void t7_90_custom_level_shows_its_percent(Window* win)
 {
     require_fixture_media100x50_ppm();
@@ -441,8 +441,8 @@ static void t7_90_custom_level_shows_its_percent(Window* win)
 /* --------------------------------------------------------------- T7.91 */
 
 /* Every zoom rule has its own glyph, and each stays inside the coverage the
-   band allows: between 5 and 59 percent of its box at 32 px, and the same
-   average coverage from 16 px to 96 px. */
+ * band allows: between 5 and 59 percent of its box at 32 px, and the same
+ * average coverage from 16 px to 96 px. */
 static void t7_91_zoom_glyphs_are_readable(void)
 {
     static unsigned char a[96 * 96], b[96 * 96];

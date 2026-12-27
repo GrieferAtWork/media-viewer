@@ -18,13 +18,13 @@
 #include <windows.h>
 
 /* --------------------------------------------------------------------------
-   Phase 18: the view order built from the folder that holds the launched file
-   when no Explorer view order is available, and the switch that turns the
-   Explorer read off.
+ * Phase 18: the view order built from the folder that holds the launched file
+ * when no Explorer view order is available, and the switch that turns the
+ * Explorer read off.
 
-   Every file these tests touch lives in the running test's own private
-   directory, so the walk sees exactly what the test wrote.
-   -------------------------------------------------------------------------- */
+ * Every file these tests touch lives in the running test's own private
+ * directory, so the walk sees exactly what the test wrote.
+ * -------------------------------------------------------------------------- */
 
 /* The entries a fallback walk hands over, in the order they arrive. */
 typedef struct SinkProbe {
@@ -89,7 +89,7 @@ static void expect_names(const SinkProbe* p, const char* expected)
 }
 
 /* The names FindFirstFileW/FindNextFileW report for the running test's directory:
-   files only, those matching `pattern`, in the order the directory gives them. */
+ * files only, those matching `pattern`, in the order the directory gives them. */
 static int p18_raw_order(const char* pattern, char* out[], int cap)
 {
     int n = 0;
@@ -171,7 +171,7 @@ static void t18_1_defaults(void)
            test_config_default_text("view-order-explorer"));
 
     /* Every attempt runs with the fallback off, so a test that expects a lone
-       file is unaffected by the directory it sits in. */
+     * file is unaffected by the directory it sits in. */
     expect(cfg->view_order_fallback == VO_FALLBACK_NONE,
            "the self-test run does not force the fallback mode to none");
     expect(cfg->view_order_explorer, "reading the order from Explorer is off by default");
@@ -234,7 +234,7 @@ static void t18_3_none_walks_nothing(void)
 /* --------------------------------------------------------------- T18.4 */
 
 /* alpha-asc is the order the directory reports the files in, handed over one
-   entry at a time into an order the walk does not close. */
+ * entry at a time into an order the walk does not close. */
 static void t18_4_alpha_asc_streams(Window* win)
 {
     require_fixture_notes_txt();
@@ -368,7 +368,7 @@ static void t18_7_created_sort(void)
 /* --------------------------------------------------------------- T18.8 */
 
 /* modified-asc / modified-desc sort by the last write; equal times fall back to
-   the version-ascending name. */
+ * the version-ascending name. */
 static void t18_8_modified_sort(void)
 {
     Config* cfg = app_config(test_app());
@@ -429,7 +429,7 @@ static void t18_9_size_sort(void)
 /* --------------------------------------------------------------- T18.10 */
 
 /* The name filter decides who joins the fallback order; the launched file joins
-   whatever its name, and every entry is a path under its folder. */
+ * whatever its name, and every entry is a path under its folder. */
 static void t18_10_filter_and_launched(void)
 {
     Config* cfg = app_config(test_app());
@@ -489,7 +489,7 @@ static void t18_11_directories_skipped(void)
 /* --------------------------------------------------------------- T18.12 */
 
 /* With view-order-explorer off the injected list is not used: the folder walk
-   decides the order instead. */
+ * decides the order instead. */
 static void t18_12_explorer_off(Window* win)
 {
     Config* cfg = window_config(win);
@@ -526,7 +526,7 @@ static void t18_12_explorer_off(Window* win)
 /* --------------------------------------------------------------- T18.13 */
 
 /* End to end: a folder walk through vo_start puts the cursor on the launched
-   file and navigates in the sorted order. */
+ * file and navigates in the sorted order. */
 static void t18_13_walk_navigation(Window* win)
 {
     Config* cfg = window_config(win);

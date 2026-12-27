@@ -16,9 +16,9 @@
 #include "../util.h"
 
 /* --------------------------------------------------------------------------
-    liblerc's encoder writes every Lerc 2.x fixture; the Lerc 1.0 blob is a
-    byte-for-byte copy of the sample shipped with the library. doc/decoders/lerc.md.
-    -------------------------------------------------------------------------- */
+ * liblerc's encoder writes every Lerc 2.x fixture; the Lerc 1.0 blob is a
+ * byte-for-byte copy of the sample shipped with the library. doc/decoders/lerc.md.
+ * -------------------------------------------------------------------------- */
 
 double fixture_lerc_value(const LercSpec* spec, int x, int y, int component)
 {

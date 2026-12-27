@@ -28,13 +28,13 @@
 #include "../window.h"
 
 /* --------------------------------------------------------------------------
-   Phase 42 (media rendered by the device): the media rect sits under a pane
-   window whose swap chain shows the picture; the device samples it, the CPU
-   never does. doc/gpu.md.
+ * Phase 42 (media rendered by the device): the media rect sits under a pane
+ * window whose swap chain shows the picture; the device samples it, the CPU
+ * never does. doc/gpu.md.
 
-   These are the only tests that set `gpu-rendering` to `d3d11`, and the only ones that
-   compare pixels with a tolerance.
-   -------------------------------------------------------------------------- */
+ * These are the only tests that set `gpu-rendering` to `d3d11`, and the only ones that
+ * compare pixels with a tolerance.
+ * -------------------------------------------------------------------------- */
 
 /* ------------------------------------- T42.1 the switch is off in a test run */
 
@@ -249,7 +249,7 @@ static void t42_7_refined_downsample(Window* win)
     test_input_pump(win);
 
     /* The media is one uploaded texture and the refined rect one drawn texture:
-       the source is never copied to the device a second time. */
+     * the source is never copied to the device a second time. */
     GpuRenderer* gpu = pane_of(win);
     expect(gpu != NULL, "the window has no media pane");
     expect(test_gpu_upload_count(gpu) == 1, "refinement uploaded %d pictures",
@@ -342,7 +342,7 @@ static void t42_45_pane_shows_what_it_presents(Window* win)
     expect(test_gpu_is_visible(gpu), "the playing animation is not on the pane");
 
     /* A navigation to a still whose decode is held: its thumbnail is drawn by the
-       device, and the pane stays on the display area the whole time. */
+     * device, and the pane stays on the display area the whole time. */
     test_loader_hold_upcoming(true);
     char* path = fixture_path("exif_preview.jpg");
     render_show(r, path);
@@ -362,7 +362,7 @@ static void t42_45_pane_shows_what_it_presents(Window* win)
     expect(test_gpu_has_overlay(gpu), "the loading text is not on the pane");
 
     /* A pane taken out of the window comes back only with a frame: a placement
-    alone reveals nothing. */
+     * alone reveals nothing. */
     int ax0, ay0, ax1, ay1;
     display_area(win, &ax0, &ay0, &ax1, &ay1);
     RECT area = { ax0, ay0, ax1, ay1 };
@@ -585,7 +585,7 @@ static void t42_11_destroyed_item_releases_texture(Window* win)
     free(path);
 
     /* The item that left the screen is gone before its decode is finished: its
-       device picture goes with it, not with the loader thread. */
+     * device picture goes with it, not with the loader thread. */
     LoaderThread* loader = media_loader(render_media(window_render(win)));
     if (loader) test_loader_step(loader);
     ui_invalidate(window_render(win));
@@ -603,7 +603,7 @@ static void t42_13_zoom_and_pan_views(Window* win)
 {
     Config* cfg = window_config(win);
     /* Nearest on both sides: the device and the CPU take the same texel, so the
-       comparison is exact. */
+     * comparison is exact. */
     config_set(cfg, "upscale-image",   "nearest");
     config_set(cfg, "downscale-image", "nearest");
     require_fixture_media1200x600_ppm();
@@ -612,7 +612,7 @@ static void t42_13_zoom_and_pan_views(Window* win)
     test_frame_free(f);
 
     /* 100%: the view grid is 1200x600, far bigger than the display area, so the
-       pane covers a clipped part of it. */
+     * pane covers a clipped part of it. */
     test_press(win, CMD_ZOOM_HUNDRED, 1);
     ui_invalidate(window_render(win));
     MediaRect grid = test_display_rect(win);
@@ -626,7 +626,7 @@ static void t42_13_zoom_and_pan_views(Window* win)
     expect_device_like_cpu(win, 0, "the pane shows the panned view the CPU sampled");
 
     /* Fill: the media covers the area, so the grid is half the media's size and
-       the pane still shows only part of it. */
+     * the pane still shows only part of it. */
     test_press(win, CMD_ZOOM_FILL, 1);
     ui_invalidate(window_render(win));
     expect_device_like_cpu(win, 0, "the pane shows the filled view the CPU sampled");
@@ -668,7 +668,7 @@ static void t42_14_window_resize_resizes_the_pane(Window* win)
           w, h, ax1 - ax0, ay1 - ay0);
 
     /* Every pixel of the pane belongs to the media: the picture is not cut off
-       and not stretched over the new area. */
+     * and not stretched over the new area. */
     expect(test_gpu_upload_count(gpu) >= 1, "the resize left the pane with nothing to draw");
     expect(test_gpu_present_count(gpu) > 0, "the resized pane showed no frame");
     free(dev);
@@ -695,7 +695,7 @@ static void t42_15_software_video_frames_reach_the_pane(Window* win)
     if (!video) return;
 
     /* A paused playback keeps the frame on screen: the picture the pane has to
-       show is fixed while it is compared with the composite's own pixels. */
+     * show is fixed while it is compared with the composite's own pixels. */
     video_set_playing(video, false);
     ui_invalidate(r);
     Frame* cpu = test_frame_capture(win, r);
@@ -719,7 +719,7 @@ static void t42_15_software_video_frames_reach_the_pane(Window* win)
           w, h, ax1 - ax0, ay1 - ay0);
 
     /* The frame on screen is 32x24 bands of flat grey: the pane carries each band
-       whole, at the colour the CPU sampled. */
+     * whole, at the colour the CPU sampled. */
     expect_device_matches_frame(cpu, ax0, ay0, dev, w, h, 1,
                        "the pane shows the paused frame as the composite does");
     free(dev);
@@ -748,7 +748,7 @@ static void t42_16_pane_events_reach_the_window(Window* win)
     long long pan_x = view->_pan_x, pan_y = view->_pan_y;
 
     /* A drag begun on the pane pans the media: the pointer's coordinates are the
-       pane's own and the window has to take them as its client coordinates. */
+     * pane's own and the window has to take them as its client coordinates. */
     RECT r;
     gle_warnif(!app_GetClientRect(test_app(), pane, &r));
     int cx = r.right / 2, cy = r.bottom / 2;
@@ -797,7 +797,7 @@ static void t42_17_navigation_shows_the_new_media(Window* win)
     expect(media_picture(item) != NULL, "the item navigation landed on has no device picture");
 
     /* seed16.png is 16x16, and the test's default zoom for a still is 100%: the
-       pane shows the picture whole, texel for texel. */
+     * pane shows the picture whole, texel for texel. */
     expect_device_is_the_media_texels(win, 11, 16, 16, 0,
                                       "the pane shows the media navigation landed on");
 }
@@ -943,12 +943,12 @@ static void t42_18_decode_outlives_the_window(Window* win)
         return;
     }
     /* The parked decode still holds the device its frames are on: the window can
-       go, but the pane is put aside only after the decode lets go. */
+     * go, but the pane is put aside only after the decode lets go. */
     expect(test_gpu_device_holders(pane) == 1, "the decode in flight holds %d device references",
            test_gpu_device_holders(pane));
 
     /* The window goes while its item's decode is still in flight: the pane is put
-       aside only after the decode has let go of the device. */
+     * aside only after the decode has let go of the device. */
     window_destroy(other);
 
     expect(test_app()->pane_waits == waits_before + 1,
@@ -966,8 +966,8 @@ static void t42_18_decode_outlives_the_window(Window* win)
 /* ------------------------------------- T42.41 a resumed pass covers its rect */
 
 /* A pass stopped halfway and finished later: its buffer holds the whole rect the
-   composite queued, so the picture it uploads covers that rect, not only the rows
-   drawn since the last composite. */
+ * composite queued, so the picture it uploads covers that rect, not only the rows
+ * drawn since the last composite. */
 static void t42_41_resumed_refinement_covers_its_rect(Window* win)
 {
     Config* cfg = window_config(win);
@@ -981,7 +981,7 @@ static void t42_41_resumed_refinement_covers_its_rect(Window* win)
     expect(item != NULL, "no media was loaded");
 
     /* 600x300 of a 1200x600 media: bigger than the display area, so a pan brings
-       in cells the cache has never held. */
+     * in cells the cache has never held. */
     transform_set_mode(media_view(item), ZOOM_HUNDRED);
     transform_zoom_ratio(media_view(item), 1, 2);
     ui_invalidate(r);
@@ -1024,9 +1024,9 @@ static void t42_41_resumed_refinement_covers_its_rect(Window* win)
 /* ------------------------------------- T42.42 carried cells still paint rows */
 
 /* A pan that clips the media to a smaller rect while every cell of it is already
-   averaged: the pass's fresh texture is filled with the nearest texel and then
-   covered by the carried cells, so no row has to be averaged again and the rect
-   the pane draws holds the averages, not whatever the target started with. */
+ * averaged: the pass's fresh texture is filled with the nearest texel and then
+ * covered by the carried cells, so no row has to be averaged again and the rect
+ * the pane draws holds the averages, not whatever the target started with. */
 static void t42_42_carried_cells_still_paint(Window* win)
 {
     Config* cfg = window_config(win);
@@ -1055,7 +1055,7 @@ static void t42_42_carried_cells_still_paint(Window* win)
     expect(x1 - x0 == 80 && y1 - y0 == 40, "the media is shown as %dx%d", x1 - x0, y1 - y0);
 
     /* Sliding the media out of the area shortens the rect it covers; the cells
-       that stay are carried from the finished pass. */
+     * that stay are carried from the finished pass. */
     transform_pan(media_view(render_media(r)), 300, 0);
     int rows0 = test_render_refine_rows(r);
     ui_invalidate(r);
@@ -1111,8 +1111,8 @@ static void t42_42_carried_cells_still_paint(Window* win)
 /* ------------------------------------- T42.43 a pan keeps the refined picture */
 
 /* A linear downsample refined to completion and then panned at the same zoom:
-   the pane shifts the averaged picture it already holds and paints only the
-   cells the pan brought on screen from their nearest texel. */
+ * the pane shifts the averaged picture it already holds and paints only the
+ * cells the pan brought on screen from their nearest texel. */
 static void t42_43_a_pan_keeps_the_refined_cells(Window* win)
 {
     Config* cfg = window_config(win);
@@ -1180,9 +1180,9 @@ static void t42_43_a_pan_keeps_the_refined_cells(Window* win)
 /* ------------------------------------- T42.44 a refined pan keeps the backdrop tiled */
 
 /* A fully transparent media whose linear downsample has been refined to
-   completion and then panned: the cells the pan carried over keep the media's
-   alpha, so the backdrop that shows through them is the tile the screen position
-   falls in - not the tile the pass first painted them against. */
+ * completion and then panned: the cells the pan carried over keep the media's
+ * alpha, so the backdrop that shows through them is the tile the screen position
+ * falls in - not the tile the pass first painted them against. */
 static void t42_44_a_refined_pan_keeps_the_backdrop_tiled(Window* win)
 {
     Config* cfg = window_config(win);

@@ -6,12 +6,12 @@
 #include "../pixel.h"   /* pixel_bgra */
 
 /* --------------------------------------------------------------------------
-   fixtures_rast.c - Sun Raster fixtures for the sun raster reader. Every
-   picture is written by hand: a big-endian 32-byte header, an optional colour
-   map, then the pixel data, rows padded to a whole 16-bit word.
-   fixture_rast_pixel() is the value the assertions read back.
-   doc/decoders/rast.md.
-   -------------------------------------------------------------------------- */
+ * fixtures_rast.c - Sun Raster fixtures for the sun raster reader. Every
+ * picture is written by hand: a big-endian 32-byte header, an optional colour
+ * map, then the pixel data, rows padded to a whole 16-bit word.
+ * fixture_rast_pixel() is the value the assertions read back.
+ * doc/decoders/rast.md.
+ * -------------------------------------------------------------------------- */
 
 typedef struct RastSpec {
     const char* name;
@@ -23,12 +23,12 @@ typedef struct RastSpec {
     unsigned int seed;
     int flat;             /* >= 0: every stored index/component is this value */
     int length_field;     /* the value written to the header's length field;
-                           -1 writes the size of the pixel data */
+                           * -1 writes the size of the pixel data */
     int gap_bytes;        /* junk bytes sitting between this picture and the next */
     int trail_bytes;      /* junk bytes after the last picture's pixel data */
     int alpha_flat;       /* >= 0: every 32-bit pixel's alpha is this value */
     int alpha_clear;      /* > 0: the last `alpha_clear` pixels (row-major) have
-                           alpha 0, the rest 255 */
+                           * alpha 0, the rest 255 */
 } RastSpec;
 
 extern const RastSpec RAST_MONO;      /* 24x16, 1 bit, no map, seed 140 */

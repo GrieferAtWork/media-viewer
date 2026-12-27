@@ -7,10 +7,10 @@
 #include "../stream.h"
 
 /* --------------------------------------------------------------------------
-   dec_j2k.c - JPEG 2000 (.jp2, .j2c, ...) through libopenjpeg: the JP2
-   container or the bare codestream decodes to one image, held forever
-   (FRAME_DELAY_FOREVER). doc/decoders/j2k.md.
-   -------------------------------------------------------------------------- */
+ * dec_j2k.c - JPEG 2000 (.jp2, .j2c, ...) through libopenjpeg: the JP2
+ * container or the bare codestream decodes to one image, held forever
+ * (FRAME_DELAY_FOREVER). doc/decoders/j2k.md.
+ * -------------------------------------------------------------------------- */
 
 LoadStatus dec_j2k_open(ByteSource* src, const LoaderOptions* opts,
                         CancelCheckFn cancel, void* cancel_cookie,

@@ -14,12 +14,12 @@
 #include "mini_util.h"
 
 /* ===========================================================================
-   Mock consumer: drives the mock loader as the real media engine drives a handler
-   and asserts the contract - header-only open, one frame plus retained frame 0 in
-   memory, END leaving the caller Image untouched, a cancelled load keeping the
-   previous media and setting no error, an svg never caching a bitmap, and
-   `last_call` transferring frame 0. Each numbered section is a self-check.
-   =========================================================================== */
+ * Mock consumer: drives the mock loader as the real media engine drives a handler
+ * and asserts the contract - header-only open, one frame plus retained frame 0 in
+ * memory, END leaving the caller Image untouched, a cancelled load keeping the
+ * previous media and setting no error, an svg never caching a bitmap, and
+ * `last_call` transferring frame 0. Each numbered section is a self-check.
+ * =========================================================================== */
 
 typedef enum ReqKind { REQ_LOAD = 1, REQ_TICK, REQ_RESTART, REQ_SEEK,
                        REQ_CANCEL_DEMO, REQ_STOP } ReqKind;
@@ -34,7 +34,7 @@ typedef struct Job {
     long          generation;
     volatile LONG cancelled;
     const Loader* loader;
-    LoaderCtx*    ctx;          /* [0..1] [owned] the decode this job drives   */
+    LoaderCtx*    ctx;          /* [0..1] [owned] the decode this job drives */
     char*         path;
     LoaderInfo    info;
     FrameInfo     frame;
@@ -45,10 +45,10 @@ typedef struct Job {
     bool          paused;         /* LoaderInfo.loops reached: stop at the last frame */
 
     /* Caller-side frame cache, used when "Stream animations" is off. The
-       loader transfers ownership of each frame into it, so no frame is
-       copied twice. */
+     * loader transfers ownership of each frame into it, so no frame is
+     * copied twice. */
     Image*        cache;        /* [owned] [0..cache_count] [owned] frames the loader
-                                 handed over                                    */
+                                 * handed over */
     int           cache_count;
 } Job;
 
@@ -78,7 +78,7 @@ static Job     g_running;
 static UiState g_ui;
 
 /* The loader thread's streaming frame buffer: one allocation for the whole run
-   of an animation, refilled in place by next(). */
+ * of an animation, refilled in place by next(). */
 static Image              g_stream_frame;
 static const unsigned char* g_stream_buffer;
 static int                g_buffer_reuses;
@@ -97,8 +97,8 @@ static void ui_enter(void) { EnterCriticalSection(&g_lock); }
 static void ui_leave(void) { LeaveCriticalSection(&g_lock); }
 
 /* --------------------------------------------------------------------------
-   UI side: request, cancel, paint. Nothing here blocks.
-   -------------------------------------------------------------------------- */
+ * UI side: request, cancel, paint. Nothing here blocks.
+ * -------------------------------------------------------------------------- */
 
 static void ui_post(ReqKind kind, const char* path, int index)
 {
@@ -128,7 +128,7 @@ static void ui_post(ReqKind kind, const char* path, int index)
 static void ui_wait_idle(void)
 {
     /* Bounded wait on loader state, not a sleep: the loader thread sets the
-       idle event once its queue is drained. */
+     * idle event once its queue is drained. */
     WaitForSingleObject(g_idle_event, 5000);
     ResetEvent(g_idle_event);
 }
@@ -141,7 +141,7 @@ static void ui_paint(void)
 }
 
 /* Production cancellation predicate: the cookie is the job the loader thread
-   is working on, and the UI thread flips its flag on navigation. */
+ * is working on, and the UI thread flips its flag on navigation. */
 static bool job_cancel_check(void* cookie)
 {
     Job* job = (Job*)cookie;
@@ -149,7 +149,7 @@ static bool job_cancel_check(void* cookie)
 }
 
 /* The same predicate with a scripted trigger, so the cancellation demo does
-   not depend on timing. */
+ * not depend on timing. */
 static bool scripted_cancel(void* cookie)
 {
     int* counter = (int*)cookie;
@@ -164,7 +164,7 @@ static bool already_cancelled(void* cookie)
 }
 
 /* The sink runs on the loader thread and owns the thumbnail buffer it is
-   handed, so staging adopts it (or frees it if it is not wanted). */
+ * handed, so staging adopts it (or frees it if it is not wanted). */
 static void thumb_sink(void* cookie, Image* thumb)
 {
     (void)cookie;
@@ -187,7 +187,7 @@ static void ui_publish_error(const char* message)
 }
 
 /* Staging is the UI's own buffer: the loader hands it a frame and the UI copies
-   it, so a paint never reads memory the loader thread is still writing. */
+ * it, so a paint never reads memory the loader thread is still writing. */
 static void ui_publish_frame(const Job* job, const Image* src)
 {
     ui_enter();
@@ -207,8 +207,8 @@ static void staging_snapshot(void)
 }
 
 /* --------------------------------------------------------------------------
-   Loader thread: the only place a LoaderCtx is touched.
-   -------------------------------------------------------------------------- */
+ * Loader thread: the only place a LoaderCtx is touched.
+ * -------------------------------------------------------------------------- */
 
 static MediaProbe probe_path(const char* path)
 {
@@ -288,7 +288,7 @@ static void handle_load(const char* path)
     ui_leave();
 
     /* g_running is the job: it lives on the loader thread, and the UI thread
-       only flips its `cancelled` flag from the outside. */
+     * only flips its `cancelled` flag from the outside. */
     Job* job = &g_running;
     const Loader* l = job->loader;
 
@@ -311,7 +311,7 @@ static void handle_load(const char* path)
     job->ctx = ctx;
 
     /* A raster-only format (svg) has no frame to decode: geometry is enough
-       for Fit/Fill, and pixels come from raster() at paint time. */
+     * for Fit/Fill, and pixels come from raster() at paint time. */
     if (loader_rasterizes(l)) {
         ui_enter();
         image_fini(&g_ui.display);
@@ -330,12 +330,12 @@ static void handle_load(const char* path)
     if (st != LOAD_OK) { ui_publish_error(util_last_error()); close_running_ctx(); return; }
 
     /* last_call = 1 whenever the caller will never ask for another frame from
-       this context: it caches frames itself, or the format has no next(). */
+     * this context: it caches frames itself, or the format has no next(). */
     bool last_call = !loader_is_animated(l) || !g_opts.stream_frames;
 
     /* Streaming: the loader thread's one frame buffer is used for the whole
-       run, so next() can refill it in place. Caching: frame 0 lands in the
-       caller's own list. */
+     * run, so next() can refill it in place. Caching: frame 0 lands in the
+     * caller's own list. */
     Image frame;
     image_init(&frame);
     Image* target = g_opts.stream_frames ? &g_stream_frame : &frame;
@@ -346,7 +346,7 @@ static void handle_load(const char* path)
 
     if (!g_opts.stream_frames) {
         /* The caller owns every frame. first(last_call=true) transferred the
-           buffer of frame 0, so it is adopted straight into the cache. */
+         * buffer of frame 0, so it is adopted straight into the cache. */
         size_t n = (size_t)(job->info.frames > 0 ? job->info.frames : 1);
         job->cache = (Image*)malloc(sizeof(Image) * n);
         if (!job->cache) {
@@ -391,8 +391,8 @@ static void handle_load(const char* path)
 }
 
 /* The caller owns the loop policy: LoaderInfo.loops (from the header) says how
-   many passes to play - 0 forever, N then pause. Returns true when playback
-   restarts at frame 0, false when it stops on the last frame. */
+ * many passes to play - 0 forever, N then pause. Returns true when playback
+ * restarts at frame 0, false when it stops on the last frame. */
 static bool loop_should_restart(Job* job)
 {
     ++job->passes;
@@ -411,14 +411,14 @@ static void handle_tick(void)
         if (g_running.paused) return;   /* a tick on a paused animation does nothing */
         if (g_opts.stream_frames) {
             /* g_stream_frame survives from tick to tick: next() refills it in
-               place when the dimensions match, so a streaming animation
-               allocates exactly one buffer for its whole run. */
+             * place when the dimensions match, so a streaming animation
+             * allocates exactly one buffer for its whole run. */
             LoadStatus st = l->next(g_running.ctx, &g_stream_frame, &g_running.frame,
                                     job_cancel_check, &g_running);
             if (st == LOAD_CANCELLED) { publish_cancelled(); return; }
             if (st == LOAD_END) {
                 /* The stream is exhausted and `g_stream_frame` was left
-                   untouched - it still holds the last frame delivered. */
+                 * untouched - it still holds the last frame delivered. */
                 if (!loop_should_restart(&g_running)) return;   /* pause on the last frame */
                 LoadStatus r = l->first(g_running.ctx, &g_stream_frame, false, &g_running.frame,
                                         job_cancel_check, &g_running);
@@ -458,7 +458,7 @@ static void handle_tick(void)
 }
 
 /* "Play" after LOAD_END asks for frame 0 again: the retained copy in streaming
-   mode, a re-read otherwise. */
+ * mode, a re-read otherwise. */
 static void handle_restart(void)
 {
     const Loader* l = g_running.loader;
@@ -489,7 +489,7 @@ static void handle_seek(int index)
     if (!l || !l->seek || !g_running.ctx) return;
 
     /* A seek lands in the same buffer the animation streams through, so the
-       reuse rule applies to seek() as well as to next(). */
+     * reuse rule applies to seek() as well as to next(). */
     Image tmp;
     image_init(&tmp);
     Image* target = g_opts.stream_frames ? &g_stream_frame : &tmp;
@@ -518,7 +518,7 @@ static void handle_cancel_demo(void)
     probe.error = NULL;
 
     /* `open` is cancellable as well: navigation can arrive before a single
-       header byte is read, and there is then nothing to display and no error. */
+     * header byte is read, and there is then nothing to display and no error. */
     LoaderCtx* octx = NULL;
     LoaderInfo oinfo;
     LoadStatus ost = l->open("big.mock", &probe, &g_opts, already_cancelled, NULL, &octx, &oinfo);
@@ -582,8 +582,8 @@ static DWORD WINAPI loader_thread(LPVOID unused)
 }
 
 /* --------------------------------------------------------------------------
-   Fixtures for the mock container.
-   -------------------------------------------------------------------------- */
+ * Fixtures for the mock container.
+ * -------------------------------------------------------------------------- */
 
 static void put_u16(FILE* f, int v)
 {
@@ -642,8 +642,8 @@ static bool write_mock_vector(const char* path, int w, int h)
 }
 
 /* --------------------------------------------------------------------------
-   Demo
-   -------------------------------------------------------------------------- */
+ * Demo
+ * -------------------------------------------------------------------------- */
 
 static void show_first_pixel(const char* label)
 {
@@ -661,7 +661,7 @@ int main(void)
 {
 #ifdef _DEBUG
     /* Validate the heap on every malloc/free and report what is still alive at
-       the end of the run. */
+     * the end of the run. */
     _CrtSetDbgFlag(_CRTDBG_ALLOC_MEM_DF | _CRTDBG_CHECK_ALWAYS_DF);
     _set_error_mode(_OUT_TO_STDERR);
     _CrtSetReportMode(_CRT_WARN, _CRTDBG_MODE_FILE);
@@ -819,7 +819,7 @@ int main(void)
     ui_leave();
 
     /* Navigation during a load: the UI flips the running job's flag; the loader thread
-       sees it at the next work unit. */
+     * sees it at the next work unit. */
     printf("\n[navigated away before the load finished]\n");
     ui_post(REQ_LOAD, "big.mock", 0);
     ui_post(REQ_LOAD, "still.mockstill", 0);     /* posted before the first load ran */
@@ -879,7 +879,7 @@ int main(void)
         image_init(&raster);
 
         /* One paint at zoom 4.0, the next at zoom 1.0: the same context, no
-           cached bitmap, geometry scaled to whatever the paint needs. */
+         * cached bitmap, geometry scaled to whatever the paint needs. */
         for (int pass = 0; pass < 2; ++pass) {
             RasterRequest req;
             req.zoom = pass ? 1.0 : 4.0;

@@ -15,12 +15,12 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
 struct Media;
 
 /* --------------------------------------------------------------------------
-   ui_layer_menu.c - the layer list the control bar's Layers button opens: a
-   popup window inside the client area holding one entry per layer of the media
-   on screen, lettered like an entry of the right-click menu. A press on the
-   button hands that press to the list, so the pointer can be carried onto an
-   entry and released there. doc/rendering.md.
-   -------------------------------------------------------------------------- */
+ * ui_layer_menu.c - the layer list the control bar's Layers button opens: a
+ * popup window inside the client area holding one entry per layer of the media
+ * on screen, lettered like an entry of the right-click menu. A press on the
+ * button hands that press to the list, so the pointer can be carried onto an
+ * entry and released there. doc/rendering.md.
+ * -------------------------------------------------------------------------- */
 
 /* A layer list instance: the popup, its entries and the entry the pointer is on. */
 typedef struct LayerMenu {

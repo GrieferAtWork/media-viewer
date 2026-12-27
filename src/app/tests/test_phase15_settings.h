@@ -8,9 +8,9 @@
 #include "../window.h"
 
 /* --------------------------------------------------------------------------
-   Phase 15 (the settings window): coverage of every config key, the staged
-   edits, Apply/Save/Cancel, validation and scrolling.
-   -------------------------------------------------------------------------- */
+ * Phase 15 (the settings window): coverage of every config key, the staged
+ * edits, Apply/Save/Cancel, validation and scrolling.
+ * -------------------------------------------------------------------------- */
 
 extern const Test phase15_settings_tests[];    /* T15.1 - T15.18, T15.44, T15.48 */
 extern const Test phase15_input_tests[];       /* T15.19 - T15.47, T15.58 - T15.65 */

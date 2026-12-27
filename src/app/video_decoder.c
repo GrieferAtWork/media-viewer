@@ -15,15 +15,15 @@
 #include "util.h"
 
 /* --------------------------------------------------------------------------
-   The FFmpeg side of a video: the container, its decoders and the frame and PCM
-   buffers the loader thread fills up to the lookahead horizon. A hardware decoder
-   that keeps its frames on the GPU is brought back to memory before the pixels
-   are converted. doc/video.md.
+ * The FFmpeg side of a video: the container, its decoders and the frame and PCM
+ * buffers the loader thread fills up to the lookahead horizon. A hardware decoder
+ * that keeps its frames on the GPU is brought back to memory before the pixels
+ * are converted. doc/video.md.
 
-   All of it runs on the media item's loader thread: the decoder state belongs to
-   it. Video._lock guards the buffers the UI thread reads; the helpers below take
-   it themselves or run while the caller holds it.
-   -------------------------------------------------------------------------- */
+ * All of it runs on the media item's loader thread: the decoder state belongs to
+ * it. Video._lock guards the buffers the UI thread reads; the helpers below take
+ * it themselves or run while the caller holds it.
+ * -------------------------------------------------------------------------- */
 
 /* ---------------------------------------------------------------- timing */
 
@@ -70,8 +70,8 @@ static AVRational stream_fps(const Decoder* d)
 }
 
 /* The spacing between frames, rounded down. A position that overtakes a frame's
-   display time skips that frame rather than showing it twice, so the interval
-   never rounds up: 60 fps is 16 ms, not 17. */
+ * display time skips that frame rather than showing it twice, so the interval
+ * never rounds up: 60 fps is 16 ms, not 17. */
 static int frame_delay_ms(const Decoder* d)
 {
     AVRational fps = stream_fps(d);
@@ -116,8 +116,8 @@ void frames_clear(Video* video)   /* caller holds _lock */
 }
 
 /* The picture FFmpeg just produced, ready for the UI thread: a hwaccel frame is
-    copied back to memory. `frame` is consumed either way; NULL when nothing came
-    out of the decoder. */
+ * copied back to memory. `frame` is consumed either way; NULL when nothing came
+ * out of the decoder. */
 static AVFrame* take_video_frame(Decoder* d, AVFrame* frame)
 {
     const LibFFmpeg* ff = d->_ff;
@@ -126,7 +126,7 @@ static AVFrame* take_video_frame(Decoder* d, AVFrame* frame)
     if (!desc || !(desc->flags & AV_PIX_FMT_FLAG_HWACCEL)) return frame;
 
     /* The pane's device is the decoding device: a D3D11 frame is drawn straight
-       from the surface the decoder wrote, with no copy back to memory. */
+     * from the surface the decoder wrote, with no copy back to memory. */
     if (d->_gpu && frame->format == (int)AV_PIX_FMT_D3D11) return frame;
 
     AVFrame* mem = ff->av_frame_alloc();
@@ -158,7 +158,7 @@ static AVFrame* receive_video_frame(Decoder* d)
 }
 
 /* `frame` joins the queue and becomes owned by it. Its display time is `stamp_ms`,
-    or its own pts when that is negative. */
+ * or its own pts when that is negative. */
 static void push_frame(Decoder* d, AVFrame* frame, int64_t stamp_ms)
 {
     Video* v = d->_video;
@@ -168,7 +168,7 @@ static void push_frame(Decoder* d, AVFrame* frame, int64_t stamp_ms)
     AcquireSRWLockExclusive(&v->_lock);
 
     /* With `_seek_ms` pending the round's pictures are pre-seek: they are dropped,
-       so the queue only ever holds frames of the seeked position. */
+     * so the queue only ever holds frames of the seeked position. */
     if (v->_seek_ms >= 0) {
         ReleaseSRWLockExclusive(&v->_lock);
         ff->av_frame_free(&frame);
@@ -192,7 +192,7 @@ static void push_frame(Decoder* d, AVFrame* frame, int64_t stamp_ms)
         d->_frames_decoded++;
 
         /* Nothing paces a paused item: the UI thread is nudged before the frame
-           is announced, so whoever waits for it also gets the message. */
+         * is announced, so whoever waits for it also gets the message. */
         if (!v->_playing && when <= v->_play_ms) loader_nudge(v->_loader, LOADER_NUDGE_FRAME);
         gle_warnif(!SetEvent(v->_frames_ready));
     } else {
@@ -234,7 +234,7 @@ void pcm_clear(Video* video)   /* caller holds _lock */
 /* -------------------------------------------------------------- hardware */
 
 /* FFmpeg's hardware decode ways: a dedicated vendor decoder (a suffix on the
-   stream's codec name) or a hwaccel device on the ordinary decoder. */
+ * stream's codec name) or a hwaccel device on the ordinary decoder. */
 typedef struct HWWay {
     int                 choice;          /* the config value that selects it */
     const char*         suffix;          // [0..1] dedicated decoder suffix, NULL for a hwaccel
@@ -262,7 +262,7 @@ static enum AVPixelFormat hw_get_format(struct AVCodecContext* ctx,
 }
 
 /* Context for `codec` on `par`. `device`/`hw_format` (NONE for a plain decoder)
-   attach a hwaccel: libavcodec owns the device from here on. */
+ * attach a hwaccel: libavcodec owns the device from here on. */
 static AVCodecContext* open_codec_context(const LibFFmpeg* ff, const AVCodec* codec,
                                           const AVCodecParameters* par, Decoder* d,
                                           enum AVHWDeviceType device, enum AVPixelFormat hw_format)
@@ -287,8 +287,8 @@ static AVCodecContext* open_codec_context(const LibFFmpeg* ff, const AVCodec* co
         AVBufferRef* dev = NULL;
         if (device == AV_HWDEVICE_TYPE_D3D11VA && d->_gpu) {
             /* The device the pane already has: the decoder decodes into surfaces
-               the swap chain draws. FFmpeg releases the interface when the device
-               context is freed, so a reference is added here. */
+             * the swap chain draws. FFmpeg releases the interface when the device
+             * context is freed, so a reference is added here. */
             dev = ff->av_hwdevice_ctx_alloc(device);
             if (dev) {
                 AVHWDeviceContext* base = (AVHWDeviceContext*)dev->data;
@@ -353,7 +353,7 @@ static AVCodecContext* try_hw_way(const LibFFmpeg* ff, Decoder* d, const AVCodec
 }
 
 /* The video decoder: the hardware way the config asks for when this codec and this
-   machine support it, the software decoder otherwise. */
+ * machine support it, the software decoder otherwise. */
 static AVCodecContext* open_video_decoder(const LibFFmpeg* ff, Decoder* d,
                                           const AVFormatContext* fmt, int stream)
 {
@@ -487,7 +487,7 @@ void decoder_close(Decoder* d)
     if (d->_fmt)    ff->avformat_close_input(&d->_fmt);
     free(d->_pcm);
     /* The device context is gone: the pane's renderer no longer has to wait for
-       this decoder. */
+     * this decoder. */
     /* The decoder's hold on the pane's renderer ends with its contexts. */
     if (d->_gpu) {
         gpu_release_device(d->_gpu);
@@ -496,8 +496,8 @@ void decoder_close(Decoder* d)
 }
 
 /* Does either relevant buffer still need filling? Both streams are decoded up to
-   the lookahead horizon: what the UI thread has already consumed is irrelevant,
-   the decoder only cares how far it has read. */
+ * the lookahead horizon: what the UI thread has already consumed is irrelevant,
+ * the decoder only cares how far it has read. */
 bool decoder_needs_work(Video* video)   /* caller holds _lock */
 {
     Video* v = video;
@@ -532,7 +532,7 @@ static void decode_audio_packet(Decoder* d)
     const LibFFmpeg* ff = d->_ff;
 
     /* A video with no sink to play into has no use for PCM: without this the
-       buffer fills with every sample of the file. */
+     * buffer fills with every sample of the file. */
     AcquireSRWLockExclusive(&v->_lock);
     bool wanted = v->_has_audio;
     ReleaseSRWLockExclusive(&v->_lock);
@@ -587,9 +587,9 @@ static void decode_audio_packet(Decoder* d)
 }
 
 /* The container ran out and `loop-videos` is on: rewind it to its earliest start
-   and move the timeline onto the next run, so the frames and the PCM of the loop
-   are in the buffers before the position reaches the end. false when the file has
-   no length to wrap by or cannot be seeked. Caller does not hold _lock. */
+ * and move the timeline onto the next run, so the frames and the PCM of the loop
+ * are in the buffers before the position reaches the end. false when the file has
+ * no length to wrap by or cannot be seeked. Caller does not hold _lock. */
 static bool loop_rewind(Decoder* d)
 {
     Video* v = d->_video;
@@ -607,7 +607,7 @@ static bool loop_rewind(Decoder* d)
     bool playing = v->_playing;
     ReleaseSRWLockShared(&v->_lock);
     /* A paused item stays parked at its last frame; the rewind happens when the
-       position's horizon runs past the end. */
+     * position's horizon runs past the end. */
     if (duration <= 0 || !playing) return false;
 
     int64_t ts = d->_base_ms * AV_TIME_BASE / 1000;
@@ -668,8 +668,8 @@ bool decoder_step(Decoder* decoder)
 }
 
 /* Rewind the container and decode forward to the target: the frames before it
-   only rebuild the decoder state and are dropped; the frame reached carries the
-   target as its display time. */
+ * only rebuild the decoder state and are dropped; the frame reached carries the
+ * target as its display time. */
 static int64_t picture_display_ms(const Decoder* d, const AVFrame* frame)
 {
     AVStream* st = d->_fmt->streams[d->_vstream];
@@ -685,7 +685,7 @@ void decoder_seek(Decoder* decoder, int target_ms)
     app_assert(d != NULL);
 
     /* The container has no timestamp past its last picture, so a target beyond
-       the end is addressed at the end and lands on the last frame. */
+     * the end is addressed at the end and lands on the last frame. */
     int land_ms = target_ms;
     int64_t total = container_duration_ms(d->_fmt);
     if (total > 0 && land_ms > total) land_ms = (int)total;
@@ -704,7 +704,7 @@ void decoder_seek(Decoder* decoder, int target_ms)
     ff->avcodec_flush_buffers(d->_vcodec);
     if (d->_acodec) ff->avcodec_flush_buffers(d->_acodec);
     /* Audio packets that start before the target are dropped; a target at or
-       before the beginning keeps every packet. */
+     * before the beginning keeps every packet. */
     d->_drop_before_pts = (target_ms > 0 && d->_astream >= 0)
                         ? ms_to_pts(target_ms + d->_base_ms, d->_fmt->streams[d->_astream]->time_base)
                         : AV_NOPTS_VALUE;
@@ -719,8 +719,8 @@ void decoder_seek(Decoder* decoder, int target_ms)
     ReleaseSRWLockExclusive(&v->_lock);
 
     /* FFmpeg rewinds to the keyframe before the target. The frames in between
-       are needed as references and are decoded but not queued; the frame that
-       reaches the target is queued, stamped with the target. */
+     * are needed as references and are decoded but not queued; the frame that
+     * reaches the target is queued, stamped with the target. */
     bool queued = false;
     while (!queued) {
         int r = ff->av_read_frame(d->_fmt, d->_pkt);
@@ -737,7 +737,7 @@ void decoder_seek(Decoder* decoder, int target_ms)
                 }
             }
             /* The walk ran off the end of the file without reaching the target:
-               the last picture decoded is the one to show. */
+             * the last picture decoded is the one to show. */
             if (!queued && short_of_target) {
                 push_frame(d, short_of_target, target_ms);
                 short_of_target = NULL;

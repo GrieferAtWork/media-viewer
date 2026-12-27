@@ -13,20 +13,20 @@
 #include "../util.h"
 
 /* Declarations only: dec_stb.c carries the STB_IMAGE_IMPLEMENTATION and
-   util.c carries the stb_image_write implementation. */
+ * util.c carries the stb_image_write implementation. */
 #include "../../external/stb/stb_image.h"
 #include "../../external/stb/stb_image_write.h"
 
 /* libpng is linked into the executable, and it is the only writer that can
-   emit the PNG shapes the decoder tests need (grayscale, 16-bit, alpha). */
+ * emit the PNG shapes the decoder tests need (grayscale, 16-bit, alpha). */
 #include "../../external/libpng/include/png.h"
 
 /* libjpeg is linked statically as well, so a fixture can be written in the
-   component layouts stb's JPEG writer cannot produce: one channel and four. */
+ * component layouts stb's JPEG writer cannot produce: one channel and four. */
 #include "../../external/libjpeg-turbo/include/jpeglib.h"
 
 /* The seed-driven pixel function: writers and assertions both use it, so a
-   fixture's expected pixels can be computed without reading the file. */
+ * fixture's expected pixels can be computed without reading the file. */
 pixel_bgra fixture_expected_pixel(unsigned int seed, int x, int y)
 {
     unsigned int rr = (unsigned int)(x * 31 + y * 17 + seed)      & 0xFFu;
@@ -42,7 +42,7 @@ pixel_bgra fixture_expected_pixel(unsigned int seed, int x, int y)
 }
 
 /* The gray a grayscale fixture stores for (x,y): the luminance of the seeded
-   colour at that coordinate. */
+ * colour at that coordinate. */
 unsigned int fixture_gray_at(unsigned int seed, int x, int y)
 {
     pixel_bgra px = fixture_expected_pixel(seed, x, y);
@@ -51,8 +51,8 @@ unsigned int fixture_gray_at(unsigned int seed, int x, int y)
 }
 
 /* Fills `px` with w*h pixels of `channels` bytes each: 1 = gray, 3 = RGB,
-   4 = RGBA. `block` > 1 quantises the coordinate to its block cell, which is
-   how the JPEG fixtures are built. */
+ * 4 = RGBA. `block` > 1 quantises the coordinate to its block cell, which is
+ * how the JPEG fixtures are built. */
 static void fill_pixels(int w, int h, int channels, int block,
                         unsigned char* px, unsigned int seed)
 {
@@ -179,7 +179,7 @@ bool fixture_write_tga(const char* name, int w, int h, unsigned int seed)
 }
 
 /* libpng write helper: `data` is w*h*channels*(bit_depth/8) bytes, row-major,
-   top row first, in PNG's own big-endian sample order. */
+ * top row first, in PNG's own big-endian sample order. */
 static bool write_png_libpng(const char* path, int w, int h, int color_type,
                             int bit_depth, const unsigned char* data)
 {
@@ -215,7 +215,7 @@ static bool write_png_libpng(const char* path, int w, int h, int color_type,
                  PNG_INTERLACE_NONE, PNG_COMPRESSION_TYPE_DEFAULT, PNG_FILTER_TYPE_DEFAULT);
 
     /* png_write_png only re-emits IDAT that already exists in the info struct;
-       a fresh image is written row by row after the header. */
+     * a fresh image is written row by row after the header. */
     int channels = 1;
     if (color_type == PNG_COLOR_TYPE_GRAY_ALPHA) channels = 2;
     else if (color_type == PNG_COLOR_TYPE_RGB)   channels = 3;
@@ -272,8 +272,8 @@ bool fixture_write_png_alpha(const char* name, int w, int h, unsigned int seed)
 }
 
 /* An RGBA image with alpha 0 everywhere: the media background is what shows
-   through it, which is how the checkerboard is probed. The RGB samples are the
-   seeded colours, so a decoder that premultiplies wrongly is visible. */
+ * through it, which is how the checkerboard is probed. The RGB samples are the
+ * seeded colours, so a decoder that premultiplies wrongly is visible. */
 bool fixture_write_png_clear(const char* name, int w, int h)
 {
     if (w <= 0 || h <= 0) return false;
@@ -291,7 +291,7 @@ bool fixture_write_png_clear(const char* name, int w, int h)
 }
 
 /* 16-bit samples are written in PNG's big-endian order; rounding
-   (sample + 128) / 256 differs from the low byte. */
+ * (sample + 128) / 256 differs from the low byte. */
 unsigned int fixture_png16_sample(unsigned int seed, int x, int y, int channel)
 {
     unsigned int v = (unsigned int)(x * 31 + y * 17 + seed * (unsigned int)(channel + 1)) & 0xFFu;
@@ -377,11 +377,11 @@ bool fixture_write_jpg_blocks(const char* name, int w, int h, unsigned int seed,
 }
 
 /* --------------------------------------------------------------------------
-   libjpeg's compressor: emits one- or four-channel JPEGs and can compress into
-   memory, so a preview strip can be spliced into an APP1 marker. Samples come in
-   the order the file stores them; with `out`, the bytes go there instead of to
-   `path`.
-   -------------------------------------------------------------------------- */
+ * libjpeg's compressor: emits one- or four-channel JPEGs and can compress into
+ * memory, so a preview strip can be spliced into an APP1 marker. Samples come in
+ * the order the file stores them; with `out`, the bytes go there instead of to
+ * `path`.
+ * -------------------------------------------------------------------------- */
 
 typedef struct FixJpegErr {
     struct jpeg_error_mgr pub;
@@ -418,7 +418,7 @@ static bool write_jpg_libjpeg(const char* path, int w, int h, int comps,
     err.pub.emit_message = fix_jpeg_silent;
 
     /* The guard is armed before the first library call, so a failure inside
-       the compressor lands here with the compressor and the handle closed. */
+     * the compressor lands here with the compressor and the handle closed. */
     if (setjmp(err.jump)) {
         jpeg_destroy_compress(&cinfo);
         if (f) fclose(f);
@@ -450,7 +450,7 @@ static bool write_jpg_libjpeg(const char* path, int w, int h, int comps,
     cinfo.write_Adobe_marker = (comps == 4) ? TRUE : FALSE;
 
     /* Sampling every component at every sample keeps each 8x8 block
-       independent, so the fixture's flat blocks survive the round trip. */
+     * independent, so the fixture's flat blocks survive the round trip. */
     if (comps == 3)
         for (int comp = 0; comp < cinfo.num_components; ++comp) {
             cinfo.comp_info[comp].h_samp_factor = 1;
@@ -490,8 +490,8 @@ bool fixture_write_jpg_gray_blocks(const char* name, int w, int h,
 }
 
 /* Samples for the CMYK fixture's 8x8 block at (bx,by). Adobe stores ink inverted
-   (0 = full coverage), so a sample is the ink-free part of its primary and the
-   key sample never reaches 255. */
+ * (0 = full coverage), so a sample is the ink-free part of its primary and the
+ * key sample never reaches 255. */
 void fixture_cmyk_block(unsigned int seed, int bx, int by, unsigned char s[4])
 {
     unsigned int v = ((unsigned int)bx * 61u + (unsigned int)by * 37u + seed) & 0xFFu;
@@ -502,7 +502,7 @@ void fixture_cmyk_block(unsigned int seed, int bx, int by, unsigned char s[4])
 }
 
 /* The RGB those samples produce: each primary is its ink-free value scaled by
-   the key sample. */
+ * the key sample. */
 void fixture_cmyk_pixel(unsigned int seed, int x, int y,
                         int* r, int* g, int* b)
 {
@@ -536,9 +536,9 @@ bool fixture_write_jpg_cmyk_blocks(const char* name, int w, int h,
 
 /* ---------------------------------------------------------------- an embedded preview
 
-   The thumbnail and main picture are assembled into one file: SOI, an APP1
-   marker holding a TIFF whose IFD points at the thumbnail strip, then the main
-   JPEG. */
+ * The thumbnail and main picture are assembled into one file: SOI, an APP1
+ * marker holding a TIFF whose IFD points at the thumbnail strip, then the main
+ * JPEG. */
 
 static void put_le16(Buf* b, unsigned int v)
 {
@@ -581,8 +581,8 @@ bool fixture_write_jpg_preview(const char* name, int w, int h, unsigned int seed
     if (write_jpg_libjpeg(NULL, w, h, 3, rgb_main,  quality, &main) &&
         write_jpg_libjpeg(NULL, tw, th, 3, rgb_thumb, 100,   &thumb) && main.len > 2) {
         /* A marker's length word counts itself, so the payload is the value minus
-           two. The IFD body is 2 + 5*12 bytes plus the 4-byte "next IFD" field,
-           putting the strip at TIFF offset 74 - the StripOffsets value. */
+         * two. The IFD body is 2 + 5*12 bytes plus the 4-byte "next IFD" field,
+         * putting the strip at TIFF offset 74 - the StripOffsets value. */
         buf_append(&out, main.data, 2);          /* SOI */
         buf_append(&out, "\377\341", 2);        /* APP1 */
         put_be16(&out, (unsigned int)(2 + 6 + 8 + 2 + 5 * 12 + 4 + thumb.len));
@@ -617,7 +617,7 @@ bool fixture_write_jpg_preview(const char* name, int w, int h, unsigned int seed
 }
 
 /* Exact bytes - the media-type tests need files whose contents are known
-   verbatim: truncated headers, a PNG under a .txt name, tiny text files. */
+ * verbatim: truncated headers, a PNG under a .txt name, tiny text files. */
 bool fixture_write_raw(const char* name, const void* data, size_t len)
 {
     char* path = fixture_path(name);
@@ -628,7 +628,7 @@ bool fixture_write_raw(const char* name, const void* data, size_t len)
 }
 
 /* Same bytes, but the write shares read access: the fixture can be replaced
-   while a decoder still has the file open. */
+ * while a decoder still has the file open. */
 bool fixture_replace_open(const char* name, const void* data, size_t len)
 {
     char* path = fixture_path(name);
@@ -671,8 +671,8 @@ bool fixture_write_txt(const char* name, const char* utf8_text)
 }
 
 /* Text written in a chosen encoding, so the pane's decoding is asserted
-   against bytes the test knows exactly. `count` is the number of code units,
-   which lets the text contain NULs. */
+ * against bytes the test knows exactly. `count` is the number of code units,
+ * which lets the text contain NULs. */
 bool fixture_write_txt_utf16(const char* name, const wchar_t* wide, size_t count,
                              bool big_endian)
 {
@@ -767,7 +767,7 @@ unsigned char* fixture_decode_rgba(const char* path, int* w, int* h)
 }
 
 /* The INIT_ONCE executor behind fixture_once: it runs the writer handed to it
-   as parameter exactly once. */
+ * as parameter exactly once. */
 static BOOL fixture_once_exec(PINIT_ONCE once, PVOID parameter, PVOID* context)
 {
     (void)once;
@@ -777,8 +777,8 @@ static BOOL fixture_once_exec(PINIT_ONCE once, PVOID parameter, PVOID* context)
 }
 
 /* Run a fixture writer exactly once. The budget is frozen for the whole call,
-   so a thread parked inside InitOnceExecuteOnce - waiting for the thread that is
-   generating the fixture - is not charged for the wait either. */
+ * so a thread parked inside InitOnceExecuteOnce - waiting for the thread that is
+ * generating the fixture - is not charged for the wait either. */
 void fixture_once(PINIT_ONCE once, void (*impl)(void))
 {
     app_assert(once != NULL);

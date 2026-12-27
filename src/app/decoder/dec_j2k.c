@@ -6,8 +6,8 @@
 #include <string.h>
 
 /* libopenjp2.lib is linked statically, so openjpeg.h's prototypes stay plain:
-   OPJ_STATIC is what drops the dllimport decoration. The same define is passed
-   to the library by src\external\libopenjpeg\build.bat. */
+ * OPJ_STATIC is what drops the dllimport decoration. The same define is passed
+ * to the library by src\external\libopenjpeg\build.bat. */
 #ifndef OPJ_STATIC
 #define OPJ_STATIC
 #endif
@@ -19,12 +19,12 @@
 #include "../stream.h"
 
 /* --------------------------------------------------------------------------
-   libopenjpeg (OpenJPEG 2.5.4): the codestream - a bare J2K stream, or the
-   content of a JP2 container's 'jp2c' box - is read through a stream laid
-   over the handle the probe opened; the decoded components become an 8-bit
-   BGRA raster. One codestream is one image, so playback never advances on its
-   own. doc/decoders/j2k.md.
-   -------------------------------------------------------------------------- */
+ * libopenjpeg (OpenJPEG 2.5.4): the codestream - a bare J2K stream, or the
+ * content of a JP2 container's 'jp2c' box - is read through a stream laid
+ * over the handle the probe opened; the decoded components become an 8-bit
+ * BGRA raster. One codestream is one image, so playback never advances on its
+ * own. doc/decoders/j2k.md.
+ * -------------------------------------------------------------------------- */
 
 #define J2K_READ_BLOCK 4096
 
@@ -70,9 +70,9 @@ static void j2k_error_cb(const char* msg, void* client_data)
 }
 
 /* The stream libopenjpeg reads through: the bytes read before the codestream
-   was located, then the handle itself. The read callback signals the end of
-   the stream with -1; a true cancel predicate ends it the same way and marks
-   the context so the failure is reported as a cancel. */
+ * was located, then the handle itself. The read callback signals the end of
+ * the stream with -1; a true cancel predicate ends it the same way and marks
+ * the context so the failure is reported as a cancel. */
 static OPJ_SIZE_T j2k_stream_read(void* buffer, OPJ_SIZE_T count, void* client_data)
 {
     J2kCtx* c = (J2kCtx*)client_data;
@@ -106,7 +106,7 @@ static OPJ_OFF_T j2k_stream_skip(OPJ_OFF_T count, void* client_data)
     if (count <= 0) return 0;
 
     /* source_skip moves a re-windable handle without touching its bytes; the
-       bytes still owed from the peek have to be handed out first. */
+     * bytes still owed from the peek have to be handed out first. */
     OPJ_OFF_T skipped = 0;
     while (skipped < count && c->peek_pos < c->peek_len) {
         ++c->peek_pos;
@@ -125,12 +125,12 @@ static OPJ_BOOL j2k_stream_seek(OPJ_OFF_T offset, void* client_data)
         return OPJ_FALSE;
     }
     /* Only set for a re-windable handle. The stream begins at the codestream,
-       so libopenjpeg's offsets are that offset plus the file's. */
+     * so libopenjpeg's offsets are that offset plus the file's. */
     return source_seek(&c->src, c->codestream + (long long)offset) ? OPJ_TRUE : OPJ_FALSE;
 }
 
 /* One decoded sample of a component as an 8-bit value: a signed component is
-   biased into its unsigned range, and a wider precision is scaled down. */
+ * biased into its unsigned range, and a wider precision is scaled down. */
 static unsigned char j2k_sample(const opj_image_comp_t* comp, OPJ_INT32 value)
 {
     long long maxv = (1LL << comp->prec) - 1;
@@ -144,7 +144,7 @@ static unsigned char j2k_sample(const opj_image_comp_t* comp, OPJ_INT32 value)
 }
 
 /* The sample of `comp` covering the picture pixel (x, y): a component with
-   XRsiz/YSiz above 1 stores one value per block of pixels. */
+ * XRsiz/YSiz above 1 stores one value per block of pixels. */
 static OPJ_INT32 j2k_component_sample(const opj_image_t* image,
                                       const opj_image_comp_t* comp, int x, int y)
 {
@@ -248,9 +248,9 @@ static LoadStatus j2k_decode(J2kCtx* c, opj_codec_t* codec, opj_stream_t* stream
 }
 
 /* Locate the codestream: a bare one starts with the SOC marker, a container
-   (JP2, JPF, JPM, MJ2) keeps it in the body of its first 'jp2c' box. On
-   success the handle sits on the first byte of the codestream; a handle that
-   cannot be re-wound gets the bytes read while searching handed back to it. */
+ * (JP2, JPF, JPM, MJ2) keeps it in the body of its first 'jp2c' box. On
+ * success the handle sits on the first byte of the codestream; a handle that
+ * cannot be re-wound gets the bytes read while searching handed back to it. */
 static bool j2k_find_codestream(J2kCtx* c)
 {
     static const long long J2K_MAX_BOXES = 64;
@@ -370,7 +370,7 @@ LoadStatus dec_j2k_open(ByteSource* src, const LoaderOptions* opts,
     if (c->src.seekable) opj_stream_set_seek_function(stream, j2k_stream_seek);
 
     /* libopenjpeg is handed the codestream only, so its stream length is the
-       part of the file from the codestream onwards. */
+     * part of the file from the codestream onwards. */
     long long size = c->src.file ? _filelengthi64(_fileno(c->src.file)) : 0;
     if (size > c->codestream)
         opj_stream_set_user_data_length(stream, (OPJ_UINT64)(size - c->codestream));

@@ -16,20 +16,20 @@
 #include "../stream.h"
 
 /* --------------------------------------------------------------------------
-   Paint.NET (.pdn): the ascii magic "PDN3", three little-endian bytes with the
-   length of the UTF-8 XML header, that header, 00 01, then the .NET
-   BinaryFormatter object graph (dec_pdn_graph.c) describing the document and
-   its layers. Each layer surface follows the graph's MessageEnd as a deferred
-   block: one format byte (0 gzip, 1 raw), one big-endian chunk size, then per
-   chunk a big-endian index, a big-endian compressed size and the data. Surfaces
-   are BGRA rows. Visible layers are composited bottom-up with their opacity and
-   blend op. doc/decoders/pdn.md.
-   -------------------------------------------------------------------------- */
+ * Paint.NET (.pdn): the ascii magic "PDN3", three little-endian bytes with the
+ * length of the UTF-8 XML header, that header, 00 01, then the .NET
+ * BinaryFormatter object graph (dec_pdn_graph.c) describing the document and
+ * its layers. Each layer surface follows the graph's MessageEnd as a deferred
+ * block: one format byte (0 gzip, 1 raw), one big-endian chunk size, then per
+ * chunk a big-endian index, a big-endian compressed size and the data. Surfaces
+ * are BGRA rows. Visible layers are composited bottom-up with their opacity and
+ * blend op. doc/decoders/pdn.md.
+ * -------------------------------------------------------------------------- */
 
 #define PDN_MAGIC "PDN3"
 
 /* Paint.NET names its blend ops after these classes; LayerBlendMode numbers
-   them in the same order. */
+ * them in the same order. */
 enum pdn_blend {
     BLEND_NORMAL      = 0,
     BLEND_MULTIPLY    = 1,
@@ -381,7 +381,7 @@ static int pdn_blend_channel(int mode, int a, int b)
 }
 
 /* G(A,a,B,b,F) = (a - ab)A + (b - ab)B + ab F(A,B) over every channel, with a
-   the canvas alpha and b the layer alpha times its opacity. */
+ * the canvas alpha and b the layer alpha times its opacity. */
 static pixel_bgra pdn_blend_pixel(pixel_bgra dst, pixel_bgra src, int blend, int opacity)
 {
     double a = pixel_bgra_geta(dst) / 255.0;
@@ -412,7 +412,7 @@ static pixel_bgra pdn_blend_pixel(pixel_bgra dst, pixel_bgra src, int blend, int
 }
 
 /* The visibility a layer is painted with: the caller's request where it reaches,
-   the visibility the document gives beyond it. */
+ * the visibility the document gives beyond it. */
 static bool pdn_layer_visible(const PdnCtx* c, int index, const LayerState* want, int want_count)
 {
     app_assert(c != NULL);
@@ -505,7 +505,7 @@ static size_t pdn_b64_decode(const char* s, size_t n, unsigned char* out)
 }
 
 /* The header's <thumb png="..."> becomes an Image; a header without one, or a
-   preview libpng cannot read, leaves the image empty. */
+ * preview libpng cannot read, leaves the image empty. */
 static bool pdn_header_thumb(PdnCtx* c, Image* out)
 {
     app_assert(c != NULL);
@@ -727,7 +727,7 @@ LoadStatus dec_pdn_load(LoaderCtx* ctx_, ThumbnailSinkFn sink, void* sink_cookie
     app_assert(c != NULL);
 
     /* The header preview is a bonus: it is handed to the sink straight away and
-       never kept in the context. */
+     * never kept in the context. */
     if (sink) {
         Image thumb;
         image_init(&thumb, c->app);
@@ -744,7 +744,7 @@ LoadStatus dec_pdn_load(LoaderCtx* ctx_, ThumbnailSinkFn sink, void* sink_cookie
 }
 
 /* The canvas of the document composed with the visibility the caller asks for:
-   every painted layer with a non-zero opacity, bottom-up. */
+ * every painted layer with a non-zero opacity, bottom-up. */
 static bool pdn_compose(PdnCtx* c, const LayerState* want, int want_count)
 {
     pixel_bgra* raster = NULL;
@@ -761,7 +761,7 @@ static bool pdn_compose(PdnCtx* c, const LayerState* want, int want_count)
 }
 
 /* The layers of the document, in file order, with the visibility they were
-   composited with. */
+ * composited with. */
 static bool pdn_report_layers(const PdnCtx* c, const LayerState* want, int want_count,
                               FrameInfo* info)
 {

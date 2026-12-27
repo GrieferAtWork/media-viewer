@@ -8,11 +8,11 @@
 #include "../stream.h"
 
 /* --------------------------------------------------------------------------
-   A text media becomes UTF-8 with LF line endings. The encoding comes from a
-   BOM; without one, the pattern of NUL bytes says UTF-16 or UTF-32, bytes that
-   form valid UTF-8 stay UTF-8, and everything else is CP1252. A code point the
-   source encoding cannot express becomes U+FFFD.
-   -------------------------------------------------------------------------- */
+ * A text media becomes UTF-8 with LF line endings. The encoding comes from a
+ * BOM; without one, the pattern of NUL bytes says UTF-16 or UTF-32, bytes that
+ * form valid UTF-8 stay UTF-8, and everything else is CP1252. A code point the
+ * source encoding cannot express becomes U+FFFD.
+ * -------------------------------------------------------------------------- */
 
 typedef enum TextEncoding {
     ENC_UTF8,
@@ -27,7 +27,7 @@ typedef enum TextEncoding {
 static const unsigned int bad_code_point = 0xFFFFFFFFu;
 
 /* cp1252: 0x00-0x7F and 0xA0-0xFF are Latin-1; only 0x80-0x9F differ. The five
-   code points the code page leaves undefined keep their own value. */
+ * code points the code page leaves undefined keep their own value. */
 static const unsigned short g_cp1252_high[32] = {
     0x20AC, 0x0081, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021,
     0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0x008D, 0x017D, 0x008F,
@@ -127,8 +127,8 @@ static TextEncoding detect_encoding(const unsigned char* d, size_t len)
     }
 
     /* UTF-32 leaves three of every four bytes zero, UTF-16 every second one.
-       The phase pattern has to hold for every byte of the phase, so a stray
-       NUL in a UTF-8 or CP1252 file does not fool it. */
+     * The phase pattern has to hold for every byte of the phase, so a stray
+     * NUL in a UTF-8 or CP1252 file does not fool it. */
     size_t nul[4] = { 0, 0, 0, 0 }, pos[4] = { 0, 0, 0, 0 };
     size_t nul_count = 0;
     for (size_t i = 0; i < len; ++i) {
@@ -218,7 +218,7 @@ LoadStatus dec_txt_read(ByteSource* src, TextDoc* out,
     }
 
     /* A code point takes at most three UTF-8 bytes more than nothing, so one
-       reservation covers the whole document. */
+     * reservation covers the whole document. */
     Buf utf8; buf_init(&utf8);
     if (!buf_reserve(&utf8, raw.len * 3)) {
         buf_free(&raw);

@@ -10,11 +10,11 @@
 #include <string.h>
 
 /* --------------------------------------------------------------------------
-   config.c - the one model every tunable lives in. The key table is in
-   config_keys.c; the per-key parse, validate and store is in config_values.c.
-   Reading the .ini, writing it back, recording the window geometry and staging
-   a copy for the settings dialog are here. doc/config.md.
-   -------------------------------------------------------------------------- */
+ * config.c - the one model every tunable lives in. The key table is in
+ * config_keys.c; the per-key parse, validate and store is in config_values.c.
+ * Reading the .ini, writing it back, recording the window geometry and staging
+ * a copy for the settings dialog are here. doc/config.md.
+ * -------------------------------------------------------------------------- */
 
 static void clear_warnings_locked(Config* cfg)   /* caller holds the config write lock */
 {
@@ -22,7 +22,7 @@ static void clear_warnings_locked(Config* cfg)   /* caller holds the config writ
 }
 
 /* The caller holds the config write lock: the window's placement and size are
-   recorded separately from every other key. */
+ * recorded separately from every other key. */
 static void mark_dirty_locked(Config* cfg, const ConfigKey* key)
 {
     cfg->_dirty = true;
@@ -31,7 +31,7 @@ static void mark_dirty_locked(Config* cfg, const ConfigKey* key)
 }
 
 /* The placement and size this model read from its file: the geometry a session
-   end writes back is this one, never the live one. */
+ * end writes back is this one, never the live one. */
 static void remember_loaded_geometry_locked(Config* cfg)   /* caller holds the config write lock */
 {
     cfg->_loaded_x        = cfg->window_x;
@@ -52,7 +52,7 @@ void config_clear_warnings(Config* cfg)   // [lock]
 /* ------------------------------------------------------------ file i/o */
 
 /* The .ini path is part of the model, not a separate global: no lock. With no
-   path set, the .ini is the one named after the exe, next to it. */
+ * path set, the .ini is the one named after the exe, next to it. */
 void config_set_path(Config* cfg, const char* path)
 {
     free(cfg->_path);
@@ -76,7 +76,7 @@ static char* serialize_locked(Config* cfg)   /* caller holds a config lock */
         const ConfigKey* key = config_key_table() + i;
 
         /* A remembered placement is written as a group; with none, its keys are
-           omitted. */
+         * omitted. */
         if (config_is_placement_key(key) && !cfg->window_placement_known) continue;
 
         char* text = config_value_text(cfg, key);
@@ -115,10 +115,10 @@ bool config_save(Config* cfg)   // [lock]
 }
 
 /* Write the .ini at a session end. The window's placement and size belong to
-   the session file, so they are not part of what is written here: nothing is
-   written when only they changed, and when something else did, the geometry
-   written is the one this model read from the file. false when nothing was
-   written. */
+ * the session file, so they are not part of what is written here: nothing is
+ * written when only they changed, and when something else did, the geometry
+ * written is the one this model read from the file. false when nothing was
+ * written. */
 bool config_save_at_session_end(Config* cfg)   // [lock]
 {
     app_assert(cfg != NULL);
@@ -192,7 +192,7 @@ bool config_load_file(Config* cfg, const char* path)   // [lock]
             str_trim(raw);                        /* also drops the trailing '\r' */
 
             /* A line that starts with ';' or '#' is a comment, even when it
-               contains '='. */
+             * contains '='. */
             if (raw[0] != '\0' && raw[0] != '#' && raw[0] != ';') {
                 char* eq = strchr(raw, '=');
                 if (eq) {
@@ -204,9 +204,9 @@ bool config_load_file(Config* cfg, const char* path)   // [lock]
                     str_trim(value);
 
                     /* A comment starts at ';' or '#' when whitespace precedes it.
-                       A ';' glued to the value is data: it separates the items of
-                       a list such as the view-order pattern. A '#' right after a
-                       value is part of it too (a colour starts with '#'). */
+                     * A ';' glued to the value is data: it separates the items of
+                     * a list such as the view-order pattern. A '#' right after a
+                     * value is part of it too (a colour starts with '#'). */
                     for (char* c = value; *c; ++c) {
                         if ((*c == ';' || *c == '#') && c != value &&
                             (c[-1] == ' ' || c[-1] == '\t')) {
@@ -228,8 +228,8 @@ bool config_load_file(Config* cfg, const char* path)   // [lock]
                         config_warnings_free(&scratch);
 
                         /* The writer only emits a placement key when a real
-                           placement exists, so a readable one means a placement
-                           was stored - even a legitimate origin of (-1,-1). */
+                         * placement exists, so a readable one means a placement
+                         * was stored - even a legitimate origin of (-1,-1). */
                         if (config_is_placement_key(k)) cfg->window_placement_known = true;
                     }
                 } else {
@@ -244,7 +244,7 @@ bool config_load_file(Config* cfg, const char* path)   // [lock]
 
     free(text);
     /* Every key has been read, so the derived rules see the whole file: their
-       result does not depend on the order of the lines. */
+     * result does not depend on the order of the lines. */
     config_normalize(cfg);
     cfg->_dirty          = false;
     cfg->_dirty_geometry = false;
@@ -265,7 +265,7 @@ static void config_reset_locked(Config* cfg)   /* caller holds the config write 
 {
     clear_warnings_locked(cfg);
     /* Every key is written below, so the model needs no zeroing; the string
-       fields must keep their current pointers so the setters release them. */
+     * fields must keep their current pointers so the setters release them. */
     cfg->window_placement_known = false;  /* defaults are placeholders, not a placement */
 
     int count = config_key_count();
@@ -339,7 +339,7 @@ bool config_set_int(Config* cfg, const char* key, long long value)   // [lock]
 }
 
 /* Text is the only input path: a typed setter formats to canonical text and
-   goes through the same validation as the .ini parser. */
+ * goes through the same validation as the .ini parser. */
 static bool set_from_formatted(Config* cfg, const char* key, char* text)
 {
     bool ok = config_set(cfg, key, text);
@@ -381,9 +381,9 @@ ZoomMode config_default_zoom(Config* cfg, MediaKind kind, bool animated)   // [l
 }
 
 /* Which renderer paints a media item's rect: the video key for a video, the
-   animation key for a media whose frames advance, the image key for a still
-   image and for a media whose kind is not known yet. Text paints no rect of
-   its own and has no renderer. */
+ * animation key for a media whose frames advance, the image key for a still
+ * image and for a media whose kind is not known yet. Text paints no rect of
+ * its own and has no renderer. */
 GpuRenderMode config_gpu_rendering(Config* cfg, MediaKind kind, bool animated)   // [lock]
 {
     config_rlock(cfg);
@@ -402,8 +402,8 @@ void config_note_window_placement(Config* cfg, int x, int y, bool maximized)   /
     config_wlock(cfg);
     if (cfg->remember_position) {
         /* Set the flag before the values: a real placement may be exactly the
-           placeholder coordinates (-1,-1), which a plain value comparison cannot
-           tell apart from "no placement". */
+         * placeholder coordinates (-1,-1), which a plain value comparison cannot
+         * tell apart from "no placement". */
         cfg->window_placement_known = true;
         set_int_locked(cfg, "window-x", x);
         set_int_locked(cfg, "window-y", y);
@@ -448,7 +448,7 @@ bool config_snapshot(Config* cfg, Config* out)   // [lock]
     memcpy(out, cfg, sizeof(Config));   /* the binding arrays are fixed size */
 
     /* The staged copy is a value model of its own: its own lock, no file,
-       nothing dirty, no warnings. */
+     * nothing dirty, no warnings. */
     InitializeSRWLock(&out->_lock);
     out->_path           = NULL;
     out->_dirty          = false;
@@ -489,7 +489,7 @@ bool config_apply(Config* cfg, const Config* stage)   // [lock]
     config_wlock(cfg);
 
     /* Window geometry is whatever the staged copy carries: the settings dialog
-      writes the keys the main window records back before committing. */
+     * writes the keys the main window records back before committing. */
     const Config* work = stage;
     int changed_keys = 0;
     int count = config_key_count();
@@ -595,7 +595,7 @@ bool test_config_dirty(Config* cfg)   // [lock]
 }
 
 /* true when the model is dirty and every change since the file was read is a
-   window placement or size change. */
+ * window placement or size change. */
 bool test_config_dirty_window_only(Config* cfg)   // [lock]
 {
     config_rlock(cfg);

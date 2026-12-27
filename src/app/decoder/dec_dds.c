@@ -11,15 +11,15 @@
 #include "../stream.h"
 
 /* --------------------------------------------------------------------------
-   DirectDraw Surface (DDS): the four bytes "DDS ", a 124-byte header, then the
-   pixels of the top level, row by row. An uncompressed pixel format carries the
-   bit masks of its channels: each channel is the contiguous run of bits its mask
-   names, scaled to 8 bits. "DXT1".."DXT5" and a "DX10" fourcc whose dxgi code is
-   BC1, BC2 or BC3 are block compressed: 4x4 texels per block, the blocks of a
-   row packed one after another, the last row and column clipped to the image.
-   The first level of a mipmap chain, volume or texture array is the picture.
-   doc/decoders/dds.md.
-   -------------------------------------------------------------------------- */
+ * DirectDraw Surface (DDS): the four bytes "DDS ", a 124-byte header, then the
+ * pixels of the top level, row by row. An uncompressed pixel format carries the
+ * bit masks of its channels: each channel is the contiguous run of bits its mask
+ * names, scaled to 8 bits. "DXT1".."DXT5" and a "DX10" fourcc whose dxgi code is
+ * BC1, BC2 or BC3 are block compressed: 4x4 texels per block, the blocks of a
+ * row packed one after another, the last row and column clipped to the image.
+ * The first level of a mipmap chain, volume or texture array is the picture.
+ * doc/decoders/dds.md.
+ * -------------------------------------------------------------------------- */
 
 #define DDS_MAGIC            "DDS "
 #define DDS_HEADER_BYTES     124
@@ -164,11 +164,11 @@ static int chan6(int raw)
 }
 
 /* The colour of one texel of a BC1/BC2/BC3 block: the 8 bytes at `col` hold two
-   16-bit 5:6:5 colours and the 16 2-bit indices follow them. The two colours are
-   spread to 8 bits before the indices 2 and 3 are interpolated, so each channel
-   is averaged on its own. BC1 has no alpha of its own: index 3 of a block whose
-   colour 0 is not greater than colour 1 is transparent, every other texel is
-   opaque, whatever its colour. */
+ * 16-bit 5:6:5 colours and the 16 2-bit indices follow them. The two colours are
+ * spread to 8 bits before the indices 2 and 3 are interpolated, so each channel
+ * is averaged on its own. BC1 has no alpha of its own: index 3 of a block whose
+ * colour 0 is not greater than colour 1 is transparent, every other texel is
+ * opaque, whatever its colour. */
 static void bc_color(const unsigned char* col, int bc, int idx,
                      int* r, int* g, int* b, int* a)
 {
@@ -247,7 +247,7 @@ static const char* bc_name(int code)
 }
 
 /* The DX10 extended header's dxgi code turned into a pixel format. false with
-   the reason in the thread's last error. */
+ * the reason in the thread's last error. */
 static bool dxgi_pix(unsigned code, DdsPix* pix)
 {
     app_assert(pix != NULL);
@@ -308,7 +308,7 @@ static bool dxgi_pix(unsigned code, DdsPix* pix)
 }
 
 /* The header: geometry plus the pixel format. `head` holds the magic and the
-   124-byte header; the DX10 extension is read from the stream. */
+ * 124-byte header; the DX10 extension is read from the stream. */
 static bool dds_head_parse(ByteSource* src, const unsigned char* head, size_t head_len,
                            DdsPix* pix, int* w, int* h)
 {
@@ -347,7 +347,7 @@ static bool dds_head_parse(ByteSource* src, const unsigned char* head, size_t he
     *h = (int)height;
 
     /* The pixel format starts at header offset 72: size, flags, fourcc, bit
-       count, then the four channel masks. */
+     * count, then the four channel masks. */
     if (le32(hd + 72) != 32) {
         util_set_error("the dds pixel format declares a size of %u; 32 is expected",
                        le32(hd + 72));
@@ -431,7 +431,7 @@ static void dds_release(DdsCtx* c)
 }
 
 /* One row of pixels into the raster. Uncompressed: `w` pixels of pix->bytes.
-   Block compressed: one row of 4x4 blocks, clipped to the image. */
+ * Block compressed: one row of 4x4 blocks, clipped to the image. */
 static bool dds_row(const DdsCtx* c, const unsigned char* row, pixel_bgra* raster,
                     int row_index, alpha_state* state)
 {
@@ -453,7 +453,7 @@ static bool dds_row(const DdsCtx* c, const unsigned char* row, pixel_bgra* raste
 
     int cols = (c->w + DDS_BLOCK_SIDE - 1) / DDS_BLOCK_SIDE;
     /* BC1: colours at 0, indices at 4. BC2/BC3: alpha first, then colours at 8
-       and indices at 12. */
+     * and indices at 12. */
     int col_off = (c->pix.bc == 1) ? 0 : 8;
     int idx_off = (c->pix.bc == 1) ? 4 : 12;
 

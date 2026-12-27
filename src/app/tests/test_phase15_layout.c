@@ -12,9 +12,9 @@
 #include "test_frame.h"
 
 /* --------------------------------------------------------------------------
-   Phase 15, layout of the settings page: the tab band, the placement of the
-   controls, and what a resize or a tab change does to it.
-   -------------------------------------------------------------------------- */
+ * Phase 15, layout of the settings page: the tab band, the placement of the
+ * controls, and what a resize or a tab change does to it.
+ * -------------------------------------------------------------------------- */
 
 static void resize_settings(const SettingsWindow* s, int logical_w, int logical_h)
 {
@@ -53,8 +53,8 @@ static void scroll_to(const SettingsWindow* s, int request, int thumb_pos)
 /* -------------------------------------------------------------- T15.34 */
 
 /* The tab band is exactly as tall as the rows the strip used: the system tab
-   control draws its underline at the bottom of its own window, so a band taller
-   than the tab rows shows up as a line floating below the tabs. */
+ * control draws its underline at the bottom of its own window, so a band taller
+ * than the tab rows shows up as a line floating below the tabs. */
 static void t15_34_no_line_between_the_tab_strip_and_the_page(void)
 {
     const Config* cfg = app_config(test_app());
@@ -85,8 +85,8 @@ static void t15_34_no_line_between_the_tab_strip_and_the_page(void)
                "below the tabs", band, tab_bottom, band - tab_bottom);
 
         /* A tight band leaves no row of its own below the tab rows: the strip face
-           reaches the band's bottom edge, so the page colour never shows through
-           between the strip and the page. */
+         * reaches the band's bottom edge, so the page colour never shows through
+         * between the strip and the page. */
         Frame* f = test_window_capture(h);
         if (f) {
             int cw = client_width(h);
@@ -102,8 +102,8 @@ static void t15_34_no_line_between_the_tab_strip_and_the_page(void)
 /* -------------------------------------------------------------- T15.37 */
 
 /* A change of height alone keeps the strip band tight around the tabs: the
-    strip is only measured when its width changes, so a vertical resize must
-    not leave a band below the tab rows. */
+ * strip is only measured when its width changes, so a vertical resize must
+ * not leave a band below the tab rows. */
 static void t15_37_a_vertical_resize_keeps_the_strip_tight(void)
 {
     const Config* cfg = app_config(test_app());
@@ -191,7 +191,7 @@ static void t15_50_a_layout_with_nothing_changed_moves_nothing(void)
 /* -------------------------------------------------------------- T15.51 */
 
 /* Dragging the window's size on the busiest page re-lays out quickly: every
-   resize of the All settings page finishes well inside the test budget. */
+ * resize of the All settings page finishes well inside the test budget. */
 static void t15_51_resizing_the_all_page_is_fast(void)
 {
     SettingsWindow* s = test_settings_open();
@@ -215,8 +215,8 @@ static void t15_51_resizing_the_all_page_is_fast(void)
 /* -------------------------------------------------------------- T15.52 */
 
 /* Changing only the height changes the bands, not the page: every control keeps
-   the rectangle it had, and a control keeps its own height instead of being
-   clamped to the bottom of the page. */
+ * the rectangle it had, and a control keeps its own height instead of being
+ * clamped to the bottom of the page. */
 static void t15_52_a_height_change_leaves_the_page_alone(void)
 {
     SettingsWindow* s = test_settings_open();
@@ -272,7 +272,7 @@ static void t15_52_a_height_change_leaves_the_page_alone(void)
 /* -------------------------------------------------------------- T15.53 */
 
 /* A control positioned outside the page window's client area is not drawn: the
-   system clips children to their parent's client area. */
+ * system clips children to their parent's client area. */
 static void t15_53_a_control_outside_the_page_is_clipped(void)
 {
     const Config* cfg = app_config(test_app());
@@ -306,7 +306,7 @@ static void t15_53_a_control_outside_the_page_is_clipped(void)
 /* -------------------------------------------------------------- T15.54 */
 
 /* A page change starts at the top: every row of the new page sits inside the
-   page window and its label is painted. */
+ * page window and its label is painted. */
 static void t15_54_a_tab_change_starts_the_page_at_the_top(void)
 {
     const Config* cfg = app_config(test_app());

@@ -1,8 +1,7 @@
 /*
  * ffmpeg.h - runtime binding table for the bundled FFmpeg DLLs, reached through
  * LoadLibrary/GetProcAddress. The pointer types are the generated typedefs under
- * src\external\FFmpeg\include-dyn, which need the matching original header first.
- */
+ * src\external\FFmpeg\include-dyn, which need the matching original header first. */
 #ifndef FFMPEG_POC_FFMPEG_H
 #define FFMPEG_POC_FFMPEG_H
 

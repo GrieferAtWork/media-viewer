@@ -12,12 +12,12 @@
 #include "util.h"
 
 /* --------------------------------------------------------------------------
-   The fallback view order: every file in the folder of the launched file that
-   passes the name filter, sorted by the configured key. alpha-asc is the order
-   FindNextFile reports the entries in and is streamed straight through; every
-   other mode collects the entries first, sorts them, and then hands them over
-   one at a time. doc/vieworder.md.
-   -------------------------------------------------------------------------- */
+ * The fallback view order: every file in the folder of the launched file that
+ * passes the name filter, sorted by the configured key. alpha-asc is the order
+ * FindNextFile reports the entries in and is streamed straight through; every
+ * other mode collects the entries first, sorts them, and then hands them over
+ * one at a time. doc/vieworder.md.
+ * -------------------------------------------------------------------------- */
 
 typedef struct VoFallbackEntry {
     char*     path;     /* [1..1] [owned] absolute path, as the entries are spelled */
@@ -36,8 +36,8 @@ static unsigned long long file_time_units(const FILETIME* t)
 }
 
 /* Names compared the way Explorer's version sort compares them: the shell's
-   comparison when shlwapi.dll is bound, the ASCII version written out when it is
-   not. */
+ * comparison when shlwapi.dll is bound, the ASCII version written out when it is
+ * not. */
 static int compare_name(const VoFallbackEntry* a, const VoFallbackEntry* b)
 {
     static shlwapi_StrCmpLogicalW used_StrCmpLogicalW = NULL;
@@ -92,7 +92,7 @@ static int cmp_size_desc(const VoFallbackEntry* a, const VoFallbackEntry* b)
 { int by_size = -compare_size(a, b); return by_size ? by_size : compare_name(a, b); }
 
 /* One comparator per mode, indexed by ViewOrderFallback. The two alpha modes are
-   ordered by the directory itself, so they have none. */
+ * ordered by the directory itself, so they have none. */
 static int (*const g_comparators[])(const VoFallbackEntry*, const VoFallbackEntry*) = {
     NULL,               /* none: no order is built */
     NULL,               /* alpha-asc: the directory's own order */
@@ -173,7 +173,7 @@ bool vo_fallback_order(Config* cfg, const char* initial_path,
     if (!search) { free(folder); return false; }
 
     /* The launched file joins the order whatever its name, so it is recognised by
-       its basename before the filter is applied. */
+     * its basename before the filter is applied. */
     wchar_t* launched_name = wide_from_utf8(path_basename(initial_path));
 
     WIN32_FIND_DATAW found;

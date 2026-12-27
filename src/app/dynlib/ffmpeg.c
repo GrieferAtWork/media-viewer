@@ -9,17 +9,17 @@
 #include "../util.h"
 
 /* --------------------------------------------------------------------------
-   The FFmpeg binding singleton. Nothing is linked against FFmpeg:
-   ffmpeg_require() LoadLibrarys the five modules that build.bat copies next to
-   the executable and resolves every entry point the app uses. doc/ffmpeg.md.
-   -------------------------------------------------------------------------- */
+ * The FFmpeg binding singleton. Nothing is linked against FFmpeg:
+ * ffmpeg_require() LoadLibrarys the five modules that build.bat copies next to
+ * the executable and resolves every entry point the app uses. doc/ffmpeg.md.
+ * -------------------------------------------------------------------------- */
 
 static LibFFmpeg g_ffmpeg;              /* the singleton: handles and pointers */
 static bool      g_ffmpeg_bound = false;
 static SRWLOCK   g_ffmpeg_lock = SRWLOCK_INIT;
 
 /* A bare name: LoadLibraryW looks in the executable's own directory first,
-   which is where the FFmpeg DLLs sit. */
+ * which is where the FFmpeg DLLs sit. */
 static bool load_module(const wchar_t* name, HMODULE* out)
 {
     *out = LoadLibraryW(name);
@@ -110,7 +110,7 @@ LibFFmpeg* ffmpeg_require(void)
 
     if (!g_ffmpeg_bound) {
         /* avcodec and avformat import avutil, swresample and swscale: load them
-           in that order. */
+         * in that order. */
         bool ok = load_module(L"avutil-61.dll",      &g_ffmpeg.avutil)      &&
                   load_module(L"swresample-7.dll",  &g_ffmpeg.swresample)  &&
                   load_module(L"swscale-10.dll",    &g_ffmpeg.swscale)     &&

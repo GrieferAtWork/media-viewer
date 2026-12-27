@@ -19,8 +19,8 @@
 #include "../dynlib/ffmpeg.h"
 
 /* Phase 4.5 asserts the decode interface itself: the status codes, the cancel
-   predicate, who owns frame 0, and the geometry a handler reports from the
-   header before any pixel exists. */
+ * predicate, who owns frame 0, and the geometry a handler reports from the
+ * header before any pixel exists. */
 
 /* ---------------------------------------------------------------- helpers */
 
@@ -127,7 +127,7 @@ static void t4_16_open_reports_geometry_without_pixels(void)
         expect(info.loops >= 0, "%s reports a negative loop count", cases[i].fixture);
 
         /* A header without pixel data is readable, and the decode that follows
-           it is what fails - the geometry never depends on the pixels. */
+         * it is what fails - the geometry never depends on the pixels. */
         if (strcmp(cases[i].fixture, "header_only.ppm") == 0) {
             Image out; image_init(&out, test_app());
             FrameInfo fi; fi.index = -1; fi.delay_ms = -1;
@@ -144,7 +144,7 @@ static void t4_16_open_reports_geometry_without_pixels(void)
     }
 
     /* A handler with no stream behind it fails at open, with the reason in the
-       error slot. */
+     * error slot. */
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
     memset(&info, 0, sizeof(info));
@@ -192,7 +192,7 @@ static void t4_17_last_call_gives_frame_0_to_the_caller(void)
     l->close(ctx);
 
     /* libpng rewinds the handle after handing frame 0 away, so the transfer is
-       repeatable there too. */
+     * repeatable there too. */
     LoaderCtx* pctx = NULL;
     LoaderInfo pinfo;
     const Loader* png = NULL;
@@ -213,7 +213,7 @@ static void t4_17_last_call_gives_frame_0_to_the_caller(void)
     png->close(pctx);
 
     /* libjpeg rewinds its handle after a transfer, so a JPEG re-decodes to
-       exactly the pixels it produced the first time. */
+     * exactly the pixels it produced the first time. */
     LoaderCtx* jctx = NULL;
     LoaderInfo jinfo;
     const Loader* jpeg = NULL;
@@ -236,8 +236,8 @@ static void t4_17_last_call_gives_frame_0_to_the_caller(void)
     jpeg->close(jctx);
 
     /* A re-decode after the file changed underneath the context reads the new
-       bytes from the top of the file and reports the library's own complaint:
-       a closed stream restarts, it does not raise a library state error. */
+     * bytes from the top of the file and reports the library's own complaint:
+     * a closed stream restarts, it does not raise a library state error. */
     LoaderCtx* hctx = NULL;
     LoaderInfo hinfo;
     const Loader* hjpeg = NULL;
@@ -311,7 +311,7 @@ static void t4_18_first_keeps_frame_0_while_the_caller_streams(void)
     FrameInfo fi; fi.index = -1; fi.delay_ms = -1;
 
     /* last_call = false: the caller will loop, so the context holds frame 0 and the
-       caller gets a copy. */
+     * caller gets a copy. */
     expect(l->first(ctx, &copy, 0, &fi, NULL, NULL) == LOAD_OK,
            "first(last_call=false) failed: %s", util_last_error());
     expect_pixels_match(&copy, 7, "the copied frame 0");
@@ -391,7 +391,7 @@ typedef struct CancelCounter {
 } CancelCounter;
 
 /* Deterministic: the predicate fires after a fixed number of units of work,
-   never after a delay. */
+ * never after a delay. */
 static bool cancel_after_n_calls(void* cookie)
 {
     CancelCounter* cc = (CancelCounter*)cookie;
@@ -472,7 +472,7 @@ static void t4_20_cancellation_stops_at_each_unit_of_work(void)
 /* --------------------------------------- T4.21 a synthetic frame sequence */
 
 /* A handler written inside the test: three 4x3 frames, a thumbnail, seeking and
-   a raster. It exercises the entry points no compiled decoder implements yet. */
+ * a raster. It exercises the entry points no compiled decoder implements yet. */
 typedef struct SeqCtx {
     int   w, h, frames, loops, next_index;
     bool  streaming;
@@ -667,7 +667,7 @@ static void t4_21_a_frame_sequence_ends_with_load_end(void)
     expect(delivered == 3, "a three-frame sequence delivered %d frames", delivered);
 
     /* LOAD_END gives no frame: the caller's buffer and the FrameInfo stay as they
-       were, and the loop that follows is the caller's decision. */
+     * were, and the loop that follows is the caller's decision. */
     fi.index = -1;
     fi.delay_ms = -1;
     expect(g_seq_loader.next(ctx, &img, &fi, NULL, NULL) == LOAD_END,
@@ -851,7 +851,7 @@ static void t4_24_the_media_item_carries_what_its_handler_reported(Window* win)
     free(path);
 
     /* A header-only container: FFmpeg reads the file and reports the missing
-       index. Its message is collected here rather than printed. */
+     * index. Its message is collected here rather than printed. */
     path = fixture_path("clip.mp4");
     test_ffmpeg_capture_logs(true);
     test_render_load(window_render(win), path);
@@ -896,7 +896,7 @@ static void t4_27_a_failed_decode_can_be_tried_again(void)
     expect(!image_is_valid(&a), "the failed decode handed out a buffer");
 
     /* The retry reads the stream from the start and reports the same
-       unfinished scan. */
+     * unfinished scan. */
     Image b; image_init(&b, test_app());
     st = l->first(ctx, &b, 1, &fi, NULL, NULL);
     expect(st == LOAD_ERROR, "retrying the truncated JPEG returned %d", (int)st);
@@ -920,7 +920,7 @@ static void t4_28_a_cancelled_header_read_cancels_the_open(void)
     require_fixture_blocks32_jpg();
 
     /* The predicate fires on its second consultation: the entry check passes,
-       so the stop lands inside libjpeg's own header read, at a buffer refill. */
+     * so the stop lands inside libjpeg's own header read, at a buffer refill. */
     CancelCounter cc;
     cc.calls = 0;
     cc.limit = 2;

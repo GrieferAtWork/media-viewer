@@ -24,13 +24,13 @@
 #include "../window.h"
 
 /* --------------------------------------------------------------------------
-   Phase 8 (icon): the .ico handler.
+ * Phase 8 (icon): the .ico handler.
 
-   icon3.ico: three entries - 16x16 at 32 bits with an AND mask (seed 1),
-   8x8 at 24 bits with an AND mask (seed 2), 32x32 at 16 bits without one
-   (seed 3). icon1.ico is a single 24x24 entry; iconpng.ico holds two PNG
-   entries; icon256.ico has a directory size of 0, which is 256.
-   -------------------------------------------------------------------------- */
+ * icon3.ico: three entries - 16x16 at 32 bits with an AND mask (seed 1),
+ * 8x8 at 24 bits with an AND mask (seed 2), 32x32 at 16 bits without one
+ * (seed 3). icon1.ico is a single 24x24 entry; iconpng.ico holds two PNG
+ * entries; icon256.ico has a directory size of 0, which is 256.
+ * -------------------------------------------------------------------------- */
 
 static const unsigned int kSeed32 = 1;
 static const unsigned int kSeed24 = 2;
@@ -641,7 +641,7 @@ static void t8_75_a_multi_resolution_icon_never_plays(Window* win)
     expect(test_ui_bar_control_enabled(window_bar(win), SLOT_SEEK), "the seek bar is disabled for an icon");
 
     /* The frame entries sit under Play / pause, which an icon cannot carry, so
-       the whole sub-menu is left out; the frame keys still work. */
+     * the whole sub-menu is left out; the frame keys still work. */
     expect(icon_menu_index(win, CMD_PLAY_PAUSE) < 0, "the menu offers Play/pause for an icon");
     expect(icon_menu_index(win, CMD_NEXT_FRAME) < 0, "the menu has a Next frame entry for an icon");
     expect(icon_menu_index(win, CMD_PREV_FRAME) < 0, "the menu has a Previous frame entry for an icon");

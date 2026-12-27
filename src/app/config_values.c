@@ -13,11 +13,11 @@
 #include <math.h>
 
 /* --------------------------------------------------------------------------
-   config_values.c - reading and writing one key of a Config model: the same
-   validate-and-store path the .ini parser, the setters and the settings dialog
-   use. A rejected value keeps the previous one and records a warning.
-   doc/config.md.
-   -------------------------------------------------------------------------- */
+ * config_values.c - reading and writing one key of a Config model: the same
+ * validate-and-store path the .ini parser, the setters and the settings dialog
+ * use. A rejected value keeps the previous one and records a warning.
+ * doc/config.md.
+ * -------------------------------------------------------------------------- */
 
 #define OFF(field) offsetof(Config, field)
 
@@ -197,7 +197,7 @@ static bool parse_colour(const Config* cfg, const char* s, color_bgr* out)
 }
 
 /* The index of `text` in the key's enum list. An enum that starts with "none"
-   is a switch: false/0/no/off select "none", true/1/yes/on select "auto". */
+ * is a switch: false/0/no/off select "none", true/1/yes/on select "auto". */
 static int enum_index(const ConfigKey* key, const char* text)
 {
     for (int i = 0; i < key->enum_count; ++i)
@@ -213,7 +213,7 @@ static int enum_index(const ConfigKey* key, const char* text)
 
 
 /* window-x/window-y/window-maximized describe one remembered placement: they
-   are written as a group and mean nothing without it. */
+ * are written as a group and mean nothing without it. */
 bool config_is_placement_key(const ConfigKey* key)
 {
     return _stricmp(key->name, "window-x") == 0 ||
@@ -230,7 +230,7 @@ bool config_is_window_geometry_key(const ConfigKey* key)
 }
 
 /* Derived rules: values that follow from other keys, recomputed over the whole
-   model. Returns true when one of them moved a value. */
+ * model. Returns true when one of them moved a value. */
 bool config_normalize(Config* cfg)
 {
     app_assert(cfg != NULL);
@@ -243,7 +243,7 @@ bool config_normalize(Config* cfg)
     }
 
     /* Turning geometry-remembering off discards the stored placement at once.
-       (window-width/window-height simply stop being recorded.) */
+     * (window-width/window-height simply stop being recorded.) */
     if (!cfg->remember_position && cfg->window_placement_known) {
         cfg->window_placement_known = false;
         cfg->window_x = -1;
@@ -258,7 +258,7 @@ bool config_normalize(Config* cfg)
 /* ------------------------------------------------------------ storing */
 
 /* Validate `text` for `key` and store it in `cfg`. false when the text is
-   unusable: the old value stays and the reason lands in `warnings`. */
+ * unusable: the old value stays and the reason lands in `warnings`. */
 bool config_value_set(Config* cfg, const ConfigKey* key, const char* text,
                       ConfigWarnings* warnings, bool* changed, bool derive)
 {
@@ -286,7 +286,7 @@ bool config_value_set(Config* cfg, const ConfigKey* key, const char* text,
                 return false;
             }
             /* Keys without a range (window-x/window-y) still have to fit in
-               the int field; otherwise the value would silently wrap. */
+             * the int field; otherwise the value would silently wrap. */
             if (v < (long long)INT_MIN || v > (long long)INT_MAX) {
                 config_warnings_add(warnings, key->name, "%s %lld does not fit in an integer", key->name, v);
                 return false;
@@ -336,8 +336,8 @@ bool config_value_set(Config* cfg, const ConfigKey* key, const char* text,
             *slot = cl;
 
             /* "display-background" is an alias, not a literal colour. Flipping
-               the flag changes how the key is written even when the colour
-               itself is unchanged, so it has to count as a change. */
+             * the flag changes how the key is written even when the colour
+             * itself is unchanged, so it has to count as a change. */
             if (_stricmp(key->name, "media-background") == 0) {
                 bool alias = (_stricmp(text, "display-background") == 0);
                 if (alias != cfg->media_bg_alias) {
@@ -378,7 +378,7 @@ bool config_value_set(Config* cfg, const ConfigKey* key, const char* text,
         case CFG_FONT:
         case CFG_LONG_STRING: {
             /* An empty name/face is not a value: it would reach CreateFontW
-               as an empty string and silently fall back to some other font. */
+             * as an empty string and silently fall back to some other font. */
             char* value = heap_strdup(text ? text : "");
             if (!value) return false;
             str_trim(value);
@@ -389,7 +389,7 @@ bool config_value_set(Config* cfg, const ConfigKey* key, const char* text,
             }
 
             /* A layout value is a menu layout only for the menu key; the other
-               multiline keys hold plain text. */
+             * multiline keys hold plain text. */
             if (key->offset == OFF(menu_items)) {
                 int items = 0;
                 char* why = NULL;
@@ -414,7 +414,7 @@ bool config_value_set(Config* cfg, const ConfigKey* key, const char* text,
     }
 
     /* A placement key holding something other than its placeholder default is
-       a real remembered placement. */
+     * a real remembered placement. */
     if (moved && config_is_placement_key(key) && strcmp(text, key->def) != 0)
         cfg->window_placement_known = true;
 
@@ -435,7 +435,7 @@ char* config_window_title(const Config* cfg, const char* path)
 }
 
 /* A staged copy is written exactly like the live one; the live config's own
-   bookkeeping (dirty flag) is config.c's business. */
+ * bookkeeping (dirty flag) is config.c's business. */
 bool config_stage_set(Config* stage, const char* key_name, const char* text,
                       ConfigWarnings* warnings)
 {

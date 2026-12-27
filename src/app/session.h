@@ -17,11 +17,11 @@ typedef struct Application Application;   /* opaque: defined by application.c */
 #endif /* APP_APPLICATION_FWD */
 
 /* --------------------------------------------------------------------------
-   session.c - what a session end writes down and a reboot-relaunch reads
-   back: the window's placement, the media on screen (both sides of a split
-   unit), and the whole view-order. The file is binary: a fixed header of
-   int32 fields followed by length-prefixed UTF-8 paths. doc/session.md.
-   -------------------------------------------------------------------------- */
+ * session.c - what a session end writes down and a reboot-relaunch reads
+ * back: the window's placement, the media on screen (both sides of a split
+ * unit), and the whole view-order. The file is binary: a fixed header of
+ * int32 fields followed by length-prefixed UTF-8 paths. doc/session.md.
+ * -------------------------------------------------------------------------- */
 
 typedef struct SessionSnapshot {
     bool  maximized;            /* the show state the window was left in */
@@ -36,16 +36,16 @@ typedef struct SessionSnapshot {
 } SessionSnapshot;
 
 /* <temp>\media-viewer-session-<pid>.bin: the file this process's session end
-   writes. Heap string; the caller frees it. */
+ * writes. Heap string; the caller frees it. */
 char* heap_session_filename_dbg(LEAK_DBG_PARAMS);
 #define heap_session_filename() heap_session_filename_dbg(LEAK_DBG_HERE)
 
 /* The file this app's session end writes: the one given to it, otherwise the
-   process temp file. Heap string; the caller frees it. */
+ * process temp file. Heap string; the caller frees it. */
 char* session_file_for(Application* app);
 
 /* Read `path` into `snap`. `delete_after` removes the file once it has been read
-   in full. false when the file cannot be read or is not a session file. */
+ * in full. false when the file cannot be read or is not a session file. */
 bool session_read(const char* path, SessionSnapshot* snap, bool delete_after);
 void session_fini(SessionSnapshot* snap);
 
@@ -53,8 +53,8 @@ void session_fini(SessionSnapshot* snap);
 bool session_write(Window* window, const char* path);
 
 /* Make `snap` the content of `window`: its view-order and the media it shows.
-   The window's geometry is applied before it is created. false when the
-   snapshot carries no view-order. */
+ * The window's geometry is applied before it is created. false when the
+ * snapshot carries no view-order. */
 bool session_restore(Window* window, const SessionSnapshot* snap);
 
 #endif /* APP_SESSION_H */

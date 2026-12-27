@@ -14,11 +14,11 @@
 #include "window.h"
 
 /* --------------------------------------------------------------------------
-   The whole object is private to this file. An entry point marked [lock] is safe to
-   call from any thread: it takes `_lock` itself. A helper without the mark runs
-   while the caller holds it. The pump releases `_lock` while it decodes a frame and
-   reads nothing there but the decode it is running.
-   -------------------------------------------------------------------------- */
+ * The whole object is private to this file. An entry point marked [lock] is safe to
+ * call from any thread: it takes `_lock` itself. A helper without the mark runs
+ * while the caller holds it. The pump releases `_lock` while it decodes a frame and
+ * reads nothing there but the decode it is running.
+ * -------------------------------------------------------------------------- */
 
 struct Anim {
     struct Media* _media;              /* [1..1] [const] the item this playback belongs to */
@@ -32,14 +32,14 @@ struct Anim {
     bool          _decoding;           /* [lock(_lock)] a pump pass is reading a frame */
 
     LayerState*   _layers;             /* [0..1] [owned] [0.._layer_count] the visibility each
-                                       frame of the run is composited with; only the pump
-                                       replaces it, so a decode can read it unlocked */
+                                        * frame of the run is composited with; only the pump
+                                        * replaces it, so a decode can read it unlocked */
     int           _layer_count;        /* [lock(_lock)] entries of _layers */
     LayerState*   _pending;            /* [0..1] [owned] [0.._pending_count] a visibility the
-                                       UI thread queued; taken over by the next pump pass */
+                                        * UI thread queued; taken over by the next pump pass */
     int           _pending_count;      /* [lock(_lock)] entries of _pending */
     LayerState*   _reported;           /* [0..1] [owned] [0.._reported_count] the layers the
-                                       last decoded frame reported, from its own array */
+                                        * last decoded frame reported, from its own array */
     int           _reported_count;     /* [lock(_lock)] entries of _reported */
 
     int           _frame_count;        /* [lock(_lock)] frames of the item */
@@ -55,22 +55,22 @@ struct Anim {
     bool          _run_finished;       /* [lock(_lock)] a finite run reached its last frame */
 
     Image*        _display;            /* [0..1] [valid_if(!_retired)] [lock(_lock)] the item's screen
-                                   Image, filled by playback: a view of a cache frame while
-                                   cached, one of the two swapped frame buffers while streaming.
-                                   Playback owns every buffer it puts there; a cached run
-                                   re-points the view and never frees it. */
+                                        * Image, filled by playback: a view of a cache frame while
+                                        * cached, one of the two swapped frame buffers while streaming.
+                                        * Playback owns every buffer it puts there; a cached run
+                                        * re-points the view and never frees it. */
     Image         _screen_buffer;      /* [owned] [valid_if(_retired)] the display's pixels once retired */
     Image         _decode_slot;        /* [owned] the pump's own decode target */
 
     Image*        _cached_frames;      /* [owned] [0.._cache_capacity] [owned] frames,
-                                       NULL while streaming; empty once the frame is on
-                                       the device */
+                                        * NULL while streaming; empty once the frame is on
+                                        * the device */
     int*          _cached_delays;      /* [0.._cache_capacity] [owned] delay of each cached frame */
     GpuPicture**  _cached_picture;     /* [0..1] [owned] [0.._cache_capacity] [owned] the picture
-                                       each cached frame holds on the device, NULL for a
-                                       frame still only in memory */
+                                        * each cached frame holds on the device, NULL for a
+                                        * frame still only in memory */
     GpuRenderer*  _gpu;                /* [0..1] the pane renderer frames live on; playback holds
-                                      a reference to it while it is set */
+                                        * a reference to it while it is set */
     GpuPicture*   _slot_picture;       /* [0..1] [owned] the picture the pump's last frame went to */
     int           _cache_capacity;     /* [lock(_lock)] slots allocated in the cache */
     int           _cache_filled;       /* [lock(_lock)] frames resident in the cache */
@@ -82,9 +82,9 @@ static bool frames_are_cached(Anim* anim)   /* caller holds _lock */
 { return anim->_cached_frames != NULL; }
 
 /* A decoded frame goes to the device the moment the decode has it: the picture is
-   uploaded once and the memory copy released. `out_picture` takes over the
-   reference the cache or the pump holds for it. Does nothing without a pane
-   renderer. */
+ * uploaded once and the memory copy released. `out_picture` takes over the
+ * reference the cache or the pump holds for it. Does nothing without a pane
+ * renderer. */
 static void frame_to_device(Anim* anim, Image* frame, GpuPicture** out_picture)
 {
     if (!anim->_gpu || !image_is_valid(frame)) return;
@@ -96,13 +96,13 @@ static void frame_to_device(Anim* anim, Image* frame, GpuPicture** out_picture)
     *out_picture = picture;
 
     /* The frame's pixels now live on the device. A view of them on the screen is
-       dropped with them: only the cache frees a frame. */
+     * dropped with them: only the cache frees a frame. */
     if (anim->_display && anim->_display->bgra == pixels)
         image_init(anim->_display, window_app(anim->_owner_window));
 }
 
 /* The layer array the handler handed back, taken over for the screen; the
-   request array belongs to the caller and is never taken. */
+ * request array belongs to the caller and is never taken. */
 static void take_reported(const FrameInfo* fi, const LayerState* want,
                           LayerState** out_layers, int* out_count)
 {
@@ -149,8 +149,8 @@ static int passes_of(const Anim* anim)
 }
 
 /* The last reference: nothing else can reach the object, so every buffer it
-   owns goes here. Runs on the UI thread or on the loader thread, never while a
-   decode is running. */
+ * owns goes here. Runs on the UI thread or on the loader thread, never while a
+ * decode is running. */
 static void anim_destroy(Anim* anim)
 {
     if (anim->_cached_frames) {
@@ -180,8 +180,8 @@ static void anim_destroy(Anim* anim)
 /* ------------------------------------------------------ taking the item over */
 
 /* Grow the cache until frame `index` is in it; its delay comes out through
-   `out_delay`. The layer array the handler reports comes out through
-   `out_layers`/`out_count`. The loader thread only. */
+ * `out_delay`. The layer array the handler reports comes out through
+ * `out_layers`/`out_count`. The loader thread only. */
 static LoadStatus cache_reach(Anim* anim, int index, LoaderCtx* ctx, int* out_delay,
                               const LayerState* want, int want_count,
                               LayerState** out_layers, int* out_count)
@@ -246,9 +246,9 @@ static LoadStatus cache_reach(Anim* anim, int index, LoaderCtx* ctx, int* out_de
 }
 
 /* Frame `index` reaches the pump's slot; its delay comes out through `out_delay`.
-   The slot is playback's own buffer: the screen never writes into it, so the
-   decode is safe even if the harvest swaps buffers while it runs. `ctx` is the
-   context the pump holds, `previous` the frame the pump was at. */
+ * The slot is playback's own buffer: the screen never writes into it, so the
+ * decode is safe even if the harvest swaps buffers while it runs. `ctx` is the
+ * context the pump holds, `previous` the frame the pump was at. */
 static LoadStatus produce_frame(Anim* anim, int index, LoaderCtx* ctx,
                                 int previous, int* out_delay,
                                 const LayerState* want, int want_count,
@@ -285,7 +285,7 @@ static LoadStatus produce_frame(Anim* anim, int index, LoaderCtx* ctx,
 }
 
 /* A copy of a layer list: the pump owns what a decode is composed with. NULL
-   `out_count` is 0 then. */
+ * `out_count` is 0 then. */
 static LayerState* layers_copy(const LayerState* src, int count, int* out_count)
 {
     app_assert(out_count != NULL);
@@ -310,8 +310,8 @@ static LayerState* layers_copy(const LayerState* src, int count, int* out_count)
 /* ------------------------------------------------------------- the pump */
 
 /* The visibility the UI thread queued becomes the one the run composites with.
-   Only the pump touches `_layers`, so a decode can read it without the lock.
-   The caller holds `_lock`. */
+ * Only the pump touches `_layers`, so a decode can read it without the lock.
+ * The caller holds `_lock`. */
 static void apply_pending_layers(Anim* anim)
 {
     if (!anim->_pending) return;
@@ -324,7 +324,7 @@ static void apply_pending_layers(Anim* anim)
 }
 
 /* The loader thread's pump: runs while the accumulator has a frame to ask for.
-   Nothing else decodes. The caller holds a reference for the whole pass. */
+ * Nothing else decodes. The caller holds a reference for the whole pass. */
 void anim_pump(Anim* anim)
 {
     app_assert(anim != NULL);
@@ -384,7 +384,7 @@ void anim_pump(Anim* anim)
         anim->_reported_count = reported_count;
 
         /* The item left the screen while the frame was being read: the decode
-           wrote into buffers this object still owns, and they go with it. */
+         * wrote into buffers this object still owns, and they go with it. */
         if (anim->_retired) {
             ReleaseSRWLockExclusive(&anim->_lock);
             return;
@@ -392,8 +392,8 @@ void anim_pump(Anim* anim)
 
         if (st == LOAD_END) {
             /* The file is exhausted: the count is what was read. The dwell that
-               asked for the missing frame is already spent, so the wrap - frame 0
-               again, or the end of a finite run - is due right now. */
+             * asked for the missing frame is already spent, so the wrap - frame 0
+             * again, or the end of a finite run - is due right now. */
             anim->_frame_count = frames_are_cached(anim) ? anim->_cache_filled
                                                          : anim->_current_frame + 1;
             if (frames_are_cached(anim) && anim->_decode_context == ctx) {
@@ -424,7 +424,7 @@ void anim_pump(Anim* anim)
         }
 
         /* Every frame of a cached run is resident: the decoder is done, unless
-           the picture has layers, whose visibility changes ask for a re-walk. */
+         * the picture has layers, whose visibility changes ask for a re-walk. */
         if (frames_are_cached(anim) && anim->_decode_context && anim->_frame_count > 0 &&
             anim->_cache_filled >= anim->_frame_count &&
             anim->_layer_count <= 1 && anim->_reported_count <= 1) {
@@ -438,7 +438,7 @@ void anim_pump(Anim* anim)
         anim->_current_delay_ms = anim->_delivered_delay_ms;
 
         /* Nothing paces a paused item: the UI thread is nudged before the pump
-           goes quiet, so a wait for quiet also sees the message. */
+         * goes quiet, so a wait for quiet also sees the message. */
         if (!anim->_playing) loader_nudge(media_loader(anim->_media), LOADER_NUDGE_FRAME);
         ReleaseSRWLockExclusive(&anim->_lock);
     }
@@ -453,7 +453,7 @@ static void display_view(Anim* anim, const Image* frame)
 }
 
 /* The UI thread: the frame the pump produced lands on the screen. The lock is
-   held. */
+ * held. */
 static bool harvest_locked(Anim* anim)
 {
     if (!anim->_display) return false;
@@ -480,8 +480,8 @@ static bool harvest_locked(Anim* anim)
         image_clear(anim->_display);
     } else {
         /* The pump's slot and the screen buffer swap: no pixels are copied. The
-           slot now holds the buffer the screen used before, and the pump is the
-           only one that writes into it. */
+         * slot now holds the buffer the screen used before, and the pump is the
+         * only one that writes into it. */
         Image previous = *anim->_display;
         *anim->_display    = anim->_decode_slot;
         anim->_decode_slot = previous;
@@ -491,7 +491,7 @@ static bool harvest_locked(Anim* anim)
     anim->_current_delay_ms = delay;
 
     /* Layers the run discovered beyond the list the item has: the item takes
-       them over so the layer menu names every frame of the file. */
+     * them over so the layer menu names every frame of the file. */
     if (anim->_reported && anim->_reported_count > media_layer_count(anim->_media)) {
         media_take_layers(anim->_media, anim->_reported, anim->_reported_count);
         anim->_reported       = NULL;
@@ -520,7 +520,7 @@ bool anim_harvest(Anim* anim)   // [lock]
 /* ------------------------------------------------ creating and finishing */
 
 /* The UI thread builds the object for one item, right after the loader thread
-   handed the stage over. */
+ * handed the stage over. */
 Anim* anim_create(struct Media* media, MediaStage* stage, Image* display,
                   Window* owner_window, bool start_playing)
 {
@@ -565,14 +565,14 @@ Anim* anim_create(struct Media* media, MediaStage* stage, Image* display,
     image_init(&anim->_decode_slot, window_app(owner_window));
 
     /* The visibility the item's picture is composed with travels with every
-       frame the pump reads. */
+     * frame the pump reads. */
     int request_count = 0;
     anim->_layers      = layers_copy(media_layer_request(media, &request_count),
                                      request_count, &anim->_layer_count);
 
     if (stage->keep_frames) {
         /* The frame the decode produced is the first entry of the cache, and it
-           is what the screen already views. */
+         * is what the screen already views. */
         anim->_cache_capacity = anim->_frame_count > 1 ? anim->_frame_count : 4;
         anim->_cached_frames  = (Image*)calloc((size_t)anim->_cache_capacity, sizeof(Image));
         anim->_cached_delays  = (int*)calloc((size_t)anim->_cache_capacity, sizeof(int));
@@ -607,13 +607,13 @@ Anim* anim_create(struct Media* media, MediaStage* stage, Image* display,
     }
 
     /* A frame that never ends has no play state: it stays until the viewer asks
-       for a different one. */
+     * for a different one. */
     if (anim->_current_delay_ms >= FRAME_DELAY_FOREVER) anim->_playing = false;
 
     if (anim->_quiet_event) gle_warnif(!ResetEvent(anim->_quiet_event));
 
     /* The seek bar knows the frame count from the moment the animation exists,
-       not only once the pump has produced a frame. */
+     * not only once the pump has produced a frame. */
     if (anim->_frame_count > 1)
         ui_bar_set_seek_range(window_bar(anim->_owner_window), 0, anim->_frame_count - 1);
 
@@ -630,7 +630,7 @@ Anim* anim_create(struct Media* media, MediaStage* stage, Image* display,
 }
 
 /* The UI thread: the item leaves the screen. The buffer the screen showed
-   belongs to the object until it is freed. */
+ * belongs to the object until it is freed. */
 void anim_retire(Anim* anim)   // [lock]
 {
     app_assert(anim != NULL);
@@ -639,7 +639,7 @@ void anim_retire(Anim* anim)   // [lock]
     if (!anim->_retired) {
         if (anim->_display) {
             /* A cached run views a buffer of the cache; a streamed run owns the
-               screen buffer itself. */
+             * screen buffer itself. */
             if (!frames_are_cached(anim)) anim->_screen_buffer = *anim->_display;
             image_init(anim->_display, window_app(anim->_owner_window));
             anim->_display = NULL;
@@ -756,7 +756,7 @@ void anim_toggle(Anim* anim)   // [lock]
 }
 
 /* Time the UI thread watched pass: the accumulator advances and the pump is
-   woken to decode what that time asks for. */
+ * woken to decode what that time asks for. */
 void anim_tick(Anim* anim, int delta_ms)   // [lock]
 {
     app_assert(anim != NULL);
@@ -813,14 +813,14 @@ void anim_step(Anim* anim, int direction)   // [lock]
     ReleaseSRWLockExclusive(&anim->_lock);
 
     /* A step is a manual move: playback stops first, so the frame it asked for
-       is the one that stays on screen. */
+     * is the one that stays on screen. */
     anim_set_playing(anim, false);
     anim_seek(anim, next);
 }
 
 /* The frame playing at `ms` from the start of the run: the first one whose
-   accumulated delay reaches that time. A frame held forever adds no time, and a
-   time past the end lands on the last frame. */
+ * accumulated delay reaches that time. A frame held forever adds no time, and a
+ * time past the end lands on the last frame. */
 static int frame_index_at_ms(Anim* anim, int ms)   /* caller holds _lock */
 {
     if (anim->_frame_count <= 1) return 0;
@@ -847,8 +847,8 @@ void anim_seek_ms(Anim* anim, int ms)   // [lock]
 }
 
 /* The visibility every frame of the run composites with. The frame on screen is
-   read again with it; frames held in the cache were composed with the previous
-   one, so they are dropped. */
+ * read again with it; frames held in the cache were composed with the previous
+ * one, so they are dropped. */
 void anim_set_layers(Anim* anim, const LayerState* want, int count)   // [lock]
 {
     app_assert(anim != NULL);
@@ -868,7 +868,7 @@ void anim_set_layers(Anim* anim, const LayerState* want, int count)   // [lock]
     if (!anim->_retired && anim->_current_frame >= 0) {
         if (anim->_cached_frames) {
             /* The buffer the screen views belongs to the display from here on;
-               the rest of the cache goes, so the frames are read again. */
+             * the rest of the cache goes, so the frames are read again. */
             for (int i = 0; i < anim->_cache_filled; ++i) {
                 if (i == anim->_current_frame) continue;
                 image_fini(&anim->_cached_frames[i]);
@@ -922,7 +922,7 @@ int anim_frame_count(Anim* anim)   // [lock]
 
 #ifndef WITHOUT_TESTS
 /* true once the pump has produced every frame the run asks for and the
-   delivered frame is on screen. */
+ * delivered frame is on screen. */
 bool test_anim_wait_quiet(Anim* anim, int timeout_ms)   // [lock]
 {
     app_assert(anim != NULL);
@@ -961,7 +961,7 @@ bool test_anim_wait_quiet(Anim* anim, int timeout_ms)   // [lock]
 /* ------------------------------------------------------------ the tests */
 
 /* true once the pump has a frame waiting for the UI thread. The frame is not
-   taken: the wait only reads the delivery slot. */
+ * taken: the wait only reads the delivery slot. */
 bool test_anim_wait_delivered(Anim* anim, int timeout_ms)   // [lock]
 {
     app_assert(anim != NULL);

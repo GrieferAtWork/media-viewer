@@ -5,12 +5,12 @@
 #include "../pixel.h"   /* pixel_bgra */
 
 /* --------------------------------------------------------------------------
-   fixtures_ff.c - farbfeld fixtures for the farbfeld reader. A farbfeld file is
-   the `farbfeld` magic, two big-endian 32-bit dimensions and w*h big-endian
-   16-bit RGBA samples, so the fixtures are written by hand.
-   fixture_ff_sample() is the value a file's pixel carries and fixture_ff_pixel()
-   the byte the decoder reads back from it. doc/decoders/ff.md.
-   -------------------------------------------------------------------------- */
+ * fixtures_ff.c - farbfeld fixtures for the farbfeld reader. A farbfeld file is
+ * the `farbfeld` magic, two big-endian 32-bit dimensions and w*h big-endian
+ * 16-bit RGBA samples, so the fixtures are written by hand.
+ * fixture_ff_sample() is the value a file's pixel carries and fixture_ff_pixel()
+ * the byte the decoder reads back from it. doc/decoders/ff.md.
+ * -------------------------------------------------------------------------- */
 
 typedef struct FfSpec {
     const char* name;
@@ -18,7 +18,7 @@ typedef struct FfSpec {
     unsigned int seed;
     bool        alpha;  /* the fourth channel carries fixture_alpha_at */
     bool        raw16;  /* the samples are raw 16-bit values instead of 8-bit
-                         ones scaled by 257, so the decode truncates */
+                         * ones scaled by 257, so the decode truncates */
 } FfSpec;
 
 /* The prepared fixtures, so an assertion reads the same values the writer used. */

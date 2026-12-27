@@ -26,19 +26,19 @@
 #include <string.h>
 
 /* --------------------------------------------------------------------------
-   Phase 12b: "Copy reference".
+ * Phase 12b: "Copy reference".
 
-   The clipboard gets the file's absolute path in double quotes plus where the
-   view sits inside it: the frame time for animated media, the playback position
-   for a video, the selection or the caret line for text. A split-screen unit
-   reports both of its files.
+ * The clipboard gets the file's absolute path in double quotes plus where the
+ * view sits inside it: the frame time for animated media, the playback position
+ * for a video, the selection or the caret line for text. A split-screen unit
+ * reports both of its files.
 
-   "text_lf.txt" is "one\ntwo\nthree\n": line 1 spans positions 0..3, line 2
-   4..7 and line 3 8..13, so a position fixes a line and a column exactly.
-   -------------------------------------------------------------------------- */
+ * "text_lf.txt" is "one\ntwo\nthree\n": line 1 spans positions 0..3, line 2
+ * 4..7 and line 3 8..13, so a position fixes a line and a column exactly.
+ * -------------------------------------------------------------------------- */
 
 /* The absolute path of a fixture in quotes: the reference of a file with no
-   position inside it. Heap string; the caller frees it. */
+ * position inside it. Heap string; the caller frees it. */
 static char* quoted_fixture(const char* name)
 {
     char* path = fixture_path(name);
@@ -105,7 +105,7 @@ static void t12_10_still_image(Window* win)
 /* --------------------------------------------------------------- T12.11 */
 
 /* Animated media: the 1-based number of the frame on screen. slow75.gif holds
-   one frame per second. */
+ * one frame per second. */
 static void t12_11_animation_frame(Window* win)
 {
     require_fixture_slow75_gif();
@@ -168,7 +168,7 @@ static void t12_12_text_caret_line(Window* win)
 
     test_textview_focus(pane);
     /* A freshly loaded document leaves the caret at the end of the text: the
-       empty line after the last newline. */
+     * empty line after the last newline. */
     expect(textview_caret_line(pane) == 4, "the caret of a fresh document is on line %d",
            textview_caret_line(pane));
 
@@ -219,7 +219,7 @@ static void t12_13_text_selection(Window* win)
     expect_clipboard(want);
 
     /* A selection outranks the caret: the pane is focused and the caret sits at
-       the selection's end. */
+     * the selection's end. */
     test_textview_focus(pane);
     copy_reference(win);
     expect_clipboard(want);
@@ -325,8 +325,8 @@ static void t12_15_menu_and_key(Window* win)
 /* --------------------------------------------------------------- T12.29 */
 
 /* A video: its playback position, in seconds under a minute and as minutes plus
-   seconds beyond it. A seek sets the position at once, so the reference needs no
-   decoded picture. */
+ * seconds beyond it. A seek sets the position at once, so the reference needs no
+ * decoded picture. */
 static void t12_29_video_position(Window* win)
 {
     require_fixture_video_long_mkv();
@@ -366,13 +366,13 @@ static void t12_29_video_position(Window* win)
 /* --------------------------------------------------------------- T12.30 */
 
 /* A video whose decoder gave up carries no position: the quoted path is the
-   whole reference. Opening the cut-off MKV makes FFmpeg report the damage, so
-   its messages are captured and compared instead of reaching the console. */
+ * whole reference. Opening the cut-off MKV makes FFmpeg report the damage, so
+ * its messages are captured and compared instead of reaching the console. */
 static void t12_30_video_without_picture(Window* win)
 {
     require_fixture_broken_mkv();
     /* FFmpeg reads the 256-byte header in packets: two packets run past the end
-       of the file and one header element is seen twice. */
+     * of the file and one header element is seen twice. */
     static const char* ffmpeg_says =
         "Truncating packet of size 13 to 7\n"
         "Duplicate element\n"

@@ -29,14 +29,14 @@
 #include "../window.h"
 
 /* --------------------------------------------------------------------------
-   Phase 17: Windows cursors.
+ * Phase 17: Windows cursors.
 
-   cursor_arrow.cur: three entries - 16x16 at 32 bits with an AND mask (seed 1),
-   8x8 at 24 bits with a mask (seed 2), 24x24 at 32 bits without one (seed 3);
-   the hotspot is (12,12). cursor_png.cur holds two PNG entries. ani_spin.ani:
-   three 24x24 frames, three steps, jifRate 6. ani_seq.ani: cFrames 2, cSteps 4,
-   seq 0,1,1,0.
-   -------------------------------------------------------------------------- */
+ * cursor_arrow.cur: three entries - 16x16 at 32 bits with an AND mask (seed 1),
+ * 8x8 at 24 bits with a mask (seed 2), 24x24 at 32 bits without one (seed 3);
+ * the hotspot is (12,12). cursor_png.cur holds two PNG entries. ani_spin.ani:
+ * three 24x24 frames, three steps, jifRate 6. ani_seq.ani: cFrames 2, cSteps 4,
+ * seq 0,1,1,0.
+ * -------------------------------------------------------------------------- */
 
 static const unsigned int kCurSeed32 = 1;
 
@@ -901,7 +901,7 @@ static void t17_14_loop_off_and_on(Window* win)
     Anim* anim;
 
     /* The second pass resumes at the frame the finished first pass left, so the
-       store is switched on; the window already has a database of its own. */
+     * store is switched on; the window already has a database of its own. */
     test_posstore_on();
     PosStore* store = window_posstore(win);
     expect(store != NULL, "the window owns no position store");
@@ -1084,7 +1084,7 @@ static void t17_22_cursors_in_the_view_order(Window* win)
     expect(media_is_animated(m), "the .ani navigated to is not animated");
 
     /* The view handling follows the item: the same presses give the same pan shift
-       and the same zoom on the animated cursor. */
+     * and the same zoom on the animated cursor. */
     MediaRect ani_before = test_display_rect(win);
     test_press(win, CMD_PAN_RIGHT, 1);
     test_input_pump(win);

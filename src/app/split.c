@@ -13,16 +13,16 @@
 #include "split_cache.h"
 
 /* --------------------------------------------------------------------------
-   The display pipeline: the unit under the cursor (an entry and, when the order
-   has one beside it, the file with the same name and a different extension), its
-   separator and its panes. Each side is a Media with its own loader thread, so both
-   files decode at once. A pane is painted by its own side once that side has
-   something to show, otherwise by the backdrop - the media object of the unit this
-   one replaced. Layouts and geometry: doc/split.md.
-   -------------------------------------------------------------------------- */
+ * The display pipeline: the unit under the cursor (an entry and, when the order
+ * has one beside it, the file with the same name and a different extension), its
+ * separator and its panes. Each side is a Media with its own loader thread, so both
+ * files decode at once. A pane is painted by its own side once that side has
+ * something to show, otherwise by the backdrop - the media object of the unit this
+ * one replaced. Layouts and geometry: doc/split.md.
+ * -------------------------------------------------------------------------- */
 
 /* Device px on either side of the boundary a pointer has to be within for the
-   separator to be grabbed. */
+ * separator to be grabbed. */
 #define SEPARATOR_GRAB_LOGICAL 4
 
 /* ------------------------------------------------------------ name matching */
@@ -50,8 +50,8 @@ static bool same_string(const char* a, const char* b)
 }
 
 /* The partner of entry `index`: the resolved entry `delta` away whose name differs
-   only in the extension. The pair is decided by the names, not the directories: the
-   view order can mix files from several places. -1 when there is none. */
+ * only in the extension. The pair is decided by the names, not the directories: the
+ * view order can mix files from several places. -1 when there is none. */
 static int partner_index(const Config* cfg, ViewOrder* order, int index, int delta)
 {
     int j = index + delta;
@@ -67,8 +67,8 @@ static int partner_index(const Config* cfg, ViewOrder* order, int index, int del
 /* ------------------------------------------------------------ the unit */
 
 /* The two files of the unit around the entry: side B is the one whose name matches
-   the split-text pattern, side A the other. An entry with no partner is side A
-   alone. */
+ * the split-text pattern, side A the other. An entry with no partner is side A
+ * alone. */
 static void unit_files(const MediaSplit* s, char** a, char** b)
 {
     *a = NULL;
@@ -95,11 +95,11 @@ static void release(Media* m) { if (m) media_destroy(m); }
 
 
 /* A side whose file is the one it already had keeps its media object - unless the
-   unit is read from the start again. A changed side gets a new object; the old one
-   keeps painting its pane while it has something to show, otherwise it is gone
-   and the backdrop behind that pane stays until the new side has something of its
-   own. A side rebuilt from the same file keeps the zoom and pan of the object it
-   replaces. */
+ * unit is read from the start again. A changed side gets a new object; the old one
+ * keeps painting its pane while it has something to show, otherwise it is gone
+ * and the backdrop behind that pane stays until the new side has something of its
+ * own. A side rebuilt from the same file keeps the zoom and pan of the object it
+ * replaces. */
 static void set_pair(MediaSplit* s, char* a, char* b, bool restart)
 {
     const char* paths[2] = { a, b };
@@ -107,9 +107,9 @@ static void set_pair(MediaSplit* s, char* a, char* b, bool restart)
     Media* retired = NULL;
 
     /* The pipeline owns the unit's files from here on: the preload sync at the end
-       must see them as files the unit holds, and a side's media object only knows
-       its path once its loader has published a stage. The strings of the unit this
-       one replaces are released once its sides have been settled. */
+     * must see them as files the unit holds, and a side's media object only knows
+     * its path once its loader has published a stage. The strings of the unit this
+     * one replaces are released once its sides have been settled. */
     s->_a_path = a;
     s->_b_path = b;
 
@@ -118,29 +118,29 @@ static void set_pair(MediaSplit* s, char* a, char* b, bool restart)
         if (!paths[i] && !was_paths[i]) continue;
 
         /* A file the new unit needs leaves its slot here, before the sync at the
-           end, so the object the cursor leaves behind cannot take that slot
-           instead. An adopted object is already decoded: everything it published
-           is applied here, so the navigation's own repaint shows it whole. */
+         * end, so the object the cursor leaves behind cannot take that slot
+         * instead. An adopted object is already decoded: everything it published
+         * is applied here, so the navigation's own repaint shows it whole. */
         Media* made = paths[i] ? split_cache_take(s, paths[i]) : NULL;
         if (made) while (media_poll(made)) { }
 
         Media* old = i ? s->_b : s->_a;
         if (old) {
             /* A decode that is already at its end is applied here, so what the
-               pane holds is what it really shows. */
+             * pane holds is what it really shows. */
             media_poll(old);
 
             /* The side being replaced leaves the screen: its position and its
-               layer visibility are remembered before the object that takes its
-               place opens. */
+             * layer visibility are remembered before the object that takes its
+             * place opens. */
             media_remember_position(old);
             media_remember_layers(old);
         }
 
         /* Built while the object it replaces is still alive: a side rebuilt from
-           the same file takes that object's zoom, pan, zoom rule and layer
-           visibility. An object taken from the cache has already decoded, so only
-           its view is taken over. */
+         * the same file takes that object's zoom, pan, zoom rule and layer
+         * visibility. An object taken from the cache has already decoded, so only
+         * its view is taken over. */
         if (!made && paths[i])
             made = media_create(s->_owner_window, paths[i], true, restart ? old : NULL);
         if (made && old && restart) media_inherit_view(made, old);
@@ -148,8 +148,8 @@ static void set_pair(MediaSplit* s, char* a, char* b, bool restart)
         if (old) {
             if (paths[i] && media_item_present(old)) {
                 /* The side the cursor leaves behind keeps painting its pane: the
-                   sync that follows puts the media side into the slot its entry is
-                   in, where its decode carries on. */
+                 * sync that follows puts the media side into the slot its entry is
+                 * in, where its decode carries on. */
                 if (i == 0) retired = old;
                 else {
                     release(s->_prev_b);
@@ -159,9 +159,9 @@ static void set_pair(MediaSplit* s, char* a, char* b, bool restart)
                 }
             } else {
                 /* A pane the new unit does not have goes with the unit it came
-                   from. The backdrop behind a pane the new side cannot paint yet
-                   stays: it is what that pane shows until the new side has
-                   something of its own. */
+                 * from. The backdrop behind a pane the new side cannot paint yet
+                 * stays: it is what that pane shows until the new side has
+                 * something of its own. */
                 media_destroy(old);
                 if (made && media_item_present(made)) {
                     release(i ? s->_prev_b : s->_prev_a);
@@ -179,7 +179,7 @@ static void set_pair(MediaSplit* s, char* a, char* b, bool restart)
 }
 
 /* Re-read the order around the item. `restart` rebuilds the sides of a unit whose
-   files did not change. true when the unit changed. */
+ * files did not change. true when the unit changed. */
 static bool sync_unit(MediaSplit* s, bool restart)
 {
     if (!s->_item) return false;
@@ -210,7 +210,7 @@ void split_init(MediaSplit* split, Window* owner_window)
 }
 
 /* Put the view-order entry `item` on the pipeline. An entry that is already part of
-   the unit on screen changes nothing. */
+ * the unit on screen changes nothing. */
 bool split_show(MediaSplit* split, const char* item)
 {
     app_assert(split != NULL);
@@ -219,7 +219,7 @@ bool split_show(MediaSplit* split, const char* item)
     if (split_item_in_unit(split, item)) return false;
 
     /* The entry the pipeline already holds: its files are read from the start,
-       the sides on screen behind them as backdrops. */
+     * the sides on screen behind them as backdrops. */
     bool restart = same_string(item, split->_item);
 
     free(split->_item);
@@ -228,7 +228,7 @@ bool split_show(MediaSplit* split, const char* item)
 }
 
 /* The unit already on the pipeline, read from the start: the same files, each
-   side rebuilt from its first byte. */
+ * side rebuilt from its first byte. */
 void split_reload(MediaSplit* split)
 {
     app_assert(split != NULL);
@@ -236,7 +236,7 @@ void split_reload(MediaSplit* split)
 }
 
 /* The layered sides of the unit on screen composed again with the visibility their
-   items carry. Their contexts stay open: no file is read. */
+ * items carry. Their contexts stay open: no file is read. */
 void split_recompose(MediaSplit* split)
 {
     app_assert(split != NULL);
@@ -276,8 +276,8 @@ Media* split_side_a(const MediaSplit* split) { app_assert(split != NULL); return
 Media* split_side_b(const MediaSplit* split) { app_assert(split != NULL); return split->_b; }
 
 /* The side that paints a pane: the unit's own side once it has something to
-   display, otherwise the backdrop of the unit it replaced. NULL when neither has
-   anything. */
+ * display, otherwise the backdrop of the unit it replaced. NULL when neither has
+ * anything. */
 static Media* painted_side(Media* own, Media* backdrop)
 {
     if (own && media_item_present(own))      return own;
@@ -285,7 +285,7 @@ static Media* painted_side(Media* own, Media* backdrop)
 }
 
 /* The media a pane belongs to: the one on screen, or the side of the unit that is
-   still decoding while the pane is empty. */
+ * still decoding while the pane is empty. */
 static Media* pane_item(Media* own, Media* backdrop)
 {
     Media* shown = painted_side(own, backdrop);
@@ -305,7 +305,7 @@ Media* split_shown_b(const MediaSplit* split)
 }
 
 /* The media object whose Scintilla pane is on screen: side B's when the unit is
-   shown side by side, side A's when the entry is a text file on its own. */
+ * shown side by side, side A's when the entry is a text file on its own. */
 Media* split_shown_pane(const MediaSplit* split)
 {
     app_assert(split != NULL);
@@ -323,8 +323,8 @@ void split_reset_buffers(MediaSplit* split)
 }
 
 /* Re-read the unit and apply the stages the loaders published: the sides of the
-   unit, the backdrops still painting a pane, and the cached decodes - whose
-   stages are taken silently, they paint nothing. */
+ * unit, the backdrops still painting a pane, and the cached decodes - whose
+ * stages are taken silently, they paint nothing. */
 bool split_poll(MediaSplit* split)
 {
     app_assert(split != NULL);
@@ -409,9 +409,9 @@ static bool layout_is_vertical(const Config* cfg)
 }
 
 /* The ratio range the separator may take: `limit` mirrored around 0.5, tightened
-   so the boundary sits at least one device pixel inside the display area. The grab
-   zone reaches a screen pixel at either end of the range, so a separator is never
-   out of reach. */
+ * so the boundary sits at least one device pixel inside the display area. The grab
+ * zone reaches a screen pixel at either end of the range, so a separator is never
+ * out of reach. */
 static void ratio_bounds(int span, double limit, double* lo, double* hi)
 {
     app_assert(lo != NULL);
@@ -514,7 +514,7 @@ bool split_separator_grab(const MediaSplit* s, int x, int y)
 }
 
 /* The pointer shape over the separator: the resize cursor of the axis the layout
-   splits along. */
+ * splits along. */
 HCURSOR split_separator_cursor(const MediaSplit* s)
 {
     switch (window_config(s->_owner_window)->split_layout) {
@@ -556,8 +556,8 @@ void split_separator_drag(MediaSplit* s, int x, int y)
 }
 
 /* Place the separator where the media pane's shape equals the media's own aspect
-   ratio, so the bars around the media are as small as the range allows. The ratio
-   is clamped to the configured limits before it is stored. */
+ * ratio, so the bars around the media are as small as the range allows. The ratio
+ * is clamped to the configured limits before it is stored. */
 void split_separator_auto(MediaSplit* s)
 {
     app_assert(s != NULL);
@@ -579,8 +579,8 @@ void split_separator_auto(MediaSplit* s)
     int span = layout_is_horizontal(cfg) ? area_w : area_h;
 
     /* The ratio of the pane whose shape matches the media, measured along the
-       split axis from the edge `split_rects` counts from; the layouts with the
-       media on the far side take the complement. */
+     * split axis from the edge `split_rects` counts from; the layouts with the
+     * media on the far side take the complement. */
     double ratio = layout_is_horizontal(cfg) ? (double)area_h * mw / ((double)mh * area_w)
                                             : (double)area_w * mh / ((double)mw * area_h);
     if (cfg->split_layout == SPLIT_RIGHT_LEFT || cfg->split_layout == SPLIT_BOTTOM_TOP)
@@ -622,7 +622,7 @@ void split_media_pointer(const MediaSplit* s, int x, int y, int* local_x, int* l
 /* ------------------------------------------------------------ composite */
 
 /* A side with something to display takes its pane, and the backdrop behind that
-   pane is released. A pane the unit does not have is not waiting for anything. */
+ * pane is released. A pane the unit does not have is not waiting for anything. */
 static void adopt_panes(MediaSplit* s)
 {
     if (!s->_a || media_item_present(s->_a)) { release(s->_prev_a); s->_prev_a = NULL; }
@@ -630,7 +630,7 @@ static void adopt_panes(MediaSplit* s)
 }
 
 /* The display area with nothing in it: the control-bar band and the display
-   background, viewport centred. */
+ * background, viewport centred. */
 static void blank_display_area(const Config* cfg, pixel_bgra* dst, int world_w, int world_h,
                        const BarAreas* areas, int* view_x, int* view_y)
 {
@@ -660,7 +660,7 @@ bool split_composite(MediaSplit* s, HDC dc, pixel_bgra* dst, int world_w, int wo
     adopt_panes(s);
 
     /* Without a unit side by side `split_rects` leaves the media pane as the whole
-       area and no pane to place. */
+     * area and no pane to place. */
     PaneRect media, text;
     split_rects(s, areas, &media, &text);
 
@@ -674,8 +674,8 @@ bool split_composite(MediaSplit* s, HDC dc, pixel_bgra* dst, int world_w, int wo
 
     if (!painted) {
         /* Nothing fills the display area. While one of the unit's files is still
-           decoding it is painted with the loading text; otherwise render.c puts
-           the status text here. */
+         * decoding it is painted with the loading text; otherwise render.c puts
+         * the status text here. */
         bool overlay = (s->_a && media_overlay_wanted(s->_a)) ||
                        (s->_b && media_overlay_wanted(s->_b));
         if (!overlay) return false;
@@ -683,7 +683,7 @@ bool split_composite(MediaSplit* s, HDC dc, pixel_bgra* dst, int world_w, int wo
     }
 
     /* A pane held by the unit this one replaced carries the loading text of the
-       side that has to fill it. */
+     * side that has to fill it. */
     if (s->_a && a != s->_a) media_draw_loading(s->_a, dc, &media, *view_x, *view_y);
     if (s->_b && b != s->_b) media_draw_loading(s->_b, dc, &text, *view_x, *view_y);
 
@@ -704,7 +704,7 @@ bool test_split_wait_idle(const MediaSplit* split, int timeout_ms)
 }
 
 /* The self-test suite's harvest: every decode the pipeline holds is waited for and
-   its stages applied before the call returns. */
+ * its stages applied before the call returns. */
 void test_split_wait_loaded(MediaSplit* split)
 {
     app_assert(split != NULL);

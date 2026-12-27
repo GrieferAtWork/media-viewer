@@ -19,14 +19,14 @@
 #include "../util.h"
 
 /* Scene setup and the ink probes (test_open_scene, test_frame_free,
-   test_control_shown, test_ink_extent) live in test_core.c and are shared with
-   test_phase2_bar.c. */
+ * test_control_shown, test_ink_extent) live in test_core.c and are shared with
+ * test_phase2_bar.c. */
 
 /* --------------------------------------------------------------- T2.1 */
 
 /* window_set_size() makes the client area exactly the requested size - the
-   non-client border is measured, never assumed - and the composite buffer and
-   the capture follow it. */
+ * non-client border is measured, never assumed - and the composite buffer and
+ * the capture follow it. */
 static void t2_1_client_size(Window* win)
 {
 
@@ -59,7 +59,7 @@ static void t2_1_client_size(Window* win)
     expect(cw == 331 && ch == 227, "a 331x227 request gave %dx%d", cw, ch);
 
     /* Degenerate requests are clamped: the smallest client area Windows
-       accepts is painted. */
+     * accepts is painted. */
     window_set_size(win, 0, -8);
     test_input_pump(win);
     window_get_client_size(win, &cw, &ch);
@@ -70,7 +70,7 @@ static void t2_1_client_size(Window* win)
 /* --------------------------------------------------------------- T2.2 */
 
 /* With no media loaded every pixel that is not the control-bar band is the
-   configured display background, pixel for pixel. */
+ * configured display background, pixel for pixel. */
 static void t2_2_background_colour(Window* win)
 {
     test_bar_on(win);
@@ -99,7 +99,7 @@ static void t2_2_background_colour(Window* win)
                      "the control-bar band is not the configured bar colour");
 
     /* The band boundary is exactly one pixel sharp: the row above the band is
-       background, the row at the band is the bar colour. */
+     * background, the row at the band is the bar colour. */
     expect_region_is(f, mid, band_top - 1, mid, band_top - 1, color_bgr_aspixel(display, 255),
                      "the row just above the band is not display background");
     expect_region_is(f, mid, band_top, mid, band_top, color_bgr_aspixel(bar, 255),
@@ -111,7 +111,7 @@ static void t2_2_background_colour(Window* win)
 /* --------------------------------------------------------------- T2.3 */
 
 /* A redraw of an unchanged scene is bit-identical, and a composed scene only
-   reaches the window when render_commit() blits it. */
+ * reaches the window when render_commit() blits it. */
 static void t2_3_no_flicker(Window* win)
 {
     test_bar_on(win);
@@ -166,8 +166,8 @@ static void t2_3_no_flicker(Window* win)
 /* --------------------------------------------------------------- T2.4 */
 
 /* Fullscreen removes the control bar: its rows become plain display
-   background, the button is gone, and ESC brings it back - unless the config
-   says fullscreen may keep the bar. */
+ * background, the button is gone, and ESC brings it back - unless the config
+ * says fullscreen may keep the bar. */
 static void t2_4_fullscreen_hides_bar(Window* win)
 {
     test_bar_on(win);
@@ -245,7 +245,7 @@ static void t2_4_fullscreen_hides_bar(Window* win)
 /* --------------------------------------------------------------- T5 (T2.5) */
 
 /* Every control-bar dimension is the logical config value scaled by the
-   window's actual DPI, and the real child-window geometry matches it. */
+ * window's actual DPI, and the real child-window geometry matches it. */
 static void t2_5_dpi_scaling(Window* win)
 {
     test_bar_on(win);
@@ -264,7 +264,7 @@ static void t2_5_dpi_scaling(Window* win)
            dpi_scale(100, 240));
 
     /* Logical size: the band and its controls scale with the DPI together, so
-       every control keeps its configured width at any display scale. */
+     * every control keeps its configured width at any display scale. */
     test_window_set_size_logical(win, 1200, 600);
     ui_invalidate(window_render(win));
     test_input_pump(win);
@@ -285,7 +285,7 @@ static void t2_5_dpi_scaling(Window* win)
     test_config_gpu_off(cfg); /* the pane is d3d11 by default */
 
     /* The leftmost control of the band carries the geometry: it sits at the
-       padding, at the configured size, centred in the band. */
+     * padding, at the configured size, centred in the band. */
     BarSlot first = SLOT_COUNT;
     for (BarSlot i = 0; i < SLOT_COUNT; ++i)
         if (test_ui_bar_control_shown(window_bar(win), i)) { first = i; break; }
@@ -327,8 +327,8 @@ static void t2_5_dpi_scaling(Window* win)
                by, by + h - 1, band_top, client_h - 1);
 
         /* Only the client area clamps the band: a client area smaller than the
-           band leaves a band too short for its controls, which are then held to
-           the window's bottom edge and reach above the band. */
+         * band leaves a band too short for its controls, which are then held to
+         * the window's bottom edge and reach above the band. */
         window_set_size(win, 600, 20);
         ui_invalidate(window_render(win));
         test_input_pump(win);
@@ -359,7 +359,7 @@ static void t2_5_dpi_scaling(Window* win)
 /* --------------------------------------------------------------- T2.6 */
 
 /* A resize is answered by exactly one render pass, and the new capture shows
-   the control bar at the bottom of the new geometry. */
+ * the control bar at the bottom of the new geometry. */
 static void t2_6_resize_reactivity(Window* win)
 {
     test_bar_on(win);
@@ -411,8 +411,8 @@ static void t2_6_resize_reactivity(Window* win)
 /* --------------------------------------------------------------- T2.7 */
 
 /* Degenerate sizes: the smallest window Windows will draw and a window far
-   bigger than the monitor. Both must render without crashing, and the band
-   must clamp instead of spilling outside the client area. */
+ * bigger than the monitor. Both must render without crashing, and the band
+ * must clamp instead of spilling outside the client area. */
 static void t2_7_degenerate_sizes(Window* win)
 {
     test_bar_on(win);
@@ -492,7 +492,7 @@ static void t2_7_degenerate_sizes(Window* win)
     }
 
     /* The buffers are heap allocated, so a size no window can have is still
-       composable: render_resize() does not cap it. */
+     * composable: render_resize() does not cap it. */
     render_resize(window_render(win), 3000, 3000);
     render_stage(window_render(win));
     render_commit(window_render(win));
@@ -506,7 +506,7 @@ static void t2_7_degenerate_sizes(Window* win)
 /* --------------------------------------------------------------- T2.8 */
 
 /* The three control-bar visibility modes, and the media kind the
-   "video+animation" mode keys on. */
+ * "video+animation" mode keys on. */
 static void t2_8_bar_visibility_modes(Window* win)
 {
     require_fixture_anim4_gif();
@@ -550,7 +550,7 @@ static void t2_8_bar_visibility_modes(Window* win)
     }
 
     /* "video+animation": the media on screen decides. A still hides the bar, an
-       animation shows it; with nothing loaded the bar is the window shell. */
+     * animation shows it; with nothing loaded the bar is the window shell. */
     config_set(cfg, "control-bar-visibility", "video+animation");
 
     Frame* still = test_scene(win, "seed8.png", 400, 300);
@@ -574,8 +574,8 @@ static void t2_8_bar_visibility_modes(Window* win)
 /* --------------------------------------------------------------- T2.9 */
 
 /* The status text belongs to the display area, not to the bar: it is painted when
-   the bar is there, when the bar is switched off, and in fullscreen - and
-   nowhere when there is no status text. */
+ * the bar is there, when the bar is switched off, and in fullscreen - and
+ * nowhere when there is no status text. */
 static void t2_9_status_text_in_display_area(Window* win)
 {
     test_bar_on(win);
@@ -672,7 +672,7 @@ static void t2_9_status_text_in_display_area(Window* win)
 /* --------------------------------------------------------------- T2.10 */
 
 /* Fullscreen has its own visibility rule; leaving it returns to the regular
-   one, so the bar is never latched off. */
+ * one, so the bar is never latched off. */
 static void t2_10_fullscreen_visibility_rule(Window* win)
 {
     require_fixture_anim4_gif();
@@ -723,7 +723,7 @@ static void t2_10_fullscreen_visibility_rule(Window* win)
 /* --------------------------------------------------------------- T2.11 */
 
 /* Closing the window takes its controls with it: the bar keeps their handles,
-   and a click on them fails. */
+ * and a click on them fails. */
 static void t2_11_closed_window_controls(void)
 {
     Window* win = window_create(test_app(), NULL);
@@ -770,7 +770,7 @@ static void t2_11_closed_window_controls(void)
 /* --------------------------------------------------------------- T2.16 */
 
 /* WM_DPICHANGED hands the app a rect for the new monitor. Applying it keeps the
-   composite buffers and the capture in step with the client area. */
+ * composite buffers and the capture in step with the client area. */
 static void t2_16_dpi_change_refits(Window* win)
 {
     test_bar_on(win);
@@ -822,14 +822,14 @@ static void t2_16_dpi_change_refits(Window* win)
 /* --------------------------------------------------------------- T2.17 */
 
 /* The title bar names the media the viewer is on - its basename, never the
-   whole path - and the message the empty display area carries when nothing is
-   displayed. */
+ * whole path - and the message the empty display area carries when nothing is
+ * displayed. */
 static void t2_17_title_names_the_item(void)
 {
     require_fixture_empty_png();
     require_fixture_seed64_png();
     /* The window is built here: the assertion needs a title given at creation,
-       which the harness's plain test window never has. */
+     * which the harness's plain test window never has. */
     Window* win = window_create(test_app(), "holiday.jpg");
     if (!win) {
         expect(false, "the test window could not be created: %s", util_last_error());
@@ -863,8 +863,8 @@ static void t2_17_title_names_the_item(void)
     free(title);
 
     /* The media object is emptied while the pipeline still holds the item: the
-       title keeps naming that item. Only a pipeline with no item gives way to the
-       placeholder message. */
+     * title keeps naming that item. Only a pipeline with no item gives way to the
+     * placeholder message. */
     test_media_clear(render_media(window_render(win)));
     title = test_window_title(win);
     expect(strcmp(title, "empty.png") == 0,
@@ -886,9 +886,9 @@ static void t2_17_title_names_the_item(void)
 /* -------------------------------- T2.18 a view-order step keeps the title on the item */
 
 /* A step replaces the unit on the pipeline: the media the cursor left keeps painting
-   its pane until the one that replaces it is ready, and the object of a pane the new
-   unit does not have is destroyed with it. Through all of that the title names the
-   media the pipeline is on - the media of a split unit, never the .txt beside it. */
+ * its pane until the one that replaces it is ready, and the object of a pane the new
+ * unit does not have is destroyed with it. Through all of that the title names the
+ * media the pipeline is on - the media of a split unit, never the .txt beside it. */
 static void t2_18_title_follows_a_view_order_step(Window* win)
 {
     require_fixture_media100x50_ppm();
@@ -937,9 +937,9 @@ static void t2_18_title_follows_a_view_order_step(Window* win)
 /* -------------------------------- T2.27 the title mode picks what the title bar shows */
 
 /* `window-title` chooses the title-bar text: the basename (default), the whole
-   path, or the app name. With no item on the pipeline the basename and full-path
-   modes fall back to the message the empty display area carries; the fixed mode keeps
-   its own name. */
+ * path, or the app name. With no item on the pipeline the basename and full-path
+ * modes fall back to the message the empty display area carries; the fixed mode keeps
+ * its own name. */
 static void t2_27_title_mode_selects_the_text(void)
 {
     require_fixture_seed64_png();

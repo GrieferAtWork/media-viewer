@@ -21,11 +21,11 @@
 #include <stdlib.h>
 
 /* --------------------------------------------------------------------------
-   Phase 6, the refinement passes: a linear downsample is painted with nearest
-   samples and finished row by row, destination cells are cached so a pan
-   samples only the cells that were off screen, and the outstanding work is
-   clipped or cancelled when the view changes.
-   -------------------------------------------------------------------------- */
+ * Phase 6, the refinement passes: a linear downsample is painted with nearest
+ * samples and finished row by row, destination cells are cached so a pan
+ * samples only the cells that were off screen, and the outstanding work is
+ * clipped or cancelled when the view changes.
+ * -------------------------------------------------------------------------- */
 
 /* A 100x50 media at 4/5 zoom is an 80x40 downsample in a 640x480 area. */
 static Frame* downsample_scene(Window* win)
@@ -93,7 +93,7 @@ static void t6_20_refine_after_nearest(Window* win)
            "the empty pass resampled %d cells", test_render_refine_cells(window_render(win)) - cells0);
 
     /* A new zoom builds a new cell grid: the picture starts with the nearest
-       source pixels and the exact averages follow row by row. */
+     * source pixels and the exact averages follow row by row. */
     gle_warnif(!app_PostMessageW(test_app(), window_handle(win), WM_MOUSEMOVE, 0, MAKELONG(12, 12)));
     test_press(win, CMD_ZOOM_OUT, 1);                    /* 4/5 -> 2/5: 40x20, pass stops */
 
@@ -102,7 +102,7 @@ static void t6_20_refine_after_nearest(Window* win)
            x1 - x0, y1 - y0);
 
     /* A cell reads the source pixel at its centre: destination (0,0) samples
-       source (1,1), destination (1,1) samples (3,3). */
+     * source (1,1), destination (1,1) samples (3,3). */
     pixel_bgra want;
     g = test_frame_capture(win, window_render(win));
     want = fixture_expected_pixel(13, 1, 1);
@@ -120,7 +120,7 @@ static void t6_20_refine_after_nearest(Window* win)
            test_render_refine_rows(window_render(win)) - rows0);
 
     /* Destination (0,0) covers source columns 0,1,2 with weights 40,40,20 and
-       rows 0,1,2 with weights 20,20,10. */
+     * rows 0,1,2 with weights 20,20,10. */
     const int wx[3] = { 40, 40, 20 }, wy[3] = { 20, 20, 10 };
     long long num[3] = { 0, 0, 0 };
     for (int sy = 0; sy < 3; ++sy)
@@ -178,7 +178,7 @@ static void t6_21_refine_restart_on_pan(Window* win)
            after.x0 - before.x0, after.y0 - before.y0);
 
     /* The media is fully on screen before and after the pan, so every cell of
-       the view was sampled already: the restarted pass has nothing to do. */
+     * the view was sampled already: the restarted pass has nothing to do. */
     expect(test_render_refine_cells(window_render(win)) == cells0,
            "the pan resampled %d cells", test_render_refine_cells(window_render(win)) - cells0);
 
@@ -205,7 +205,7 @@ static void t6_22_large_downsample_refines(Window* win)
     Frame* f = test_scene(win, "media1200x600.ppm", 640, 480);
 
     /* Input is already queued when the 640x320 (Fit, 8/15) view is composited,
-       so the pass stops after the nearest samples have been painted. */
+     * so the pass stops after the nearest samples have been painted. */
     gle_warnif(!app_PostMessageW(test_app(), window_handle(win), WM_MOUSEMOVE, 0, MAKELONG(5, 5)));
     transform_set_mode(media_view(render_media(window_render(win))), ZOOM_FIT);
     ui_invalidate(window_render(win));
@@ -222,7 +222,7 @@ static void t6_22_large_downsample_refines(Window* win)
            test_render_refine_rows(window_render(win)) - rows0);
 
     /* Destination (0,0) covers source columns 0,1 with weights 640,560 and
-       rows 0,1 with weights 320,280: the exact average of the four pixels. */
+     * rows 0,1 with weights 320,280: the exact average of the four pixels. */
     const int wx[2] = { 640, 560 }, wy[2] = { 320, 280 };
     long long num[3] = { 0, 0, 0 };
     for (int sy = 0; sy < 2; ++sy)
@@ -312,7 +312,7 @@ static void t6_24_pan_reuses_cells(Window* win)
     Frame* g1 = test_frame_capture(win, window_render(win));
 
     /* A cell the pan carried over is the same picture one hundred px further
-       right: nothing about it was recalculated. */
+     * right: nothing about it was recalculated. */
     expect_region_like(g0, view.x0 + 300, view.y0 + 100, view.x0 + 300, view.y0 + 100,
                        g1, after.x0 + 300, after.y0 + 100, 0,
                        "the carried-over cell was recalculated by the pan");
@@ -392,7 +392,7 @@ static void t6_25_cache_follows_visible_rect(Window* win)
            again, forgotten * rows);
 
     /* Same destination cell before and after the round trip: the recomputed
-       cells agree with the ones that were carried over. */
+     * cells agree with the ones that were carried over. */
     Frame* g2 = test_frame_capture(win, window_render(win));
     MediaRect back = test_display_rect(win);
     expect_region_like_rgb(g, after.x0 + 300, after.y0 + 100, after.x0 + 300, after.y0 + 100,
@@ -422,7 +422,7 @@ static void t6_32_empty_area_cancels_refinement(Window* win)
            x1 - x0, y1 - y0);
 
     /* Input is queued, so the downsample stops after the nearest samples and the
-       refinement keeps its rows. */
+     * refinement keeps its rows. */
     gle_warnif(!app_PostMessageW(test_app(), window_handle(win), WM_MOUSEMOVE, 0, MAKELONG(10, 10)));
     ui_invalidate(window_render(win));
 
@@ -434,7 +434,7 @@ static void t6_32_empty_area_cancels_refinement(Window* win)
            ry0, ry1, y0, y1);
 
     /* A client no taller than the band has no display area at all: the queued rows
-       belong to a buffer that no longer contains them. */
+     * belong to a buffer that no longer contains them. */
     int band = test_band_height(win);
     window_set_size(win, 400, band);
     ui_invalidate(window_render(win));
@@ -467,7 +467,7 @@ static void t6_33_refine_clipped_to_the_buffer(Window* win)
     expect(x1 - x0 == 640, "the outstanding rows span columns %d..%d", x0, x1);
 
     /* Draw one of those rows into a buffer narrower than the one the pass was
-       queued for: nothing outside the row may be written. */
+     * queued for: nothing outside the row may be written. */
     int narrow = 300;
     size_t pixels = (size_t)y1 * (size_t)narrow + 256;
     pixel_bgra* bits = (pixel_bgra*)malloc(pixels * sizeof(pixel_bgra));

@@ -6,12 +6,12 @@
 #include "../pixel.h"   /* pixel_bgra */
 
 /* --------------------------------------------------------------------------
-   fixtures_pdn.c - Paint.NET fixtures for the pdn reader: the "PDN3" magic, a
-   length-prefixed XML header that may carry a base64 preview, a .NET
-   BinaryFormatter graph naming the document, its layers and their surfaces,
-   then one chunk stream per surface (gzip or raw). fixture_pdn_pixel() is the
-   composited value the assertions read back. doc/decoders/pdn.md.
-   -------------------------------------------------------------------------- */
+ * fixtures_pdn.c - Paint.NET fixtures for the pdn reader: the "PDN3" magic, a
+ * length-prefixed XML header that may carry a base64 preview, a .NET
+ * BinaryFormatter graph naming the document, its layers and their surfaces,
+ * then one chunk stream per surface (gzip or raw). fixture_pdn_pixel() is the
+ * composited value the assertions read back. doc/decoders/pdn.md.
+ * -------------------------------------------------------------------------- */
 
 enum {
     PDN_NORMAL      = 0,

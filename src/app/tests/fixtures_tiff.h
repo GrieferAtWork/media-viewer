@@ -5,11 +5,11 @@
 #include "../pixel.h"   /* pixel_bgra */
 
 /* --------------------------------------------------------------------------
-   fixtures_tiff.c - .tif and .tiff fixtures, written through libtiff's writer.
-   Every page's samples come from fixture_expected_pixel, fixture_gray_at or
-   fixture_alpha_at, so the decoded colour of any page is known analytically;
-   fixture_tiff_pixel is what the assertions read back.
-   -------------------------------------------------------------------------- */
+ * fixtures_tiff.c - .tif and .tiff fixtures, written through libtiff's writer.
+ * Every page's samples come from fixture_expected_pixel, fixture_gray_at or
+ * fixture_alpha_at, so the decoded colour of any page is known analytically;
+ * fixture_tiff_pixel is what the assertions read back.
+ * -------------------------------------------------------------------------- */
 
 typedef struct TiffPageSpec {
     int          w, h;      /* the page's size */

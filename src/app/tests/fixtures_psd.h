@@ -5,12 +5,12 @@
 #include "../pixel.h"   /* pixel_bgra */
 
 /* --------------------------------------------------------------------------
-   fixtures_psd.c - PSD/PSB fixtures written record by record, so every layer
-   of a fixture is known from the spec that produced it.
+ * fixtures_psd.c - PSD/PSB fixtures written record by record, so every layer
+ * of a fixture is known from the spec that produced it.
 
-   Layers are listed top first. A record with `group` opens a group and one
-   with `group_close` ends it: the group holds the entries listed between them.
-   -------------------------------------------------------------------------- */
+ * Layers are listed top first. A record with `group` opens a group and one
+ * with `group_close` ends it: the group holds the entries listed between them.
+ * -------------------------------------------------------------------------- */
 
 enum {
     PSD_MODE_GRAY     = 1,   /* bitmap files are grayscale with depth 1 */
@@ -61,7 +61,7 @@ typedef struct PsdSpec {
 bool fixture_write_psd_spec(const char* name, const PsdSpec* spec);
 
 /* The picture the layers of `spec` compose to at (x,y) when the layers are
-   painted in `painted` order (NULL: the visibility the file itself carries). */
+ * painted in `painted` order (NULL: the visibility the file itself carries). */
 pixel_bgra fixture_psd_pixel(const PsdSpec* spec, int x, int y, const bool* painted);
 
 /* One layer's own pixel at (x,y): transparent outside its bounds. */

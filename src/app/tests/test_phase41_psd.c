@@ -18,21 +18,21 @@
 #include "../../external/libopenpsd/include/openpsd/psd.h"
 
 /* --------------------------------------------------------------------------
-   Phase 41 (PSD/PSB): every colour mode, bit depth and layer kind a file can
-   hold is decoded, and each layer of it can be painted or left out.
+ * Phase 41 (PSD/PSB): every colour mode, bit depth and layer kind a file can
+ * hold is decoded, and each layer of it can be painted or left out.
 
-           psd_mask.psd      18x10, a half mask, an inverted mask and a
-                             disabled mask over a green base.
-           psd_vmask.psd     10x10, two layers clipped by vector paths.
-           psd_clip.psd      10x10, a layer clipped to the smaller one below it.
-           psd_blendif.psd   10x8, blending ranges on the red channel.
-           psd_gopacity.psd  10x8, a group whose opacity dims its layers.
-           psd_fill.psd      12x10, a solid-colour record with no planes.
-           psd_gray/bitmap/indexed/cmyk/lab/multi  one mode each.
-           psd_depth16/32    16- and 32-bit RGB.
-           psd_thumb.psd     10x8, no composite, an embedded thumbnail.
-           psd_psb_mask.psb  PSB with a raster mask.
-           ---------------------------------------------------------------- */
+ *         psd_mask.psd      18x10, a half mask, an inverted mask and a
+ *                           disabled mask over a green base.
+ *         psd_vmask.psd     10x10, two layers clipped by vector paths.
+ *         psd_clip.psd      10x10, a layer clipped to the smaller one below it.
+ *         psd_blendif.psd   10x8, blending ranges on the red channel.
+ *         psd_gopacity.psd  10x8, a group whose opacity dims its layers.
+ *         psd_fill.psd      12x10, a solid-colour record with no planes.
+ *         psd_gray/bitmap/indexed/cmyk/lab/multi  one mode each.
+ *         psd_depth16/32    16- and 32-bit RGB.
+ *         psd_thumb.psd     10x8, no composite, an embedded thumbnail.
+ *         psd_psb_mask.psb  PSB with a raster mask.
+ *         ---------------------------------------------------------------- */
 
 static const Loader* psd_handler(void)
 {
@@ -76,8 +76,8 @@ static LoaderCtx* psd_open_fixture(const char* fixture, const Loader* l)
 }
 
 /* The picture of `fixture` composited with the visibility `want` (NULL: the
-   visibility the file carries). `out_layers`/`out_count` come out holding the
-   array the handler built, which the caller owns. */
+ * visibility the file carries). `out_layers`/`out_count` come out holding the
+ * array the handler built, which the caller owns. */
 static void psd_picture(const char* fixture, const bool* want, int want_count,
                         Image* out, LayerState** out_layers, int* out_count)
 {
@@ -207,7 +207,7 @@ static void t41_2_a_mask_default_fills_outside_its_rectangle(void)
     check_fixture("psd_mask_default.psd", &spec, NULL, 0, "the picture with a 128 mask default");
 
     /* Half-opaque blue over the canvas: the default is a real mask value, not
-       an all-or-nothing clip. */
+     * an all-or-nothing clip. */
     Image im; image_init(&im, test_app());
     LayerState* shown = NULL;
     int count = 0;
@@ -215,7 +215,7 @@ static void t41_2_a_mask_default_fills_outside_its_rectangle(void)
     loader_layers_free(shown, count);
 
     /* Half-opaque blue over the canvas: the default is a real mask value, not
-       an all-or-nothing clip. */
+     * an all-or-nothing clip. */
     expect_image_is(&im, 6, 4, 6, 4, pixel_bgra_of(153, 50, 100, 255),
                     "the layer blended at mask value 128");
     image_fini(&im);
@@ -645,8 +645,8 @@ static void t41_18_the_group_markers_in_the_file_bound_its_layers(void)
     expect(total == 8, "psd_groups.psd carries %d records, not 8", total);
 
     /* Records run bottom-up, and Photoshop places a group's name record above
-       the layers it holds and its closing divider below them: from the bottom
-       of the file up, Base, the two dividers, Inside, Off, Gift, Wrap, Top. */
+     * the layers it holds and its closing divider below them: from the bottom
+     * of the file up, Base, the two dividers, Inside, Off, Gift, Wrap, Top. */
     static const int    want_kind[8]  = { 0, 2, 2, 0, 1, 0, 1, 0 };
     static const char*  want_name[8]  = { "Base", "", "", "Inside", "Off", "Gift", "Wrap", "Top" };
     static const char*  kind_text[3]  = { "a plain layer", "a group opener", "a group divider" };

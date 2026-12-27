@@ -10,14 +10,14 @@
 #include "../util.h"
 
 /* --------------------------------------------------------------------------
-   fixtures_webp.c - WebP fixtures for the libwebp decoder.
+ * fixtures_webp.c - WebP fixtures for the libwebp decoder.
 
-   FFmpeg encodes a seeded RGBA picture losslessly, so the decoded pixels are
-   fixture_expected_pixel values. Animation containers are written by hand
-   around those frame bitstreams: VP8X carries the canvas, ANIM the repeat count,
-   each ANMF a frame's place on the canvas, its duration and its disposal and
-   blend flags. doc/decoders/webp.md.
-   -------------------------------------------------------------------------- */
+ * FFmpeg encodes a seeded RGBA picture losslessly, so the decoded pixels are
+ * fixture_expected_pixel values. Animation containers are written by hand
+ * around those frame bitstreams: VP8X carries the canvas, ANIM the repeat count,
+ * each ANMF a frame's place on the canvas, its duration and its disposal and
+ * blend flags. doc/decoders/webp.md.
+ * -------------------------------------------------------------------------- */
 
 static void put32(char* p, unsigned int v)
 {
@@ -50,7 +50,7 @@ unsigned int fixture_webp_alpha_at(unsigned int seed, int x, int y)
 }
 
 /* The RGBA bytes of the seeded picture: opaque, the fixture_alpha_at channel
-   lifted into [128..255], or fully transparent. */
+ * lifted into [128..255], or fully transparent. */
 static void fill_rgba(int w, int h, unsigned int seed, int alpha, unsigned char* px)
 {
     for (int y = 0; y < h; ++y) {
@@ -102,7 +102,7 @@ bool fixture_write_webp_still(const char* name, int w, int h, unsigned int seed,
 }
 
 /* The fourcc, size and payload of the file's image chunk, padding byte included:
-   the bitstream a frame of a hand-written container carries. */
+ * the bitstream a frame of a hand-written container carries. */
 static bool image_chunk(const char* name, char** out, size_t* out_len)
 {
     app_assert(out != NULL);
@@ -185,7 +185,7 @@ bool fixture_write_webp_anim(const char* name, int canvas_w, int canvas_h,
         if (!ok) continue;
 
         /* ANMF: the frame's rectangle (offsets in halves of a pixel, widths and
-           heights minus one), its duration, then its disposal and blend bits. */
+         * heights minus one), its duration, then its disposal and blend bits. */
         char anmf[16];
         memset(anmf, 0, sizeof anmf);
         put24(anmf + 0, (unsigned int)(2 * frames[i].x));

@@ -6,15 +6,15 @@
 #include "../pixel.h"
 
 /* --------------------------------------------------------------------------
-   fixtures_apng.c - animated PNG fixtures.
+ * fixtures_apng.c - animated PNG fixtures.
 
-   Valid files come from libpng's APNG writer. The malformed ones are assembled
-   chunk by chunk, so a bad fcTL field reaches the decoder unchanged.
+ * Valid files come from libpng's APNG writer. The malformed ones are assembled
+ * chunk by chunk, so a bad fcTL field reaches the decoder unchanged.
 
-   The palette: an index names a colour whose channels are 0, 85, 170 or 255 -
-   fixture_apng_color() is what the assertions read back. A frame is its
-   rectangle on the canvas; every pixel of it has that colour and `alpha`.
-   -------------------------------------------------------------------------- */
+ * The palette: an index names a colour whose channels are 0, 85, 170 or 255 -
+ * fixture_apng_color() is what the assertions read back. A frame is its
+ * rectangle on the canvas; every pixel of it has that colour and `alpha`.
+ * -------------------------------------------------------------------------- */
 
 typedef struct ApngFrameSpec {
     int x, y, w, h;      /* the frame's rectangle on the canvas */
@@ -29,7 +29,7 @@ typedef struct ApngFrameSpec {
 void fixture_apng_color(int index, int* r, int* g, int* b);
 
 /* The value `src` takes when painted over `dst`; blend 0 replaces the pixel,
-   blend 1 composites. */
+ * blend 1 composites. */
 pixel_bgra fixture_apng_composite(int blend, pixel_bgra dst, pixel_bgra src);
 
 bool fixture_write_apng(const char* name, int w, int h, int plays,
@@ -40,8 +40,8 @@ bool fixture_write_apng_truncated(const char* name, int w, int h, int plays,
                                   const ApngFrameSpec* frames, int count, int drop);
 
 /* IHDR + acTL + one fcTL + one full-canvas IDAT + IEND, with the fcTL fields
-   given verbatim: zero size, an offset that pushes the frame off the canvas or
-   a dispose op libpng rejects. */
+ * given verbatim: zero size, an offset that pushes the frame off the canvas or
+ * a dispose op libpng rejects. */
 bool fixture_write_apng_bad_fcTL(const char* name, int w, int h,
                                  int fw, int fh, int fx, int fy, int dispose);
 

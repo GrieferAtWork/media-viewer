@@ -48,7 +48,7 @@ static Media* media_new(Window* owner_window)
 }
 
 /* The place a text item's document was last read, and the same place put back
-   into the pane. Nothing is written or read for a file the store cannot name. */
+ * into the pane. Nothing is written or read for a file the store cannot name. */
 static void note_text_position(Media* m)
 {
     TextView* tv = &m->_textview;
@@ -70,7 +70,7 @@ void restore_text_position(Media* m)
 }
 
 /* Remember where this item's playback or reading stopped: the offset a video or
-   animation sits at, the top line of a text document. */
+ * animation sits at, the top line of a text document. */
 void media_remember_position(Media* m)
 {
     app_assert(m != NULL);
@@ -98,8 +98,8 @@ void media_remember_position(Media* m)
 }
 
 /* The layer visibility this item leaves behind: stored when it differs from the
-   file's own, forgotten when it came back to it. An item whose layers were never
-   touched writes nothing. */
+ * file's own, forgotten when it came back to it. An item whose layers were never
+ * touched writes nothing. */
 void media_remember_layers(Media* m)
 {
     app_assert(m != NULL);
@@ -115,7 +115,7 @@ void media_remember_layers(Media* m)
 }
 
 /* Retire everything the item currently holds, leaving the object usable. Private
-   to media.c: the self-test suite reaches it through test_media_clear. */
+ * to media.c: the self-test suite reaches it through test_media_clear. */
 static void media_clear(Media* m)
 {
     app_assert(m != NULL);
@@ -128,7 +128,7 @@ static void media_clear(Media* m)
 
     if (retired) {
         /* Playback owns the frame buffers of the item: the object frees them
-           once the decode thread has let go of it too. */
+         * once the decode thread has let go of it too. */
         anim_retire(retired);
         anim_release(retired);
     }
@@ -143,8 +143,8 @@ static void media_clear(Media* m)
     m->_text.len  = 0;
 
     /* The frames of a video belong to the playback object its loader thread runs:
-       the item only holds a view of one of them. A decoded still's buffer is the
-       item's own. */
+     * the item only holds a view of one of them. A decoded still's buffer is the
+     * item's own. */
     m->_video_frame = NULL;
     if (m->_sws) {
         LibFFmpeg* ff = ffmpeg_require();
@@ -175,7 +175,7 @@ static void media_clear(Media* m)
 }
 
 /* The layers of the item's picture. They belong to the item, not to the pixels:
-   a preview stage carries none, so the visibility the user chose survives it. */
+ * a preview stage carries none, so the visibility the user chose survives it. */
 static void media_set_layers(Media* m, LayerState* layers, int count)
 {
     app_assert(m != NULL);
@@ -185,8 +185,8 @@ static void media_set_layers(Media* m, LayerState* layers, int count)
 }
 
 /* The watch callback of an item's file, running on the watch thread of that
-   file's directory: the notification becomes a message to the window the item
-   is shown in. */
+ * file's directory: the notification becomes a message to the window the item
+ * is shown in. */
 static void media_watch_notice(void* cookie, WatchAction action, const char* path)
 {
     Media* m = (Media*)cookie;
@@ -205,20 +205,20 @@ Media* media_create(Window* owner_window, const char* path, bool displayed,
     if (!m) { util_set_error("out of memory"); return NULL; }
 
     /* The view and the layer visibility of the object this one replaces are set
-       before its decode starts, so the first picture it reads is composed the way
-       the screen already shows it. */
+     * before its decode starts, so the first picture it reads is composed the way
+     * the screen already shows it. */
     if (inherit_from) media_inherit_view(m, inherit_from);
 
     /* The file is registered with its directory's watch before the decode starts,
-       so a change while the loader thread is reading it is noticed. */
+     * so a change while the loader thread is reading it is noticed. */
     if (window_config(m->_owner_window)->watch_changes)
         m->_watch = watch_manager_add(window_change_manager(owner_window), path,
                                       media_watch_notice, m);
 
     /* The loader thread sniffs the file and decides how it is served: a video is
-       decoded and played by that thread, anything else by a format handler. An
-       item that starts out in the preload cache is never painted, so its pane and
-       pump stay unmade. */
+     * decoded and played by that thread, anything else by a format handler. An
+     * item that starts out in the preload cache is never painted, so its pane and
+     * pump stay unmade. */
     if (!loader_thread_init(&m->_loader, m, owner_window, path, displayed)) {
         media_destroy(m);
         return NULL;
@@ -232,8 +232,8 @@ void media_destroy(Media* media)
     app_assert(media != NULL);
 
     /* Where playback or reading stopped is recorded here, while the window and its
-       store are still there: the playback objects may be closed by the loader thread
-       long after this one is gone. */
+     * store are still there: the playback objects may be closed by the loader thread
+     * long after this one is gone. */
     media_remember_position(media);
     media_remember_layers(media);
 
@@ -242,8 +242,8 @@ void media_destroy(Media* media)
     if (video) video_detach_window(video);
 
     /* The item releases its view of the frames before the thread that owns them
-       stops: for a video the pixels belong to the playback object the loader
-       destroys. */
+     * stops: for a video the pixels belong to the playback object the loader
+     * destroys. */
     media_clear(media);
 
     if (media->_watch) {                    /* its file stops being watched */
@@ -254,12 +254,12 @@ void media_destroy(Media* media)
     media_overlay_fini(&media->_overlay); /* the buttons go with the item */
 
     /* A NULL owner window says the same thing as the emptied parts around it:
-       everything but `_loader` is gone and the item belongs to its loader thread. */
+     * everything but `_loader` is gone and the item belongs to its loader thread. */
     media->_owner_window = NULL;
 
     /* A worker still running its decode reads the item's layer list: the layers
-       and the storage go with it, and it releases them when its last body ends.
-       The calling thread never waits for a decode. */
+     * and the storage go with it, and it releases them when its last body ends.
+     * The calling thread never waits for a decode. */
     if (loader_take_media(&media->_loader, media)) return;
 
     media_set_layers(media, NULL, 0);     /* the layer list goes with the item */
@@ -268,8 +268,8 @@ void media_destroy(Media* media)
 }
 
 /* The storage of an item the calling thread has already emptied, released by the
-   loader thread that was still running its decode. Its layer list is the last
-   thing a decode of this item can still read. */
+ * loader thread that was still running its decode. Its layer list is the last
+ * thing a decode of this item can still read. */
 void media_release(Media* media)
 {
     app_assert(media != NULL);
@@ -280,13 +280,13 @@ void media_release(Media* media)
 }
 
 /* ---------------------------------------------------------------- observables
-   Each takes the item it is asked about. */
+ * Each takes the item it is asked about. */
 
 const char*  media_current_path(Media* m) { app_assert(m != NULL); return m->_path; }
 MediaKind    media_kind(Media* m)         { app_assert(m != NULL); return m->_kind; }
 const char*  media_error_text(Media* m)   { app_assert(m != NULL); return error_get(m->_error); }
 bool media_has_pixels(Media* m)   /* something is on screen: pixels, a device
-                                   picture or a video frame */
+                                   * picture or a video frame */
 {
     app_assert(m != NULL);
     return image_is_valid(&m->_pixels) || m->_picture != NULL || m->_video_frame != NULL;
@@ -307,13 +307,13 @@ const GpuPicture* media_picture(Media* m)
 }
 
 /* A file whose decode failed shows its error text, not media: there is nothing
-   to pan or zoom in that state. */
+ * to pan or zoom in that state. */
 bool media_can_display(Media* m) { app_assert(m != NULL); return m->_path && error_get(m->_error)[0] == 0; }
 
 /* Something this item painted is on screen: a picture, a video frame, a vector
-   raster, a text pane, or the error text that replaced them. An item whose
-   decode is still in flight - a video container opened but whose first frame has
-   not been taken - holds nothing, so its pane stays with the media before it. */
+ * raster, a text pane, or the error text that replaced them. An item whose
+ * decode is still in flight - a video container opened but whose first frame has
+ * not been taken - holds nothing, so its pane stays with the media before it. */
 bool media_item_present(Media* m)
 {
     app_assert(m != NULL);
@@ -324,8 +324,8 @@ bool media_item_present(Media* m)
 }
 
 /* A handler walks frames only if it can; the frame count of a file the loader
-   cannot seek is discovered while it is read, so it starts at 0. A video has
-   successive frames as long as its decoder came up. */
+ * cannot seek is discovered while it is read, so it starts at 0. A video has
+ * successive frames as long as its decoder came up. */
 bool media_is_animated(Media* m)
 {
     app_assert(m != NULL);
@@ -335,8 +335,8 @@ bool media_is_animated(Media* m)
 bool media_is_vector(Media* m)   { app_assert(m != NULL); return m->_vec_ctx != NULL; }
 
 /* The size the media's own picture has: the decoded frame, the natural extent of a
-   vector drawing, or the resolution a preview stands for. 0/0 while nothing has
-   been decoded. */
+ * vector drawing, or the resolution a preview stands for. 0/0 while nothing has
+ * been decoded. */
 void media_natural_size(Media* m, int* w, int* h)
 {
     app_assert(m != NULL);
@@ -353,8 +353,8 @@ void media_natural_size(Media* m, int* w, int* h)
 }
 
 /* Does this item's stage carry a sequence? The frame count says so, or the
-   handler can walk frames while the count is still unknown (a sequential read).
-   Used before playback exists, unlike media_is_animated. */
+ * handler can walk frames while the count is still unknown (a sequential read).
+ * Used before playback exists, unlike media_is_animated. */
 static bool media_frames_advance(const Media* m)
 {
     app_assert(m != NULL);
@@ -364,7 +364,7 @@ static bool media_frames_advance(const Media* m)
 Transform*      media_view(Media* m)      { app_assert(m != NULL); return &m->_view; }
 
 /* The zoom, the pan and the zoom rule of the object this one replaces: a file
-   read again displays exactly as it did. */
+ * read again displays exactly as it did. */
 void media_inherit_view(Media* m, const Media* replaced)
 {
     app_assert(m != NULL);
@@ -373,7 +373,7 @@ void media_inherit_view(Media* m, const Media* replaced)
     m->_inherited = true;
 
     /* A list the item already holds came from its own decode: its pixels are
-       composed with it, so a visibility taken over afterwards would not match. */
+     * composed with it, so a visibility taken over afterwards would not match. */
     if (!m->_layers && replaced->_layers) {
         LayerState* copy = (LayerState*)calloc((size_t)replaced->_layer_count, sizeof(LayerState));
         if (copy) {
@@ -431,7 +431,7 @@ void media_take_layers(Media* m, LayerState* layers, int count)
 }
 
 /* Every layer back to the visibility the file gives. True when at least one of
-   them was painted differently: only then is there something to recompose. */
+ * them was painted differently: only then is there something to recompose. */
 bool media_layers_put_back(Media* m)
 {
     app_assert(m != NULL);
@@ -447,7 +447,7 @@ bool media_layers_put_back(Media* m)
 }
 
 /* true when layer `index` of this item is composited differently than the file
-   describes it. */
+ * describes it. */
 bool media_layer_differs(Media* m, int index)
 {
     app_assert(m != NULL);
@@ -456,7 +456,7 @@ bool media_layer_differs(Media* m, int index)
 }
 
 /* true when any layer of this item is composited differently than the file
-   describes it. */
+ * describes it. */
 bool media_layers_differ_from_file(Media* m)
 {
     app_assert(m != NULL);
@@ -466,9 +466,9 @@ bool media_layers_differ_from_file(Media* m)
 }
 
 /* The visibility an item coming back on screen composes with: the state stored
-   for the file when there is one, the visibility it already carries when there is
-   none. With remembering switched off, every layer comes back to the visibility
-   the file itself gives. True when a layer changed, so a recompose is due. */
+ * for the file when there is one, the visibility it already carries when there is
+ * none. With remembering switched off, every layer comes back to the visibility
+ * the file itself gives. True when a layer changed, so a recompose is due. */
 bool media_layers_restore(Media* m)
 {
     app_assert(m != NULL);
@@ -496,9 +496,9 @@ bool media_layers_restore(Media* m)
 }
 
 /* Recompose this item's picture with `want` (NULL: what the file gives): the
-   context its decoder left open is driven again on its loader thread. An
-   animated item takes the visibility into its playback, which reads the frames
-   again with it. */
+ * context its decoder left open is driven again on its loader thread. An
+ * animated item takes the visibility into its playback, which reads the frames
+ * again with it. */
 bool media_recompose(Media* m, const LayerState* want, int count)
 {
     app_assert(m != NULL);
@@ -516,9 +516,9 @@ TextView*       media_textview(Media* m)  { app_assert(m != NULL); return m->_ki
 MediaRefine*    media_refine(Media* m)    { app_assert(m != NULL); return &m->_refine; }
 
 /* The playback object of the item: only the UI thread writes `_anim`, so
-   `media_anim` - the UI thread's handle - reads it plainly and hands out no
-   reference. A caller on another thread takes one through `media_anim_ref`, and
-   every write of the pointer goes under `_anim_lock`. */
+ * `media_anim` - the UI thread's handle - reads it plainly and hands out no
+ * reference. A caller on another thread takes one through `media_anim_ref`, and
+ * every write of the pointer goes under `_anim_lock`. */
 Anim* media_anim(Media* m) { app_assert(m != NULL); return m->_anim; }
 
 Anim* media_anim_ref(Media* m)   // [lock]
@@ -531,7 +531,7 @@ Anim* media_anim_ref(Media* m)   // [lock]
 }
 
 /* The playback object of a video file, NULL for every other kind; the loader
-   thread owns it. */
+ * thread owns it. */
 Video* media_video(Media* m)   { app_assert(m != NULL); return loader_video(&m->_loader); }
 
 void media_scene_reset(Media* m) { app_assert(m != NULL); m->_scene_valid = false; }
@@ -539,7 +539,7 @@ void media_scene_reset(Media* m) { app_assert(m != NULL); m->_scene_valid = fals
 void media_background_reset(Media* m) { app_assert(m != NULL); m->_bg_valid = false; }
 
 /* The frame on screen is new: everything keyed on those pixels is stale. The
-   composite that follows uses the fresh pixels. */
+ * composite that follows uses the fresh pixels. */
 void media_frame_changed(Media* m)
 {
     app_assert(m != NULL);
@@ -549,8 +549,8 @@ void media_frame_changed(Media* m)
 /* ---------------------------------------------------------- stage harvest */
 
 /* Does the stage bring a picture, a pane or a message of its own? One that
-   carries nothing but geometry - the container a video opened before its first
-   frame was taken - brings none. */
+ * carries nothing but geometry - the container a video opened before its first
+ * frame was taken - brings none. */
 static bool stage_has_content(const MediaStage* s)
 {
     app_assert(s != NULL);
@@ -559,20 +559,20 @@ static bool stage_has_content(const MediaStage* s)
 }
 
 /* The stage's path, error text and pixel buffer become the item's: the buffers
-   move, they are not copied. */
+ * move, they are not copied. */
 static void media_apply_stage(Media* m, MediaStage* s)
 {
     app_assert(m != NULL);
     app_assert(s != NULL);
     /* A preview promoted to the full media keeps its view and playback state;
-       the item's first stage starts at the configured default zoom. */
+     * the item's first stage starts at the configured default zoom. */
     bool first_stage = m->_path == NULL;
     Anim* previous = media_anim(m);
     bool was_playing = (previous && anim_active(previous)) ? anim_playing(previous)
                                                           : window_config(m->_owner_window)->autoplay;
 
     /* A geometry-only stage leaves whatever is on screen untouched: only its
-       numbers are recorded. */
+     * numbers are recorded. */
     bool has_content = stage_has_content(s);
     if (has_content) media_clear(m);
 
@@ -580,14 +580,14 @@ static void media_apply_stage(Media* m, MediaStage* s)
     m->_error   = s->error; s->error = NULL;
 
     /* A stage with no picture of its own - the container a video opened - keeps
-       the item's pixels: the preview the pane is showing survives it. */
+     * the item's pixels: the preview the pane is showing survives it. */
     if (image_is_valid(&s->pixels)) {
         m->_pixels  = s->pixels;
         image_init(&s->pixels, window_app(m->_owner_window));
     }
     if (s->gpu_picture) {
         /* The decode thread put the picture on the device; the item takes over
-           the picture it owns. */
+         * the picture it owns. */
         media_take_picture(m, s->gpu, s->gpu_picture);
         s->gpu_picture = NULL;
         s->gpu         = NULL;
@@ -599,7 +599,7 @@ static void media_apply_stage(Media* m, MediaStage* s)
     if (m->_kind == KIND_TEXT && s->text.data) {
         if (!loader_displayed(&m->_loader)) {
             /* The item is only in the preload cache: its document is held here
-               until the pane is made, when the item is first painted. */
+             * until the pane is made, when the item is first painted. */
             m->_text = s->text;
             s->text.data = NULL;
             s->text.len  = 0;
@@ -642,8 +642,8 @@ static void media_apply_stage(Media* m, MediaStage* s)
 
     if (first_stage) {
         /* A rebuilt object keeps the view of the one it replaces; an item that
-           has never been on screen starts at the configured default zoom for the
-           class the stage identified. */
+         * has never been on screen starts at the configured default zoom for the
+         * class the stage identified. */
         if (m->_inherited) m->_inherited = false;
         else               transform_reset(&m->_view,
                                           config_default_zoom(window_config(m->_owner_window), m->_kind, media_frames_advance(m)));
@@ -657,7 +657,7 @@ static void media_apply_stage(Media* m, MediaStage* s)
 }
 
 /* A text item decoded in the preload cache keeps its document here instead of a
-   pane; the pane is made when the item is put on screen. */
+ * pane; the pane is made when the item is put on screen. */
 void open_deferred_document(Media* m)
 {
     app_assert(m != NULL);
@@ -675,17 +675,17 @@ void open_deferred_document(Media* m)
 }
 
 /* Say whether this item is the one on screen. A preload-cache item is taken off
-   the screen before it decodes; the cursor landing on it puts it back: the
-   document it held in place of a pane gets one, and the records of the scene it
-   last painted are dropped - the composite buffer holds another unit's pixels. */
+ * the screen before it decodes; the cursor landing on it puts it back: the
+ * document it held in place of a pane gets one, and the records of the scene it
+ * last painted are dropped - the composite buffer holds another unit's pixels. */
 void media_set_displayed(Media* m, bool displayed)
 {
     app_assert(m != NULL);
     loader_set_displayed(&m->_loader, displayed);
     if (!displayed) {
         /* The pane belongs to the screen the item left; its document stays in the
-           object until the cursor comes back. So do its error-view controls: they
-           belong to the display area this item no longer paints. */
+         * object until the cursor comes back. So do its error-view controls: they
+         * belong to the display area this item no longer paints. */
         if (m->_kind == KIND_TEXT) textview_unplace(&m->_textview);
         media_overlay_hide_error_buttons(&m->_overlay);
         return;
@@ -694,7 +694,7 @@ void media_set_displayed(Media* m, bool displayed)
     open_deferred_document(m);
 
     /* An item taken out of a slot comes back with the view it built while it sat
-       there: the cursor landing on it starts it at the configured default zoom. */
+     * there: the cursor landing on it starts it at the configured default zoom. */
     transform_reset(&m->_view, config_default_zoom(window_config(m->_owner_window), m->_kind, media_frames_advance(m)));
 
     media_scene_reset(m);
@@ -722,7 +722,7 @@ bool media_poll(Media* m)
 }
 
 /* Take the frame the item's playback produced since the last pass: for a video,
-   from the playback object the loader thread runs. */
+ * from the playback object the loader thread runs. */
 bool media_harvest_frame(Media* m)
 {
     app_assert(m != NULL);
@@ -767,7 +767,7 @@ int media_frame_delay_ms(Media* m)
 }
 
 /* Feed `delta_ms` of elapsed time to the playback: the position moves and the
-   decode of the frame that time asks for is started. */
+ * decode of the frame that time asks for is started. */
 void media_tick(Media* m, int delta_ms)
 {
     app_assert(m != NULL);
@@ -782,7 +782,7 @@ void media_tick(Media* m, int delta_ms)
 
 #ifndef WITHOUT_TESTS
 /* Drop the current item: pixels, error text, pane, playback. A harness call on a
-   pipeline that holds no item does nothing. */
+ * pipeline that holds no item does nothing. */
 void test_media_clear(Media* media) { if (media) media_clear(media); }
 
 /* The item, with its decode waited for and its stages applied. */
@@ -806,7 +806,7 @@ const Image* test_media_vector_raster(Media* m)
 MediaFormat  test_media_format(Media* m)  { app_assert(m != NULL); return m->_format; }
 
 /* UTF-8 bytes of a text item's document: the pane's own when it has one, the
-   document an item decoded in the preload cache is holding for it. */
+ * document an item decoded in the preload cache is holding for it. */
 size_t test_media_text_length(Media* m)
 {
     app_assert(m != NULL);
@@ -837,7 +837,7 @@ void test_media_display_rect(Media* m, int* x0, int* y0, int* x1, int* y1)
 }
 
 /* Waits for this item's decode to reach a final state. Blocks on the loader's
-   state event; timeout_ms bounds the wait. */
+ * state event; timeout_ms bounds the wait. */
 bool test_media_wait_loaded(Media* m, int timeout_ms)
 {
     app_assert(m != NULL);

@@ -4,10 +4,10 @@
 #include "../definc.h"
 
 /* --------------------------------------------------------------------------
-   dec_psd_extra.c - the extra data of a layer record: the layer mask header,
-   the blending ranges, the Pascal name and the tagged blocks of the additional
-   layer information. doc/decoders/psd.md.
-   -------------------------------------------------------------------------- */
+ * dec_psd_extra.c - the extra data of a layer record: the layer mask header,
+ * the blending ranges, the Pascal name and the tagged blocks of the additional
+ * layer information. doc/decoders/psd.md.
+ * -------------------------------------------------------------------------- */
 
 typedef struct PsdMask {
     bool present;
@@ -19,7 +19,7 @@ typedef struct PsdMask {
 } PsdMask;
 
 /* One source/destination pair per channel: pair 0 is the composite gray, pair
-   1 the first channel of the record, and so on. */
+ * 1 the first channel of the record, and so on. */
 typedef struct PsdBlendIf {
     int  pairs;      /* [owned] pair count, 0 when the record carries none */
     int* ranges;     /* [owned] [0..pairs*4] src_low, src_high, dst_low, dst_high */
@@ -38,7 +38,7 @@ typedef struct PsdVectorMask {
 } PsdVectorMask;
 
 /* Fill `mask`, `ranges`, `fill` and `vmask` from the extra data of a record.
-   Whatever cannot be read is left empty. */
+ * Whatever cannot be read is left empty. */
 void psd_extra_read(const unsigned char* data, size_t len,
                     PsdMask* mask, PsdBlendIf* ranges, PsdFill* fill,
                     PsdVectorMask* vmask);
@@ -46,7 +46,7 @@ void psd_extra_read(const unsigned char* data, size_t len,
 void psd_blend_if_free(PsdBlendIf* ranges);
 
 /* The value `value` (0..255) of record channel `channel` after the record's
-   blending ranges; a range pair of [0,255] leaves it untouched. */
+ * blending ranges; a range pair of [0,255] leaves it untouched. */
 int psd_blend_if_map(const PsdBlendIf* ranges, int channel, int value);
 
 #endif

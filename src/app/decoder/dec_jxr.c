@@ -5,8 +5,8 @@
 #include <string.h>
 
 /* libjxr.lib is linked statically, so its glue API is called directly: no
-   dllimport decoration is involved. src\external\libjxr\build.bat builds the
-   library. */
+ * dllimport decoration is involved. src\external\libjxr\build.bat builds the
+ * library. */
 #include "../../external/libjxr/include/JXRGlue.h"
 
 #include "../util.h"
@@ -15,13 +15,13 @@
 #include "../stream.h"
 
 /* --------------------------------------------------------------------------
-    libjxr (jxrlib, the JPEG XR Porting Kit): the container is read through a
-    WMPStream built on the decoder's ByteSource, so the file is never held whole
-    in memory; the samples the codec writes are brought to 8-bit gray, RGB or
-    RGBA by libjxr's format converter and become an 8-bit BGRA raster. One
-    container is one image, so playback never advances on its own.
-    doc/decoders/jxr.md.
-    -------------------------------------------------------------------------- */
+ * libjxr (jxrlib, the JPEG XR Porting Kit): the container is read through a
+ * WMPStream built on the decoder's ByteSource, so the file is never held whole
+ * in memory; the samples the codec writes are brought to 8-bit gray, RGB or
+ * RGBA by libjxr's format converter and become an 8-bit BGRA raster. One
+ * container is one image, so playback never advances on its own.
+ * doc/decoders/jxr.md.
+ * -------------------------------------------------------------------------- */
 
 typedef struct JxrCtx {
     ByteSource    src;            /* [owned] the handle the probe opened */
@@ -107,8 +107,8 @@ static void jxr_format_text(const PKPixelInfo* pi, char* out, size_t out_len)
 }
 
 /* A WMPStream on the decoder's ByteSource: libjxr pulls the container through
-   it, so no copy of the file is kept. `stream` is the first member, so a
-   WMPStream* always points at this object. */
+ * it, so no copy of the file is kept. `stream` is the first member, so a
+ * WMPStream* always points at this object. */
 typedef struct JxrStream {
     struct WMPStream  stream;      /* [1..1] the interface libjxr calls */
     ByteSource*       src;         /* [1..1] [const] the source it reads from */
@@ -125,7 +125,7 @@ static JxrStream* jxr_stream_of(struct WMPStream* me)
 }
 
 /* A stream-backed libjxr failure: a cancelled read stops the decode instead of
-   reporting an error. */
+ * reporting an error. */
 static LoadStatus jxr_stream_status(const JxrStream* s, const char* what, ERR err)
 {
     app_assert(s != NULL);
@@ -209,8 +209,8 @@ static JxrStream* jxr_stream_open(ByteSource* src,
 }
 
 /* libjxr's format converter knows a conversion for every pixel format a
-   container can declare except N-channel and pre-multiplied RGBA, which are
-   read component by component. Everything ends up 8 bits per component. */
+ * container can declare except N-channel and pre-multiplied RGBA, which are
+ * read component by component. Everything ends up 8 bits per component. */
 static const PKPixelFormatGUID* jxr_target_format(const PKPixelInfo* pi)
 {
     if (pi->grBit & PK_pixfmtHasAlpha) return &GUID_PKPixelFormat32bppRGBA;
@@ -219,7 +219,7 @@ static const PKPixelFormatGUID* jxr_target_format(const PKPixelInfo* pi)
 }
 
 /* The RGB pixel format of a sample depth: asking the codec for RGB makes it do
-   the YUV or CMYK conversion itself. */
+ * the YUV or CMYK conversion itself. */
 static const PKPixelFormatGUID* jxr_rgb_format(BITDEPTH_BITS bd)
 {
     switch (bd) {
@@ -233,7 +233,7 @@ static const PKPixelFormatGUID* jxr_rgb_format(BITDEPTH_BITS bd)
 }
 
 /* Bytes per row of a pixel format: 1-bit pixels are packed into bytes and the
-   packed YUV formats store two pixels per four samples. */
+ * packed YUV formats store two pixels per four samples. */
 static size_t jxr_stride(const PKPixelInfo* pi, int w)
 {
     size_t stride;
@@ -254,7 +254,7 @@ static size_t jxr_stride(const PKPixelInfo* pi, int w)
 }
 
 /* Bytes per component of a pixel format the converter cannot handle; those are
-   8- or 16-bit. */
+ * 8- or 16-bit. */
 static int jxr_sample_bytes(BITDEPTH_BITS bd)
 {
     switch (bd) {
@@ -344,11 +344,11 @@ static LoadStatus jxr_raster(JxrCtx* c, Image* out)
     }
 
     /* An alpha channel in the pixel format is a planar alpha band; the codec
-       only reads it when the alpha mode asks for it. */
+     * only reads it when the alpha mode asks for it. */
     if (pi.grBit & PK_pixfmtHasAlpha) dec->WMP.wmiSCP.uAlphaMode = 2;
 
     /* YUV and CMYK containers are asked for RGB at their own sample depth: the
-       codec performs that conversion while decoding. */
+     * codec performs that conversion while decoding. */
     if (pi.cfColorFormat == CMYK || pi.cfColorFormat == YUV_420 ||
         pi.cfColorFormat == YUV_422 || pi.cfColorFormat == YUV_444) {
         PKPixelInfo rgb;
@@ -367,7 +367,7 @@ static LoadStatus jxr_raster(JxrCtx* c, Image* out)
     }
 
     /* The converter brings every pixel format to gray, RGB or RGBA at 8 bits per
-       component; formats it has no entry for stay as the codec wrote them. */
+     * component; formats it has no entry for stay as the codec wrote them. */
     err = PKCodecFactory_CreateFormatConverter(&conv);
     if (err != WMP_errSuccess) {
         st = jxr_stream_status(s, "could not create a pixel format converter", err);

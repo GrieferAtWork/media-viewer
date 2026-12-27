@@ -17,22 +17,22 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
 #include "loader.h"   /* TextDoc */
 
 /* --------------------------------------------------------------------------
-   textview.c - one Scintilla text pane. The caller owns the TextView storage;
-   all Scintilla access goes through the object's direct function, so nothing
-   travels through the message queue. The pane window is created with the first
-   document and destroyed by textview_hide(); the object survives. doc/textview.md.
-   -------------------------------------------------------------------------- */
+ * textview.c - one Scintilla text pane. The caller owns the TextView storage;
+ * all Scintilla access goes through the object's direct function, so nothing
+ * travels through the message queue. The pane window is created with the first
+ * document and destroyed by textview_hide(); the object survives. doc/textview.md.
+ * -------------------------------------------------------------------------- */
 
 /* One pane. Its storage belongs to the owner; every member is private to
-   textview.c, hence the leading underscore. All-zero storage is a pane that
-   has not been initialized; `_owner_window` is NULL until textview_init succeeds.
-   The members belong to the thread that owns the parent window: the pane
-   window and everything hanging off it lives and dies there. */
+ * textview.c, hence the leading underscore. All-zero storage is a pane that
+ * has not been initialized; `_owner_window` is NULL until textview_init succeeds.
+ * The members belong to the thread that owns the parent window: the pane
+ * window and everything hanging off it lives and dies there. */
 typedef struct TextView {
     HWND        _hwnd;         /* [0..1] [owned] the pane window; NULL while the pane is hidden */
     Window*     _owner_window; /* [1..1] [const] the window the pane is a child of */
     WNDPROC     _base_proc;    /* [0..1] [valid_if(_hwnd)] Scintilla's own window procedure,
-                                  saved when the pane window is created */
+                                * saved when the pane window is created */
     SciFnDirect _fn;           /* [0..1] [valid_if(_hwnd)] Scintilla's direct call for this pane */
     sptr_t      _ptr;          /* [0..1] [valid_if(_fn)] the pointer that direct call needs */
     bool        _has_text;     /* [valid_if(_hwnd)] the pane holds a document */
@@ -40,20 +40,20 @@ typedef struct TextView {
 } TextView;
 
 /* Initialize `tv` as a pane whose parent is `owner_window`, opening its window
-   and registering Scintilla's classes when it is the first pane of the process.
-   false when either step fails; `tv` is left zeroed then. */
+ * and registering Scintilla's classes when it is the first pane of the process.
+ * false when either step fails; `tv` is left zeroed then. */
 bool textview_init(TextView* tv, Window* owner_window);
 
 /* Close the pane window and end the instance, releasing Scintilla's classes when
-   this was the last live pane. Storage whose pane never opened holds no window to
-   close. */
+ * this was the last live pane. Storage whose pane never opened holds no window to
+ * close. */
 void textview_fini(TextView* tv);
 
 /* Replace the pane's document. false when the pane window could not be opened. */
 bool textview_set_text(TextView* tv, const TextDoc* doc);
 
 /* A WM_NOTIFY sent by this pane: keys Scintilla did not consume are dispatched
-   like a WM_KEYDOWN of the main window. true when the notification was used. */
+ * like a WM_KEYDOWN of the main window. true when the notification was used. */
 bool textview_handle_notify(const TextView* tv, LPARAM lp);
 
 /* Send a message the parent window received on to this pane. */
@@ -63,27 +63,27 @@ void textview_forward_message(TextView* tv, UINT msg, WPARAM wp, LPARAM lp);
 bool textview_has_document(const TextView* tv);
 
 /* Show the pane over the client-area rect (x,y,w,h), or unload it when it holds
-   no document. */
+ * no document. */
 void textview_layout(TextView* tv, int x, int y, int w, int h);
 
 /* Hide the pane of an item that left the screen: the window stays, its document
-   stays, and the next time the item is painted the pane is placed again. */
+ * stays, and the next time the item is painted the pane is placed again. */
 void textview_unplace(TextView* tv);
 
 /* Destroy the pane window and return focus to the parent. The object stays
-   usable: the next document opens the window again. */
+ * usable: the next document opens the window again. */
 void textview_hide(TextView* tv);
 
 /* Give focus back to the parent window: the keystrokes go to the application
-   again, not to the pane. */
+ * again, not to the pane. */
 void textview_clear_focus(TextView* tv);
 
 bool textview_is_focused(const TextView* tv);
 
 /* The pane's position for a reference: the main selection as 1-based
-   line/column bounds, ordered so (lno1,col1) is the earlier end. false when
-   nothing is selected. The line the caret sits on is 1-based too; 0 means no
-   caret is showing - the pane is hidden, holds no document or is not focused. */
+ * line/column bounds, ordered so (lno1,col1) is the earlier end. false when
+ * nothing is selected. The line the caret sits on is 1-based too; 0 means no
+ * caret is showing - the pane is hidden, holds no document or is not focused. */
 bool textview_selection_range(const TextView* tv, int* lno1, int* col1,
                               int* lno2, int* col2);
 int  textview_caret_line(const TextView* tv);
@@ -92,11 +92,11 @@ int  textview_caret_line(const TextView* tv);
 HWND textview_handle(const TextView* tv);
 
 /* The 0-based document line at the top of the pane; 0 when the pane holds no
-    document. */
+ * document. */
 int textview_top_line(const TextView* tv);
 
 /* Scroll so `line` (0-based) is the top line and put the caret at its start.
-    The line is clamped to the document. */
+ * The line is clamped to the document. */
 void textview_set_top_line(TextView* tv, int line);
 
 
@@ -114,7 +114,7 @@ void  test_textview_focus(TextView* tv);
 void  test_textview_clear_focus(TextView* tv);
 
 /* Wrapping, scrolling and the caret. Wrapping is computed while the pane draws,
-   so display-line counts need test_textview_paint() first. */
+ * so display-line counts need test_textview_paint() first. */
 bool test_textview_wraps_words(const TextView* tv);   /* SC_WRAP_WORD is in effect */
 void test_textview_paint(TextView* tv);               /* make the pane lay its text out */
 int  test_textview_display_lines(const TextView* tv); /* rows the document occupies, wraps included */

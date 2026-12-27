@@ -8,15 +8,15 @@
 #include "util.h"
 
 /* --------------------------------------------------------------------------
-   All sampling arithmetic is integer. Destination pixel d of an axis of length D
-   built from a source axis of length S covers the source span [d*S/D, (d+1)*S/D);
-   weights are whole numbers totalling max(D, S), so averages are exact while that
-   product stays under SAMPLING_AREA_LIMIT - beyond it scale_method_for picks
-   nearest. Kernels and blending: doc/scale.md.
-   -------------------------------------------------------------------------- */
+ * All sampling arithmetic is integer. Destination pixel d of an axis of length D
+ * built from a source axis of length S covers the source span [d*S/D, (d+1)*S/D);
+ * weights are whole numbers totalling max(D, S), so averages are exact while that
+ * product stays under SAMPLING_AREA_LIMIT - beyond it scale_method_for picks
+ * nearest. Kernels and blending: doc/scale.md.
+ * -------------------------------------------------------------------------- */
 
 /* Largest axis-product for which a cell's exact weights can be summed in 64
-   bits: 255 * (1<<54) is just under LLONG_MAX. */
+ * bits: 255 * (1<<54) is just under LLONG_MAX. */
 #define SAMPLING_AREA_LIMIT (1LL << 54)
 
 typedef struct Axis {
@@ -49,8 +49,8 @@ static void axis_of(int d, int S, int D, ScaleKernel kernel, Axis* a)
     }
 
     /* Nearest reads the source pixel containing the cell's centre - the point the
-       span's average is weighted around - so the fast paint and the refinement
-       agree on the cell's position. Half units keep the rounding cheap. */
+     * span's average is weighted around - so the fast paint and the refinement
+     * agree on the cell's position. Half units keep the rounding cheap. */
     int first = (kernel == KERNEL_NEAREST)
                 ? (int)(((2LL * d + 1) * S) / (2 * D))
                 : (int)((long long)d * S / D);
@@ -89,7 +89,7 @@ static int clamp_index(int s, int S)
 }
 
 /* One destination pixel of a row whose source axis is already known. Walking
-   the composite row by row is what makes a slow downsample interruptible. */
+ * the composite row by row is what makes a slow downsample interruptible. */
 static pixel_bgra sample_column(const pixel_bgra* src, int sw, int sh, int stride, int dw,
                                 int dx, ScaleKernel kernel, const Axis* ay)
 {
@@ -142,13 +142,13 @@ static ScaleKernel kernel_of(ScaleMethod method)
 }
 
 /* The kernel the config picks for (sw,sh) -> (dw,dh). An unchanged axis is copied
-   pixel for pixel, so a mixed pair uses the kernel of the axis that moves. */
+ * pixel for pixel, so a mixed pair uses the kernel of the axis that moves. */
 ScaleKernel scale_method_for(const Config* c, ScaleSource source, int sw, int sh, int dw, int dh)
 {
     if (dw == sw && dh == sh) return KERNEL_NEAREST;
 
     /* A cell whose axis product leaves SAMPLING_AREA_LIMIT cannot be summed
-       exactly in 64 bits; nearest, whose weights are all 1, always can. */
+     * exactly in 64 bits; nearest, whose weights are all 1, always can. */
     long long lx = dw > sw ? dw : sw;
     long long ly = dh > sh ? dh : sh;
     if (lx * ly > SAMPLING_AREA_LIMIT) return KERNEL_NEAREST;
@@ -166,11 +166,11 @@ ScaleKernel scale_method_for(const Config* c, ScaleSource source, int sw, int sh
 }
 
 /* --------------------------------------------------------------------------
-   Media background.
-   -------------------------------------------------------------------------- */
+ * Media background.
+ * -------------------------------------------------------------------------- */
 
 /* The second checkerboard tile: the configured media background shifted by 64
-   levels, away from whichever edge it is closest to, so the pattern always shows. */
+ * levels, away from whichever edge it is closest to, so the pattern always shows. */
 static color_bgr partner_colour(color_bgr cl)
 {
     pixel_channel v;
@@ -195,10 +195,10 @@ color_bgr media_bg_colour(const MediaBg* bg, int screen_x, int screen_y)
 }
 
 /* --------------------------------------------------------------------------
-   BGRA runs: a run of screen pixels is composited in one pass, nothing painted
-   underneath first. Runs are cut at checkerboard tile edges so each piece has
-   one background colour, and blend eight pixels at a time.
-   -------------------------------------------------------------------------- */
+ * BGRA runs: a run of screen pixels is composited in one pass, nothing painted
+ * underneath first. Runs are cut at checkerboard tile edges so each piece has
+ * one background colour, and blend eight pixels at a time.
+ * -------------------------------------------------------------------------- */
 
 /* Fill `count` BGRA pixels with one pixel. */
 void fill_bgra(pixel_bgra* dst, int count, pixel_bgra px)
@@ -216,7 +216,7 @@ void fill_bgra(pixel_bgra* dst, int count, pixel_bgra px)
 }
 
 /* n / 255, exactly, for the 0..65152 range a blend produces: 32897/2^23 is
-   slightly above 1/255 and the product never reaches the next quotient. */
+ * slightly above 1/255 and the product never reaches the next quotient. */
 static inline __m128i div255(__m128i n)
 {
     return _mm_srli_epi16(_mm_mulhi_epu16(n, _mm_set1_epi16(32897)), 7);
@@ -269,7 +269,7 @@ static void blend_uniform(pixel_bgra* dst, const pixel_bgra* src, int count,
         p[1] = _mm_loadu_si128((const __m128i*)(src + (size_t)i + 4));
 
         /* Opaque media: blending is the identity, so the run is a copy. The
-           alpha of each pixel is byte 3, 7, 11 or 15 of the pair. */
+         * alpha of each pixel is byte 3, 7, 11 or 15 of the pair. */
         if ((_mm_movemask_epi8(_mm_cmpeq_epi8(p[0], all_ff)) & 0x8888) == 0x8888 &&
             (_mm_movemask_epi8(_mm_cmpeq_epi8(p[1], all_ff)) & 0x8888) == 0x8888) {
             _mm_storeu_si128((__m128i*)d, p[0]);
@@ -304,7 +304,7 @@ static void blend_uniform(pixel_bgra* dst, const pixel_bgra* src, int count,
 }
 
 /* Blend `count` BGRA pixels of `src` onto the buffer at screen (screen_x,
-   screen_y): media and background in one write per pixel. */
+ * screen_y): media and background in one write per pixel. */
 static void blend_span(pixel_bgra* dst, const pixel_bgra* src, int count,
                        int screen_x, int screen_y, const MediaBg* bg)
 {
@@ -353,15 +353,15 @@ static inline void write_pixels_bgra(pixel_bgra* dst, int count, pixel_bgra px)
 }
 
 /* --------------------------------------------------------------------------
-   A destination row of a linear or area resample: the contributing source rows
-   fold into one scratch row, and the row's divisor is shared by every
-   destination pixel, so rounding multiplies by its reciprocal.
-   -------------------------------------------------------------------------- */
+ * A destination row of a linear or area resample: the contributing source rows
+ * fold into one scratch row, and the row's divisor is shared by every
+ * destination pixel, so rounding multiplies by its reciprocal.
+ * -------------------------------------------------------------------------- */
 
 /* n / d with fixed divisor d and reciprocal m = 2^54/d. m is rounded down, so the
-   quotient can fall short by one; m == 0 means d is too large for an exact
-   reciprocal. n carries half the divisor, which makes the quotient the rounded
-   average. */
+ * quotient can fall short by one; m == 0 means d is too large for an exact
+ * reciprocal. n carries half the divisor, which makes the quotient the rounded
+ * average. */
 static inline int div_fixed(long long n, long long d, long long m)
 {
     if (!m) return (int)(n / d);
@@ -378,7 +378,7 @@ static void composite_row_average(const Image* src, int dw, ScaleKernel kernel,
     const pixel_bgra* px = src->bgra;
     bool opaque = !image_has_alpha(src);
     /* Only a growing axis under KERNEL_LINEAR interpolates between two
-       columns; every other axis averages the columns it overlaps. */
+     * columns; every other axis averages the columns it overlaps. */
     bool interp = kernel == KERNEL_LINEAR && dw > sw;
     int dx0 = x0 - origin_x, dx1 = x1 - 1 - origin_x;
     if (dx0 < 0) { out -= dx0; dx0 = 0; }   /* columns before the media */
@@ -395,8 +395,8 @@ static void composite_row_average(const Image* src, int dw, ScaleKernel kernel,
     int span = c1 - c0 + 1;
 
     /* cell[c][k] is source column c folded over the contributing rows; the extra
-       slot repeats the last column so an interpolated pixel never reads past the
-       end of the row. */
+     * slot repeats the last column so an interpolated pixel never reads past the
+     * end of the row. */
     long long tot = (long long)(interp ? dw : sw) * ay->sum;
     long long recip = tot < (1LL << 46) ? (1LL << 54) / tot : 0;
     long long half = tot / 2;
@@ -441,7 +441,7 @@ static void composite_row_average(const Image* src, int dw, ScaleKernel kernel,
 
     if (interp) {
         /* The column pair and its interpolation weight walk forward without
-           a division: the pair advances whenever the accumulator wraps. */
+         * a division: the pair advances whenever the accumulator wraps. */
         long long first = (long long)dx0 * sw;
         int s  = (int)(first / dw);
         long long frac = first % dw;
@@ -524,10 +524,10 @@ void scale_composite_row(const Image* src, int dw, int dh, ScaleKernel kernel,
         }
 
         /* Columns mapping to the same source pixel form a run; an accumulator counting
-           half cells (2*column*S over 2*D) yields the pixel containing a cell's
-           centre without a division. Four consecutive source pixels are written
-           as one vector. Rows carrying alpha are blended against the background
-           afterwards. */
+         * half cells (2*column*S over 2*D) yields the pixel containing a cell's
+         * centre without a division. Four consecutive source pixels are written
+         * as one vector. Rows carrying alpha are blended against the background
+         * afterwards. */
         const long long step = 2LL * sw;
         const long long den  = 2LL * dw;
         long long first = (2LL * (x0 - origin_x) + 1) * sw;
@@ -597,10 +597,10 @@ void scale_composite(const Image* src, int dw, int dh, ScaleKernel kernel,
 }
 
 /* --------------------------------------------------------------------------
-   Cached destination cells: the grid covers the cells on screen, so its size
-   follows the visible rect, not the displayed image. The `exact` flag marks every
-   value already computed.
-   -------------------------------------------------------------------------- */
+ * Cached destination cells: the grid covers the cells on screen, so its size
+ * follows the visible rect, not the displayed image. The `exact` flag marks every
+ * value already computed.
+ * -------------------------------------------------------------------------- */
 
 static bool grid_covers(const CellGrid* g, int dy, int x0, int x1)
 {
@@ -633,7 +633,7 @@ void scale_grid_nearest_bits(const pixel_bgra* src, int sw, int sh, int stride,
     unsigned char* done = grid_flag(g, dy, x0);
 
     /* The source index runs forward with an accumulator, so no column needs a
-       division; the half-cell numerator rounds to the pixel at the cell centre. */
+     * division; the half-cell numerator rounds to the pixel at the cell centre. */
     const long long step = 2LL * sw;
     const long long den  = 2LL * dw;
     long long first = (2LL * x0 + 1) * sw;
@@ -687,7 +687,7 @@ int scale_grid_exact(const Image* src, int dw, int dh, CellGrid* g,
 }
 
 /* Blends a run of cached cells onto the buffer at (screen_x, screen_y), against
-   the media background. `dst` is the whole buffer, `dst_w` its width. */
+ * the media background. `dst` is the whole buffer, `dst_w` its width. */
 void scale_blend_cells(const pixel_bgra* cells, int count,
                        pixel_bgra* dst, int dst_w,
                        int screen_x, int screen_y, const MediaBg* bg)
@@ -699,8 +699,8 @@ void scale_blend_cells(const pixel_bgra* cells, int count,
 }
 
 /* The same run blended into a buffer that holds one row: `row` is where the
-   cells go, `screen_x`/`screen_y` are where that row sits on screen, which is
-   what decides the checker tiles it is blended against. */
+ * cells go, `screen_x`/`screen_y` are where that row sits on screen, which is
+ * what decides the checker tiles it is blended against. */
 void scale_blend_cells_row(const pixel_bgra* cells, int count, pixel_bgra* row,
                            int screen_x, int screen_y, const MediaBg* bg)
 {

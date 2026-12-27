@@ -6,10 +6,10 @@
 #include "../loader.h"
 
 /* --------------------------------------------------------------------------
-   dec_jpeg.c - JPEG through libjpeg, always 8-bit BGRA. open reads the header
-   and keeps the decompressor on the byte source; load/first decode that stream.
-   doc/decoders/jpeg.md.
-   -------------------------------------------------------------------------- */
+ * dec_jpeg.c - JPEG through libjpeg, always 8-bit BGRA. open reads the header
+ * and keeps the decompressor on the byte source; load/first decode that stream.
+ * doc/decoders/jpeg.md.
+ * -------------------------------------------------------------------------- */
 
 LoadStatus dec_jpeg_open(ByteSource* src, const LoaderOptions* opts,
                          CancelCheckFn cancel, void* cancel_cookie,

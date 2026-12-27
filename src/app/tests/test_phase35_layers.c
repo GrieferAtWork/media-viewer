@@ -22,15 +22,15 @@
 #include "../window.h"
 
 /* --------------------------------------------------------------------------
-   Phase 35 (layer selection): FrameInfo carries the visibility the caller
-   wants and the layers the reader composited; the right-click menu lists them
-   and flipping one recomposes the picture from the context the decode left open.
+ * Phase 35 (layer selection): FrameInfo carries the visibility the caller
+ * wants and the layers the reader composited; the right-click menu lists them
+ * and flipping one recomposes the picture from the context the decode left open.
 
-           pdn_names.pdn      8x6, three layers: "Bottom", an unnamed one, "Top".
-           pdn_two.pdn        12x9, two layers, the top one multiplies.
-           pdn_invisible.pdn  8x6, the top layer hidden by the file.
-           seed64.png         media with no layers at all.
-           ---------------------------------------------------------------- */
+ *         pdn_names.pdn      8x6, three layers: "Bottom", an unnamed one, "Top".
+ *         pdn_two.pdn        12x9, two layers, the top one multiplies.
+ *         pdn_invisible.pdn  8x6, the top layer hidden by the file.
+ *         seed64.png         media with no layers at all.
+ *         ---------------------------------------------------------------- */
 
 static const Loader* pdn_handler(void)
 {
@@ -40,8 +40,8 @@ static const Loader* pdn_handler(void)
 }
 
 /* The first frame of `fixture`, composed with the visibility `want` asks for
-   (NULL: the file's own). *out_count receives the layers the reader reports and
-   the returned array - the reader's own - belongs to the caller. */
+ * (NULL: the file's own). *out_count receives the layers the reader reports and
+ * the returned array - the reader's own - belongs to the caller. */
 static LayerState* pdn_first_layers(const char* fixture, Image* out,
                                     const bool* want, int want_count, int* out_count)
 {
@@ -220,7 +220,7 @@ static void t35_3_a_meaningless_request_still_decodes(void)
     expect_composite(&im, PDN_NAMES, shown, "the request past the last layer");
 
     /* A request shorter than the layer list: the layers it does not mention keep
-       the visibility the file gives them. */
+     * the visibility the file gives them. */
     ls = pdn_first_layers("pdn_names.pdn", &im, wide, 1, &n);
     expect(n == 3, "the short request reported %d layers", n);
     if (ls && n == 3) {

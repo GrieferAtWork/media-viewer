@@ -21,41 +21,41 @@
 #include "../window.h"
 
 /* --------------------------------------------------------------------------
-   Phase 31 (Sun Raster): the .ras/.sun/.sunras/.im1/.im8/.im24/.im32 handler -
-   the big-endian header, colour maps, the padded rows of every depth, the
-   run-length stream, concatenated pictures, cancellation and failure reports.
+ * Phase 31 (Sun Raster): the .ras/.sun/.sunras/.im1/.im8/.im24/.im32 handler -
+ * the big-endian header, colour maps, the padded rows of every depth, the
+ * run-length stream, concatenated pictures, cancellation and failure reports.
 
-       rast_mono.ras       24x16, 1 bit, no map, seed 140.
-       rast_4bit.ras       13x7, 4 bits, no map, seed 141.
-       rast_8bit.ras       10x8, 8 bits, no map, seed 142.
-       rast_map_rgb.ras    12x9, 8 bits, 768-byte RGB map, seed 143.
-       rast_map_raw.ras    12x9, 4 bits, 16-byte raw map, seed 144.
-       rast_map_1bit.ras   8x6, 1 bit, 6-byte RGB map, seed 145.
-       rast_map_long.ras   8x6, 1 bit, 768-byte RGB map: only two entries matter.
-       rast_rgb24.ras      16x12, 24 bits, type 3 (red first), seed 147.
-       rast_bgr24.ras      16x12, 24 bits, type 1 (blue first), seed 147.
-       rast_rgba.ras       8x6, 32 bits, type 3, alpha per pixel, seed 148.
-       rast_bgra32.ras     8x6, 32 bits, type 1, alpha per pixel, seed 149.
-       rast_map24.ras      6x5, 24 bits carrying a map the reader skips.
-       rast_rle8.ras       9x4, 8 bits, run-length, flat 200 with a 128 pixel.
-       rast_rle1.ras       24x16, 1 bit, run-length.
-       rast_rle4.ras       13x7, 4 bits, run-length.
-       rast_rle24.ras      6x4, 24 bits, run-length, type 3.
-       rast_rle32.ras      6x4, 32 bits, run-length.
-       rast_wronglen.ras   10x8, 8 bits, length field 0.
-       rast_biglen.ras     10x8, 8 bits, length field 99999.
-       rast_two.ras        two pictures: 24x16 1-bit and 10x8 8-bit, junk between.
-       rast_*bad*.ras      headers that refuse themselves.
-       rast_type4/5/65535  valid headers, pixel data the reader does not know.
-       rast_le.ras         the magic read little endian.
-       rast_truncated.ras  a head of 20 bytes.
-       rast_cut.ras        pixel data cut after 3 of 16 rows.
-       rast_rle_cut.ras    a run-length stream cut inside a run.
-       rast_odd.bin        raster bytes under an unknown extension.
-       rast_as_txt.txt     raster bytes under a text extension.
-       png_as_rast.ras     a PNG under a raster name.
-       not_rast.ras        eight bytes that are no raster at all.
-    -------------------------------------------------------------------------- */
+ *     rast_mono.ras       24x16, 1 bit, no map, seed 140.
+ *     rast_4bit.ras       13x7, 4 bits, no map, seed 141.
+ *     rast_8bit.ras       10x8, 8 bits, no map, seed 142.
+ *     rast_map_rgb.ras    12x9, 8 bits, 768-byte RGB map, seed 143.
+ *     rast_map_raw.ras    12x9, 4 bits, 16-byte raw map, seed 144.
+ *     rast_map_1bit.ras   8x6, 1 bit, 6-byte RGB map, seed 145.
+ *     rast_map_long.ras   8x6, 1 bit, 768-byte RGB map: only two entries matter.
+ *     rast_rgb24.ras      16x12, 24 bits, type 3 (red first), seed 147.
+ *     rast_bgr24.ras      16x12, 24 bits, type 1 (blue first), seed 147.
+ *     rast_rgba.ras       8x6, 32 bits, type 3, alpha per pixel, seed 148.
+ *     rast_bgra32.ras     8x6, 32 bits, type 1, alpha per pixel, seed 149.
+ *     rast_map24.ras      6x5, 24 bits carrying a map the reader skips.
+ *     rast_rle8.ras       9x4, 8 bits, run-length, flat 200 with a 128 pixel.
+ *     rast_rle1.ras       24x16, 1 bit, run-length.
+ *     rast_rle4.ras       13x7, 4 bits, run-length.
+ *     rast_rle24.ras      6x4, 24 bits, run-length, type 3.
+ *     rast_rle32.ras      6x4, 32 bits, run-length.
+ *     rast_wronglen.ras   10x8, 8 bits, length field 0.
+ *     rast_biglen.ras     10x8, 8 bits, length field 99999.
+ *     rast_two.ras        two pictures: 24x16 1-bit and 10x8 8-bit, junk between.
+ *     rast_*bad*.ras      headers that refuse themselves.
+ *     rast_type4/5/65535  valid headers, pixel data the reader does not know.
+ *     rast_le.ras         the magic read little endian.
+ *     rast_truncated.ras  a head of 20 bytes.
+ *     rast_cut.ras        pixel data cut after 3 of 16 rows.
+ *     rast_rle_cut.ras    a run-length stream cut inside a run.
+ *     rast_odd.bin        raster bytes under an unknown extension.
+ *     rast_as_txt.txt     raster bytes under a text extension.
+ *     png_as_rast.ras     a PNG under a raster name.
+ *     not_rast.ras        eight bytes that are no raster at all.
+ * -------------------------------------------------------------------------- */
 
 /* ------------------------------------------------------------- fixture helpers */
 
@@ -305,8 +305,8 @@ static void t31_5_a_mapless_picture_uses_its_ramp(void)
     }
 
     /* The 1-bit ramp is black for a set bit and white for a clear one; the
-       4-bit ramp runs from 0 to 255 in steps of 17; an 8-bit pixel is its own
-       gray value. */
+     * 4-bit ramp runs from 0 to 255 in steps of 17; an 8-bit pixel is its own
+     * gray value. */
     Image im;
     image_init(&im, test_app());
     if (rast_decode("rast_mono.ras", 0, &im)) {
@@ -383,7 +383,7 @@ static void t31_7_colour_maps_are_read(void)
     }
 
     /* A map on a 24-bit picture is read and skipped: the pixels carry their
-       own colour. */
+     * own colour. */
     Image im;
     image_init(&im, test_app());
     if (rast_decode("rast_map24.ras", 0, &im))
@@ -445,7 +445,7 @@ static void t31_9_a_32_bit_pixel_carries_alpha(void)
     image_fini(&im);
 
     /* A picture whose alpha bytes are all the same carries no transparency: its
-       alpha reads as fully opaque. */
+     * alpha reads as fully opaque. */
     image_init(&im, test_app());
     if (rast_decode("rast_alpha0.ras", 0, &im)) {
         expect_rast_pixels(&im, &RAST_ALPHA0, "rast_alpha0.ras");
@@ -454,7 +454,7 @@ static void t31_9_a_32_bit_pixel_carries_alpha(void)
     image_fini(&im);
 
     /* Transparent pixels of different colours were meant to be seen: the picture
-       is drawn fully opaque. */
+     * is drawn fully opaque. */
     image_init(&im, test_app());
     if (rast_decode("rast_alpha_diff.ras", 0, &im)) {
         expect_rast_pixels(&im, &RAST_ALPHA_DIFF, "rast_alpha_diff.ras");
@@ -496,7 +496,7 @@ static void t31_10_a_run_length_stream_decodes(void)
     }
 
     /* The picture whose whole row is one run: the escape and its count, and a
-       run that covers the padding byte between two rows. */
+     * run that covers the padding byte between two rows. */
     Image im;
     image_init(&im, test_app());
     if (rast_decode("rast_rle8.ras", 0, &im)) {
@@ -850,7 +850,7 @@ static void t31_19_cancellation_stops_the_decode(void)
     expect(ctx == NULL, "a decode cancelled at the start left a context behind");
 
     /* Cancelled while the file is being read: the first block is read, the
-       check before the second one trips. */
+     * check before the second one trips. */
     done.calls = 0; done.stop_at = 3;
     st = rast_open("rast_biglen.ras", true, counter_cancel, &done, &ctx, &info);
     expect(st == LOAD_CANCELLED, "a decode cut mid-read returned %d", (int)st);

@@ -1,21 +1,21 @@
 /* icon-generator.c - generates every .ico src/app/res.rc embeds: one glyph per
-   command ("cmd-<command>.ico") plus the application icon ("app-icon.ico").
+ * command ("cmd-<command>.ico") plus the application icon ("app-icon.ico").
 
-   The glyph geometry lives in glyphs.c; here the primitives are rasterised with
-   4x4 supersampling and written. Command glyphs are white with coverage in the
-   alpha, tinted by the viewer; the application icon is coloured, primitives
-   painted in the order they are added. Each .ico holds one image per size:
-   uncompressed 32-bit BGRA BMPs plus the 1-bit AND mask (1 = transparent).
+ * The glyph geometry lives in glyphs.c; here the primitives are rasterised with
+ * 4x4 supersampling and written. Command glyphs are white with coverage in the
+ * alpha, tinted by the viewer; the application icon is coloured, primitives
+ * painted in the order they are added. Each .ico holds one image per size:
+ * uncompressed 32-bit BGRA BMPs plus the 1-bit AND mask (1 = transparent).
 
-   usage: icon-generator.exe [out-dir] [--size N] [--sizes L] [--preview]
-     out-dir default "icons"; --size master size (96); --sizes comma-separated
-     ladder (16,24,32,48,64 plus the master); --preview writes preview.png.
-     Without --sizes, command glyphs use the default ladder and the app icon its
-     own up to 256 px. The command list mirrors the labels in src/app/ui_menu.c.
+ * usage: icon-generator.exe [out-dir] [--size N] [--sizes L] [--preview]
+ *     out-dir default "icons"; --size master size (96); --sizes comma-separated
+ *     ladder (16,24,32,48,64 plus the master); --preview writes preview.png.
+ *     Without --sizes, command glyphs use the default ladder and the app icon
+ *     its own up to 256 px. The command list mirrors the labels in
+ *     src/app/ui_menu.c.
 
-     Every .ico is written together with a .png of the same stem: its largest
-     embedded size, centred on a checkerboard.
-*/
+ * Every .ico is written together with a .png of the same stem: its largest
+ * embedded size, centred on a checkerboard. */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -30,12 +30,12 @@
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include "../../external/stb/stb_image_write.h"
 
-#define SUB          4      /* samples per pixel for the anti-aliasing          */
+#define SUB          4      /* samples per pixel for the anti-aliasing */
 #define DEFAULT_SIZE 96
 
 /* ---------------------------------------------------------------------------
-   Coverage tests
-   --------------------------------------------------------------------------- */
+ * Coverage tests
+ * --------------------------------------------------------------------------- */
 
 static double seg_dist(Vec a, Vec b, double x, double y)
 {
@@ -122,11 +122,11 @@ static bool prim_inside(const Prim* p, double x, double y)
 }
 
 /* ---------------------------------------------------------------------------
-   Rasterising: per pixel the alpha is the fraction of samples covered, and the
-   colour is the average of the inks covering them. Primitives are painted in
-   the order they were added: the last one covering a sample decides its ink,
-   and a hole painted on top makes the sample empty.
-   --------------------------------------------------------------------------- */
+ * Rasterising: per pixel the alpha is the fraction of samples covered, and the
+ * colour is the average of the inks covering them. Primitives are painted in
+ * the order they were added: the last one covering a sample decides its ink,
+ * and a hole painted on top makes the sample empty.
+ * --------------------------------------------------------------------------- */
 
 static void render_glyph(const Glyph* g, int size, unsigned char* rgba)
 {
@@ -167,12 +167,12 @@ static void render_glyph(const Glyph* g, int size, unsigned char* rgba)
 }
 
 /* ---------------------------------------------------------------------------
-   .ico writing: the standard ICONFORMAT - 6-byte header, one 16-byte directory
-   entry per image, then one uncompressed 32-bit BMP per image. biHeight = 2 *
-   size (the mask rows are counted), pixels run bottom-up in BGRA, followed by a
-   1-bit AND mask (1 = transparent). The alpha carries the anti-aliasing; the
-   mask is the fallback.
-   --------------------------------------------------------------------------- */
+ * .ico writing: the standard ICONFORMAT - 6-byte header, one 16-byte directory
+ * entry per image, then one uncompressed 32-bit BMP per image. biHeight = 2 *
+ * size (the mask rows are counted), pixels run bottom-up in BGRA, followed by a
+ * 1-bit AND mask (1 = transparent). The alpha carries the anti-aliasing; the
+ * mask is the fallback.
+ * --------------------------------------------------------------------------- */
 
 static bool write_ico(const char* path, const Glyph* g, const int* sizes, int ns)
 {
@@ -270,9 +270,9 @@ static bool write_ico(const char* path, const Glyph* g, const int* sizes, int ns
 }
 
 /* ---------------------------------------------------------------------------
-    PNG previews: each .ico gets a sibling .png holding its largest embedded
-    size on a checkerboard, so the glyph can be inspected as a plain image.
-    --------------------------------------------------------------------------- */
+ * PNG previews: each .ico gets a sibling .png holding its largest embedded
+ * size on a checkerboard, so the glyph can be inspected as a plain image.
+ * --------------------------------------------------------------------------- */
 
 #define PREVIEW_PAD 12   /* clear margin around every rendered cell */
 

@@ -47,8 +47,8 @@
 
 
 /* ====================================================================================
-      Test/debug runtime helpers (written by a human -- NO UNSOLICITED EDITS)
-   ==================================================================================== */
+ * Test/debug runtime helpers (written by a human -- NO UNSOLICITED EDITS)
+ * ==================================================================================== */
 
 #include <stdio.h>
 #define DBG_HERE() printf("DBG_HERE:%s:%d:%s\n", __FILE__, __LINE__, __func__)
@@ -65,9 +65,9 @@ __declspec(noreturn) void _app_assert(const char* expr, const char* file, int li
 #define app_assert(expr) (void)((expr) || (_app_assert(#expr, __FILE__, __LINE__, __func__), 0))
 
 /* For builds with tests only: fill `s` bytes at `p` with 0xCC.
-   Byte-pattern that can easy be spotted in messages, and should
-   cause illegal uses of uninitialized objects to crash early,
-   rather than keep operating with an undefined state. */
+ * Byte-pattern that can easy be spotted in messages, and should
+ * cause illegal uses of uninitialized objects to crash early,
+ * rather than keep operating with an undefined state. */
 #ifdef _DEBUG
 #include <string.h>
 #define DBG_memset(p, s) (void)memset(p, 0xCC, s)

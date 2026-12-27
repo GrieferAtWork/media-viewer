@@ -26,7 +26,7 @@
 /* ---------------------------------------------------------------- bindings */
 
 /* Bindings live in the config, so rebinding is just another config key. A press
-   or gesture runs every command bound to it. */
+ * or gesture runs every command bound to it. */
 
 static bool key_binding_matches(const Binding* b, int vk, int mods)
 {
@@ -40,8 +40,8 @@ static bool gesture_binding_matches(const Binding* b, int gesture, int area)
 }
 
 /* Where a pointer's gesture lands: the split separator, the display area above the
-   control-bar band, or neither. The band is UI and the separator belongs to the
-   split, so neither counts as the media. */
+ * control-bar band, or neither. The band is UI and the separator belongs to the
+ * split, so neither counts as the media. */
 static int gesture_area(Window* win, int x, int y)
 {
     if (split_separator_grab(render_split(window_render(win)), x, y)) return AREA_SEPARATOR;
@@ -93,7 +93,7 @@ static unsigned modifier_of(int vk)
 }
 
 /* The modifier mask in effect for a key press. In self-test mode nothing is
-   really pressed, so the state tracked per key message is the only source. */
+ * really pressed, so the state tracked per key message is the only source. */
 static int held_modifiers(const Input* in)
 {
 #ifndef WITHOUT_TESTS
@@ -127,8 +127,8 @@ void input_handle_key_release(Window* win, int vk)
 /* ------------------------------------------------------------- dispatch */
 
 /* A jump along the run of the media on screen: `direction` steps of
-   seek-step-seconds. A video is seeked in milliseconds; an animation's frame
-   that covers that time is picked. Playback is not touched. */
+ * seek-step-seconds. A video is seeked in milliseconds; an animation's frame
+ * that covers that time is picked. Playback is not touched. */
 static void seek_along_run(Window* win, Anim* anim, Video* video, int direction)
 {
     double seconds = window_config(win)->seek_step_seconds;
@@ -142,7 +142,7 @@ static void seek_along_run(Window* win, Anim* anim, Video* video, int direction)
 }
 
 /* Where the context menu comes up when no pointer gesture opened it: the pointer
-   when it sits inside the client area, the middle of the client area otherwise. */
+ * when it sits inside the client area, the middle of the client area otherwise. */
 static void menu_anchor(Window* win, int* x, int* y)
 {
     int cw = 0, ch = 0;
@@ -170,7 +170,7 @@ void input_execute_command(Window* win, Command cmd)
 #endif // !WITHOUT_TESTS
 
     /* Zoom and pan steer the media on screen; with no media there is nothing to
-        move. */
+     * move. */
     Media* item = render_media(window_render(win));
     Transform* view = item ? media_view(item) : NULL;
     Anim* anim = item ? media_anim(item) : NULL;
@@ -215,7 +215,7 @@ void input_execute_command(Window* win, Command cmd)
         case CMD_PAN_UP:
         case CMD_PAN_DOWN: {
             /* Each key moves one axis. A looks further left, sliding the media right;
-               pan-invert reverses that. */
+             * pan-invert reverses that. */
             int step_x, step_y;
             if (view) {
                 transform_pan_delta(view, &step_x, &step_y);
@@ -301,7 +301,7 @@ void input_execute_command(Window* win, Command cmd)
             break;
         case CMD_LAYERS: {
             /* The keyboard or a click on the button: the list stands at the
-               button, no pointer press to carry into it. */
+             * button, no pointer press to carry into it. */
             int bx = 0, by = 0, bw = 0, bh = 0;
             if (ui_bar_control_box(window_bar(win), SLOT_LAYERS, &bx, &by, &bw, &bh))
                 layer_menu_open(window_layer_menu(win), bx + bw / 2, by + bh / 2);
@@ -358,14 +358,14 @@ void input_handle_mouse_move(Window* win, int x, int y)
 
     if (in->_middle_zoom) {
         /* The pointer's height is the zoom dial: only the vertical distance it
-           travelled since the last move counts. The zoom is held about the point
-           the hold started at, not about the pointer. */
+         * travelled since the last move counts. The zoom is held about the point
+         * the hold started at, not about the pointer. */
         int dy = y - in->_middle_last_y;
         in->_middle_last_y = y;
         if (!dy) return;
 
         /* Zoom needs media the composite can draw: decoded pixels or vector
-           geometry. */
+         * geometry. */
         Media* item = render_media(window_render(win));
         if (!item || (!media_has_pixels(item) && !media_is_vector(item))) return;
 
@@ -382,7 +382,7 @@ void input_handle_mouse_move(Window* win, int x, int y)
     if (x != in->_drag_x0 || y != in->_drag_y0) in->_drag_active = true;
     if (in->_drag_active) {
         /* The media follows the pointer: every move shifts it by the distance
-           the pointer travelled. */
+         * the pointer travelled. */
         int dx = x - in->_drag_x1;
         int dy = y - in->_drag_y1;
         if (dx || dy) {
@@ -400,7 +400,7 @@ void input_handle_mouse_move(Window* win, int x, int y)
 void input_handle_mouse_wheel(Window* win, int x, int y, int delta)
 {
     /* While two fingers are on the pad, the pad owns the zoom: the wheel does
-       nothing, not even accumulate. */
+     * nothing, not even accumulate. */
     if (touchpad_motion_gesture_active(window_touchpad(win))) return;
 
     Input* in = window_input(win);
@@ -411,20 +411,20 @@ void input_handle_mouse_wheel(Window* win, int x, int y, int delta)
 #endif // !WITHOUT_TESTS
 
     /* Zoom needs media the composite can draw: decoded pixels or vector
-       geometry. */
+     * geometry. */
     Media* item = render_media(window_render(win));
     if (!delta || !item || (!media_has_pixels(item) && !media_is_vector(item))) return;
 
     /* A notch is WHEEL_DELTA units. Windows can deliver several notches in one
-       message, so each of them is applied as its own step: ten notches zoom by
-       ten steps, exactly like ten separate clicks. */
+     * message, so each of them is applied as its own step: ten notches zoom by
+     * ten steps, exactly like ten separate clicks. */
     int notches = (delta > 0 ? delta : -delta) / WHEEL_DELTA;
     if (notches < 1) notches = 1;
 
     int dir = delta > 0 ? 1 : -1;
 
     /* The zoom is anchored where the pointer is, in the coordinates of the pane
-       that holds the media. */
+     * that holds the media. */
     int local_x, local_y;
     split_media_pointer(render_split(window_render(win)), x, y, &local_x, &local_y);
 
@@ -435,10 +435,10 @@ void input_handle_mouse_wheel(Window* win, int x, int y, int delta)
 }
 
 /* The window's client origin shifted by (dx,dy) screen pixels while a press is
-   held: the anchors are client coordinates, so they move with the window. A
-   pointer that never moved reads as exactly that shift - the system's own
-   WM_MOUSEMOVE for the window having moved under it - and does not make the
-   press a drag. */
+ * held: the anchors are client coordinates, so they move with the window. A
+ * pointer that never moved reads as exactly that shift - the system's own
+ * WM_MOUSEMOVE for the window having moved under it - and does not make the
+ * press a drag. */
 void input_reanchor_press(Window* win, int dx, int dy)
 {
     Input* in = window_input(win);
@@ -461,9 +461,9 @@ void input_reanchor_press(Window* win, int dx, int dy)
 }
 
 /* The pointer shape of a client-area point: the resize cursor of the split axis
-   over the separator, the up/down zoom arrow while the middle button is held on
-   the media, the four-way pan arrow while a media drag is held down, the
-   window's arrow everywhere else. */
+ * over the separator, the up/down zoom arrow while the middle button is held on
+ * the media, the four-way pan arrow while a media drag is held down, the
+ * window's arrow everywhere else. */
 HCURSOR input_cursor_at(Window* win, int x, int y)
 {
     const Input* in = window_input(win);
@@ -489,7 +489,7 @@ HCURSOR input_cursor_at(Window* win, int x, int y)
 void input_handle_mouse_down(Window* win, int x, int y)
 {
     /* The press is on the window's own area, not on the text pane: the keys are
-       the application's again. */
+     * the application's again. */
     TextView* pane = render_textview(window_render(win));
     if (pane) textview_clear_focus(pane);
 
@@ -515,7 +515,7 @@ void input_handle_mouse_up(Window* win, int x, int y)
     }
 
     /* A release that no press started is the end of nothing: counting it as a
-       click would play/pause the media for a message this window never began. */
+     * click would play/pause the media for a message this window never began. */
     if (!in->_button_down) return;
 
     if (in->_drag_active) {
@@ -539,7 +539,7 @@ void input_handle_mouse_up(Window* win, int x, int y)
 }
 
 /* The window lost mouse capture before the button came up: whatever drag was in
-   progress is over, so the media stops following the pointer. */
+ * progress is over, so the media stops following the pointer. */
 void input_handle_capture_lost(Window* win)
 {
     Input* in = window_input(win);
@@ -556,16 +556,16 @@ void input_handle_capture_lost(Window* win)
 }
 
 /* The double-click message stands for the second press of a press-release-press
-   pair: its gesture runs, and the press handling runs too, so the release that
-   follows is a click of its own. A double-click on the media therefore runs the
-   single-click gesture twice. */
+ * pair: its gesture runs, and the press handling runs too, so the release that
+ * follows is a click of its own. A double-click on the media therefore runs the
+ * single-click gesture twice. */
 void input_handle_double_click(Window* win, int x, int y)
 {
     run_gesture_bindings(win, GEST_DOUBLE_CLICK, x, y);
 }
 
 /* Right-click: bound to a command it runs that command, otherwise it opens the
-   context menu at the pointer. */
+ * context menu at the pointer. */
 void input_handle_right_click(Window* win, int x, int y)
 {
     if (run_gesture_bindings(win, GEST_RIGHT_CLICK, x, y) == 0)
@@ -573,10 +573,10 @@ void input_handle_right_click(Window* win, int x, int y)
 }
 
 /* The middle button: its gesture runs, and a press on the media opens the zoom
-   mode - while it is held, the pointer's vertical movement zooms, held about the
-   point the press landed on. The press takes the mouse capture so the pointer
-   keeps reporting moves wherever it goes; `WM_SETCURSOR` is not sent while
-   captured, so the pointer shape is installed here. */
+ * mode - while it is held, the pointer's vertical movement zooms, held about the
+ * point the press landed on. The press takes the mouse capture so the pointer
+ * keeps reporting moves wherever it goes; `WM_SETCURSOR` is not sent while
+ * captured, so the pointer shape is installed here. */
 void input_handle_middle_click(Window* win, int x, int y)
 {
     run_gesture_bindings(win, GEST_MIDDLE_CLICK, x, y);
@@ -595,7 +595,7 @@ void input_handle_middle_click(Window* win, int x, int y)
 }
 
 /* The middle button came up: the zoom mode ends with it. A left drag still in
-   progress keeps the capture for itself. */
+ * progress keeps the capture for itself. */
 void input_handle_middle_release(Window* win, int x, int y)
 {
     Input* in = window_input(win);
@@ -628,10 +628,10 @@ static void input_return_focus_to_window(Window* window)
 bool input_handle_command(Window* win, int control_id, int notification)
 {
     /* A menu item's id is MENU_COMMAND_BASE + the command: it has no HWND, the
-       id alone decides what runs. A bar button reports its own id. Scroll bars
-       arrive through WM_HSCROLL, not WM_COMMAND. */
+     * id alone decides what runs. A bar button reports its own id. Scroll bars
+     * arrive through WM_HSCROLL, not WM_COMMAND. */
     /* A layer entry's id is MENU_LAYER_ID_BASE + the layer index: it flips that
-       layer and composes the picture again from the context still open. */
+     * layer and composes the picture again from the context still open. */
     if (control_id >= MENU_LAYER_ID_BASE) {
         Media* item = render_media(window_render(win));
         if (!item) return false;
@@ -654,14 +654,14 @@ bool input_handle_command(Window* win, int control_id, int notification)
     if (cmd == CMD_NONE) return false;
 
     /* Whatever was clicked holds the keyboard focus, and the window needs it
-       back for the shortcuts to keep working. */
+     * back for the shortcuts to keep working. */
     input_return_focus_to_window(win);
     input_execute_command(win, cmd);
     return true;
 }
 
 /* A band slider: the thumb position is the high word of wParam, the request
-   code the low word. The seek bar picks a frame; the volume bar a level. */
+ * code the low word. The seek bar picks a frame; the volume bar a level. */
 bool input_handle_scroll(Window* win, int request, int position, HWND control)
 {
     if (control == ui_bar_control(window_bar(win), SLOT_SEEK)) {
@@ -721,7 +721,7 @@ void test_ui_send_key(Window* win, int vk)
 }
 
 /* A key press with modifiers held: the modifier key messages are posted first,
-   the key itself in the middle, the releases last. */
+ * the key itself in the middle, the releases last. */
 void test_ui_send_key_combo(Window* win, int vk, int mods)
 {
     HWND hwnd = window_handle(win);
@@ -743,8 +743,8 @@ void test_ui_send_key_combo(Window* win, int vk, int mods)
 }
 
 /* A control is "shown" when its WS_VISIBLE style bit is set. IsWindowVisible()
-   cannot be used: the harness never shows the top-level window, so every child
-   reports invisible no matter what the app did. */
+ * cannot be used: the harness never shows the top-level window, so every child
+ * reports invisible no matter what the app did. */
 bool test_ui_control_is_shown(HWND hwnd)
 {
     if (!hwnd || !app_IsWindow(mainthread_try_getapp(), hwnd)) return false;
@@ -769,8 +769,8 @@ void test_ui_mouse_move(Window* win, int x, int y)
 }
 
 /* x, y are client coordinates, as every caller thinks of the pointer. The
-   wheel message the OS delivers carries them in screen coordinates, so the
-   injection converts exactly like Windows does. */
+ * wheel message the OS delivers carries them in screen coordinates, so the
+ * injection converts exactly like Windows does. */
 void test_ui_mouse_wheel(Window* win, int x, int y, int delta)
 {
     HWND hwnd = window_handle(win);
@@ -824,7 +824,7 @@ void test_ui_mouse_double_click(Window* win, int x, int y)
     HWND hwnd = window_handle(win);
     if (!hwnd) return;
     /* The messages the system really sends for one double-click: the second press
-       of the pair arrives as WM_LBUTTONDBLCLK. */
+     * of the pair arrives as WM_LBUTTONDBLCLK. */
     gle_warnif(!app_PostMessageW(window_app(win), hwnd, WM_LBUTTONDOWN,   0, MAKELONG(x, y)));
     gle_warnif(!app_PostMessageW(window_app(win), hwnd, WM_LBUTTONUP,     0, MAKELONG(x, y)));
     gle_warnif(!app_PostMessageW(window_app(win), hwnd, WM_LBUTTONDBLCLK, 0, MAKELONG(x, y)));
@@ -870,7 +870,7 @@ static void test_ui_mouse_x_button(Window* win, int x, int y, int button)
 
     int vk = (button == XBUTTON2) ? VK_XBUTTON2 : VK_XBUTTON1;
     /* Windows sends the button number in the high word and the vk code in the
-       low word (WM_XBUTTONUP: HIWORD is 1 for back, 2 for forward). */
+     * low word (WM_XBUTTONUP: HIWORD is 1 for back, 2 for forward). */
     WPARAM wp = (WPARAM)(((unsigned)button << 16) | (unsigned)vk);
     gle_warnif(!app_PostMessageW(window_app(win), hwnd, WM_XBUTTONDOWN, wp, MAKELONG(x, y)));
     gle_warnif(!app_PostMessageW(window_app(win), hwnd, WM_XBUTTONUP,   wp, MAKELONG(x, y)));

@@ -4,10 +4,10 @@
 #include "test_core.h"
 
 /* --------------------------------------------------------------------------
-   Phase 12: change monitoring of the file on screen, "Copy reference" - what the
-   clipboard gets - "Move to trash", which hands the unit on screen to the Recycle
-   Bin, and "Reload", which reads the unit on screen from the start again.
-   -------------------------------------------------------------------------- */
+ * Phase 12: change monitoring of the file on screen, "Copy reference" - what the
+ * clipboard gets - "Move to trash", which hands the unit on screen to the Recycle
+ * Bin, and "Reload", which reads the unit on screen from the start again.
+ * -------------------------------------------------------------------------- */
 
 extern const Test phase12_watch_tests[];      /* T12.1 - T12.9 */
 extern const Test phase12_reference_tests[];  /* T12.10 - T12.15, T12.29 - T12.30 */

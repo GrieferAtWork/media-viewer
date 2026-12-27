@@ -10,10 +10,10 @@
 #include "../../external/libjxr/include/JXRGlue.h"
 
 /* --------------------------------------------------------------------------
-   fixtures_jxr.c - JPEG XR fixtures for the libjxr reader. They are encoded by
-   the vendored libjxr encoder, all subbands kept and no flex bits trimmed, so
-   the decoder reads back the samples it was given. doc/decoders/jxr.md.
-   -------------------------------------------------------------------------- */
+ * fixtures_jxr.c - JPEG XR fixtures for the libjxr reader. They are encoded by
+ * the vendored libjxr encoder, all subbands kept and no flex bits trimmed, so
+ * the decoder reads back the samples it was given. doc/decoders/jxr.md.
+ * -------------------------------------------------------------------------- */
 
 const JxrSpec JXR_RGB    = { "jxr_rgb.jxr",    40, 30, 90, JXR_PIX_24RGB,    YUV_444, 3, 1, 0, false, false };
 const JxrSpec JXR_ALPHA  = { "jxr_alpha.jxr",  20, 16, 91, JXR_PIX_32RGBA,   YUV_444, 4, 1, 0, false, true  };
@@ -70,7 +70,7 @@ pixel_bgra fixture_jxr_pixel(const JxrSpec* spec, int x, int y)
     app_assert(spec != NULL);
 
     /* 16-bit fixtures store each sample as value * 257; the reader scales it
-       back to 8 bits. */
+     * back to 8 bits. */
     unsigned int scale = (spec->sample_bytes == 2) ? 257u : 1u;
 
     if (spec->color == CMYK)
@@ -80,7 +80,7 @@ pixel_bgra fixture_jxr_pixel(const JxrSpec* spec, int x, int y)
                              255);
 
     /* A gray picture has one sample per pixel, which the reader repeats in all
-       channels. */
+     * channels. */
     int g_channel = (spec->channels == 1) ? 0 : 1;
     int b_channel = (spec->channels == 1) ? 0 : 2;
 
@@ -182,7 +182,7 @@ bool fixture_write_jxr(const JxrSpec* spec)
 }
 
 /* The first `keep` bytes of an encoded fixture under `name`; keep 0 copies the
-   whole file. */
+ * whole file. */
 static bool write_prefix(const char* name, const char* source, size_t keep)
 {
     char* path = fixture_path(source);

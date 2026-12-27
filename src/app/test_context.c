@@ -8,10 +8,10 @@
 #include "stubs.h"         /* stubs_active() */
 
 /* --------------------------------------------------------------------------
-   test_context.c - the self-test suite's single state object. Everything the
-   stubs record and the harness counts lives here; the suite's lifetime is
-   init -> run -> fini.
-   -------------------------------------------------------------------------- */
+ * test_context.c - the self-test suite's single state object. Everything the
+ * stubs record and the harness counts lives here; the suite's lifetime is
+ * init -> run -> fini.
+ * -------------------------------------------------------------------------- */
 
 #ifndef WITHOUT_TESTS
 /* State for how many tests were ran. (all of these are atomic) */
@@ -79,8 +79,8 @@ void test_subsystem_init(bool verbose)
     _g_test_failures = 0;
 
     /* Paths are initialised lazily so fixtures can be prepared before the
-       first test runs; without this fixture_path() returns a bare relative
-       name and the files land in whatever the current directory is. */
+     * first test runs; without this fixture_path() returns a bare relative
+     * name and the files land in whatever the current directory is. */
     char* module_dir = heap_module_dir();
     char* root       = heap_parent_dir(module_dir);   /* exe lives in <root>\out */
     const char* base = root ? root : module_dir;
@@ -183,7 +183,7 @@ void test_context_fini(TestContext* ctx)
 
 
 /* Every test_context_printf() lands in `_out`; flush writes it to the process's
-   stdout handle and empties the buffer, so nothing is lost between attempts. */
+ * stdout handle and empties the buffer, so nothing is lost between attempts. */
 void test_context_flush(TestContext* ctx)
 {
     if (!ctx->_out.len) return;

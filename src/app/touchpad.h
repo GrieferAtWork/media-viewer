@@ -10,11 +10,11 @@
 #include "dynlib/hid.h" /* LibHid: the HidP entry points the packet parser needs */
 
 /* --------------------------------------------------------------------------
-   touchpad.h - a precision touchpad: init/open register it with raw input,
-   close/fini undo that. Each WM_INPUT carries one HID packet; packets of a
-   report are reassembled into a frame of contacts handed to the sink set at init.
-   doc/touchpad.md.
-   -------------------------------------------------------------------------- */
+ * touchpad.h - a precision touchpad: init/open register it with raw input,
+ * close/fini undo that. Each WM_INPUT carries one HID packet; packets of a
+ * report are reassembled into a frame of contacts handed to the sink set at init.
+ * doc/touchpad.md.
+ * -------------------------------------------------------------------------- */
 
 /* One contact as the pad reports it: position in pad units, tip down or not. */
 typedef struct TouchPointerValue {
@@ -25,7 +25,7 @@ typedef struct TouchPointerValue {
 } TouchPointerValue;
 
 /* Receives one completed frame: the contacts of a report in id order, and the
-   logical maxima of the pad surface in the same units as the coordinates. */
+ * logical maxima of the pad surface in the same units as the coordinates. */
 typedef void (*TouchpadFrameSink)(const TouchPointerValue points[], size_t count,
                                   ULONG max_x, ULONG max_y, void* ctx);
 
@@ -48,9 +48,9 @@ void touchpad_init(Touchpad* t, TouchpadFrameSink sink, void* sink_ctx);
 void touchpad_fini(Touchpad* t);
 
 /* Register this pad with `hwnd`: reports arrive whatever window has the focus.
-   Returns false when the filter could not be registered. Opening a pad that is
-   already open is a no-op. In self-test mode the open state is tracked but
-   nothing is registered, so pad reports never reach a test. */
+ * Returns false when the filter could not be registered. Opening a pad that is
+ * already open is a no-op. In self-test mode the open state is tracked but
+ * nothing is registered, so pad reports never reach a test. */
 bool touchpad_open(Touchpad* t, HWND hwnd, const Config* cfg);
 
 /* Remove the registration and drop the frames half collected so far. */

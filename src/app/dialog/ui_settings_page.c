@@ -6,14 +6,14 @@
 #include "../window.h"
 
 /* --------------------------------------------------------------------------
-   ui_settings_page.c - the page: the rows of the tab in view, the visibility of
-   the controls belonging to them, and their placement inside the page window.
-   Nothing here creates or destroys a window: every control of every key exists
-   since WM_CREATE (ui_settings.c).
+ * ui_settings_page.c - the page: the rows of the tab in view, the visibility of
+ * the controls belonging to them, and their placement inside the page window.
+ * Nothing here creates or destroys a window: every control of every key exists
+ * since WM_CREATE (ui_settings.c).
 
-   A row is stored in page-content coordinates: `y` is its offset inside the
-   content, the scroll offset is applied when it is placed.
-   -------------------------------------------------------------------------- */
+ * A row is stored in page-content coordinates: `y` is its offset inside the
+ * content, the scroll offset is applied when it is placed.
+ * -------------------------------------------------------------------------- */
 
 static bool key_listed(const SettingsWindow* s, const ConfigKey* key, const char* filter)
 {
@@ -35,7 +35,7 @@ bool settings_key_on_page(const SettingsWindow* s, int key_index)
 }
 
 /* Height of a control: a dropdown is one row per option plus the selection
-   field, so its dropped list holds every value without a scroll bar. */
+ * field, so its dropped list holds every value without a scroll bar. */
 static int control_height(const ConfigKey* key, int row_h, UINT dpi)
 {
     if (key->kind == CFG_LONG_STRING) return row_h;
@@ -78,9 +78,9 @@ static int chip_width(const char* trigger, HDC dc, UINT dpi)
 }
 
 /* Letter the chips of a binding key and return the width its control keeps: the
-   chips that fit in the column are shown, the control takes exactly the rest,
-   so the last chip of the row ends at the page edge. Returns the width the
-   control keeps. */
+ * chips that fit in the column are shown, the control takes exactly the rest,
+ * so the last chip of the row ends at the page edge. Returns the width the
+ * control keeps. */
 static int prepare_chips(SettingsWindow* s, const ConfigKey* key, SettingsControl* ctl,
                          HDC dc, int cw, UINT dpi)
 {
@@ -123,9 +123,9 @@ static int prepare_chips(SettingsWindow* s, const ConfigKey* key, SettingsContro
 }
 
 /* The tab strip wraps its items into rows on its own: lay it out tall, measure
-   the rows it used, then shrink to exactly that height so the band and the
-   control end at the same pixel. The rows only depend on the width and the
-   font, so this runs only when one of them changes. */
+ * the rows it used, then shrink to exactly that height so the band and the
+ * control end at the same pixel. The rows only depend on the width and the
+ * font, so this runs only when one of them changes. */
 static void measure_strip(SettingsWindow* s, int w, UINT dpi)
 {
     if (s->_strip_w == w && s->_strip_dpi == (int)dpi) {
@@ -164,7 +164,7 @@ static void grow_rows(SettingsWindow* s, int needed)
 }
 
 /* The rows of the page: which keys it lists and how tall each row is. The row
-   set and its height do not depend on the column widths, so they come first. */
+ * set and its height do not depend on the column widths, so they come first. */
 static void build_rows(SettingsWindow* s, const ConfigKey* table,
                        const char* filter, UINT dpi)
 {
@@ -227,7 +227,7 @@ static void build_rows(SettingsWindow* s, const ConfigKey* table,
         row->head = (s->_tab == ALL_TAB) ? key->name : key->label;
         row->y    = y;
         /* A multiline row needs its own height: a one-line-tall multiline edit
-           has no room to wrap. */
+         * has no room to wrap. */
         row->h    = (key->kind == CFG_LONG_STRING) ? dpi_scale(SET_TALL_H, dpi)
                                                   : dpi_scale(SET_ROW_H, dpi);
 
@@ -241,8 +241,8 @@ static void build_rows(SettingsWindow* s, const ConfigKey* table,
 }
 
 /* Give every row its control column: the label takes its measured width, the
-   swatch and the trigger chips take their space off the rest of the column, and
-   the chips that no longer fit are not shown. */
+ * swatch and the trigger chips take their space off the rest of the column, and
+ * the chips that no longer fit are not shown. */
 static void size_columns(SettingsWindow* s, const ConfigKey* table, HDC dc, UINT dpi)
 {
     int gap  = dpi_scale(8, dpi);
@@ -267,8 +267,8 @@ static void size_columns(SettingsWindow* s, const ConfigKey* table, HDC dc, UINT
 }
 
 /* Signature of the chip set a page shows: the count and the width of every
-   shown chip, so a trigger whose text gets longer or shorter counts as a
-   change even when the number of chips stays the same. */
+ * shown chip, so a trigger whose text gets longer or shorter counts as a
+ * change even when the number of chips stays the same. */
 static unsigned chip_signature(const SettingsWindow* s)
 {
     unsigned sig = 0;
@@ -284,11 +284,11 @@ static unsigned chip_signature(const SettingsWindow* s)
 /* ---------------------------------------------------------------- placement */
 
 /* Showing or hiding a window repaints on its own, so visibility travels with
-   the move: every window of every key is accounted for in one deferred batch
-   and lands in a single screen-refreshing cycle. A control is entered only
-   when its state or its geometry changed, since each deferred entry costs a
-   pass over the parent's children. A row scrolled out of the page window is
-   clipped by it and keeps the geometry the layout gave it. */
+ * the move: every window of every key is accounted for in one deferred batch
+ * and lands in a single screen-refreshing cycle. A control is entered only
+ * when its state or its geometry changed, since each deferred entry costs a
+ * pass over the parent's children. A row scrolled out of the page window is
+ * clipped by it and keeps the geometry the layout gave it. */
 static void place_control(SettingsWindow* s, HDWP* batch, HWND h,
                           int x, int y, int w, int hh, bool shown)
 {
@@ -325,7 +325,7 @@ static void place_control(SettingsWindow* s, HDWP* batch, HWND h,
 }
 
 /* A window of a key that is not on the page: hidden, its geometry left alone
-   until the key is listed again. */
+ * until the key is listed again. */
 static void hide_control(SettingsWindow* s, HDWP* batch, HWND h)
 {
     place_control(s, batch, h, 0, 0, 1, 1, false);
@@ -340,7 +340,7 @@ static void place_page(SettingsWindow* s, const ConfigKey* table, UINT dpi)
     int glyph = 2 * icon + gap;
 
     /* Every window of every key is accounted for, so a page cannot leave one
-      behind; the count is the upper bound of the batch. */
+     * behind; the count is the upper bound of the batch. */
     HDWP batch = BeginDeferWindowPos(config_key_count() * (5 + MAX_BINDINGS_PER_COMMAND) + 2);
     gle_warnif(!batch);
 
@@ -452,9 +452,9 @@ static bool page_content_rect(const SettingsWindow* s, RECT* out)
 }
 
 /* Shift the page and its controls by `delta` content pixels: positive `delta`
-   brings content from below into view. The scroll bar stands to the right of
-   the content column and is left out of the clip; every child of the page moves
-   with the content, so no control is placed again here. */
+ * brings content from below into view. The scroll bar stands to the right of
+ * the content column and is left out of the clip; every child of the page moves
+ * with the content, so no control is placed again here. */
 static void scroll_page(SettingsWindow* s, int delta)
 {
     RECT clip;
@@ -465,7 +465,7 @@ static void scroll_page(SettingsWindow* s, int delta)
 }
 
 /* The page window's scroll bar: a page that covers the whole range shows no
-   thumb. nMax is the last position, hence content_h - 1. */
+ * thumb. nMax is the last position, hence content_h - 1. */
 static void apply_scroll_info(SettingsWindow* s)
 {
     SCROLLINFO si;
@@ -479,7 +479,7 @@ static void apply_scroll_info(SettingsWindow* s)
 }
 
 /* The status band spans the bottom edge; the footer buttons sit at its right
-   edge, in band coordinates. */
+ * edge, in band coordinates. */
 static void place_footer(SettingsWindow* s, int w, int h, UINT dpi)
 {
     int btn_w = dpi_scale(SET_BTN_W, dpi);
@@ -534,8 +534,8 @@ void settings_layout(SettingsWindow* s)
     char* filter = (s->_tab == ALL_TAB) ? settings_window_text_utf8(s->_app, s->_filter) : NULL;
 
     /* The bar takes width off the column only when the page overflows; its width
-       is known once the scroll range is set, so the rows are built first and the
-       column sized with the bar the page has. */
+     * is known once the scroll range is set, so the rows are built first and the
+     * column sized with the bar the page has. */
     build_rows(s, table, filter, dpi);
 
     int max_scroll = settings_larger(0, s->_content_h - s->_panel_h);
@@ -561,9 +561,9 @@ void settings_layout(SettingsWindow* s)
     if (meas) app_ReleaseDC(s->_app, s->_panel, meas);
 
     /* The controls are placed once and touched again only when the page itself
-       changed: its tab, its filter, its dpi, the chips of a binding row or the
-       width of the content column. A height change or a scroll leaves every
-       control where it is. */
+     * changed: its tab, its filter, its dpi, the chips of a binding row or the
+     * width of the content column. A height change or a scroll leaves every
+     * control where it is. */
     unsigned chips = chip_signature(s);
 
     bool same_filter = (filter && s->_placed_filter && strcmp(filter, s->_placed_filter) == 0) ||

@@ -13,10 +13,10 @@
 #include "../window.h"
 
 /* --------------------------------------------------------------------------
-   Phase 42, the video half: a streamed video is drawn by the media pane from
-   the frames the decoder publishes, never from its thumbnail. doc/gpu.md,
-   doc/video.md.
-   -------------------------------------------------------------------------- */
+ * Phase 42, the video half: a streamed video is drawn by the media pane from
+ * the frames the decoder publishes, never from its thumbnail. doc/gpu.md,
+ * doc/video.md.
+ * -------------------------------------------------------------------------- */
 
 /* ------------------------------------- T42.38 the pane shows moving frames */
 
@@ -71,7 +71,7 @@ static void t42_38_a_playing_video_advances_on_the_pane(Window* win)
 /* ------------------------------------- T42.39 a video needs no backdrop */
 
 /* A video frame is opaque: wherever the media rect is, the pane shows the
-   frame, never the media background, whatever that background is. */
+ * frame, never the media background, whatever that background is. */
 static void t42_39_a_video_frame_covers_the_backdrop(Window* win)
 {
     Config* cfg = window_config(win);

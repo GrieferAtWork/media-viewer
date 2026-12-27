@@ -12,13 +12,13 @@
 #include "util.h"   /* Buf */
 
 /* --------------------------------------------------------------------------
-   test_context.c - the runtime state the self-test suite carries: one context
-   per test worker thread (thread-local), each with its own Application and its
-   own harness counters. `test_context()` is the only way in and asserts that a
-   context is active on the calling thread; stubs.c and test_core.c write the
-   fields directly. The side effects the stubs record live on the Application
-   (application.h).
-   -------------------------------------------------------------------------- */
+ * test_context.c - the runtime state the self-test suite carries: one context
+ * per test worker thread (thread-local), each with its own Application and its
+ * own harness counters. `test_context()` is the only way in and asserts that a
+ * context is active on the calling thread; stubs.c and test_core.c write the
+ * fields directly. The side effects the stubs record live on the Application
+ * (application.h).
+ * -------------------------------------------------------------------------- */
 
 #ifndef WITHOUT_TESTS
 typedef struct TestContext {
@@ -80,8 +80,8 @@ void test_context_vprintf(const char* format, va_list args);
 
 
 /* Internal locks held during stdout flushing -- needed to prevent
-   intermingled messages during crashes in parallel threads.
-   DON'T call to print something; just call `test_context_printf()` directly! */
+ * intermingled messages during crashes in parallel threads.
+ * DON'T call to print something; just call `test_context_printf()` directly! */
 void _test_subsystem_output_lock(void);
 void _test_subsystem_output_unlock(void);
 

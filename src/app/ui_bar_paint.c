@@ -17,11 +17,11 @@
 #include "transform.h"
 
 /* --------------------------------------------------------------------------
-   ui_bar_paint.c - the face of every band button: the theme frame, the command
-   glyph, the lettering of the time label and the zoom-mode button's glyph with
-   its zoom number. Part of the control-bar module; ui_bar.c owns the controls
-   and their layout.
-   -------------------------------------------------------------------------- */
+ * ui_bar_paint.c - the face of every band button: the theme frame, the command
+ * glyph, the lettering of the time label and the zoom-mode button's glyph with
+ * its zoom number. Part of the control-bar module; ui_bar.c owns the controls
+ * and their layout.
+ * -------------------------------------------------------------------------- */
 
 /* Logical pixels of clearance between a glyph and the button's frame. */
 #define BAR_ICON_MARGIN_LOGICAL 2
@@ -33,12 +33,12 @@
 #define ZOOM_GLYPH_MIN_LOGICAL 10
 
 /* A custom zoom level is lettered in half the UI font, never smaller
-   than this (logical px). */
+ * than this (logical px). */
 #define ZOOM_TEXT_FONT_DIV 2
 #define ZOOM_TEXT_FONT_MIN 8
 
 /* The theme class of the window's buttons, opened once per bar. NULL when
-   uxtheme.dll cannot be bound or has no "Button" class. */
+ * uxtheme.dll cannot be bound or has no "Button" class. */
 static HANDLE bar_theme(LibUxtheme* ux, UIBar* bar)
 {
     if (!bar->_theme)
@@ -82,8 +82,8 @@ static void paint_button_face(UIBar* bar, HDC dc, const RECT* r, int state)
 }
 
 /* The face of a button is painted into an off-screen bitmap the size of the
-   control and copied in one Blt: a repaint never shows the erase between the
-   old and the new face. */
+ * control and copied in one Blt: a repaint never shows the erase between the
+ * old and the new face. */
 static HDC button_face_dc(HDC target, UIBarControl* c, int w, int h)
 {
     if (!c->_face_dc) c->_face_dc = CreateCompatibleDC(target);
@@ -110,7 +110,7 @@ static HDC button_face_dc(HDC target, UIBarControl* c, int w, int h)
 }
 
 /* true when the layer button's glyph carries the top-right mark: the picture on
-   screen is composited with a visibility its file does not give. */
+ * screen is composited with a visibility its file does not give. */
 bool ui_bar_layer_marked(UIBar* bar)
 {
     app_assert(bar != NULL);
@@ -128,9 +128,9 @@ int ui_bar_play_pause_glyph(UIBar* bar)
 }
 
 /* Everything a face was painted for: its size, whether it is on the band,
-   enabled, hovered, and - for a lettered button - the text it carries. The
-   layer button adds whether its glyph carries the differ-from-file mark, the
-   play/pause button the play state its glyph shows. */
+ * enabled, hovered, and - for a lettered button - the text it carries. The
+ * layer button adds whether its glyph carries the differ-from-file mark, the
+ * play/pause button the play state its glyph shows. */
 static unsigned long long control_stamp(UIBar* bar, const UIBarControl* c)
 {
     return (unsigned long long)(control_is_shown(c->_hwnd) ? 1 : 0)
@@ -144,8 +144,8 @@ static unsigned long long control_stamp(UIBar* bar, const UIBarControl* c)
 }
 
 /* The ink that reads against the face already painted on `dc`: the display
-   background ink on a light face, the bar text ink on a dark one, dimmed
-   `dim` percent towards the face when the control is disabled. */
+ * background ink on a light face, the bar text ink on a dark one, dimmed
+ * `dim` percent towards the face when the control is disabled. */
 static COLORREF face_ink_rect(const Config* cfg, HDC dc, int x, int y, int w, int h,
                               int dim)
 {
@@ -261,8 +261,8 @@ HFONT ui_bar_zoom_font(UIBar* bar)
 }
 
 /* The glyph of the rule the media on screen is under; `text` gets the number of
-   a custom level, without the percent sign the glyph already carries. Without
-   media on screen there is no glyph. */
+ * a custom level, without the percent sign the glyph already carries. Without
+ * media on screen there is no glyph. */
 static int zoom_mode_glyph(const UIBar* bar, char* text, size_t text_cap)
 {
     if (text && text_cap) text[0] = '\0';
@@ -344,9 +344,9 @@ int ui_bar_zoom_mode_boxes(UIBar* bar, int w, int h,
 }
 
 /* The lettering of a label turned 90 degrees: the text is rendered upright into
-   a buffer of its own extent, rotated and inked pixel by pixel onto the face.
-   On the left bar it turns counter-clockwise, on the right clockwise, so the
-   bottom edge of the text faces the media. */
+ * a buffer of its own extent, rotated and inked pixel by pixel onto the face.
+ * On the left bar it turns counter-clockwise, on the right clockwise, so the
+ * bottom edge of the text faces the media. */
 static void paint_rotated_label(UIBar* bar, HDC dc, const wchar_t* text, COLORREF ink,
                                 int tw, int th, int w, int h, bool ccw)
 {
@@ -365,7 +365,7 @@ static void paint_rotated_label(UIBar* bar, HDC dc, const wchar_t* text, COLORRE
     if (!text_dc) return;
 
     /* The upright text is rendered on its own DC: CreateDIBSection selects the
-       new bitmap into the DC it is handed, so it must not be the face's. */
+     * new bitmap into the DC it is handed, so it must not be the face's. */
     unsigned char* bits = NULL;
     HBITMAP bmp = CreateDIBSection(text_dc, &bmi, DIB_RGB_COLORS, (void**)&bits, NULL, 0);
     if (!bmp || !bits) { gle_warnif(!DeleteDC(text_dc)); return; }
@@ -406,7 +406,7 @@ static void paint_rotated_label(UIBar* bar, HDC dc, const wchar_t* text, COLORRE
 }
 
 /* The time label: its text centred on the face, turned along the bar for a
-   left or right bar. */
+ * left or right bar. */
 static void paint_label_text(UIBar* bar, HDC dc, int w, int h,
                              const UIBarControl* c, int state)
 {
@@ -441,7 +441,7 @@ static void paint_label_text(UIBar* bar, HDC dc, int w, int h,
 }
 
 /* The zoom-mode button: the glyph of the rule the media is under, with the
-   number of a custom level lettered to its right. */
+ * number of a custom level lettered to its right. */
 static void paint_zoom_mode(UIBar* bar, HDC dc, int w, int h, int state)
 {
     char level[16];

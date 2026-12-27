@@ -6,17 +6,17 @@
 #include <stdint.h>
 
 /* --------------------------------------------------------------------------
-    pixel.h - one 8-bit BGRA pixel as a single value.
-    Memory layout is B8G8R8A8 (the order GDI reads a 32-bit DIB), so storing a
-    `pixel_bgra` writes its blue channel to the lowest byte: on the little-endian
-    x86/ARM targets this app builds for, the value is (a << 24) | (r << 16) |
-    (g << 8) | b. Channels are always taken in B, G, R, A order. A colour comes from
-    its components through pixel_bgra_of(), never from a packed value.
+ * pixel.h - one 8-bit BGRA pixel as a single value.
+ * Memory layout is B8G8R8A8 (the order GDI reads a 32-bit DIB), so storing a
+ * `pixel_bgra` writes its blue channel to the lowest byte: on the little-endian
+ * x86/ARM targets this app builds for, the value is (a << 24) | (r << 16) |
+ * (g << 8) | b. Channels are always taken in B, G, R, A order. A colour comes from
+ * its components through pixel_bgra_of(), never from a packed value.
 
-    `color_bgr` is the same value with the alpha byte kept at 0: a colour that
-    carries no pixel. It has no alpha getter or setter; pixel_bgra_ascolor() and
-    color_bgr_aspixel() are the only way between the two types.
-    -------------------------------------------------------------------------- */
+ * `color_bgr` is the same value with the alpha byte kept at 0: a colour that
+ * carries no pixel. It has no alpha getter or setter; pixel_bgra_ascolor() and
+ * color_bgr_aspixel() are the only way between the two types.
+ * -------------------------------------------------------------------------- */
 
 typedef uint8_t pixel_channel; /* one channel of a pixel, 0..255 */
 
@@ -92,15 +92,15 @@ typedef uint32_t color_bgr;  /* Binary-compatible with pixel_bgra when alpha=0 *
 #endif /* !_DEBUG */
 
 /* A pixel as the four bytes it occupies, so a raster can be read and written as
-   whole pixels without copying bytes. The value member is not named `px`: it
-   would collide with the `px` parameter of pixel_bgra_wr. */
+ * whole pixels without copying bytes. The value member is not named `px`: it
+ * would collide with the `px` parameter of pixel_bgra_wr. */
 typedef union pixel_bgra_cell {
     pixel_bgra     value;
     pixel_channel  bytes[4];
 } pixel_bgra_cell;
 
 /* The pixel at `src`, and the write of `px` at `dst`; both point into a BGRA
-   raster. */
+ * raster. */
 #define pixel_bgra_rd(src)     (((const pixel_bgra_cell*)(src))->value)
 #define pixel_bgra_wr(dst, px) (((pixel_bgra_cell*)(dst))->value = (pixel_bgra)(px))
 

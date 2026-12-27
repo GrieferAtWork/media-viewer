@@ -13,13 +13,13 @@
 #include <string.h>
 
 /* --------------------------------------------------------------------------
-   Two-finger gestures. Pad units become screen pixels as
-   pixel = coord / pad_dimension * scale * dpi / 96, kept in thousandths of a pixel
-   so sub-pixel moves accumulate. Pinch zoom is the ratio of the fingers' distances,
-   applied as an exact factor. A frame counts only while the pointer is on this
-   window; the view is repainted after the last queued WM_INPUT of a burst.
-   doc/touchpad.md.
-   -------------------------------------------------------------------------- */
+ * Two-finger gestures. Pad units become screen pixels as
+ * pixel = coord / pad_dimension * scale * dpi / 96, kept in thousandths of a pixel
+ * so sub-pixel moves accumulate. Pinch zoom is the ratio of the fingers' distances,
+ * applied as an exact factor. A frame counts only while the pointer is on this
+ * window; the view is repainted after the last queued WM_INPUT of a burst.
+ * doc/touchpad.md.
+ * -------------------------------------------------------------------------- */
 
 /* Positions and deltas live in thousandths of a screen pixel. */
 #define MP_PER_PIXEL 1000LL
@@ -65,8 +65,8 @@ static void flush_repaint(TouchpadMotion* m)
 }
 
 /* The two fingers' midpoint in client coordinates. The pad spans the monitor the
-   window is on: a finger at the pad's right edge is at the monitor's right edge.
-   sum_x/sum_y are the two pad coordinates. */
+ * window is on: a finger at the pad's right edge is at the monitor's right edge.
+ * sum_x/sum_y are the two pad coordinates. */
 static bool finger_midpoint_client(const TouchpadMotion* m, long long sum_x, long long sum_y,
                                       ULONG max_x, ULONG max_y,
                                       int* out_x, int* out_y)
@@ -139,7 +139,7 @@ void touchpad_motion_handle_input(TouchpadMotion* m, HRAWINPUT raw_input)
 }
 
 /* Two fingers are on the pad while the newest frame reports exactly two
-   pressed contacts. */
+ * pressed contacts. */
 bool touchpad_motion_gesture_active(const TouchpadMotion* m)
 {
     return m->_pressed == 2;
@@ -150,8 +150,8 @@ bool touchpad_motion_apply(TouchpadMotion* m, size_t count,
                            ULONG max_x, ULONG max_y)
 {
     /* Pad reports are registered with RIDEV_INPUTSINK and reach this window
-       whatever has focus, so a frame counts only where a mouse would act: pointer
-       on this window, nothing stacked above it. */
+     * whatever has focus, so a frame counts only where a mouse would act: pointer
+     * on this window, nothing stacked above it. */
     bool pointer_here = window_pointer_is_over(m->_owner_window);
 
     const Config* cfg = window_config(m->_owner_window);
@@ -184,7 +184,7 @@ bool touchpad_motion_apply(TouchpadMotion* m, size_t count,
         if (old0 && old1) {
             gesture = true;
             /* Pan: the average of the two fingers' motion. The sub-pixel
-               remainder is kept for the next frame. */
+             * remainder is kept for the next frame. */
             m->_pan_accum_x += (frame[0].x_mp - old0->x_mp) + (frame[1].x_mp - old1->x_mp);
             m->_pan_accum_y += (frame[0].y_mp - old0->y_mp) + (frame[1].y_mp - old1->y_mp);
 
@@ -230,13 +230,13 @@ bool touchpad_motion_apply(TouchpadMotion* m, size_t count,
     }
 
     /* The fingers stay tracked while the pointer is away, so the gesture
-       resumes with the next frame's delta instead of a jump. */
+     * resumes with the next frame's delta instead of a jump. */
     m->_pressed = pointer_here ? pressed : 0;
     if (!gesture) forget_pan(m);
     remember_history(m, frame, pressed < 2 ? pressed : 2);
 
     /* The view is painted only after the whole burst of packets has been folded
-       in; a repaint per packet is far too costly. */
+     * in; a repaint per packet is far too costly. */
     if (applied) m->_repaint_pending = true;
     if (!more_pad_packets()) flush_repaint(m);
 

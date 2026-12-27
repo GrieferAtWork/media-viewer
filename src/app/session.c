@@ -13,14 +13,14 @@
 #include "window.h"
 
 /* --------------------------------------------------------------------------
-   A session is the state a reboot-relaunch has to come back with. The file is
-   written by the WM_QUERYENDSESSION handler under the name the process
-   registered with the restart manager, and read back by the new process.
+ * A session is the state a reboot-relaunch has to come back with. The file is
+ * written by the WM_QUERYENDSESSION handler under the name the process
+ * registered with the restart manager, and read back by the new process.
 
-   Layout: magic, flags, the window geometry, the number of view-order entries,
-   then the shown path, its description and one path per view-order entry. Every
-   string is an int32 byte count followed by UTF-8 bytes.
-   -------------------------------------------------------------------------- */
+ * Layout: magic, flags, the window geometry, the number of view-order entries,
+ * then the shown path, its description and one path per view-order entry. Every
+ * string is an int32 byte count followed by UTF-8 bytes.
+ * -------------------------------------------------------------------------- */
 
 static const char k_session_magic[4] = "MVS1";
 
@@ -54,7 +54,7 @@ char* heap_session_filename_dbg(LEAK_DBG_PARAMS)
 }
 
 /* The file this app's session end writes: the one it was given, otherwise the
-   process temp file. */
+ * process temp file. */
 char* session_file_for(Application* app)
 {
     app_assert(app != NULL);

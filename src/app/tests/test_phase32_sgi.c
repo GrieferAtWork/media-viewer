@@ -18,34 +18,34 @@
 #include "../window.h"
 
 /* --------------------------------------------------------------------------
-   Phase 32 (SGI): the .sgi/.rgb/.rgba/.bw/.int/.inta handler - the header, the
-   plane order, the bottom-row-first scanlines, the sample sizes, the alpha
-   plane, the run-length tables, cancellation and failure reports.
+ * Phase 32 (SGI): the .sgi/.rgb/.rgba/.bw/.int/.inta handler - the header, the
+ * plane order, the bottom-row-first scanlines, the sample sizes, the alpha
+ * plane, the run-length tables, cancellation and failure reports.
 
-        sgi_gray.sgi         24x16, one plane, 1 byte, seed 200.
-        sgi_rgb.sgi          20x12, three planes, 1 byte, seed 201.
-        sgi_rgba.sgi         16x10, four planes, 1 byte, seed 202.
-        sgi_rgb16.sgi        12x8, three planes, 2 bytes, seed 203.
-        sgi_rgba16.sgi       12x8, four planes, 2 bytes, seed 204.
-        sgi_rle_*.sgi        the pictures above, run-length encoded.
-        sgi_dim1.sgi         dimension 1: 5 wide, height 1 whatever ysize says.
-        sgi_dim2.sgi         dimension 2: 8x4, one plane.
-        sgi_scale16.sgi      3x2, one plane, samples 65535, 32767, 257, 256, 128, 0.
-        sgi_rle_maxrun.sgi   127x1: one token covers the whole row.
-        sgi_rle_term8/16.sgi terminators written as 80 and 00 80.
-        sgi_rle_unsort.sgi   10x4, 2-byte samples: blocks out of table order,
-                             with gaps, odd offsets and one reused block.
-        sgi_rle_extra.sgi    a row finished before its block ends.
-        sgi_*bad*.sgi        headers that refuse themselves.
-        sgi_le.sgi           the magic read little endian.
-        sgi_truncated.sgi    a head of 300 bytes.
-        sgi_cut.sgi          plain pixel data cut after 3 of 8 scanlines.
-        sgi_huge.sgi         65535x65535 with 4 planes of 2-byte samples.
-        sgi_rle_*bad*.sgi    tables and blocks that refuse themselves.
-        sgi_odd.bin          sgi bytes under an unknown extension.
-        sgi_as_txt.txt       sgi bytes under a text extension.
-        png_as_sgi.sgi       a PNG under an sgi name.
-     -------------------------------------------------------------------------- */
+ *      sgi_gray.sgi         24x16, one plane, 1 byte, seed 200.
+ *      sgi_rgb.sgi          20x12, three planes, 1 byte, seed 201.
+ *      sgi_rgba.sgi         16x10, four planes, 1 byte, seed 202.
+ *      sgi_rgb16.sgi        12x8, three planes, 2 bytes, seed 203.
+ *      sgi_rgba16.sgi       12x8, four planes, 2 bytes, seed 204.
+ *      sgi_rle_*.sgi        the pictures above, run-length encoded.
+ *      sgi_dim1.sgi         dimension 1: 5 wide, height 1 whatever ysize says.
+ *      sgi_dim2.sgi         dimension 2: 8x4, one plane.
+ *      sgi_scale16.sgi      3x2, one plane, samples 65535, 32767, 257, 256, 128, 0.
+ *      sgi_rle_maxrun.sgi   127x1: one token covers the whole row.
+ *      sgi_rle_term8/16.sgi terminators written as 80 and 00 80.
+ *      sgi_rle_unsort.sgi   10x4, 2-byte samples: blocks out of table order,
+ *                           with gaps, odd offsets and one reused block.
+ *      sgi_rle_extra.sgi    a row finished before its block ends.
+ *      sgi_*bad*.sgi        headers that refuse themselves.
+ *      sgi_le.sgi           the magic read little endian.
+ *      sgi_truncated.sgi    a head of 300 bytes.
+ *      sgi_cut.sgi          plain pixel data cut after 3 of 8 scanlines.
+ *      sgi_huge.sgi         65535x65535 with 4 planes of 2-byte samples.
+ *      sgi_rle_*bad*.sgi    tables and blocks that refuse themselves.
+ *      sgi_odd.bin          sgi bytes under an unknown extension.
+ *      sgi_as_txt.txt       sgi bytes under a text extension.
+ *      png_as_sgi.sgi       a PNG under an sgi name.
+ * -------------------------------------------------------------------------- */
 
 /* ------------------------------------------------------------- fixture helpers */
 
@@ -302,7 +302,7 @@ static void t32_5_planes_are_separate_and_rows_bottom_first(void)
     }
 
     /* The plane order is red, green, blue: the stored planes are not the BGRA
-       order the viewer draws with. */
+     * order the viewer draws with. */
     Image im;
     image_init(&im, test_app());
     if (sgi_decode("sgi_rgb.sgi", &im))
@@ -370,7 +370,7 @@ static void t32_8_two_byte_samples_are_scaled(void)
         expect(im.w == 3 && im.h == 2, "sgi_scale16.sgi decoded to %dx%d", im.w, im.h);
 
         /* Scanline 0 is the bottom row, so the samples written first sit in
-           display row 1. */
+         * display row 1. */
         pixel_bgra want[6];
         for (int x = 0; x < 3; ++x) {
             int v = fixture_sgi_scaled(stored[x]);
@@ -407,7 +407,7 @@ static void t32_9_dimensions_one_and_two_hold_one_plane(void)
     }
 
     /* A one-scanline picture ignores its ysize: the header says 7, the picture
-       has one row. */
+     * has one row. */
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
     if (sgi_open("sgi_dim1.sgi", true, NULL, NULL, &ctx, &info) == LOAD_OK) {
@@ -488,7 +488,7 @@ static void t32_11_runs_and_terminators(void)
     }
 
     /* A row is complete once it holds its samples: the bytes after it carry
-       nothing. */
+     * nothing. */
     image_init(&im, test_app());
     if (sgi_decode("sgi_rle_extra.sgi", &im)) {
         expect(im.w == 6 && im.h == 1, "sgi_rle_extra.sgi decoded to %dx%d", im.w, im.h);
@@ -734,7 +734,7 @@ static void t32_19_cancellation_stops_the_decode(void)
     expect(done.calls == 1, "the first frame stopped after %d checks", done.calls);
 
     /* The row walk checks the predicate before every scanline: with 16 rows
-       the fifth check trips. */
+     * the fifth check trips. */
     done.calls = 0; done.stop_at = 5;
     expect(sgi_handler()->first(ctx, &out, true, &fi, counter_cancel, &done) == LOAD_CANCELLED,
            "the scanline walk ignored the cancellation");

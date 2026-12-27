@@ -11,16 +11,16 @@
 #include "../util.h"
 
 /* gifcap is included as source: jo_gif.c brings the writer and its LZW encoder
-   (which the hand-built frames below reuse), kdtree.c the palette search. */
+ * (which the hand-built frames below reuse), kdtree.c the palette search. */
 #include "../../external/gifcap/jo_gif.h"
 #include "../../external/gifcap/kdtree.c"
 #include "../../external/gifcap/jo_gif.c"
 
 /* --------------------------------------------------------------------------
-   The fixture palette: index 0 is gifcap's transparent delta marker; 1..255
-   repeat 64 colours whose channels step by 85, so a nearest-colour search can
-   never miss, and no drawn colour is pure black.
-   -------------------------------------------------------------------------- */
+ * The fixture palette: index 0 is gifcap's transparent delta marker; 1..255
+ * repeat 64 colours whose channels step by 85, so a nearest-colour search can
+ * never miss, and no drawn colour is pure black.
+ * -------------------------------------------------------------------------- */
 static const int g_levels[4] = { 0, 85, 170, 255 };
 
 void fixture_gif_color(int index, int* r, int* g, int* b)
@@ -195,7 +195,7 @@ bool fixture_write_gif_frames(const char* name, int w, int h, int loop,
 }
 
 /* The same frames, with the file's last 30 bytes gone: the frame data runs off
-   the end of the file. */
+ * the end of the file. */
 bool fixture_write_gif_truncated(const char* name, int w, int h,
                                  const GifFrameSpec* frames, int count)
 {
@@ -299,7 +299,7 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_anim4_gif)
 DEFINE_REQUIRE_FIXTURE(require_fixture_slow75_gif)
 {
     /* Seventy-five frames held one second each: long enough for a frame
-       reference to reach minutes. */
+     * reference to reach minutes. */
     int* px     = (int*)malloc((size_t)8 * 8 * 75 * sizeof(int));
     int* delay  = (int*)malloc((size_t)75 * sizeof(int));
     if (px && delay) {
@@ -329,7 +329,7 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_anim_once_gif)
 DEFINE_REQUIRE_FIXTURE(require_fixture_delta_gif)
 {
     /* Frame 1 redraws only its left half; the unchanged right half arrives as
-       gifcap's transparent delta entry and must not erase frame 0. */
+     * gifcap's transparent delta entry and must not erase frame 0. */
     int* px = (int*)malloc((size_t)16 * 16 * 2 * sizeof(int));
     if (!px) return;
     for (int f = 0; f < 2; ++f)
@@ -394,7 +394,7 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_no_palette_gif)
 DEFINE_REQUIRE_FIXTURE(require_fixture_noisy_gif)
 {
     /* A frame big enough for its compressed data to span several sub-blocks:
-       cancellation has something to stop in the middle of. */
+     * cancellation has something to stop in the middle of. */
     int* px = (int*)malloc((size_t)100 * 100 * 3 * sizeof(int));
     if (!px) return;
     for (int f = 0; f < 3; ++f)

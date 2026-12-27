@@ -2,8 +2,7 @@
  * hid.h - the HID parsing helpers reached through LoadLibrary/GetProcAddress.
  * Nothing links against hid.lib: every entry point is a function pointer in the
  * LibHid singleton, which comes up the first time a pad is opened and stays for
- * the life of the process. doc/touchpad.md.
- */
+ * the life of the process. doc/touchpad.md. */
 #ifndef APP_DYNLIB_HID_H
 #define APP_DYNLIB_HID_H
 

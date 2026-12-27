@@ -38,11 +38,11 @@ typedef struct MediaSplit {            /* members are private to split.c (_) */
     Media*     _prev_a;    /* [0..1] [owned] side A of the unit this one replaced */
     Media*     _prev_b;    /* [0..1] [owned] likewise for side B */
     char*      _item;      /* [0..1] [owned] the entry on the pipeline, NULL before
-                            the first split_show */
+                            * the first split_show */
     char*      _a_path;    /* [0..1] [owned] the file _a decodes */
     char*      _b_path;    /* [0..1] [owned] the file _b decodes */
     char*      _left_path; /* [0..1] [owned] the file the side A object the cursor
-                            left decodes; NULL before the first navigation */
+                            * left decodes; NULL before the first navigation */
     PreloadCache _cache_prev; /* the entries behind the cursor, decoded in advance */
     PreloadCache _cache_next; /* the entries ahead of it */
 } MediaSplit;

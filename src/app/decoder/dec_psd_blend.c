@@ -6,10 +6,10 @@
 #include <stdint.h>
 
 /* --------------------------------------------------------------------------
-   Photoshop's blend modes. A layer record names its mode by a fourcc read big
-   endian; an unknown key composites as normal. The hue, saturation, colour and
-   luminosity modes work in hue/saturation/brightness. doc/decoders/psd.md.
-   -------------------------------------------------------------------------- */
+ * Photoshop's blend modes. A layer record names its mode by a fourcc read big
+ * endian; an unknown key composites as normal. The hue, saturation, colour and
+ * luminosity modes work in hue/saturation/brightness. doc/decoders/psd.md.
+ * -------------------------------------------------------------------------- */
 
 static float clamp01(float v)
 {
@@ -242,7 +242,7 @@ static pixel_bgra blend_pixel(int mode, pixel_bgra canvas, pixel_bgra layer)
 }
 
 /* Dissolve scatters the layer: at each pixel the layer either lands or does
-   not, decided by a fixed pattern over the pixel position. */
+ * not, decided by a fixed pattern over the pixel position. */
 static bool dissolve_keeps(int x, int y, int alpha)
 {
     if (alpha >= 255) return true;

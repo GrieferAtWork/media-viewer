@@ -5,10 +5,10 @@
 #include "../pixel.h"   /* pixel_bgra */
 
 /* --------------------------------------------------------------------------
-   fixtures_jxl.h - JPEG XL fixtures. The vendored libjxl encoder writes them
-   losslessly, so every decoded pixel is exactly the seeded one.
-   doc/decoders/jxl.md.
-   -------------------------------------------------------------------------- */
+ * fixtures_jxl.h - JPEG XL fixtures. The vendored libjxl encoder writes them
+ * losslessly, so every decoded pixel is exactly the seeded one.
+ * doc/decoders/jxl.md.
+ * -------------------------------------------------------------------------- */
 
 /* One codestream frame: a layer of the picture. */
 typedef struct JxlLayerSpec {
@@ -43,7 +43,7 @@ extern const JxlLayerSpec JXL_LAYERS_ADD[];
 extern const JxlLayerSpec JXL_LAYERS_ANIM[];
 
 /* The pixel the picture composites to at (x, y) after the frames up to `up_to`
-   (-1: all of them), painted with `visible` (NULL: every one painted). */
+ * (-1: all of them), painted with `visible` (NULL: every one painted). */
 pixel_bgra fixture_jxl_composite(const JxlSpec* spec, int up_to,
                                  const bool* visible, int x, int y);
 

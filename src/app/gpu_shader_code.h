@@ -1,6 +1,6 @@
 /* gpu_shader_code.h - the media pane shader compiled to DXBC (vs_5_0 and
-   ps_5_0). Generated artifact: regenerate with tools/shader-embed whenever
-   src/app/gpu_shader.hlsl changes. */
+ * ps_5_0). Generated artifact: regenerate with tools/shader-embed whenever
+ * src/app/gpu_shader.hlsl changes. */
 #ifndef APP_GPU_SHADER_CODE_H
 #define APP_GPU_SHADER_CODE_H
 

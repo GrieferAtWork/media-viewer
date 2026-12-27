@@ -17,19 +17,19 @@
 #include "../window.h"
 
 /* --------------------------------------------------------------------------
-   Phase 38 (PSD/PSB): libopenpsd parses the file, the handler composites the
-   layers itself with the visibility the caller hands it, and the flattened
-   preview plane becomes the thumbnail.
+ * Phase 38 (PSD/PSB): libopenpsd parses the file, the handler composites the
+ * layers itself with the visibility the caller hands it, and the flattened
+ * preview plane becomes the thumbnail.
 
-           psd_flat.psd         8x8, one opaque full-canvas layer, seeded.
-           psd_preview.psd      16x12, one layer plus a preview plane from a
-                                different seed.
-           psd_stack.psd        20x15, "Top", "Right", a group marker, a hidden
-                                "Hidden", "Bottom".
-           psd_alpha.psd        12x10, a half-alpha layer over a solid base.
-           psd_psb.psb          40x30 large-format, two layers, preview.
-           psd_nolayer.psd      6x6, empty layer section, preview only.
-           ---------------------------------------------------------------- */
+ *         psd_flat.psd         8x8, one opaque full-canvas layer, seeded.
+ *         psd_preview.psd      16x12, one layer plus a preview plane from a
+ *                              different seed.
+ *         psd_stack.psd        20x15, "Top", "Right", a group marker, a hidden
+ *                              "Hidden", "Bottom".
+ *         psd_alpha.psd        12x10, a half-alpha layer over a solid base.
+ *         psd_psb.psb          40x30 large-format, two layers, preview.
+ *         psd_nolayer.psd      6x6, empty layer section, preview only.
+ *         ---------------------------------------------------------------- */
 
 static const Loader* psd_handler(void)
 {
@@ -75,8 +75,8 @@ static LoaderCtx* psd_open_fixture(const char* fixture, const Loader* l)
 }
 
 /* The picture of `fixture` composited with the visibility `want` (NULL: the
-   visibility the file carries). `out_layers`/`out_count` come out holding the
-   array the handler built, which the caller owns. */
+ * visibility the file carries). `out_layers`/`out_count` come out holding the
+ * array the handler built, which the caller owns. */
 static void psd_picture(const char* fixture, const bool* want, int want_count,
                         Image* out, LayerState** out_layers, int* out_count)
 {
@@ -296,7 +296,7 @@ static void t38_5_a_layer_hidden_in_the_file_is_not_painted(void)
 static void t38_6_every_blend_mode_composites(void)
 {
     /* Canvas (200,120,80) with a full-canvas layer (60,180,140) on top: the
-       value each blend mode produces at every pixel. */
+     * value each blend mode produces at every pixel. */
     static const struct { const char* key; int r, g, b; } g_expect[] = {
         { "norm",  60, 180, 140 },
         { "diss",  60, 180, 140 },
@@ -380,7 +380,7 @@ static void t38_7_dissolve_scatters_the_layer(void)
     loader_layers_free(out, count);
 
     /* Half-opaque pixels land on the canvas where the pattern kept them; the
-       rest stay exactly as they were. */
+     * rest stay exactly as they were. */
     pixel_bgra kept   = pixel_bgra_of(130, 130, 130, 255);
     pixel_bgra canvas = pixel_bgra_of(10, 10, 10, 255);
 

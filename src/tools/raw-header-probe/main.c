@@ -1,7 +1,7 @@
 /* raw-header-probe: run the LibRaw header probe over a file (or a raw byte
-   string) and print whether identify() recognised a raw format.
-   Usage: raw-header-probe.exe <file> [<file>...]
-          raw-header-probe.exe --hex "<hex bytes>" [<hex bytes>...] */
+ * string) and print whether identify() recognised a raw format.
+ * Usage: raw-header-probe.exe <file> [<file>...]
+ *        raw-header-probe.exe --hex "<hex bytes>" [<hex bytes>...] */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

@@ -11,26 +11,26 @@
 #include "../util.h"
 
 /* --------------------------------------------------------------------------
-    | bytes | contents                                             |
-    |-------|------------------------------------------------------|
-    | 0..3  | 0A, version 5, compression 1, bits per plane        |
-    | 4..11 | min x, min y, max x, max y                          |
-    | 12..15| dpi x, dpi y                                        |
-    | 16..63| the 16-colour palette                               |
-    | 64    | 0                                                   |
-    | 65..67| plane count, bytes of one plane of a scanline       |
-    | 68..73| palette mode, source screen x, source screen y      |
-    | 74..127| zeros                                              |
-    | then  | run-length encoded rows, plane by plane             |
-    | then  | 0C + 768 palette bytes, for an 8-bit indexed page   |
+ * | bytes | contents                                             |
+ * |-------|------------------------------------------------------|
+ * | 0..3  | 0A, version 5, compression 1, bits per plane        |
+ * | 4..11 | min x, min y, max x, max y                          |
+ * | 12..15| dpi x, dpi y                                        |
+ * | 16..63| the 16-colour palette                               |
+ * | 64    | 0                                                   |
+ * | 65..67| plane count, bytes of one plane of a scanline       |
+ * | 68..73| palette mode, source screen x, source screen y      |
+ * | 74..127| zeros                                              |
+ * | then  | run-length encoded rows, plane by plane             |
+ * | then  | 0C + 768 palette bytes, for an 8-bit indexed page   |
 
-   A .dcx prefixes its pages with B1 68 DE 3A and one little-endian offset per
-   page, ended by 00 00 00 00.
+ * A .dcx prefixes its pages with B1 68 DE 3A and one little-endian offset per
+ * page, ended by 00 00 00 00.
 
-   An indexed page indexes its palette at fixture_pcx_index; a true colour page
-   carries fixture_expected_pixel per pixel, and a fourth plane the alpha from
-   fixture_alpha_at. fixture_pcx_pixel is what the assertions read back.
-   -------------------------------------------------------------------------- */
+ * An indexed page indexes its palette at fixture_pcx_index; a true colour page
+ * carries fixture_expected_pixel per pixel, and a fourth plane the alpha from
+ * fixture_alpha_at. fixture_pcx_pixel is what the assertions read back.
+ * -------------------------------------------------------------------------- */
 
 #define PCX_HEADER_BYTES 128
 
@@ -49,7 +49,7 @@ static void put32(unsigned char* p, unsigned v)
 }
 
 /* The declared width of one plane of a scanline: bits padded to a whole byte,
-   then to an even byte. */
+ * then to an even byte. */
 static int pcx_stride(int w, int bits)
 {
     int bytes = (w * bits + 7) / 8;
@@ -118,7 +118,7 @@ static unsigned char* scanline_bytes(unsigned int seed, const PcxPageSpec* s,
 }
 
 /* Run-length encoding: a run of three or more, or any value of 0xC0 and above,
-   goes out as a length/value pair; a pair carries at most 63 bytes. */
+ * goes out as a length/value pair; a pair carries at most 63 bytes. */
 static void rle_encode(Buf* out, const unsigned char* row, size_t n)
 {
     size_t i = 0;
@@ -389,7 +389,7 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_pcx_as_txt_txt)
 DEFINE_REQUIRE_FIXTURE(require_fixture_pcx_planes_pcx)
 {
     /* A header the type probe cannot confirm: the extension decides, and the
-       decoder reports why the page is unreadable. */
+     * decoder reports why the page is unreadable. */
     fixture_write_pcx_header("pcx_planes.pcx", &pcx_rgb, 5, 1, -1);
 }
 

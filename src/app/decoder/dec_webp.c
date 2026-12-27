@@ -13,12 +13,12 @@
 #include "../stream.h"
 
 /* --------------------------------------------------------------------------
-   libwebp, delivering the canvas as 8-bit BGRA: the file is read whole into
-   memory, the animation decoder composites each frame onto the canvas (blend
-   "over", disposal as the ANMF flags say) and hands out full-canvas frames.
-   A frame is the unit of work the cancel predicate is consulted at; reading the
-   file is done in WEBP_READ_BLOCK blocks. doc/decoders/webp.md.
-   -------------------------------------------------------------------------- */
+ * libwebp, delivering the canvas as 8-bit BGRA: the file is read whole into
+ * memory, the animation decoder composites each frame onto the canvas (blend
+ * "over", disposal as the ANMF flags say) and hands out full-canvas frames.
+ * A frame is the unit of work the cancel predicate is consulted at; reading the
+ * file is done in WEBP_READ_BLOCK blocks. doc/decoders/webp.md.
+ * -------------------------------------------------------------------------- */
 
 #define WEBP_READ_BLOCK 4096
 
@@ -62,7 +62,7 @@ static void webp_release(WebpCtx* c)
 }
 
 /* The whole file into c->data. 1: read; 0: failed (reason in the last-error
-   slot); -1: cancelled. */
+ * slot); -1: cancelled. */
 static int webp_read_all(WebpCtx* c, CancelCheckFn cancel, void* cancel_cookie)
 {
     Buf    bit;
@@ -95,7 +95,7 @@ static int webp_read_all(WebpCtx* c, CancelCheckFn cancel, void* cancel_cookie)
 }
 
 /* Decode the frame at the walk's cursor into `into`, moving the cursor.
-   1: delivered; 0: exhausted; -1: failed (reason in the last-error slot). */
+ * 1: delivered; 0: exhausted; -1: failed (reason in the last-error slot). */
 static int webp_fetch(WebpCtx* c, Image* into)
 {
     uint8_t* canvas;
@@ -114,7 +114,7 @@ static int webp_fetch(WebpCtx* c, Image* into)
 }
 
 /* Start the walk over: the canvas is cleared by the decoder's own key-frame
-   handling. */
+ * handling. */
 static void webp_rewind(WebpCtx* c)
 {
     WebPAnimDecoderReset(c->anim);
@@ -200,7 +200,7 @@ LoadStatus dec_webp_open(ByteSource* src, const LoaderOptions* opts,
     }
 
     /* A still whose bitstream carries no alpha is opaque: the canvas is the
-       image. An animation's canvas can hold pixels no frame ever paints. */
+     * image. An animation's canvas can hold pixels no frame ever paints. */
     c->opaque = (c->frames == 1 && !features.has_alpha);
 
     info->width   = c->w;
@@ -280,7 +280,7 @@ LoadStatus dec_webp_seek(LoaderCtx* ctx_, int frame_index, Image* out, FrameInfo
     if (cancel && cancel(cancel_cookie)) return LOAD_CANCELLED;
 
     /* The walk only moves forward, so an index at or behind the cursor starts
-       it over and runs up to the frame asked for. */
+     * it over and runs up to the frame asked for. */
     if (frame_index <= c->cursor) webp_rewind(c);
 
     while (c->cursor < frame_index) {

@@ -54,7 +54,7 @@ void test_composite_band(Window* win)
 }
 
 /* The harness pins `control-bar-visibility` to `never`; a test that needs the
-   band switches it on. */
+ * band switches it on. */
 void test_bar_on(Window* win)
 {
     app_assert(win != NULL);
@@ -109,9 +109,9 @@ static const color_bgr outline_colour = color_bgr_of(0, 0, 255);   /* red */
 static const color_bgr marker_colour  = color_bgr_of(0, 255, 255); /* yellow */
 
 /* Write a PNG of the picture with the compared region outlined in red and the
-   offending pixel filled yellow, so a failing pixel assertion is debuggable
-   without eyeballing the GUI. The first failure of a test writes
-   `fail-<id>.png`; later ones of the same test get a `-<n>` suffix. */
+ * offending pixel filled yellow, so a failing pixel assertion is debuggable
+ * without eyeballing the GUI. The first failure of a test writes
+ * `fail-<id>.png`; later ones of the same test get a `-<n>` suffix. */
 void test_failure_image(const Frame* f, int x0, int y0, int x1, int y1,
                         int bad_x, int bad_y)
 {
@@ -150,8 +150,8 @@ void test_failure_image(const Frame* f, int x0, int y0, int x1, int y1,
 }
 
 /* Write a coverage mask (one byte per cell, 0 = empty, 255 = fully covered) as a
-   grey picture, so glyph coverage failures are reviewable the same way pixels
-   are. Two masks go side by side, separated by a black column. */
+ * grey picture, so glyph coverage failures are reviewable the same way pixels
+ * are. Two masks go side by side, separated by a black column. */
 void test_failure_mask(const unsigned char* first, int w, int h,
                        const unsigned char* second, int w2, int h2)
 {
@@ -221,10 +221,10 @@ static bool regions_comparable(const Frame* a, int x0, int y0, int x1, int y1,
 }
 
 /* Compare the region (x0,y0)-(x1,y1) of `a` with the equally sized region of
-   `b` that starts at (bx0,by0); `b == NULL` compares against the solid colour
-   `want`. The first pixel whose channels differ by more than `tolerance` is
-   reported and written to the failure image. `check_alpha` says whether the
-   alpha channel takes part in the comparison. */
+ * `b` that starts at (bx0,by0); `b == NULL` compares against the solid colour
+ * `want`. The first pixel whose channels differ by more than `tolerance` is
+ * reported and written to the failure image. `check_alpha` says whether the
+ * alpha channel takes part in the comparison. */
 static void expect_region_against(const Frame* a, int x0, int y0, int x1, int y1,
                                   const Frame* b, int bx0, int by0,
                                   pixel_bgra want, int tolerance,
@@ -260,7 +260,7 @@ static void expect_region_against(const Frame* a, int x0, int y0, int x1, int y1
 }
 
 /* Every assertion below takes the message as a format: the arguments are only
-   consumed when the check fails. */
+ * consumed when the check fails. */
 void expect_region_is(const Frame* f, int x0, int y0, int x1, int y1,
                       pixel_bgra want, const char* format, ...)
 {
@@ -290,7 +290,7 @@ void expect_region_like(const Frame* a, int x0, int y0, int x1, int y1,
 }
 
 /* The same with the alpha channel ignored: a device capture keeps the media's
-   alpha in the texel while the composite flattens it to opaque. */
+ * alpha in the texel while the composite flattens it to opaque. */
 void expect_region_like_rgb(const Frame* a, int x0, int y0, int x1, int y1,
                             const Frame* b, int bx0, int by0,
                             int tolerance, const char* format, ...)
@@ -312,7 +312,7 @@ void expect_region_rgb_is(const Frame* a, int x0, int y0, int x1, int y1,
 }
 
 /* Fail when the two regions are pixel-for-pixel identical: the picture must show
-   a difference. The region is dumped without a marked pixel. */
+ * a difference. The region is dumped without a marked pixel. */
 static void expect_region_differs_v(const Frame* a, int x0, int y0, int x1, int y1,
                                     const Frame* b, int bx0, int by0,
                                     const char* format, va_list ap)
@@ -355,7 +355,7 @@ static bool rgb_close(pixel_bgra a, pixel_bgra b, int tolerance)
 }
 
 /* At least `min` pixels of the region must differ in RGB from `base`: a face that
-   paints nothing fails and is dumped for review. */
+ * paints nothing fails and is dumped for review. */
 static void expect_region_ink_v(const Frame* a, int x0, int y0, int x1, int y1,
                                 pixel_bgra base, int min, const char* format, va_list ap)
 {
@@ -400,7 +400,7 @@ void expect_region_has_ink(const Frame* a, int x0, int y0, int x1, int y1,
 }
 
 /* The region must hold between `min` and `max` pixels close to `want`: glyph ink
-   that is missing, or ink that should be gone, is dumped for review. */
+ * that is missing, or ink that should be gone, is dumped for review. */
 static void expect_region_colour_count_v(const Frame* a, int x0, int y0, int x1, int y1,
                                          pixel_bgra want, int tolerance,
                                          int min, int max, const char* format, va_list ap)
@@ -638,7 +638,7 @@ void test_probe_begin(void) { TestContext* ctx = test_context(); ctx->probe_dept
 int  test_probe_end(void)   { TestContext* ctx = test_context(); if (ctx->probe_depth > 0) ctx->probe_depth--; return ctx->probe_failures; }
 
 /* Wall-clock time spent inside a budget freeze (test_budget_pause/resume) is not
-   charged to the running test: the clock reads as if it stood still while frozen. */
+ * charged to the running test: the clock reads as if it stood still while frozen. */
 static long long live_elapsed_ms(void)
 {
     TestContext* ctx = test_context();
@@ -681,7 +681,7 @@ long long test_elapsed_ms(void)     { return live_elapsed_ms(); }
 bool       test_budget_tripped(void) { return live_elapsed_ms() > TEST_BUDGET_MS; }
 
 /* Pure predicate, so the budget rule itself is verifiable without burning
-   wall-clock time. */
+ * wall-clock time. */
 bool test_budget_would_trip(long long ms) { return ms > TEST_BUDGET_MS; }
 
 /* The attempt after which a slow test is no longer re-run and is failed. */
@@ -690,10 +690,10 @@ bool test_budget_is_last_attempt(int attempt) { return attempt >= TEST_BUDGET_AT
 int test_failure_count(void) { return test_context()->failure_count; }
 
 /* ---------------------------------------------------------------- private files
-   Every file a test creates, rewrites or deletes sits in a directory named
-   after the test and the thread that runs it, so no test ever touches a fixture
-   another test is reading or watching.
-   -------------------------------------------------------------- */
+ * Every file a test creates, rewrites or deletes sits in a directory named
+ * after the test and the thread that runs it, so no test ever touches a fixture
+ * another test is reading or watching.
+ * -------------------------------------------------------------- */
 
 /* Delete a directory and everything inside it. */
 static void remove_tree(const char* dir)
@@ -865,11 +865,10 @@ bool test_write_txt(const char* name, const char* utf8_text)
 }
 
 /* ---------------------------------------------------------------- scene helpers
-   Every UI test builds and tears down a scene the same way, both times running
-   ui_invalidate() so the composite is current before a frame is captured.
-   test_run_all pins the zoom to 100%, so a screen pixel equals the media pixel
-   under it.
-*/
+ * Every UI test builds and tears down a scene the same way, both times running
+ * ui_invalidate() so the composite is current before a frame is captured.
+ * test_run_all pins the zoom to 100%, so a screen pixel equals the media pixel
+ * under it. */
 static Frame* scene_capture(Window* win, int w, int h, int logical)
 {
     if (logical) test_window_set_size_logical(win, w, h);
@@ -891,7 +890,7 @@ Frame* test_scene(Window* win, const char* fixture, int w, int h)
 }
 
 /* The size is logical, so band and control geometry can be asserted in logical
-   pixels whatever the display DPI is. */
+ * pixels whatever the display DPI is. */
 Frame* test_scene_logical(Window* win, const char* fixture, int logical_w, int logical_h)
 {
     char* path = fixture_path(fixture);
@@ -967,7 +966,7 @@ void test_posstore_on(void)
 }
 
 /* One database per test thread, in that test's private directory: doc/harness.md.
-   Caller frees the string. */
+ * Caller frees the string. */
 char* test_posstore_path(void)
 {
     return test_private_path("positions.db");

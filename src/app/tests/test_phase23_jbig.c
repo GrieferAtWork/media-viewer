@@ -21,18 +21,18 @@
 #include "../window.h"
 
 /* --------------------------------------------------------------------------
-   Phase 23 (JBIG): the libjbig handler - routing, geometry, bi-level and
-   multi-plane pixels, planes whose width is not a byte multiple, progressive
-   layers, stripes, cancellation, failure reports and on-screen still media.
+ * Phase 23 (JBIG): the libjbig handler - routing, geometry, bi-level and
+ * multi-plane pixels, planes whose width is not a byte multiple, progressive
+ * layers, stripes, cancellation, failure reports and on-screen still media.
 
-   jbg_mono.jbg    24x18 bi-level, seed 30.
-   jbg_wide.jbg    13x9 bi-level, seed 31.
-   jbg_gray.jbg    16x12, 4 planes (16 gray levels), seed 32.
-   jbg_gray8.jbg   8x8, 8 planes, seed 33.
-   jbg_layers.jbg  32x24 bi-level over 2 resolution layers, seed 34.
-   jbg_stripes.jbg 20x16 bi-level, 2 lines per stripe, seed 35.
-   jbg_plain.jbg   12x10 bi-level, no ordering bits, no prediction, seed 36.
-   -------------------------------------------------------------------------- */
+ * jbg_mono.jbg    24x18 bi-level, seed 30.
+ * jbg_wide.jbg    13x9 bi-level, seed 31.
+ * jbg_gray.jbg    16x12, 4 planes (16 gray levels), seed 32.
+ * jbg_gray8.jbg   8x8, 8 planes, seed 33.
+ * jbg_layers.jbg  32x24 bi-level over 2 resolution layers, seed 34.
+ * jbg_stripes.jbg 20x16 bi-level, 2 lines per stripe, seed 35.
+ * jbg_plain.jbg   12x10 bi-level, no ordering bits, no prediction, seed 36.
+ * -------------------------------------------------------------------------- */
 
 /* ---------------------------------------------------------------- helpers */
 
@@ -402,7 +402,7 @@ static void t23_11_cancellation_stops_the_decode(void)
     expect(ctx == NULL, "a cancelled open left a context behind");
 
     /* Cancelled partway through the stream: the first block is read, the second
-       is not. */
+     * is not. */
     CancelProbe probe;
     probe.calls     = 0;
     probe.stop_after = 2;

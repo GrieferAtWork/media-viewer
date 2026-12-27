@@ -7,11 +7,11 @@
 #include "../stream.h"
 
 /* --------------------------------------------------------------------------
-   dec_psd.c - Photoshop documents (.psd and .psb): the "8BPS" header, the
-   layer and mask section and the flattened composite, read through libopenpsd.
-   The document's own layer visibility is replaced by the one the caller passes
-   in FrameInfo and the picture is composited bottom-up. doc/decoders/psd.md.
-   -------------------------------------------------------------------------- */
+ * dec_psd.c - Photoshop documents (.psd and .psb): the "8BPS" header, the
+ * layer and mask section and the flattened composite, read through libopenpsd.
+ * The document's own layer visibility is replaced by the one the caller passes
+ * in FrameInfo and the picture is composited bottom-up. doc/decoders/psd.md.
+ * -------------------------------------------------------------------------- */
 
 LoadStatus dec_psd_open(ByteSource* src, const LoaderOptions* opts,
                         CancelCheckFn cancel, void* cancel_cookie,

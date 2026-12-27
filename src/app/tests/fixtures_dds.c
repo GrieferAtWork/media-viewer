@@ -9,13 +9,13 @@
 #include "../util.h"
 
 /* --------------------------------------------------------------------------
-   fixtures_dds.c - DDS fixtures for the dds reader. doc/decoders/dds.md.
-   -------------------------------------------------------------------------- */
+ * fixtures_dds.c - DDS fixtures for the dds reader. doc/decoders/dds.md.
+ * -------------------------------------------------------------------------- */
 
 #define DDS_HEADER_BYTES 124
 
 /* name, w, h, bc, bits, rm, gm, bm, am, lum, dx10, dxgi, transparent,
-   seed, alpha, mipmaps, bad_size, bad_flags, bad_pfsize, bad_bits, cut_rows */
+ * seed, alpha, mipmaps, bad_size, bad_flags, bad_pfsize, bad_bits, cut_rows */
 
 const DdsSpec DDS_RGBA      = { "dds_rgba.dds",      16, 12, 0, 32, 0xFFu,     0xFF00u,
                                 0xFF0000u,  0xFF000000u, 0, 0, 0, 0, 300, 200, 0, 0, 0, 0, 0, -1 };

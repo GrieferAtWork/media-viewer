@@ -10,7 +10,7 @@
 #include "util.h"
 
 /* The CRT reports a successful seek on a pipe handle, so re-winding is decided
-   by the kind of handle the operating system actually gave the file. */
+ * by the kind of handle the operating system actually gave the file. */
 static bool source_is_seekable(FILE* f)
 {
     app_assert(f != NULL);
@@ -44,7 +44,7 @@ bool source_open(MediaProbe* probe, ByteSource* out)
     }
 
     /* The handle cannot be re-wound: the probe's head bytes are the start of
-       the stream and are handed out before the rest of the handle. */
+     * the stream and are handed out before the rest of the handle. */
     out->file     = f;
     out->head     = probe->head;      /* stolen, not copied */
     out->head_len = probe->head_len;

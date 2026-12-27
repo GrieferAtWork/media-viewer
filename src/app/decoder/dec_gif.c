@@ -12,17 +12,17 @@
 #include "../stream.h"
 
 /* --------------------------------------------------------------------------
-   GIF: header, frame index, per-frame LZW (GIF87a/89a).
+ * GIF: header, frame index, per-frame LZW (GIF87a/89a).
 
-   open reads the header; with a re-windable handle it records every image
-   descriptor by offset, so any frame can be painted on demand. Without one the
-   blocks are read in order and frames decode as the walk reaches them; the frame
-   count is unknown until the trailer.
+ * open reads the header; with a re-windable handle it records every image
+ * descriptor by offset, so any frame can be painted on demand. Without one the
+ * blocks are read in order and frames decode as the walk reaches them; the frame
+ * count is unknown until the trailer.
 
-   Frames paint onto a logical-screen-sized canvas, which is the delivered image.
-   Disposal modes apply between frames and transparency is written as fully
-   transparent pixels, so the result is independent of visit order. doc/decoders/gif.md.
-   -------------------------------------------------------------------------- */
+ * Frames paint onto a logical-screen-sized canvas, which is the delivered image.
+ * Disposal modes apply between frames and transparency is written as fully
+ * transparent pixels, so the result is independent of visit order. doc/decoders/gif.md.
+ * -------------------------------------------------------------------------- */
 
 #define GIF_CODE_BITS 12
 #define GIF_DICT_SIZE (1 << GIF_CODE_BITS)
@@ -567,7 +567,7 @@ static bool gif_decode_pixels(GifCtx* c, int frame_index, const GifFrame* f,
     }
 
     /* The rest of this frame's compressed stream is consumed, so the cursor
-       sits on the following block marker. */
+     * sits on the following block marker. */
     while (!r.ended) {
         int blen = gif_byte(c);
         if (blen == -2) return false;
@@ -649,7 +649,7 @@ static LoadStatus gif_paint_here(GifCtx* c, const GifFrame* f,
         return c->cancelled ? LOAD_CANCELLED : LOAD_ERROR;
 
     /* A frame that fills the whole canvas with opaque pixels settles it; a
-       transparent index or a partial frame leaves pixels of the earlier canvas. */
+     * transparent index or a partial frame leaves pixels of the earlier canvas. */
     image_set_alpha(&c->canvas, gif_frame_is_whole_opaque(c, f) ? ALPHA_NO : ALPHA_UNKNOWN);
     return LOAD_OK;
 }
@@ -747,7 +747,7 @@ static LoadStatus gif_composite(GifCtx* c, int index)
 }
 
 /* A frame that covers the whole screen with opaque pixels carries its own
-   history: nothing painted before it survives. */
+ * history: nothing painted before it survives. */
 static bool gif_frame_is_whole_opaque(const GifCtx* c, const GifFrame* f)
 {
     return f->x == 0 && f->y == 0 && f->w == c->w && f->h == c->h &&

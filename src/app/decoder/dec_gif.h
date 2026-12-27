@@ -8,8 +8,8 @@
 #include "../mediatype.h"
 
 /* dec_gif.c - the GIF handler: header + block index in open, one composited
-   frame per call, LZW decompression, disposal and interlacing. A handle that
-   cannot be re-wound is read frame by frame instead. */
+ * frame per call, LZW decompression, disposal and interlacing. A handle that
+ * cannot be re-wound is read frame by frame instead. */
 
 LoadStatus dec_gif_open (ByteSource* src, const LoaderOptions* opts,
                          CancelCheckFn cancel, void* cancel_cookie,

@@ -7,11 +7,11 @@
 #include "../stream.h"
 
 /* --------------------------------------------------------------------------
-   dec_tiff.c - .tif and .tiff through libtiff: every directory of the file is
-   a page, every page a frame held forever (FRAME_DELAY_FOREVER). Classic TIFF
-   and BigTIFF, little- and big-endian, strips and tiles, through the library's
-   RGBA reader. doc/decoders/tiff.md.
-   -------------------------------------------------------------------------- */
+ * dec_tiff.c - .tif and .tiff through libtiff: every directory of the file is
+ * a page, every page a frame held forever (FRAME_DELAY_FOREVER). Classic TIFF
+ * and BigTIFF, little- and big-endian, strips and tiles, through the library's
+ * RGBA reader. doc/decoders/tiff.md.
+ * -------------------------------------------------------------------------- */
 
 LoadStatus dec_tiff_open(ByteSource* src, const LoaderOptions* opts,
                          CancelCheckFn cancel, void* cancel_cookie,

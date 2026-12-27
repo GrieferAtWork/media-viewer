@@ -5,8 +5,8 @@
 #include <string.h>
 
 /* LibRaw's C API (doc/API-C.html). LIBRAW_NODLL: the library is built as a
-   static object by src\external\libraw\build.bat, so the API symbols carry no
-   dllexport/dllimport decoration. */
+ * static object by src\external\libraw\build.bat, so the API symbols carry no
+ * dllexport/dllimport decoration. */
 #define LIBRAW_NODLL
 #include "../../external/libraw/include/libraw.h"
 
@@ -15,14 +15,14 @@
 #include "../stream.h"
 
 /* --------------------------------------------------------------------------
-   LibRaw, delivering the processed image as 8-bit BGRA. The file is read into
-   memory in RAW_READ_BLOCK blocks - LibRaw seeks around inside it while it
-   parses the metadata - and the cancel predicate is checked between blocks and
-   from LibRaw's progress callback during postprocessing. open identifies the
-   file and reports its size, load decodes the embedded bitmap preview, first
-   unpacks the raw plane and runs LibRaw's dcraw-style postprocessing over it.
-   doc/decoders/raw.md.
-   -------------------------------------------------------------------------- */
+ * LibRaw, delivering the processed image as 8-bit BGRA. The file is read into
+ * memory in RAW_READ_BLOCK blocks - LibRaw seeks around inside it while it
+ * parses the metadata - and the cancel predicate is checked between blocks and
+ * from LibRaw's progress callback during postprocessing. open identifies the
+ * file and reports its size, load decodes the embedded bitmap preview, first
+ * unpacks the raw plane and runs LibRaw's dcraw-style postprocessing over it.
+ * doc/decoders/raw.md.
+ * -------------------------------------------------------------------------- */
 
 #define RAW_READ_BLOCK 4096
 
@@ -46,8 +46,8 @@ typedef struct RawCtx {
 } RawCtx;
 
 /* LibRaw calls this 10-50 times while dcraw_process works. Returning non-zero
-   stops the processing: dcraw_process then reports LIBRAW_CANCELLED_BY_CALLBACK
-   and frees everything it had allocated. */
+ * stops the processing: dcraw_process then reports LIBRAW_CANCELLED_BY_CALLBACK
+ * and frees everything it had allocated. */
 static int raw_progress_cb(void* data, enum LibRaw_progress stage,
                            int iteration, int expected)
 {
@@ -68,7 +68,7 @@ static void raw_release(RawCtx* c)
 }
 
 /* The whole file into c->data. 1: read; 0: failed (reason in the last-error
-   slot); -1: cancelled. */
+ * slot); -1: cancelled. */
 static int raw_read_all(RawCtx* c, CancelCheckFn cancel, void* cancel_cookie)
 {
     Buf  bit;
@@ -106,7 +106,7 @@ static void raw_report(const char* stage, int code)
 }
 
 /* Any call into LibRaw that can be cut short asks this predicate: the progress
-   callback returns non-zero as soon as the loader wants the decode stopped. */
+ * callback returns non-zero as soon as the loader wants the decode stopped. */
 static void raw_hook(RawCtx* c, CancelCheckFn cancel, void* cancel_cookie)
 {
     app_assert(c != NULL);
@@ -117,8 +117,8 @@ static void raw_hook(RawCtx* c, CancelCheckFn cancel, void* cancel_cookie)
 }
 
 /* Three bytes per pixel into a four-channel BGRA buffer. `rgb` points inside a
-   LibRaw image block and stays owned by the caller.
-   Returns NULL when the allocation fails. */
+ * LibRaw image block and stays owned by the caller.
+ * Returns NULL when the allocation fails. */
 static pixel_bgra* rgb_to_bgra(const unsigned char* rgb, size_t pixels)
 {
     pixel_bgra* bgra = (pixel_bgra*)malloc(pixels * sizeof(pixel_bgra));
@@ -210,7 +210,7 @@ LoadStatus dec_raw_load(LoaderCtx* ctx_, ThumbnailSinkFn sink, void* sink_cookie
     raw_hook(c, cancel, cancel_cookie);
 
     /* A preview is a bonus: a file without one, or one whose preview LibRaw
-       hands back as JPEG, simply has no thumbnail to show. */
+     * hands back as JPEG, simply has no thumbnail to show. */
     int code = libraw_unpack_thumb(c->raw);
     if (code == LIBRAW_CANCELLED_BY_CALLBACK) return LOAD_CANCELLED;
     if (code != LIBRAW_SUCCESS) return LOAD_OK;

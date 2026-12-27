@@ -17,16 +17,16 @@
 #include "../util.h"
 
 /* --------------------------------------------------------------------------
-   Window geometry in the config: the position and size a window opens with,
-   and what a re-read of the file does to them.
-   -------------------------------------------------------------------------- */
+ * Window geometry in the config: the position and size a window opens with,
+ * and what a re-read of the file does to them.
+ * -------------------------------------------------------------------------- */
 /* --------------------------------------------------------------- T1.10 */
 
 static void t1_10_window_position(void)
 {
     Config* cfg = app_config(test_app());
     /* A window writes the geometry it is built with, so the checks for a
-       config with nothing remembered run before one exists. */
+     * config with nothing remembered run before one exists. */
     test_config_here("t1-10.ini");
 
     expect(!config_window_placement_known(cfg),
@@ -137,7 +137,7 @@ static void t1_12_window_size(void)
     expect(config_save(cfg), "the new window size was not written");
 
     /* Fullscreen is the monitor's geometry, not the window's: entering it must
-       not overwrite the remembered size or position. */
+     * not overwrite the remembered size or position. */
     int saved_w = cfg->logical_w, saved_h = cfg->logical_h;
     int saved_x = cfg->window_x, saved_y = cfg->window_y;
 
@@ -185,7 +185,7 @@ static void t1_12_window_size(void)
 /* --------------------------------------------------------------- T1.13 */
 
 /* A remembered position may legitimately be negative: the placeholder default
-   (-1) must not be confused with a real coordinate. */
+ * (-1) must not be confused with a real coordinate. */
 static void t1_13_negative_position(void)
 {
     Config* cfg = app_config(test_app());
@@ -226,10 +226,10 @@ static size_t gdi_now(void)
 static void t1_16_window_recreation_leak(void)
 {
     /* The first window built in a process takes objects that stay for the whole
-       run: the icon handles LoadImage hands out with LR_SHARED are cached by the
-       system, and the first window that has to be redrawn gets the paint surface
-       the system builds for it. Those are released with the process, so the count
-       is compared only after a window is gone, and only once they are in place. */
+     * run: the icon handles LoadImage hands out with LR_SHARED are cached by the
+     * system, and the first window that has to be redrawn gets the paint surface
+     * the system builds for it. Those are released with the process, so the count
+     * is compared only after a window is gone, and only once they are in place. */
     Window* warm = window_create(test_app(), NULL);
     if (!warm) {
         expect(false, "the test window could not be created: %s", util_last_error());
@@ -260,8 +260,8 @@ static void t1_16_window_recreation_leak(void)
 /* --------------------------------------------------------------- T1.20 */
 
 /* The show state belongs to the remembered placement, and what is remembered is
-   always the restored rectangle: the monitor-sized rectangle a maximized window
-   borrows is never recorded. */
+ * always the restored rectangle: the monitor-sized rectangle a maximized window
+ * borrows is never recorded. */
 static void t1_20_show_state_recorded(void)
 {
     Config* cfg = app_config(test_app());
@@ -287,7 +287,7 @@ static void t1_20_show_state_recorded(void)
     expect(!cfg->window_maximized, "a restored window is remembered as maximized");
 
     /* The placement the window itself reports is the restored rectangle; a show
-       state is recorded with it, not with the rectangle the monitor lends. */
+     * state is recorded with it, not with the rectangle the monitor lends. */
     WINDOWPLACEMENT place;
     place.length = sizeof(place);
     place.flags  = 0;
@@ -318,7 +318,7 @@ static void t1_20_show_state_recorded(void)
 /* --------------------------------------------------------------- T1.21 */
 
 /* The remembered placement is applied to the recreated window; forgetting the
-   placement forgets the show state with it. */
+ * placement forgets the show state with it. */
 static void t1_21_maximized_restore(void)
 {
     Config* cfg = app_config(test_app());

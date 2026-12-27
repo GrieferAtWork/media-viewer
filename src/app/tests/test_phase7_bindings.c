@@ -19,9 +19,9 @@
 #include <string.h>
 
 /* --------------------------------------------------------------------------
-   Phase 7, the bindings: how a trigger reaches a command. Keys carry modifiers,
-   mouse gestures carry an area, and one command can have several triggers.
-   -------------------------------------------------------------------------- */
+ * Phase 7, the bindings: how a trigger reaches a command. Keys carry modifiers,
+ * mouse gestures carry an area, and one command can have several triggers.
+ * -------------------------------------------------------------------------- */
 
 static void bar_always(Window* win)
 {
@@ -53,7 +53,7 @@ static bool bound_gesture(Command cmd, int gesture, int area)
 /* -------------------------------------------------------------- T7.105 */
 
 /* The multimedia keys are plain key codes: they run the commands the config
-   binds them to, exactly like any other key. */
+ * binds them to, exactly like any other key. */
 static void t7_105_multimedia_keys(Window* win)
 {
     require_fixture_anim4_gif();
@@ -97,7 +97,7 @@ static void t7_105_multimedia_keys(Window* win)
 /* -------------------------------------------------------------- T7.55 */
 
 /* The mouse back and forward buttons navigate, in the display area as well as in
-   the control-bar band: they are bound to the "anywhere" area. */
+ * the control-bar band: they are bound to the "anywhere" area. */
 static void t7_55_mouse_back_and_forward(Window* win)
 {
     require_fixture_seed8_png();
@@ -134,7 +134,7 @@ static void t7_55_mouse_back_and_forward(Window* win)
 /* -------------------------------------------------------------- T7.56 */
 
 /* A gesture bound "_on_display" fires only above the control-bar band; the same
-   gesture without the suffix fires everywhere. */
+ * gesture without the suffix fires everywhere. */
 static void t7_56_gesture_area(Window* win)
 {
     require_fixture_seed8_png();
@@ -173,7 +173,7 @@ static void t7_56_gesture_area(Window* win)
 /* -------------------------------------------------------------- T7.57 */
 
 /* Right-click opens the context menu only while no command is bound to it. Once
-   a command takes the gesture, the menu stays closed. */
+ * a command takes the gesture, the menu stays closed. */
 static void t7_57_bound_gesture_replaces_the_menu(Window* win)
 {
     require_fixture_seed8_png();
@@ -208,7 +208,7 @@ static void t7_57_bound_gesture_replaces_the_menu(Window* win)
 /* -------------------------------------------------------------- T7.58 */
 
 /* A binding matches only with exactly the modifiers it names: 'w' pans up, and
-   Ctrl+w does not. */
+ * Ctrl+w does not. */
 static void t7_58_modifier_bindings(Window* win)
 {
     require_fixture_anim4_gif();
@@ -256,7 +256,7 @@ static void t7_58_modifier_bindings(Window* win)
 /* -------------------------------------------------------------- T7.59 */
 
 /* The frame steps are bound to ',' and '.' - the OEM key codes a keyboard
-   sends for those characters. */
+ * sends for those characters. */
 static void t7_59_frame_step_keys(Window* win)
 {
     require_fixture_anim4_gif();
@@ -345,7 +345,7 @@ static void t7_60_middle_click(Window* win)
 /* -------------------------------------------------------------- T7.61 */
 
 /* Ctrl+w closes the window and everything hanging off it; the object itself
-   lives until window_destroy(). */
+ * lives until window_destroy(). */
 static void t7_61_close_app(void)
 {
     require_fixture_seed8_png();
@@ -388,7 +388,7 @@ static void t7_61_close_app(void)
 /* -------------------------------------------------------------- T7.62 */
 
 /* A mixed trigger list survives a write/read cycle in canonical form, and an
-   unusable trigger leaves the list untouched. */
+ * unusable trigger leaves the list untouched. */
 static void t7_62_binding_round_trip(void)
 {
     Config* cfg = app_config(test_app());
@@ -424,7 +424,7 @@ static void t7_62_binding_round_trip(void)
 /* -------------------------------------------------------------- T7.85 */
 
 /* Explorer answers 'u'; 'l' is the seek-forward key now, so it runs nothing for
-   Explorer. The seek pair and the 'k' alias are bound by default. */
+ * Explorer. The seek pair and the 'k' alias are bound by default. */
 static void t7_85_explorer_and_seek_keys(Window* win)
 {
     require_fixture_seed8_png();
@@ -459,7 +459,7 @@ static void t7_85_explorer_and_seek_keys(Window* win)
 /* -------------------------------------------------------------- T7.86 */
 
 /* The seek keys jump along the run by seek-step-seconds: an animation lands on
-   the frame that covers that time, and a jump past either end stays at it. */
+ * the frame that covers that time, and a jump past either end stays at it. */
 static void t7_86_seek_keys_step_an_animation(Window* win)
 {
     require_fixture_slow75_gif();
@@ -526,7 +526,7 @@ static void t7_86_seek_keys_step_an_animation(Window* win)
 /* -------------------------------------------------------------- T7.87 */
 
 /* "_on_split_divider" limits a gesture to the split separator and is written back
-   as it was read; an unknown suffix is not a trigger. */
+ * as it was read; an unknown suffix is not a trigger. */
 static void t7_87_separator_gesture_area(void)
 {
     Config* cfg = app_config(test_app());

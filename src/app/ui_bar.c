@@ -19,30 +19,30 @@
 #include "ui_layer_menu.h"
 
 /* --------------------------------------------------------------------------
-   The control bar: real GDI child windows (buttons, track bars), so accessibility
-   works and the harness can click them with BM_CLICK. Geometry comes from the app's Config,
-   scaled to the window's DPI. Controls are created once and laid out by each
-   composite pass. Buttons are BS_OWNERDRAW: the system owns the control, this
-   module paints its face, glyph or letters. Layout rules: doc/rendering.md.
-   -------------------------------------------------------------------------- */
+ * The control bar: real GDI child windows (buttons, track bars), so accessibility
+ * works and the harness can click them with BM_CLICK. Geometry comes from the app's Config,
+ * scaled to the window's DPI. Controls are created once and laid out by each
+ * composite pass. Buttons are BS_OWNERDRAW: the system owns the control, this
+ * module paints its face, glyph or letters. Layout rules: doc/rendering.md.
+ * -------------------------------------------------------------------------- */
 
 /* Slider controls (the seek trackbar, the volume scroll bar) take at least this
-   much (logical) width; below it they are dropped from the band. */
+ * much (logical) width; below it they are dropped from the band. */
 #define SEEK_MIN_LOGICAL 24
 
 /* Buttons are shrunk to fit a narrow window, but never below this (logical)
-   width: past it they are dropped from the band instead. */
+ * width: past it they are dropped from the band instead. */
 #define BUTTON_MIN_LOGICAL 24
 
 /* Clear space (logical px) between the time label's text and its frame. */
 #define LABEL_PAD_LOGICAL 6
 
 /* Sliders are track bars driven by their own TBM_* messages. The bar's model
-   holds range and thumb at all times - the control may not exist yet - and is
-   pushed into the control whenever the two disagree. */
+ * holds range and thumb at all times - the control may not exist yet - and is
+ * pushed into the control whenever the two disagree. */
 
 /* A bar aligned to its far end counts a slider from that end: the control's
-   thumb sits at the near end when the model's value is at the far one. */
+ * thumb sits at the near end when the model's value is at the far one. */
 static int slider_display(const UIBarControl* c, int pos)
 {
     return c->_mirrored ? c->_min + (c->_max - pos) : pos;
@@ -71,7 +71,7 @@ static void slider_set(UIBar* bar, UIBarControl* c, int min, int max, int pos)
 
     if (c->_hwnd) {
         /* The range widens before it narrows: a track bar rejects a minimum
-           above its current maximum, and the other way round. */
+         * above its current maximum, and the other way round. */
         if (min < old_min) app_SendMessageW(window_app(bar->_owner_window), c->_hwnd, TBM_SETRANGEMIN, TRUE, (LPARAM)min);
         if (max > old_max) app_SendMessageW(window_app(bar->_owner_window), c->_hwnd, TBM_SETRANGEMAX, TRUE, (LPARAM)max);
         if (min > old_min) app_SendMessageW(window_app(bar->_owner_window), c->_hwnd, TBM_SETRANGEMIN, TRUE, (LPARAM)min);
@@ -83,7 +83,7 @@ static void slider_set(UIBar* bar, UIBarControl* c, int min, int max, int pos)
 }
 
 /* Does the config rule allow the bar with the media the user is looking at?
-   Fullscreen uses its own rule; both rules share the same three modes. */
+ * Fullscreen uses its own rule; both rules share the same three modes. */
 static bool config_allows_bar(const UIBar* bar)
 {
     const Config* cfg = window_config(bar->_owner_window);
@@ -104,7 +104,7 @@ static bool config_allows_bar(const UIBar* bar)
 }
 
 /* The playback object of the media on screen, NULL when there is none or it is
-   not a video. */
+ * not a video. */
 static Video* bar_video(UIBar* bar)
 {
     Media* item = render_media(window_render(bar->_owner_window));
@@ -118,7 +118,7 @@ bool ui_bar_is_visible(UIBar* bar)
 }
 
 /* The media on screen has a volume to set when it is a video with a sound
-   stream: the control follows the item, not whatever played before it. */
+ * stream: the control follows the item, not whatever played before it. */
 bool ui_bar_has_audio(UIBar* bar)
 {
     app_assert(bar != NULL);
@@ -197,7 +197,7 @@ bool ui_bar_band_contains(UIBar* bar, int x, int y, int client_w, int client_h)
 }
 
 /* The play state is the media's own: playback owns it, everything else has
-   nothing to play. */
+ * nothing to play. */
 bool ui_bar_playing(UIBar* bar)
 {
     Media* item = render_media(window_render(bar->_owner_window));
@@ -233,7 +233,7 @@ bool ui_bar_toggle_play_pause(UIBar* bar)
 }
 
 /* Start or stop the run of the media on screen; false when there is nothing to
-   play. Returns the play state afterwards. */
+ * play. Returns the play state afterwards. */
 bool ui_bar_set_playing(UIBar* bar, bool playing)
 {
     if (!ui_bar_playable(bar)) return false;
@@ -259,8 +259,8 @@ void ui_bar_set_seek_range(UIBar* bar, int min_pos, int max_pos)
     slider_set(bar, s, min_pos, max_pos, s->_pos);
 
     /* A video's range counts milliseconds: a line is a tenth of a second, a page
-       a whole one. An animation's range counts frames, where the default of 1
-       already fits. */
+     * a whole one. An animation's range counts frames, where the default of 1
+     * already fits. */
     if (s->_hwnd && bar_video(bar)) {
         app_SendMessageW(window_app(bar->_owner_window), s->_hwnd, TBM_SETLINESIZE, TRUE, 100);
         app_SendMessageW(window_app(bar->_owner_window), s->_hwnd, TBM_SETPAGESIZE, TRUE, 1000);
@@ -286,8 +286,8 @@ void ui_bar_set_volume(UIBar* bar, int percent)     /* 0..100 */
 }
 
 /* Discrete volume actions: a step moves the thumb by UI_BAR_VOLUME_STEP percent,
-   clamped to 0..100; mute silences the track, a second mute restores it. Both
-   return the resulting volume. */
+ * clamped to 0..100; mute silences the track, a second mute restores it. Both
+ * return the resulting volume. */
 int ui_bar_volume_step(UIBar* bar, int delta_percent)
 {
     ui_bar_set_volume(bar, ui_bar_volume(bar) + delta_percent);
@@ -312,13 +312,13 @@ int  ui_bar_effective_volume(UIBar* bar)
 }
 
 /* --------------------------------------------------------------------------
-   The time label: the lettered control beside the seek bar. An animation reads
-   "frame / total frames" with 1-based frame numbers, the frame padded to the
-   width of the total so the label never changes length mid-run. Anything else
-   reads "mm:ss / mm:ss". Before the slash sits the current position or, marked
-   with a leading '-', what the run still has, whichever `time-label-mode` selects.
-   Nothing playable, no label.
-   -------------------------------------------------------------------------- */
+ * The time label: the lettered control beside the seek bar. An animation reads
+ * "frame / total frames" with 1-based frame numbers, the frame padded to the
+ * width of the total so the label never changes length mid-run. Anything else
+ * reads "mm:ss / mm:ss". Before the slash sits the current position or, marked
+ * with a leading '-', what the run still has, whichever `time-label-mode` selects.
+ * Nothing playable, no label.
+ * -------------------------------------------------------------------------- */
 
 /* The label's text for the media on screen. */
 static void time_label_text(UIBar* bar, char* out, size_t out_size)
@@ -397,7 +397,7 @@ static bool slot_wants(UIBar* bar, BarSlot slot)
             return item && media_is_animated(item);
         case SLOT_TIME:
             /* A run with a length to show: a multi-resolution icon has a seek
-               bar for its entries but nothing that plays. */
+             * bar for its entries but nothing that plays. */
             return ui_bar_playable(bar);
         case SLOT_ZOOMFIT:
         case SLOT_ZOOMIN:
@@ -415,7 +415,7 @@ static bool slot_wants(UIBar* bar, BarSlot slot)
 }
 
 /* Prev/Next need a neighbour (vieworder.c decides, loop config included); zoom
-   buttons need media that actually shows something. */
+ * buttons need media that actually shows something. */
 static bool slot_enabled(UIBar* bar, BarSlot slot)
 {
     switch (slot) {
@@ -450,7 +450,7 @@ static void set_label(UIBar* bar, UIBarControl* c, const char* text)
 }
 
 /* The zoom button's label: the mode the media is in, or the percentage a wheel
-   or +/- left behind. `scratch` holds a custom percentage. */
+ * or +/- left behind. `scratch` holds a custom percentage. */
 static const char* zoom_button_label(const UIBar* bar, char* scratch, size_t scratch_size)
 {
     Media* item = render_media(window_render(bar->_owner_window));
@@ -483,13 +483,13 @@ static void update_labels(UIBar* bar)
 }
 
 /* Subclasses of the stock control procs: they run for the instance recorded in
-   each control window's GWLP_USERDATA. */
+ * each control window's GWLP_USERDATA. */
 static LRESULT CALLBACK bar_button_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
 static LRESULT CALLBACK bar_slider_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
 
 /* Create (or recreate) a slot's track bar: horizontal along a top/bottom bar,
-   vertical along a side bar. The old control is destroyed when its orientation
-   no longer matches the bar. */
+ * vertical along a side bar. The old control is destroyed when its orientation
+ * no longer matches the bar. */
 static void create_band_slider(UIBar* bar, UIBarControl* c, HWND parent,
                                int w, int h, bool vertical)
 {
@@ -506,7 +506,7 @@ static void create_band_slider(UIBar* bar, UIBarControl* c, HWND parent,
         return;
     }
     /* The press of a click is retargeted onto the thumb (see
-       slider_start_drag); everything else stays with the stock proc. */
+     * slider_start_drag); everything else stays with the stock proc. */
     if (!bar->_stock_slider_proc)
         bar->_stock_slider_proc = (WNDPROC)app_GetWindowLongPtrW(window_app(bar->_owner_window), c->_hwnd, GWLP_WNDPROC);
     gle_warnif(!app_SetWindowLongPtrW(window_app(bar->_owner_window), c->_hwnd, GWLP_USERDATA, (LONG_PTR)bar));
@@ -521,7 +521,7 @@ static void create_band_slider(UIBar* bar, UIBarControl* c, HWND parent,
         app_SendMessageW(window_app(bar->_owner_window), c->_hwnd, TBM_SETLINESIZE, (WPARAM)UI_BAR_VOLUME_STEP, 0);
 
     /* A video seek counts milliseconds: a line is a tenth of a second, a page a
-       whole one. */
+     * whole one. */
     if (c->_control_id == UI_BAR_CONTROL_ID(SLOT_SEEK) && bar_video(bar)) {
         app_SendMessageW(window_app(bar->_owner_window), c->_hwnd, TBM_SETLINESIZE, TRUE, 100);
         app_SendMessageW(window_app(bar->_owner_window), c->_hwnd, TBM_SETPAGESIZE, TRUE, 1000);
@@ -567,8 +567,8 @@ void ui_bar_init(UIBar* bar, Window* owner_window)
 
         if (c->_is_slider) {
             /* Both sliders are track bars: pressing anywhere on the track pulls
-               the thumb to that spot and the control's own drag follows the
-               pointer. */
+             * the thumb to that spot and the control's own drag follows the
+             * pointer. */
             create_band_slider(bar, c, parent, w, h,
                                window_config(bar->_owner_window)->bar_position == BAR_POS_LEFT ||
                                window_config(bar->_owner_window)->bar_position == BAR_POS_RIGHT);
@@ -598,7 +598,7 @@ void ui_bar_init(UIBar* bar, Window* owner_window)
                 continue;
             }
             /* Owner-drawn buttons do not track the pointer themselves; the hot
-               state comes from a subclass of the stock BUTTON window proc. */
+             * state comes from a subclass of the stock BUTTON window proc. */
             if (!bar->_stock_button_proc)
                 bar->_stock_button_proc = (WNDPROC)app_GetWindowLongPtrW(window_app(bar->_owner_window), c->_hwnd, GWLP_WNDPROC);
             gle_warnif(!app_SetWindowLongPtrW(window_app(bar->_owner_window), c->_hwnd, GWLP_USERDATA, (LONG_PTR)bar));
@@ -612,11 +612,11 @@ void ui_bar_init(UIBar* bar, Window* owner_window)
 }
 
 /* --------------------------------------------------------------------------
-   Painting a button: Windows owns the control, the frame and glyph are drawn
-   here. The face comes from the "Button" theme class in the control's state, the
-   glyph from the command's icon in ink that reads against that face, dimmed when
-   disabled. A button without a glyph still gets a plain face and frame.
-   -------------------------------------------------------------------------- */
+ * Painting a button: Windows owns the control, the frame and glyph are drawn
+ * here. The face comes from the "Button" theme class in the control's state, the
+ * glyph from the command's icon in ink that reads against that face, dimmed when
+ * disabled. A button without a glyph still gets a plain face and frame.
+ * -------------------------------------------------------------------------- */
 
 static UIBarControl* bar_find_by_hwnd(UIBar* bar, HWND h)
 {
@@ -633,14 +633,14 @@ static UIBarControl* bar_slot_of_id(UIBar* bar, UINT control_id)
 }
 
 /* The instance a band control belongs to: recorded on the control's own window
-   when the bar created it. */
+ * when the bar created it. */
 static UIBar* bar_of_control_window(HWND hwnd)
 {
     return (UIBar*)app_GetWindowLongPtrW(mainthread_try_getapp(), hwnd, GWLP_USERDATA);
 }
 
 /* The command a click on a bar control runs: nothing for a hidden or disabled
-   slot, and nothing for an id that is not a bar slot. */
+ * slot, and nothing for an id that is not a bar slot. */
 Command ui_bar_command_for_id(UIBar* bar, int control_id)
 {
     UIBarControl* c = bar_slot_of_id(bar, (UINT)control_id);
@@ -664,9 +664,9 @@ bool ui_bar_control_box(UIBar* bar, BarSlot slot, int* x, int* y, int* w, int* h
 }
 
 /* An owner-drawn button has no built-in pointer tracking, so the hot state is
-   recorded here and the face repainted when the pointer leaves. The second press
-   of a double-click goes to the stock control as a plain press, so the button
-   answers its release - never the press - with a click. */
+ * recorded here and the face repainted when the pointer leaves. The second press
+ * of a double-click goes to the stock control as a plain press, so the button
+ * answers its release - never the press - with a click. */
 static LRESULT CALLBACK bar_button_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
     UIBar* bar = bar_of_control_window(hwnd);
@@ -682,8 +682,8 @@ static LRESULT CALLBACK bar_button_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
         if (c && c->_command == CMD_LAYERS &&
             control_is_shown(c->_hwnd) && app_IsWindowEnabled(window_app(bar->_owner_window), c->_hwnd)) {
             /* The press is handed to the list: the pointer carries it onto an
-               entry and releases there. The window takes the capture, so the
-               pointer keeps reporting moves over the list. */
+             * entry and releases there. The window takes the capture, so the
+             * pointer keeps reporting moves over the list. */
             layer_menu_open(list, c->_x + LOWORD(lp), c->_y + HIWORD(lp));
             HWND parent = window_handle(bar->_owner_window);
             if (parent) gle_warnif(!app_SetCapture(window_app(bar->_owner_window), parent));
@@ -698,7 +698,7 @@ static LRESULT CALLBACK bar_button_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
     }
 
     /* The middle button on the layer button puts every layer back to the
-       visibility the file gives it. */
+     * visibility the file gives it. */
     if (msg == WM_MBUTTONDOWN) {
         UIBarControl* c = bar_find_by_hwnd(bar, hwnd);
         if (c && c->_command == CMD_LAYERS &&
@@ -731,8 +731,8 @@ static LRESULT CALLBACK bar_button_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
 }
 
 /* A press on the track of a track bar pages the thumb instead of pulling it to
-   the pointer. Starting the press on the thumb itself makes the drag follow the
-   pointer, so the click lands where it was clicked. */
+ * the pointer. Starting the press on the thumb itself makes the drag follow the
+ * pointer, so the click lands where it was clicked. */
 static void slider_start_drag(UIBar* bar, HWND hwnd, int x, int y)
 {
     RECT thumb;
@@ -761,10 +761,10 @@ static LRESULT CALLBACK bar_slider_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
 }
 
 /* --------------------------------------------------------------------------
-   The seek bar is a track bar: the control moves its own thumb, the
-   notifications land here. Holding the thumb pauses playback; releasing it
-   restores the play state the drag interrupted.
-   -------------------------------------------------------------------------- */
+ * The seek bar is a track bar: the control moves its own thumb, the
+ * notifications land here. Holding the thumb pauses playback; releasing it
+ * restores the play state the drag interrupted.
+ * -------------------------------------------------------------------------- */
 
 /* A video seek counts milliseconds, an animation seek counts frames. */
 static void seek_media(Video* video, Anim* anim, int position)
@@ -774,8 +774,8 @@ static void seek_media(Video* video, Anim* anim, int position)
 }
 
 /* The thumb position a WM_HSCROLL carries is the high word of wParam: 16 bits.
-   A thumb past 65535 - a video longer than 65.5 seconds - arrives truncated, so
-   the position is always read from the control itself. */
+ * A thumb past 65535 - a video longer than 65.5 seconds - arrives truncated, so
+ * the position is always read from the control itself. */
 bool ui_bar_seek_scroll(UIBar* bar, int request)
 {
     UIBarControl* s = &bar->_controls[SLOT_SEEK];
@@ -860,7 +860,7 @@ static void hide_all_controls(UIBar* bar)
 }
 
 /* Laid out by the composite, so controls always match the band currently
-   painted in the client area. */
+ * painted in the client area. */
 void ui_bar_composite_band(UIBar* bar, int client_w, int client_h, BarAreas* areas)
 {
     app_assert(bar != NULL);
@@ -906,7 +906,7 @@ void ui_bar_composite_band(UIBar* bar, int client_w, int client_h, BarAreas* are
     if (along > inner) along = inner;
 
     /* A bar filled from its far end counts its sliders from that end too, and a
-       side bar's track bars run along the bar. */
+     * side bar's track bars run along the bar. */
     for (BarSlot i = 0; i < SLOT_COUNT; ++i) {
         UIBarControl* c = &bar->_controls[i];
         if (!c->_is_slider) continue;
@@ -926,7 +926,7 @@ void ui_bar_composite_band(UIBar* bar, int client_w, int client_h, BarAreas* are
     for (BarSlot i = 0; i < SLOT_COUNT; ++i) shown[i] = slot_wants(bar, i);
 
     /* The time label keeps the length of its lettering; the buttons share the
-       rest. Rotated for a side bar, that length is still the width of the text. */
+     * rest. Rotated for a side bar, that length is still the width of the text. */
     char   label_text[64];
     int    label_w = 0;
     if (shown[SLOT_TIME]) {
@@ -938,7 +938,7 @@ void ui_bar_composite_band(UIBar* bar, int client_w, int client_h, BarAreas* are
     }
 
     /* Narrow windows shrink buttons first; when even the minimum length cannot
-       hold every control, the ones at the end of the band are dropped. */
+     * hold every control, the ones at the end of the band are dropped. */
     for (;;) {
         int buttons = 0, slots = 0, sliders = 0;
         for (int i = 0; i < SLOT_COUNT; ++i) {
@@ -950,7 +950,7 @@ void ui_bar_composite_band(UIBar* bar, int client_w, int client_h, BarAreas* are
         if (!slots) break;
 
         /* The layer button stands at the far end of the band, kept apart from
-           the controls that fill it. */
+         * the controls that fill it. */
         int gap   = shown[SLOT_LAYERS] ? dpi_scale(UI_BAR_LAYER_GAP_LOGICAL, dpi) : 0;
         int pads  = pad * (slots - 1);
         int taken = pads + label_w + gap;
@@ -994,7 +994,7 @@ void ui_bar_composite_band(UIBar* bar, int client_w, int client_h, BarAreas* are
         }
 
         /* The volume bar has a configured ceiling along the bar; the length it
-           gives back goes to the seek bar. */
+         * gives back goes to the seek bar. */
         if (shown[SLOT_VOLUME]) {
             int cap = dpi_scale(cfg->volume_slider_max_w, dpi);
             if (cap < 1) cap = 1;
@@ -1007,7 +1007,7 @@ void ui_bar_composite_band(UIBar* bar, int client_w, int client_h, BarAreas* are
     }
 
     /* Controls are centred across the band; one wider than the band is kept and
-       held to the edge the bar sits on, hanging into the display area. */
+     * held to the edge the bar sits on, hanging into the display area. */
     int perp_edge = (pos == BAR_POS_BOTTOM) ? areas->band.top : areas->band.left;
     int perp = perp_edge + (thick - across) / 2;
     if (perp < 0) perp = 0;
@@ -1048,7 +1048,7 @@ void ui_bar_composite_band(UIBar* bar, int client_w, int client_h, BarAreas* are
     }
 
     /* The layer button stands at the end of the band opposite the controls that
-       fill it, with the gap kept between them. */
+     * fill it, with the gap kept between them. */
     if (shown[SLOT_LAYERS]) {
         UIBarControl* c = &bar->_controls[SLOT_LAYERS];
         int len = along;
@@ -1090,7 +1090,7 @@ void ui_bar_fini(UIBar* bar)
 {
     app_assert(bar != NULL);
     /* Destroying the parent window destroys its child controls, so only the
-       objects this bar created itself need releasing. */
+     * objects this bar created itself need releasing. */
     for (int i = 0; i < SLOT_COUNT; ++i) {
         UIBarControl* c = &bar->_controls[i];
         free(c->_label);
@@ -1146,8 +1146,8 @@ bool test_ui_bar_control_glyph(UIBar* bar, BarSlot slot, int* gx, int* gy, int* 
 }
 
 /* The zoom-mode button's face: its glyph (icon resource id) and, for a custom
-   zoom level, the number lettered beside it. Returns 0 when the button carries
-   no glyph. Boxes are device pixels inside the control's own box. */
+ * zoom level, the number lettered beside it. Returns 0 when the button carries
+ * no glyph. Boxes are device pixels inside the control's own box. */
 int test_ui_bar_zoom_boxes(UIBar* bar, int* gx, int* gy, int* gs,
                            int* tx, int* ty, int* tw, int* th,
                            char* text, size_t text_cap)

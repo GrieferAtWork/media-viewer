@@ -21,8 +21,8 @@ size_t image_byte_count(const Image* im);
 bool   image_set(Image* im, int w, int h, unsigned char* rgba);
 
 /* Grow/replace the buffer so it can hold w x h pixels. Reuses the existing
-   allocation when the size already matches, so a frame-to-frame update needs
-   no fresh malloc. */
+ * allocation when the size already matches, so a frame-to-frame update needs
+ * no fresh malloc. */
 bool   image_reuse(Image* im, int w, int h);
 
 /* Deep copy src into dst. */

@@ -13,10 +13,10 @@
 #include "../util.h"
 
 /* --------------------------------------------------------------------------
-   Phase 15 - the settings window. Every key of the config key table has a
-   control, the "All settings" page lists all of them, edits land in a staged
-   copy that Apply commits to the live model.
-   -------------------------------------------------------------------------- */
+ * Phase 15 - the settings window. Every key of the config key table has a
+ * control, the "All settings" page lists all of them, edits land in a staged
+ * copy that Apply commits to the live model.
+ * -------------------------------------------------------------------------- */
 
 SettingsWindow* test_settings_open(void)
 {
@@ -52,7 +52,7 @@ void test_settings_click(SettingsWindow* s, const char* which)
 /* -------------------------------------------------------------- T15.1 */
 
 /* The "All settings" page holds one control for every key the config knows
-   about, in table order sorted by name. */
+ * about, in table order sorted by name. */
 static void t15_1_every_key_has_a_control(void)
 {
     SettingsWindow* s = test_settings_open();
@@ -95,7 +95,7 @@ static void t15_1_every_key_has_a_control(void)
 /* -------------------------------------------------------------- T15.2 */
 
 /* A key with a tab shows up on that tab and nowhere else; a key without one is
-   only ever on "All settings". */
+ * only ever on "All settings". */
 static void t15_2_tabs_hold_their_own_keys(void)
 {
     SettingsWindow* s = test_settings_open();
@@ -297,7 +297,7 @@ static void t15_8_short_bar_thickness(void)
 /* -------------------------------------------------------------- T15.9 */
 
 /* Apply then Save writes the staged values to the .ini; reloading reproduces
-   them. */
+ * them. */
 static void t15_9_apply_save_persists(void)
 {
     Config* cfg = app_config(test_app());
@@ -510,7 +510,7 @@ static void t15_15_row_labels_are_painted(void)
         if (!table[i].tab || _stricmp(table[i].tab, "zoom") != 0) continue;
 
         /* Rows below the page bottom are clipped by the page window: the page
-           is scrolled to them before they are measured. */
+         * is scrolled to them before they are measured. */
         expect(test_settings_reveal_row(s, table[i].name),
                "the '%s' row is not on the page", table[i].name);
 
@@ -556,7 +556,7 @@ static void t15_16_swatch_visible_against_dark_panel(void)
                          "the swatch does not show the configured colour");
 
     /* The page beside the swatch is the panel colour: the swatch has to stand
-       out from it. */
+     * out from it. */
     expect_region_has_ink(f, x - 3, y + h / 2, x + w - 1, y + h / 2, 1,
                           "the swatch is the same colour as the page next to it");
     expect_region_has_ink(f, x, y, x + w - 1, y + h - 1, 1, "the swatch has no frame");
@@ -566,7 +566,7 @@ static void t15_16_swatch_visible_against_dark_panel(void)
 }
 
 /* The face of a control must hold ink: at least `min` pixels differ from its
-   top-left one. A blank face is dumped for review. */
+ * top-left one. A blank face is dumped for review. */
 static void expect_widget_has_ink(HWND hwnd, const Frame* f, int min,
                                   const char* format, ...)
 {
@@ -623,7 +623,7 @@ static void t15_17_footer_status_and_buttons(void)
 /* -------------------------------------------------------------- T15.18 */
 
 /* A click on the strip selects the tab: TCN_SELCHANGE of the tab control drives
-   the page rebuild. */
+ * the page rebuild. */
 static void t15_18_clicking_a_tab_selects_it(void)
 {
     SettingsWindow* s = test_settings_open();
@@ -649,7 +649,7 @@ static void t15_18_clicking_a_tab_selects_it(void)
 /* -------------------------------------------------------------- T15.44 */
 
 /* Section headings are drawn bold at the panel padding and the options under
-   them are indented, so a heading cannot be read as another setting. */
+ * them are indented, so a heading cannot be read as another setting. */
 static void t15_44_headings_are_bold_and_options_indented(void)
 {
     const Config* cfg = app_config(test_app());
@@ -695,7 +695,7 @@ static void t15_44_headings_are_bold_and_options_indented(void)
                                 "same face and size is %d px", bold.cx, normal.cx);
 
     /* A control row under the heading: its label is indented, the strip between
-       the padding and the indent stays empty. */
+     * the padding and the indent stays empty. */
     int lx = 0, ly = 0, lw = 0, lh = 0;
     bool option_found = false;
     for (int i = 0; i < config_key_count(); ++i) {
@@ -725,7 +725,7 @@ static void t15_44_headings_are_bold_and_options_indented(void)
 /* -------------------------------------------------------------- T15.48 */
 
 /* Warnings belong to the status band: they never push the panel or its rows
-   down, and they are painted inside the footer. */
+ * down, and they are painted inside the footer. */
 static void t15_48_warnings_sit_in_the_status_band(void)
 {
     const Config* cfg = app_config(test_app());
@@ -799,7 +799,7 @@ static void t15_48_warnings_sit_in_the_status_band(void)
 /* -------------------------------------------------------------- T15.66 */
 
 /* A staged value Apply commits marks the config dirty; an Apply of nothing
-   changed does not. */
+ * changed does not. */
 static void t15_66_apply_marks_the_config_dirty(void)
 {
     Config* cfg = app_config(test_app());
@@ -836,7 +836,7 @@ static void t15_66_apply_marks_the_config_dirty(void)
 /* -------------------------------------------------------------- T15.67 */
 
 /* Save commits the stage and closes the dialog; Apply keeps it open. The .ini is
-   written by the exit save, not by the dialog. */
+ * written by the exit save, not by the dialog. */
 static void t15_67_save_closes_the_dialog(void)
 {
     Config* cfg = app_config(test_app());

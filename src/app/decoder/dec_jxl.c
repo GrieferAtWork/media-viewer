@@ -8,8 +8,8 @@
 #include "../../external/libjxl/include/jxl/decode.h"
 
 /* The vendored libjxl keeps the message of every error it reports in a
-   per-thread slot instead of writing it to standard error
-   (src\external\libjxl\src\lib\jxl\base\status.h). */
+ * per-thread slot instead of writing it to standard error
+ * (src\external\libjxl\src\lib\jxl\base\status.h). */
 extern const char* JxlLastDebugMessage(void);
 extern void JxlClearDebugMessage(void);
 
@@ -18,15 +18,15 @@ extern void JxlClearDebugMessage(void);
 #include "../stream.h"
 
 /* --------------------------------------------------------------------------
-   libjxl (JPEG XL): the codestream - bare or inside a container - is fed to the
-   decoder in JXL_READ_BLOCK blocks as the byte source yields them, so a large
-   file is never held in memory whole. Coalescing is off, so every
-   JXL_DEC_FULL_IMAGE is one codestream frame - a layer - taken uncoalesced, as
-   8-bit RGBA, converted to BGRA and blended onto the handler's own canvas with
-   the visibility the caller asked for. A decoder event, and the input block that
-   feeds it, is the unit of work the cancel predicate is consulted at.
-   doc/decoders/jxl.md.
-   -------------------------------------------------------------------------- */
+ * libjxl (JPEG XL): the codestream - bare or inside a container - is fed to the
+ * decoder in JXL_READ_BLOCK blocks as the byte source yields them, so a large
+ * file is never held in memory whole. Coalescing is off, so every
+ * JXL_DEC_FULL_IMAGE is one codestream frame - a layer - taken uncoalesced, as
+ * 8-bit RGBA, converted to BGRA and blended onto the handler's own canvas with
+ * the visibility the caller asked for. A decoder event, and the input block that
+ * feeds it, is the unit of work the cancel predicate is consulted at.
+ * doc/decoders/jxl.md.
+ * -------------------------------------------------------------------------- */
 
 #define JXL_READ_BLOCK 4096
 
@@ -86,10 +86,10 @@ typedef struct JxlCtx {
 } JxlCtx;
 
 /* The reason libjxl gave for the call that just failed, or NULL when it gave
-   none. The slot is emptied before every call that can fail.
-   A message reads "<file>:<line>: <text>". When the part ahead of the first
-   space carries a path, the pointer skips the directories: it starts at the
-   file's basename and keeps everything after it. */
+ * none. The slot is emptied before every call that can fail.
+ * A message reads "<file>:<line>: <text>". When the part ahead of the first
+ * space carries a path, the pointer skips the directories: it starts at the
+ * file's basename and keeps everything after it. */
 static const char* jxl_reason(void)
 {
     const char* msg = JxlLastDebugMessage();
@@ -142,7 +142,7 @@ static void jxl_release(JxlCtx* c)
 /* ------------------------------------------------------------ the layer canvas */
 
 /* The composite buffer, allocated once for the image's size. A walk of the
-   codestream starts clean; each frame blends onto what the frames before it left. */
+ * codestream starts clean; each frame blends onto what the frames before it left. */
 static bool jxl_canvas_prepare(JxlCtx* c)
 {
     app_assert(c != NULL);
@@ -311,8 +311,8 @@ static bool jxl_note_layer(JxlCtx* c)
 }
 
 /* The layers walked so far, with the visibility this walk painted them with. A
-   codestream whose last frame is still ahead has more than one frame, so even
-   the first one is a layer; a single-frame codestream has none to report. */
+ * codestream whose last frame is still ahead has more than one frame, so even
+ * the first one is a layer; a single-frame codestream has none to report. */
 static bool jxl_report_layers(const JxlCtx* c, FrameInfo* info)
 {
     app_assert(c != NULL);
@@ -342,7 +342,7 @@ static bool jxl_report_layers(const JxlCtx* c, FrameInfo* info)
 }
 
 /* A decoder ready to walk the codestream from its start. 1: ready; 0: failed
-   (reason in the last-error slot); -1: cancelled. */
+ * (reason in the last-error slot); -1: cancelled. */
 static int jxl_restart(JxlCtx* c)
 {
     app_assert(c != NULL);
@@ -369,7 +369,7 @@ static int jxl_restart(JxlCtx* c)
         return 0;
     }
     /* Frames arrive uncoalesced: every one is a layer the handler composites
-       itself, so a visibility the caller asks for can leave a layer out. */
+     * itself, so a visibility the caller asks for can leave a layer out. */
     if (JxlDecoderSetCoalescing(c->dec, JXL_FALSE) != JXL_DEC_SUCCESS) {
         jxl_report("libjxl cannot read the codestream uncoalesced");
         return 0;
@@ -623,7 +623,7 @@ static JxlStep jxl_step(JxlCtx* c, Image* into)
 }
 
 /* Feed the decoder until a frame lands in `into` or the codestream ends. The
-   basic info, a frame header and the preview are steps on the way. */
+ * basic info, a frame header and the preview are steps on the way. */
 static JxlStep jxl_fetch_frame(JxlCtx* c, Image* into)
 {
     for (;;) {
@@ -634,7 +634,7 @@ static JxlStep jxl_fetch_frame(JxlCtx* c, Image* into)
 }
 
 /* Walk up to the embedded preview, whose pixels land in `into`. `JXL_STEP_END`
-   means the codestream ran out before a preview frame appeared. */
+ * means the codestream ran out before a preview frame appeared. */
 static JxlStep jxl_read_preview(JxlCtx* c, Image* into)
 {
     if (!c->have_preview) return JXL_STEP_END;
@@ -642,8 +642,8 @@ static JxlStep jxl_read_preview(JxlCtx* c, Image* into)
     for (;;) {
         JxlStep st = jxl_step(c, into);
         if (st == JXL_STEP_FRAME_HDR) return JXL_STEP_END;  /* the first display
-                                                            frame follows: there
-                                                            is no preview */
+                                                             * frame follows: there
+                                                             * is no preview */
         if (st != JXL_STEP_INFO) return st;
     }
 }
@@ -686,7 +686,7 @@ LoadStatus dec_jxl_open(ByteSource* src, const LoaderOptions* opts,
     if (st == 0)  { jxl_release(c); return LOAD_ERROR; }
 
     /* The geometry is known once the basic info arrives; no pixel is decoded
-       during open. */
+     * during open. */
     JxlStep step = jxl_step(c, &c->frame0);
     if (step == JXL_STEP_CANCELLED) { jxl_release(c); return LOAD_CANCELLED; }
     if (step != JXL_STEP_INFO)      { jxl_release(c); return LOAD_ERROR; }
@@ -712,7 +712,7 @@ LoadStatus dec_jxl_load(LoaderCtx* ctx_, ThumbnailSinkFn sink, void* sink_cookie
     c->cancel_cookie = cancel_cookie;
 
     /* A preview is a bonus: a codestream without one has no thumbnail to show.
-       It is handed to the sink straight away and never kept in the context. */
+     * It is handed to the sink straight away and never kept in the context. */
     if (sink && c->have_preview) {
         Image thumb; image_init(&thumb, c->app);
         JxlStep st = jxl_read_preview(c, &thumb);
@@ -744,7 +744,7 @@ LoadStatus dec_jxl_first(LoaderCtx* ctx_, Image* out, bool last_call, FrameInfo*
     c->want_count = want_count;
 
     /* A re-windable handle starts the walk over; a one-pass handle keeps
-       walking, so its first frame is the one already reached. */
+     * walking, so its first frame is the one already reached. */
     if (!c->sequential && c->cursor >= 0) {
         int st = jxl_restart(c);
         if (st == -1) return LOAD_CANCELLED;
@@ -752,7 +752,7 @@ LoadStatus dec_jxl_first(LoaderCtx* ctx_, Image* out, bool last_call, FrameInfo*
     }
 
     /* A still is the composite of every frame its codestream carries; an
-       animation hands over the first frame and the rest follow one by one. */
+     * animation hands over the first frame and the rest follow one by one. */
     for (;;) {
         JxlStep st = jxl_fetch_frame(c, &c->frame0);
         if (st == JXL_STEP_CANCELLED) return LOAD_CANCELLED;
@@ -829,7 +829,7 @@ LoadStatus dec_jxl_seek(LoaderCtx* ctx_, int frame_index, Image* out, FrameInfo*
     c->want_count    = info ? info->layer_count : 0;
 
     /* The walk only moves forward, so an index at or behind the cursor starts
-       it over and runs up to the frame asked for. */
+     * it over and runs up to the frame asked for. */
     if (frame_index <= c->cursor) {
         int st = jxl_restart(c);
         if (st == -1) return LOAD_CANCELLED;

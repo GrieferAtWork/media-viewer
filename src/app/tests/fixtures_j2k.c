@@ -10,13 +10,13 @@
 #include "../util.h"
 
 /* --------------------------------------------------------------------------
-   fixtures_j2k.c - JPEG 2000 fixtures for the libopenjpeg decoder.
+ * fixtures_j2k.c - JPEG 2000 fixtures for the libopenjpeg decoder.
 
-   ffmpeg.exe's native jpeg2000 encoder writes them with -pred dwt53, the
-   reversible transform, so the codestream reproduces the seeded pixels bit
-   for bit. The JP2 container is the encoder default; -format j2k writes the
-   bare codestream. doc/decoders/j2k.md.
-   -------------------------------------------------------------------------- */
+ * ffmpeg.exe's native jpeg2000 encoder writes them with -pred dwt53, the
+ * reversible transform, so the codestream reproduces the seeded pixels bit
+ * for bit. The JP2 container is the encoder default; -format j2k writes the
+ * bare codestream. doc/decoders/j2k.md.
+ * -------------------------------------------------------------------------- */
 
 static const char* pix_fmt_of(int channels)
 {
@@ -93,7 +93,7 @@ bool fixture_write_j2k(const J2kSpec* spec)
 }
 
 /* The first `keep` bytes of a prepared fixture, written under `name`; keep 0
-   copies the whole file. */
+ * copies the whole file. */
 static bool write_prefix(const char* name, const char* source, size_t keep)
 {
     char* path = fixture_path(source);
@@ -126,7 +126,7 @@ static bool write_prefix(const char* name, const char* source, size_t keep)
 }
 
 /* j2k_raw.j2c's codestream inside a JP2-style container that carries boxes
-   ahead of the codestream box - the shape a JPM file has. */
+ * ahead of the codestream box - the shape a JPM file has. */
 static void append_box(Buf* b, const char* type, const unsigned char* data, size_t len)
 {
     unsigned char hdr[8];
@@ -279,7 +279,7 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_jpm_wrapped_jpm)
 DEFINE_REQUIRE_FIXTURE(require_fixture_jpf_wrapped_jpf)
 {
     /* The same, with the codestream box sized by the 64-bit field a size of 1
-       introduces - the shape a JPF file has. */
+     * introduces - the shape a JPF file has. */
     if (!write_wrapped_codestream("jpf_wrapped.jpf", true))
         printf("[fixtures] jpf_wrapped.jpf: %s\n", util_last_error());
 }

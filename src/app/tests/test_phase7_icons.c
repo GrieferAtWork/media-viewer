@@ -23,13 +23,13 @@
 #include <string.h>
 
 /* --------------------------------------------------------------------------
-   Phase 7, the command glyphs: the icon resources embedded in the executable,
-   how big a glyph a box allows, how the glyph is blended into the pixels
-   underneath it, and how buttons and menu entries show it.
+ * Phase 7, the command glyphs: the icon resources embedded in the executable,
+ * how big a glyph a box allows, how the glyph is blended into the pixels
+ * underneath it, and how buttons and menu entries show it.
 
-   Glyph pixels are checked against `test_icon_mask()` - the coverage the drawing
-   code reads - so the assertions follow the resource itself.
-   -------------------------------------------------------------------------- */
+ * Glyph pixels are checked against `test_icon_mask()` - the coverage the drawing
+ * code reads - so the assertions follow the resource itself.
+ * -------------------------------------------------------------------------- */
 
 /* Luminance distance from the surface below that counts as ink. */
 #define INK_LUM_DISTANCE 40
@@ -144,8 +144,8 @@ static bool draw_bar_button(Window* win, BarSlot slot, Surface* s)
 }
 
 /* Paint menu entry `index` of the level under `parent` (-1 = top level) into
-   `s` over its `w` x `h` rectangle, the way WM_DRAWITEM does. `state` is the
-   DRAWITEMSTRUCT item state. */
+ * `s` over its `w` x `h` rectangle, the way WM_DRAWITEM does. `state` is the
+ * DRAWITEMSTRUCT item state. */
 static void draw_menu_item(Window* win, int parent, int index, Surface* s, int w, int h, unsigned state)
 {
     DRAWITEMSTRUCT dis;
@@ -182,7 +182,7 @@ static long long ink_contrast(const Surface* s)
 }
 
 /* Ink inside a glyph box: cells whose luminance stands away from the face.
-   Reports the ink's bounding box and its centre of mass. */
+ * Reports the ink's bounding box and its centre of mass. */
 static int ink_extent(const Surface* s, int gx, int gy, int gs,
                       int face_lum, int* x0, int* y0, int* x1, int* y1, int* cx, int* cy)
 {
@@ -220,9 +220,9 @@ static void mask_bbox(const unsigned char* mask, int size, int* x0, int* y0, int
 /* --------------------------------------------------------------- T7.28 */
 
 /* Commands with a control carry an embedded glyph; commands belonging to a
-   dialog that is not on screen carry none. A glyph never touches the edge of
-   its box, and its coverage stays the same fraction of the box from 16 px to
-   96 px. */
+ * dialog that is not on screen carry none. A glyph never touches the edge of
+ * its box, and its coverage stays the same fraction of the box from 16 px to
+ * 96 px. */
 static void t7_28_embedded_glyphs(Window* win)
 {
     static unsigned char a[96 * 96], b[96 * 96];
@@ -289,7 +289,7 @@ static void t7_28_embedded_glyphs(Window* win)
 /* --------------------------------------------------------------- T7.101 */
 
 /* A glyph is the largest square that fits its box minus the margin on each
-   side, scaled with the DPI; nothing is drawn when no square is left. */
+ * side, scaled with the DPI; nothing is drawn when no square is left. */
 static void t7_101_glyph_size_rules(void)
 {
     expect(icon_square_size(36, 24, 2, 96)  == 20, "a 36x24 box at 100 DPI holds a %d px glyph",
@@ -316,7 +316,7 @@ static void t7_101_glyph_size_rules(void)
 /* --------------------------------------------------------------- T7.30 */
 
 /* icon_draw() blends the glyph into whatever is already on the target: each
-   cell is the pixel beneath it moved toward the ink by its coverage. */
+ * cell is the pixel beneath it moved toward the ink by its coverage. */
 static void t7_30_blending_is_exact(void)
 {
     const int S = 32, X = 8, Y = 8;
@@ -368,9 +368,9 @@ static void t7_30_blending_is_exact(void)
 /* --------------------------------------------------------------- T7.31 */
 
 /* icon_draw_contrast(cfg) picks the ink from the surface the glyph sits on: the
-   configured UI colour when it reads against that surface, the opposite
-   extreme when it is too close to it. With a dim, that ink is mixed towards
-   the surface - what a disabled control uses. */
+ * configured UI colour when it reads against that surface, the opposite
+ * extreme when it is too close to it. With a dim, that ink is mixed towards
+ * the surface - what a disabled control uses. */
 static void t7_31_contrast_ink(void)
 {
     Config* cfg = app_config(test_app());
@@ -388,7 +388,7 @@ static void t7_31_contrast_ink(void)
     int fx = cell % S, fy = cell / S;
 
     /* The check compares the fully-covered cell with the ink blended into the
-       face, so it pins the ink down wherever coverage is at its maximum. */
+     * face, so it pins the ink down wherever coverage is at its maximum. */
     struct { int fr, fg, fb, ir, ig, ib; } cases[] = {
         { 230, 230, 230,   10,  10,  10 },   /* light face  -> display background */
         {  20,  20,  20,  250, 250, 250 },   /* dark face   -> text colour */
@@ -436,7 +436,7 @@ static void t7_31_contrast_ink(void)
 /* --------------------------------------------------------------- T7.32 */
 
 /* Every control-bar button paints the glyph of the command it carries: the ink
-   covers the cells the glyph fills, inside the box the layout gives it. */
+ * covers the cells the glyph fills, inside the box the layout gives it. */
 static void t7_32_bar_button_glyphs(Window* win)
 {
     require_fixture_media100x50_ppm();
@@ -471,7 +471,7 @@ static void t7_32_bar_button_glyphs(Window* win)
 
         Command cmd = bar_slot_command(slot);
         /* The zoom button shows the glyph of the zoom rule it is in, not the
-           command it carries. */
+         * command it carries. */
         bool has_mask = slot == SLOT_ZOOMFIT
                       ? test_icon_mask_id(icon_id_for_zoom_mode(
                             transform_mode(media_view(render_media(window_render(win))))), gs, mask)
@@ -524,7 +524,7 @@ static void t7_32_bar_button_glyphs(Window* win)
 /* --------------------------------------------------------------- T7.82 */
 
 /* The time label carries no glyph: its letters are inked on the face, within the
-   text width the layout gave the control. */
+ * text width the layout gave the control. */
 static void t7_82_time_label_is_lettered(Window* win)
 {
     require_fixture_video_long_mkv();
@@ -593,7 +593,7 @@ static void t7_82_time_label_is_lettered(Window* win)
 /* --------------------------------------------------------------- T7.33 */
 
 /* A disabled button is painted in the system's disabled state and shows its
-   glyph dimmed towards that face, the way a greyed menu entry is. */
+ * glyph dimmed towards that face, the way a greyed menu entry is. */
 static void t7_33_disabled_button_keeps_its_glyph(Window* win)
 {
     require_fixture_seed16_png();
@@ -640,7 +640,7 @@ static void t7_33_disabled_button_keeps_its_glyph(Window* win)
            "the disabled button is painted with the face of the enabled one (%d)", face_on);
 
     /* Strongest ink each button shows: the disabled one stands closer to its
-       own face than the enabled one does to the face it is drawn on. */
+     * own face than the enabled one does to the face it is drawn on. */
     int ink_on = 0, ink_off = 0;
     for (int y = 0; y < gs; ++y) {
         for (int x = 0; x < gs; ++x) {
@@ -679,7 +679,7 @@ static void t7_33_disabled_button_keeps_its_glyph(Window* win)
 /* --------------------------------------------------------------- T7.34 */
 
 /* A menu entry is measured and drawn around its glyph: the glyph sits in the
-   left margin and the label starts after it. */
+ * left margin and the label starts after it. */
 static void t7_34_menu_entries(Window* win)
 {
     int dpi   = (int)window_dpi(win);
@@ -722,7 +722,7 @@ static void t7_34_menu_entries(Window* win)
         surface_pixel(&s, 0, 0, &br, &bg, &bb);
 
         /* The face right outside the glyph box: the menu background, or the
-           tinted square an active zoom rule carries behind its glyph. */
+         * tinted square an active zoom rule carries behind its glyph. */
         int fr, fg, fb;
         surface_pixel(&s, gx - 1, gy - 1, &fr, &fg, &fb);
 
@@ -772,7 +772,7 @@ static void t7_34_menu_entries(Window* win)
 /* --------------------------------------------------------------- T7.35 */
 
 /* The label of a menu entry is set in the configured UI font: a larger
-   ui-font-size makes the entry wider, the glyph size stays the same. */
+ * ui-font-size makes the entry wider, the glyph size stays the same. */
 static void t7_35_menu_font_size(Window* win)
 {
     Config* cfg = window_config(win);
@@ -808,7 +808,7 @@ static void t7_35_menu_font_size(Window* win)
 /* --------------------------------------------------------------- T7.36 */
 
 /* Glyph drawing reuses one scratch surface: rendering every button and menu
-   entry over and over creates no GDI objects that stay behind. */
+ * entry over and over creates no GDI objects that stay behind. */
 static const BarSlot k_glyph_slots[] = { SLOT_PREV, SLOT_NEXT, SLOT_FULLSCREEN,
                                         SLOT_ZOOMFIT, SLOT_ZOOMIN, SLOT_ZOOMOUT };
 
@@ -865,7 +865,7 @@ static void t7_36_glyph_drawing_leaks_nothing(Window* win)
 /* --------------------------------------------------------------- T7.46 */
 
 /* A greyed entry is painted dimmed: the same entry drawn with ODS_DISABLED
-   stands away from its face less than the enabled one, and is not blank. */
+ * stands away from its face less than the enabled one, and is not blank. */
 static void t7_46_greyed_menu_entries_are_dimmed(Window* win)
 {
     require_fixture_seed8_png();
@@ -909,8 +909,8 @@ static void t7_46_greyed_menu_entries_are_dimmed(Window* win)
 /* --------------------------------------------------------------- T7.93 */
 
 /* Ink inside the square drawn behind entry `index`'s glyph, outside the glyph
-   mask itself: 0 when the entry carries no mark. A mark that disagrees with
-   `active` is recorded with the drawn entry as the review image. */
+ * mask itself: 0 when the entry carries no mark. A mark that disagrees with
+ * `active` is recorded with the drawn entry as the review image. */
 static int menu_entry_mark_ink(Window* win, int parent, int index, bool active)
 {
     MEASUREITEMSTRUCT mis;
@@ -961,7 +961,7 @@ static int menu_entry_mark_ink(Window* win, int parent, int index, bool active)
 }
 
 /* Only the zoom-rule entry whose rule the media is under paints a tinted square
-   behind its glyph; the mark moves with the rule. */
+ * behind its glyph; the mark moves with the rule. */
 static void t7_93_the_active_zoom_rule_is_marked(Window* win)
 {
     require_fixture_media100x50_ppm();
@@ -1011,8 +1011,8 @@ static int icon_image_size(HICON icon)
 }
 
 /* The application icon is embedded in the executable and the window class
-   registers it: drawn on a white surface its panel is dark, its rounded
-   corners stay empty. */
+ * registers it: drawn on a white surface its panel is dark, its rounded
+ * corners stay empty. */
 static void t7_63_application_icon_is_registered(Window* win)
 {
     HICON icon = app_icon_handle(32);
@@ -1050,7 +1050,7 @@ static void t7_63_application_icon_is_registered(Window* win)
            "the window class is registered without an icon");
 
     /* The registered sizes are the ones the shell draws at, so the icon is
-       never rescaled. */
+     * never rescaled. */
     expect(icon_image_size(wc.hIcon) == GetSystemMetrics(SM_CXICON),
            "the class icon is %d px, not the system icon size %d",
            icon_image_size(wc.hIcon), GetSystemMetrics(SM_CXICON));
@@ -1062,7 +1062,7 @@ static void t7_63_application_icon_is_registered(Window* win)
 /* --------------------------------------------------------------- T7.64 */
 
 /* A monitor change hands the window icons of the sizes the new monitor draws
-   them at. */
+ * them at. */
 static void t7_64_window_icons_follow_the_monitor_dpi(Window* win)
 {
     RECT wr;
@@ -1096,8 +1096,8 @@ static int mask_column_ink(const unsigned char* mask, int size, int x)
 }
 
 /* The seek pair is one double arrow mirrored in the middle of the grid: the
-   side the arrow points at ends in a point, the other in the base of a
-   triangle. */
+ * side the arrow points at ends in a point, the other in the base of a
+ * triangle. */
 static void t7_106_seek_glyphs_point_the_right_way(void)
 {
     static unsigned char back[32 * 32], fwd[32 * 32];
@@ -1130,8 +1130,8 @@ static void t7_106_seek_glyphs_point_the_right_way(void)
 /* --------------------------------------------------------------- T7.98 */
 
 /* The glyph cache and the scratch surface are shared by every window, so
-    windows painted on different threads take turns: each draw ends up exactly
-    as it would have on its own, whatever size its glyph asks for. */
+ * windows painted on different threads take turns: each draw ends up exactly
+ * as it would have on its own, whatever size its glyph asks for. */
 typedef struct GlyphThread {
     Surface              s;                    /* its own surface to paint on */
     Command              cmd;
@@ -1217,7 +1217,7 @@ static void t7_98_glyphs_survive_concurrent_draws(void)
     }
 
     /* The cache came out of the run unchanged: the masks read afterwards are
-       the masks read before it. */
+     * the masks read before it. */
     for (int i = 0; i < 4; ++i) {
         unsigned char after[96 * 96];
         expect(test_icon_mask(cmds[i], sizes[i], after),
@@ -1235,8 +1235,8 @@ static void t7_98_glyphs_survive_concurrent_draws(void)
 /* --------------------------------------------------------------- T7.99 */
 
 /* The play/pause button carries the glyph of the action a click takes: the pause
-   mark while the media runs, the play mark when it is stopped. Its menu header
-   keeps the combined glyph; the entry inside it carries the dedicated one. */
+ * mark while the media runs, the play mark when it is stopped. Its menu header
+ * keeps the combined glyph; the entry inside it carries the dedicated one. */
 static void t7_99_play_pause_glyph_follows_the_run(Window* win)
 {
     require_fixture_anim4_gif();
@@ -1323,7 +1323,7 @@ static void t7_99_play_pause_glyph_follows_the_run(Window* win)
         surface_close(&s);
 
         /* The sub-menu holds the entry whose action the state calls for, with the
-           dedicated glyph; the other one is gone. */
+         * dedicated glyph; the other one is gone. */
         int parent = 0, at = 0;
         expect(test_p7_menu_spot(win, want_cmd, &parent, &at),
               "the sub-menu has no %s entry", running ? "Pause" : "Play");

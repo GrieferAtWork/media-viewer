@@ -16,15 +16,15 @@
 #include "ui_bar.h"
 
 /* --------------------------------------------------------------------------
-   One video's playback. The media item's loader thread is the only reader of the
-   file: it fills a frame buffer and a PCM buffer, each kept at the configured
-   lookahead. The UI thread sends it commands (seek, pre-scale) and consumes what
-   it produced: frames through video_harvest, PCM into the audio sink. The FFmpeg
-   decode itself lives in video_decoder.c. doc/video.md.
+ * One video's playback. The media item's loader thread is the only reader of the
+ * file: it fills a frame buffer and a PCM buffer, each kept at the configured
+ * lookahead. The UI thread sends it commands (seek, pre-scale) and consumes what
+ * it produced: frames through video_harvest, PCM into the audio sink. The FFmpeg
+ * decode itself lives in video_decoder.c. doc/video.md.
 
-   Every field below _lock is guarded by it: the entry points in video.h take the
-   lock themselves, the helpers here run while the caller holds it.
-   -------------------------------------------------------------------------- */
+ * Every field below _lock is guarded by it: the entry points in video.h take the
+ * lock themselves, the helpers here run while the caller holds it.
+ * -------------------------------------------------------------------------- */
 
 #define AUDIO_MAX_QUEUED       8      /* XAudio2 buffers in flight before the sink stalls */
 #define AUDIO_CHUNK_SAMPLES    2048   /* one submitted block: 1024 stereo frames */
@@ -37,8 +37,8 @@ static int clamp_to_duration(const Video* v, int ms)   /* caller holds _lock */
 }
 
 /* The ceiling of the current timeline: the run being read starts at `_run_ms`,
-   so a looped run ends one duration later. No ceiling when the file reports no
-   length. */
+ * so a looped run ends one duration later. No ceiling when the file reports no
+ * length. */
 static int64_t timeline_end_ms(const Video* v)   /* caller holds _lock */
 {
     return v->_duration_ms > 0 ? v->_run_ms + v->_duration_ms : 0;
@@ -61,8 +61,8 @@ static void wake_decoder(Video* v)
 /* ------------------------------------------------------- the audio clock */
 
 /* Where the sound reaching the device is inside the file: the position the sink's
-   clock was reset at, plus everything it has taken in since. -1 when there is no
-   sink at all. */
+ * clock was reset at, plus everything it has taken in since. -1 when there is no
+ * sink at all. */
 static int64_t audio_position_ms(const Video* v)   /* caller holds _lock */
 {
     if (!v->_audio_up) return -1;
@@ -73,9 +73,9 @@ static int64_t audio_position_ms(const Video* v)   /* caller holds _lock */
 }
 
 /* The frames are held to the sound: whenever the position drifts more than half a
-   frame away from the sink's clock, it is moved back to it. Half a frame keeps the
-   picture on screen the same, so the correction is invisible; the audio is never
-   touched. */
+ * frame away from the sink's clock, it is moved back to it. Half a frame keeps the
+ * picture on screen the same, so the correction is invisible; the audio is never
+ * touched. */
 static bool sync_frames_to_audio(Video* v)   /* caller holds _lock */
 {
     int64_t audio_ms = audio_position_ms(v);
@@ -97,8 +97,8 @@ static bool sync_frames_to_audio(Video* v)   /* caller holds _lock */
 /* ------------------------------------------------------- the frame position */
 
 /* The UI thread's step: the position advances by the time that really passed,
-   and the decoder is woken so the frames that position reaches are in the ring
-   when the UI harvests them. */
+ * and the decoder is woken so the frames that position reaches are in the ring
+ * when the UI harvests them. */
 void video_tick(Video* video, int delta_ms)   // [lock]
 {
     Video* v = video;
@@ -107,13 +107,13 @@ void video_tick(Video* video, int delta_ms)   // [lock]
 
     AcquireSRWLockExclusive(&v->_lock);
     /* Nothing counts before the container is up: the position starts at 0 with
-       the first harvest, not with the creation of the object. */
+     * the first harvest, not with the creation of the object. */
     if (!v->_playing || !v->_ready) { ReleaseSRWLockExclusive(&v->_lock); return; }
     v->_play_ms += delta_ms;
     v->_play_ms = clamp_to_timeline(v, v->_play_ms);
 #ifndef WITHOUT_TESTS
     /* The stub sink plays nothing, so it has no voice to count samples: its clock
-       follows the playback time the UI feeds. */
+     * follows the playback time the UI feeds. */
     if (v->_audio_up) audio_sink_stub_advance(&v->_audio, delta_ms);
 #endif // !WITHOUT_TESTS
     ReleaseSRWLockExclusive(&v->_lock);
@@ -173,7 +173,7 @@ Video* video_create(Window* owner_window, LoaderThread* loader, const char* path
 }
 
 /* The window this playback was shown in is closing: the app stays. The media that
-   owns the item calls this before its window goes. */
+ * owns the item calls this before its window goes. */
 void video_detach_window(Video* video)
 {
     app_assert(video != NULL);
@@ -189,7 +189,7 @@ void video_destroy(Video* video)
     app_assert(v != NULL);
 
     /* Teardown: the object is no longer reachable from any thread, so nothing here
-       needs the lock beyond the helper that expects it. */
+     * needs the lock beyond the helper that expects it. */
     audio_sink_close(&v->_audio);
     decoder_close(&v->_decoder);
 
@@ -211,8 +211,8 @@ void video_destroy(Video* video)
 /* ------------------------------------------------------- the loader thread */
 
 /* Open the container and its decoders; publish what the file reports. The item
-   is still attached to its window: its media destroys the playback only after
-   the loader has come to rest. */
+ * is still attached to its window: its media destroys the playback only after
+ * the loader has come to rest. */
 bool video_open(Video* video)
 {
     Video* v = video;
@@ -229,7 +229,7 @@ bool video_open(Video* video)
     if (!decoder_open(d, v)) return false;
 
     /* A file watched before starts where it left off. The seek lands before the
-       first frame is handed to the screen. */
+     * first frame is handed to the screen. */
     PlayPos saved;
     PosStore* store = window_posstore(v->_owner_window);
     if (store && posstore_load_play(store, v->_path, &saved)) video_seek(v, saved.position_ms);
@@ -238,8 +238,8 @@ bool video_open(Video* video)
 }
 
 /* One round of decoding: a pending seek first, then both relevant buffers up to
-   the lookahead horizon. Returns when there is nothing left to read, or when the
-   decode was abandoned. The item's loader thread runs it, and nobody else. */
+ * the lookahead horizon. Returns when there is nothing left to read, or when the
+ * decode was abandoned. The item's loader thread runs it, and nobody else. */
 void video_work(Video* video)
 {
     Video* v = video;
@@ -262,10 +262,10 @@ void video_work(Video* video)
 /* --------------------------------------------------------- UI thread */
 
 /* The decoder is already reading the looped run and the position has reached its
-   start: take the timeline back to file time. The clock, the sink's anchor and the
-   stamps of everything decoded so far move by one duration; the frames themselves
-   stay in the ring, so the loop plays on without waiting for a decode. Caller
-   holds _lock. */
+ * start: take the timeline back to file time. The clock, the sink's anchor and the
+ * stamps of everything decoded so far move by one duration; the frames themselves
+ * stay in the ring, so the loop plays on without waiting for a decode. Caller
+ * holds _lock. */
 static void soft_rewind(Video* v)   /* caller holds _lock */
 {
     int64_t off = v->_run_ms;
@@ -277,7 +277,7 @@ static void soft_rewind(Video* v)   /* caller holds _lock */
     v->_pcm_base_ms    -= off;
     if (v->_has_audio) { v->_audio_to_ms -= off; v->_audio_end_ms -= off; }
     if (v->_audio_up)  v->_audio_anchor_ms -= off;   /* the sink keeps playing: its clock
-                                                     moves with the timeline */
+                                                      * moves with the timeline */
     for (int i = 0; i < v->_frame_count; ++i) v->_frames[i].pts_ms -= off;
     v->_shown_ms = -1;   /* the picture on screen belongs to the run that ended */
 }
@@ -303,8 +303,8 @@ bool video_harvest(Video* video)   // [lock]
             if (!v->_playing) audio_sink_pause(&v->_audio);
         } else {
             /* No device: the video plays silently. The PCM the decoder queued for
-               the sink can never be handed on, so it is dropped: kept, it would
-               stop the run from ever coming to an end. */
+             * the sink can never be handed on, so it is dropped: kept, it would
+             * stop the run from ever coming to an end. */
             v->_has_audio = false;
             pcm_clear(v);
         }
@@ -321,7 +321,7 @@ bool video_harvest(Video* video)   // [lock]
     bool new_frame = false;
     while (v->_frame_count > 0 && v->_frames[0].pts_ms <= v->_play_ms) {
         /* The queued frame becomes the one on screen; the ring gives it up so it
-           is not freed a second time. */
+         * is not freed a second time. */
         v->_ffmpeg->av_frame_free(&v->_shown);
         v->_shown = v->_frames[0].frame;
         v->_shown_ms = v->_frames[0].pts_ms;
@@ -345,7 +345,7 @@ bool video_harvest(Video* video)   // [lock]
     }
 
     /* Every packet of the file is decoded and handed on, and the position has
-       run out of the file: the run is over. */
+     * run out of the file: the run is over. */
     bool drained = v->_eof && v->_frame_count == 0 &&
                    pcm_waiting_samples(v) == 0 &&
                    (!v->_audio_up || audio_sink_queued_buffers(&v->_audio) == 0) &&
@@ -569,7 +569,7 @@ void video_step_frame(Video* video, int direction)   // [lock]
     ReleaseSRWLockShared(&v->_lock);
 
     /* A step is a manual move: playback stops first, so the frame it asked for
-       is the one that stays on screen and the decoder posts its nudge. */
+     * is the one that stays on screen and the decoder posts its nudge. */
     video_set_playing(v, false);
     video_seek(v, pos + direction * step);
 }
@@ -607,7 +607,7 @@ bool test_video_wait_terminal(Video* video, int timeout_ms)   // [lock]
 }
 
 /* Blocks until the decoder has filled the lookahead around the current position
-   - or run out of file. false when the timeout passes first. */
+ * - or run out of file. false when the timeout passes first. */
 bool test_video_wait_lookahead(Video* video, int timeout_ms)   // [lock]
 {
     Video* v = video;
@@ -632,7 +632,7 @@ bool test_video_wait_lookahead(Video* video, int timeout_ms)   // [lock]
 }
 
 /* Blocks until `count` decoded frames are queued. False when the file runs out
-   or the timeout passes first. */
+ * or the timeout passes first. */
 bool test_video_wait_frames(Video* video, int count, int timeout_ms)   // [lock]
 {
     Video* v = video;
@@ -651,7 +651,7 @@ bool test_video_wait_frames(Video* video, int count, int timeout_ms)   // [lock]
 }
 
 /* Blocks until the decoder has a picture whose display time reaches `target_ms`
-   in hand: queued in the ring, or already taken onto the screen. */
+ * in hand: queued in the ring, or already taken onto the screen. */
 bool test_video_wait_seek(Video* video, int target_ms, int timeout_ms)   // [lock]
 {
     Video* v = video;
@@ -669,7 +669,7 @@ bool test_video_wait_seek(Video* video, int target_ms, int timeout_ms)   // [loc
         gle_warnif(!ResetEvent(v->_frames_ready));
         wake_decoder(v);
         /* A frame not queued yet is not a give-up: the round is re-woken and the
-           wait runs to its timeout. */
+         * wait runs to its timeout. */
         gle_warnif(WaitForSingleObject(v->_frames_ready, 200) == WAIT_FAILED);
     }
 

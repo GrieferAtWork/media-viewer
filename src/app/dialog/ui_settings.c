@@ -9,18 +9,18 @@
 #include "../util.h"
 
 /* --------------------------------------------------------------------------
-   ui_settings.c - the settings window object: its creation, its messages and
-   the staged copy of the config it edits.
+ * ui_settings.c - the settings window object: its creation, its messages and
+ * the staged copy of the config it edits.
 
-   Every control of every config key is created in WM_CREATE and lives until
-   the window is destroyed. A layout pass measures the bands and places the
-   controls of the page that is in view; it creates nothing.
+ * Every control of every config key is created in WM_CREATE and lives until
+ * the window is destroyed. A layout pass measures the bands and places the
+ * controls of the page that is in view; it creates nothing.
 
-   The dialog edits a staged copy of the config. Apply commits it to the live
-   model, Save commits and writes the .ini, Cancel throws the stage away. A
-   rejected value is not stored: it shows up as a warning line in the status
-   band. Layout rules: doc/rendering.md.
-   -------------------------------------------------------------------------- */
+ * The dialog edits a staged copy of the config. Apply commits it to the live
+ * model, Save commits and writes the .ini, Cancel throws the stage away. A
+ * rejected value is not stored: it shows up as a warning line in the status
+ * band. Layout rules: doc/rendering.md.
+ * -------------------------------------------------------------------------- */
 
 const SettingsTab g_tabs[SETTINGS_TAB_COUNT] = {
     { "general",     "General"      },
@@ -86,7 +86,7 @@ void settings_set_control_text(SettingsWindow* s, HWND h, const char* utf8)
 }
 
 /* The tab strip and the up-down controls are comctl32 common controls: the
-   library has to register their classes before they can be created. */
+ * library has to register their classes before they can be created. */
 static bool init_common_classes(void)
 {
     static bool ready = false;
@@ -211,8 +211,8 @@ static void settings_update_changed(SettingsWindow* s)
 }
 
 /* The colour preview paints the staged value, so a stage change reaches it
-   straight away: the preview window alone is invalidated. An invisible preview
-   is painted when its page shows it. */
+ * straight away: the preview window alone is invalidated. An invisible preview
+ * is painted when its page shows it. */
 static void settings_refresh_swatch(SettingsWindow* s, int key_index)
 {
     app_assert(s != NULL);
@@ -226,8 +226,8 @@ static void settings_refresh_swatch(SettingsWindow* s, int key_index)
 }
 
 /* Store `text` for `key` in the stage; false when the value was rejected. A
-   text that is already staged is no attempt at all: nothing changes, but its
-   complaints are gone. */
+ * text that is already staged is no attempt at all: nothing changes, but its
+ * complaints are gone. */
 bool settings_accept(SettingsWindow* s, const ConfigKey* key, const char* text)
 {
     app_assert(s != NULL);
@@ -279,7 +279,7 @@ void settings_refresh_control(SettingsWindow* s, int key_index)
     }
 
     /* The arrows only follow the edit through an explicit position: writing the
-       buddy's text does not move them. */
+     * buddy's text does not move them. */
     if (key->kind == CFG_INT && s->_ctl[key_index].spin) {
         long long v = strtoll(text, NULL, 10);
         app_SendMessageW(s->_app, s->_ctl[key_index].spin, UDM_SETPOS32, 0, (LPARAM)(int)v);
@@ -293,7 +293,7 @@ void settings_sync_values(SettingsWindow* s)
 }
 
 /* Keys the window itself records: the dialog does not change them, so they
-   carry the geometry of the main window at the time of Apply. */
+ * carry the geometry of the main window at the time of Apply. */
 static void settings_sync_geometry(SettingsWindow* s)
 {
     app_assert(s != NULL);
@@ -345,7 +345,7 @@ static void settings_apply(SettingsWindow* s)
     bool changed = config_apply(app_config(s->_app), &s->_stage);
 
     /* Arming or disarming the reboot relaunch is a process-wide decision: the
-       command line always names this process's session file. */
+     * command line always names this process's session file. */
     if (app_config(s->_app)->reopen_after_restart != reopen_before) {
         if (app_config(s->_app)->reopen_after_restart) {
             char* session = heap_session_filename();
@@ -513,7 +513,7 @@ LRESULT settings_command(SettingsWindow* s, WPARAM wp, LPARAM lp)
 /* ---------------------------------------------------------------- creation */
 
 /* The tab strip is subclassed so its face uses the band brush instead of the
-   system colour. */
+ * system colour. */
 static SettingsWindow* settings_of_child(HWND hwnd)
 {
     HWND parent = app_GetParent(mainthread_try_getapp(), hwnd);
@@ -535,7 +535,7 @@ static LRESULT CALLBACK strip_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 }
 
 /* The windows of one key. They are created hidden and stay until the dialog is
-   destroyed; a page shows the ones of the keys it lists. */
+ * destroyed; a page shows the ones of the keys it lists. */
 static void create_key_windows(SettingsWindow* s, int key_index)
 {
     const ConfigKey* key = &config_key_table()[key_index];
@@ -548,7 +548,7 @@ static void create_key_windows(SettingsWindow* s, int key_index)
                                      0, 0, 1, 1, s->_panel, id, NULL, s);
     } else if (key->kind == CFG_FONT) {
         /* The face name is the label of a button: clicking it opens the system
-           font dialog. */
+         * font dialog. */
         ctl->value = app_CreateWindowExW(s->_app, 0, L"BUTTON", L"", base | BS_OWNERDRAW,
                                      0, 0, 1, 1, s->_panel, id, NULL, s);
     } else if (key->kind == CFG_ENUM) {
@@ -561,8 +561,8 @@ static void create_key_windows(SettingsWindow* s, int key_index)
         }
     } else {
         /* No edit refuses a keystroke: a single-line control scrolls with
-           ES_AUTOHSCROLL rather than dropping characters at its right edge, a
-           multiline one wraps at its own width. */
+         * ES_AUTOHSCROLL rather than dropping characters at its right edge, a
+         * multiline one wraps at its own width. */
         DWORD style = (key->kind == CFG_LONG_STRING) ? ES_MULTILINE | ES_AUTOVSCROLL
                                                     : ES_AUTOHSCROLL;
         ctl->value = app_CreateWindowExW(s->_app, 0, L"EDIT", L"", base | style,
@@ -576,8 +576,8 @@ static void create_key_windows(SettingsWindow* s, int key_index)
                                       NULL, s);
 
     /* An int edit gets arrows: the up-down control is the buddy's partner, its
-       range is the key's range, and every position it takes it writes into the
-       edit, which stages it like a typed value. */
+     * range is the key's range, and every position it takes it writes into the
+     * edit, which stages it like a typed value. */
     if (key->kind == CFG_INT) {
         ctl->spin = app_CreateWindowExW(s->_app, 0, UPDOWN_CLASSW, L"",
                                     base | UDS_SETBUDDYINT | UDS_ARROWKEYS | UDS_NOTHOUSANDS,
@@ -682,7 +682,7 @@ static bool create_content(HWND hwnd, SettingsWindow* s)
     for (int i = 0; i < keys; ++i) create_key_windows(s, i);
 
     /* Fonts belong to controls that exist: the font is set here, after every
-       child window has been created. */
+     * child window has been created. */
     settings_make_fonts(s);
     settings_sync_values(s);
 
@@ -725,7 +725,7 @@ static LRESULT CALLBACK settings_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
     if (msg == WM_CREATE) {
         /* WM_CREATE carries a CREATESTRUCT, not the lpParam itself: the app this
-           dialog belongs to is its lpCreateParams member. */
+         * dialog belongs to is its lpCreateParams member. */
         const CREATESTRUCTW* cs = (const CREATESTRUCTW*)lp;
         SettingsWindow* me = (SettingsWindow*)calloc(1, sizeof(SettingsWindow));
         if (!me) { util_set_error("out of memory for the settings window"); return -1; }
@@ -741,7 +741,7 @@ static LRESULT CALLBACK settings_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     }
 
     /* Every message after creation runs on the object; a window without one is
-       not a settings window anymore. */
+     * not a settings window anymore. */
     SettingsWindow* s = settings_object(hwnd);
     if (!s) return app_DefWindowProcW(mainthread_try_getapp(), hwnd, msg, wp, lp);
 
@@ -774,7 +774,7 @@ static LRESULT CALLBACK settings_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         }
 
         /* The strip, the page and the status band are child windows that paint
-           themselves; this window only shows the margin around them. */
+         * themselves; this window only shows the margin around them. */
         case WM_ERASEBKGND:
         case WM_PRINTCLIENT: {
             RECT client;
@@ -794,8 +794,8 @@ static LRESULT CALLBACK settings_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
         case WM_DESTROY:
             /* The object the window was built from goes with it; the page gets
-               its handle first, so its WM_DESTROY cannot use a freed object. The
-               app forgets the handle through the validity check on its getter. */
+             * its handle first, so its WM_DESTROY cannot use a freed object. The
+             * app forgets the handle through the validity check on its getter. */
             gle_warnif(!app_SetWindowLongPtrW(s->_app, s->_panel, GWLP_USERDATA, 0));
             gle_warnif(!app_SetWindowLongPtrW(s->_app, s->_foot,  GWLP_USERDATA, 0));
             gle_warnif(!app_SetWindowLongPtrW(s->_app, hwnd, GWLP_USERDATA, 0));

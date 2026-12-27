@@ -9,12 +9,12 @@
 #include "../util.h"
 
 /* --------------------------------------------------------------------------
-   The path records of a vector mask: 26 bytes each, a selector followed by the
-   payload. A knot record holds the control point of the segment entering the
-   anchor, the anchor itself and the control point of the segment leaving it.
-   Consecutive knots make one cubic Bezier; it is cut into PSD_PATH_STEPS
-   straight spans, and the path is then filled by scanline. doc/decoders/psd.md.
-   -------------------------------------------------------------------------- */
+ * The path records of a vector mask: 26 bytes each, a selector followed by the
+ * payload. A knot record holds the control point of the segment entering the
+ * anchor, the anchor itself and the control point of the segment leaving it.
+ * Consecutive knots make one cubic Bezier; it is cut into PSD_PATH_STEPS
+ * straight spans, and the path is then filled by scanline. doc/decoders/psd.md.
+ * -------------------------------------------------------------------------- */
 
 #define PSD_PATH_RECORD 26
 #define PSD_PATH_STEPS  16
@@ -70,8 +70,8 @@ static void cubic_point(const PathKnot* a, const PathKnot* b, double t,
     double q0 = a->cy, q1 = b->by, q2 = b->ay, q3 = b->ay;
 
     /* The curve leaves `a` through its after-control and enters `b` through its
-       before-control. The destination anchor is repeated as the last control so
-       the piece ends exactly at it. */
+     * before-control. The destination anchor is repeated as the last control so
+     * the piece ends exactly at it. */
     *x = u*u*u*p0 + 3*u*u*t*p1 + 3*u*t*t*p2 + t*t*t*p3;
     *y = u*u*u*q0 + 3*u*u*t*q1 + 3*u*t*t*q2 + t*t*t*q3;
 }
@@ -165,7 +165,7 @@ bool psd_path_mask(const unsigned char* data, size_t len, int w, int h,
                    selector == PATH_OPEN_KNOT   || selector == PATH_OPEN_UNLINK) {
             if (sub_count > 0) {
                 /* The points are relative to the box: 0..1 spans its width and
-                   height, so they become pixel coordinates by scaling. */
+                 * height, so they become pixel coordinates by scaling. */
                 PathKnot* k = &knots[knot_count++];
                 k->bx = path_coord(data + pos + 2,  (double)w);  k->by = path_coord(data + pos + 6,  (double)h);
                 k->ax = path_coord(data + pos + 10, (double)w);  k->ay = path_coord(data + pos + 14, (double)h);
@@ -192,13 +192,13 @@ bool psd_path_mask(const unsigned char* data, size_t len, int w, int h,
 
             if (subs[s].closed) {
                 /* The closing piece is a cubic too, from the last knot back to
-                   the first one. */
+                 * the first one. */
                 PathKnot closing = knots[first + n - 1];
                 PathKnot target  = knots[first];
                 add_crossings(&closing, &target, sy, hits, &hit_count, knot_total * PSD_PATH_STEPS);
             } else {
                 /* An open subpath is filled as if the ends were joined by a
-                   straight line. */
+                 * straight line. */
                 PathKnot a = knots[first + n - 1];
                 PathKnot b = knots[first];
                 a.cx = a.ax; a.cy = a.ay;

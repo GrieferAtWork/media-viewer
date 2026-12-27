@@ -23,13 +23,13 @@
 #include <string.h>
 
 /* --------------------------------------------------------------------------
-   Phase 11, part 2: the split-screen unit.
+ * Phase 11, part 2: the split-screen unit.
 
-   A media file and the .txt of the same name directly beside it in the view
-   order is one unit: the media in one pane of the display area, the description
-   in the other. The pane is a child window, so its pixels are not in the
-   composite - its geometry comes from its HWND, the media half from pixels.
-   -------------------------------------------------------------------------- */
+ * A media file and the .txt of the same name directly beside it in the view
+ * order is one unit: the media in one pane of the display area, the description
+ * in the other. The pane is a child window, so its pixels are not in the
+ * composite - its geometry comes from its HWND, the media half from pixels.
+ * -------------------------------------------------------------------------- */
 
 static void display_area(Window* win, BarAreas* areas, int* w, int* bottom)
 {
@@ -59,7 +59,7 @@ static bool pane_rect(Window* win, int* x, int* y, int* w, int* h)
 }
 
 /* Queue an item through the loader and let every stage land: one composite
-   pass harvests one stage. Returns the captured screen. */
+ * pass harvests one stage. Returns the captured screen. */
 static Frame* load_unit(Window* win, const char* media_name, const char* text_name)
 {
     char* media = fixture_path(media_name);
@@ -106,7 +106,7 @@ static void expect_media_corners(Window* win, const Frame* f, unsigned int seed)
 /* -------------------------------------------------------------- T11.13 */
 
 /* Adjacent files of the same name: the media in the left half, the description
-   pane filling the right one. */
+ * pane filling the right one. */
 static void t11_13_a_pair_is_one_unit(Window* win)
 {
     require_fixture_pair_png();
@@ -163,7 +163,7 @@ static void t11_13_a_pair_is_one_unit(Window* win)
 /* -------------------------------------------------------------- T11.14 */
 
 /* Only adjacent files of the same stem pair. A .txt further away, a different
-   name, or a layout of none leaves the media alone. */
+ * name, or a layout of none leaves the media alone. */
 static void t11_14_names_that_do_not_pair(Window* win)
 {
     require_fixture_lonely_png();
@@ -255,7 +255,7 @@ static void t11_15_split_waits_for_the_neighbour(Window* win)
 /* -------------------------------------------------------------- T11.16 */
 
 /* Each layout puts the two panes where the table says, and the media's corner
-   pixels stay inside the media pane. */
+ * pixels stay inside the media pane. */
 static void t11_16_the_five_layouts(Window* win)
 {
     require_fixture_pair_png();
@@ -322,7 +322,7 @@ static void t11_16_the_five_layouts(Window* win)
 /* -------------------------------------------------------------- T11.17 */
 
 /* A press on the separator drags it: the ratio lands in the config and the
-   panes move with it. A press that is not on the separator pans instead. */
+ * panes move with it. A press that is not on the separator pans instead. */
 static void t11_17_the_separator_is_draggable(Window* win)
 {
     require_fixture_pair_png();
@@ -417,7 +417,7 @@ static void t11_18_the_pair_is_one_step(Window* win)
 /* -------------------------------------------------------------- T11.19 */
 
 /* A line longer than the pane wraps; the wrapped rows are not new logical
-   lines, so the numbers stay 1..N. */
+ * lines, so the numbers stay 1..N. */
 static void t11_19_a_long_line_wraps(Window* win)
 {
     require_fixture_wrappair_png();
@@ -456,7 +456,7 @@ static void t11_19_a_long_line_wraps(Window* win)
 /* -------------------------------------------------------------- T11.20 */
 
 /* Scrolling works when the document is taller than the pane and does nothing
-   when it is not. */
+ * when it is not. */
 static void t11_20_scrolling_a_long_document(Window* win)
 {
     require_fixture_pair_png();
@@ -515,7 +515,7 @@ static void t11_21_the_number_margin_grows(Window* win)
 /* -------------------------------------------------------------- T11.22 */
 
 /* The caret line is highlighted in a colour the document itself does not use,
-   and the caret moves through the document. */
+ * and the caret moves through the document. */
 static void t11_22_the_current_line_is_highlighted(Window* win)
 {
     require_fixture_pair_png();
@@ -553,7 +553,7 @@ static void t11_22_the_current_line_is_highlighted(Window* win)
 /* -------------------------------------------------------------- T11.24 */
 
 /* Wheel-zoom acts on the media pane: a pointer over the description is clamped
-   to the media pane, and the media never crosses the separator. */
+ * to the media pane, and the media never crosses the separator. */
 static void t11_24_zoom_stays_in_the_media_pane(Window* win)
 {
     require_fixture_pair_png();
@@ -598,7 +598,7 @@ static void t11_24_zoom_stays_in_the_media_pane(Window* win)
 /* -------------------------------------------------------------- T11.25 */
 
 /* A press on the media hands the keyboard back to the application: the pane
-   loses focus and the arrows navigate again. */
+ * loses focus and the arrows navigate again. */
 static void t11_25_a_media_click_clears_the_pane_focus(Window* win)
 {
     require_fixture_pair_png();
@@ -631,7 +631,7 @@ static void t11_25_a_media_click_clears_the_pane_focus(Window* win)
 /* -------------------------------------------------------------- T11.26 */
 
 /* The pointer over the separator is the resize cursor of the split axis; the
-   window's arrow everywhere else. */
+ * window's arrow everywhere else. */
 static void t11_26_the_separator_shows_the_resize_cursor(Window* win)
 {
     require_fixture_pair_png();
@@ -660,7 +660,7 @@ static void t11_26_the_separator_shows_the_resize_cursor(Window* win)
            "the pointer on a top-bottom separator is not the vertical resize cursor");
 
     /* A grabbed separator keeps the resize shape for the whole drag, wherever
-       the pointer goes while it is held. */
+     * the pointer goes while it is held. */
     config_set(cfg, "split-layout", "left-right");
     test_ui_mouse_down(win, b, bottom / 2);
     expect(test_input_separator_drag(win), "the press did not grab the separator");
@@ -687,7 +687,7 @@ static void t11_26_the_separator_shows_the_resize_cursor(Window* win)
 /* -------------------------------------------------------------- T11.27 */
 
 /* With the layout "none" a pair is two ordinary items: no unit, no pane beside
-   the media, and the arrows step through the files one by one. */
+ * the media, and the arrows step through the files one by one. */
 static void t11_27_none_layout_keeps_the_files_apart(Window* win)
 {
     require_fixture_pair_png();
@@ -740,7 +740,7 @@ static void t11_27_none_layout_keeps_the_files_apart(Window* win)
 /* -------------------------------------------------------------- T11.28 */
 
 /* The description is queued ahead of the media: it is decoded while the media
-   is still being read. */
+ * is still being read. */
 static void t11_28_the_description_is_read_first(Window* win)
 {
     require_fixture_media1200x600_ppm();
@@ -763,7 +763,7 @@ static void t11_28_the_description_is_read_first(Window* win)
     if (!media_item || !text_item) { free(media); free(text); return; }
 
     /* The description is released first: it is read while the media's decode is
-       still held at its first unit of work. */
+     * still held at its first unit of work. */
     test_loader_release(media_loader(text_item));
     expect(test_loader_wait_terminal(media_loader(text_item), 4000), "the description never finished");
     expect(loader_status(media_loader(text_item)) == LOADER_LOADED, "the description ended with status %d",
@@ -848,8 +848,8 @@ static void t11_30_a_markdown_file_is_text(Window* win)
 static double dabs(double v) { return v < 0 ? -v : v; }
 
 /* A double-click on the separator puts it where the media pane's shape equals the
-   media's own. The same click is not a double-click on the media: fullscreen stays
-   as it was. */
+ * media's own. The same click is not a double-click on the media: fullscreen stays
+ * as it was. */
 static void t11_37_a_double_click_on_the_separator_positions_it(Window* win)
 {
     require_fixture_tallpair_png();
@@ -877,7 +877,7 @@ static void t11_37_a_double_click_on_the_separator_positions_it(Window* win)
            "the double click on the separator toggled fullscreen");
 
     /* The pane matching a 900x1200 media is three quarters of the area's height
-       wide. */
+     * wide. */
     int want = (int)((double)bottom * 900 / 1200 + 0.5);
     PaneRect pane, tp;
     expect(split_rects(render_split(window_render(win)), &areas, &pane, &tp),
@@ -892,7 +892,7 @@ static void t11_37_a_double_click_on_the_separator_positions_it(Window* win)
            "the separator reads %g, not %g", cfg->split_separator, (double)want / w);
 
     /* A double-click away from the separator is an ordinary media click: it
-       toggles fullscreen and leaves the separator where the last one put it. */
+     * toggles fullscreen and leaves the separator where the last one put it. */
     test_ui_mouse_double_click(win, 20, bottom / 2);
     expect(test_input_command_exec_count(win, CMD_AUTO_SEPARATOR) == auto_before + 1,
            "a double click on the media positioned the separator");
@@ -906,7 +906,7 @@ static void t11_37_a_double_click_on_the_separator_positions_it(Window* win)
 /* -------------------------------------------------------------- T11.38 */
 
 /* Every layout moves the separator to the side the media sits on: the media pane
-   ends up with the media's aspect ratio. */
+ * ends up with the media's aspect ratio. */
 static void t11_38_auto_positioning_follows_the_layout(Window* win)
 {
     require_fixture_tallpair_png();
@@ -955,8 +955,8 @@ static void t11_38_auto_positioning_follows_the_layout(Window* win)
 /* -------------------------------------------------------------- T11.39 */
 
 /* Both limits hold the separator back: auto-positioning keeps each pane at
-   `split-separator-auto-limit` of the area, and no positioning - auto or drag -
-   ever takes it past `split-separator-limit`. */
+ * `split-separator-auto-limit` of the area, and no positioning - auto or drag -
+ * ever takes it past `split-separator-limit`. */
 static void t11_39_the_limits_hold_the_separator_back(Window* win)
 {
     require_fixture_pair_png();
@@ -1003,7 +1003,7 @@ static void t11_39_the_limits_hold_the_separator_back(Window* win)
            "the drag to x=10 left the separator at %g, not 0.1", cfg->split_separator);
 
     /* With every limit off the boundary still sits at least one pixel inside the
-       area at each end of its range, so the separator stays grabbable. */
+     * area at each end of its range, so the separator stays grabbable. */
     config_set(cfg, "split-separator-limit", "0.0");
     config_set(cfg, "split-separator-auto-limit", "0.0");
 
@@ -1021,7 +1021,7 @@ static void t11_39_the_limits_hold_the_separator_back(Window* win)
            "the separator cannot be grabbed at the left edge of the area");
 
     /* Auto positioning reaches the same ends: pair.png is 4:3 in a 4:3 area, so
-       the ideal ratio is 1.0 and the guard leaves one pixel for the description. */
+     * the ideal ratio is 1.0 and the guard leaves one pixel for the description. */
     split_separator_auto(render_split(window_render(win)));
     expect(dabs(cfg->split_separator - (double)(w - 1) / w) < 1e-6,
            "the auto position with no limit is %g, not %g",

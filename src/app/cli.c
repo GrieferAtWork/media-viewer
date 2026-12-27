@@ -8,11 +8,11 @@
 #include <string.h>
 
 /* --------------------------------------------------------------------------
-   Value lists for --only and --phase: values separated by ',' or blanks.
-   -------------------------------------------------------------------------- */
+ * Value lists for --only and --phase: values separated by ',' or blanks.
+ * -------------------------------------------------------------------------- */
 
 /* Append every ',' or blank separated value in `text` to `out`, growing the
-   array. false when a value is not a non-negative number. */
+ * array. false when a value is not a non-negative number. */
 static bool add_ints(int** out, int* count, const char* text)
 {
     char* copy = heap_strdup(text);
@@ -80,7 +80,7 @@ void cli_print_usage(void)
 }
 
 /* Worker count when --threads is absent: half the logical processors, or 2
-   when the suite runs against real system windows. */
+ * when the suite runs against real system windows. */
 #ifndef WITHOUT_TESTS
 static int default_worker_threads(bool real_windows)
 {
@@ -94,7 +94,7 @@ static int default_worker_threads(bool real_windows)
 #endif // !WITHOUT_TESTS
 
 /* quiet: no message is printed, for callers (the self-test) that check the
-   result without wanting the usage text in their report. */
+ * result without wanting the usage text in their report. */
 bool cli_init(int argc, char** argv, CliOptions* out, bool quiet)
 {
     app_assert(out != NULL);
@@ -117,7 +117,7 @@ bool cli_init(int argc, char** argv, CliOptions* out, bool quiet)
             out->verbose = true;
         } else if (strcmp(a, "--only") == 0 || strncmp(a, "--only=", 7) == 0) {
             /* `--only T0.3 T1.1` reads one id per argument until the next
-               option; `--only=...` keeps every id in the same argument. */
+             * option; `--only=...` keeps every id in the same argument. */
             bool in_one = (a[6] == '=');
             if (in_one && a[7] == '\0') {
                 if (!quiet) printf("--only needs a test id\n");

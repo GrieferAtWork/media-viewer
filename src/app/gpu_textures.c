@@ -11,11 +11,11 @@
 #include "image.h"
 
 /* ---------------------------------------------------------------- pictures
-   A picture is a device texture plus the shader view over it, held as one
-   owned object. COM counts the references: gpu_picture_create and
-   gpu_picture_copy hand out an owned picture, gpu_picture_destroy gives it
-   back. Creating and destroying a picture touches the device only, which is
-   thread-safe; drawing it is the UI thread's job. */
+ * A picture is a device texture plus the shader view over it, held as one
+ * owned object. COM counts the references: gpu_picture_create and
+ * gpu_picture_copy hand out an owned picture, gpu_picture_destroy gives it
+ * back. Creating and destroying a picture touches the device only, which is
+ * thread-safe; drawing it is the UI thread's job. */
 
 /* One more COM reference to the picture's objects. */
 static void picture_add(const GpuPicture* p)
@@ -25,12 +25,12 @@ static void picture_add(const GpuPicture* p)
 }
 
 /* One fewer. When the texture's own count reaches zero the device is no longer
-   holding it. */
+ * holding it. */
 static void picture_drop(GpuRenderer* gpu, const GpuPicture* p)
 {
     p->view->lpVtbl->Release(p->view);
     /* The texture's own reference count dropping to zero is the device letting
-       go of it. */
+     * go of it. */
     if (p->tex->lpVtbl->Release(p->tex) == 0) {
 #ifndef WITHOUT_TESTS
         InterlockedDecrement64(&gpu->_alive);
@@ -39,7 +39,7 @@ static void picture_drop(GpuRenderer* gpu, const GpuPicture* p)
 }
 
 /* The pixels are opaque: an image whose alpha is ALPHA_NO has 255 in every
-   pixel already. */
+ * pixel already. */
 GpuPicture* gpu_picture_create(GpuRenderer* gpu, const pixel_bgra* bits, int w, int h)
 {
     app_assert(gpu != NULL);
@@ -97,7 +97,7 @@ GpuPicture* gpu_picture_create(GpuRenderer* gpu, const pixel_bgra* bits, int w, 
 }
 
 /* Upload an image and take over its pixels: the picture holds them, the image
-   is left empty. */
+ * is left empty. */
 GpuPicture* gpu_picture_from_image(GpuRenderer* gpu, Image* im)
 {
     app_assert(gpu != NULL);
@@ -138,7 +138,7 @@ void gpu_picture_destroy(GpuRenderer* gpu, GpuPicture* picture)
 }
 
 /* A picture the app draws into rather than uploads pixels to: no data on the
-   device until a quad is painted over it. */
+ * device until a quad is painted over it. */
 GpuPicture* gpu_picture_target(GpuRenderer* gpu, int w, int h)
 {
     app_assert(gpu != NULL);
@@ -259,7 +259,7 @@ bool gpu_picture_image(GpuRenderer* gpu, const GpuPicture* picture, Image* out)
 
 #ifndef WITHOUT_TESTS
 /* Pictures the app put on this device and has not released: a picture left over
-   after a test is a texture leak. */
+ * after a test is a texture leak. */
 int test_gpu_texture_count(GpuRenderer* gpu)
 {
     app_assert(gpu != NULL);

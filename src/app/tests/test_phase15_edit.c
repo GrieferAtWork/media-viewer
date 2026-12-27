@@ -9,15 +9,15 @@
 #include "../util.h"
 
 /* --------------------------------------------------------------------------
-   Phase 15, edits: what the text controls accept. A settings edit is a plain
-   system edit - it wants every keystroke, scrolls rather than drops
-   characters, and keeps what was typed.
-   -------------------------------------------------------------------------- */
+ * Phase 15, edits: what the text controls accept. A settings edit is a plain
+ * system edit - it wants every keystroke, scrolls rather than drops
+ * characters, and keeps what was typed.
+ * -------------------------------------------------------------------------- */
 
 static long long style_of(HWND h) { return app_GetWindowLongPtrW(test_app(), h, GWL_STYLE); }
 
 /* Type `text` into an edit the way the keyboard does: one WM_CHAR at a time,
-   so the control sends its own notifications. */
+ * so the control sends its own notifications. */
 static void type_into(HWND edit, const char* text)
 {
     if (!edit || !text) return;
@@ -44,9 +44,9 @@ static char* control_text(HWND h)
 /* -------------------------------------------------------------- T15.55 */
 
 /* No edit refuses a keystroke: every edit has a tab stop, is not read-only,
-   scrolls instead of dropping characters at its edge, and filters nothing. The
-   text typed past the width of a box - the ';' separated wildcard list of the
-   view-order filter, for instance - stays whole. */
+ * scrolls instead of dropping characters at its edge, and filters nothing. The
+ * text typed past the width of a box - the ';' separated wildcard list of the
+ * view-order filter, for instance - stays whole. */
 static void t15_55_no_edit_refuses_typed_characters(void)
 {
     SettingsWindow* s = test_settings_open();
@@ -136,7 +136,7 @@ static void t15_55_no_edit_refuses_typed_characters(void)
 /* -------------------------------------------------------------- T15.56 */
 
 /* Every edit answers WM_GETDLGCODE with DLGC_WANTCHARS: the keystrokes of the
-   page belong to the control, not to the window around it. */
+ * page belong to the control, not to the window around it. */
 static void t15_56_every_edit_wants_the_keyboard(void)
 {
     SettingsWindow* s = test_settings_open();

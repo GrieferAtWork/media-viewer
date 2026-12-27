@@ -6,8 +6,8 @@
 #ifndef WITHOUT_TESTS
 
 /* Every wrapper either goes to the system or to the app's mock window table:
-   an app with `fake_windows` only ever has fake windows, so the switch is the
-   flag alone. doc/win-wrappers.md. */
+ * an app with `fake_windows` only ever has fake windows, so the switch is the
+ * flag alone. doc/win-wrappers.md. */
 
 #define MOCK() (_app->fake_windows)
 

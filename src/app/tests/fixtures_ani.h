@@ -6,18 +6,18 @@
 #include "fixtures_ico.h"
 
 /* --------------------------------------------------------------------------
-   fixtures_ani.c - .ani fixtures: a RIFF/ACON container built from the CUR
-   bodies fixture_cur_blob() produces.
+ * fixtures_ani.c - .ani fixtures: a RIFF/ACON container built from the CUR
+ * bodies fixture_cur_blob() produces.
 
-     | bytes | contents                                   |
-     |-------|--------------------------------------------|
-     | 0..11 | 'RIFF', total size - 8, 'ACON'             |
-     | 12..  | 'anih' + cbSizeof-sized header,            |
-     |       | optional 'rate'/'seq' tables of cSteps     |
-     |       | DWORDs, then 'fram' LIST of 'icon' chunks  |
+ * | bytes | contents                                   |
+ * |-------|--------------------------------------------|
+ * | 0..11 | 'RIFF', total size - 8, 'ACON'             |
+ * | 12..  | 'anih' + cbSizeof-sized header,            |
+ * |       | optional 'rate'/'seq' tables of cSteps     |
+ * |       | DWORDs, then 'fram' LIST of 'icon' chunks  |
 
-    Every frame chunk is a whole cursor resource.
-    -------------------------------------------------------------------------- */
+ * Every frame chunk is a whole cursor resource.
+ * -------------------------------------------------------------------------- */
 
 typedef struct AniFrameSpec {
     IcoFrameSpec body;      /* the CUR resource of the frame */

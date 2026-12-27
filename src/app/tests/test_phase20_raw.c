@@ -19,7 +19,7 @@
 #include "../window.h"
 
 /* Phase 20 (camera raw): the LibRaw handler's routing, geometry, banded raw
-   plane, embedded preview, cancellation and failure reports. */
+ * plane, embedded preview, cancellation and failure reports. */
 
 /* ---------------------------------------------------------------- helpers */
 
@@ -334,7 +334,7 @@ static void t20_6_cancellation_stops_the_decode(void)
     expect(st == LOAD_CANCELLED, "reading with the cancel flag set returned %d", (int)st);
 
     /* Cancelled inside the library: the predicate answers LibRaw's progress
-       callback, so the postprocessing stops mid-decode. */
+     * callback, so the postprocessing stops mid-decode. */
     st = raw_open("raw_bands.dng", true, NULL, NULL, &ctx, &info);
     expect(st == LOAD_OK, "opening raw_bands.dng failed: %s", util_last_error());
     if (st != LOAD_OK) return;

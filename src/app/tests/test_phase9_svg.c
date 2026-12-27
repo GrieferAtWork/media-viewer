@@ -23,8 +23,8 @@
 #include "../window.h"
 
 /* Phase 9 (svg): nanosvg parses the file in open and every paint rasterizes the
-   region it shows. The tests read the geometry the handler produces and the
-   buffers that geometry keeps out of memory. */
+ * region it shows. The tests read the geometry the handler produces and the
+ * buffers that geometry keeps out of memory. */
 
 /* ---------------------------------------------------------------- helpers */
 
@@ -72,7 +72,7 @@ static LoadStatus svg_open(const char* fixture, LoaderCtx** ctx, LoaderInfo* inf
 }
 
 /* Rasterize the region [sub_x, sub_x + dst_w/zoom) x [sub_y, sub_y + dst_h/zoom)
-   into a dst_w x dst_h buffer. */
+ * into a dst_w x dst_h buffer. */
 static bool raster_region(const Loader* l, LoaderCtx* ctx, Image* out,
                           double zoom, int dst_w, int dst_h,
                           double sub_x, double sub_y)
@@ -94,8 +94,8 @@ static bool raster_region(const Loader* l, LoaderCtx* ctx, Image* out,
 enum { PIX_NONE, PIX_FULL, PIX_PART };
 
 /* How the fixture's drawing covers raster pixel [x, x+1) x [y, y+1): entirely
-   inside a shape (PIX_FULL), outside both (PIX_NONE), or across an edge
-   (PIX_PART). */
+ * inside a shape (PIX_FULL), outside both (PIX_NONE), or across an edge
+ * (PIX_PART). */
 static int pixel_coverage(int zoom_num, int zoom_den, int x, int y,
                           double sub_x, double sub_y,
                           int* er, int* eg, int* eb)
@@ -124,7 +124,7 @@ static int pixel_coverage(int zoom_num, int zoom_den, int x, int y,
     double corner_y = cy < y0 ? y1 - cy : cy - y0;
     *er = 0; *eg = 0; *eb = 255;
     /* A pixel that reaches 0.05 units past the circle's edge is covered by the
-       rasterizer's 16 samples per row; one that does not is partly covered. */
+     * rasterizer's 16 samples per row; one that does not is partly covered. */
     if (corner_x * corner_x + corner_y * corner_y <= (r - 0.05) * (r - 0.05))
         return PIX_FULL;
     return PIX_PART;
@@ -237,7 +237,7 @@ static void t9_2_the_shape_moves_exactly_with_the_zoom(void)
     }
 
     /* A raster that starts inside the drawing: its first pixel is the vector
-       point (sub_x, sub_y). */
+     * point (sub_x, sub_y). */
     image_clear(&raster);
     if (raster_region(l, ctx, &raster, 2.0, 100, 100, 30.0, 30.0)) {
         expect_image_is(&raster, 79, 10, 79, 10, pixel_bgra_of(0, 0, 255, 255),
@@ -297,7 +297,7 @@ static void t9_3_fifty_zoom_changes_allocate_one_buffer(Window* win)
     expect(!media_has_pixels(render_media(window_render(win))), "the svg item keeps a decoded bitmap");
 
     /* 25 zoom-ins and 25 zoom-outs land exactly back at 100%, so the screen
-       still shows the drawing where the transform says it is. */
+     * still shows the drawing where the transform says it is. */
     config_set(cfg, "media-background-mode", "solid");
     test_config_set_colour(cfg, "media-background", color_bgr_of(20, 100, 250));
     ui_invalidate(window_render(win));
@@ -431,7 +431,7 @@ static void t9_7_the_wheel_zooms_an_svg(Window* win)
                "after the wheel the drawing is %d x %d", r2.dw, r2.dh);
 
         /* The rect's right edge is 70 vector units from its left edge, so at
-           zoom 2 it is 140 screen pixels from it. */
+         * zoom 2 it is 140 screen pixels from it. */
         expect_region_is(g, r2.x0 + 139, r2.y0 + 40, r2.x0 + 139, r2.y0 + 40,
                          pixel_bgra_of(0, 0, 255, 255), "the rect boundary after wheel zoom");
         expect_region_is(g, r2.x0 + 140, r2.y0 + 40, r2.x0 + 140, r2.y0 + 40,
@@ -455,8 +455,8 @@ static void t9_7_the_wheel_zooms_an_svg(Window* win)
 /* --------------------------------- T9.8 the band fills the window */
 
 /* A window no taller than the band has no display area. Nothing is rasterized,
-   the band still covers the client area, and no error is left behind: the zoom
-   controls stay live. */
+ * the band still covers the client area, and no error is left behind: the zoom
+ * controls stay live. */
 static void t9_8_an_svg_with_no_display_area_paints_no_error(Window* win)
 {
     require_fixture_shapes100_svg();
@@ -489,8 +489,8 @@ static void t9_8_an_svg_with_no_display_area_paints_no_error(Window* win)
 /* -------------------------------- T9.9 the zoom stops at the rasterizer range */
 
 /* nanosvg addresses 2^20 device pixels. The zoom of a vector is capped by that
-   range, so the raster always matches the media rect instead of being squeezed
-   into a smaller scale. */
+ * range, so the raster always matches the media rect instead of being squeezed
+ * into a smaller scale. */
 static void t9_9_the_zoom_stops_where_the_rasterizer_does(Window* win)
 {
     require_fixture_viewbox64x32_svg();
@@ -514,7 +514,7 @@ static void t9_9_the_zoom_stops_where_the_rasterizer_does(Window* win)
     Frame* g = test_frame_capture(win, window_render(win));
     if (g) {
         /* Every pixel of the window lies inside the drawing: the raster reaches
-           the edges of the media rect rather than falling short of them. */
+         * the edges of the media rect rather than falling short of them. */
         expect_region_is(g, 0, 0, g->w - 1, g->h - 1, pixel_bgra_of(0, 170, 0, 255),
                          "the drawing at the rasterizer's limit");
         test_frame_free(g);

@@ -13,10 +13,10 @@
 #include "util.h"
 
 /* --------------------------------------------------------------------------
-   split_cache.c - the preload cache of a display pipeline: the view-order
-   entries around the cursor, decoded ahead of time. split.c owns the unit; the
-   slots here rotate on every navigation (doc/split.md, "Preloading").
-   -------------------------------------------------------------------------- */
+ * split_cache.c - the preload cache of a display pipeline: the view-order
+ * entries around the cursor, decoded ahead of time. split.c owns the unit; the
+ * slots here rotate on every navigation (doc/split.md, "Preloading").
+ * -------------------------------------------------------------------------- */
 
 static void release(Media* m) { if (m) media_destroy(m); }
 
@@ -29,7 +29,7 @@ static bool same_path(const char* a, const char* b)
 /* ------------------------------------------------------------ the cache */
 
 /* `preload-prev-count` and `preload-next-count` are clamped to this, so one
-   cache never has more slots than it. */
+ * cache never has more slots than it. */
 #define PRELOAD_SLOT_LIMIT 64
 
 /* Empty a slot: its media object and its path go with it. */
@@ -41,7 +41,7 @@ static void slot_clear(CachedItem* slot)
 }
 
 /* The cache holds exactly `count` slots. Growing or shrinking it destroys the
-   slots that fall out; a count of 0 leaves no allocation at all. */
+ * slots that fall out; a count of 0 leaves no allocation at all. */
 static void cache_reserve(PreloadCache* cache, int count)
 {
     app_assert(cache != NULL);
@@ -71,8 +71,8 @@ static PreloadCache* cache_of_mut(MediaSplit* s, int dir)
 }
 
 /* How many cached decodes hold a worker: one whose decode is in flight, or a
-   video whose decoder and pump live in its loader thread. A decode that has
-   claimed a worker but has not got to the point of running yet holds it too. */
+ * video whose decoder and pump live in its loader thread. A decode that has
+ * claimed a worker but has not got to the point of running yet holds it too. */
 static int cache_running(const MediaSplit* s)
 {
     int n = 0;
@@ -93,7 +93,7 @@ static Media* cache_media(MediaSplit* s, const char* path)
 }
 
 /* A file the pipeline already owns as one of the unit's sides or as a backdrop:
-   putting it in a slot too would decode it twice. */
+ * putting it in a slot too would decode it twice. */
 static bool held_by_pipeline(const MediaSplit* s, const char* path)
 {
     if (!path) return false;
@@ -106,7 +106,7 @@ static bool held_by_pipeline(const MediaSplit* s, const char* path)
 }
 
 /* A path the other cache already decodes: a wrapped order puts the same entry in
-   both windows, and one decode of it is enough. */
+ * both windows, and one decode of it is enough. */
 static bool held_by_other_cache(const MediaSplit* s, int dir, const char* path)
 {
     if (!path) return false;
@@ -117,9 +117,9 @@ static bool held_by_other_cache(const MediaSplit* s, int dir, const char* path)
 }
 
 /* The entry a slot should hold: the `i + 1`-th file `dir` steps from the cursor
-   that the pipeline does not already own. Files of the unit on screen are stepped
-   over, so the counts say how many files to decode, not how many entries to look
-   at. NULL when there is no such file, or when the other cache decodes it. */
+ * that the pipeline does not already own. Files of the unit on screen are stepped
+ * over, so the counts say how many files to decode, not how many entries to look
+ * at. NULL when there is no such file, or when the other cache decodes it. */
 static const char* slot_entry(const MediaSplit* s, int dir, int i)
 {
     int seen  = 0;
@@ -136,7 +136,7 @@ static const char* slot_entry(const MediaSplit* s, int dir, int i)
 }
 
 /* The slot of `cache` the entry `path` belongs to, -1 when it is outside the
-   window, no longer navigable, or owned by the unit on screen. */
+ * window, no longer navigable, or owned by the unit on screen. */
 static int cache_slot_index(const MediaSplit* s, const PreloadCache* cache, int dir, const char* path)
 {
     app_assert(cache != NULL);
@@ -148,7 +148,7 @@ static int cache_slot_index(const MediaSplit* s, const PreloadCache* cache, int 
 }
 
 /* Navigation slides the window: every object a cache holds moves to the slot its
-   entry sits in, and the ones whose entry left it are destroyed. */
+ * entry sits in, and the ones whose entry left it are destroyed. */
 static void cache_align(MediaSplit* s, PreloadCache* cache, int dir)
 {
     app_assert(cache != NULL);
@@ -173,7 +173,7 @@ static void cache_align(MediaSplit* s, PreloadCache* cache, int dir)
 }
 
 /* The object the cursor left has no slot: it keeps painting its pane and its
-   decode ends there. */
+ * decode ends there. */
 static void keep_as_backdrop(MediaSplit* s, Media* media)
 {
     release(s->_prev_a);
@@ -184,7 +184,7 @@ static void keep_as_backdrop(MediaSplit* s, Media* media)
 }
 
 /* The object the cursor left takes the slot its entry sits in and keeps decoding
-   off screen. false when no window has a slot for it. */
+ * off screen. false when no window has a slot for it. */
 static bool cache_place_retired(MediaSplit* s, Media* media)
 {
     app_assert(s != NULL);
@@ -200,7 +200,7 @@ static bool cache_place_retired(MediaSplit* s, Media* media)
     if (pos < 0) return false;
 
     /* Off screen from here on: the slot's decode keeps running, only its repaint
-       and its pump stop. `slot_clear` is what ends it. */
+     * and its pump stop. `slot_clear` is what ends it. */
     media_set_displayed(media, false);
 
     free(s->_left_path);
@@ -214,7 +214,7 @@ static bool cache_place_retired(MediaSplit* s, Media* media)
 }
 
 /* The media object the caches hold for `path`, taken out of its slot and put back
-   on the screen. NULL when no slot holds it. */
+ * on the screen. NULL when no slot holds it. */
 Media* split_cache_take(MediaSplit* s, const char* path)
 {
     app_assert(s != NULL);
@@ -229,10 +229,10 @@ Media* split_cache_take(MediaSplit* s, const char* path)
             Media* m = slot->_media;
 
             /* The visibility of a layered picture belongs to the unit it was chosen
-               in: coming back to it composes the layers the way the file was last
-               left with, or the way the file describes them when nothing is stored.
-               Only when the item is painted differently than it stands is there a
-               recompose to run. */
+             * in: coming back to it composes the layers the way the file was last
+             * left with, or the way the file describes them when nothing is stored.
+             * Only when the item is painted differently than it stands is there a
+             * recompose to run. */
             if (media_layers_restore(m)) {
                 int count = 0;
                 const LayerState* want = media_layer_request(m, &count);
@@ -250,11 +250,11 @@ Media* split_cache_take(MediaSplit* s, const char* path)
 }
 
 /* Bring both caches to the cursor: every held object moves to the slot its entry
-   is in, slots whose entry left the window are emptied, empty slots nearest the
-   cursor are started while the thread cap allows it, and `retired` - the side A
-   object the navigation left behind - takes the slot its entry sits in. The
-   return value is how many decodes this pass started. The UI thread is the only
-   caller. */
+ * is in, slots whose entry left the window are emptied, empty slots nearest the
+ * cursor are started while the thread cap allows it, and `retired` - the side A
+ * object the navigation left behind - takes the slot its entry sits in. The
+ * return value is how many decodes this pass started. The UI thread is the only
+ * caller. */
 int split_cache_sync(MediaSplit* s, Media* retired)
 {
     app_assert(s != NULL);
@@ -275,8 +275,8 @@ int split_cache_sync(MediaSplit* s, Media* retired)
     }
 
     /* The window slides first: an object the cursor passed moves to the slot its
-       entry now sits in before the object it left takes its own. The forward
-       cache goes first, so a wrapped order's shared entry ends up in it. */
+     * entry now sits in before the object it left takes its own. The forward
+     * cache goes first, so a wrapped order's shared entry ends up in it. */
     cache_align(s, &s->_cache_next, +1);
     cache_align(s, &s->_cache_prev, -1);
 
@@ -317,9 +317,9 @@ int split_cache_sync(MediaSplit* s, Media* retired)
 }
 
 /* The media painting the media pane while side A has nothing of its own: the
-   object of the unit the cursor left, held by whichever cache has room for it;
-   the backdrop the pipeline still owns otherwise. A text item is never the media
-   pane's backdrop: it belongs to the description pane. */
+ * object of the unit the cursor left, held by whichever cache has room for it;
+ * the backdrop the pipeline still owns otherwise. A text item is never the media
+ * pane's backdrop: it belongs to the description pane. */
 Media* split_cache_backdrop(const MediaSplit* s)
 {
     if (s->_left_path) {
@@ -350,7 +350,7 @@ void split_cache_clear(MediaSplit* s)
 void split_preload_sync(MediaSplit* split) { split_cache_sync(split, NULL); }
 
 /* The cached object for a file that changed or went away: its slot is emptied,
-   the next sync starts it again from the file on disk. */
+ * the next sync starts it again from the file on disk. */
 bool split_cache_drop(MediaSplit* split, const char* path)
 {
     app_assert(split != NULL);
@@ -368,7 +368,7 @@ bool split_cache_drop(MediaSplit* split, const char* path)
 }
 
 /* Take the stages a cached decode published without letting them reach the
-   window: nothing queued is lost, and nothing counts as a change. */
+ * window: nothing queued is lost, and nothing counts as a change. */
 void split_cache_poll(MediaSplit* s)
 {
     for (int dir = -1; dir <= 1; dir += 2) {
@@ -380,7 +380,7 @@ void split_cache_poll(MediaSplit* s)
 
 #ifndef WITHOUT_TESTS
 /* The `delta`-th cached file from the cursor: its media object, its path, and how
-   many slots of each cache are filled. */
+ * many slots of each cache are filled. */
 Media* test_split_cached_side(const MediaSplit* split, int delta)
 {
     app_assert(split != NULL);
@@ -431,7 +431,7 @@ bool test_split_wait_cached(const MediaSplit* split, int timeout_ms)
     long long start = (long long)GetTickCount64();
 
     /* The sync is part of the wait: a slot starts as soon as the decode before it
-       comes to rest, which is what the UI thread's nudge does. */
+     * comes to rest, which is what the UI thread's nudge does. */
     for (;;) {
         bool at_rest = true;
         for (int dir = -1; dir <= 1 && at_rest; dir += 2) {

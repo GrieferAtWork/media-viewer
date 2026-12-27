@@ -10,10 +10,10 @@
 #include <string.h>
 
 /* --------------------------------------------------------------------------
-   fixtures_basic.c - the fixture files of the core media types: seeded
-   stills, text documents, media-view pairs and the type-probe stubs. Each
-   require_fixture_<name>() writes one file, once. doc/selftest.md.
-   -------------------------------------------------------------------------- */
+ * fixtures_basic.c - the fixture files of the core media types: seeded
+ * stills, text documents, media-view pairs and the type-probe stubs. Each
+ * require_fixture_<name>() writes one file, once. doc/selftest.md.
+ * -------------------------------------------------------------------------- */
 
 DEFINE_REQUIRE_FIXTURE(require_fixture_seed8_png)
 {
@@ -51,11 +51,11 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_seed64_png)
 }
 
 /* Decoders: one file per still shape (flat JPEG blocks, grayscale, alpha,
-   16-bit). Quality 100 gives unit quantization tables and no chroma
-   subsampling, so a flat 8x8 block survives the DCT and the YCbCr round trip
-   exactly. Component counts stb's JPEG writer cannot produce: one channel
-   and four. Flat 8x8 blocks at quality 100 keep the loss small: each sample
-   comes back within one unit. */
+ * 16-bit). Quality 100 gives unit quantization tables and no chroma
+ * subsampling, so a flat 8x8 block survives the DCT and the YCbCr round trip
+ * exactly. Component counts stb's JPEG writer cannot produce: one channel
+ * and four. Flat 8x8 blocks at quality 100 keep the loss small: each sample
+ * comes back within one unit. */
 DEFINE_REQUIRE_FIXTURE(require_fixture_blocks32_jpg)
 {
     fixture_write_jpg_blocks("blocks32.jpg", 32, 32, 2, 100);
@@ -72,14 +72,14 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_cmyk_blocks32_jpg)
 }
 
 /* Decoded, handed over, then replaced by a truncated copy of itself inside
-   the test that uses it: the re-decode reads a file whose scan is cut off. */
+ * the test that uses it: the re-decode reads a file whose scan is cut off. */
 DEFINE_REQUIRE_FIXTURE(require_fixture_handover_jpg)
 {
     fixture_write_jpg_blocks("handover.jpg", 32, 32, 2, 100);
 }
 
 /* A JPEG large enough that a decode spans several row blocks and several
-   buffer refills: cancellation has something to stop in the middle of. */
+ * buffer refills: cancellation has something to stop in the middle of. */
 DEFINE_REQUIRE_FIXTURE(require_fixture_seed256_jpg)
 {
     fixture_write_jpg("seed256.jpg", 256, 256, 9, 80);
@@ -111,7 +111,7 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_dot_png)
 }
 
 /* The preview is exactly a quarter the side of the picture, so its pixels can
-   be read off the screen one by one at 25% zoom. */
+ * be read off the screen one by one at 25% zoom. */
 DEFINE_REQUIRE_FIXTURE(require_fixture_exif_preview_4x_jpg)
 {
     fixture_write_jpg_preview("exif_preview_4x.jpg", 800, 800, 3, 100, 200, 200, 6);
@@ -154,7 +154,7 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_clear200_png)
 }
 
 /* A PPM whose header is complete and whose pixel data is absent: the geometry
-   is readable, the decode is not. */
+ * is readable, the decode is not. */
 DEFINE_REQUIRE_FIXTURE(require_fixture_header_only_ppm)
 {
     fixture_write_raw("header_only.ppm", "P6\n8 8\n255\n", 10);
@@ -165,7 +165,7 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_truncated_png)
     require_fixture_seed64_png();
 
     /* A PNG cut in the middle of its image data: libpng's own message is what
-       the error view must show. */
+     * the error view must show. */
     char* p = fixture_path("seed64.png");
     size_t len = 0;
     char* data = heap_read_file(p, &len);
@@ -179,7 +179,7 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_truncated_jpg)
     require_fixture_blocks32_jpg();
 
     /* A JPEG with a complete header and a scan cut short after its first
-       markers: the geometry reads, the pixel data does not. */
+     * markers: the geometry reads, the pixel data does not. */
     char* p = fixture_path("blocks32.jpg");
     size_t len = 0;
     char* data = heap_read_file(p, &len);
@@ -208,7 +208,7 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_header_only_jpg)
 }
 
 /* Contents known verbatim, so the media-type probe can be asserted against
-   them without any decoding. */
+ * them without any decoding. */
 DEFINE_REQUIRE_FIXTURE(require_fixture_square_svg)
 {
     fixture_write_svg("square.svg", 12, 9);
@@ -220,7 +220,7 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_notes_txt)
 }
 
 /* Text-pane fixtures: the same three lines in every encoding the pane reads,
-   and one CP1252 file whose é and curly quotes are not UTF-8. */
+ * and one CP1252 file whose é and curly quotes are not UTF-8. */
 DEFINE_REQUIRE_FIXTURE(require_fixture_text_lf_txt)
 {
     fixture_write_txt("text_lf.txt", "one\ntwo\nthree\n");
@@ -331,7 +331,7 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_mdpair_md)
 }
 
 /* Shapes bigger than the display area, for the auto-positioned separator:
-   3:4 and 4:1. */
+ * 3:4 and 4:1. */
 DEFINE_REQUIRE_FIXTURE(require_fixture_tallpair_png)
 {
     fixture_write_png("tallpair.png", 900, 1200, 37);
@@ -353,7 +353,7 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_widepair_txt)
 }
 
 /* A media decode the self-test can hold in flight, with its description beside
-   it: the pair is split while the media is still being read. */
+ * it: the pair is split while the media is still being read. */
 DEFINE_REQUIRE_FIXTURE(require_fixture_media1200x600_txt)
 {
     fixture_write_txt("media1200x600.txt", "the description beside the picture\n");
@@ -412,7 +412,7 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_clip_mp4)
 }
 
 /* A real EBML header: tag 1A 45 DF A3, its 4-byte size, the DocType tag
-   42 82 and its 8-byte "matroska" value. */
+ * 42 82 and its 8-byte "matroska" value. */
 DEFINE_REQUIRE_FIXTURE(require_fixture_clip_mkv)
 {
     static const unsigned char mkv_head[16] = {
@@ -441,7 +441,7 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_clip_flv)
 }
 
 /* No recognizable container bytes at all: only the extension identifies it,
-   which exercises the fallback path on a real file. */
+ * which exercises the fallback path on a real file. */
 DEFINE_REQUIRE_FIXTURE(require_fixture_extension_only_mov)
 {
     static const unsigned char mov_stub[4] = { 0x00, 0x00, 0x00, 0x01 };
@@ -473,7 +473,7 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_one_byte_ppm)
 }
 
 /* Deterministic "random" bytes: a high-byte/low-byte pattern with NULs on
-   both parities, so no rule - not even the text heuristic - matches it. */
+ * both parities, so no rule - not even the text heuristic - matches it. */
 DEFINE_REQUIRE_FIXTURE(require_fixture_mystery_dat)
 {
     unsigned char rnd[64];

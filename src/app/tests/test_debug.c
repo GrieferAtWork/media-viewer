@@ -9,8 +9,8 @@
 #include <tlhelp32.h>
 
 /* ====================================================================================
-      Test/debug runtime helpers (written by a human -- NO UNSOLICITED EDITS)
-   ==================================================================================== */
+ * Test/debug runtime helpers (written by a human -- NO UNSOLICITED EDITS)
+ * ==================================================================================== */
 
 #pragma comment(lib, "dbghelp")
 
@@ -111,12 +111,12 @@ static void _test_report_context(PCONTEXT context)
     const TestContext* ctx = test_try_getcontext();
     if (ctx && ctx->failure_pred && ctx->failure_thread == GetCurrentThreadId()) {
         /* In case the assertion failure happened while trying to evaluate the message-
-           arguments of an `expect()` -- since evaluation of those arguments is a rarely
-           traveled code-path (after all: tests don't usually fail, and even if they do:
-           most expect()-expression have never failed), we explicitly include information
-           about the context of the failing expect()-call here. That way, even if failure
-           messages cannot be constructed, we still print as much information as we have,
-           to make debugging as straight-format as possible. */
+         * arguments of an `expect()` -- since evaluation of those arguments is a rarely
+         * traveled code-path (after all: tests don't usually fail, and even if they do:
+         * most expect()-expression have never failed), we explicitly include information
+         * about the context of the failing expect()-call here. That way, even if failure
+         * messages cannot be constructed, we still print as much information as we have,
+         * to make debugging as straight-format as possible. */
         printf("  FAIL  %-8s <unable to construct message>\n"
                "%s(%d): while evaluating message arguments of `expect(%s, ...)`:\n",
                ctx->current_id, ctx->failure_file, ctx->failure_line, ctx->failure_pred);
@@ -211,9 +211,9 @@ int _test_exception_filter(const char* thread_name, /*DWORD*/unsigned long code,
 }
 
 /* Invariant check (app_assert): prints the failing expression, the source
-   location and the test that was running. In self-test mode the run stops
-   there; otherwise the message goes to a dialog and the process breaks
-   into the debugger. */
+ * location and the test that was running. In self-test mode the run stops
+ * there; otherwise the message goes to a dialog and the process breaks
+ * into the debugger. */
 __declspec(noreturn) void _app_assert(const char* expr, const char* file, int line, const char* func)
 {
     CONTEXT ctx;

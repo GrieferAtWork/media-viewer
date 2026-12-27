@@ -16,13 +16,13 @@
 #include "../util.h"
 
 /* --------------------------------------------------------------------------
-   ui_rename.c - the rename popup: one edit box holding the name of the unit
-   under the cursor, Confirm and Cancel. A paired unit is renamed as a whole:
-   both files take the typed stem and keep their own extension, so Confirm is
-   disabled while the typed extension differs from the media file's. Renaming
-   moves the file, re-points the view-order entry and puts the unit back on the
-   pipeline. Geometry and colours: doc/rendering.md.
-   -------------------------------------------------------------------------- */
+ * ui_rename.c - the rename popup: one edit box holding the name of the unit
+ * under the cursor, Confirm and Cancel. A paired unit is renamed as a whole:
+ * both files take the typed stem and keep their own extension, so Confirm is
+ * disabled while the typed extension differs from the media file's. Renaming
+ * moves the file, re-points the view-order entry and puts the unit back on the
+ * pipeline. Geometry and colours: doc/rendering.md.
+ * -------------------------------------------------------------------------- */
 
 static const wchar_t RENAME_CLASS[] = L"MediaViewerRenameDialog";
 
@@ -261,8 +261,8 @@ static void rename_paint(RenameDialog* r, HDC dc)
 /* ------------------------------------------------------- Confirm availability */
 
 /* The typed name is usable when it is not empty, and when a paired unit keeps
-   the media file's extension: the description file's name is derived from the
-   typed stem, so a different extension has no meaning there. */
+ * the media file's extension: the description file's name is derived from the
+ * typed stem, so a different extension has no meaning there. */
 static bool rename_name_ok(const RenameDialog* r, const char* typed)
 {
     if (!typed || !typed[0]) return false;
@@ -303,7 +303,7 @@ static bool rename_move_file(const char* from, const char* to)
 }
 
 /* The two new paths of the unit: `typed` names the media file, the description
-   file takes the typed stem with its own extension. */
+ * file takes the typed stem with its own extension. */
 static bool rename_targets(const RenameDialog* r, const char* typed,
                            char** out_a, char** out_b)
 {
@@ -333,7 +333,7 @@ static bool rename_targets(const RenameDialog* r, const char* typed,
 }
 
 /* Move both files of the unit, rolling the first move back when the second one
-   fails. false with the reason in util_last_error(). */
+ * fails. false with the reason in util_last_error(). */
 static bool rename_files(const RenameDialog* r, const char* new_a, const char* new_b)
 {
     bool a_moves = strcmp(new_a, r->_a) != 0;
@@ -343,7 +343,7 @@ static bool rename_files(const RenameDialog* r, const char* new_a, const char* n
     if (b_moves && !rename_move_file(r->_b, new_b)) {
         if (a_moves) {
             /* The pair is one unit: with the second move refused the first is
-               undone, so the unit is exactly what it was. */
+             * undone, so the unit is exactly what it was. */
             char* why = heap_strdup(util_last_error());
             if (!rename_move_file(new_a, r->_a))
                 util_set_error("%s (undoing it failed: %s)",
@@ -356,7 +356,7 @@ static bool rename_files(const RenameDialog* r, const char* new_a, const char* n
 }
 
 /* The unit on screen renamed: the order entries and the pipeline follow the new
-   names. */
+ * names. */
 static void rename_show_unit(RenameDialog* r, const char* new_a, const char* new_b)
 {
     ViewOrder* order = window_view_order(r->_owner);
@@ -443,7 +443,7 @@ static LRESULT rename_command(RenameDialog* r, WPARAM wp)
 }
 
 /* The popup's object and controls: built once its window exists. NULL with the
-   reason in util_last_error(). */
+ * reason in util_last_error(). */
 static RenameDialog* rename_build(HWND hwnd, Window* owner)
 {
     RenameDialog* r = (RenameDialog*)calloc(1, sizeof(RenameDialog));

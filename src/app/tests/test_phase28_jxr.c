@@ -20,27 +20,27 @@
 #include "../window.h"
 
 /* --------------------------------------------------------------------------
-   Phase 28 (JPEG XR): the libjxr reader - routing, the container header, the
-   decoded pixels, planar alpha, gray pictures, 16-bit samples, subsampled
-   color, CMYK, containers without pixels, cut tile data, foreign bytes, cancellation, frame handover,
-   on-screen media.
+ * Phase 28 (JPEG XR): the libjxr reader - routing, the container header, the
+ * decoded pixels, planar alpha, gray pictures, 16-bit samples, subsampled
+ * color, CMYK, containers without pixels, cut tile data, foreign bytes, cancellation, frame handover,
+ * on-screen media.
 
-     jxr_rgb.jxr      40x30 RGB, seed 90.
-     jxr_alpha.jxr    20x16 RGBA with planar alpha, seed 91.
-     jxr_gray.jxr     24x18 gray, seed 92.
-     jxr_16bit.jxr    8x8 RGB with 16-bit samples, seed 93.
-      jxr_gray16.jxr   12x10 gray with 16-bit samples, seed 94.
-      jxr_rgba16.jxr   10x8 RGBA with 16-bit samples and planar alpha, seed 95.
-      jxr_yuv422.jxr   32x24 single colour, YUV 4:2:2 tiles, seed 96.
-      jxr_yuv420.jxr   32x24 single colour, YUV 4:2:0 tiles, seed 97.
-      jxr_cmyk.jxr     16x12 single colour, CMYK tiles, seed 98.
-     jxr_head_only.jxr  the container header of jxr_rgb.jxr and no tile data.
-     jxr_cut.jxr        jxr_rgb.jxr cut to 40 bytes.
-     not_jxr.jxr        sixteen bytes that are no container.
-     jxr_as_txt.txt     jxr_rgb.jxr under a text extension.
-     jxr_as_wdp.wdp     jxr_rgb.jxr under the .wdp extension.
-     jxr_as_hdp.hdp     jxr_rgb.jxr under the .hdp extension.
-   -------------------------------------------------------------------------- */
+ * jxr_rgb.jxr      40x30 RGB, seed 90.
+ * jxr_alpha.jxr    20x16 RGBA with planar alpha, seed 91.
+ * jxr_gray.jxr     24x18 gray, seed 92.
+ * jxr_16bit.jxr    8x8 RGB with 16-bit samples, seed 93.
+ * jxr_gray16.jxr   12x10 gray with 16-bit samples, seed 94.
+ * jxr_rgba16.jxr   10x8 RGBA with 16-bit samples and planar alpha, seed 95.
+ * jxr_yuv422.jxr   32x24 single colour, YUV 4:2:2 tiles, seed 96.
+ * jxr_yuv420.jxr   32x24 single colour, YUV 4:2:0 tiles, seed 97.
+ * jxr_cmyk.jxr     16x12 single colour, CMYK tiles, seed 98.
+ * jxr_head_only.jxr  the container header of jxr_rgb.jxr and no tile data.
+ * jxr_cut.jxr        jxr_rgb.jxr cut to 40 bytes.
+ * not_jxr.jxr        sixteen bytes that are no container.
+ * jxr_as_txt.txt     jxr_rgb.jxr under a text extension.
+ * jxr_as_wdp.wdp     jxr_rgb.jxr under the .wdp extension.
+ * jxr_as_hdp.hdp     jxr_rgb.jxr under the .hdp extension.
+ * -------------------------------------------------------------------------- */
 
 /* ------------------------------------------------------------- fixture list */
 
@@ -106,7 +106,7 @@ static bool jxr_decode_fixture(const char* fixture, Image* out)
 }
 
 /* Every pixel of a seeded fixture is fixture_jxr_pixel's colour, within the
-   fixture's tolerance. */
+ * fixture's tolerance. */
 static void expect_jxr_pixels(const Image* im, const JxrSpec* spec, const char* what)
 {
     expect(im->w > 0 && im->h > 0, "%s decoded to %dx%d", what, im->w, im->h);
@@ -464,7 +464,7 @@ static void t28_14_a_still_is_held_and_has_no_next(void)
     FrameInfo fi;
 
     /* Not the last call, streaming on: the context keeps frame 0, the caller
-       gets a copy. */
+     * gets a copy. */
     expect(l->first(ctx, &out, false, &fi, NULL, NULL) == LOAD_OK,
            "the first frame of jxr_rgb.jxr failed: %s", util_last_error());
     expect(fi.index == 0, "the first frame is numbered %d", fi.index);

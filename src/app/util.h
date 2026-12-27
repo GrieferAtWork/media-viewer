@@ -4,7 +4,7 @@
 #include "definc.h"
 
 #include "config.h"    /* Config*: file_open_read's last-access guard is a config
-                          decision */
+                        * decision */
 
 #include <windows.h>
 #include <stddef.h>
@@ -13,10 +13,10 @@
 #include <stdio.h>
 
 /* --------------------------------------------------------------------------
-   util.c - dynamic buffers and heap-allocated strings.
-   No fixed-size path/string buffers anywhere in the project.
-   Every allocation records the file/line it came from.
-   -------------------------------------------------------------------------- */
+ * util.c - dynamic buffers and heap-allocated strings.
+ * No fixed-size path/string buffers anywhere in the project.
+ * Every allocation records the file/line it came from.
+ * -------------------------------------------------------------------------- */
 
 typedef struct Buf {
     char*   data;        /* [0..len] [owned] the bytes appended so far */
@@ -47,7 +47,7 @@ char* heap_dup_w_dbg(const wchar_t* s LEAK_DBG__PARAMS); /* wide -> UTF-8, heap 
 wchar_t* wide_from_utf8_dbg(const char* s LEAK_DBG__PARAMS); /* UTF-8 -> wide, heap allocated */
 #define wide_from_utf8(s) wide_from_utf8_dbg(s LEAK_DBG__HERE)
 char* heap_format_dbg(LEAK_DBG_PARAMS_ const char* fmt, ...); /* file/line first: va_start still
-                                                                 anchors on fmt */
+                                                               * anchors on fmt */
 #define heap_format(fmt, ...) heap_format_dbg(LEAK_DBG_HERE_ fmt, __VA_ARGS__)
 char* heap_format_v_dbg(LEAK_DBG_PARAMS_ const char* fmt, va_list ap); /* never truncates */
 #define heap_format_v(fmt, ap) heap_format_v_dbg(LEAK_DBG_HERE_ fmt, ap)
@@ -57,33 +57,33 @@ char* heap_join_path_dbg(const char* a, const char* b_part LEAK_DBG__PARAMS);
 char* heap_parent_dir_dbg(const char* path LEAK_DBG__PARAMS); /* parent of a file/dir path */
 #define heap_parent_dir(p) heap_parent_dir_dbg(p LEAK_DBG__HERE)
 /* Last component of a path: a pointer into the given string, never a copy.
-   NULL reads as ""; a path ending in a separator has an empty basename. */
+ * NULL reads as ""; a path ending in a separator has an empty basename. */
 const char* path_basename(const char* path);
 
 /* Trim leading and trailing spaces, tabs and carriage returns in place. */
 void str_trim(char* s);
 
 /* A name against a ';' separated list of wildcards: '*' stands for any run of
-   characters, '?' for exactly one. Comparison is case-insensitive. */
+ * characters, '?' for exactly one. Comparison is case-insensitive. */
 bool name_matches_patterns(const char* patterns, const char* name);
 char* heap_module_dir_dbg(LEAK_DBG_PARAMS); /* directory of the running exe */
 #define heap_module_dir() heap_module_dir_dbg(LEAK_DBG_HERE)
 char* heap_module_name_dbg(LEAK_DBG_PARAMS); /* the exe's own file name, extension included */
 #define heap_module_name() heap_module_name_dbg(LEAK_DBG_HERE)
 /* A file next to the exe named after it: "<exe name without extension>.<ext>".
-   `ext` carries no dot. NULL when the exe path is unknown. */
+ * `ext` carries no dot. NULL when the exe path is unknown. */
 char* heap_module_sidecar_dbg(const char* ext LEAK_DBG__PARAMS);
 #define heap_module_sidecar(ext) heap_module_sidecar_dbg(ext LEAK_DBG__HERE)
 char* heap_temp_path_dbg(LEAK_DBG_PARAMS);  /* GetTempPath(): the user's temp
-                                               directory, heap-allocated UTF-8,
-                                               always ending in '\' */
+                                             * directory, heap-allocated UTF-8,
+                                             * always ending in '\' */
 #define heap_temp_path() heap_temp_path_dbg(LEAK_DBG_HERE)
 char* heap_absolute_path_dbg(const char* path LEAK_DBG__PARAMS); /* a path as the OS resolves it */
 #define heap_absolute_path(p) heap_absolute_path_dbg(p LEAK_DBG__HERE)
 
 char* heap_read_file_dbg(const char* path, size_t* out_len LEAK_DBG__PARAMS); /* NULL on failure;
-                                                                                 an empty file reads
-                                                                                 as "" (not an error) */
+                                                                               * an empty file reads
+                                                                               * as "" (not an error) */
 #define heap_read_file(p, out_len) heap_read_file_dbg(p, out_len LEAK_DBG__HERE)
 char* heap_read_file_head_dbg(const char* path, size_t max_bytes, size_t* out_len LEAK_DBG__PARAMS);
 #define heap_read_file_head(p, max, out_len) heap_read_file_head_dbg(p, max, out_len LEAK_DBG__HERE)
@@ -91,21 +91,21 @@ bool  heap_write_file(const char* path, const void* data, size_t len);
 bool  file_delete(const char* path); /* false when the file is not there or the OS refuses */
 
 /* Split a wide command line (GetCommandLineW()) into heap-allocated UTF-8
-   arguments. The CRT's argv is ANSI: non-ASCII characters in a file name are
-   lost there. NULL on failure; the caller frees with command_line_split_free. */
+ * arguments. The CRT's argv is ANSI: non-ASCII characters in a file name are
+ * lost there. NULL on failure; the caller frees with command_line_split_free. */
 char** command_line_split(const wchar_t* cmdline, int* out_argc);
 void   command_line_split_free(char** args, int argc);
 
 /* Opens a file for reading from a UTF-8 path. NULL on failure; the message is in
-   the calling thread's last-error slot. `cfg` decides whether the handle keeps
-   the file's last-access time from being refreshed. */
+ * the calling thread's last-error slot. `cfg` decides whether the handle keeps
+ * the file's last-access time from being refreshed. */
 FILE* file_open_read(Config* cfg, const char* path);
 
 /* --------------------------------------------------------------------------
-   Errors. Each error is a heap string in a slot the caller owns.
-   util_set_error/util_last_error use a thread-local slot; util_thread_shutdown()
-   releases the calling thread's slot.
-   -------------------------------------------------------------------------- */
+ * Errors. Each error is a heap string in a slot the caller owns.
+ * util_set_error/util_last_error use a thread-local slot; util_thread_shutdown()
+ * releases the calling thread's slot.
+ * -------------------------------------------------------------------------- */
 void        error_set_dbg(LEAK_DBG_PARAMS_ char** slot, const char* fmt, ...);
 #define error_set(slot, ...) error_set_dbg(LEAK_DBG_HERE_ slot, __VA_ARGS__)
 void        error_clear(char** slot);
@@ -116,17 +116,17 @@ const char* util_last_error(void);          /* the calling thread's last error *
 void        util_thread_shutdown(void);     /* release the calling thread's slot */
 
 /* A Win32 error code as readable text: "0x<hex> (<decimal>): <message>", where
-   `message` is FormatMessageW's system message (codes without one read as
-   "(no message)"). Heap-allocated UTF-8: the caller frees it. */
+ * `message` is FormatMessageW's system message (codes without one read as
+ * "(no message)"). Heap-allocated UTF-8: the caller frees it. */
 char*       win_error_text_dbg(DWORD code LEAK_DBG__PARAMS);
 #define win_error_text(code) win_error_text_dbg(code LEAK_DBG__HERE)
 
 /* Modal dialog on the calling thread. The message is formatted printf-style,
-   widened and released inside the call. */
+ * widened and released inside the call. */
 void        show_messagebox(const char* fmt, ...);
 
 /* Attaches the console of the process that launched this GUI-subsystem process.
-   Returns true when output has somewhere to go. */
+ * Returns true when output has somewhere to go. */
 bool        util_attach_console(void);
 
 /* DPI-aware pixel sizing helper: logical (96dpi) value -> device pixels. */
@@ -135,15 +135,15 @@ int dpi_scale(int logical_px, UINT dpi);
 #ifndef WITHOUT_TESTS
 
 /* --------------------------------------------------------------------------
-   Performance tracing.
-   perf_trace(...) appends one line to media-viewer-perf.log (next to the exe)
-   when perf_trace_enabled is set by --perf-log:
+ * Performance tracing.
+ * perf_trace(...) appends one line to media-viewer-perf.log (next to the exe)
+ * when perf_trace_enabled is set by --perf-log:
 
-       <us since process start>	<us since the preceding trace>	<file>:<line>: <message>
+ *     <us since process start>	<us since the preceding trace>	<file>:<line>: <message>
 
-   The log is opened by the first trace. The handle and the preceding timestamp
-   are guarded by a lock.
-   -------------------------------------------------------------------------- */
+ * The log is opened by the first trace. The handle and the preceding timestamp
+ * are guarded by a lock.
+ * -------------------------------------------------------------------------- */
 extern bool perf_trace_enabled;
 
 void perf_trace_start(void);   /* anchor the clock at process start */
@@ -154,11 +154,11 @@ void perf_trace_impl(const char* file, int line, const char* fmt, ...);
 
 /* A measured span: one line at the close, with the duration in the message:
 
-     perf_span(s); work(); perf_span_end(s, "work on %dx%d", w, h);
-     ... file:line: work on 800x600: 1423 us
+ * perf_span(s); work(); perf_span_end(s, "work on %dx%d", w, h);
+ * ... file:line: work on 800x600: 1423 us
 
-   perf_span_begin_impl() reads no clock when tracing is off, so the span costs
-   nothing in a run without --perf-log. */
+ * perf_span_begin_impl() reads no clock when tracing is off, so the span costs
+ * nothing in a run without --perf-log. */
 typedef struct PerfSpan { LARGE_INTEGER begin; } PerfSpan;
 
 PerfSpan perf_span_begin_impl(void);
@@ -172,10 +172,10 @@ void     perf_span_end_impl(PerfSpan span, const char* file, int line,
 const char* test_simplify_file(const char* file);
 
 /* --------------------------------------------------------------------------
-   Debug instrumentation.
-   test_debug_runtime_setup() routes CRT errors to stderr and, in a debug build,
-   validates the heap on every allocation and free.
-   -------------------------------------------------------------------------- */
+ * Debug instrumentation.
+ * test_debug_runtime_setup() routes CRT errors to stderr and, in a debug build,
+ * validates the heap on every allocation and free.
+ * -------------------------------------------------------------------------- */
 void test_debug_runtime_setup(void);
 
 #ifdef _DEBUG

@@ -18,30 +18,30 @@
 #include "../window.h"
 
 /* --------------------------------------------------------------------------
-   Phase 34 (Paint.NET): the pdn reader - the "PDN3" magic and its XML header,
-   the object graph naming the document and its layers, the chunked surface
-   streams, the blend ops, opacity, hidden layers and the header preview.
+ * Phase 34 (Paint.NET): the pdn reader - the "PDN3" magic and its XML header,
+ * the object graph naming the document and its layers, the chunked surface
+ * streams, the blend ops, opacity, hidden layers and the header preview.
 
-          pdn_one.pdn        10x8, one layer, 32-byte gzip chunks, a 4x4 preview.
-          pdn_two.pdn        12x9, two layers: the top one multiplies.
-          pdn_blend.pdn      8x6, fourteen layers, one per blend op.
-          pdn_blendname.pdn  8x6, the blend op named by its class.
-          pdn_alpha.pdn      8x6, one layer whose pixels all carry alpha 128.
-          pdn_invisible.pdn  8x6, the top layer hidden.
-          pdn_opacity.pdn    8x6, the top layer at 100/255.
-          pdn_raw.pdn        8x6, one layer stored uncompressed in 8-byte chunks.
-          pdn_order.pdn      8x6, chunks with descending indices.
-          pdn_stride.pdn     8x6, rows padded to 40 bytes.
-          pdn_clip.pdn       10x8, a 6x4 layer under a layer bigger than the document.
-          pdn_no_thumb.pdn   a header without a preview.
-          pdn_bad_thumb.pdn  a preview whose base64 decodes to three bytes.
-          pdn_bad_*_.pdn     documents that refuse themselves.
-          pdn_cut.pdn        a document cut off inside its object graph.
-          pdn_odd.bin        pdn bytes under an unknown extension.
-          pdn_as_txt.txt     pdn bytes under a text extension.
-          not_pdn.pdn        text under a .pdn name.
-          png_as_pdn.pdn     a PNG under a pdn name.
-       -------------------------------------------------------------------------- */
+ *        pdn_one.pdn        10x8, one layer, 32-byte gzip chunks, a 4x4 preview.
+ *        pdn_two.pdn        12x9, two layers: the top one multiplies.
+ *        pdn_blend.pdn      8x6, fourteen layers, one per blend op.
+ *        pdn_blendname.pdn  8x6, the blend op named by its class.
+ *        pdn_alpha.pdn      8x6, one layer whose pixels all carry alpha 128.
+ *        pdn_invisible.pdn  8x6, the top layer hidden.
+ *        pdn_opacity.pdn    8x6, the top layer at 100/255.
+ *        pdn_raw.pdn        8x6, one layer stored uncompressed in 8-byte chunks.
+ *        pdn_order.pdn      8x6, chunks with descending indices.
+ *        pdn_stride.pdn     8x6, rows padded to 40 bytes.
+ *        pdn_clip.pdn       10x8, a 6x4 layer under a layer bigger than the document.
+ *        pdn_no_thumb.pdn   a header without a preview.
+ *        pdn_bad_thumb.pdn  a preview whose base64 decodes to three bytes.
+ *        pdn_bad_*_.pdn     documents that refuse themselves.
+ *        pdn_cut.pdn        a document cut off inside its object graph.
+ *        pdn_odd.bin        pdn bytes under an unknown extension.
+ *        pdn_as_txt.txt     pdn bytes under a text extension.
+ *        not_pdn.pdn        text under a .pdn name.
+ *        png_as_pdn.pdn     a PNG under a pdn name.
+ *     -------------------------------------------------------------------------- */
 
 /* ------------------------------------------------------------- fixture helpers */
 

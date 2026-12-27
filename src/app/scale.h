@@ -8,10 +8,10 @@
 #include "pixel.h"    /* pixel_bgra, color_bgr */
 
 /* --------------------------------------------------------------------------
-   scale.c - the four resampling kernels and the media-background composite.
-   Destination pixel d of an axis of length D built from source length S covers
-   [d*S/D, (d+1)*S/D); all weights are integers. Kernels: doc/scale.md.
-   -------------------------------------------------------------------------- */
+ * scale.c - the four resampling kernels and the media-background composite.
+ * Destination pixel d of an axis of length D built from source length S covers
+ * [d*S/D, (d+1)*S/D); all weights are integers. Kernels: doc/scale.md.
+ * -------------------------------------------------------------------------- */
 
 typedef struct MediaBg {
     MediaBgMode   mode;          /* MEDIA_BG_CHECKERBOARD or MEDIA_BG_SOLID */
@@ -20,16 +20,16 @@ typedef struct MediaBg {
 } MediaBg;
 
 /* The colour of the media background at one screen pixel. Tiles are anchored
-   at the origin of the display area, so zooming and panning never move them. */
+ * at the origin of the display area, so zooming and panning never move them. */
 color_bgr media_bg_colour(const MediaBg* bg, int screen_x, int screen_y);
 
 /* Write `count` BGRA pixels with one pixel, using SSE2. Used by the stage fills
-   and by runs of media that need no blending. */
+ * and by runs of media that need no blending. */
 void fill_bgra(pixel_bgra* dst, int count, pixel_bgra px);
 
 /* The kernel the sampler runs. The config offers "nearest" and "linear";
-   "linear" interpolates on a growing axis and area-averages on a shrinking one,
-   KERNEL_AREA averages on both. */
+ * "linear" interpolates on a growing axis and area-averages on a shrinking one,
+ * KERNEL_AREA averages on both. */
 typedef enum ScaleKernel {
     KERNEL_NEAREST = 0,
     KERNEL_LINEAR  = 1,
@@ -47,9 +47,9 @@ typedef enum ScaleSource {
 ScaleKernel scale_method_for(const Config* c, ScaleSource source, int sw, int sh, int dw, int dh);
 
 /* Draw the part of `src` that falls inside [x0,x1) x [y0,y1) of the composite
-   buffer (BGRA, stride dst_w). The media is displayed as dw x dh with its
-   top-left corner at (origin_x, origin_y); transparent pixels are composited
-   over the media background. */
+ * buffer (BGRA, stride dst_w). The media is displayed as dw x dh with its
+ * top-left corner at (origin_x, origin_y); transparent pixels are composited
+ * over the media background. */
 void scale_composite(const Image* src, int dw, int dh, ScaleKernel kernel,
                      pixel_bgra* dst, int dst_w,
                      int origin_x, int origin_y,
@@ -57,23 +57,23 @@ void scale_composite(const Image* src, int dw, int dh, ScaleKernel kernel,
                      const MediaBg* bg);
 
 /* One scanline of the same composite: columns [x0,x1) of row y. Letting the
-   caller walk the media one row at a time is what makes a slow downsample
-   interruptible. */
+ * caller walk the media one row at a time is what makes a slow downsample
+ * interruptible. */
 void scale_composite_row(const Image* src, int dw, int dh, ScaleKernel kernel,
                          pixel_bgra* dst, int dst_w,
                          int origin_x, int origin_y,
                          int y, int x0, int x1, const MediaBg* bg);
 
 /* --------------------------------------------------------------------------
-   Cached destination cells.
+ * Cached destination cells.
 
-   A CellGrid holds one value per destination cell of the part of the view that
-   is on screen: `cells` is grid_w x grid_h BGRA, `exact` one byte per cell (1 =
-   the exact area average, 0 = nearest sample or empty). The grid covers the
-   destination rect [x0, x0+grid_w) x [y0, y0+grid_h), so it follows the visible
-   rect instead of the whole displayed image; cells that scroll off screen are
-   dropped.
-   -------------------------------------------------------------------------- */
+ * A CellGrid holds one value per destination cell of the part of the view that
+ * is on screen: `cells` is grid_w x grid_h BGRA, `exact` one byte per cell (1 =
+ * the exact area average, 0 = nearest sample or empty). The grid covers the
+ * destination rect [x0, x0+grid_w) x [y0, y0+grid_h), so it follows the visible
+ * rect instead of the whole displayed image; cells that scroll off screen are
+ * dropped.
+ * -------------------------------------------------------------------------- */
 
 typedef struct CellGrid {
     pixel_bgra*   cells;   /* [0..grid_w * grid_h] destination cells */
@@ -83,7 +83,7 @@ typedef struct CellGrid {
 } CellGrid;
 
 /* Nearest samples for destination row dy, columns [x0,x1), skipping the cells
-   that are already exact. */
+ * that are already exact. */
 void scale_grid_nearest(const Image* src, int dw, int dh, CellGrid* g,
                         int dy, int x0, int x1);
 
@@ -92,21 +92,21 @@ int  scale_grid_exact(const Image* src, int dw, int dh, CellGrid* g,
                       int dy, int x0, int x1);
 
 /* The same two passes over a bare pixel array of sw x sh whose rows start `stride`
-   pixels apart: the picture the device holds, read back for a refinement pass. */
+ * pixels apart: the picture the device holds, read back for a refinement pass. */
 void scale_grid_nearest_bits(const pixel_bgra* src, int sw, int sh, int stride,
                              int dw, int dh, CellGrid* g, int dy, int x0, int x1);
 int  scale_grid_exact_bits(const pixel_bgra* src, int sw, int sh, int stride,
                            int dw, int dh, CellGrid* g, int dy, int x0, int x1);
 
 /* Blend `count` cells of the grid onto dst at screen position (screen_x,
-   screen_y), against the media background. */
+ * screen_y), against the media background. */
 void scale_blend_cells(const pixel_bgra* cells, int count,
                        pixel_bgra* dst, int dst_w,
                        int screen_x, int screen_y, const MediaBg* bg);
 
 /* The same run of cells blended into a single destination row. `screen_x` and
-   `screen_y` are where that row sits on screen, which decides the checker tiles
-   it is blended against. */
+ * `screen_y` are where that row sits on screen, which decides the checker tiles
+ * it is blended against. */
 void scale_blend_cells_row(const pixel_bgra* cells, int count, pixel_bgra* row,
                            int screen_x, int screen_y, const MediaBg* bg);
 

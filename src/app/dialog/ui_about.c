@@ -13,15 +13,15 @@
 #include "../stubs.h"
 
 /* --------------------------------------------------------------------------
-   The About window: the application icon, the application name, the build stamp
-   and the third-party notices in a scrollable text area. Only the header band
-   (icon + name + stamp) is composited, into an off-screen DIB the size of the
-   band, and blitted on WM_PAINT; the rest of the client area is filled with the
-   display background. The notices sit in a standard read-only multiline edit
-   control with a vertical scrollbar, so every resize re-flows them. Geometry
-   follows the window's DPI, colours and fonts come from the config.
-   doc/rendering.md.
-   -------------------------------------------------------------------------- */
+ * The About window: the application icon, the application name, the build stamp
+ * and the third-party notices in a scrollable text area. Only the header band
+ * (icon + name + stamp) is composited, into an off-screen DIB the size of the
+ * band, and blitted on WM_PAINT; the rest of the client area is filled with the
+ * display background. The notices sit in a standard read-only multiline edit
+ * control with a vertical scrollbar, so every resize re-flows them. Geometry
+ * follows the window's DPI, colours and fonts come from the config.
+ * doc/rendering.md.
+ * -------------------------------------------------------------------------- */
 
 static const wchar_t ABOUT_CLASS[] = L"MediaViewerAboutWindowClass";
 
@@ -124,7 +124,7 @@ static bool make_fonts(AboutWindow* a)
 }
 
 /* Height `text` needs when wrapped into a column `text_w` wide, with the font
-   currently selected in `dc`. Nothing is drawn. */
+ * currently selected in `dc`. Nothing is drawn. */
 static int wrapped_text_height(HDC dc, const wchar_t* text, int text_w)
 {
     RECT r = { 0, 0, text_w, 0 };
@@ -133,7 +133,7 @@ static int wrapped_text_height(HDC dc, const wchar_t* text, int text_w)
 }
 
 /* Recompute everything for the current client size: the icon's box, the header
-   band, the band's contents and the notice area below it. */
+ * band, the band's contents and the notice area below it. */
 static void about_layout(AboutWindow* a)
 {
     app_assert(a != NULL);
@@ -174,7 +174,7 @@ static void about_layout(AboutWindow* a)
     int stamp_h = wrapped_text_height(a->_band_dc, about_stamp, text_w);
 
     /* The band is as tall as the taller of icon and text plus the padding, but
-       never so tall that the notice area leaves the client area. */
+     * never so tall that the notice area leaves the client area. */
     a->_band_w = w;
     a->_band_h = smaller(a->_pad + larger(a->_icon_size, name_h + line_gap + stamp_h) + a->_pad,
                          larger(1, h - a->_pad));
@@ -259,7 +259,7 @@ static AboutWindow* about_object(HWND hwnd)
 }
 
 /* The windows of the dialog, made once: the notice area, the band's DC, the
-   fonts and the first layout. */
+ * fonts and the first layout. */
 static bool create_content(HWND hwnd, AboutWindow* a)
 {
     wchar_t* notices = notice_text();
@@ -321,7 +321,7 @@ static LRESULT CALLBACK notice_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 static LRESULT CALLBACK about_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
     /* WM_CREATE carries a CREATESTRUCT, not the lpParam itself: the app this
-       window belongs to is its lpCreateParams member. */
+     * window belongs to is its lpCreateParams member. */
     if (msg == WM_CREATE) {
         const CREATESTRUCTW* cs = (const CREATESTRUCTW*)lp;
         AboutWindow* me = (AboutWindow*)calloc(1, sizeof(AboutWindow));
@@ -370,7 +370,7 @@ static LRESULT CALLBACK about_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         }
 
         /* The notice area is a read-only control: paint it in the window's own
-           colours instead of the system's white. */
+         * colours instead of the system's white. */
         case WM_CTLCOLORSTATIC: {
             if (a && a->_bg_brush) {
                 const Config* c = app_config(a->_app);
@@ -398,8 +398,8 @@ static LRESULT CALLBACK about_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
         case WM_DESTROY:
             /* The object the window was built from goes with it; the notice area
-               loses its handle first, so its own WM_DESTROY cannot use a freed
-               object. The message loop belongs to the main window. */
+             * loses its handle first, so its own WM_DESTROY cannot use a freed
+             * object. The message loop belongs to the main window. */
             if (a) {
                 gle_warnif(!app_SetWindowLongPtrW(mainthread_try_getapp(), a->_notices, GWLP_USERDATA, 0));
                 about_object_free(a);

@@ -19,22 +19,22 @@
 #include <string.h>
 
 /* --------------------------------------------------------------------------
-   Phase 11, part 1: stand-alone text media.
+ * Phase 11, part 1: stand-alone text media.
 
-   A .txt file is read whole, decoded (UTF-8, UTF-16/32 little or big endian,
-   CP1252) and put into a Scintilla pane that covers the display area. The pane
-   is a real child window, so its pixels are not in the composite: the suite
-   asserts the pane's handle, its geometry and the document it holds. A pane is
-   an independent object: two of them live at once, each with its own window,
-   document and notifications, and the Scintilla class exists exactly while one
-   does.
-   -------------------------------------------------------------------------- */
+ * A .txt file is read whole, decoded (UTF-8, UTF-16/32 little or big endian,
+ * CP1252) and put into a Scintilla pane that covers the display area. The pane
+ * is a real child window, so its pixels are not in the composite: the suite
+ * asserts the pane's handle, its geometry and the document it holds. A pane is
+ * an independent object: two of them live at once, each with its own window,
+ * document and notifications, and the Scintilla class exists exactly while one
+ * does.
+ * -------------------------------------------------------------------------- */
 
 static const char* k_three_lines = "one\ntwo\nthree\n";
 
 /* Decode a fixture on the calling thread and return the document the text
-   handler produced (heap data, caller frees); an empty document when the file
-   is not text. */
+ * handler produced (heap data, caller frees); an empty document when the file
+ * is not text. */
 static TextDoc open_text(const char* fixture)
 {
     Config* cfg = app_config(test_app());
@@ -89,7 +89,7 @@ static void t11_1_pane_shown(Window* win)
 /* --------------------------------------------------------------- T11.2 */
 
 /* The pane covers the display area: here the whole client area, since the
-   control bar is hidden for a text media. */
+ * control bar is hidden for a text media. */
 static void t11_2_pane_covers_the_display_area(Window* win)
 {
     require_fixture_text_lf_txt();
@@ -150,7 +150,7 @@ static void t11_4_encodings(void)
                         strlen(k_three_lines));
 
     /* CP1252: 0xE9 is é, 0x93/0x94 the curly quotes, 0x80 the euro sign - none
-       of them is valid UTF-8, so the file is read as CP1252 and re-encoded. */
+     * of them is valid UTF-8, so the file is read as CP1252 and re-encoded. */
     static const char* cp1252_text =
         "caf\303\251 \342\200\234two\342\200\235 \342\202\254\342\200\231\n";
     expect_document(open_text("text_cp1252.txt"), "text_cp1252.txt",
@@ -160,7 +160,7 @@ static void t11_4_encodings(void)
 /* --------------------------------------------------------------- T11.5 */
 
 /* A focused pane keeps the keystrokes: the application does not navigate.
-   Without focus the arrows do. */
+ * Without focus the arrows do. */
 static void t11_5_focus_owns_the_keys(Window* win)
 {
     require_fixture_notes_txt();
@@ -215,7 +215,7 @@ static void t11_6_leaving_and_returning(Window* win)
 /* --------------------------------------------------------------- T11.7 */
 
 /* Navigating across a text item in the view order: the arrow moves to it, the
-   pane appears, and it never held focus on the way. */
+ * pane appears, and it never held focus on the way. */
 static void t11_7_navigation_over_text(Window* win)
 {
     require_fixture_seed8_bmp();
@@ -253,7 +253,7 @@ static void t11_7_navigation_over_text(Window* win)
 /* --------------------------------------------------------------- T11.8 */
 
 /* Not everything named .txt is text: the header rules win, and the pane stays
-   out of the way. */
+ * out of the way. */
 static void t11_8_txt_that_is_not_text(Window* win)
 {
     require_fixture_png_named_as_txt_txt();
@@ -307,11 +307,11 @@ static void t11_10_documents_with_nul_bytes(void)
 /* -------------------------------------------------------------- T11.11 */
 
 /* The focused pane receives the keystrokes. The ones its own key map handles
-   (caret movement) stay there; the ones it does not are reported to the parent
-   as SCN_KEY and run the bindings like a key pressed on the window. The key map
-   reads the modifier state of a physical keyboard, which the harness cannot
-   control: Home is mapped under Shift, Ctrl, Alt and Ctrl+Shift, 'W' under
-   nothing. */
+ * (caret movement) stay there; the ones it does not are reported to the parent
+ * as SCN_KEY and run the bindings like a key pressed on the window. The key map
+ * reads the modifier state of a physical keyboard, which the harness cannot
+ * control: Home is mapped under Shift, Ctrl, Alt and Ctrl+Shift, 'W' under
+ * nothing. */
 static void t11_11_keys_the_pane_does_not_consume(Window* win)
 {
     require_fixture_notes_txt();
@@ -341,9 +341,9 @@ static void t11_11_keys_the_pane_does_not_consume(Window* win)
 /* -------------------------------------------------------------- T11.12 */
 
 /* The pointer over the pane sends its mouse messages to the pane. Its window
-   procedure takes the extra buttons and runs them as the main window would:
-   back and forward navigate, and the press alone is the gesture - the release
-   runs nothing. */
+ * procedure takes the extra buttons and runs them as the main window would:
+ * back and forward navigate, and the press alone is the gesture - the release
+ * runs nothing. */
 static void t11_12_x_buttons_on_the_pane(Window* win)
 {
     require_fixture_notes_txt();
@@ -375,7 +375,7 @@ static void t11_12_x_buttons_on_the_pane(Window* win)
 /* -------------------------------------------------------------- T11.23 */
 
 /* Bytes that are not valid UTF-8 make the whole file CP1252: the é and ÿ of
-   0xE9 and 0xFF come through as code points, and the pane holds them. */
+ * 0xE9 and 0xFF come through as code points, and the pane holds them. */
 static void t11_23_invalid_utf8_falls_back_to_cp1252(void)
 {
     require_fixture_mixed_utf8_txt();
@@ -387,7 +387,7 @@ static void t11_23_invalid_utf8_falls_back_to_cp1252(void)
 /* -------------------------------------------------------------- T11.31 */
 
 /* Panes are independent objects: two of them live at once, each with its own
-   window, its own document, its own place on screen and its own notifications. */
+ * window, its own document, its own place on screen and its own notifications. */
 static void t11_31_two_panes_coexist(Window* win)
 {
     HWND main = window_handle(win);
@@ -462,7 +462,7 @@ static void t11_31_two_panes_coexist(Window* win)
 /* -------------------------------------------------------------- T11.32 */
 
 /* Scintilla's window class is registered with the first pane and unregistered
-   with the last one: it exists exactly while a pane does. */
+ * with the last one: it exists exactly while a pane does. */
 static bool scintilla_class_registered(HWND parent)
 {
     HWND w = app_CreateWindowExW(test_app(), 0, L"Scintilla", L"", WS_CHILD, 0, 0, 1, 1,

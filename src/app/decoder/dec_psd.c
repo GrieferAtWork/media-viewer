@@ -18,25 +18,25 @@
 #include "dec_psd_path.h"
 
 /* --------------------------------------------------------------------------
-   Photoshop documents (.psd, .psb): the "8BPS" header, the layer and mask
-   section, then the flattened composite. libopenpsd parses the document and
-   decodes a layer's channels when they are asked for; the file is fed to it
-   through a custom stream built on the probe's handle, so the decoder never
-   holds the whole file. Layer records run bottom-up in the file: the first is
-   the bottom layer. The decoder's layer list is the display order the file
-   means, top layer first. A record with channel data or a solid fill is a layer of the
-   picture; group markers and adjustment layers are not. The canvas starts empty
-   and each visible layer is put over it bottom-up with the blend mode, opacity,
-   raster mask, vector mask, blending ranges and clipping the record carries. The
-preview is the flattened composite, or the embedded thumbnail when there is none.
-   doc/decoders/psd.md.
-   -------------------------------------------------------------------------- */
+ * Photoshop documents (.psd, .psb): the "8BPS" header, the layer and mask
+ * section, then the flattened composite. libopenpsd parses the document and
+ * decodes a layer's channels when they are asked for; the file is fed to it
+ * through a custom stream built on the probe's handle, so the decoder never
+ * holds the whole file. Layer records run bottom-up in the file: the first is
+ * the bottom layer. The decoder's layer list is the display order the file
+ * means, top layer first. A record with channel data or a solid fill is a layer of the
+ * picture; group markers and adjustment layers are not. The canvas starts empty
+ * and each visible layer is put over it bottom-up with the blend mode, opacity,
+ * raster mask, vector mask, blending ranges and clipping the record carries. The
+ * preview is the flattened composite, or the embedded thumbnail when there is none.
+ * doc/decoders/psd.md.
+ * -------------------------------------------------------------------------- */
 
 #define PSD_READ_BLOCK  4096
 #define PSD_FLAG_HIDDEN 0x02u   /* layer flag bit 1: the file hides this layer */
 
 /* The byte source libopenpsd reads through. The cancel predicate of the decode
-   in progress is consulted before every block. */
+ * in progress is consulted before every block. */
 typedef struct PsdStream {
     ByteSource*   src;       /* [1..1] the context's handle, borrowed */
     CancelCheckFn cancel;    /* [0..1] the predicate of the read in progress */
@@ -160,8 +160,8 @@ static bool psd_collect_layers(PsdCtx* c)
     }
 
     /* Open groups, outermost first: the innermost one's path prefixes the
-       layers inside it, any hidden group in the chain hides them, and the
-       opacity of every group around a layer scales that layer's own opacity. */
+     * layers inside it, any hidden group in the chain hides them, and the
+     * opacity of every group around a layer scales that layer's own opacity. */
     typedef struct PsdGroup {
         char* prefix;   /* [1..1] [owned] "Outer/Inner/" of this group */
         bool  hidden;   /* the file hides this group */
@@ -180,7 +180,7 @@ static bool psd_collect_layers(PsdCtx* c)
     int count        = 0;
 
     /* Records run bottom-up, so the group stack only stays balanced when read
-       top-down: a group's name record sits above the layers it holds. */
+     * top-down: a group's name record sits above the layers it holds. */
     for (int i = total - 1; i >= 0; --i) {
         psd_layer_features_t features;
         if (psd_document_get_layer_features(c->doc, i, &features) != PSD_OK) continue;
@@ -230,7 +230,7 @@ static bool psd_collect_layers(PsdCtx* c)
         psd_extra_read(extra, (size_t)extra_n, &mask, &ranges, &fill, &vmask);
 
         /* A record without planes is a layer of the picture only when it fills
-           an area by itself. */
+         * an area by itself. */
         if (channels == 0 && !fill.solid) {
             free(own_name);
             continue;
@@ -279,7 +279,7 @@ static bool psd_layer_visible(const PsdCtx* c, int index, const LayerState* want
 }
 
 /* The flattened composite plane of the document as `w`x`h` BGRA pixels. False
-   when the file carries none or the plane cannot be read. */
+ * when the file carries none or the plane cannot be read. */
 static bool psd_composite_pixels(PsdCtx* c, pixel_bgra* out)
 {
     app_assert(c != NULL);
@@ -394,7 +394,7 @@ static bool psd_jpeg_image(const uint8_t* data, size_t len, Application* app, Im
 }
 
 /* The embedded thumbnail of the document as an Image, false when it carries
-   none. Resource 1036 stores raw pixels in RGB order, 1033 in BGR order. */
+ * none. Resource 1036 stores raw pixels in RGB order, 1033 in BGR order. */
 static bool psd_thumbnail_image(PsdCtx* c, Image* out)
 {
     app_assert(c != NULL);
@@ -452,7 +452,7 @@ static bool psd_thumbnail_image(PsdCtx* c, Image* out)
 }
 
 /* A sample of a plane of the document's bit depth: 1-bit planes are packed
-   eight pixels to a byte, most significant bit first. */
+ * eight pixels to a byte, most significant bit first. */
 static int psd_plane_sample(const uint8_t* p, size_t index, int depth, size_t len)
 {
     if (!p) return 255;
@@ -482,7 +482,7 @@ static int psd_plane_sample(const uint8_t* p, size_t index, int depth, size_t le
 }
 
 /* The mask plane (-3 preferred, else -2) of a record, or NULL when it carries
-   none. Its length is returned in `out_len`. */
+ * none. Its length is returned in `out_len`. */
 static const uint8_t* psd_mask_plane(PsdCtx* c, int doc_index, size_t* out_len)
 {
     app_assert(c != NULL);
@@ -510,8 +510,8 @@ static const uint8_t* psd_mask_plane(PsdCtx* c, int doc_index, size_t* out_len)
 }
 
 /* The raster mask of a record at a layer-local pixel: 255 when there is no
-   mask, the mask value inside the mask rectangle and the rectangle's default
-   colour outside it. */
+ * mask, the mask value inside the mask rectangle and the rectangle's default
+ * colour outside it. */
 static int psd_mask_alpha(const PsdLayer* l, const uint8_t* plane, size_t plane_len,
                          int depth, long long lw, long long left, long long top,
                          long long lx, long long ly)
@@ -538,7 +538,7 @@ static int psd_mask_alpha(const PsdLayer* l, const uint8_t* plane, size_t plane_
 }
 
 /* The vector mask of a record rasterized over its bounds, or NULL when the
-   record has none. */
+ * record has none. */
 static unsigned char* psd_vector_alpha(PsdCtx* c, int index, long long lw, long long lh)
 {
     const PsdVectorMask* vm = &c->layers[index].vmask;
@@ -559,7 +559,7 @@ static unsigned char* psd_vector_alpha(PsdCtx* c, int index, long long lw, long 
 }
 
 /* One layer put over the canvas with its blend mode, its opacity, its masks and
-   the coverage of the base layer it is clipped to. */
+ * the coverage of the base layer it is clipped to. */
 static bool psd_paint_layer(PsdCtx* c, pixel_bgra* canvas, int index,
                             uint8_t** scratch, size_t* scratch_cap,
                             uint8_t* coverage)
@@ -630,7 +630,7 @@ static bool psd_paint_layer(PsdCtx* c, pixel_bgra* canvas, int index,
             }
 
             /* The blending ranges move the value of every channel of the record
-               from its source range into its destination range. */
+             * from its source range into its destination range. */
             r = psd_blend_if_map(&layer->ranges, 0, r);
             g = psd_blend_if_map(&layer->ranges, 1, g);
             b = psd_blend_if_map(&layer->ranges, 2, b);
@@ -658,7 +658,7 @@ static bool psd_paint_layer(PsdCtx* c, pixel_bgra* canvas, int index,
 }
 
 /* The canvas composed with the visibility the caller asks for. A document with
-   no layers shows its flattened composite. */
+ * no layers shows its flattened composite. */
 static bool psd_compose(PsdCtx* c, const LayerState* want, int want_count)
 {
     app_assert(c != NULL);
@@ -675,7 +675,7 @@ static bool psd_compose(PsdCtx* c, const LayerState* want, int want_count)
         size_t   scratch_cap = 0;
 
         /* The painted alpha per pixel: a layer marked as clipped is only painted
-           where its base layer (and the layers clipped to it) already are. */
+         * where its base layer (and the layers clipped to it) already are. */
         uint8_t* coverage = (uint8_t*)calloc((size_t)c->w * (size_t)c->h, 1);
         if (!coverage) {
             util_set_error("out of memory for the psd clipping coverage");
@@ -811,7 +811,7 @@ LoadStatus dec_psd_load(LoaderCtx* ctx_, ThumbnailSinkFn sink, void* sink_cookie
     if (cancel && cancel(cancel_cookie)) return LOAD_CANCELLED;
 
     /* The preview: the flattened composite plane when the document carries one,
-    otherwise the embedded thumbnail. Neither is kept. */
+     * otherwise the embedded thumbnail. Neither is kept. */
     if (sink) {
         Image thumb;
         image_init(&thumb, c->app);

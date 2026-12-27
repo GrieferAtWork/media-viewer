@@ -6,10 +6,10 @@
 #include <stdbool.h>
 
 /* --------------------------------------------------------------------------
-   cli.c - the command line, split from the wide command line so non-ASCII file
-   names survive. Every string in CliOptions is heap-allocated and freed by
-   cli_fini. Flags: doc/selftest.md.
-   -------------------------------------------------------------------------- */
+ * cli.c - the command line, split from the wide command line so non-ASCII file
+ * names survive. Every string in CliOptions is heap-allocated and freed by
+ * cli_fini. Flags: doc/selftest.md.
+ * -------------------------------------------------------------------------- */
 
 typedef struct CliOptions {
     char* initial_file;            /* [0..1] [owned] the file to open */
@@ -25,19 +25,19 @@ typedef struct CliOptions {
     bool  verbose;          /* print PASS lines; implied by --only/--phase */
     int   times;            /* --times=<N>: run the suite N times, 1 by default */
     int   threads;          /* --threads=<N>: tests handed out to N worker threads;
-                             half the logical processor count (2 with --real-windows) when absent */
+                             * half the logical processor count (2 with --real-windows) when absent */
     bool  perf_log;         /* perf_trace() lines go to a log file next to the exe */
     bool  real_windows;     /* --real-windows: the suite uses system windows instead of the
-                             mock table the harness builds by default */
+                             * mock table the harness builds by default */
     char* settings_shot;    /* [0..1] [owned] --settings-shot=<tab>: save PNGs of the
-                            settings window and exit */
+                             * settings window and exit */
     char* test_decode_file; /* [0..1] [owned] --test-decode <file>: decode that file
-                            through its handler and exit */
+                             * through its handler and exit */
 #endif // !WITHOUT_TESTS
 } CliOptions;
 
 /* false when an argument is malformed; the reason is printed unless `quiet`
-   is set (the self-test parses command lines without wanting the report). */
+ * is set (the self-test parses command lines without wanting the report). */
 bool cli_init(int argc, char** argv, CliOptions* out, bool quiet);
 void cli_fini(CliOptions* o);
 void cli_print_usage(void);

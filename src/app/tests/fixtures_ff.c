@@ -9,8 +9,8 @@
 #include "../util.h"
 
 /* --------------------------------------------------------------------------
-   fixtures_ff.c - farbfeld fixtures for the farbfeld reader. doc/decoders/ff.md.
-   -------------------------------------------------------------------------- */
+ * fixtures_ff.c - farbfeld fixtures for the farbfeld reader. doc/decoders/ff.md.
+ * -------------------------------------------------------------------------- */
 
 const FfSpec FF_RGB   = { "ff_rgb.ff",   40, 30, 80, false, false };
 const FfSpec FF_ALPHA = { "ff_alpha.ff", 20, 16, 81, true,  false };
@@ -106,7 +106,7 @@ static bool write_header_only(const char* name, int w, int h, size_t pixels)
 }
 
 /* The first `keep` bytes of a prepared fixture under `name`; keep 0 copies the
-   whole file. */
+ * whole file. */
 static bool write_prefix(const char* name, const char* source, size_t keep)
 {
     char* path = fixture_path(source);

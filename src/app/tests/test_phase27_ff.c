@@ -22,19 +22,19 @@
 #include "../window.h"
 
 /* --------------------------------------------------------------------------
-   Phase 27 (farbfeld): the farbfeld reader - routing, geometry, the RGBA
-   samples, the alpha channel, 16-bit scaling, headers without pixels, cut
-   pixel data, a foreign file, cancellation, frame handover, on-screen media.
+ * Phase 27 (farbfeld): the farbfeld reader - routing, geometry, the RGBA
+ * samples, the alpha channel, 16-bit scaling, headers without pixels, cut
+ * pixel data, a foreign file, cancellation, frame handover, on-screen media.
 
-     ff_rgb.ff       40x30 RGBA (alpha 255), seed 80.
-     ff_alpha.ff     20x16 RGBA, seed 81, alpha from fixture_alpha_at.
-     ff_16bit.ff     8x8, samples that 257 does not divide.
-     ff_header_only.ff  a 4x4 header and no pixel data.
-     ff_zero_size.ff    a header declaring a width of 0.
-     ff_cut.ff          ff_rgb.ff with its last row missing.
-     not_ff.ff          sixteen bytes that are no farbfeld header.
-     ff_as_txt.txt      ff_rgb.ff under a text extension.
-   -------------------------------------------------------------------------- */
+ * ff_rgb.ff       40x30 RGBA (alpha 255), seed 80.
+ * ff_alpha.ff     20x16 RGBA, seed 81, alpha from fixture_alpha_at.
+ * ff_16bit.ff     8x8, samples that 257 does not divide.
+ * ff_header_only.ff  a 4x4 header and no pixel data.
+ * ff_zero_size.ff    a header declaring a width of 0.
+ * ff_cut.ff          ff_rgb.ff with its last row missing.
+ * not_ff.ff          sixteen bytes that are no farbfeld header.
+ * ff_as_txt.txt      ff_rgb.ff under a text extension.
+ * -------------------------------------------------------------------------- */
 
 /* ------------------------------------------------------------- fixture list */
 
@@ -263,7 +263,7 @@ static void t27_6_16_bit_samples_scale_by_257(void)
     expect_ff_pixels(&im, &FF_16BIT, "ff_16bit.ff");
 
     /* At least one channel of the picture is not a multiple of 257, so the
-       division truncates instead of rounding. */
+     * division truncates instead of rounding. */
     bool truncated = false;
     for (int y = 0; y < im.h && !truncated; ++y) {
         for (int x = 0; x < im.w && !truncated; ++x) {
@@ -419,7 +419,7 @@ static void t27_13_a_still_is_held_and_has_no_next(void)
     FrameInfo fi;
 
     /* Not the last call, streaming on: the context keeps frame 0, the caller
-       gets a copy. */
+     * gets a copy. */
     expect(l->first(ctx, &out, false, &fi, NULL, NULL) == LOAD_OK,
            "the first frame of ff_rgb.ff failed: %s", util_last_error());
     expect(fi.index == 0, "the first frame is numbered %d", fi.index);

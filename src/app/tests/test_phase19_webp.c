@@ -20,8 +20,8 @@
 #include "../window.h"
 
 /* Phase 19 (WebP): the libwebp handler's geometry, frame walk, canvas
-   compositing, seeking, cancellation and failure reports - and the routing that
-   took WebP out of the FFmpeg handler. */
+ * compositing, seeking, cancellation and failure reports - and the routing that
+ * took WebP out of the FFmpeg handler. */
 
 /* ---------------------------------------------------------------- helpers */
 
@@ -282,8 +282,8 @@ static void t19_5_frames_come_in_order_with_delays(void)
 /* ----------------------- T19.6 partial frames on the canvas ----------------- */
 
 /* webp_canvas.webp: frame 0 covers the 48x32 canvas, frame 1 (12,8)-(24x16) is
-   painted without blending and then cleared, frame 2 (4,4)-(16x16) blends over
-   what is left. */
+ * painted without blending and then cleared, frame 2 (4,4)-(16x16) blends over
+ * what is left. */
 static void t19_6_partial_frames_composite_on_the_canvas(void)
 {
     require_fixture_webp_canvas_webp();

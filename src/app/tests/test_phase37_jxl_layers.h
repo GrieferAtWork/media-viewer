@@ -5,9 +5,9 @@
 #include "test_core.h"
 
 /* Phase 37 (layers in JPEG XL): the libjxl handler reads the codestream
-   uncoalesced, composites the frames itself with the visibility the caller
-   asks for, and reports one entry per frame; an animation carries that
-   visibility through every frame it produces. */
+ * uncoalesced, composites the frames itself with the visibility the caller
+ * asks for, and reports one entry per frame; an animation carries that
+ * visibility through every frame it produces. */
 
 extern const Test phase37_jxl_layer_tests[];
 

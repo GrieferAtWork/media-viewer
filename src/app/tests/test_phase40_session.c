@@ -22,13 +22,13 @@
 #include <string.h>
 
 /* --------------------------------------------------------------------------
-   Phase 40: the session a reboot relaunch restores.
+ * Phase 40: the session a reboot relaunch restores.
 
-   The process registers itself with the restart manager at start, naming the
-   session file its id carries. At the end of the session the window writes that
-   file: its geometry, the media on screen, the whole view order. The next
-   process reads it with --restore-session= and deletes it.
-   -------------------------------------------------------------------------- */
+ * The process registers itself with the restart manager at start, naming the
+ * session file its id carries. At the end of the session the window writes that
+ * file: its geometry, the media on screen, the whole view order. The next
+ * process reads it with --restore-session= and deletes it.
+ * -------------------------------------------------------------------------- */
 
 static bool file_exists(const char* path)
 {
@@ -61,7 +61,7 @@ static void t40_1_session_filename(void)
 /* --------------------------------------------------------------- T40.2 */
 
 /* Everything a session carries comes back byte for byte: the geometry, the
-   media on screen and the order in full. */
+ * media on screen and the order in full. */
 static void t40_2_session_round_trip(Window* win)
 {
     char* a = test_private_path("s40-a.png");
@@ -113,7 +113,7 @@ static void t40_2_session_round_trip(Window* win)
 /* --------------------------------------------------------------- T40.3 */
 
 /* A split unit is recorded as a pair: the media pane and the description beside
-   it. */
+ * it. */
 static void t40_3_session_records_the_pair(Window* win)
 {
     require_fixture_pair_png();
@@ -150,7 +150,7 @@ static void t40_3_session_records_the_pair(Window* win)
 /* --------------------------------------------------------------- T40.4 */
 
 /* Reading a session back into a fresh window: the order is the one the session
-   carried, closed, and the media on screen is the one the session showed. */
+ * carried, closed, and the media on screen is the one the session showed. */
 static void t40_4_restore_seeds_order_and_media(Window* win)
 {
     char* a = test_private_path("s40-r1.png");
@@ -195,7 +195,7 @@ static void t40_4_restore_seeds_order_and_media(Window* win)
 /* --------------------------------------------------------------- T40.5 */
 
 /* The session end writes the session file. It registers nothing: the restart
-   was armed when the process started. */
+ * was armed when the process started. */
 static void t40_5_session_end_writes_the_session(Window* win)
 {
     test_config_here("t40-5.ini");
@@ -266,7 +266,7 @@ static void t40_6_no_session_when_off(Window* win)
 /* --------------------------------------------------------------- T40.7 */
 
 /* The settings dialog arms the restart when the switch is turned on and drops
-   the registration when it is turned off. */
+ * the registration when it is turned off. */
 static void t40_7_settings_toggle_arms_restart(void)
 {
     SettingsWindow* s = test_settings_open();
@@ -297,14 +297,14 @@ static void t40_7_settings_toggle_arms_restart(void)
 /* --------------------------------------------------------------- T40.8 */
 
 /* A config change that is only the window's placement or size is not written at
-   the session end: that geometry lives in the session file. */
+ * the session end: that geometry lives in the session file. */
 static void t40_8_geometry_only_is_not_saved(Window* win)
 {
     Config* cfg = window_config(win);
     test_config_here("t40-8.ini");
 
     /* The harness's own defaults leave the model dirty; writing them first gives
-       a clean starting point. */
+     * a clean starting point. */
     expect(config_save(cfg), "the config could not be written");
     expect(!test_config_dirty(cfg), "saving left the config dirty");
 
@@ -328,7 +328,7 @@ static void t40_8_geometry_only_is_not_saved(Window* win)
 /* --------------------------------------------------------------- T40.9 */
 
 /* When something else changed too, the config is written - with the geometry as
-   it was read from the file, not as the window stands now. */
+ * it was read from the file, not as the window stands now. */
 static void t40_9_other_change_keeps_loaded_geometry(Window* win)
 {
     Config* cfg = window_config(win);
@@ -362,7 +362,7 @@ static void t40_9_other_change_keeps_loaded_geometry(Window* win)
 /* --------------------------------------------------------------- T40.10 */
 
 /* A file that is not a session is refused, and a session cut short is refused
-   too - the file is deleted either way when asked. */
+ * too - the file is deleted either way when asked. */
 static void t40_10_foreign_and_truncated_files(void)
 {
     SessionSnapshot snap;

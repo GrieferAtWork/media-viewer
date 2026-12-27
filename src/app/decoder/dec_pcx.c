@@ -13,14 +13,14 @@
 #include "../stream.h"
 
 /* --------------------------------------------------------------------------
-   PCX (ZSoft PiCture eXchange): 128-byte header, run-length encoded scanlines
-   stored plane by plane top-down, then an optional 0x0C marker followed by a
-   256-colour palette. Everything is little endian. A file can hold several such
-   pages: one after the other, or - in a .dcx - behind the container magic
-   `B1 68 DE 3A` and an index of their offsets. Every page is a frame held
-   forever, so playback never advances on its own. doc/decoders/pcx.md,
-   doc/references/wikipedia.PCX.txt.
-   -------------------------------------------------------------------------- */
+ * PCX (ZSoft PiCture eXchange): 128-byte header, run-length encoded scanlines
+ * stored plane by plane top-down, then an optional 0x0C marker followed by a
+ * 256-colour palette. Everything is little endian. A file can hold several such
+ * pages: one after the other, or - in a .dcx - behind the container magic
+ * `B1 68 DE 3A` and an index of their offsets. Every page is a frame held
+ * forever, so playback never advances on its own. doc/decoders/pcx.md,
+ * doc/references/wikipedia.PCX.txt.
+ * -------------------------------------------------------------------------- */
 
 #define PCX_HEADER_BYTES    128
 #define PCX_PALETTE_MARKER  0x0C
@@ -123,8 +123,8 @@ static LoadStatus pcx_header_parse(const unsigned char* h, PcxPage* out, int ind
 }
 
 /* Walk the run-length stream of a page and report how many bytes it occupies.
-   Stops at the end of the buffer: a stream that ends before its pixels are
-   complete is a truncated page, which the decode of that page reports. */
+ * Stops at the end of the buffer: a stream that ends before its pixels are
+ * complete is a truncated page, which the decode of that page reports. */
 static long long pcx_rle_length(const unsigned char* data, long long from, size_t file_len,
                                 long long wanted)
 {
@@ -145,7 +145,7 @@ static long long pcx_rle_length(const unsigned char* data, long long from, size_
 }
 
 /* One page starting at `at`: its header, the bytes its run-length stream
-   occupies, and the palette that follows it (if any). */
+ * occupies, and the palette that follows it (if any). */
 static LoadStatus pcx_page_at(const unsigned char* data, size_t len, long long at,
                              int index, PcxPage* out)
 {
@@ -169,8 +169,8 @@ static LoadStatus pcx_page_at(const unsigned char* data, size_t len, long long a
 }
 
 /* Pages one after the other: a header, its data, its palette, then the next
-   header if one follows. A header that does not parse ends the walk: what is
-   left in the file is not a page. */
+ * header if one follows. A header that does not parse ends the walk: what is
+ * left in the file is not a page. */
 static LoadStatus pcx_page_walk_flat(const unsigned char* data, size_t len,
                                      Buf* pages, int* out_count)
 {
@@ -194,7 +194,7 @@ static LoadStatus pcx_page_walk_flat(const unsigned char* data, size_t len,
 }
 
 /* A DCX: the magic, then one little-endian offset per embedded page ended by a
-   zero entry, then the pages themselves. */
+ * zero entry, then the pages themselves. */
 static LoadStatus pcx_page_walk_dcx(const unsigned char* data, size_t len,
                                     Buf* pages, int* out_count)
 {
@@ -254,7 +254,7 @@ static LoadStatus pcx_page_walk(const unsigned char* data, size_t len,
 }
 
 /* The palette a page indexes into: its own 256-colour table when it carries one,
-   otherwise the 16 RGB triples sitting in its header. */
+ * otherwise the 16 RGB triples sitting in its header. */
 static void pcx_page_palette(const PcxCtx* c, const PcxPage* p, unsigned char* pal)
 {
     app_assert(c != NULL);
@@ -269,7 +269,7 @@ static void pcx_page_palette(const PcxCtx* c, const PcxPage* p, unsigned char* p
 }
 
 /* The `x`th value of one plane of a scanline: whole bytes at 8 bits, otherwise
-   the `bits` bits of the pixel, most significant first. */
+ * the `bits` bits of the pixel, most significant first. */
 static unsigned int plane_value(const unsigned char* plane, int x, int bits)
 {
     if (bits == 8) return plane[x];
@@ -308,7 +308,7 @@ static LoadStatus pcx_page_decode(PcxCtx* c, int index, Image* out,
     pcx_page_palette(c, p, pal);
 
     /* One plane indexes a palette; three or four planes of 8 bits are true
-       colour. Anything else stacks the planes of a pixel into one index. */
+     * colour. Anything else stacks the planes of a pixel into one index. */
     bool indexed  = (p->planes * p->bits) <= 8;
     int  colors   = indexed ? 1 << (p->planes * p->bits) : 1;
     if (colors > 256) colors = 256;

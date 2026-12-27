@@ -18,15 +18,15 @@
 #include "dynlib/uxtheme.h"
 
 /* --------------------------------------------------------------------------
-   What the display area shows while its media is not on screen: the "Loading..."
-   overlay of a decode in flight - drawn over a preview standing in for that
-   media, or over an area with no pixels at all - or the error text of a failed
-   load with the two controls that stand under it: one for opening the file
-   externally, one for reading it again. Both are owner-drawn push buttons
-   lettered with the glyph of the command they run, like the band's buttons.
-   Both are drawn into the composite buffer at the origin and size of the area
-   they cover.
-   -------------------------------------------------------------------------- */
+ * What the display area shows while its media is not on screen: the "Loading..."
+ * overlay of a decode in flight - drawn over a preview standing in for that
+ * media, or over an area with no pixels at all - or the error text of a failed
+ * load with the two controls that stand under it: one for opening the file
+ * externally, one for reading it again. Both are owner-drawn push buttons
+ * lettered with the glyph of the command they run, like the band's buttons.
+ * Both are drawn into the composite buffer at the origin and size of the area
+ * they cover.
+ * -------------------------------------------------------------------------- */
 
 /* Logical pixels between the two controls of the error view. */
 #define ERROR_BUTTON_GAP_LOGICAL 8
@@ -64,7 +64,7 @@ void media_overlay_hide_error_buttons(MediaOverlay* overlay)
 static LRESULT CALLBACK overlay_button_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
 
 /* The controls are real windows, so a handle is only usable while the window it
-   belongs to still exists. */
+ * belongs to still exists. */
 static HWND ensure_button(MediaOverlay* overlay, HWND* slot, Window* window,
                           Command cmd, const char* what)
 {
@@ -75,8 +75,8 @@ static HWND ensure_button(MediaOverlay* overlay, HWND* slot, Window* window,
     if (!parent) return NULL;
 
     /* The id is the command itself, tagged as a menu id: a click on this button
-       dispatches that command through the same path as a menu entry. The control
-       is owner-drawn, so its face and glyph are painted by this module. */
+     * dispatches that command through the same path as a menu entry. The control
+     * is owner-drawn, so its face and glyph are painted by this module. */
     *slot = app_CreateWindowExW(window_app(window), 0, L"BUTTON", L"",
                             WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
                             0, 0, 1, 1, parent,
@@ -90,7 +90,7 @@ static HWND ensure_button(MediaOverlay* overlay, HWND* slot, Window* window,
     }
 
     /* An owner-drawn button has no built-in pointer tracking: the hot state is
-       recorded by a subclass of the stock BUTTON window proc. */
+     * recorded by a subclass of the stock BUTTON window proc. */
     if (!overlay->_stock_button_proc)
         overlay->_stock_button_proc = (WNDPROC)app_GetWindowLongPtrW(window_app(window), *slot, GWLP_WNDPROC);
     if (overlay->_stock_button_proc) {
@@ -103,7 +103,7 @@ static HWND ensure_button(MediaOverlay* overlay, HWND* slot, Window* window,
 }
 
 /* The overlay a control's window belongs to: recorded on the control when it is
-   created. */
+ * created. */
 static MediaOverlay* overlay_of_button_window(HWND hwnd)
 {
     return (MediaOverlay*)app_GetWindowLongPtrW(mainthread_try_getapp(), hwnd, GWLP_USERDATA);
@@ -119,7 +119,7 @@ static LRESULT CALLBACK overlay_button_proc(HWND hwnd, UINT msg, WPARAM wp, LPAR
     if (msg == WM_ERASEBKGND) return 1;
 
     /* The second press of a double-click reaches the control as a plain press, so
-       its release dispatches a click. */
+     * its release dispatches a click. */
     if (msg == WM_LBUTTONDBLCLK)
         return app_CallWindowProcW(mainthread_try_getapp(), overlay->_stock_button_proc, hwnd, WM_LBUTTONDOWN, MK_LBUTTON, lp);
 
@@ -147,12 +147,12 @@ static LRESULT CALLBACK overlay_button_proc(HWND hwnd, UINT msg, WPARAM wp, LPAR
 }
 
 /* --------------------------------------------------------------------------
-   Painting an error-view control: the system owns the control, the face and the
-   glyph are drawn here. The face is the "Button" theme in the control's state,
-   the glyph the icon of the command the control runs, in ink that reads against
-   that face and dimmed when the control is disabled - the same recipe the
-   control-bar buttons use.
-   -------------------------------------------------------------------------- */
+ * Painting an error-view control: the system owns the control, the face and the
+ * glyph are drawn here. The face is the "Button" theme in the control's state,
+ * the glyph the icon of the command the control runs, in ink that reads against
+ * that face and dimmed when the control is disabled - the same recipe the
+ * control-bar buttons use.
+ * -------------------------------------------------------------------------- */
 
 static int overlay_theme_state(const MediaOverlay* overlay, const DRAWITEMSTRUCT* dis)
 {
@@ -230,9 +230,9 @@ static int text_width(HDC dc, const wchar_t* wide, int from, int to)
 }
 
 /* Greedy word wrap: whole words stay on a line as long as they fit; a word
-   wider than the area on its own is cut after the last character that still
-   fits. Returns the number of lines. Each pass places at least one character,
-   so both loops are bounded by `len`. */
+ * wider than the area on its own is cut after the last character that still
+ * fits. Returns the number of lines. Each pass places at least one character,
+ * so both loops are bounded by `len`. */
 static int wrap_lines(const Config* cfg, const wchar_t* wide, int len, HDC dc,
                         int max_width, TextLine* lines)
 {
@@ -241,7 +241,7 @@ static int wrap_lines(const Config* cfg, const wchar_t* wide, int len, HDC dc,
 
     while (i < len && n < len) {
         /* Separators before a new line: spaces inside it, newlines between
-           lines. */
+         * lines. */
         while (i < len && (wide[i] == L' ' || wide[i] == L'\n')) ++i;
         if (i >= len) break;
 
@@ -254,8 +254,8 @@ static int wrap_lines(const Config* cfg, const wchar_t* wide, int len, HDC dc,
             if (i >= len || wide[i] == L'\n') break;
 
             /* A word is never empty: the body runs before the separator test, so
-               the first pass already leaves word_end past i, and each further
-               pass advances it by one. At most len - i passes are possible. */
+             * the first pass already leaves word_end past i, and each further
+             * pass advances it by one. At most len - i passes are possible. */
             int word_end = i;
             do {
                 ++word_end;
@@ -270,7 +270,7 @@ static int wrap_lines(const Config* cfg, const wchar_t* wide, int len, HDC dc,
             if (line_end > line_start) break;   /* the word starts the next line */
 
             /* The line is empty and this word alone is too wide: keep the
-               longest prefix that fits, at least one glyph. */
+             * longest prefix that fits, at least one glyph. */
             int cut = line_start;
             while (cut < word_end && text_width(dc, wide, line_start, cut + 1) <= max_width)
                 ++cut;
@@ -290,9 +290,9 @@ static int wrap_lines(const Config* cfg, const wchar_t* wide, int len, HDC dc,
 }
 
 /* The error text of a failed load, drawn centred in the area. `controls` decides
-   whether the "Open Externally" and "Retry" buttons under it are put on screen:
-   they belong to the item that is on screen, so an item painting as a backdrop
-   leaves them hidden. */
+ * whether the "Open Externally" and "Retry" buttons under it are put on screen:
+ * they belong to the item that is on screen, so an item painting as a backdrop
+ * leaves them hidden. */
 void media_overlay_draw_error(MediaOverlay* overlay, Window* window, HDC dc,
                               int area_w, int area_h, int ox, int oy,
                               const char* error_text, bool controls)
@@ -311,7 +311,7 @@ void media_overlay_draw_error(MediaOverlay* overlay, Window* window, HDC dc,
     if (len <= 0) { free(wide); return; }
 
     /* The font is selected before anything is measured: the wrap, the line
-       height and the drawn glyphs have to use the same font. */
+     * height and the drawn glyphs have to use the same font. */
     gle_warnif(SelectObject(dc, render_text_font(window_render(window))) == HGDI_ERROR);
     gle_warnif(SetTextColor(dc, RGB(color_bgr_getr(c->text_fg),
                                     color_bgr_getg(c->text_fg),
@@ -366,7 +366,7 @@ void media_overlay_draw_error(MediaOverlay* overlay, Window* window, HDC dc,
     if (button_top < 0) button_top = 0;
 
     /* The pair is centred as a whole: the glyph that opens the file externally,
-       then the glyph that reads it again. */
+     * then the glyph that reads it again. */
     int row_left = (area_w - (2 * bw + bgap)) / 2;
     if (row_left < 0) row_left = 0;
 
@@ -395,8 +395,8 @@ void media_overlay_draw_error(MediaOverlay* overlay, Window* window, HDC dc,
 }
 
 /* The ink of the overlay's shadow: the extreme that stands farthest from the
-   configured text colour, so the glyphs stay readable on a background that
-   matches that colour (a previous media whose pixels are the text colour). */
+ * configured text colour, so the glyphs stay readable on a background that
+ * matches that colour (a previous media whose pixels are the text colour). */
 color_bgr media_overlay_shadow_color(const Config* cfg)
 {
     int lum = (color_bgr_getr(cfg->text_fg) * 299 +
@@ -439,9 +439,9 @@ void media_overlay_draw_loading(Window* window, HDC dc, int area_w, int area_h,
 }
 
 /* A centred overlay for the media pane: the text lettered by GDI into a picture
-   no bigger than the glyphs. The same run painted over black gives the ink
-   premultiplied by its coverage; painted over white it gives the coverage, since
-   a texel of coverage a over ground b reads a*ink + (1-a)*b. */
+ * no bigger than the glyphs. The same run painted over black gives the ink
+ * premultiplied by its coverage; painted over white it gives the coverage, since
+ * a texel of coverage a over ground b reads a*ink + (1-a)*b. */
 GpuPicture* media_overlay_picture(Window* window, GpuRenderer* gpu,
                                   const wchar_t* wide, bool shadow)
 {

@@ -15,8 +15,8 @@
 #include "../util.h"
 
 /* Phase 8 (APNG): what libpng learns from acTL/fcTL, how frames composite onto
-   the canvas, how the loader interface's statuses, seeking and cancellation
-   behave - and that a still PNG decodes exactly as before. */
+ * the canvas, how the loader interface's statuses, seeking and cancellation
+ * behave - and that a still PNG decodes exactly as before. */
 
 /* ---------------------------------------------------------------- helpers */
 
@@ -86,7 +86,7 @@ static void expect_blank_at(const Image* im, int x, int y, const char* what)
 }
 
 /* The canvas value of a blended frame, computed the same way the fixture was
-   written. */
+ * written. */
 static void expect_composite_at(const Image* im, int x, int y,
                                 int blend, int dst_index, int dst_alpha,
                                 int src_index, int src_alpha, const char* what)
@@ -304,7 +304,7 @@ static void t8_43_an_interlaced_still_is_complete(void)
            "the interlaced still failed: %s", util_last_error());
 
     /* Adam7 rows arrive in pass order 0,4,2,6,1,3,5,7; all seven passes land in
-       the same buffer, so the picture is complete. */
+     * the same buffer, so the picture is complete. */
     expect_flat(&out, 41, 255, "png_interlaced.png");
 
     image_fini(&out);
@@ -517,7 +517,7 @@ static void t8_50_a_hidden_first_frame_is_not_delivered(void)
     if (png_open("apng_hidden.png", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
 
     /* acTL counts the hidden background frame; only the two painted ones are
-        delivered. */
+     * delivered. */
     expect(info.frames == 2, "apng_hidden.png reports %d frames", info.frames);
 
     Image out;
@@ -776,13 +776,13 @@ static void t8_56_streaming_reuses_one_buffer(void)
     FrameInfo fi;
 
     /* frame 0 is kept by the context for the loop; the caller's buffer is
-       refilled in place for every following frame. */
+     * refilled in place for every following frame. */
     LoadStatus st = l->first(ctx, &out, false, &fi, NULL, NULL);
     expect(st == LOAD_OK, "first() failed: %s", util_last_error());
     pixel_bgra* buffer = out.bgra;
 
     /* canvas + the retained frame 0 + the caller's buffer; a partial frame
-       needs a scratch buffer of its own once it is painted. */
+     * needs a scratch buffer of its own once it is painted. */
     expect(test_image_live_buffers() == baseline + 3,
            "a streaming APNG holds %d pixel buffers after the first frame",
            (int)(test_image_live_buffers() - baseline));
@@ -858,7 +858,7 @@ static void t8_58_a_single_frame_apng_needs_no_canvas(void)
     FrameInfo fi;
 
     /* The frame carries an fcTL with dispose "previous", which needs a
-       snapshot of a picture that has no canvas of its own. */
+     * snapshot of a picture that has no canvas of its own. */
     LoadStatus st = l->first(ctx, &out, false, &fi, NULL, NULL);
     expect(st == LOAD_OK, "the dispose-2 single frame failed: %s", util_last_error());
     expect(fi.index == 0 && fi.delay_ms == 0, "frame 0 has index %d and a %d ms delay",

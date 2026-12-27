@@ -15,15 +15,15 @@
 #include "../stream.h"
 
 /* --------------------------------------------------------------------------
-   libpng, always delivering 8-bit BGRA: palette and grayscale expand to RGB,
-   tRNS becomes a real alpha, 16-bit channels are scaled with rounding, so libpng
-   rows are already 4 bytes per pixel and land straight in the BGRA buffer. APNG
-   frames composite onto a canvas as their fcTL chunks say (blend "over", dispose
-   before the next frame); reaching a frame means reading every earlier one, and a
-   rewind clears the canvas. Each chunk read consults the cancel predicate, frames
-   in PNG_ROW_BLOCK row blocks. Failures longjmp through png_jmpbuf; a cancelled
-   read reports LOAD_CANCELLED. doc/decoders/png.md.
-   -------------------------------------------------------------------------- */
+ * libpng, always delivering 8-bit BGRA: palette and grayscale expand to RGB,
+ * tRNS becomes a real alpha, 16-bit channels are scaled with rounding, so libpng
+ * rows are already 4 bytes per pixel and land straight in the BGRA buffer. APNG
+ * frames composite onto a canvas as their fcTL chunks say (blend "over", dispose
+ * before the next frame); reaching a frame means reading every earlier one, and a
+ * rewind clears the canvas. Each chunk read consults the cancel predicate, frames
+ * in PNG_ROW_BLOCK row blocks. Failures longjmp through png_jmpbuf; a cancelled
+ * read reports LOAD_CANCELLED. doc/decoders/png.md.
+ * -------------------------------------------------------------------------- */
 
 #define PNG_ROW_BLOCK 32
 
@@ -59,7 +59,7 @@ typedef struct PngCtx {
     Image         scratch;         /* [owned] a frame smaller than the canvas */
     png_bytep*    rows;            /* [0..h] [owned] row table of the frame read */
     pixel_bgra*   restore;         /* [0..restore_cap] [owned] the canvas copy a
-                                   dispose-previous frame restores from */
+                                    * dispose-previous frame restores from */
     size_t        restore_cap;     /* pixels in restore */
     bool          restore_valid;
 } PngCtx;
@@ -69,7 +69,7 @@ static void png_fail(png_structp png, png_const_charp message)
     PngCtx* c = (PngCtx*)png_get_error_ptr(png);
     if (c) {
         /* A cancelled read leaves the stream mid-chunk: the next frame starts
-           it over from the file's beginning. */
+         * it over from the file's beginning. */
         if (c->cancelled) c->stream_open = false;
         error_set(&c->message, "%s", message);
     }
@@ -113,7 +113,7 @@ static void png_release(PngCtx* c)
 }
 
 /* (Re)start the stream: drop any read structure, rewind the handle, attach the
-   read function. A fresh stream sits on IHDR, so its header is still to read. */
+ * read function. A fresh stream sits on IHDR, so its header is still to read. */
 static void png_stream_start(PngCtx* c)
 {
     if (c->png) png_destroy_read_struct(&c->png, &c->info, NULL);
@@ -131,7 +131,7 @@ static void png_stream_start(PngCtx* c)
 }
 
 /* Header geometry plus the transform declarations that make every row exactly
-   four bytes. The caller guards this with setjmp on the read structure. */
+ * four bytes. The caller guards this with setjmp on the read structure. */
 static bool png_read_header(PngCtx* c, LoaderInfo* info)
 {
     png_read_info(c->png, c->info);
@@ -214,7 +214,7 @@ static void png_clear_rect(PngCtx* c, int x, int y, int w, int h)
 }
 
 /* Save the canvas under the frame about to be painted: dispose "previous"
-   puts it back before the next frame. */
+ * puts it back before the next frame. */
 static bool png_snapshot_rect(PngCtx* c, int x, int y, int w, int h)
 {
     size_t need = (size_t)w * (size_t)h;
@@ -292,7 +292,7 @@ static void png_paint_rect(PngCtx* c, int x, int y, int w, int h,
 }
 
 /* One frame's rows. An interlaced frame arrives pass by pass, with each pass
-   filling only its own columns of the same rows. */
+ * filling only its own columns of the same rows. */
 static bool png_read_frame_rows(PngCtx* c, int row_count)
 {
     int passes = c->interlaced ? 7 : 1;
@@ -343,7 +343,7 @@ static int png_paint(PngCtx* c, int index)
     Image* picture = png_picture(c);
 
     /* A frame covering the whole canvas with source blending replaces it: its
-       rows are the picture. A smaller one lands on top of what is there. */
+     * rows are the picture. A smaller one lands on top of what is there. */
     bool whole = (fx == 0 && fy == 0 && fw == (png_uint_32)c->w &&
                   fh == (png_uint_32)c->h && blend == PNG_BLEND_OP_SOURCE);
 
@@ -485,7 +485,7 @@ LoadStatus dec_png_load(LoaderCtx* ctx_, ThumbnailSinkFn sink, void* sink_cookie
                         CancelCheckFn cancel, void* cancel_cookie)
 {
     (void)sink;         /* a PNG carries no embedded preview, so the sink is
-                           never called */
+                         * never called */
     (void)sink_cookie;
 
     PngCtx* c = (PngCtx*)ctx_;

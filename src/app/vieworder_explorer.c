@@ -15,13 +15,13 @@
 #include "util.h"
 
 /* --------------------------------------------------------------------------
-   The view-order as Explorer shows it, read with SVGIO_FLAG_VIEWORDER. The view
-   owning the launched file is found from the foreground window's selection, then
-   any Explorer window's selection, then any Explorer window's contents. Item PIDLs
-   are relative to element 0 (the shown folder), so two items match when their PIDLs
-   are equal or resolve to the same path - search views are virtual folders.
-   doc/vieworder.md.
-   -------------------------------------------------------------------------- */
+ * The view-order as Explorer shows it, read with SVGIO_FLAG_VIEWORDER. The view
+ * owning the launched file is found from the foreground window's selection, then
+ * any Explorer window's selection, then any Explorer window's contents. Item PIDLs
+ * are relative to element 0 (the shown folder), so two items match when their PIDLs
+ * are equal or resolve to the same path - search views are virtual folders.
+ * doc/vieworder.md.
+ * -------------------------------------------------------------------------- */
 
 /* Every IDList array is read in view order. */
 #define VIEW_FLAGS(f) ((UINT)(f) | (SVGIO_FLAG_VIEWORDER))
@@ -76,7 +76,7 @@ static void preloaded_dlls_release(PreloadedDlls* in)
 }
 
 /* The two callbacks a walk carries: where a kept entry goes, and whether the
-   walk is still wanted. Checked before every Explorer window and every item. */
+ * walk is still wanted. Checked before every Explorer window and every item. */
 typedef struct Walk {
     VoOrderSink   sink;        void* sink_ctx;
     VoCancelCheck cancelled;   void* cancel_ctx;
@@ -85,8 +85,8 @@ typedef struct Walk {
 static bool walk_stopped(const Walk* w) { return w->cancelled(w->cancel_ctx); }
 
 /* One Explorer window: its shell browser, its active view and its window.
-   Always created and released in the same scope, so only one context is
-   ever live. */
+ * Always created and released in the same scope, so only one context is
+ * ever live. */
 typedef struct WinCtx {
     HWND           hwnd;      /* [0..1] the Explorer window */
     IShellBrowser* browser;   /* [0..1] [owned] released with the context */
@@ -130,7 +130,7 @@ static bool make_context(IShellWindows* windows, long index, WinCtx* ctx)
     }
 
     /* The HWND comes from the IWebBrowser2 side; the view's own window is the
-       fallback. */
+     * fallback. */
     HWND hwnd = NULL;
     IWebBrowser2* browser2 = NULL;
     if (SUCCEEDED(disp->lpVtbl->QueryInterface(disp, &IID_IWebBrowser2,
@@ -160,14 +160,14 @@ static void release_context(WinCtx* ctx)
 /* ---------------------------------------------------------- PIDL / CIDA help */
 
 /* Element `i` of a Shell IDList Array: aoffset[0] is the folder itself, the
-   items are relative to it. */
+ * items are relative to it. */
 static PCIDLIST_ABSOLUTE cida_pidl(LPIDA cida, UINT i)
 {
     return (PCIDLIST_ABSOLUTE)((const BYTE*)cida + cida->aoffset[i]);
 }
 
 /* The filesystem path of a PIDL as heap-allocated UTF-8, NULL for a namespace
-   item such as the search folder of a search-results view. */
+ * item such as the search folder of a search-results view. */
 static char* pidl_path(PCIDLIST_ABSOLUTE pidl)
 {
     if (!pidl) return NULL;
@@ -187,8 +187,8 @@ static char* pidl_path(PCIDLIST_ABSOLUTE pidl)
 }
 
 /* The launched file's path, resolved once and then compared with an item: in a
-   search-results view an item is not equal to the PIDL SHParseDisplayName
-   produces for the same file, so their paths are compared instead. */
+ * search-results view an item is not equal to the PIDL SHParseDisplayName
+ * produces for the same file, so their paths are compared instead. */
 static bool path_is_target(PCIDLIST_ABSOLUTE pidl, const char* target_path)
 {
     if (!pidl || !target_path) return false;
@@ -217,7 +217,7 @@ static void free_cida(STGMEDIUM* medium, LPIDA cida)
 }
 
 /* Read one Shell IDList Array from a view (SVGIO_SELECTION, SVGIO_ALLVIEW, ...).
-   On success *cida points into the locked HGLOBAL; the caller frees it. */
+ * On success *cida points into the locked HGLOBAL; the caller frees it. */
 static bool load_cida(IShellView* view, UINT flags, STGMEDIUM* medium, LPIDA* cida)
 {
     ZeroMemory(medium, sizeof(*medium));   /* safe to release even on failure */
@@ -284,8 +284,8 @@ static bool view_contains(IShellView* view, UINT flags,
 }
 
 /* Walk every Explorer window (or just `only_hwnd` when set) and test each with
-   view_contains. The first match stays loaded in *out; the others are released, so
-   only one context is ever alive. */
+ * view_contains. The first match stays loaded in *out; the others are released, so
+ * only one context is ever alive. */
 static bool find_window(IShellWindows* windows, HWND only_hwnd,
                         PCIDLIST_ABSOLUTE target, const char* target_path,
                         UINT flags, const Walk* walk, WinCtx* out)
@@ -310,7 +310,7 @@ static bool find_window(IShellWindows* windows, HWND only_hwnd,
 }
 
 /* Turn a path into an absolute PIDL. Fallback: make it absolute against the
-   current directory and parse it again. */
+ * current directory and parse it again. */
 static PIDLIST_ABSOLUTE parse_path(const char* path)
 {
     if (!path) return NULL;
@@ -348,8 +348,8 @@ static bool context_of_window(IShellWindows* windows, HWND wanted, WinCtx* out)
 }
 
 /* Show `window` again when it is minimized: SetForegroundWindow does not
-   un-minimize it, and a minimized view does not scroll. false when the window
-   was not minimized or its placement cannot be read. */
+ * un-minimize it, and a minimized view does not scroll. false when the window
+ * was not minimized or its placement cannot be read. */
 static bool restore_if_minimized(HWND window)
 {
     if (!app_IsWindow(mainthread_try_getapp(), window)) return false;
@@ -368,9 +368,9 @@ static bool restore_if_minimized(HWND window)
 }
 
 /* Select one item of the view of `window`. The window is restored from a
-   minimized state before the item is selected. The PIDL is cloned first: both
-   routes hand over a pointer into a buffer this module releases right after the
-   call. SVSI_DESELECTOTHERS clears the previous selection. */
+ * minimized state before the item is selected. The PIDL is cloned first: both
+ * routes hand over a pointer into a buffer this module releases right after the
+ * call. SVSI_DESELECTOTHERS clears the previous selection. */
 static bool select_item(IShellView* view, HWND window, PCUITEMID_CHILD item)
 {
     if (!item) return false;
@@ -388,7 +388,7 @@ static bool select_item(IShellView* view, HWND window, PCUITEMID_CHILD item)
 }
 
 /* Fast path: works when the target's parsed PIDL is a direct child of
-   the folder the view is showing (normal filesystem folders). */
+ * the folder the view is showing (normal filesystem folders). */
 static bool select_via_folder(IShellView* view, HWND window,
                               PCIDLIST_ABSOLUTE target)
 {
@@ -408,7 +408,7 @@ static bool select_via_folder(IShellView* view, HWND window,
     }
 
     /* Fallback: the shell's own view objects can hand us their folder
-       PIDL directly. */
+     * PIDL directly. */
     if (!got_folder && SUCCEEDED(SHGetIDListFromObject((IUnknown*)view, &folder)))
         got_folder = true;
 
@@ -445,9 +445,9 @@ static bool select_via_cida(IShellView* view, HWND window,
 }
 
 /* Select `file` in the view `view_window` and bring it to the front; a
-   minimized view is restored before the item is selected. The child
-   PIDL comes from the view's folder when the file is a direct child, otherwise
-   from the view's own IDList array - the view is the one being asked. */
+ * minimized view is restored before the item is selected. The child
+ * PIDL comes from the view's folder when the file is a direct child, otherwise
+ * from the view's own IDList array - the view is the one being asked. */
 bool vo_explorer_select(HWND view_window, const char* file)
 {
     if (!view_window || !file || !app_IsWindow(mainthread_try_getapp(), view_window)) return false;
@@ -481,7 +481,7 @@ bool vo_explorer_select(HWND view_window, const char* file)
 
     if (context_of_window(windows, view_window, &ctx)) {
         /* Try the cheap route first; it bails out in O(1) when the view's
-           folder isn't the target's parent (e.g. search results). */
+         * folder isn't the target's parent (e.g. search results). */
         selected = select_via_folder(ctx.view, ctx.hwnd, target);
         if (!selected) selected = select_via_cida(ctx.view, ctx.hwnd, target, target_path);
         if (selected) gle_warnif(!app_SetForegroundWindow(mainthread_try_getapp(), ctx.hwnd));
@@ -497,7 +497,7 @@ bool vo_explorer_select(HWND view_window, const char* file)
 }
 
 /* Hand every entry of the view that passes the name filter to the walk's sink,
-   in view order. The launched file is kept whatever its name. */
+ * in view order. The launched file is kept whatever its name. */
 static bool publish_view_order(const Config* cfg, const WinCtx* ctx,
                                const char* target_path, const Walk* walk)
 {
@@ -558,15 +558,15 @@ bool vo_explorer_order(Config* cfg, const char* initial_path, HWND foreground_wi
 
     if (target) {
         /* Resolved once: every item that is not PIDL-equal to the target is
-           compared against this path instead of re-resolving the target. */
+         * compared against this path instead of re-resolving the target. */
         char* target_path = pidl_path(target);
 
         IShellWindows* windows = NULL;
         if (SUCCEEDED(CoCreateInstance(&CLSID_ShellWindows, NULL, CLSCTX_ALL,
                                        &IID_IShellWindows, (void**)&windows)) && windows) {
             /* The search ladder: foreground selection, then any selection, then
-               any view's contents. The context found here is the one the listing
-               reuses. */
+             * any view's contents. The context found here is the one the listing
+             * reuses. */
             const struct {
                 UINT  flags;
                 HWND  only_hwnd;    /* NULL = any Explorer window */
@@ -588,7 +588,7 @@ bool vo_explorer_order(Config* cfg, const char* initial_path, HWND foreground_wi
 
             if (ctx.view) {
                 /* The view - not a folder: a view may be a virtual search folder
-                   with no directory anyone can open. */
+                 * with no directory anyone can open. */
                 origin(ctx.hwnd, origin_ctx);
                 found = publish_view_order(cfg, &ctx, target_path, &walk);
                 release_context(&ctx);

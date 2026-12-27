@@ -22,17 +22,17 @@
 #include <string.h>
 
 /* --------------------------------------------------------------------------
-   Phase 12c: "Move to trash".
+ * Phase 12c: "Move to trash".
 
-    - every move is confirmed by a yes/no popup first;
-    - "no" leaves the files, the view order and the display alone;
-    - "yes" hands the unit - the media file plus its description - to the shell;
-    - the entries of the moved files stop being navigable and the display steps
-      to the next live unit, or shows the placeholder when the order has none.
+ * - every move is confirmed by a yes/no popup first;
+ * - "no" leaves the files, the view order and the display alone;
+ * - "yes" hands the unit - the media file plus its description - to the shell;
+ * - the entries of the moved files stop being navigable and the display steps
+ *     to the next live unit, or shows the placeholder when the order has none.
 
-   The popup and the move are stubbed (stubs.c): the recorded paths are what the
-   shell was asked for.
-   -------------------------------------------------------------------------- */
+ * The popup and the move are stubbed (stubs.c): the recorded paths are what the
+ * shell was asked for.
+ * -------------------------------------------------------------------------- */
 
 /* Put `paths` in the view order and show `initial` on screen. */
 static void show_unit(Window* win, const char** paths, int count, const char* initial)
@@ -115,7 +115,7 @@ static void t12_16_refused_move(Window* win)
 /* --------------------------------------------------------------- T12.17 */
 
 /* A confirmed move of a single file: the file goes, its entry stops being a
-   neighbour, and the cursor lands on the next live entry. */
+ * neighbour, and the cursor lands on the next live entry. */
 static void t12_17_single_file(Window* win)
 {
     require_fixture_seed64_png();

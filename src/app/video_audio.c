@@ -10,13 +10,13 @@
 #include "stubs.h"
 
 /* --------------------------------------------------------------------------
-   The PCM sink of one video. XAudio2 is loaded on first use, exactly like the
-   FFmpeg DLLs; in self-test mode the sink only counts what it is given.
+ * The PCM sink of one video. XAudio2 is loaded on first use, exactly like the
+ * FFmpeg DLLs; in self-test mode the sink only counts what it is given.
 
-   The sink keeps its own clock: every buffer whose playback ended is added to
-   `_played`, which is what the frames are synced against. A flush raises the
-   epoch, so the buffers it discarded never count towards it.
-   -------------------------------------------------------------------------- */
+ * The sink keeps its own clock: every buffer whose playback ended is added to
+ * `_played`, which is what the frames are synced against. A flush raises the
+ * epoch, so the buffers it discarded never count towards it.
+ * -------------------------------------------------------------------------- */
 
 /* The block the voice plays, carried as the buffer's context. */
 typedef struct PcmBlock {
@@ -47,8 +47,8 @@ static void STDMETHODCALLTYPE cb_buffer_start(IXAudio2VoiceCallback* self, void*
 }
 
 /* The block submitted with the buffer is the sink's own copy. The voice is
-   stopped before it is destroyed, so this never runs on a closed sink. A
-   buffer a flush discarded carries an older epoch and does not count. */
+ * stopped before it is destroyed, so this never runs on a closed sink. A
+ * buffer a flush discarded carries an older epoch and does not count. */
 static void STDMETHODCALLTYPE cb_buffer_end(IXAudio2VoiceCallback* self, void* context)
 {
     (void)self;
@@ -78,10 +78,10 @@ static const IXAudio2VoiceCallbackVtbl g_sink_vtbl = {
 };
 
 /* COM for the engine, on the calling thread. The UI thread already has an
-   apartment once a text pane is on screen: Scintilla opens one for its window.
-   The multithreaded model is then refused - the engine runs in the apartment the
-   thread already has, and closing the sink leaves that apartment to whoever
-   opened it. false only when COM cannot be reached at all. */
+ * apartment once a text pane is on screen: Scintilla opens one for its window.
+ * The multithreaded model is then refused - the engine runs in the apartment the
+ * thread already has, and closing the sink leaves that apartment to whoever
+ * opened it. false only when COM cannot be reached at all. */
 bool audio_sink_com_open(AudioSink* sink)
 {
     app_assert(sink != NULL);
@@ -192,7 +192,7 @@ void audio_sink_close(AudioSink* sink)
     app_assert(sink != NULL);
 
     /* Stopping first makes the flush drop every pending buffer, so each PCM copy
-       reaches OnBufferEnd and is freed. */
+     * reaches OnBufferEnd and is freed. */
     if (sink->_voice) {
         IXAudio2SourceVoice_Stop(sink->_voice, 0, XAUDIO2_COMMIT_NOW);
         IXAudio2SourceVoice_FlushSourceBuffers(sink->_voice);
@@ -247,7 +247,7 @@ bool audio_sink_submit(AudioSink* sink, const short* pcm, int sample_count)
 #ifndef WITHOUT_TESTS
     if (sink->_null_sink) {
         /* The stub sink records what the voice would have played: the samples at
-           the sink's volume. */
+         * the sink's volume. */
         if (sink->_volume == 1.0f) {
             test_audio_sink_write(pcm, sample_count);
         } else {

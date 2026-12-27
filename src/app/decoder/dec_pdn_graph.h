@@ -7,10 +7,10 @@
 #include "../stream.h"
 
 /* --------------------------------------------------------------------------
-   dec_pdn_graph.c - the .NET BinaryFormatter object graph of a .pdn file
-   (MS-NRBF): every record is turned into a PdnObject with its members, and the
-   graph is read up to its MessageEnd. doc/decoders/pdn.md.
-   -------------------------------------------------------------------------- */
+ * dec_pdn_graph.c - the .NET BinaryFormatter object graph of a .pdn file
+ * (MS-NRBF): every record is turned into a PdnObject with its members, and the
+ * graph is read up to its MessageEnd. doc/decoders/pdn.md.
+ * -------------------------------------------------------------------------- */
 
 /* Record types of the BinaryFormatter stream (MS-NRBF 2.1.2.2). */
 enum pdn_record {
@@ -57,7 +57,7 @@ enum pdn_binary_type {
 };
 
 /* PrimitiveType of a member value (MS-NRBF 2.1.2.3). Value 4 is unused by the
-   protocol and never written. */
+ * protocol and never written. */
 enum pdn_primitive_type {
     PRIM_BOOLEAN  = 1,
     PRIM_BYTE     = 2,
@@ -121,7 +121,7 @@ static inline unsigned pdn_be32(const unsigned char* p)
 }
 
 /* Read every record up to MessageEnd. False on a malformed graph or a cancel;
-   util_last_error carries the reason of a malformed one. */
+ * util_last_error carries the reason of a malformed one. */
 bool pdn_read_graph(PdnGraph* g, CancelCheckFn cancel, void* cancel_cookie);
 void pdn_obj_free(PdnObject* o);
 
@@ -129,7 +129,7 @@ void pdn_obj_free(PdnObject* o);
 PdnObject*   pdn_obj_find(PdnGraph* g, int id);
 
 /* The member named `name` of `o`, its primitive value (or `fallback` when the
-   member is missing or holds a reference), and the object a reference points at. */
+ * member is missing or holds a reference), and the object a reference points at. */
 long long    pdn_member_num(const PdnObject* o, const char* name, long long fallback);
 PdnObject*   pdn_member_object(PdnGraph* g, const PdnObject* o, const char* name);
 

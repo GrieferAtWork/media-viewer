@@ -12,15 +12,15 @@
 #include "../util.h"
 
 /* --------------------------------------------------------------------------
-   fixtures_avif.c - AVIF fixtures written by ffmpeg.exe, whose libaom-av1 encoder
-   is the only AV1 encoder here (libavif is built for decoding). doc/decoders/avif.md.
+ * fixtures_avif.c - AVIF fixtures written by ffmpeg.exe, whose libaom-av1 encoder
+ * is the only AV1 encoder here (libavif is built for decoding). doc/decoders/avif.md.
 
-    The picture of a fixture is either one flat colour or a grid of flat 8x8 blocks,
-    and an animation frame N gets its own colour. Flat regions survive the lossy AV1
-    stream: with crf 0 a decoded sample is at most one unit away from the value the
-    fixture declares. A 4:2:0 colour plane is flat: chroma interpolation between two
-    neighbouring block colours shifts samples by tens.
-   -------------------------------------------------------------------------- */
+ * The picture of a fixture is either one flat colour or a grid of flat 8x8 blocks,
+ * and an animation frame N gets its own colour. Flat regions survive the lossy AV1
+ * stream: with crf 0 a decoded sample is at most one unit away from the value the
+ * fixture declares. A 4:2:0 colour plane is flat: chroma interpolation between two
+ * neighbouring block colours shifts samples by tens.
+ * -------------------------------------------------------------------------- */
 
 const AvifSpec AVIF_RGB       = { "avif_rgb.avif",       32, 24, 110, 1, 0, false, false, false, 8, -1, false };
 const AvifSpec AVIF_ALPHA     = { "avif_alpha.avif",     24, 16, 111, 1, 0, true,  false, false, 8, -1, false };
@@ -31,12 +31,12 @@ const AvifSpec AVIF_ANIM      = { "avif_anim.avif",      16, 12, 115, 4, 2, fals
 const AvifSpec AVIF_ANIM_LOOP = { "avif_anim_loop.avif", 16, 12, 116, 4, 2, false, false, false, 8, 2, false };
 
 /* Block coordinates of a pixel. The alpha plane is always a grid of blocks; the
-   colour plane is one only when the spec says so. */
+ * colour plane is one only when the spec says so. */
 static int block_x(int x) { return x / 8; }
 static int block_y(int y) { return y / 8; }
 
 /* The colour block (bx,by) of frame `frame` carries, as the fixture declares it.
-   The results are in [16,255], so a lossy stream can never round one to zero. */
+ * The results are in [16,255], so a lossy stream can never round one to zero. */
 static void avif_block_colour(unsigned int seed, int frame, int bx, int by,
                               int* r, int* g, int* b)
 {
@@ -81,9 +81,9 @@ pixel_bgra fixture_avif_pixel(const AvifSpec* spec, int frame, int x, int y)
 }
 
 /* The lavfi source of a fixture: nullsrc, converted to rgb24 (or gray for a
-   monochrome picture), every block a flat colour; an animation's frame N adds
-   53 to the base, so every frame has its own colour. Commas inside the
-   expressions are escaped for the filter graph parser. */
+ * monochrome picture), every block a flat colour; an animation's frame N adds
+ * 53 to the base, so every frame has its own colour. Commas inside the
+ * expressions are escaped for the filter graph parser. */
 static char* avif_source(const AvifSpec* spec)
 {
     app_assert(spec != NULL);
@@ -167,7 +167,7 @@ bool fixture_write_avif(const AvifSpec* spec)
 }
 
 /* The first `keep` bytes of a prepared fixture written under `name`; keep 0
-   copies the whole file. */
+ * copies the whole file. */
 static bool write_prefix(const char* name, const char* source, size_t keep)
 {
     char* path = fixture_path(source);

@@ -7,12 +7,12 @@
 #include "../stream.h"
 
 /* --------------------------------------------------------------------------
-   dec_jxl.c - JPEG XL (.jxl) through libjxl: the codestream, bare or inside a
-   container, decodes to frames of the image size. A still is held forever
-   (FRAME_DELAY_FOREVER); an animation is walked frame by frame, its input fed
-   block by block so the whole file never sits in memory. The preview frame a
-   codestream carries is the thumbnail. doc/decoders/jxl.md.
-   -------------------------------------------------------------------------- */
+ * dec_jxl.c - JPEG XL (.jxl) through libjxl: the codestream, bare or inside a
+ * container, decodes to frames of the image size. A still is held forever
+ * (FRAME_DELAY_FOREVER); an animation is walked frame by frame, its input fed
+ * block by block so the whole file never sits in memory. The preview frame a
+ * codestream carries is the thumbnail. doc/decoders/jxl.md.
+ * -------------------------------------------------------------------------- */
 
 LoadStatus dec_jxl_open(ByteSource* src, const LoaderOptions* opts,
                         CancelCheckFn cancel, void* cancel_cookie,

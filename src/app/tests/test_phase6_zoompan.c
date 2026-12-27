@@ -18,15 +18,15 @@
 #include <stdlib.h>
 
 /* --------------------------------------------------------------------------
-   Phase 6: the zoom/pan model.
+ * Phase 6: the zoom/pan model.
 
-   Zoom is a rational zn/zd, so every expectation here is exact: Fit of a
-   100x50 media in a 200x200 area is 2/1, two steps of 15% is 529/400, and a
-   displayed size is round(src * zn / zd) with integer arithmetic.
-   -------------------------------------------------------------------------- */
+ * Zoom is a rational zn/zd, so every expectation here is exact: Fit of a
+ * 100x50 media in a 200x200 area is 2/1, two steps of 15% is 529/400, and a
+ * displayed size is round(src * zn / zd) with integer arithmetic.
+ * -------------------------------------------------------------------------- */
 
 /* ui_invalidate() repaints the stage; a captured frame is only current if it
-   is taken after the repaint, so refresh it before probing pixels. */
+ * is taken after the repaint, so refresh it before probing pixels. */
 static Frame* refreshed(Window* win, Frame* f)
 {
     ui_invalidate(window_render(win));
@@ -131,7 +131,7 @@ static void t6_4_wheel_anchor(Window* win)
     config_set(cfg, "zoom-step", "1");          /* every wheel notch doubles the zoom */
 
     /* At 100% the 8x8 media occupies (316,236)-(324,244); the cursor at
-       (320,240) sits on media pixel (4,4). */
+     * (320,240) sits on media pixel (4,4). */
     input_handle_mouse_wheel(win, 320, 240, 120);
     MediaRect r = test_display_rect(win);
     f = refreshed(win, f);
@@ -149,7 +149,7 @@ static void t6_4_wheel_anchor(Window* win)
                      "the media corner moves away from the anchor, not towards it");
 
     /* Anchor at the media's own corner: zooming about (316,236) keeps that
-       corner exactly at (316,236) while the media grows left and up. */
+     * corner exactly at (316,236) while the media grows left and up. */
     input_handle_mouse_wheel(win, 316, 236, 120);
     r = test_display_rect(win);
     f = refreshed(win, f);
@@ -255,7 +255,7 @@ static void t6_7_pan_clamp(Window* win)
                      "beyond the media edge is the display background");
 
     /* The pan itself stops at the limit, so one press back moves the media
-       instead of unwinding hundreds of presses. */
+     * instead of unwinding hundreds of presses. */
     test_press(win, CMD_PAN_RIGHT, 1);
     r = test_display_rect(win);
     expect(r.x0 == 632 - 80, "one press back pans by one step (80 px); x0 = %d", r.x0);
@@ -320,7 +320,7 @@ static void t6_12_checkerboard_invariant(Window* win)
                      "outside the media rect the display background shows");
 
     /* Zoom 4x: the tiles do not move. Every screen pixel that is inside the
-       media at both zooms keeps exactly the colour it had before. */
+     * media at both zooms keeps exactly the colour it had before. */
     config_set(cfg, "zoom-step", "1");
     test_press(win, CMD_ZOOM_IN, 2);
     ui_invalidate(window_render(win));
@@ -416,7 +416,7 @@ static void t6_15_zoom_floor_one_pixel(Window* win)
     expect(x1 - x0 == 1 && y1 - y0 == 1, "one pixel of media is visible: %dx%d", x1 - x0, y1 - y0);
 
     /* Downscaling averages the whole media: the one rendered pixel is the area
-       average of all 100x50 of them. */
+     * average of all 100x50 of them. */
     long long sr = 0, sg = 0, sb = 0;
     for (int y = 0; y < 50; ++y)
         for (int x = 0; x < 100; ++x) {
@@ -439,8 +439,8 @@ static void t6_15_zoom_floor_one_pixel(Window* win)
 /* ------------------------------------------------------ T6.16 the integer rails */
 
 /* The exact value of destination cell (dx,dy) when an 8x8 seeded source is
-   displayed with D cells along each axis: the weighted average of the source
-   pixels the cell covers, with the same integer weights scale.c uses. */
+ * displayed with D cells along each axis: the weighted average of the source
+ * pixels the cell covers, with the same integer weights scale.c uses. */
 static void rail_expected(long long dx, long long dy, long long D, int out[3])
 {
     const long long S = 8;
@@ -495,9 +495,9 @@ static void t6_16_zoom_rails(Window* win)
            "the displayed side stays inside the limit: %dx%d", r.dw, r.dh);
 
     /* A cell at the rail carries the biggest weights the model allows, so this
-       is where the exact sums come closest to leaving 64 bits. A linear upscale
-       of an 8x8 media must still give the exact average of the pixels the cell
-       covers. */
+     * is where the exact sums come closest to leaving 64 bits. A linear upscale
+     * of an 8x8 media must still give the exact average of the pixels the cell
+     * covers. */
     config_set(cfg, "upscale-image", "linear");
     f = refreshed(win, f);
 
@@ -641,8 +641,8 @@ static void t6_23_wheel_notches(Window* win)
     int accum0 = test_input_wheel_accum(win);
 
     /* A notch is WHEEL_DELTA units; a fast scroll delivers several notches in
-       one message and every one of them is a step, exactly like ten separate
-       clicks. */
+     * one message and every one of them is a step, exactly like ten separate
+     * clicks. */
     test_ui_mouse_wheel(win, 320, 240, 10 * WHEEL_DELTA);
 
     long long n, d;
@@ -778,7 +778,7 @@ static void t6_29_zoom_keeps_media_inside(Window* win)
     ui_invalidate(window_render(win));
 
     /* Anchored at the top-left corner: without clamping the media would end up
-       at (100,150)-(300,250), outside the area. */
+     * at (100,150)-(300,250), outside the area. */
     test_ui_mouse_wheel(win, 0, 0, WHEEL_DELTA);
     MediaRect r = test_display_rect(win);
     expect(r.x0 >= 0 && r.y0 >= 0 && r.x1 <= 200 && r.y1 <= 200,
@@ -830,7 +830,7 @@ static void t6_31_zoom_percent_bounded(void)
 {
     Config* cfg = app_config(test_app());
     /* A 1x1 media at the rail is a zoom of 1<<27, i.e. 13,421,772,800 percent -
-       more than an int can hold, so the read-out saturates. */
+     * more than an int can hold, so the read-out saturates. */
     Transform view;
     transform_init(&view, cfg);
     transform_note_media(&view, 1, 1, DISPLAY_LIMIT);
@@ -883,7 +883,7 @@ static void t6_34_zoom_ratio(void)
     expect(n == 1002001 && d == 1000000, "two of them give %lld/%lld", n, d);
 
     /* Pinched all the way shut: clamped at the zoom floor, where the shorter
-       side of the media rounds to a single displayed pixel. */
+     * side of the media rounds to a single displayed pixel. */
     transform_zoom_ratio(&view, 1, 1000000);
     transform_zoom_rational(&view, &n, &d);
     transform_rect(&view, &r);
@@ -981,7 +981,7 @@ static void t6_44_default_zoom_per_class(Window* win)
     require_fixture_video10_mkv();
     Config* cfg = window_config(win);
     /* Three classes, three rules: the key belonging to the class the loader
-       identified is the one a fresh view starts from. */
+     * identified is the one a fresh view starts from. */
     config_set(cfg, "default-zoom-image",     "fit");
     config_set(cfg, "default-zoom-animation", "fill");
     config_set(cfg, "default-zoom-video",     "100");
@@ -1013,7 +1013,7 @@ static void t6_44_default_zoom_per_class(Window* win)
     }
 
     /* The documented defaults: auto-fit for a still image and an animation,
-       Fit for a video. */
+     * Fit for a video. */
     config_reset(cfg);
     expect(config_default_zoom(cfg, KIND_IMAGE, 1) == ZOOM_AUTO_FIT,
            "a still image defaults to %d", (int)config_default_zoom(cfg, KIND_IMAGE, 1));
@@ -1049,7 +1049,7 @@ static void t6_45_a_drag_shows_the_pan_cursor(Window* win)
     expect(input_cursor_at(win, x + 30, y) == pan, "the pointer lost the pan arrow once the drag began");
 
     /* WM_SETCURSOR is never delivered while the mouse is captured, so the press
-       itself installs the pointer shape. */
+     * itself installs the pointer shape. */
     SetCursor(input_cursor_at(win, x, y));
     POINT p;
     if (GetCursorPos(&p)) expect(GetCursor() == pan, "the held drag left the pointer as something else");

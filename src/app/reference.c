@@ -12,9 +12,9 @@
 #include "util.h"
 
 /* --------------------------------------------------------------------------
-   The path is quoted, so the clipboard text stays one unambiguous token; the
-   position follows after a colon.
-   -------------------------------------------------------------------------- */
+ * The path is quoted, so the clipboard text stays one unambiguous token; the
+ * position follows after a colon.
+ * -------------------------------------------------------------------------- */
 
 static char* quoted_path(Media* item)
 {
@@ -30,8 +30,8 @@ static char* quoted_path(Media* item)
 }
 
 /* The position appended to the path: an animation's 1-based frame number
-   (":45"), a video's playback time (":45s", ":1m10s"). Nothing when the item
-   has nothing playing. */
+ * (":45"), a video's playback time (":45s", ":1m10s"). Nothing when the item
+ * has nothing playing. */
 static char* with_playback_position(char* base, Media* item)
 {
     app_assert(item != NULL);

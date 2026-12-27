@@ -1,10 +1,9 @@
 /* scintilla_smoketest.c - Scintilla embedded in a GDI window, driven from C.
 
-Client area: the editor pane (window class "Scintilla") above a control bar.
-The bar holds an Exit button and a read-out of the editor state. Everything the
-pane does - wrap, margins, caret line, styles, text - is set and read through
-SCI_* messages sent to the editor's direct function.
-*/
+ * Client area: the editor pane (window class "Scintilla") above a control bar.
+ * The bar holds an Exit button and a read-out of the editor state. Everything the
+ * pane does - wrap, margins, caret line, styles, text - is set and read through
+ * SCI_* messages sent to the editor's direct function. */
 #include <windows.h>
 #include <stdio.h>
 #include <string.h>

@@ -8,8 +8,7 @@
  * Window 800x600, video inside a 400x300 frame. Drag moves the frame, SPACE
  * pauses, -/+ change volume, a bottom track bar seeks. The run ends once the
  * file has been fully played; --loop restarts at EOF instead.
- * Behaviour details: doc/ffmpeg-poc.md.
- */
+ * Behaviour details: doc/ffmpeg-poc.md. */
 #include <windows.h>
 #include <commctrl.h>
 #include <stdio.h>
@@ -112,7 +111,7 @@ typedef struct Player {
     uint8_t *backbits;         // [0..1] pixels of backbmp
 } Player;
 
-/* ------------------------------------------------------------- packet queues  */
+/* ------------------------------------------------------------- packet queues */
 
 static bool packet_queue_init(PacketQueue *q)
 {
@@ -161,7 +160,7 @@ static void packet_queue_release(Player *p, PacketQueue *q)
     q->packets = NULL;
 }
 
-/* ------------------------------------------------------------- timing         */
+/* ------------------------------------------------------------- timing */
 
 static LONGLONG qpc_frequency(void)
 {
@@ -250,7 +249,7 @@ static void clock_advance(Player *p)
     if (ms > p->clock.ms) p->clock.ms = ms;
 }
 
-/* ------------------------------------------------------------- opening video  */
+/* ------------------------------------------------------------- opening video */
 
 static int first_stream_of_type(const AVFormatContext *fmt, enum AVMediaType type)
 {
@@ -339,7 +338,7 @@ static bool open_video(Player *p, const char *filename)
     return true;
 }
 
-/* ------------------------------------------------------------- rendering      */
+/* ------------------------------------------------------------- rendering */
 
 static bool create_backbuffer(Player *p)
 {
@@ -414,7 +413,7 @@ static void render(Player *p)
     ReleaseDC(p->hwnd, dc);
 }
 
-/* ------------------------------------------------------------- decode loop    */
+/* ------------------------------------------------------------- decode loop */
 
 static void mark_eof(Player *p)
 {
@@ -558,7 +557,7 @@ static bool pipeline_drained(const Player *p)
            audio_queued_buffers(&p->audio) == 0;
 }
 
-/* ------------------------------------------------------------- seeking        */
+/* ------------------------------------------------------------- seeking */
 
 static int64_t clamp_ms(const Player *p, int64_t ms)
 {
@@ -654,7 +653,7 @@ static void restart_playback(Player *p)
     printf("[info] restarting playback\n");
 }
 
-/* ------------------------------------------------------------- seek bar       */
+/* ------------------------------------------------------------- seek bar */
 
 static void seek_bar_set_pos(Player *p, int64_t ms)
 {
@@ -768,7 +767,7 @@ static void create_seek_bar(Player *p)
            (long long)p->duration_ms);
 }
 
-/* ------------------------------------------------------------- main loop      */
+/* ------------------------------------------------------------- main loop */
 
 static void pump_messages(Player *p)
 {
@@ -811,7 +810,7 @@ static void run(Player *p)
     }
 }
 
-/* ------------------------------------------------------------- window         */
+/* ------------------------------------------------------------- window */
 
 static LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {

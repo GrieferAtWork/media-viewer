@@ -1,10 +1,10 @@
 /* ---------------------------------------------------------------------------
-   shader-embed - turn src/app/gpu_shader.hlsl into src/app/gpu_shader_code.h:
-   the vertex and pixel shader compiled to DXBC (vs_5_0 / ps_5_0), written as C
-   byte arrays so the app needs no shader compiler at runtime.
+ * shader-embed - turn src/app/gpu_shader.hlsl into src/app/gpu_shader_code.h:
+ * the vertex and pixel shader compiled to DXBC (vs_5_0 / ps_5_0), written as C
+ * byte arrays so the app needs no shader compiler at runtime.
 
-   Usage: tools\shader-embed\shader-embed.exe <input.hlsl> <output.h>
-   --------------------------------------------------------------------------- */
+ * Usage: tools\shader-embed\shader-embed.exe <input.hlsl> <output.h>
+ * --------------------------------------------------------------------------- */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

@@ -8,11 +8,11 @@
 #include "../mediatype.h"
 
 /* dec_svg.c - the SVG handler: nanosvg parses the whole file in open, every
-   paint rasterizes the region it is about to show. There is no frame path. */
+ * paint rasterizes the region it is about to show. There is no frame path. */
 
 /* Device pixels the nanosvg rasterizer addresses: its edges are held in an
-   `int` counting 1024ths of a pixel, so a displayed side beyond this overflows.
-   The zoom of a vector item is capped by it (see doc/transform.md). */
+ * `int` counting 1024ths of a pixel, so a displayed side beyond this overflows.
+ * The zoom of a vector item is capped by it (see doc/transform.md). */
 #define SVG_RASTERIZER_RANGE (1 << 20)
 
 LoadStatus dec_svg_open (ByteSource* src, const LoaderOptions* opts,

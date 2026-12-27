@@ -4,12 +4,12 @@
 #include <stdbool.h>
 
 /* --------------------------------------------------------------------------
-   fixtures_jbig.c - JBIG files written by libjbig's encoder.
+ * fixtures_jbig.c - JBIG files written by libjbig's encoder.
 
-   The picture is the seeded value fixture_jbig_value(seed, x, y, planes),
-   spread over `planes` bit planes, most significant bit first; the decoder
-   reads that value back as the gray level fixture_jbig_luma(seed, x, y, planes).
-   -------------------------------------------------------------------------- */
+ * The picture is the seeded value fixture_jbig_value(seed, x, y, planes),
+ * spread over `planes` bit planes, most significant bit first; the decoder
+ * reads that value back as the gray level fixture_jbig_luma(seed, x, y, planes).
+ * -------------------------------------------------------------------------- */
 
 typedef struct JbigSpec {
     int w, h;

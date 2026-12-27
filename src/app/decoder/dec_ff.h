@@ -7,10 +7,10 @@
 #include "../stream.h"
 
 /* --------------------------------------------------------------------------
-   dec_ff.c - farbfeld (.ff): the `farbfeld` magic, two big-endian 32-bit
-   dimensions, then big-endian 16-bit RGBA samples row by row. One image, held
-   forever (FRAME_DELAY_FOREVER). doc/decoders/ff.md.
-   -------------------------------------------------------------------------- */
+ * dec_ff.c - farbfeld (.ff): the `farbfeld` magic, two big-endian 32-bit
+ * dimensions, then big-endian 16-bit RGBA samples row by row. One image, held
+ * forever (FRAME_DELAY_FOREVER). doc/decoders/ff.md.
+ * -------------------------------------------------------------------------- */
 
 LoadStatus dec_ff_open(ByteSource* src, const LoaderOptions* opts,
                        CancelCheckFn cancel, void* cancel_cookie,

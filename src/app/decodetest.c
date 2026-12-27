@@ -15,12 +15,12 @@
 #include "util.h"
 
 /* --------------------------------------------------------------------------
-   `--test-decode <file>`: the decode a media item goes through, walked step by
-   step on the calling thread with no window and no worker. Each step prints
-   what it is about to do and what it got back; the first step that does not
-   answer LOAD_OK prints its status and util_last_error() and ends the run.
-   doc/loader.md is the interface every step calls.
-   -------------------------------------------------------------------------- */
+ * `--test-decode <file>`: the decode a media item goes through, walked step by
+ * step on the calling thread with no window and no worker. Each step prints
+ * what it is about to do and what it got back; the first step that does not
+ * answer LOAD_OK prints its status and util_last_error() and ends the run.
+ * doc/loader.md is the interface every step calls.
+ * -------------------------------------------------------------------------- */
 
 static const char* status_text(LoadStatus st)
 {
@@ -59,7 +59,7 @@ static void print_layers(const FrameInfo* f)
 }
 
 /* A frame the handler delivered: its geometry, its delay and its layers. The
-   layer array the handler handed out is released here. */
+ * layer array the handler handed out is released here. */
 static void print_frame(const char* step, const Image* im, FrameInfo* f)
 {
     printf("  %s:", step);
@@ -74,7 +74,7 @@ static void print_frame(const char* step, const Image* im, FrameInfo* f)
 }
 
 /* Every preview the handler hands over is reported and released: the sink owns
-   the buffer it is given. */
+ * the buffer it is given. */
 typedef struct PreviewSink {
     int count;           /* previews reported so far */
 } PreviewSink;

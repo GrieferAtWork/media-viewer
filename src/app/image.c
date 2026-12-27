@@ -13,11 +13,11 @@
 #endif // !WITHOUT_TESTS
 
 /* --------------------------------------------------------------------------
-   A decoded still image is one heap buffer of pixel_bgra pixels, sized from the
-   media - the layout GDI reads a 32-bit DIB with, so compositing needs no
-   channel shuffle. The counters track the pixel buffers an Image owns, booked
-   on the app the image belongs to.
-   -------------------------------------------------------------------------- */
+ * A decoded still image is one heap buffer of pixel_bgra pixels, sized from the
+ * media - the layout GDI reads a 32-bit DIB with, so compositing needs no
+ * channel shuffle. The counters track the pixel buffers an Image owns, booked
+ * on the app the image belongs to.
+ * -------------------------------------------------------------------------- */
 
 #ifndef WITHOUT_TESTS
 static void image_account_hold(Image* im, int w, int h)
@@ -56,7 +56,7 @@ void image_init(Image* im, Application* app)
 }
 
 /* Release the pixels the image holds; the image goes on living and can be
-   filled again. */
+ * filled again. */
 void image_clear(Image* im)
 {
     app_assert(im != NULL);
@@ -91,7 +91,7 @@ size_t image_byte_count(const Image* im)
 }
 
 /* The red and blue channels of every pixel trade places; green and alpha stay
-   put. */
+ * put. */
 void pixels_to_bgra(pixel_bgra* px, size_t count)
 {
     if (!px || count == 0) return;
@@ -208,7 +208,7 @@ bool image_has_alpha(const Image* im)
 
     if (im->_alpha == ALPHA_UNKNOWN) {
         /* The scan caches its answer in the image: the caller only holds a
-           const view of an object that is itself not const. */
+         * const view of an object that is itself not const. */
         Image* mut  = (Image*)im;
         alpha_state found = any_alpha(mut->bgra, (size_t)mut->w * (size_t)mut->h)
                             ? ALPHA_YES : ALPHA_NO;

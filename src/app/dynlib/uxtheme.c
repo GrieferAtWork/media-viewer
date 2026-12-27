@@ -8,9 +8,9 @@
 #include "../util.h"
 
 /* --------------------------------------------------------------------------
-   The uxtheme binding singleton: uxtheme_require() LoadLibrarys the system
-   module and resolves the three theme functions the control bar needs.
-   -------------------------------------------------------------------------- */
+ * The uxtheme binding singleton: uxtheme_require() LoadLibrarys the system
+ * module and resolves the three theme functions the control bar needs.
+ * -------------------------------------------------------------------------- */
 
 static LibUxtheme  g_uxtheme;        /* the singleton: handle and pointers */
 static bool        g_uxtheme_bound = false;

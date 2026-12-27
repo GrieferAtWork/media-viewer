@@ -20,25 +20,25 @@
 #include "../window.h"
 
 /* --------------------------------------------------------------------------
-   Phase 29 (AVIF): the libavif reader - routing, the container header, the
-   decoded pixels, the alpha plane, monochrome and 4:4:4 pictures, 10-bit
-   samples, image sequences, frame addressing, containers without a picture,
-   cut payloads, foreign bytes, cancellation, frame handover, on-screen media.
+ * Phase 29 (AVIF): the libavif reader - routing, the container header, the
+ * decoded pixels, the alpha plane, monochrome and 4:4:4 pictures, 10-bit
+ * samples, image sequences, frame addressing, containers without a picture,
+ * cut payloads, foreign bytes, cancellation, frame handover, on-screen media.
 
-     avif_rgb.avif        32x24 RGB, seed 110.
-     avif_alpha.avif      24x16 RGB with a second alpha stream, seed 111.
-     avif_gray.avif       24x24 monochrome, seed 112.
-     avif_444.avif        32x16 RGB with 4:4:4 chroma, seed 113.
-     avif_10bit.avif      24x16 RGB with 10-bit samples, seed 114.
-     avif_anim.avif       16x12, 4 frames at 2 fps, loops forever, seed 115.
-     avif_anim_loop.avif  16x12, 4 frames at 2 fps, 2 extra passes, seed 116.
-     avif_head_only.avif  the container header of avif_rgb.avif, nothing else.
-     avif_cut.avif        avif_rgb.avif cut in the middle of its payload.
-     avif_avis_head.avif  an 'avis' container header with no picture.
-     not_avif.avif        sixteen bytes that are no container.
-     avif_as_txt.txt      avif_rgb.avif under a text extension.
-     avif_as_avifs.avifs  avif_rgb.avif under the .avifs extension.
-   -------------------------------------------------------------------------- */
+ * avif_rgb.avif        32x24 RGB, seed 110.
+ * avif_alpha.avif      24x16 RGB with a second alpha stream, seed 111.
+ * avif_gray.avif       24x24 monochrome, seed 112.
+ * avif_444.avif        32x16 RGB with 4:4:4 chroma, seed 113.
+ * avif_10bit.avif      24x16 RGB with 10-bit samples, seed 114.
+ * avif_anim.avif       16x12, 4 frames at 2 fps, loops forever, seed 115.
+ * avif_anim_loop.avif  16x12, 4 frames at 2 fps, 2 extra passes, seed 116.
+ * avif_head_only.avif  the container header of avif_rgb.avif, nothing else.
+ * avif_cut.avif        avif_rgb.avif cut in the middle of its payload.
+ * avif_avis_head.avif  an 'avis' container header with no picture.
+ * not_avif.avif        sixteen bytes that are no container.
+ * avif_as_txt.txt      avif_rgb.avif under a text extension.
+ * avif_as_avifs.avifs  avif_rgb.avif under the .avifs extension.
+ * -------------------------------------------------------------------------- */
 
 /* ------------------------------------------------------------- fixture list */
 
@@ -104,7 +104,7 @@ static bool avif_decode_fixture(const char* fixture, Image* out)
 }
 
 /* Every pixel of a seeded fixture is fixture_avif_pixel's colour, within the
-   fixture's tolerance. */
+ * fixture's tolerance. */
 static void expect_avif_pixels(const Image* im, const AvifSpec* spec, int frame,
                                const char* what)
 {
@@ -546,7 +546,7 @@ static void t29_17_a_still_is_held_and_has_no_next(void)
     FrameInfo fi;
 
     /* Not the last call, streaming on: the context keeps frame 0, the caller
-       gets a copy. */
+     * gets a copy. */
     expect(l->first(ctx, &out, false, &fi, NULL, NULL) == LOAD_OK,
            "the first frame of avif_rgb.avif failed: %s", util_last_error());
     expect(fi.index == 0, "the first frame is numbered %d", fi.index);

@@ -7,11 +7,11 @@
 #include "../stream.h"
 
 /* --------------------------------------------------------------------------
-   dec_jxr.c - JPEG XR (.jxr, .hdp, .wdp): the container's property table gives
-   the size and the pixel format; the tile stream is decoded in one pass by
-   libjxr into 8- or 16-bit gray or RGB samples, planar alpha included. One
-   container is one image (FRAME_DELAY_FOREVER). doc/decoders/jxr.md.
-   -------------------------------------------------------------------------- */
+ * dec_jxr.c - JPEG XR (.jxr, .hdp, .wdp): the container's property table gives
+ * the size and the pixel format; the tile stream is decoded in one pass by
+ * libjxr into 8- or 16-bit gray or RGB samples, planar alpha included. One
+ * container is one image (FRAME_DELAY_FOREVER). doc/decoders/jxr.md.
+ * -------------------------------------------------------------------------- */
 
 LoadStatus dec_jxr_open(ByteSource* src, const LoaderOptions* opts,
                         CancelCheckFn cancel, void* cancel_cookie,

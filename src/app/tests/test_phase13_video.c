@@ -28,16 +28,16 @@
 #include "../util.h"
 
 /* --------------------------------------------------------------------------
-   Phase 13: video decoded by FFmpeg on its own decoder thread. doc/video.md.
+ * Phase 13: video decoded by FFmpeg on its own decoder thread. doc/video.md.
 
-   video_av.mkv / video_noaudio.mkv: ten flat 32x24 frames, 100 ms apart; the
-   first also carries one second of pcm_s16le audio at 48000 Hz.
-   video_long.mkv: 600 frames of 64x48 - far more than the lookahead can hold.
-    video10.mkv: the same ten frames, used by the frame step keys.
-    video_100s.mkv: 1000 frames of 32x24 - a seek range wider than the 16-bit
-    thumb field of WM_HSCROLL.
-   broken.mkv: a real MKV whose container is cut off after 256 bytes.
-   -------------------------------------------------------------------------- */
+ * video_av.mkv / video_noaudio.mkv: ten flat 32x24 frames, 100 ms apart; the
+ * first also carries one second of pcm_s16le audio at 48000 Hz.
+ * video_long.mkv: 600 frames of 64x48 - far more than the lookahead can hold.
+ * video10.mkv: the same ten frames, used by the frame step keys.
+ * video_100s.mkv: 1000 frames of 32x24 - a seek range wider than the 16-bit
+ * thumb field of WM_HSCROLL.
+ * broken.mkv: a real MKV whose container is cut off after 256 bytes.
+ * -------------------------------------------------------------------------- */
 
 /* A UI pass: poll, composite and repaint, so the screen is current. */
 void test_video_settle(Window* win)
@@ -49,7 +49,7 @@ void test_video_settle(Window* win)
 }
 
 /* Load a fixture and wait for the decoder to come to rest. The screen is not
-   painted yet. NULL when it failed. */
+ * painted yet. NULL when it failed. */
 Video* test_video_scene_dry(Window* win, const char* fixture)
 {
     char* path = fixture_path(fixture);
@@ -78,7 +78,7 @@ Video* test_video_scene(Window* win, const char* fixture)
 }
 
 /* The picture on screen is the flat colour of frame `frame`: the composite scaled
-   the FFmpeg frame straight into the media rectangle. */
+ * the FFmpeg frame straight into the media rectangle. */
 void test_expect_flat_frame(Window* win, int frame, const char* what)
 {
     Media* item = render_media(window_render(win));
@@ -96,7 +96,7 @@ void test_expect_flat_frame(Window* win, int frame, const char* what)
 }
 
 /* Advance playback by one frame and let the UI catch up. The wait makes the
-   decoder's buffers deterministic: they hold exactly the lookahead. */
+ * decoder's buffers deterministic: they hold exactly the lookahead. */
 static void advance_one_frame(Video* video, Window* win)
 {
     expect(video_playing(video), "the playing video is not playing");
@@ -205,7 +205,7 @@ static void t13_4_audio_samples(Window* win)
            (long)mismatches, count, first_bad, first_want);
 
     /* Half the volume: the seek flushes the sink, so every sample submitted after
-       it was set comes out at 50%. */
+     * it was set comes out at 50%. */
     video = test_video_scene_dry(win, "video_av.mkv");
     if (!video) return;
     video_set_volume(video, 50);
@@ -214,8 +214,8 @@ static void t13_4_audio_samples(Window* win)
     expect(test_video_wait_seek(video, 0, 900), "the restart after the seek decoded nothing: %s",
            video_error(video));
     /* The picture at the target says nothing about the sound: the PCM of the
-       restarted run is decoded on the loader thread and has to reach the
-       lookahead before the sink is measured. */
+     * restarted run is decoded on the loader thread and has to reach the
+     * lookahead before the sink is measured. */
     expect(test_video_wait_lookahead(video, 900), "the restarted run decoded no lookahead: %s",
            video_error(video));
 
@@ -291,7 +291,7 @@ static void t13_6_streaming_bound(Window* win)
     /* Never more than the lookahead plus the frame on screen. */
     int frame_bound = ahead / delay + 2;
     /* Never more than the lookahead plus one audio packet: the decoder fills
-       whole packets. */
+     * whole packets. */
     int pcm_bound   = ((ahead + kAudioBlockMs) * kAudioRate / 1000) * 2;
 
     int peak_frames = 0, peak_pcm = 0;
@@ -325,7 +325,7 @@ static void t13_7_unsupported_codec(Window* win)
 {
     require_fixture_broken_mkv();
     /* FFmpeg's own message is expected here, so it is collected instead of
-       printed; everything else keeps printing. */
+     * printed; everything else keeps printing. */
     test_ffmpeg_capture_logs(true);
 
     char* path = fixture_path("broken.mkv");
@@ -437,7 +437,7 @@ static void t13_10_volume_only_with_audio(Window* win)
 /* ------------------ T13.11 the backdrop follows the view, not the frames */
 
 /* Pixels of the display area - the client area above the band - that lie outside the
-   media rect must be the given display colour. */
+ * media rect must be the given display colour. */
 static void expect_area_outside_is_colour(const Frame* f, int band_top, int x0, int y0,
                                          int x1, int y1, color_bgr colour, const char* what)
 {
@@ -525,7 +525,7 @@ static void t13_11_backdrop_tracks_view(Window* win)
 enum { kBandRows = 8 };   /* video_bands.mkv: three eight-row bands of flat grey */
 
 /* Index of the first pixel of the region that is not within `tol` of (r,g,b), -1 if
-   the whole region matches. */
+ * the whole region matches. */
 static void t13_12_pan_above_top_edge(Window* win)
 {
     require_fixture_video_bands_mkv();
@@ -537,7 +537,7 @@ static void t13_12_pan_above_top_edge(Window* win)
     Transform* view = media_view(item);
 
     /* At 100% the frame shows three flat stripes; the chroma of grey is neutral, so
-       each stripe is the band's own value give or take the yuv round trip. */
+     * each stripe is the band's own value give or take the yuv round trip. */
     transform_set_mode(view, ZOOM_HUNDRED);
     test_video_settle(win);
 
@@ -559,7 +559,7 @@ static void t13_12_pan_above_top_edge(Window* win)
     test_frame_free(f);
 
     /* 100x: the frame is far taller than the display area, so panning up moves its
-       top edge out of the area while only the bottom band stays visible. */
+     * top edge out of the area while only the bottom band stays visible. */
     transform_zoom_ratio(view, 100, 1);
 
     int views = 0;
@@ -704,7 +704,7 @@ static void t13_23_sync_after_seek(Window* win)
            video_position_ms(video));
 
     /* The sink's clock starts over with the seek, so the position it belongs to is
-       the target and not the 300 ms the clock was sitting at. */
+     * the target and not the 300 ms the clock was sitting at. */
     video_seek(video, 700);
     expect(test_video_wait_seek(video, 700, 500), "the seek queued no frame: %s", video_error(video));
     test_video_settle(win);
@@ -719,7 +719,7 @@ static void t13_23_sync_after_seek(Window* win)
 /* ---------------- T13.24 a video in a split unit plays with its sound and loops */
 
 /* Put a video and its description side by side on the pipeline and wait for the
-   video's decoder to come to rest. NULL when the unit did not come up. */
+ * video's decoder to come to rest. NULL when the unit did not come up. */
 static Video* split_video_scene(Window* win, const char* video_name, const char* text_name)
 {
     char* video = fixture_path(video_name);
@@ -788,7 +788,7 @@ static void t13_26_soft_loop(Window* win)
     if (!video) return;
 
     /* Still inside the first run, the decoder is already reading the next one:
-       it reaches past the end of the file without the container being exhausted. */
+     * it reaches past the end of the file without the container being exhausted. */
     for (int frame = 0; frame < kVideoFrames - 2; ++frame) advance_one_frame(video, win);
     expect(video_position_ms(video) == (kVideoFrames - 2) * kFrameMs, "the run is at %d ms",
            video_position_ms(video));
@@ -812,7 +812,7 @@ static void t13_26_soft_loop(Window* win)
     test_expect_flat_frame(win, 0, "the frame the loop returned to");
 
     /* The sound carries on: the whole first pass, then the second run from its
-       first sample, with no gap. */
+     * first sample, with no gap. */
     long count = test_audio_sample_count() - before;
     expect(count > (long)kAudioRate * 2, "the loop fed only %ld samples to the sink", count);
 
@@ -833,8 +833,8 @@ static void t13_26_soft_loop(Window* win)
 /* ---------------- T13.25 the sink accepts an apartment it did not open */
 
 /* A text pane's Scintilla window opens an STA COM apartment on the UI thread
-   before any video's sink is reached: the engine has to work in the apartment
-   that is already there, and must not release one it did not open. */
+ * before any video's sink is reached: the engine has to work in the apartment
+ * that is already there, and must not release one it did not open. */
 static void t13_25_sink_shares_an_existing_apartment(void)
 {
     HRESULT first = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);

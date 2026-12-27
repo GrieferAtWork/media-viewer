@@ -294,8 +294,8 @@ static bool pdn_member_names(PdnGraph* g, PdnObject* o)
 }
 
 /* The BinaryType of every member, then the additional information each type
-   needs: the PrimitiveType for primitives and primitive arrays, the class name
-   for system classes, the class name and library id for classes. */
+ * needs: the PrimitiveType for primitives and primitive arrays, the class name
+ * for system classes, the class name and library id for classes. */
 static bool pdn_class_types(PdnGraph* g, PdnObject* o)
 {
     for (int i = 0; i < o->count; ++i) {
@@ -359,7 +359,7 @@ static bool pdn_items(PdnGraph* g, PdnObject* o, long long total, int prim_type)
 }
 
 /* One record. `out_id` gets the id the record stands for (-1 for a null);
-   `ended` is set by MessageEnd. */
+ * `ended` is set by MessageEnd. */
 static bool pdn_record(PdnGraph* g, int* out_id, bool* ended)
 {
     app_assert(g != NULL);

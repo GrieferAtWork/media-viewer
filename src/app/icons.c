@@ -8,15 +8,15 @@
 #include "util.h"
 
 /* --------------------------------------------------------------------------
-   Command glyphs, embedded in the exe as ICON resources (ids from icon_ids.h),
-   each group holding 16..96 px images; icon_image() picks the one that fits the
-   requested square. Ink is in the RGB channels, coverage in the alpha. GDI cannot
-   blend alpha, so icon_draw() copies the destination rectangle into a scratch DIB,
-   mixes the ink and blits back. doc/icons.md.
-   -------------------------------------------------------------------------- */
+ * Command glyphs, embedded in the exe as ICON resources (ids from icon_ids.h),
+ * each group holding 16..96 px images; icon_image() picks the one that fits the
+ * requested square. Ink is in the RGB channels, coverage in the alpha. GDI cannot
+ * blend alpha, so icon_draw() copies the destination rectangle into a scratch DIB,
+ * mixes the ink and blits back. doc/icons.md.
+ * -------------------------------------------------------------------------- */
 
 /* The icon resource id of every command, in enum order - 0 where the command
-   has no glyph (the rename popup, closing the settings dialog). */
+ * has no glyph (the rename popup, closing the settings dialog). */
 static const int g_icon_ids[CMD_COUNT] = {
     0,                       /* CMD_NONE */
     CMD_ICON_PREV,           /* CMD_PREV */
@@ -66,8 +66,8 @@ static const int g_icon_ids[CMD_COUNT] = {
 };
 
 /* LoadResource returns a pointer into the mapped file, valid for the whole
-   run. One entry per icon resource id, holding the image for the glyph size it
-   was last fetched for. */
+ * run. One entry per icon resource id, holding the image for the glyph size it
+ * was last fetched for. */
 typedef struct IconImage {
     const unsigned char* data;        /* BITMAPINFOHEADER followed by the DIB */
     size_t               len;
@@ -80,10 +80,10 @@ typedef struct IconImage {
 } IconImage;
 
 /* --------------------------------------------------------------------------
-   The glyph store: one process-wide singleton holding the image cache and the
-   scratch surface blending shares. `_lock` guards every field below it, so
-   windows painted on different threads take turns. doc/object.md.
-   -------------------------------------------------------------------------- */
+ * The glyph store: one process-wide singleton holding the image cache and the
+ * scratch surface blending shares. `_lock` guards every field below it, so
+ * windows painted on different threads take turns. doc/object.md.
+ * -------------------------------------------------------------------------- */
 typedef struct IconStore {
     SRWLOCK           _lock;                       /* guards every field below */
     IconImage         _images[ICON_ID_MAX + 1];    /* [lock(_lock)] one per icon resource id */
@@ -104,7 +104,7 @@ static int luminance(int r, int g, int b)
 }
 
 /* Fill in the geometry of a loaded image. In an .ico image the header height
-   counts the AND mask rows as well (biHeight = 2 * width). */
+ * counts the AND mask rows as well (biHeight = 2 * width). */
 static bool parse_image(IconImage* ic)
 {
     BITMAPINFOHEADER hdr;
@@ -127,8 +127,8 @@ static bool parse_image(IconImage* ic)
 }
 
 /* Coverage of one source pixel (0 = empty, 255 = full ink). A 32-bit image
-   carries it in the alpha channel; any other one in the 1-bit AND mask that
-   follows its bitmap (a 0 bit is ink). Both are stored bottom-up. */
+ * carries it in the alpha channel; any other one in the 1-bit AND mask that
+ * follows its bitmap (a 0 bit is ink). Both are stored bottom-up. */
 static int source_coverage(const IconImage* ic, int x, int y)
 {
     if (ic->bits == 32)
@@ -163,8 +163,8 @@ static int cell_coverage(const IconImage* ic, int x, int y, int size)
 }
 
 /* The image for a command at a glyph size: the system helper picks the group's
-   image best fitting `size`; the data is part of the executable image. The
-   store must be locked by the caller. */
+ * image best fitting `size`; the data is part of the executable image. The
+ * store must be locked by the caller. */
 static const IconImage* store_image(IconStore* s, int icon_id, int size)
 {
     if (icon_id <= 0 || icon_id > ICON_ID_MAX || size <= 0) return NULL;
@@ -195,8 +195,8 @@ static const IconImage* store_image(IconStore* s, int icon_id, int size)
 }
 
 /* The application icon: the group under IDI_APP (src/app/res.rc), which Explorer
-   uses for the executable too. LoadImage picks the image nearest `px`; LR_SHARED
-   hands out a system-owned handle, never destroyed. */
+ * uses for the executable too. LoadImage picks the image nearest `px`; LR_SHARED
+ * hands out a system-owned handle, never destroyed. */
 HICON app_icon_handle(int px)
 {
     if (px <= 0) return NULL;
@@ -215,7 +215,7 @@ int icon_square_size(int w, int h, int margin_logical, UINT dpi)
 }
 
 /* The scratch surface, grown when a bigger glyph is drawn. The store must be
-   locked by the caller. */
+ * locked by the caller. */
 static unsigned char* store_scratch(IconStore* s, int w, int h)
 {
     if (!s->_scratch_dc) s->_scratch_dc = CreateCompatibleDC(NULL);
@@ -249,8 +249,8 @@ static unsigned char* store_scratch(IconStore* s, int w, int h)
 }
 
 /* Release the scratch surface. The icon images themselves are part of the
-   executable image and are never freed. Called once, at process exit, when no
-   window paints any more. */
+ * executable image and are never freed. Called once, at process exit, when no
+ * window paints any more. */
 void icons_shutdown(void)
 {
     if (g_store._scratch_dib) {
@@ -268,7 +268,7 @@ void icons_shutdown(void)
 }
 
 /* The scratch surface holds at least size*size pixels; `stride` is its width.
-   Mix the ink in wherever the glyph has coverage. */
+ * Mix the ink in wherever the glyph has coverage. */
 static void blend_ink(unsigned char* surface, int stride, const IconImage* ic, int size,
                       color_bgr ink)
 {
@@ -287,9 +287,9 @@ static void blend_ink(unsigned char* surface, int stride, const IconImage* ic, i
 }
 
 /* Blend a glyph into the `size` x `size` box at (x, y) of `dc`. The store is
-   locked for the whole round trip: the scratch surface is the one shared
-   between threads, so a draw keeps it to itself from the blit in to the blit
-   back out. */
+ * locked for the whole round trip: the scratch surface is the one shared
+ * between threads, so a draw keeps it to itself from the blit in to the blit
+ * back out. */
 static bool draw_glyph(IconStore* s, HDC dc, int icon_id, int x, int y, int size, color_bgr ink)
 {
     const IconImage* ic = store_image(s, icon_id, size);
@@ -324,8 +324,8 @@ bool icon_draw(HDC dc, Command cmd, int x, int y, int size, color_bgr ink)
 }
 
 /* The mark of a layer selection that differs from the file's: the disc glyph of
-   CMD_ICON_LAYER_MARK, inked blue. Its disc is tangent to the top and right edges
-   of the 16-unit glyph box, so its centre sits at grid units 11.3, 4.7. */
+ * CMD_ICON_LAYER_MARK, inked blue. Its disc is tangent to the top and right edges
+ * of the 16-unit glyph box, so its centre sits at grid units 11.3, 4.7. */
 static const color_bgr k_layer_mark_ink = color_bgr_of(0xD0, 0x6F, 0x2F);
 
 color_bgr icon_layer_mark_ink(void) { return k_layer_mark_ink; }
@@ -373,14 +373,14 @@ bool icon_draw_contrast_id(const Config* cfg, HDC dc, int icon_id, int x, int y,
     color_bgr ink = (face >= 128) ? cfg->display_bg : cfg->text_fg;
 
     /* The configured colours belong to the display background and the bar
-       text; when one of them is too close to the face, use the extreme that
-       reads against it. */
+     * text; when one of them is too close to the face, use the extreme that
+     * reads against it. */
     int ink_lum = luminance(color_bgr_getr(ink), color_bgr_getg(ink), color_bgr_getb(ink));
     if (ink_lum - face < 64 && face - ink_lum < 64)
         ink = (face >= 128) ? color_bgr_of(0, 0, 0) : color_bgr_of(255, 255, 255);
 
     /* A disabled control's ink is dimmed towards its face, as a greyed menu
-       entry is towards the menu background. */
+     * entry is towards the menu background. */
     if (dim > 0) {
         int d = dim > 100 ? 100 : dim;
         ink = color_bgr_of((color_bgr_getb(ink) * (100 - d) + color_bgr_getb(face_cl) * d) / 100,
@@ -402,7 +402,7 @@ bool icon_draw_contrast(const Config* cfg, HDC dc, Command cmd, int x, int y, in
 }
 
 /* The glyph of a zoom rule: the four special modes have one each, a level of
-   its own (ZOOM_CUSTOM) carries the custom mark. */
+ * its own (ZOOM_CUSTOM) carries the custom mark. */
 int icon_id_for_zoom_mode(ZoomMode mode)
 {
     switch (mode) {

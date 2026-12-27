@@ -22,15 +22,15 @@
 #include "../window.h"
 
 /* --------------------------------------------------------------------------
-   Phase 36 (the layer list on the band): the band's last button carries the
-   layers glyph and stands apart at the far end of the band; pressing it opens
-   the layer list facing the window centre, and the press is carried into that
-   list - releasing it over an entry flips that layer.
+ * Phase 36 (the layer list on the band): the band's last button carries the
+ * layers glyph and stands apart at the far end of the band; pressing it opens
+ * the layer list facing the window centre, and the press is carried into that
+ * list - releasing it over an entry flips that layer.
 
-           pdn_names.pdn      8x6, three layers: "Bottom", an unnamed one, "Top".
-           pdn_two.pdn        12x9, two layers, the top one multiplies.
-           seed64.png         media with no layers at all.
-           ---------------------------------------------------------------- */
+ *         pdn_names.pdn      8x6, three layers: "Bottom", an unnamed one, "Top".
+ *         pdn_two.pdn        12x9, two layers, the top one multiplies.
+ *         seed64.png         media with no layers at all.
+ *         ---------------------------------------------------------------- */
 
 static void bar_on(Window* win)
 {
@@ -272,7 +272,7 @@ static void t36_4_the_list_faces_the_window_centre(Window* win)
             bool from_end  = band_from_end(aligns[a]);
 
             /* Along the band the list lines up with the edge of the button that
-               faces away from the other controls. */
+             * faces away from the other controls. */
             if (vertical) {
                 if (from_end) expect(my == by, "the list's top row is %d, not %d", my, by);
                 else          expect(my + mh == by + bh, "the list's bottom row is %d, not %d",

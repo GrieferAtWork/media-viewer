@@ -1,7 +1,6 @@
 /*
  * gpu_priv.h - the media pane's internals, shared by gpu.c (the pane window and
- * its presentation) and gpu_textures.c (the texture table and the readback).
- */
+ * its presentation) and gpu_textures.c (the texture table and the readback). */
 #ifndef APP_GPU_PRIV_H
 #define APP_GPU_PRIV_H
 
@@ -17,7 +16,7 @@
 #include "image.h"    /* Image */
 
 /* The interface id of a 2D texture. d3d11.lib is never linked, so the GUID is
-   spelled out here (IID_ID3D11Texture2D lives in the import library). */
+ * spelled out here (IID_ID3D11Texture2D lives in the import library). */
 static const GUID g_iid_texture2d = {
     0x6f15aaf2, 0xd208, 0x4e89,
     { 0x9a, 0xb4, 0x48, 0x95, 0x35, 0xd3, 0x4f, 0x9c }
@@ -32,7 +31,7 @@ static const GUID g_iid_video_context = {
 };
 
 /* How long a pane waits for a decode that outlived its window to let go of its
-   device. A stopped decode ends at its next unit of work. */
+ * device. A stopped decode ends at its next unit of work. */
 static const int GPU_REST_TIMEOUT_MS = 10000;
 
 /* The constant buffer the pixel shader reads, packed as declared. */
@@ -52,14 +51,14 @@ typedef struct GpuUniforms {
 } GpuUniforms;
 
 /* A picture on the device: the texture plus the shader view over it. It is
-   allocated by gpu_picture_create and released by gpu_picture_destroy, so a
-   picture is never half-made: both COM objects are valid, and the picture owns
-   one reference to each. */
+ * allocated by gpu_picture_create and released by gpu_picture_destroy, so a
+ * picture is never half-made: both COM objects are valid, and the picture owns
+ * one reference to each. */
 struct GpuPicture {
     ID3D11Texture2D*          tex;    /* [1..1] [owned] [const] the device texture */
     ID3D11ShaderResourceView* view;   /* [1..1] [owned] [const] the view over tex */
     ID3D11RenderTargetView*   rtv;    /* [0..1] [owned] [const] set only for a picture
-                                       made to be drawn into; copies carry none */
+                                       * made to be drawn into; copies carry none */
     int                       w, h;   /* [1..1] [const] texels of the picture */
 };
 
@@ -90,15 +89,15 @@ struct GpuRenderer {
 
 #ifndef WITHOUT_TESTS
     /* Pictures this renderer handed out and the ones still on the device: every
-       gpu_picture_create is answered by a gpu_picture_destroy, so a picture left
-       over at the end of a test is a leak. */
+     * gpu_picture_create is answered by a gpu_picture_destroy, so a picture left
+     * over at the end of a test is a leak. */
     long long       _made;           /* textures this renderer made */
     long long       _alive;          /* textures somebody still holds a reference to */
     int             _video_draws;    /* frames drawn from a decoder surface */
 #endif // !WITHOUT_TESTS
 
     int             _holders;        /* decodes that still use the device: the pane is
-                                     put aside only when this reaches 0 */
+                                      * put aside only when this reaches 0 */
     HANDLE          _rest_event;     /* [1..1] [owned] manual reset: _holders reached 0 */
 
     GpuPicture*     _pending_picture;  /* [0..1] [owned] the picture the pane holds for the next frame */
@@ -117,7 +116,7 @@ struct GpuRenderer {
 #endif // !WITHOUT_TESTS
 
     /* Only the UI thread uses _context and the swap chain, so the pane itself needs
-       no lock; this one serialises the decoder's device-context calls. */
+     * no lock; this one serialises the decoder's device-context calls. */
     CRITICAL_SECTION _ffmpeg_lock;
 };
 

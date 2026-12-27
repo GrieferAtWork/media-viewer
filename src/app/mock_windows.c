@@ -14,12 +14,12 @@
 #ifndef WITHOUT_TESTS
 
 /* --------------------------------------------------------------------------
-   A fake window: everything about a real one this app can observe - geometry,
-   style, title, children, messages and a client-area pixel buffer. Handles are
-   1-based indices into the app's table, so a handle the table does not know is
-   never taken for a fake one: a real HWND is a pointer, never a small number.
-   doc/win-wrappers.md.
-   -------------------------------------------------------------------------- */
+ * A fake window: everything about a real one this app can observe - geometry,
+ * style, title, children, messages and a client-area pixel buffer. Handles are
+ * 1-based indices into the app's table, so a handle the table does not know is
+ * never taken for a fake one: a real HWND is a pointer, never a small number.
+ * doc/win-wrappers.md.
+ * -------------------------------------------------------------------------- */
 
 typedef struct MockMsg {
     struct MockMsg* next;
@@ -48,7 +48,7 @@ struct MockWindow {
     HICON       icon_big;
 
     int x, y, w, h;               /* outer rect: screen coordinates for a top-level window,
-                                   a spot inside the parent's client area for a child */
+                                   * a spot inside the parent's client area for a child */
     int frame, caption;           /* non-client border thickness and caption height */
     int pw, ph;                   /* [valid_if(pixels)] size of the client buffer */
 
@@ -85,7 +85,7 @@ struct MockWindow {
 
 struct MockWindows {
     CRITICAL_SECTION lock;        /* guards every field below; reentrant, so a mock call
-                                    that reaches another mock call is safe */
+                                   * that reaches another mock call is safe */
     MockWindow** windows;         /* [1..1] [owned] [0..count] [owned]: handle = index + 1 */
     size_t       count, space;
     MockMsg*     head, *tail;     /* [0..1] [owned] posted messages, oldest first */
@@ -97,7 +97,7 @@ struct MockWindows {
 };
 
 /* Every mock_* entry point below takes this lock for its whole duration; the
-   static helpers assume it is already held. */
+ * static helpers assume it is already held. */
 
 /* -------------------------------------------------------------- the table */
 
@@ -109,8 +109,8 @@ static MockWindow* mock_at(MockWindows* table, HWND hwnd)
 }
 
 /* The app's table, built on first use. Two threads can build one at the same
-   time: the one whose table is installed stays, the other frees its own. The
-   lock lives inside the table, so it exists before any call can take it. */
+ * time: the one whose table is installed stays, the other frees its own. The
+ * lock lives inside the table, so it exists before any call can take it. */
 static MockWindows* mock_table(Application* app)
 {
     app_assert(app != NULL);
@@ -133,8 +133,8 @@ static MockWindows* mock_table(Application* app)
 }
 
 /* The fake window a handle stands for: NULL when this app's table has no entry
-   for it (a handle of 0, or one of a window that is gone). No table is built
-   here: an app that has not created a window yet has no fake one either. */
+ * for it (a handle of 0, or one of a window that is gone). No table is built
+ * here: an app that has not created a window yet has no fake one either. */
 MockWindow* mock_window_of(Application* app, HWND hwnd)
 {
     app_assert(app != NULL);
@@ -155,8 +155,8 @@ static LRESULT mock_deliver(MockWindow* m, UINT msg, WPARAM wp, LPARAM lp);
 static BOOL mock_destroy(MockWindows* table, MockWindow* m);
 
 /* A window class belongs to this app when its procedure lives in the exe image;
-   stock control procedures live in system modules and are never called with a
-   fake handle. */
+ * stock control procedures live in system modules and are never called with a
+ * fake handle. */
 static bool mock_proc_is_mine(WNDPROC proc)
 {
     MODULEINFO info;
@@ -222,8 +222,8 @@ static void mock_invalidate(MockWindow* m, CONST RECT* rect);
 static void mock_close_dc(MockWindow* m);
 
 /* The tab strip: captions laid out left to right, wrapping to a new row when the
-   control is too narrow for the next caption. Row height is the tallest caption
-   in it. */
+ * control is too narrow for the next caption. Row height is the tallest caption
+ * in it. */
 static void mock_tab_layout(MockWindow* m)
 {
     if (m->tab_count <= 0) { m->tab_rows = 0; return; }
@@ -297,8 +297,8 @@ static void mock_outer_rect(MockWindow* m, RECT* out)
 }
 
 /* The border a style asks for, at the DPI every mock window reports. The app
-   measures the non-client area instead of assuming it, so only the difference
-   between outer and client size matters. */
+ * measures the non-client area instead of assuming it, so only the difference
+ * between outer and client size matters. */
 static void mock_measure_frame(MockWindow* m)
 {
     if (m->style & WS_CHILD) { m->frame = 0; m->caption = 0; return; }
@@ -314,7 +314,7 @@ static void mock_measure_frame(MockWindow* m)
 }
 
 /* The non-client area cannot eat the whole window: a top-level window keeps at
-   least one client pixel, as the system's smallest window does. */
+ * least one client pixel, as the system's smallest window does. */
 static void mock_clamp_size(MockWindow* m)
 {
     if (m->style & WS_CHILD) return;
@@ -348,7 +348,7 @@ static void mock_invalidate(MockWindow* m, CONST RECT* rect)
 }
 
 /* The client area's pixel buffer: its size follows the window; its content is
-   allocated when something is drawn into it. */
+ * allocated when something is drawn into it. */
 static void mock_resize(MockWindow* m)
 {
     int cw = mock_client_width(m), ch = mock_client_height(m);
@@ -372,7 +372,7 @@ static pixel_bgra* mock_pixels(MockWindow* m)
 }
 
 /* The drawing DC of a paint or a GetDC: open while it is held, closed when it
-   is handed back. A window that is not being painted holds no GDI object. */
+ * is handed back. A window that is not being painted holds no GDI object. */
 static HDC mock_open_dc(MockWindow* m)
 {
     if (m->dc) return m->dc;
@@ -408,7 +408,7 @@ static HDC mock_open_dc(MockWindow* m)
 }
 
 /* GDI draws RGB only, so the alpha of the surface is restored whenever the DC
-   is given back: every mock window's client area is opaque. */
+ * is given back: every mock window's client area is opaque. */
 static void mock_close_dc(MockWindow* m)
 {
     if (!m->dc) return;
@@ -432,7 +432,7 @@ static void mock_close_dc(MockWindow* m)
 }
 
 /* Children stand topmost first; `after` is the sibling to slide in front of
-   (NULL: on top of all of them). */
+ * (NULL: on top of all of them). */
 static void mock_reorder(MockWindows* table, MockWindow* m, HWND after)
 {
     MockWindow* own = m->parent ? mock_at(table, m->parent) : NULL;
@@ -481,8 +481,8 @@ static void mock_queue(MockWindows* table, HWND hwnd, UINT msg, WPARAM wp, LPARA
 }
 
 /* A control's notification reaches its parent window the way the system sends it:
-   synchronously, so the parent's state is updated before the call that caused the
-   notification returns. */
+ * synchronously, so the parent's state is updated before the call that caused the
+ * notification returns. */
 static void mock_notify(MockWindows* table, const MockWindow* m, UINT msg, WPARAM wp, LPARAM lp)
 {
     MockWindow* parent = m->parent ? mock_at(table, m->parent) : NULL;
@@ -508,7 +508,7 @@ static bool mock_match(MockWindows* table, const MockMsg* node, HWND hwnd, UINT 
 }
 
 /* A window is displayed only when it and every window it sits on are visible;
-   only a displayed one has an update region. */
+ * only a displayed one has an update region. */
 static bool mock_displayed(MockWindows* table, const MockWindow* m)
 {
     for (const MockWindow* cur = m; cur; ) {
@@ -519,7 +519,7 @@ static bool mock_displayed(MockWindows* table, const MockWindow* m)
 }
 
 /* The next message of the queue, paint requests included. false when nothing is
-   waiting: a mock queue never blocks. */
+ * waiting: a mock queue never blocks. */
 static bool mock_next(MockWindows* table, MSG* out, HWND hwnd, UINT lo, UINT hi, bool remove)
 {
     MockMsg* prev = NULL;
@@ -545,7 +545,7 @@ static bool mock_next(MockWindows* table, MSG* out, HWND hwnd, UINT lo, UINT hi,
     }
 
     /* The system generates paint requests instead of having them posted: only a
-       visible window has an update region, so an invisible one owes nothing. */
+     * visible window has an update region, so an invisible one owes nothing. */
     for (size_t i = 0; i < table->count; ++i) {
         MockWindow* m = table->windows[i];
         if (!m || !m->paint) continue;
@@ -573,7 +573,7 @@ static bool mock_next(MockWindows* table, MSG* out, HWND hwnd, UINT lo, UINT hi,
 }
 
 /* The text a window shows: a dropdown shows the string of its selected entry,
-   every other window its own title. */
+ * every other window its own title. */
 static const wchar_t* mock_shown_text(const MockWindow* m)
 {
     if (m->cls && wcscmp(m->cls, L"COMBOBOX") == 0 && m->item_count > 0) {
@@ -608,7 +608,7 @@ static UINT mock_color_message(const MockWindow* m)
 }
 
 /* The brush a control's face is painted with: the brush its parent answers the
-   colour message with, otherwise the class background. */
+ * colour message with, otherwise the class background. */
 static HBRUSH mock_face_brush(const MockWindow* m, HDC dc)
 {
     MockWindow* parent = m->parent ? mock_at(m->app->mock, m->parent) : NULL;
@@ -621,7 +621,7 @@ static HBRUSH mock_face_brush(const MockWindow* m, HDC dc)
 }
 
 /* Text drawn inside a control's face: anything past the face is clipped away,
-   so a long value never bleeds into the window behind the control. */
+ * so a long value never bleeds into the window behind the control. */
 static void mock_draw_text(HDC dc, const wchar_t* text, RECT clip, int x, int y)
 {
     int len = (int)wcslen(text);
@@ -633,7 +633,7 @@ static void mock_draw_text(HDC dc, const wchar_t* text, RECT clip, int x, int y)
 }
 
 /* The face of a stock control: its background, then the text or glyph it shows.
-   A paint and a print both use it. */
+ * A paint and a print both use it. */
 static void mock_paint_face(MockWindow* m, HDC dc)
 {
     if (!dc) return;
@@ -641,7 +641,7 @@ static void mock_paint_face(MockWindow* m, HDC dc)
     RECT face = { 0, 0, mock_client_width(m), mock_client_height(m) };
 
     /* A closed dropdown only shows its selection field: the rest of the window
-       is room for the list, which stays unpainted until it is dropped. */
+     * is room for the list, which stays unpainted until it is dropped. */
     if (m->cls && wcscmp(m->cls, L"COMBOBOX") == 0) {
         int item_h = mock_combo_item_height(m);
         if (item_h < face.bottom) face.bottom = item_h;
@@ -669,7 +669,7 @@ static void mock_paint_face(MockWindow* m, HDC dc)
             RECT mark  = { 2, (face.bottom - box) / 2, 2 + box, (face.bottom + box) / 2 };
             RECT inner = { 4, (face.bottom - box) / 2 + 2, 2 + box - 2, (face.bottom + box) / 2 - 2 };
             /* The box is a light square on the control's face, so the check
-               inside it is readable whatever the face colour is. */
+             * inside it is readable whatever the face colour is. */
             gle_warnif(!FillRect(dc, &mark, GetStockObject(WHITE_BRUSH)));
             gle_warnif(!FrameRect(dc, &mark, GetStockObject(BLACK_BRUSH)));
             if (m->check != BST_UNCHECKED) gle_warnif(!FillRect(dc, &inner, GetStockObject(BLACK_BRUSH)));
@@ -715,21 +715,21 @@ static void mock_paint_face(MockWindow* m, HDC dc)
 }
 
 /* A stock control has no procedure of its own: its messages run through the
-   mock system's default procedure, which needs the app. */
+ * mock system's default procedure, which needs the app. */
 static LRESULT mock_deliver(MockWindow* m, UINT msg, WPARAM wp, LPARAM lp)
 {
     return m->proc(m->self, msg, wp, lp);
 }
 
 /* The window procedure of every mock window: the message reaches it without the
-   app, which the main thread's test context supplies. */
+ * app, which the main thread's test context supplies. */
 static LRESULT CALLBACK mock_stock_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
     return mock_defproc(mainthread_try_getapp(), hwnd, msg, wp, lp);
 }
 
 /* The answers the system itself gives to messages a window does not handle,
-   stock controls included. */
+ * stock controls included. */
 static LRESULT mock_defproc(Application* app, HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
     MockWindow* m = mock_window_of(app, hwnd);
@@ -822,7 +822,7 @@ static LRESULT mock_defproc(Application* app, HWND hwnd, UINT msg, WPARAM wp, LP
         case BM_GETSTATE: return 0;
 
         /* An edit control's selection: the caret sits at the end of the text the
-           control holds until a selection is made. */
+         * control holds until a selection is made. */
         case EM_SETSEL: {
             int len = m->title ? (int)wcslen(m->title) : 0;
             int start = (int)wp, end = (int)lp;
@@ -846,14 +846,14 @@ static LRESULT mock_defproc(Application* app, HWND hwnd, UINT msg, WPARAM wp, LP
             return (lo > 0xFFFF || hi > 0xFFFF) ? -1 : (LRESULT)MAKELONG(lo, hi);
         }
         /* An edit takes its own character input: the keystrokes typed into it are
-           not dialog navigation keys. */
+         * not dialog navigation keys. */
         case WM_GETDLGCODE:
             if (m->cls && wcscmp(m->cls, L"EDIT") == 0) return (LRESULT)DLGC_WANTCHARS;
             return 0;
 
         /* Typing writes at the caret of an edit control: a character replaces
-           the selection, a backspace erases the selection or the character in
-           front of the caret. Every change is reported to the parent. */
+         * the selection, a backspace erases the selection or the character in
+         * front of the caret. Every change is reported to the parent. */
         case WM_CHAR: {
             if (!m->cls || wcscmp(m->cls, L"EDIT") != 0) return 0;
             wchar_t ch = (wchar_t)(wp & 0xFFFFu);
@@ -892,7 +892,7 @@ static LRESULT mock_defproc(Application* app, HWND hwnd, UINT msg, WPARAM wp, LP
         }
 
         /* A simulated click runs the press and the release of the pointer on the
-           button itself; the notification to the parent comes out of the release. */
+         * button itself; the notification to the parent comes out of the release. */
         case BM_CLICK:
             mock_deliver(m, WM_LBUTTONDOWN, 0, MAKELPARAM(0, 0));
             mock_deliver(m, WM_LBUTTONUP,  0, MAKELPARAM(0, 0));
@@ -1016,7 +1016,7 @@ static LRESULT mock_defproc(Application* app, HWND hwnd, UINT msg, WPARAM wp, LP
         }
         case CB_SELECTSTRING: {
             /* The search starts after wParam and matches a prefix, case
-               insensitive. */
+             * insensitive. */
             const wchar_t* want = (const wchar_t*)lp;
             if (!want) return (LRESULT)CB_ERR;
             int want_len = (int)wcslen(want);
@@ -1032,13 +1032,13 @@ static LRESULT mock_defproc(Application* app, HWND hwnd, UINT msg, WPARAM wp, LP
             return (LRESULT)CB_ERR;
         }
         /* The list of a dropdown is never opened in the mock: it would be a
-           window outside every app window. */
+         * window outside every app window. */
         case CB_GETDROPPEDSTATE: return 0;
         case CB_GETDROPPEDCONTROLRECT: {
             RECT* rc = (RECT*)lp;
             if (!rc) return 0;
             /* The window is as tall as the selection field plus one row per
-               option, so that is the rectangle the list drops into. */
+             * option, so that is the rectangle the list drops into. */
             mock_outer_rect(m, rc);
             return 1;
         }
@@ -1061,8 +1061,8 @@ static LRESULT mock_defproc(Application* app, HWND hwnd, UINT msg, WPARAM wp, LP
 
         case WM_KEYDOWN: {
             /* An arrow key steps a track bar by its line size, Home/End jump it to
-               the ends of its range, and the move is reported to the window that
-               owns the control. */
+             * the ends of its range, and the move is reported to the window that
+             * owns the control. */
             if (m->cls && wcscmp(m->cls, TRACKBAR_CLASSW) == 0 && m->hi > m->lo) {
                 int step = m->line ? m->line : 1;
                 int pos = m->pos;
@@ -1081,7 +1081,7 @@ static LRESULT mock_defproc(Application* app, HWND hwnd, UINT msg, WPARAM wp, LP
 
         case WM_LBUTTONDOWN: {
             /* A press on a track bar grabs the thumb; a press on the bare channel
-               pulls the thumb to the pointer. */
+             * pulls the thumb to the pointer. */
             if (m->cls && wcscmp(m->cls, TRACKBAR_CLASSW) == 0 && m->hi > m->lo) {
                 int px = (int)(short)LOWORD(lp);
                 RECT thumb = mock_thumb_rect(m);
@@ -1110,8 +1110,8 @@ static LRESULT mock_defproc(Application* app, HWND hwnd, UINT msg, WPARAM wp, LP
                 }
             }
             /* A press on an up-down arrow steps its position: the top half is the
-               up button. With a buddy holding the number, the buddy's text follows,
-               and the movement is reported to the owner window. */
+             * up button. With a buddy holding the number, the buddy's text follows,
+             * and the movement is reported to the owner window. */
             else if (m->cls && wcscmp(m->cls, UPDOWN_CLASSW) == 0 && m->hi >= m->lo) {
                 int py = (int)(short)HIWORD(lp);
                 int pos = m->pos + (py < mock_client_height(m) / 2 ? 1 : -1);
@@ -1195,9 +1195,9 @@ static void mock_free(MockWindow* m)
 }
 
 /* WM_DESTROY and then WM_NCDESTROY for a window and everything under it, deepest
-   first. A window procedure frees what its creation left behind only on
-   WM_NCDESTROY, so both messages are handed out. The table lock is not held: the
-   procedures reached here call mock functions themselves. */
+ * first. A window procedure frees what its creation left behind only on
+ * WM_NCDESTROY, so both messages are handed out. The table lock is not held: the
+ * procedures reached here call mock functions themselves. */
 static void mock_destroy_tree(MockWindows* table, MockWindow* m)
 {
     for (HWND child = m->first_child; child; ) {
@@ -1247,7 +1247,7 @@ void mock_release(Application* app)
     EnterCriticalSection(&table->lock);
 
     /* Every window still standing gets its destroy messages first: a procedure
-       that opened something at creation frees it only on WM_NCDESTROY. */
+     * that opened something at creation frees it only on WM_NCDESTROY. */
     for (size_t i = 0; i < table->count; ++i) {
         MockWindow* root = table->windows[i];
         if (!root || root->parent) continue;
@@ -1343,7 +1343,7 @@ HWND mock_CreateWindowExW(Application* app, DWORD exstyle, LPCWSTR cls, LPCWSTR 
     LeaveCriticalSection(&table->lock);
 
     /* The system hands WM_CREATE a CREATESTRUCT whose lpCreateParams is the
-       creation parameter; a window procedure reads it through that struct. */
+     * creation parameter; a window procedure reads it through that struct. */
     CREATESTRUCTW cs;
     memset(&cs, 0, sizeof(cs));
     cs.lpCreateParams = param;
@@ -1755,7 +1755,7 @@ LRESULT mock_CallWindowProcW(Application* app, WNDPROC proc, HWND hwnd, UINT msg
     LeaveCriticalSection(&table->lock);
 
     /* A stock control procedure never sees a fake handle: the mock default
-       procedure plays its role instead. */
+     * procedure plays its role instead. */
     return mine ? proc(hwnd, msg, wp, lp)
                 : (m ? mock_defproc(app, hwnd, msg, wp, lp) : 0);
 }

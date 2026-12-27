@@ -10,17 +10,17 @@
 #include "../util.h"
 
 /* --------------------------------------------------------------------------
-   A PSD/PSB writer with the record layout libopenpsd reads: bounds, channel
-   descriptors, then the channel planes of every record, then the flattened
-   composite. Layer masks, vector masks, clipping, blending ranges, group
-   opacity, solid-colour records and an embedded thumbnail are written as the
-   file format describes them. doc/decoders/psd.md.
-   -------------------------------------------------------------------------- */
+ * A PSD/PSB writer with the record layout libopenpsd reads: bounds, channel
+ * descriptors, then the channel planes of every record, then the flattened
+ * composite. Layer masks, vector masks, clipping, blending ranges, group
+ * opacity, solid-colour records and an embedded thumbnail are written as the
+ * file format describes them. doc/decoders/psd.md.
+ * -------------------------------------------------------------------------- */
 
 #define PSD_PATH_RECORD 26
 
 /* clipped, fill, mask, mask rect, mask default, mask disabled, mask inverted,
-   vector mask, vector rect, vector inverted, blending ranges, range pair. */
+ * vector mask, vector rect, vector inverted, blending ranges, range pair. */
 #define PSD_TAIL(clipped, mask, mrect, vmask, vrect, ranges) \
     clipped, false, mask, mrect, false, false, vmask, vrect, false, ranges, 0, 0, 0, 0
 
@@ -111,7 +111,7 @@ static int psd_mode_channels(int mode)
 }
 
 /* Channel descriptors of a record: colour planes, the transparency plane and
-   the mask plane. */
+ * the mask plane. */
 static int psd_record_channels(const PsdSpec* spec, const PsdLayerSpec* l)
 {
     if (l->group || l->group_close || l->fill) return 0;
@@ -506,9 +506,9 @@ pixel_bgra fixture_psd_layer_pixel(const PsdSpec* spec, int index, int x, int y)
 }
 
 /* The groups enclosing a layer: the array is the display order (top first), so
-   the records above a layer are the entries before it. `opacity` is the layer's
-   own times that of every group around it; `hidden` is true when one of those
-   groups is hidden. */
+ * the records above a layer are the entries before it. `opacity` is the layer's
+ * own times that of every group around it; `hidden` is true when one of those
+ * groups is hidden. */
 static void fixture_psd_groups(const PsdSpec* spec, int index,
                                int* opacity, bool* hidden)
 {

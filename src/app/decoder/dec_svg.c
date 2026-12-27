@@ -18,13 +18,12 @@
 #include "../stream.h"
 
 /*
-   SVG: open reads the file and hands it to nanosvg; the parsed geometry is all
-   that is kept, and each paint rasterizes the region it shows.
+ * SVG: open reads the file and hands it to nanosvg; the parsed geometry is all
+ * that is kept, and each paint rasterizes the region it shows.
 
-   nanosvg keeps device coordinates in ints counting 1024ths of a pixel, so the
-   transform caps a vector's zoom to keep the raster region and the shapes
-   sticking out inside that range. doc/decoders/svg.md.
-*/
+ * nanosvg keeps device coordinates in ints counting 1024ths of a pixel, so the
+ * transform caps a vector's zoom to keep the raster region and the shapes
+ * sticking out inside that range. doc/decoders/svg.md. */
 
 typedef struct SvgCtx {
     NSVGimage* image;          /* [1..1] [owned] the parsed drawing */
@@ -129,16 +128,16 @@ LoadStatus dec_svg_raster(const LoaderCtx* ctx_, Image* out, const RasterRequest
         return LOAD_ERROR;
     }
     /* nanosvg keeps device coordinates in an int counting 1024ths of a pixel.
-       The transform never asks for a zoom past SVG_RASTERIZER_RANGE / extent;
-       this is the handler's own bound for a request beyond it. */
+     * The transform never asks for a zoom past SVG_RASTERIZER_RANGE / extent;
+     * this is the handler's own bound for a request beyond it. */
     double limit = (double)SVG_RASTERIZER_RANGE / c->extent;
     if (scale > limit) scale = limit;
 
     if (!image_reuse(out, req->dst_w, req->dst_h, ALPHA_UNKNOWN)) return LOAD_ERROR;
 
     /* Raster pixel (x, y) shows vector point
-       (sub_x + x / scale, sub_y + y / scale): the region starts at the
-       rasterizer's own origin, and nsvgRasterize clears the buffer first. */
+     * (sub_x + x / scale, sub_y + y / scale): the region starts at the
+     * rasterizer's own origin, and nsvgRasterize clears the buffer first. */
     NSVGrasterizer* r = nsvgCreateRasterizer();
     if (!r) {
         util_set_error("could not create the svg rasterizer");

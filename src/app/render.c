@@ -18,12 +18,12 @@
 #include "gpu.h"
 
 /* --------------------------------------------------------------------------
-   Flicker-free pipeline: one off-screen world DIB (the client area plus
-   PAN_MARGIN of scene on each side) with the client area as a viewport inside
-   it, so a pure pan paints only the newly exposed strips. render_stage()
-   composes the viewport; render_commit() BitBlts it - the only place window
-   pixels change. Buffer pixels are BGRA. Details: doc/rendering.md.
-   -------------------------------------------------------------------------- */
+ * Flicker-free pipeline: one off-screen world DIB (the client area plus
+ * PAN_MARGIN of scene on each side) with the client area as a viewport inside
+ * it, so a pure pan paints only the newly exposed strips. render_stage()
+ * composes the viewport; render_commit() BitBlts it - the only place window
+ * pixels change. Buffer pixels are BGRA. Details: doc/rendering.md.
+ * -------------------------------------------------------------------------- */
 
 /* The viewport's first pixel inside the world buffer. */
 static pixel_bgra* view_bits(const Render* r)
@@ -33,10 +33,10 @@ static pixel_bgra* view_bits(const Render* r)
 }
 
 /* The title bar names the media the pipeline is on the way `window-title` says:
-   its basename, its whole path, or the app name. The file of the media pane - the
-   item itself, or the media it is paired with. Media objects never write it, so a
-   backdrop retired by a navigation cannot blank it. An empty pipeline carries the
-   message the empty display area shows, unless the mode is fixed. */
+ * its basename, its whole path, or the app name. The file of the media pane - the
+ * item itself, or the media it is paired with. Media objects never write it, so a
+ * backdrop retired by a navigation cannot blank it. An empty pipeline carries the
+ * message the empty display area shows, unless the mode is fixed. */
 static void note_window_title(Render* r)
 {
     const char* media = split_side_a_path(&r->_pipeline);
@@ -46,8 +46,8 @@ static void note_window_title(Render* r)
 }
 
 /* The display area nothing paints yet carries the name of the file the pipeline is
-   on, the same one the title bar shows. An empty pipeline carries the message
-   that goes with no media at all. */
+ * on, the same one the title bar shows. An empty pipeline carries the message
+ * that goes with no media at all. */
 static void note_status_text(Render* r)
 {
     const char* media = split_side_a_path(&r->_pipeline);
@@ -57,9 +57,9 @@ static void note_status_text(Render* r)
 Media* render_media(Render* r) { return split_shown_a(&r->_pipeline); }
 
 /* The item the UI thread's frame boundary advances: the unit's own side while its
-   playback runs, the backdrop painting its pane when it does not. A video whose
-   first frame has not arrived plays behind the media it replaced, so its frames
-   still come off the decoder at the boundary. */
+ * playback runs, the backdrop painting its pane when it does not. A video whose
+ * first frame has not arrived plays behind the media it replaced, so its frames
+ * still come off the decoder at the boundary. */
 Media* render_paced_media(Render* r)
 {
     app_assert(r != NULL);
@@ -78,8 +78,8 @@ TextView* render_textview(Render* r)
 }
 
 /* The text the pane's device centres over what it draws: the loading message of
-   a decode that has not reached the screen. Nothing else is lettered here while
-   the pane is on the device. */
+ * a decode that has not reached the screen. Nothing else is lettered here while
+ * the pane is on the device. */
 static void note_pane_overlay(Render* r)
 {
     GpuRenderer* gpu = render_gpu_visible(r);
@@ -95,8 +95,8 @@ static void note_pane_overlay(Render* r)
 }
 
 /* Everything due since the last pass: the stages the loaders published and the
-   frame each playing item produced. The UI thread's frame boundary calls this;
-   nothing else takes a frame. */
+ * frame each playing item produced. The UI thread's frame boundary calls this;
+ * nothing else takes a frame. */
 bool render_poll(Render* r)
 {
     bool stages = split_poll(&r->_pipeline);
@@ -105,24 +105,24 @@ bool render_poll(Render* r)
 }
 
 /* Only the published stages: a media finished decoding, or the "Loading..."
-   overlay appeared or went away. A repaint for one of those reasons never takes
-   a frame out of the playback queue. */
+ * overlay appeared or went away. A repaint for one of those reasons never takes
+ * a frame out of the playback queue. */
 bool render_apply_stages(Render* r) { return split_poll(&r->_pipeline); }
 
 /* The pane renderer follows the media painting the pane: the key of that media's
-   type decides whether its rect is drawn by the device, and a type set to `none`
-   keeps the CPU composite. With nothing on the pane there is no media type, and the
-   CPU paints it. A window that cannot get a device keeps the CPU composite; nothing
-   else changes. The renderer stays allocated once built, so the ids its textures
-   hold remain valid for as long as the window lives. */
+ * type decides whether its rect is drawn by the device, and a type set to `none`
+ * keeps the CPU composite. With nothing on the pane there is no media type, and the
+ * CPU paints it. A window that cannot get a device keeps the CPU composite; nothing
+ * else changes. The renderer stays allocated once built, so the ids its textures
+ * hold remain valid for as long as the window lives. */
 static void ensure_gpu(Render* r)   /* caller holds _gpu_lock */
 {
     Config* c = window_config(r->_owner_window);
     Media* item = render_media(r);
 
     /* A decode that starts on a loader thread shares the pane's device before its
-       media has a kind of its own, so a window that draws any type on the device
-       takes one for the pane as a whole. */
+     * media has a kind of its own, so a window that draws any type on the device
+     * takes one for the pane as a whole. */
     if (!r->_gpu && (c->gpu_rendering_image     != GPU_RENDER_NONE ||
                      c->gpu_rendering_animation != GPU_RENDER_NONE ||
                      c->gpu_rendering_video     != GPU_RENDER_NONE))
@@ -136,9 +136,9 @@ static void ensure_gpu(Render* r)   /* caller holds _gpu_lock */
 }
 
 /* The pane comes up before a unit is put on the pipeline: a decode that starts on
-   a loader thread shares the device of the pane that is already there, so the
-   renderer has to exist before that thread opens the file. The pane window belongs
-   to the UI thread, which is the one that calls this. */
+ * a loader thread shares the device of the pane that is already there, so the
+ * renderer has to exist before that thread opens the file. The pane window belongs
+ * to the UI thread, which is the one that calls this. */
 static void ensure_pane(Render* r)
 {
     EnterCriticalSection(&r->_gpu_lock);
@@ -147,7 +147,7 @@ static void ensure_pane(Render* r)
 }
 
 /* The pane's device, referenced: the reference is taken while _gpu_lock is held,
-   so the pane cannot be put aside between the hand-out and the first use. */
+ * so the pane cannot be put aside between the hand-out and the first use. */
 GpuRenderer* render_gpu_hold(Render* render)   // [lock]
 {
     app_assert(render != NULL);
@@ -159,8 +159,8 @@ GpuRenderer* render_gpu_hold(Render* render)   // [lock]
 }
 
 /* The window's UI thread is the only one that builds or puts the pane aside, and
-   the only one that draws it: nothing can free the renderer while this pointer is
-   in use, so no reference is taken here. */
+ * the only one that draws it: nothing can free the renderer while this pointer is
+ * in use, so no reference is taken here. */
 GpuRenderer* render_gpu_visible(Render* render)
 {
     app_assert(render != NULL);
@@ -168,9 +168,9 @@ GpuRenderer* render_gpu_visible(Render* render)
 }
 
 /* Put the view-order entry `path` on the pipeline: the media objects of its unit
-   decode on their own loader threads, and the sides of the unit it replaces keep
-   painting their panes until the new ones have something to show. Each media
-   object watches the file it decodes from the moment it is created. */
+ * decode on their own loader threads, and the sides of the unit it replaces keep
+ * painting their panes until the new ones have something to show. Each media
+ * object watches the file it decodes from the moment it is created. */
 void render_show(Render* r, const char* path)
 {
     if (!path || !path[0]) return;
@@ -178,7 +178,7 @@ void render_show(Render* r, const char* path)
     ensure_pane(r);
 
     /* A unit that changed is a scene that changed: the new sides are composited
-       straight away, so a navigation needs no other event to reach the screen. */
+     * straight away, so a navigation needs no other event to reach the screen. */
     bool changed = split_show(&r->_pipeline, path);
     note_window_title(r);
     note_status_text(r);
@@ -186,7 +186,7 @@ void render_show(Render* r, const char* path)
 }
 
 /* The unit already on the pipeline, read from the start: the same files, decoded
-   from their first byte again. */
+ * from their first byte again. */
 void render_reload(Render* r)
 {
     app_assert(r != NULL);
@@ -195,7 +195,7 @@ void render_reload(Render* r)
 }
 
 /* The layered pictures of the unit on screen composed with the visibility their
-   items carry, on their loader threads. */
+ * items carry, on their loader threads. */
 void render_recompose(Render* r)
 {
     app_assert(r != NULL);
@@ -203,11 +203,11 @@ void render_recompose(Render* r)
 }
 
 /* Step along the view-order. A navigation puts a different unit on the pipeline:
-   the sides it leaves behind have their decodes abandoned at their next unit of
-   work and keep painting their panes until the sides that replace them are ready.
+ * the sides it leaves behind have their decodes abandoned at their next unit of
+ * work and keep painting their panes until the sides that replace them are ready.
 
-   A unit is stepped over as a whole: landing on the .txt beside the media means
-   the step continues to the entry beyond it. */
+ * A unit is stepped over as a whole: landing on the .txt beside the media means
+ * the step continues to the entry beyond it. */
 static const char* step_unit(Render* r, int delta)
 {
     ViewOrder* order = window_view_order(r->_owner_window);
@@ -226,7 +226,7 @@ static const char* step_unit(Render* r, int delta)
 }
 
 /* Step `delta` entries along the view order and put the entry the cursor lands
-   on on the pipeline. NULL when there is nowhere to step. */
+ * on on the pipeline. NULL when there is nowhere to step. */
 const char* render_step(Render* r, int delta)
 {
     const char* path = step_unit(r, delta);
@@ -282,8 +282,8 @@ static bool create_buffer(Render* r, int w, int h)
     r->_scene_bitmap = make_dib(ref, r->_world_width, r->_world_height, &r->_scene_bits);
 
     /* The compatible DC must be created before the reference DC is released:
-       a DC built from a released handle is invalid and silently breaks GDI
-       text calls (GetTextExtentPoint32W returns 0). */
+     * a DC built from a released handle is invalid and silently breaks GDI
+     * text calls (GetTextExtentPoint32W returns 0). */
     r->_scene_dc = CreateCompatibleDC(ref);
     if (r->_scene_bitmap && r->_scene_dc) gle_warnif(SelectObject(r->_scene_dc, r->_scene_bitmap) == HGDI_ERROR);
 
@@ -298,7 +298,7 @@ static bool create_buffer(Render* r, int w, int h)
 }
 
 /* Font heights are logical pixels scaled by the window's DPI; the font is
-   rebuilt whenever the configured face, size or the DPI changes. */
+ * rebuilt whenever the configured face, size or the DPI changes. */
 static HFONT ensure_font(Render* r)
 {
     const Config* c = window_config(r->_owner_window);
@@ -326,16 +326,16 @@ static HFONT ensure_font(Render* r)
 }
 
 /* The text font every module that draws into the stage uses: config font, DPI
-   scaled. render_set_status_text and the media error view share it. */
+ * scaled. render_set_status_text and the media error view share it. */
 HFONT render_text_font(Render* r)
 {
     return ensure_font(r);
 }
 
 /* Build this pipeline for the window it belongs to: its split reads that window's
-   view order, its buffers come up at the current client size, and the first scene
-   is composited and published before the call returns. false when the buffer cannot
-   be created; the reason is then in util_last_error(). */
+ * view order, its buffers come up at the current client size, and the first scene
+ * is composited and published before the call returns. false when the buffer cannot
+ * be created; the reason is then in util_last_error(). */
 bool render_init(Render* r, Window* owner_window)
 {
     app_assert(r != NULL);
@@ -367,7 +367,7 @@ void render_fini(Render* r)
 {
     app_assert(r != NULL);
     /* The items and the threads that decode them go first: a decode can still
-       hand a picture to the pane, so the renderer outlives them. */
+     * hand a picture to the pane, so the renderer outlives them. */
     split_fini(&r->_pipeline);
     EnterCriticalSection(&r->_gpu_lock);
     GpuRenderer* gpu = r->_gpu;
@@ -375,7 +375,7 @@ void render_fini(Render* r)
     r->_gpu_active = false;
     LeaveCriticalSection(&r->_gpu_lock);
     /* The wait for the held references runs outside the lock: a decode still in
-       flight takes its reference through that lock. */
+     * flight takes its reference through that lock. */
     if (gpu) gpu_destroy(gpu);
     DeleteCriticalSection(&r->_gpu_lock);
     destroy_buffer(r);
@@ -390,14 +390,14 @@ void render_fini(Render* r)
 void render_resize(Render* r, int w, int h)
 {
     /* A zero-size client area (window minimised) keeps the last usable
-       buffer; there is nothing to composite into. */
+     * buffer; there is nothing to composite into. */
     if (w <= 0 || h <= 0) return;
     if (w == r->_viewport_width && h == r->_viewport_height) return;
 
     destroy_buffer(r);
     /* The new buffers are zero-filled; render_stage() paints them completely
-       on the next redraw. Resizing never composites by itself, so "one resize
-       = exactly one render pass" stays true for the caller. */
+     * on the next redraw. Resizing never composites by itself, so "one resize
+     * = exactly one render pass" stays true for the caller. */
     create_buffer(r, w, h);
 }
 
@@ -412,13 +412,13 @@ void render_stage(Render* r)
     if (!r->_scene_bits) return;
 
     /* Decodes that finished since the last composite become the items on screen
-       here. Only this thread composites, so the stages are taken on the thread
-       that owns the window. A playing item's frames are not taken here: those
-       arrive at the frame boundary in window_loop. */
+     * here. Only this thread composites, so the stages are taken on the thread
+     * that owns the window. A playing item's frames are not taken here: those
+     * arrive at the frame boundary in window_loop. */
     render_apply_stages(r);
 
     /* The pane renderer follows the media now on the pane before anything is
-       composed. */
+     * composed. */
     EnterCriticalSection(&r->_gpu_lock);
     ensure_gpu(r);
     LeaveCriticalSection(&r->_gpu_lock);
@@ -427,9 +427,9 @@ void render_stage(Render* r)
     int w = r->_viewport_width, h = r->_viewport_height;
 
     /* The text is converted before anything is drawn, so a status string that
-       cannot be converted can never produce a half-composed frame. It is still
-       a complete scene without the text: blanking the stage would freeze the
-       window on whatever was visible before. */
+     * cannot be converted can never produce a half-composed frame. It is still
+     * a complete scene without the text: blanking the stage would freeze the
+     * window on whatever was visible before. */
     wchar_t* wide = NULL;
     if (r->_status_text && r->_status_text[0]) {
         wide = wide_from_utf8(r->_status_text);
@@ -438,26 +438,26 @@ void render_stage(Render* r)
     }
 
     /* The pane's own text goes on before anything is composed, so the device
-       presents it with the frame it queues. */
+     * presents it with the frame it queues. */
     note_pane_overlay(r);
 
     /* Control-bar band and display area: clamped to the client area, so a
-       degenerate window (1x1) still renders instead of drawing outside its
-       buffer. */
+     * degenerate window (1x1) still renders instead of drawing outside its
+     * buffer. */
     BarAreas areas;
     ui_bar_composite_band(window_bar(r->_owner_window), w, h, &areas);
 
     /* The area beside the band is the media pane: its pixels over the media
-       background, or the display background with the error/placeholder text on
-       top. The pipeline painting it also paints the band. A unit divides the
-       area into the media pane and the description pane. */
+     * background, or the display background with the error/placeholder text on
+     * top. The pipeline painting it also paints the band. A unit divides the
+     * area into the media pane and the description pane. */
     bool media_painted = split_composite(&r->_pipeline, r->_scene_dc, r->_scene_bits,
                                          r->_world_width, r->_world_height,
                                          &r->_viewport_x, &r->_viewport_y, &areas);
 
     if (!media_painted) {
         /* No pipeline paints the area: it is the display background, with the
-           control-bar band beside it. */
+         * control-bar band beside it. */
         pixel_bgra* vb = view_bits(r);
         paint_band(vb + (size_t)areas.band.top * (size_t)r->_world_width +
                    (size_t)areas.band.left, r->_world_width,
@@ -480,8 +480,8 @@ void render_stage(Render* r)
         gle_warnif(!SetBkMode(dc, TRANSPARENT));
 
         /* The display area is a hard boundary: when it is smaller than the font
-           the text is clipped to it instead of painting over the band. The
-           buffer is the world DIB, so the area is offset by the viewport. */
+         * the text is clipped to it instead of painting over the band. The
+         * buffer is the world DIB, so the area is offset by the viewport. */
         gle_warnif(!SelectClipRgn(dc, NULL));
         gle_warnif(!IntersectClipRect(dc, r->_viewport_x + areas.display.left,
                                       r->_viewport_y + areas.display.top,
@@ -530,7 +530,7 @@ void render_commit(Render* r)
 #endif // !WITHOUT_TESTS
 
     /* The media rect the pane owns reaches the screen with the swap chain's
-        own Present. */
+     * own Present. */
     if (r->_gpu_active && r->_gpu) gpu_present(r->_gpu);
 }
 
@@ -545,12 +545,12 @@ void render_paint(Render* r, HDC dc)
 }
 
 /* --------------------------------------------------------------------------
-   Progressive refinement of a linear downsample: media_composite() paints the
-   nearest sample and queues the exact averages from the item's MediaRefine, one
-   screen row at a time. A finished pass is published by one render_commit(); an
-   interrupted one is recomposited on the next repaint, reusing cells already
-   sampled. Each row stops if UI input is waiting.
-   -------------------------------------------------------------------------- */
+ * Progressive refinement of a linear downsample: media_composite() paints the
+ * nearest sample and queues the exact averages from the item's MediaRefine, one
+ * screen row at a time. A finished pass is published by one render_commit(); an
+ * interrupted one is recomposited on the next repaint, reusing cells already
+ * sampled. Each row stops if UI input is waiting.
+ * -------------------------------------------------------------------------- */
 
 bool render_input_pending(void)
 {
@@ -563,7 +563,7 @@ bool render_input_pending(void)
 }
 
 /* Rows a device pass averages between two input checks. The draws are queued,
-   so a band is fenced with gpu_wait before the next check. */
+ * so a band is fenced with gpu_wait before the next check. */
 static const int REFINE_DEVICE_BAND = 8;
 
 void render_refine(Render* r)
@@ -576,10 +576,10 @@ void render_refine(Render* r)
 
     if (media_refine_is_device(refine)) {
         /* Each row is averaged on the device, into the pass's own texture: the
-           pane already shows that texture, so a refresh presents it again with
-           the rows that have become exact. A band of rows is issued at a time
-           and fenced with gpu_wait, so the input check below sees the time the
-           band really took instead of the time it took to queue it. */
+         * pane already shows that texture, so a refresh presents it again with
+         * the rows that have become exact. A band of rows is issued at a time
+         * and fenced with gpu_wait, so the input check below sees the time the
+         * band really took instead of the time it took to queue it. */
         GpuRenderer* gpu = render_gpu_visible(r);
         long long sampled = 0;
         int y = y0;
@@ -618,8 +618,8 @@ void render_refine(Render* r)
     }
 
     /* The rows are addresses into the buffer the pass was composited into; a
-       resize can only have made that buffer smaller, so the rows are clipped
-       here and the columns inside media_refine_row. */
+     * resize can only have made that buffer smaller, so the rows are clipped
+     * here and the columns inside media_refine_row. */
     if (y1 > r->_viewport_height) y1 = r->_viewport_height;
 
     long long sampled = 0;
@@ -667,7 +667,7 @@ void ui_invalidate(Render* r)
 }
 
 /* Empty the pipeline: no unit, no backdrop, no pane. The display area shows the
-   placeholder message and so does the window title. */
+ * placeholder message and so does the window title. */
 void render_clear_display(Render* r)
 {
     split_clear(&r->_pipeline);
@@ -683,7 +683,7 @@ bool test_render_wait_idle(Render* r, int timeout_ms)
 }
 
 /* A synchronous display for the self-test suite: the pipeline comes up, its
-   decodes are waited for, and their stages are applied before the call returns. */
+ * decodes are waited for, and their stages are applied before the call returns. */
 bool test_render_load(Render* r, const char* path)
 {
     if (!path || !path[0]) return false;
@@ -694,7 +694,7 @@ bool test_render_load(Render* r, const char* path)
 
     Media* pane = render_media(r);
     /* A video has no pixels until its decoder delivers a frame: its playback
-       object is the sign that the item is in place. */
+     * object is the sign that the item is in place. */
     return pane && (media_has_pixels(pane) || media_is_vector(pane) ||
                     media_kind(pane) == KIND_TEXT || media_video(pane) != NULL);
 }

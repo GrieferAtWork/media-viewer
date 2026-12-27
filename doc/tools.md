@@ -3,19 +3,46 @@
 ## Text-file conventions
 
 Every `.c`, `.h` and `.md` file: UTF-8 without a BOM, LF line endings, exactly
-one trailing newline. `.gitattributes` stores every blob with LF. Vendored
-sources under `src/external` keep their upstream endings until they are touched;
-staging one runs the hook below over it.
+one trailing newline, and every `/* ... */` comment with its `*` characters
+lined up. `.gitattributes` stores every blob with LF. Vendored sources under
+`src/external` keep their upstream formatting: the hook below skips them.
 
 ## `.git/hooks/pre-commit` — normalization
 
 Runs `D:/Python39/python.exe tools/git-normalize/git-normalize.py`, which walks
-`git diff --cached --name-only` and, for every staged `.c`, `.h` or `.md`:
+`git diff --cached --name-only` and, for every staged `.c`, `.h`, `.md` or
+`.bat` outside `src/external`:
 
 - strips a leading BOM;
 - converts CRLF and lone CR to LF;
 - collapses trailing blank lines into exactly one newline;
+- aligns block comments (see below);
 - writes the file back and `git add`s it, so the commit holds the fixed form.
+
+### Block-comment alignment
+
+The `*` of the opening `/*` fixes the column; every following `*` of that
+                         * comment sits in it. The opening line is never moved, and comments are aligned
+                         * against their own opening only, never against one another.
+
+                         * - A line whose `*` is already there is shifted to the column; the text after
+                         * it is left as written.
+                         * - A line without one gets a `*` and is written as `* <text>`, or
+                         * `* <indentation><text>` when the text was indented by more than 3 spaces
+                         * past the mandatory one. Blank lines inside a comment are left alone.
+                         * - Extra spaces before a closing `*/` collapse to one.
+- A `*/` alone on its line closes the comment on the last line carrying text
+  instead, so that line ends with ` */`.
+
+Comment markers inside string and character literals and inside `//` comments
+are untouched.
+
+The same pass can be run over files or directories directly, which is how the
+existing tree was fixed:
+
+```
+python tools/git-normalize/git-normalize.py doc src/app src/tools
+```
 
 Deleted paths are skipped, other extensions are left alone, and the hook prints
 one line per rewritten file. If `tools/git-normalize/git-normalize.py` is

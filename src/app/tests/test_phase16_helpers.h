@@ -13,10 +13,10 @@
 #include "../textview.h"
 
 /* --------------------------------------------------------------------------
-   Shared phase-16 helpers: the render and the unit of a window, the three
-   preload counts, a small still, and a seeded order with `start` on screen and
-   its cache at rest.
-   -------------------------------------------------------------------------- */
+ * Shared phase-16 helpers: the render and the unit of a window, the three
+ * preload counts, a small still, and a seeded order with `start` on screen and
+ * its cache at rest.
+ * -------------------------------------------------------------------------- */
 
 static Render*     rd(Window* win)   { return window_render(win); }
 static MediaSplit* un(Window* win)   { return render_split(window_render(win)); }
@@ -47,7 +47,7 @@ static void rewrite_still(const char* name, int w, int h, unsigned int seed)
 }
 
 /* Seed the order and put `start` on screen; everything the pipeline holds has
-   come to rest when this returns. */
+ * come to rest when this returns. */
 static bool show_order(Window* win, const char** paths, int n, const char* start)
 {
     window_set_size(win, 600, 400);
@@ -58,9 +58,9 @@ static bool show_order(Window* win, const char** paths, int n, const char* start
 }
 
 /* A navigation's sides decode on their loader threads; their published stages
-   reach the pipeline only when the UI thread harvests them. Every decode the
-   pipeline holds is waited for on the loader's state event, and the harvest is
-   then done on this thread: nothing is polled, nothing is delayed. */
+ * reach the pipeline only when the UI thread harvests them. Every decode the
+ * pipeline holds is waited for on the loader's state event, and the harvest is
+ * then done on this thread: nothing is polled, nothing is delayed. */
 static bool settle_unit(Window* win, int timeout_ms)
 {
     if (!test_render_wait_idle(rd(win), timeout_ms)) return false;

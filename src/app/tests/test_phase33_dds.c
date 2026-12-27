@@ -18,35 +18,35 @@
 #include "../window.h"
 
 /* --------------------------------------------------------------------------
-   Phase 33 (DDS): the .dds handler - the "DDS " magic and the 124-byte header,
-   the channel masks, luminance and alpha-only formats, the BC1/BC2/BC3 blocks,
-   the DX10 extension, mip levels, cancellation and failure reports.
+ * Phase 33 (DDS): the .dds handler - the "DDS " magic and the 124-byte header,
+ * the channel masks, luminance and alpha-only formats, the BC1/BC2/BC3 blocks,
+ * the DX10 extension, mip levels, cancellation and failure reports.
 
-         dds_rgba.dds        16x12, 32-bit RGBA masks, seed 300.
-         dds_bgra.dds        8x8, 32-bit BGRA masks, seed 301.
-         dds_rgb24.dds       10x6, 24-bit, no alpha, seed 302.
-         dds_565.dds         9x7, 16-bit 5:6:5, seed 303.
-         dds_4444.dds        8x8, 16-bit 4:4:4:4, seed 304.
-         dds_lum8.dds        8x6, 8-bit luminance, seed 305.
-         dds_lum16.dds       6x4, 16-bit luminance, seed 306.
-         dds_a8.dds          5x5, alpha only, seed 307.
-         dds_r10a2.dds       8x8, 10:10:10:2, seed 308.
-         dds_bc1.dds         8x8, DXT1, one colour per block, seed 309.
-         dds_bc1_trans.dds   8x8, DXT1, every texel the transparent index.
-         dds_bc1_ramp.dds    8x8, DXT1, indices 0,1,2,3 across each block.
-         dds_bc2.dds         8x8, DXT3, per texel alpha, seed 311.
-         dds_bc3.dds         8x8, DXT5, per block alpha, seed 312.
-         dds_dx10.dds        8x8, DX10 header, R8G8B8A8, seed 313.
-         dds_dx10_bc3.dds    8x8, DX10 header, BC3, seed 314.
-         dds_bc1_odd.dds     6x5, DXT1: the clipped last block row and column.
-         dds_mip.dds         8x8 RGBA plus three smaller mip levels.
-         dds_*bad*.dds       headers that refuse themselves.
-         dds_cut.dds         8x8 RGBA with only three pixel rows.
-         dds_short.dds       the magic and 56 header bytes.
-         dds_odd.bin         dds bytes under an unknown extension.
-         dds_as_txt.txt      dds bytes under a text extension.
-         png_as_dds.dds      a PNG under a dds name.
-      -------------------------------------------------------------------------- */
+ *       dds_rgba.dds        16x12, 32-bit RGBA masks, seed 300.
+ *       dds_bgra.dds        8x8, 32-bit BGRA masks, seed 301.
+ *       dds_rgb24.dds       10x6, 24-bit, no alpha, seed 302.
+ *       dds_565.dds         9x7, 16-bit 5:6:5, seed 303.
+ *       dds_4444.dds        8x8, 16-bit 4:4:4:4, seed 304.
+ *       dds_lum8.dds        8x6, 8-bit luminance, seed 305.
+ *       dds_lum16.dds       6x4, 16-bit luminance, seed 306.
+ *       dds_a8.dds          5x5, alpha only, seed 307.
+ *       dds_r10a2.dds       8x8, 10:10:10:2, seed 308.
+ *       dds_bc1.dds         8x8, DXT1, one colour per block, seed 309.
+ *       dds_bc1_trans.dds   8x8, DXT1, every texel the transparent index.
+ *       dds_bc1_ramp.dds    8x8, DXT1, indices 0,1,2,3 across each block.
+ *       dds_bc2.dds         8x8, DXT3, per texel alpha, seed 311.
+ *       dds_bc3.dds         8x8, DXT5, per block alpha, seed 312.
+ *       dds_dx10.dds        8x8, DX10 header, R8G8B8A8, seed 313.
+ *       dds_dx10_bc3.dds    8x8, DX10 header, BC3, seed 314.
+ *       dds_bc1_odd.dds     6x5, DXT1: the clipped last block row and column.
+ *       dds_mip.dds         8x8 RGBA plus three smaller mip levels.
+ *       dds_*bad*.dds       headers that refuse themselves.
+ *       dds_cut.dds         8x8 RGBA with only three pixel rows.
+ *       dds_short.dds       the magic and 56 header bytes.
+ *       dds_odd.bin         dds bytes under an unknown extension.
+ *       dds_as_txt.txt      dds bytes under a text extension.
+ *       png_as_dds.dds      a PNG under a dds name.
+ * -------------------------------------------------------------------------- */
 
 /* ------------------------------------------------------------- fixture helpers */
 
@@ -347,7 +347,7 @@ static void t33_6_bc1_blocks_carry_two_colours(void)
         expect_dds_pixels(&im, &DDS_BC1, "dds_bc1.dds");
 
         /* Every texel of a block is the block's colour: the 4x4 block at 0,0 is
-           one flat colour. */
+         * one flat colour. */
         pixel_bgra base = test_image_px(&im, 0, 0);
         expect_image_is(&im, 0, 0, 3, 3, base, "block 0,0 is not one flat colour");
         expect(!image_has_alpha(&im), "dds_bc1.dds reports alpha");
@@ -355,7 +355,7 @@ static void t33_6_bc1_blocks_carry_two_colours(void)
     image_fini(&im);
 
     /* Indices 0, 1, 2 and 3 of a block with colour0 <= colour1: colour0, colour1,
-       the midpoint and the transparent entry. */
+     * the midpoint and the transparent entry. */
     image_init(&im, test_app());
     if (dds_picture("dds_bc1_ramp.dds", &im)) {
         expect_dds_pixels(&im, &DDS_BC1_RAMP, "dds_bc1_ramp.dds");
@@ -369,7 +369,7 @@ static void t33_6_bc1_blocks_carry_two_colours(void)
     image_fini(&im);
 
     /* A block whose two colours are in order and whose texels all use index 3 is
-       fully transparent. */
+     * fully transparent. */
     image_init(&im, test_app());
     if (dds_picture("dds_bc1_trans.dds", &im)) {
         expect_dds_pixels(&im, &DDS_BC1_TRANS, "dds_bc1_trans.dds");
@@ -380,7 +380,7 @@ static void t33_6_bc1_blocks_carry_two_colours(void)
     image_fini(&im);
 
     /* A block whose colours are out of order (colour0 > colour1): index 3 is the
-       third interpolation and no texel is transparent, not even a black one. */
+     * third interpolation and no texel is transparent, not even a black one. */
     image_init(&im, test_app());
     if (dds_picture("dds_bc1_opaque.dds", &im)) {
         expect_dds_pixels(&im, &DDS_BC1_OPAQUE, "dds_bc1_opaque.dds");
@@ -432,7 +432,7 @@ static void t33_8_bc3_interpolates_two_alpha_values(void)
     image_fini(&im);
 
     /* alpha0 is the block's alpha, alpha1 is 0: code 0 is alpha0, code 1 is
-       alpha1 and codes 2 and 3 step down from alpha0 in sevenths. */
+     * alpha1 and codes 2 and 3 step down from alpha0 in sevenths. */
     image_init(&im, test_app());
     if (dds_picture("dds_bc3_ramp.dds", &im)) {
         pixel_bgra ramp[4] = {
@@ -601,7 +601,7 @@ static void t33_15_cancellation_stops_the_row_walk(void)
     expect(ctx == NULL, "a cancelled decode left a context behind");
 
     /* The row walk checks the predicate before every row: with 12 rows the fifth
-       check trips. */
+     * check trips. */
     done.calls = 0; done.stop_at = 5;
     expect(dds_open("dds_rgba.dds", true, counter_cancel, &done, &ctx, &info) == LOAD_CANCELLED,
            "the row walk ignored the cancellation");

@@ -9,10 +9,10 @@
 #include <ctype.h>
 
 /* --------------------------------------------------------------------------
-   Trigger names. A binding is a key ("ctrl+w", "media_next") or a mouse
-   gesture ("mouse_back", "double_click_on_display"); these tables map the .ini
-   spelling to the codes input.c matches against, and back to canonical text.
-   -------------------------------------------------------------------------- */
+ * Trigger names. A binding is a key ("ctrl+w", "media_next") or a mouse
+ * gesture ("mouse_back", "double_click_on_display"); these tables map the .ini
+ * spelling to the codes input.c matches against, and back to canonical text.
+ * -------------------------------------------------------------------------- */
 
 static const struct { const char* name; int vk; } g_vk_names[] = {
     {"left", VK_LEFT},   {"right", VK_RIGHT}, {"up", VK_UP},      {"down", VK_DOWN},
@@ -80,7 +80,7 @@ static bool vk_from_name(const char* s, int* out)
 }
 
 /* A letter or digit key has no table entry: its name is built in `letter`, a
-   buffer the caller owns. */
+ * buffer the caller owns. */
 static const char* vk_to_name(int vk, char* letter)
 {
     app_assert(letter != NULL);
@@ -102,7 +102,7 @@ static const char* vk_to_name(int vk, char* letter)
 }
 
 /* Mouse gestures a binding can name. The area suffix is separate: "_anywhere"
-   (the default), "_on_display" and "_on_split_divider". */
+ * (the default), "_on_display" and "_on_split_divider". */
 static const struct { const char* name; int gesture; } g_gesture_names[] = {
     {"left_click",    GEST_LEFT_CLICK},
     {"right_click",   GEST_RIGHT_CLICK},
@@ -135,7 +135,7 @@ static bool parse_gesture(const char* text, Binding* out)
     int area = AREA_ANY;
 
     /* "mouse_back" and "mouse_back_anywhere" are the same trigger; the suffix
-       limits the gesture to the display area or to the split separator. */
+     * limits the gesture to the display area or to the split separator. */
     if (n > 17 && _stricmp(text + n - 17, "_on_split_divider") == 0) {
         area = AREA_SEPARATOR;
         n -= 17;
@@ -200,7 +200,7 @@ static bool parse_key_trigger(const char* text, Binding* out)
 }
 
 /* "space, left_click_on_display, ctrl+w". "none" (or an empty value) is no
-   binding at all; a trigger repeated in the list is counted once. */
+ * binding at all; a trigger repeated in the list is counted once. */
 bool binding_parse(const char* text, Binding* out, int* out_count)
 {
     int n = 0;

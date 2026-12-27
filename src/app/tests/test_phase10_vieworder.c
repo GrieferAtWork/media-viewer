@@ -22,15 +22,15 @@
 #include <string.h>
 
 /* --------------------------------------------------------------------------
-   Phase 10: the view order Explorer shows.
+ * Phase 10: the view order Explorer shows.
 
-   The order is filled in entry by entry and closed when the enumeration is
-   done. In the self-test the enumeration walks an injected list instead of a
-   live Explorer view, so every assertion is deterministic.
-   -------------------------------------------------------------------------- */
+ * The order is filled in entry by entry and closed when the enumeration is
+ * done. In the self-test the enumeration walks an injected list instead of a
+ * live Explorer view, so every assertion is deterministic.
+ * -------------------------------------------------------------------------- */
 
 /* The order fixtures belong to the test that asks for them: they are written into
-   that test's own directory. */
+ * that test's own directory. */
 static void p10_write_order_files(void)
 {
     test_write_raw("order.exe", "MZ\0\0", 4);
@@ -42,7 +42,7 @@ static void p10_write_order_files(void)
 /* --------------------------------------------------------------- T10.1 */
 
 /* The pattern decides which names join the order: '*' is any run of
-   characters, '?' exactly one, and the match is case-insensitive. */
+ * characters, '?' exactly one, and the match is case-insensitive. */
 static void t10_1_pattern_filter(void)
 {
     require_fixture_seed8_png();
@@ -63,8 +63,8 @@ static void t10_1_pattern_filter(void)
 /* --------------------------------------------------------------- T10.2 */
 
 /* Entries arrive one at a time, and Prev/Next answer for the entries that are
-   there: a list of one has no neighbour, an index past the end is not resolved,
-   and an end only wraps once the order is complete. */
+ * there: a list of one has no neighbour, an index past the end is not resolved,
+ * and an end only wraps once the order is complete. */
 static void t10_2_lazy_growth(Window* win)
 {
     Config* cfg = window_config(win);
@@ -107,7 +107,7 @@ static void t10_2_lazy_growth(Window* win)
 /* --------------------------------------------------------------- T10.3 */
 
 /* The enumeration runs on its own thread, filters by the pattern, and once it
-   is complete the order is closed. */
+ * is complete the order is closed. */
 static void t10_3_closed_order(Window* win)
 {
     Config* cfg = window_config(win);
@@ -124,7 +124,7 @@ static void t10_3_closed_order(Window* win)
     vo_seed(window_view_order(win), alone, 1, png);
 
     /* The launched file is remembered in absolute form, however it is spelled:
-       the entries the enumeration appends are resolved paths. */
+     * the entries the enumeration appends are resolved paths. */
     char* priv    = test_private_dir();
     char* spelled = heap_join_path(priv, ".\\order.png");
     free(priv);
@@ -148,7 +148,7 @@ static void t10_3_closed_order(Window* win)
 /* --------------------------------------------------------------- T10.8 */
 
 /* The launched file's extension is not in the pattern: it is still in the
-   order, at the position its view holds. */
+ * order, at the position its view holds. */
 static void t10_8_filtered_initial_file(Window* win)
 {
     Config* cfg = window_config(win);
@@ -179,7 +179,7 @@ static void t10_8_filtered_initial_file(Window* win)
 /* --------------------------------------------------------------- T10.4 */
 
 /* A file deleted while the order is walked is stepped over: navigation lands
-   on the next entry whose file is still there. */
+ * on the next entry whose file is still there. */
 static void t10_4_gone_sibling(Window* win)
 {
     char* a = test_private_path("gone-a.png");
@@ -247,7 +247,7 @@ static void t10_5_loop_config(Window* win)
 /* --------------------------------------------------------------- T10.6 */
 
 /* L names the file the current item is; there is no Explorer view in the
-   self-test, so no window is remembered. */
+ * self-test, so no window is remembered. */
 static void t10_6_show_in_explorer(Window* win)
 {
     char* a = test_private_path("explorer-a.png");
@@ -277,7 +277,7 @@ static void t10_6_show_in_explorer(Window* win)
 /* --------------------------------------------------------------- T10.7 */
 
 /* The enumeration thread exits once the order is complete; with no Explorer
-   context the launched file stands alone. */
+ * context the launched file stands alone. */
 static void t10_7_thread_exits(Window* win)
 {
     char* a = test_private_path("exit-a.png");
@@ -286,7 +286,7 @@ static void t10_7_thread_exits(Window* win)
     test_write_png("exit-other.png", 8, 8, 52);
 
     /* A complete seeded order: whatever ends up in the list came from the thread,
-       not from vo_start. */
+     * not from vo_start. */
     const char* seeded[1] = { other };
     vo_seed(window_view_order(win), seeded, 1, other);
 
@@ -307,7 +307,7 @@ static void t10_7_thread_exits(Window* win)
 /* --------------------------------------------------------------- T10.9 */
 
 /* Neighbours show up as the order grows: the launched file's own neighbour is
-   enough for Prev/Next, and only the wrapped ends wait for the whole order. */
+ * enough for Prev/Next, and only the wrapped ends wait for the whole order. */
 static void t10_9_neighbours_while_growing(Window* win)
 {
     Config* cfg = window_config(win);
@@ -335,7 +335,7 @@ static void t10_9_neighbours_while_growing(Window* win)
     expect(vo_has_next(window_view_order(win)), "the entry after the newest one is not a neighbour");
 
     /* The ends: the first entry has no previous neighbour until the far end
-       of the order is known. */
+     * of the order is known. */
     vo_set_index(window_view_order(win), 0);
     expect(!vo_has_prev(window_view_order(win)), "the first entry steps back before the order is done");
     vo_freeze(window_view_order(win));
@@ -357,7 +357,7 @@ static void t10_9_neighbours_while_growing(Window* win)
 /* --------------------------------------------------------------- T10.10 */
 
 /* With the window gone there is nothing to fill an order for: the walk through
-   Explorer's windows and item lists stops at once. */
+ * Explorer's windows and item lists stops at once. */
 static void t10_10_close_stops_enumeration(Window* win)
 {
     const char* source[64];
@@ -371,7 +371,7 @@ static void t10_10_close_stops_enumeration(Window* win)
     expect(window_handle(win) == NULL, "the window did not close");
 
     /* The walk belongs to a window: here it runs on an order of its own while
-       the viewer is gone. */
+     * the viewer is gone. */
     ViewOrder order;
     vieworder_init(&order, win);
     expect(vo_start(&order, a, NULL, source, 64),
@@ -389,8 +389,8 @@ static void t10_10_close_stops_enumeration(Window* win)
 /* --------------------------------------------------------------- T10.11 */
 
 /* A seed file's lines are the order: every line becomes an entry verbatim -
-   no filtering, no path resolution, no rewriting - and the seeded order is
-   closed. */
+ * no filtering, no path resolution, no rewriting - and the seeded order is
+ * closed. */
 static void t10_11_seed_file_verbatim(Window* win)
 {
     char* a = test_private_path("seed-a.png");
@@ -416,7 +416,7 @@ static void t10_11_seed_file_verbatim(Window* win)
     expect(vo_append(window_view_order(win), "extra.png") < 0, "the seeded order accepted an entry");
 
     /* With an initial file that is not in the file, the cursor starts at the
-       first entry. */
+     * first entry. */
     expect(vo_seed_from_file(window_view_order(win), seed, "C:\\nowhere.png"), "the seed file was not read again");
     expect(vo_index(window_view_order(win)) == 0, "the cursor is not at the start of the order");
     expect(vo_seed_from_file(window_view_order(win), seed, a) && vo_index(window_view_order(win)) == 0, "the cursor did not land on the launched file");
@@ -459,8 +459,8 @@ static void t10_12_seed_file_crlf(Window* win)
 /* --------------------------------------------------------------- T10.13 */
 
 /* --vo-seed=<file> and --restore-session=<file> on the command line, plus
-   --verbose and the auto-enable by --only/--phase. The parser runs quietly
-   here: its usage text would end up in the report. */
+ * --verbose and the auto-enable by --only/--phase. The parser runs quietly
+ * here: its usage text would end up in the report. */
 static void t10_13_cli_arguments(void)
 {
     char* argv[] = { "media-viewer.exe", "C:\\pic.png", "--vo-seed=order.txt", "--selftest" };
@@ -516,7 +516,7 @@ static void t10_13_cli_arguments(void)
 /* --------------------------------------------------------------- T10.19 */
 
 /* A description file only pairs when it is in the order, so every item of the
-   default split-text-pattern has to be a name the view-order filter admits. */
+ * default split-text-pattern has to be a name the view-order filter admits. */
 static void t10_19_text_patterns_are_admitted_by_the_filter(void)
 {
     Config* cfg = app_config(test_app());
@@ -545,7 +545,7 @@ static void t10_19_text_patterns_are_admitted_by_the_filter(void)
 /* --------------------------------------------------------------- T10.20 */
 
 /* An order is an object: two of them hold their own lists and cursors, and one
-   can be filled by a walk while the other stays untouched. */
+ * can be filled by a walk while the other stays untouched. */
 static void t10_20_two_orders_are_independent(Window* win)
 {
     ViewOrder first, second;
@@ -586,8 +586,8 @@ static void t10_20_two_orders_are_independent(Window* win)
 /* --------------------------------------------------------------- T10.21 */
 
 /* "Show in Explorer" un-minimizes the view it came from. The probe is a plain
-   top-level window parked off the desktop: the restore path only reads and
-   changes its show state, and nothing of it lands on screen. */
+ * top-level window parked off the desktop: the restore path only reads and
+ * changes its show state, and nothing of it lands on screen. */
 static void t10_21_restore_minimized_window(void)
 {
     HWND probe = app_CreateWindowExW(test_app(), 0, L"BUTTON", L"restore-probe",

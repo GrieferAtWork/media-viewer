@@ -16,10 +16,10 @@
 #include "../window.h"
 
 /* --------------------------------------------------------------------------
-   Shared phase-42 helpers: the pane of a window, its client rect, the pixels
-   the device last drew, and the comparison of those pixels with the CPU
-   composite's own picture of the same view. doc/gpu.md.
-   -------------------------------------------------------------------------- */
+ * Shared phase-42 helpers: the pane of a window, its client rect, the pixels
+ * the device last drew, and the comparison of those pixels with the CPU
+ * composite's own picture of the same view. doc/gpu.md.
+ * -------------------------------------------------------------------------- */
 
 static GpuRenderer* pane_of(Window* win) { return render_gpu_visible(window_render(win)); }
 
@@ -79,7 +79,7 @@ static pixel_bgra* device_pixels(Window* win, int* w, int* h)
     *w = *h = 0;
     if (!gpu) return NULL;
     /* The pane is presented by render_commit, the call the window's paint
-       handler makes; the harness reads the scene buffer without going through it. */
+     * handler makes; the harness reads the scene buffer without going through it. */
     render_commit(window_render(win));
     return test_gpu_read_pixels(gpu, w, h);
 }
@@ -91,7 +91,7 @@ static pixel_bgra dev_pixel(const pixel_bgra* dev, int w, int ax0, int ay0, int 
 }
 
 /* A Frame over pixels the caller owns: the review image of a device capture is
-   the picture the pane drew, not the CPU composite. */
+ * the picture the pane drew, not the CPU composite. */
 static Frame frame_view(const pixel_bgra* px, int w, int h)
 {
     Frame f;
@@ -102,7 +102,7 @@ static Frame frame_view(const pixel_bgra* px, int w, int h)
 }
 
 /* The pixels the device drew compared with the same rect of a captured frame.
-   `dev` covers the display area starting at (ax0, ay0). The message is a format. */
+ * `dev` covers the display area starting at (ax0, ay0). The message is a format. */
 static void expect_device_matches_frame(const Frame* screen, int ax0, int ay0,
                                         const pixel_bgra* dev, int w, int h,
                                         int tolerance, const char* format, ...)
@@ -121,8 +121,8 @@ static void expect_device_matches_frame(const Frame* screen, int ax0, int ay0,
 }
 
 /* The picture the pane shows against the one the CPU composite paints for the
-   same view: the device is put aside for the reference capture. Both sides are
-   refined to completion first, so the comparison is of finished pictures. */
+ * same view: the device is put aside for the reference capture. Both sides are
+ * refined to completion first, so the comparison is of finished pictures. */
 static void expect_device_like_cpu(Window* win, int tolerance, const char* format, ...)
 {
     va_list ap;
@@ -178,8 +178,8 @@ static void expect_pane_on_the_display_area(Window* win, const char* format, ...
 }
 
 /* Every pixel a transparent media leaves inside the media rect must be the
-   backdrop tile that the screen position falls in: the checker does not move.
-   `dev` is a capture of the display area at (ax0, ay0). */
+ * backdrop tile that the screen position falls in: the checker does not move.
+ * `dev` is a capture of the display area at (ax0, ay0). */
 static void expect_backdrop_is_the_checker(Window* win, const pixel_bgra* dev,
                                            int dev_w, int dev_h, int ax0, int ay0,
                                            int x0, int y0, int x1, int y1,
@@ -220,8 +220,8 @@ static void expect_backdrop_is_the_checker(Window* win, const pixel_bgra* dev,
 }
 
 /* No texel of the media rect the device drew may be transparent or the backdrop
-   colour that screen position falls in. Fails on the first one and writes the
-   pane's picture with the rect and the texel marked. */
+ * colour that screen position falls in. Fails on the first one and writes the
+ * pane's picture with the rect and the texel marked. */
 static void expect_no_backdrop_texels(Window* win, const pixel_bgra* dev, int dev_w, int dev_h,
                                       int ax0, int ay0, int x0, int y0, int x1, int y1,
                                       const MediaBg* bg, const char* format, ...)
@@ -263,7 +263,7 @@ static void expect_no_backdrop_texels(Window* win, const pixel_bgra* dev, int de
 }
 
 /* The source index the nearest kernel puts at screen column `d` of a view of
-   `dw` cells made from `sw` source pixels. */
+ * `dw` cells made from `sw` source pixels. */
 static int nearest_index(int d, int sw, int dw)
 {
     int s = (int)(((2LL * d + 1) * sw) / (2LL * dw));
@@ -273,8 +273,8 @@ static int nearest_index(int d, int sw, int dw)
 }
 
 /* Every texel the pane drew inside the media rect is the media pixel the
-   nearest-sample mapping puts at that screen position: the view is neither
-   stretched nor shifted. */
+ * nearest-sample mapping puts at that screen position: the view is neither
+ * stretched nor shifted. */
 static void expect_device_is_the_media_texels(Window* win, unsigned int seed,
                                               int sw, int sh, int tolerance,
                                               const char* format, ...)

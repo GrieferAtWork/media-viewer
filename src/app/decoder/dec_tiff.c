@@ -17,13 +17,13 @@
 #include "../stream.h"
 
 /* --------------------------------------------------------------------------
-   libtiff, delivering every page as 8-bit BGRA. The file is read through the
-   handle the probe opened: libtiff's read/seek callbacks go to the ByteSource,
-   so the cancel predicate is consulted at every read. Each directory of the
-   file is a page; a page is a frame held forever, so playback never advances on
-   its own. A file libtiff cannot read is handed to libraw, which covers the
-   pages libtiff's RGBA reader rejects. doc/decoders/tiff.md.
-   -------------------------------------------------------------------------- */
+ * libtiff, delivering every page as 8-bit BGRA. The file is read through the
+ * handle the probe opened: libtiff's read/seek callbacks go to the ByteSource,
+ * so the cancel predicate is consulted at every read. Each directory of the
+ * file is a page; a page is a frame held forever, so playback never advances on
+ * its own. A file libtiff cannot read is handed to libraw, which covers the
+ * pages libtiff's RGBA reader rejects. doc/decoders/tiff.md.
+ * -------------------------------------------------------------------------- */
 
 typedef struct TiffCtx {
     ByteSource    src;             /* [0..1] [owned] the handle the probe opened; NULL once libraw took the stream over */
@@ -124,11 +124,11 @@ static void tiff_release(TiffCtx* c)
 }
 
 /* libtiff reads the directories of files it cannot rasterise - 12-bit samples,
-   for instance - and libraw does read those. The stream is rewound and handed
-   to libraw; every later call then goes through the sub-decoder.
-   `tiff_error` is the message the failing libtiff call left in the error slot.
-   When libraw fails too, that message is put back, so a failed attempt leaves no
-   trace of libraw. Returns LOAD_OK once the sub-decoder is live. */
+ * for instance - and libraw does read those. The stream is rewound and handed
+ * to libraw; every later call then goes through the sub-decoder.
+ * `tiff_error` is the message the failing libtiff call left in the error slot.
+ * When libraw fails too, that message is put back, so a failed attempt leaves no
+ * trace of libraw. Returns LOAD_OK once the sub-decoder is live. */
 static LoadStatus tiff_take_raw(TiffCtx* c, const char* tiff_error, LoaderInfo* info,
                                 CancelCheckFn cancel, void* cancel_cookie)
 {
@@ -168,7 +168,7 @@ static LoadStatus tiff_take_raw(TiffCtx* c, const char* tiff_error, LoaderInfo* 
 }
 
 /* libtiff has no handle left and libraw could not read the file either: every
-   call reports the libtiff message that started the attempt. */
+ * call reports the libtiff message that started the attempt. */
 static LoadStatus tiff_dead_end(TiffCtx* c)
 {
     app_assert(c != NULL);
@@ -347,8 +347,8 @@ LoadStatus dec_tiff_open(ByteSource* src, const LoaderOptions* opts,
 }
 
 /* The page libtiff could not decode, decoded by a libraw sub-decoder opened in
-   the same call. The error slot keeps the libtiff message whenever libraw fails
-   in this call. */
+ * the same call. The error slot keeps the libtiff message whenever libraw fails
+ * in this call. */
 static LoadStatus tiff_first_through_raw(TiffCtx* c, Image* out, bool last_call,
                                          FrameInfo* info,
                                          CancelCheckFn cancel, void* cancel_cookie)
@@ -385,7 +385,7 @@ LoadStatus dec_tiff_first(LoaderCtx* ctx_, Image* out, bool last_call, FrameInfo
         LoadStatus st = tiff_page_decode(c, 0, &c->frame0);
         if (st != LOAD_OK) {
             /* A single page libtiff cannot rasterise is handed to libraw in the
-               same call; if libraw fails too, the libtiff message stands. */
+             * same call; if libraw fails too, the libtiff message stands. */
             if (st == LOAD_ERROR && c->frames == 1)
                 st = tiff_first_through_raw(c, out, last_call, info, cancel, cancel_cookie);
             return st;

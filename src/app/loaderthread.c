@@ -21,8 +21,8 @@
 #endif // !WITHOUT_TESTS
 
 /* ---------------------------------------------------------------- the pool
-   The pool never holds a worker in use; a parked worker with no claim within
-   loader-thread-worker-timeout-ms leaves it and ends. */
+ * The pool never holds a worker in use; a parked worker with no claim within
+ * loader-thread-worker-timeout-ms leaves it and ends. */
 static LoaderWorker* g_pool[LOADER_WORKER_POOL];  /* [0..LOADER_WORKER_POOL] [lock(g_pool_lock)] parked workers */
 static int           g_pool_count = 0;            /* [lock(g_pool_lock)] how many are parked */
 static SRWLOCK       g_pool_lock  = SRWLOCK_INIT;
@@ -30,7 +30,7 @@ static SRWLOCK       g_pool_lock  = SRWLOCK_INIT;
 static void loader_thread_body(LoaderThread* loader, LoaderWorker* worker);
 
 /* A monotonic tick reading: the overlay timer and the waits use it, never a
-   wall-clock date. */
+ * wall-clock date. */
 static LARGE_INTEGER now_ticks(void)
 {
     LARGE_INTEGER t;
@@ -39,7 +39,7 @@ static LARGE_INTEGER now_ticks(void)
 }
 
 /* Milliseconds on that counter: every timeout and every elapsed-time comparison
-   divides by the frequency, so a wait can never outlive the number passed to it. */
+ * divides by the frequency, so a wait can never outlive the number passed to it. */
 long long loader_now_ms(LoaderThread* loader)
 {
     LARGE_INTEGER t = now_ticks();
@@ -51,9 +51,9 @@ long long loader_now_ms(LoaderThread* loader)
 }
 
 /* The loader thread never draws: it queues a stage and nudges the UI thread,
-   which harvests it inside its own message handler. A loader whose item is not
-   the one on screen says nothing: only a cached decode ending is reported, and
-   that carries LOADER_NUDGE_PRELOAD. Caller holds loader->_lock. */
+ * which harvests it inside its own message handler. A loader whose item is not
+ * the one on screen says nothing: only a cached decode ending is reported, and
+ * that carries LOADER_NUDGE_PRELOAD. Caller holds loader->_lock. */
 void loader_nudge_locked(LoaderThread* loader, int reason)
 {
     /* A retired loader has no window to talk to: its item is gone. */
@@ -95,16 +95,16 @@ void loader_clear_stage(MediaStage* s)
     loader_layers_free(s->layers, s->layer_count);
 
     /* The emptied image is carried over the memset: it stays empty and keeps
-      the app its pixels belonged to. */
+     * the app its pixels belonged to. */
     Image pixels = s->pixels;
     memset(s, 0, sizeof(*s));
     s->pixels = pixels;
 }
 
 /* The pane device this loader draws into, referenced once. The UI thread reads
-   loader state while holding the pane's device lock, so the reference is taken
-   outside loader->_lock. A pane built after this loader started is picked up
-   here. Caller holds neither lock. */
+ * loader state while holding the pane's device lock, so the reference is taken
+ * outside loader->_lock. A pane built after this loader started is picked up
+ * here. Caller holds neither lock. */
 void loader_take_device(LoaderThread* loader)
 {
     Window* win = loader->_owner_window;
@@ -116,8 +116,8 @@ void loader_take_device(LoaderThread* loader)
 }
 
 /* A stage with a picture goes to the device before it is queued: the decode
-   thread uploads what it produced, the UI thread only draws. No-op when the
-   window has no pane renderer. Caller holds loader->_lock. */
+ * thread uploads what it produced, the UI thread only draws. No-op when the
+ * window has no pane renderer. Caller holds loader->_lock. */
 static void stage_upload(LoaderThread* loader, MediaStage* s)
 {
     if (!image_is_valid(&s->pixels)) return;
@@ -145,7 +145,7 @@ void publish_stage_locked(LoaderThread* loader, MediaStage* s)
     stage_upload(loader, s);
 
     /* If the UI thread has not harvested fast enough the oldest stage is the one
-       that gets dropped: the newest stage is always what the user asked for. */
+     * that gets dropped: the newest stage is always what the user asked for. */
     if (loader->_stage_count == LOADER_STAGE_QUEUE) {
         loader_clear_stage(&loader->_stage_queue[loader->_stage_head]);
         loader->_stage_head = (loader->_stage_head + 1) % LOADER_STAGE_QUEUE;
@@ -157,7 +157,7 @@ void publish_stage_locked(LoaderThread* loader, MediaStage* s)
     loader->_stage_count++;
 
     /* Ownership of the pixels, path, error, text and context moves into the
-       queue, so the caller's stage is empty and can be cleared safely. */
+     * queue, so the caller's stage is empty and can be cleared safely. */
     image_init(&s->pixels, loader->_app);
     s->path      = NULL;
     s->error     = NULL;
@@ -171,7 +171,7 @@ void publish_stage(LoaderThread* loader, MediaStage* s)
     loader_take_device(loader);
 
     /* The nudge goes out while the stage is still under the lock: a waiter that
-       can see the queued stage has therefore also had the message posted. */
+     * can see the queued stage has therefore also had the message posted. */
     AcquireSRWLockExclusive(&loader->_lock);
     publish_stage_locked(loader, s);
     loader_nudge_locked(loader, LOADER_NUDGE_STAGE);
@@ -232,7 +232,7 @@ static DWORD worker_idle_ms(Config* cfg)
 }
 
 /* A parked worker the pool no longer needs: it is woken, joined and freed.
-   Caller does not hold g_pool_lock and the worker is attached to no loader. */
+ * Caller does not hold g_pool_lock and the worker is attached to no loader. */
 static void worker_join_and_free(LoaderWorker* w)
 {
     w->_quit = true;
@@ -246,7 +246,7 @@ static void worker_join_and_free(LoaderWorker* w)
 }
 
 /* A worker coming back to the pool keeps only the idle timeout read from the app
-   that last used it: a retired loader has no window, the app still has the settings. */
+ * that last used it: a retired loader has no window, the app still has the settings. */
 static void worker_detach(LoaderWorker* w, LoaderThread* loader)
 {
     if (loader) w->_idle_ms = worker_idle_ms(app_config(loader->_app));
@@ -254,8 +254,8 @@ static void worker_detach(LoaderWorker* w, LoaderThread* loader)
 }
 
 /* Hand a worker back to the pool: its body is over, so it leaves its app's live
-   list and the app may close from here on. A full pool makes room for it by joining
-   an idle parked worker. Caller holds no pool lock. */
+ * list and the app may close from here on. A full pool makes room for it by joining
+ * an idle parked worker. Caller holds no pool lock. */
 static void worker_park(LoaderWorker* w)
 {
     LoaderThread* loader  = w->_loader;
@@ -271,7 +271,7 @@ static void worker_park(LoaderWorker* w)
     }
 
     /* Detached before the pool is touched: a pool member is claimable the
-       moment it is in it. */
+     * moment it is in it. */
     worker_detach(w, loader);
 
     AcquireSRWLockExclusive(&g_pool_lock);
@@ -283,7 +283,7 @@ static void worker_park(LoaderWorker* w)
 }
 
 /* An idle parked worker takes itself out of the pool. false: the pool is being
-   cleared (its owner joins it) or a loader claimed it while it was timing out. */
+ * cleared (its owner joins it) or a loader claimed it while it was timing out. */
 static bool worker_retire(LoaderWorker* w)
 {
     int at = -1;
@@ -298,7 +298,7 @@ static bool worker_retire(LoaderWorker* w)
 }
 
 /* A worker thread: wait to be claimed, run that loader, then park or exit. A
-   parked worker that gets no claim within the idle timeout ends on its own. */
+ * parked worker that gets no claim within the idle timeout ends on its own. */
 static DWORD WINAPI worker_loop(LPVOID arg)
 {
     TRACE_THREAD_CRASHES_BEGIN();
@@ -317,7 +317,7 @@ static DWORD WINAPI worker_loop(LPVOID arg)
     util_thread_shutdown();   /* this thread's last-error slot */
 
     /* A worker the pool flagged is joined and freed by the pool; one that left the
-       pool on its own is nobody's to join, so it closes its handles and frees itself. */
+     * pool on its own is nobody's to join, so it closes its handles and frees itself. */
     if (!w->_quit) {
         gle_warnif(!CloseHandle(w->_claim));
         gle_warnif(!CloseHandle(w->_retired));
@@ -329,14 +329,14 @@ static DWORD WINAPI worker_loop(LPVOID arg)
 }
 
 /* Take a worker for this loader: a parked one if the pool has one, otherwise a
-   freshly created thread. NULL when a thread could not be created. */
+ * freshly created thread. NULL when a thread could not be created. */
 static LoaderWorker* worker_take(LoaderThread* loader)
 {
     app_assert(loader != NULL);
 
     /* A retired loader claims no worker: its media is gone and nothing is left
-       to decode or pump. Callers hold loader->_lock, so the flags are read here
-       without taking it again. */
+     * to decode or pump. Callers hold loader->_lock, so the flags are read here
+     * without taking it again. */
     if (loader->_stop_requested || !loader->_owner_window) return NULL;
 
     Application* app = loader->_app;
@@ -378,7 +378,7 @@ static LoaderWorker* worker_take(LoaderThread* loader)
     }
 
     /* Attached before the wake: a worker stands on its app's live list while a
-       body of it runs. */
+     * body of it runs. */
     AcquireSRWLockExclusive(&app->_worker_lock);
     w->_app    = app;
     w->_loader = loader;
@@ -392,7 +392,7 @@ static LoaderWorker* worker_take(LoaderThread* loader)
 }
 
 /* Empty the pool: every parked worker exits and its handle goes with it. A worker
-   still running a loader is not here: it retired before its app closed. */
+ * still running a loader is not here: it retired before its app closed. */
 void loader_pool_clear(void)   // [lock]
 {
     LoaderWorker* idle[LOADER_WORKER_POOL];
@@ -411,10 +411,10 @@ void loader_pool_clear(void)   // [lock]
 /* ------------------------------------------------------------ the pump */
 
 /* Does this loader still have a pump to run? The decoder of a video lives in its
-   loader thread, and the frames of an animation are read there while the item is
-   on screen. An item kept only in the preload cache has neither, and neither has
-   a layered still: its recompose is a request, not a loop. A request waiting for
-   a recompose needs a thread of its own. Caller does not hold loader->_lock. */
+ * loader thread, and the frames of an animation are read there while the item is
+ * on screen. An item kept only in the preload cache has neither, and neither has
+ * a layered still: its recompose is a request, not a loop. A request waiting for
+ * a recompose needs a thread of its own. Caller does not hold loader->_lock. */
 static bool pump_needed(LoaderThread* loader)
 {
     AcquireSRWLockExclusive(&loader->_lock);
@@ -426,7 +426,7 @@ static bool pump_needed(LoaderThread* loader)
 }
 
 /* Take the recompose the UI thread queued, if one is waiting. The caller owns the
-   array this returns. Caller does not hold loader->_lock. */
+ * array this returns. Caller does not hold loader->_lock. */
 static bool take_wanted_layers(LoaderThread* loader, LayerState** out, int* out_count)
 {
     app_assert(loader != NULL);
@@ -447,8 +447,8 @@ static bool take_wanted_layers(LoaderThread* loader, LayerState** out, int* out_
 }
 
 /* Compose the layered picture of an open context once more, with the visibility
-   the UI thread asked for: only the handler's frame entry point runs, the file is
-   not read again. `want` is the caller's request array; it is released here. */
+ * the UI thread asked for: only the handler's frame entry point runs, the file is
+ * not read again. `want` is the caller's request array; it is released here. */
 static void recompose_picture(LoaderThread* loader, LayerState* want, int want_count)
 {
     app_assert(loader != NULL);
@@ -537,10 +537,10 @@ static void loader_pump_loop(LoaderThread* loader)
 }
 
 /* A loader with nothing left to run gives its worker back before it is seen at
-   rest: the decode ended and the item is off screen, or its picture is a layered
-   still whose recompose claims a worker only when a layer is flipped. The body of
-   the worker keeps touching the loader after that; `loader_thread_fini` waits for
-   `_finished_event` before letting the loader go. */
+ * rest: the decode ended and the item is off screen, or its picture is a layered
+ * still whose recompose claims a worker only when a layer is flipped. The body of
+ * the worker keeps touching the loader after that; `loader_thread_fini` waits for
+ * `_finished_event` before letting the loader go. */
 static void release_worker_if_no_pump(LoaderThread* loader)
 {
     AcquireSRWLockExclusive(&loader->_lock);
@@ -569,8 +569,8 @@ static int loader_body_count(LoaderThread* loader)                              
 }
 
 /* Every claim of a worker runs a body on it; the count of bodies in flight is
-   what `loader_thread_fini` waits for. The last body of a loader whose item the UI
-   thread retired closes the loader and releases that item with it. */
+ * what `loader_thread_fini` waits for. The last body of a loader whose item the UI
+ * thread retired closes the loader and releases that item with it. */
 static void loader_thread_body(LoaderThread* loader, LoaderWorker* worker)
 {
     loader_body_impl(loader, worker);
@@ -578,18 +578,18 @@ static void loader_thread_body(LoaderThread* loader, LoaderWorker* worker)
     AcquireSRWLockExclusive(&loader->_lock);
     if (loader->_bodies > 0) loader->_bodies--;
     /* Only the last body of the loader releases the item: one ending while
-       another is still running leaves the ownership where it is. */
+     * another is still running leaves the ownership where it is. */
     Media* retired = (loader->_bodies == 0) ? loader->_media_owned : NULL;
     if (retired) loader->_media_owned = NULL;
     /* The worker this body runs on still belongs to the loader being closed: it
-       is taken off it here, so the close never joins the thread it is called on. */
+     * is taken off it here, so the close never joins the thread it is called on. */
     LoaderWorker* self = (retired && loader->_worker == worker) ? worker : NULL;
     if (self) {
         loader->_worker       = NULL;
         loader->_thread_is_up = false;
     }
     /* Announced before the count can be seen at rest: a closer that met this body
-       at rest never touches an event this thread is still using. */
+     * at rest never touches an event this thread is still using. */
     gle_warnif(!SetEvent(loader->_finished_event));
     ReleaseSRWLockExclusive(&loader->_lock);
 
@@ -610,9 +610,9 @@ static void loader_body_impl(LoaderThread* loader, LoaderWorker* worker)
     cookie.worker = worker;
 
     /* A claimed worker decodes the file once. A loader whose decode ended and
-       whose item came back on screen is claimed again, for the pump alone. A loader
-       already stopped - its item retired before this body got to it - decodes
-       nothing: its media is gone. */
+     * whose item came back on screen is claimed again, for the pump alone. A loader
+     * already stopped - its item retired before this body got to it - decodes
+     * nothing: its media is gone. */
     AcquireSRWLockExclusive(&loader->_lock);
     Window* win   = loader->_owner_window;
     bool fresh    = loader->_status == LOADER_PENDING && !loader->_stop_requested && win;
@@ -626,7 +626,7 @@ static void loader_body_impl(LoaderThread* loader, LoaderWorker* worker)
         gle_warnif(!SetEvent(loader->_state_event));
 
         /* The sniff decides who serves the file: a video is decoded here, everything
-           else by a format handler. */
+         * else by a format handler. */
         MediaProbe probe;
         memset(&probe, 0, sizeof(probe));
         if (mediatype_probe_file(app_config(loader->_app), loader->_path, &probe)) {
@@ -641,7 +641,7 @@ static void loader_body_impl(LoaderThread* loader, LoaderWorker* worker)
                               &probe, &stage, decode_cancel, &cookie, true);
 
         /* The worker is handed back when this body ends, after the pump: whoever
-           sees the loader at rest sees the worker free too. */
+         * sees the loader at rest sees the worker free too. */
         loader_take_device(loader);
         AcquireSRWLockExclusive(&loader->_lock);
         if (st < 0) {
@@ -649,13 +649,13 @@ static void loader_body_impl(LoaderThread* loader, LoaderWorker* worker)
             loader->_status = LOADER_FAILED;
         } else if (loader->_stop_requested) {
             /* The UI thread abandoned this decode before it finished: the work is
-            undone and nothing is handed over. */
+             * undone and nothing is handed over. */
             loader_clear_stage(&stage);
         } else {
             loader->_status = (st == 1) ? LOADER_LOADED : LOADER_FAILED;
             publish_stage_locked(loader, &stage);
             /* Posted before the status can be seen: whoever waits for the loader to
-               come to rest also gets the message that carries the stage. */
+             * come to rest also gets the message that carries the stage. */
             loader_nudge_locked(loader, (st == 1) ? LOADER_NUDGE_STAGE : LOADER_NUDGE_OVERLAY);
         }
         loader->_overlay_armed = false;
@@ -667,7 +667,7 @@ static void loader_body_impl(LoaderThread* loader, LoaderWorker* worker)
     loader_pump_loop(loader);
 
     /* Nothing is left to pump: the worker this body ran on is offered back to the
-       pool, so the loader holds no thread once its item comes back on screen. */
+     * pool, so the loader holds no thread once its item comes back on screen. */
     release_worker_if_no_pump(loader);
     gle_warnif(!SetEvent(loader->_state_event));
 
@@ -741,9 +741,9 @@ bool loader_thread_init(LoaderThread* loader, struct Media* media,
 }
 
 /* Retire the item this loader decodes from the calling thread: everything it holds
-   that the UI thread owns is gone already, so only the stop needs to be signalled.
-   A body still running keeps the object: it closes the loader and frees the item
-   when it ends. false: nothing is in flight, the caller frees the item itself. */
+ * that the UI thread owns is gone already, so only the stop needs to be signalled.
+ * A body still running keeps the object: it closes the loader and frees the item
+ * when it ends. false: nothing is in flight, the caller frees the item itself. */
 bool loader_take_media(LoaderThread* loader, struct Media* media)   // [lock]
 {
     app_assert(loader != NULL);
@@ -758,7 +758,7 @@ bool loader_take_media(LoaderThread* loader, struct Media* media)   // [lock]
     loader->_stop_requested = true;
     loader->_media_owned    = media;
     /* The item's body is trash to this thread from now on: only `_media_owned`
-       refers to it, and only the loader's last body touches it. */
+     * refers to it, and only the loader's last body touches it. */
     loader->_media          = NULL;
     /* Nothing a body still running may read: the window goes with the item. */
     loader->_owner_window   = NULL;
@@ -772,7 +772,7 @@ bool loader_take_media(LoaderThread* loader, struct Media* media)   // [lock]
 #endif // !WITHOUT_TESTS
 
     /* Can only release lock now. Otherwise, a fast thread may have
-       already CloseHandle'd the events. */
+     * already CloseHandle'd the events. */
     ReleaseSRWLockExclusive(&loader->_lock);
     return true;
 }
@@ -785,14 +785,14 @@ void loader_thread_fini(LoaderThread* loader)
     loader->_stop_requested = true;
 #ifndef WITHOUT_TESTS
     /* A held decode only leaves its boundary through the gate: opening it here
-       lets the worker see the stop. */
+     * lets the worker see the stop. */
     if (loader->_hold_gate) gle_warnif(!SetEvent(loader->_hold_gate));
 #endif // !WITHOUT_TESTS
     ReleaseSRWLockExclusive(&loader->_lock);
 
     /* A body outlives the worker that handed itself back to the pool: it is still
-       pumping. Every body claimed by this loader is counted; the wake is repeated
-       until each of them has seen the stop and ended. */
+     * pumping. Every body claimed by this loader is counted; the wake is repeated
+     * until each of them has seen the stop and ended. */
     while (loader_body_count(loader) > 0) {
         gle_warnif(!SetEvent(loader->_queue_event));                        /* the pump sees the stop */
         gle_warnif(WaitForSingleObject(loader->_finished_event, 100) == WAIT_FAILED);
@@ -859,8 +859,8 @@ void loader_set_displayed(LoaderThread* loader, bool displayed)                /
     loader->_displayed = displayed;
 
     /* A cached item that comes back on screen needs a worker again: the one that
-       ended its decode went back to the pool. A layered still does not: it has no
-       pump, and a recompose claims a worker when one is asked for. */
+     * ended its decode went back to the pool. A layered still does not: it has no
+     * pump, and a recompose claims a worker when one is asked for. */
     LoaderWorker* w = NULL;
     if (displayed && !loader->_thread_is_up && !loader->_stop_requested &&
         !loader->_layered_still) {
@@ -875,7 +875,7 @@ void loader_set_displayed(LoaderThread* loader, bool displayed)                /
     ReleaseSRWLockExclusive(&loader->_lock);
 
     /* The wake re-runs the pump decision: a cached item has no pump to run and
-       hands its worker back. */
+     * hands its worker back. */
     if (wake && loader->_queue_event) gle_warnif(!SetEvent(loader->_queue_event));
 }
 
@@ -898,7 +898,7 @@ bool loader_holds_worker(LoaderThread* loader)                                 /
 }
 
 /* Take the open context of a layered picture into the loader: everything a
-   recompose needs is here, so a visibility flip never reads the file again. */
+ * recompose needs is here, so a visibility flip never reads the file again. */
 void loader_hold_layers(LoaderThread* loader, const Loader* handler, LoaderCtx* ctx,
                         const LoaderInfo* info, MediaFormat format, MediaKind kind)
 {
@@ -918,9 +918,9 @@ void loader_hold_layers(LoaderThread* loader, const Loader* handler, LoaderCtx* 
 }
 
 /* Queue a recompose of the layered picture this loader decoded, then make a
-   worker run it: the open context is driven again, the file is not read. A worker
-   is claimed when none is up; the recompose hands it back when it is the only
-   work left. false when no context is open, so nothing runs. */
+ * worker run it: the open context is driven again, the file is not read. A worker
+ * is claimed when none is up; the recompose hands it back when it is the only
+ * work left. false when no context is open, so nothing runs. */
 bool loader_recompose(LoaderThread* loader, const LayerState* want, int count)  // [lock]
 {
     app_assert(loader != NULL);
@@ -1037,8 +1037,8 @@ static bool loader_flag(LoaderThread* loader, bool* field)
 }
 
 /* Block until the loader's state satisfies the predicate. Each SetEvent of
-   _state_event wakes exactly one waiter, so the wait is repeated whenever a
-   wake-up did not satisfy the predicate. */
+ * _state_event wakes exactly one waiter, so the wait is repeated whenever a
+ * wake-up did not satisfy the predicate. */
 typedef bool (*LoaderPredicate)(LoaderThread*);
 
 static bool loader_wait(LoaderThread* loader, LoaderPredicate pred, int timeout_ms)
@@ -1077,7 +1077,7 @@ void test_loader_hold_upcoming(bool hold)          // [lock]
 }
 
 /* One unit of work of a held decode: it runs to the next boundary and sits there
-   again. false when the decode came to rest instead of sitting. */
+ * again. false when the decode came to rest instead of sitting. */
 bool test_loader_step(LoaderThread* loader)          // [lock]
 {
     app_assert(loader != NULL);
@@ -1109,8 +1109,8 @@ bool test_loader_held(LoaderThread* loader)        // [lock]
 }
 
 /* Block until this held decode has reached a unit of work and is waiting there.
-   A decode created while the hold is on is marked held before its worker runs, so
-   `_held` alone says nothing about the decode having started. */
+ * A decode created while the hold is on is marked held before its worker runs, so
+ * `_held` alone says nothing about the decode having started. */
 bool test_loader_wait_sitting(LoaderThread* loader, int timeout_ms) // [lock]
 {
     app_assert(loader != NULL);
@@ -1129,7 +1129,7 @@ bool test_loader_decode_now(Config* cfg, const char* path, MediaStage* out)
     MediaProbe probe;
     memset(&probe, 0, sizeof(probe));
     mediatype_probe_file(cfg, path, &probe);      /* decode_media frees the probe, whatever
-                                                the sniff found */
+                                                   * the sniff found */
     return decode_media(cfg, test_app(), path, &probe, out, NULL, NULL, false) == 1;
 }
 
@@ -1144,7 +1144,7 @@ DWORD test_loader_thread_id(LoaderThread* loader)                             //
 }
 
 /* The decode context this loader kept open for a layered picture, NULL when none
-   is kept. */
+ * is kept. */
 LoaderCtx* test_loader_layer_ctx(LoaderThread* loader)                        // [lock]
 {
     app_assert(loader != NULL);
@@ -1174,7 +1174,7 @@ static bool pred_recomposed_resting(LoaderThread* l)
 }
 
 /* Block until every recompose asked for has run and its worker is back in the
-    pool. */
+ * pool. */
 bool test_loader_wait_recomposed(LoaderThread* loader, int timeout_ms)        // [lock]
 {
     return loader_wait(loader, pred_recomposed_resting, timeout_ms);

@@ -9,9 +9,9 @@
 #include "../util.h"
 
 /* --------------------------------------------------------------------------
-   fixtures_rast.c - Sun Raster fixtures for the sun raster reader.
-   doc/decoders/rast.md.
-   -------------------------------------------------------------------------- */
+ * fixtures_rast.c - Sun Raster fixtures for the sun raster reader.
+ * doc/decoders/rast.md.
+ * -------------------------------------------------------------------------- */
 
 const RastSpec RAST_MONO    = { "rast_mono.ras",    24, 16,  1, 1, 0,   0, 140, -1, -1, 0, 0, -1, 0 };
 const RastSpec RAST_4BIT    = { "rast_4bit.ras",    13,  7,  4, 1, 0,   0, 141, -1, -1, 0, 0, -1, 0 };
@@ -47,8 +47,8 @@ size_t fixture_rast_row_bytes(int w, int depth)
 }
 
 /* The index or component the picture stores at (x,y). A flat picture stores
-   `flat` everywhere except its first pixel, which stores 128 - the escape
-   value - so the run-length fixtures exercise the literal escape. */
+ * `flat` everywhere except its first pixel, which stores 128 - the escape
+ * value - so the run-length fixtures exercise the literal escape. */
 unsigned int fixture_rast_index(const RastSpec* s, int x, int y)
 {
     app_assert(s != NULL);
@@ -98,8 +98,8 @@ pixel_bgra fixture_rast_pixel(const RastSpec* s, int x, int y)
         }
 
         /* A 32-bit picture is drawn opaque when every alpha byte is the same or
-           when the pixels the alpha hides differ in colour; otherwise the stored
-           alpha shows. */
+         * when the pixels the alpha hides differ in colour; otherwise the stored
+         * alpha shows. */
         if (s->depth == 32) {
             bool opaque = (s->alpha_flat >= 0) || (s->alpha_clear > 0 && s->flat < 0);
             a = opaque ? 255 : fixture_rast_alpha(s, x, y);
@@ -212,8 +212,8 @@ static void fill_pixels(const RastSpec* s, unsigned char* px)
 }
 
 /* Sun's run-length encoding: a run of two or more equal bytes is
-   `128 (length - 1) value`; a lone 128 is `128 0`; any other lone byte is
-   written as itself. */
+ * `128 (length - 1) value`; a lone 128 is `128 0`; any other lone byte is
+ * written as itself. */
 static void put_rle(Buf* b, const unsigned char* src, size_t n)
 {
     size_t i = 0;

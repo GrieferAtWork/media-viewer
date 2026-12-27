@@ -15,8 +15,8 @@
 #include "../util.h"
 
 /* Phase 8 (gif): what the decoder learns from the header, how frames composite
-   onto the canvas, and how the loader interface's statuses, seeking and
-   cancellation behave for a gif. */
+ * onto the canvas, and how the loader interface's statuses, seeking and
+ * cancellation behave for a gif. */
 
 /* ---------------------------------------------------------------- helpers */
 
@@ -473,7 +473,7 @@ static void t8_30_a_frame_palette_overrides_the_global_one(void)
     st = l->next(ctx, &out, &fi, NULL, NULL);
     expect(st == LOAD_OK, "the second frame failed: %s", util_last_error());
     /* Its pixels are index 1, which in the frame's own four-entry table is
-       the colour of global index 101. */
+     * the colour of global index 101. */
     expect_flat(&out, 101, "local_palette.gif frame 1 (local palette)");
 
     image_fini(&out);
@@ -541,7 +541,7 @@ static void t8_33_frame_data_short_of_its_pixels(void)
     if (gif_open("short_frame.gif", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
 
     /* The block stream is complete: the index knows one 8x8 frame. Its stream
-       holds only 16 pixels, so decoding is where the file gives up. */
+     * holds only 16 pixels, so decoding is where the file gives up. */
     expect(info.frames == 1, "short_frame.gif reports %d frames", info.frames);
 
     Image out;
@@ -654,7 +654,7 @@ static void t8_36_streaming_reuses_one_buffer(void)
     FrameInfo fi;
 
     /* Frame 0 is kept by the context for the loop; the caller's buffer is
-       refilled in place for every following frame. */
+     * refilled in place for every following frame. */
     LoadStatus st = l->first(ctx, &out, false, &fi, NULL, NULL);
     expect(st == LOAD_OK, "first() failed: %s", util_last_error());
     pixel_bgra* buffer = out.bgra;

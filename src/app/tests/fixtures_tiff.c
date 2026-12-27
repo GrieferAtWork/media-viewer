@@ -13,19 +13,19 @@
 #include "../util.h"
 
 /* --------------------------------------------------------------------------
-    | page                | stored as                                  |
-    |-------------------|----------------------------------------------|
-    | 8-bit palette      | one index per pixel, Colormap of 256 RGB    |
-    |                    | triples; the index is fixture_tiff_index     |
-    | 1-bit bilevel      | 0 = black, 1 = white, MSB first              |
-    | 8-bit gray         | the luminance of the seeded colour           |
-    | 8-bit RGB/RGBA     | fixture_expected_pixel; RGBA carries         |
-    |                    | associated (pre-multiplied) alpha from       |
-    |                    | fixture_alpha_at                             |
+ * | page                | stored as                                  |
+ * |-------------------|----------------------------------------------|
+ * | 8-bit palette      | one index per pixel, Colormap of 256 RGB    |
+ * |                    | triples; the index is fixture_tiff_index     |
+ * | 1-bit bilevel      | 0 = black, 1 = white, MSB first              |
+ * | 8-bit gray         | the luminance of the seeded colour           |
+ * | 8-bit RGB/RGBA     | fixture_expected_pixel; RGBA carries         |
+ * |                    | associated (pre-multiplied) alpha from       |
+ * |                    | fixture_alpha_at                             |
 
-   A page is written with TIFFWriteScanline row by row, or - when it has a tile
-   size - tile by tile. fixture_tiff_pixel is what the assertions read back.
-   -------------------------------------------------------------------------- */
+ * A page is written with TIFFWriteScanline row by row, or - when it has a tile
+ * size - tile by tile. fixture_tiff_pixel is what the assertions read back.
+ * -------------------------------------------------------------------------- */
 
 /* libtiff's RGBA reader passes associated alpha through unchanged. */
 static int assoc_channel(int v, int a)
@@ -90,7 +90,7 @@ static void pixel_samples(const TiffPageSpec* s, int x, int y, int* v)
 static bool tiff_set_fields(TIFF* tif, const TiffPageSpec* s)
 {
     /* A tiled page still declares its whole size; the tiles only say how the
-       pixels are stored. */
+     * pixels are stored. */
     TIFFSetField(tif, TIFFTAG_IMAGEWIDTH,  (uint32_t)s->w);
     TIFFSetField(tif, TIFFTAG_IMAGELENGTH, (uint32_t)s->h);
     if (s->tile_w > 0) {
@@ -194,7 +194,7 @@ static bool tiff_write_tiles(TIFF* tif, const TiffPageSpec* s)
 }
 
 /* JBIG has no scanline encoder in libtiff: the picture goes out as one strip
-   holding the whole BIE. */
+ * holding the whole BIE. */
 static bool tiff_write_jbig_strip(TIFF* tif, const TiffPageSpec* s)
 {
     size_t row_bytes = (size_t)((s->w + 7) / 8);
@@ -229,7 +229,7 @@ static bool tiff_write_page(TIFF* tif, const TiffPageSpec* s)
 }
 
 /* A page written through libtiff with BitsPerSample rewritten in the directory:
-   the pixels stay byte-aligned, only the declared sample width changes. */
+ * the pixels stay byte-aligned, only the declared sample width changes. */
 static bool fixture_write_tiff_declared_bits(const char* source, const char* name, int bits)
 {
     app_assert(source != NULL);
@@ -429,7 +429,7 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_tiff_be_tif)
 DEFINE_REQUIRE_FIXTURE(require_fixture_tiff_12bit_tif)
 {
     /* tiff_gray.tif with BitsPerSample rewritten to 12: libtiff reads the
-       directory and then refuses the raster. */
+     * directory and then refuses the raster. */
     require_fixture_tiff_gray_tif();
     fixture_write_tiff_declared_bits("tiff_gray.tif", "tiff_12bit.tif", 12);
 }
@@ -437,7 +437,7 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_tiff_12bit_tif)
 DEFINE_REQUIRE_FIXTURE(require_fixture_tiff_dng_tif)
 {
     /* A DNG behind a TIFF extension: libtiff reads its directory but cannot
-       rasterise the raw photometric interpretation, so libraw decodes it. */
+     * rasterise the raw photometric interpretation, so libraw decodes it. */
     require_fixture_raw_plain_dng();
 
     char*  path  = fixture_path("raw_plain.dng");
@@ -451,7 +451,7 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_tiff_dng_tif)
 DEFINE_REQUIRE_FIXTURE(require_fixture_tiff_cut_tif)
 {
     /* A TIFF cut short at the end: libtiff writes pixel data before the
-       directory, so the tail of the file (the last directory) is missing. */
+     * directory, so the tail of the file (the last directory) is missing. */
     require_fixture_tiff_rgb_tif();
 
     char* path = fixture_path("tiff_rgb.tif");

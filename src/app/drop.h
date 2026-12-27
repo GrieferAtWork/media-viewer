@@ -14,14 +14,14 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
 #endif /* APP_WINDOW_FWD */
 
 /* --------------------------------------------------------------------------
-   drop.c - the drop target of one window: the shell's WM_DROPFILES file list
-   (DragAcceptFiles) and the OLE IDropTarget registered on the window. A dropped
-   entry that is a file becomes the window's content, the same way a file given
-   on the command line does. doc/drop.md.
-   -------------------------------------------------------------------------- */
+ * drop.c - the drop target of one window: the shell's WM_DROPFILES file list
+ * (DragAcceptFiles) and the OLE IDropTarget registered on the window. A dropped
+ * entry that is a file becomes the window's content, the same way a file given
+ * on the command line does. doc/drop.md.
+ * -------------------------------------------------------------------------- */
 
 /* The bytes of one dropped file, pushed through a named pipe by the target's
-   feeder thread. */
+ * feeder thread. */
 typedef struct DropFeed {
     HANDLE  _pipe;    /* [0..1] [owned] the write end of the pipe: taken by whoever closes it */
     Buf     _bits;    /* [owned] the contents, taken by the drop thread: released by the feeder */
@@ -39,13 +39,13 @@ typedef struct DropTarget {
 } DropTarget;
 
 /* Make `window` accept dropped files: DragAcceptFiles for the shell's message,
-   RegisterDragDrop for the OLE target. false when the OLE registration fails;
-   the shell path still works then. */
+ * RegisterDragDrop for the OLE target. false when the OLE registration fails;
+ * the shell path still works then. */
 bool drop_target_init(DropTarget* target, Window* window);
 void drop_target_fini(DropTarget* target);
 
 /* The file list WM_DROPFILES carries: the first entry that is a file, and not a
-   directory, is opened. The handle is released. */
+ * directory, is opened. The handle is released. */
 void drop_shell_files(Window* window, HDROP hdrop);
 
 #ifndef WITHOUT_TESTS

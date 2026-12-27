@@ -22,8 +22,8 @@
 #include "../util.h"
 
 /* Phase 4 asserts the decoded pixels and the composite that puts them on
-   screen: every fixture's expected colour comes from fixture_expected_pixel,
-   so a format is golden only when the decoder reproduces it exactly. */
+ * screen: every fixture's expected colour comes from fixture_expected_pixel,
+ * so a format is golden only when the decoder reproduces it exactly. */
 
 /* 20 probe coordinates in a 0..7 grid, scaled to the image being checked. */
 static const int kProbe[20][2] = {
@@ -39,9 +39,9 @@ static void expect_decoded(Window* win, const char* fixture)
 }
 
 /* Golden check: size, RGBA shape and 20 exact probe pixels. `block` > 0 means
-   the fixture's colour is a function of the block coordinate (JPEG).
-   `tolerance` is 0 for lossless formats; a lossy format carries a per-channel
-   bound. */
+ * the fixture's colour is a function of the block coordinate (JPEG).
+ * `tolerance` is 0 for lossless formats; a lossy format carries a per-channel
+ * bound. */
 static void expect_golden_pixels(Window* win, const char* fixture, unsigned int seed,
                                  int w, int h, int block, int tolerance)
 {
@@ -72,7 +72,7 @@ static void expect_golden_pixels(Window* win, const char* fixture, unsigned int 
 }
 
 /* Every 8x8 macroblock of the JPEG fixture carries one colour, so the decoded
-   block has to come back flat as well. */
+ * block has to come back flat as well. */
 static void expect_flat_blocks(const Image* im, int block)
 {
     for (int by = 0; by + block <= im->h; by += block) {
@@ -88,8 +88,8 @@ static void expect_flat_blocks(const Image* im, int block)
 }
 
 /* The pixels inside the display rectangle are the image, composited opaquely.
-   The rectangle is the image clipped to the display area, so the clipped-away
-   part is the difference between the image size and the visible size. */
+ * The rectangle is the image clipped to the display area, so the clipped-away
+ * part is the difference between the image size and the visible size. */
 static void expect_screen_matches_image(Window* win, const Frame* f, const Image* im)
 {
     int x0, y0, x1, y1;
@@ -134,7 +134,7 @@ static void t4_1_bmp_decodes_pixel_exact(Window* win)
     expect_screen_matches_image(win, f, im);
 
     /* A still image is not video or animation, so the default bar rule hides
-       the control bar and the whole client area is the display area. */
+     * the control bar and the whole client area is the display area. */
     expect(!ui_bar_is_visible(window_bar(win)), "the control bar is shown for a still image");
     expect_display_background(f, 0, 0, 31, 31);
 
@@ -150,7 +150,7 @@ static void t4_2_jpeg_macroblocks_survive(Window* win)
     expect(test_media_format(render_media(window_render(win))) == FMT_JPG, "the jpg fixture was identified as %s",
            mediatype_format_name(test_media_format(render_media(window_render(win)))));
     /* Quality 100 leaves a flat block at most one LSB off its source colour;
-       the macroblock structure is still exact. */
+     * the macroblock structure is still exact. */
     expect_golden_pixels(win, "blocks32.jpg", 2, 32, 32, 8, 1);
     expect_flat_blocks(im, 8);
     expect_screen_matches_image(win, f, im);
@@ -238,7 +238,7 @@ static void t4_7_grayscale_png_expands(Window* win)
 {
     require_fixture_gray8_png();
     /* libpng's grayscale PNG: the expand + gray-to-rgb transforms must produce
-       three identical channels with a full alpha. */
+     * three identical channels with a full alpha. */
     Frame* f = test_scene(win, "gray8.png", 640, 480);
     const Image* im = test_media_image(render_media(window_render(win)));
     expect_decoded(win, "gray8.png");
@@ -293,7 +293,7 @@ static void t4_8_alpha_survives_decode(Window* win)
         }
 
         /* Alpha-aware compositing: over a solid media background a pixel with
-           alpha a shows (rgb*a + bg*(255-a) + 127)/255. */
+         * alpha a shows (rgb*a + bg*(255-a) + 127)/255. */
         config_set(cfg, "media-background-mode", "solid");
         test_config_set_colour(cfg, "media-background", color_bgr_of(50, 100, 200));
         ui_invalidate(window_render(win));
@@ -356,7 +356,7 @@ static void t4_9_16bit_samples_round(Window* win)
         }
 
         /* Every sample in this fixture ends in 0xFF, so rounding always differs
-           from taking the high byte: no probe can pass on truncation. */
+         * from taking the high byte: no probe can pass on truncation. */
         expect(truncation_matches == 0, "%d probe channels decoded by truncation", truncation_matches);
 
         expect_screen_matches_image(win, f, im);
@@ -371,7 +371,7 @@ static void t4_10_psd_three_planes(Window* win)
 {
     require_fixture_sample_psd();
     /* doc/decoders/psd.md describes this fixture: 12x9, one full-canvas layer
-       with three uncompressed 8-bit planes (R, G, B) and no alpha channel. */
+     * with three uncompressed 8-bit planes (R, G, B) and no alpha channel. */
     Frame* f = test_scene(win, "sample.psd", 640, 480);
     const Image* im = test_media_image(render_media(window_render(win)));
     expect_decoded(win, "sample.psd");
@@ -407,7 +407,7 @@ static void t4_11_corrupt_file_reports_library_message(Window* win)
            mediatype_format_name(test_media_format(render_media(window_render(win)))));
 
     /* The message is the library's own: libpng reads the header, then fails in
-       the image data with "Read Error". */
+     * the image data with "Read Error". */
     expect(err && strstr(err, "libpng") != NULL, "the message does not name the library: \"%s\"", err ? err : "(empty)");
     expect(err && strstr(err, "Read Error") != NULL, "the message does not carry libpng's text: \"%s\"", err ? err : "(empty)");
     /* The file is named by its name only, never by the directory it lives in. */
@@ -495,8 +495,8 @@ static void t4_12_extreme_sizes_decode(Window* win)
     test_frame_free(f);
 
     /* A media bigger than the window is not a limit anywhere: the buffer is
-       w*h*4 bytes on the heap, and only the part that fits on screen is
-       composited. */
+     * w*h*4 bytes on the heap, and only the part that fits on screen is
+     * composited. */
     f = test_scene(win, "media1200x600.ppm", 640, 480);
     const Image* big = test_media_image(render_media(window_render(win)));
     expect_decoded(win, "media1200x600.ppm");
@@ -542,7 +542,7 @@ static void t4_13_open_externally_control(Window* win)
            "clicking the control ran no command");
 
     /* A decoded image has nothing to open: the control is not shown, and a
-       hidden control cannot be clicked. */
+     * hidden control cannot be clicked. */
     test_media_clear(render_media(window_render(win)));
     Frame* good = test_scene(win, "seed8.png", 640, 480);
     expect(!test_ui_control_is_shown(test_media_open_button(media_overlay(render_media(window_render(win))))),
@@ -556,8 +556,8 @@ static void t4_13_open_externally_control(Window* win)
 }
 
 /* --------------------------------- T4.15 wrapped error text stays inside the
-   display area: each line is measured with the font that draws it, so no glyph
-   can cross the padding into the display background. */
+ * display area: each line is measured with the font that draws it, so no glyph
+ * can cross the padding into the display background. */
 
 static void t4_15_error_text_stays_inside_the_display_area(Window* win)
 {
@@ -586,7 +586,7 @@ static void t4_15_error_text_stays_inside_the_display_area(Window* win)
 }
 
 /* ------------------------------- T4.25 one channel: a grayscale JPEG is a
-   gray triple, and the 8x8 blocks stay flat. */
+ * gray triple, and the 8x8 blocks stay flat. */
 
 static void t4_25_grayscale_jpeg_expands_to_gray(void)
 {
@@ -618,7 +618,7 @@ static void t4_25_grayscale_jpeg_expands_to_gray(void)
 }
 
 /* ------------------------------- T4.26 four channels: a CMYK JPEG's key
-   sample scales every primary down, and the blocks stay flat. */
+ * sample scales every primary down, and the blocks stay flat. */
 
 static void t4_26_cmyk_jpeg_applies_its_key(void)
 {
@@ -643,8 +643,8 @@ static void t4_26_cmyk_jpeg_applies_its_key(void)
         fixture_cmyk_pixel(2u, x, y, &er, &eg, &eb);
 
         /* Each sample comes back within one unit of what was written, and the
-           key multiplies it, so a channel can be off by two. Ignoring the key
-           would put the channels off by more than a hundred. */
+         * key multiplies it, so a channel can be off by two. Ignoring the key
+         * would put the channels off by more than a hundred. */
         expect_image_close(im, x, y, x, y, pixel_bgra_of(eb, eg, er, 255), 2,
                            "pixel (%d,%d), its stored CMYK samples", x, y);
     }

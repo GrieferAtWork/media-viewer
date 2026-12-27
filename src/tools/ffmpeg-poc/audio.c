@@ -1,14 +1,13 @@
 /*
  * audio.c - FFmpeg audio -> XAudio2. FFmpeg decodes, libswresample converts to
  * packed s16 stereo at the stream's rate, each decoded frame becomes one XAudio2
- * source buffer. The queued buffer count is the only throttle on reading.
- */
+ * source buffer. The queued buffer count is the only throttle on reading. */
 #include "audio.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-/* ------------------------------------------------------ voice callbacks       */
+/* ------------------------------------------------------ voice callbacks */
 
 static Audio *owner_of(IXAudio2VoiceCallback *self)
 {
@@ -58,7 +57,7 @@ static const IXAudio2VoiceCallbackVtbl g_voice_vtbl = {
     cb_buffer_start, cb_buffer_end, cb_loop_end, cb_voice_error
 };
 
-/* ------------------------------------------------------ engine creation       */
+/* ------------------------------------------------------ engine creation */
 
 static bool create_engine(Audio *a)
 {

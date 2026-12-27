@@ -22,16 +22,16 @@
 #include <math.h>
 
 /* --------------------------------------------------------------------------
-   Phase 7, the touchpad half: the frames a precision pad reports and what the
-   gesture session does with them. The bar, the clicks and the stray releases
-   are in test_phase7_input.c.
-   -------------------------------------------------------------------------- */
+ * Phase 7, the touchpad half: the frames a precision pad reports and what the
+ * gesture session does with them. The bar, the clicks and the stray releases
+ * are in test_phase7_input.c.
+ * -------------------------------------------------------------------------- */
 
 /* -------------------------------------------------------------- T7.37 */
 
 /* Two fingers on the pad carry the view with their average motion. One side of
-   the pad covers touchpad-scale-x (or -y) DPI-adjusted screen pixels, so the
-   media slides with the fingers. */
+ * the pad covers touchpad-scale-x (or -y) DPI-adjusted screen pixels, so the
+ * media slides with the fingers. */
 static void t7_37_two_finger_pan(Window* win)
 {
     require_fixture_seed8_png();
@@ -75,7 +75,7 @@ static void t7_37_two_finger_pan(Window* win)
 /* -------------------------------------------------------------- T7.38 */
 
 /* Motion below a pixel is carried into the next frame instead of rounding away,
-   so a slow slide keeps moving the media. */
+ * so a slow slide keeps moving the media. */
 static void t7_38_pan_accumulates_below_a_pixel(Window* win)
 {
     require_fixture_seed8_png();
@@ -116,7 +116,7 @@ static void t7_38_pan_accumulates_below_a_pixel(Window* win)
 /* -------------------------------------------------------------- T7.39 */
 
 /* Spreading the fingers zooms in, pinching zooms out. The factor is the exact
-   ratio of the two distances, not a zoom step. */
+ * ratio of the two distances, not a zoom step. */
 static void t7_39_spread_and_pinch_zoom(Window* win)
 {
     require_fixture_seed8_png();
@@ -153,7 +153,7 @@ static void t7_39_spread_and_pinch_zoom(Window* win)
 /* -------------------------------------------------------------- T7.40 */
 
 /* Motion needs exactly two pressed contacts: one finger, three fingers and a
-   lifted contact all do nothing. */
+ * lifted contact all do nothing. */
 static void t7_40_motion_needs_exactly_two_contacts(Window* win)
 {
     require_fixture_seed8_png();
@@ -190,7 +190,7 @@ static void t7_40_motion_needs_exactly_two_contacts(Window* win)
 /* -------------------------------------------------------------- T7.41 */
 
 /* Two fingers on the pad own the view: the wheel is ignored while the gesture
-   is on and works again when a finger lifts. */
+ * is on and works again when a finger lifts. */
 static void t7_41_wheel_is_ignored_during_a_gesture(Window* win)
 {
     require_fixture_seed8_png();
@@ -239,8 +239,8 @@ static void t7_41_wheel_is_ignored_during_a_gesture(Window* win)
 /* -------------------------------------------------------------- T7.42 */
 
 /* A pinch zooms about the fingers' midpoint, not the media centre: the pad
-   spans the monitor, so that midpoint is a point on the screen and the media
-   point under it stays under it. */
+ * spans the monitor, so that midpoint is a point on the screen and the media
+ * point under it stays under it. */
 static void t7_42_pinch_zooms_about_the_finger_midpoint(Window* win)
 {
     require_fixture_seed8_png();
@@ -257,7 +257,7 @@ static void t7_42_pinch_zooms_about_the_finger_midpoint(Window* win)
     touchpad_motion_apply(window_touchpad(win), 2, frame, pad, pad);
 
     /* The midpoint of the fingers, mapped onto the monitor and then into the
-       window's client area. */
+     * window's client area. */
     RECT mon;
     window_monitor_rect(win, &mon);
     POINT anchor;
@@ -286,7 +286,7 @@ static void t7_42_pinch_zooms_about_the_finger_midpoint(Window* win)
 /* -------------------------------------------------------------- T7.43 */
 
 /* Where the fingers sit decides the anchor: the same spread with the midpoint
-   at the left edge of the pad pans the media differently than at the right. */
+ * at the left edge of the pad pans the media differently than at the right. */
 static void t7_43_zoom_anchor_follows_the_fingers(Window* win)
 {
     require_fixture_seed8_png();
@@ -327,7 +327,7 @@ static void t7_43_zoom_anchor_follows_the_fingers(Window* win)
 /* -------------------------------------------------------------- T7.44 */
 
 /* A burst of pad packets moves the view many times but paints it once: the
-   repaint waits while another WM_INPUT is still in the queue. */
+ * repaint waits while another WM_INPUT is still in the queue. */
 static void t7_44_repaint_waits_for_the_last_packet(Window* win)
 {
     require_fixture_seed8_png();
@@ -382,8 +382,8 @@ static void t7_44_repaint_waits_for_the_last_packet(Window* win)
 /* -------------------------------------------------------------- T7.66 */
 
 /* Each session is an object the caller owns: two sessions seeded with different
-   frames keep their own history, so the same frame is a jump for one and no
-   motion at all for the other. */
+ * frames keep their own history, so the same frame is a jump for one and no
+ * motion at all for the other. */
 static void t7_66_pad_sessions_are_independent(Window* win)
 {
     require_fixture_seed8_png();
@@ -429,7 +429,7 @@ static void t7_66_pad_sessions_are_independent(Window* win)
 /* -------------------------------------------------------------- T7.48 */
 
 /* The touchpad hook follows the pointer: a leave closes it, a move back over
-   the window opens it again. */
+ * the window opens it again. */
 static void t7_48_touchpad_hook_follows_the_pointer(Window* win)
 {
     require_fixture_seed8_png();

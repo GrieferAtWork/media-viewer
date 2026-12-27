@@ -9,11 +9,10 @@
 #include "scale.h"
 
 /*
-   Background painting. Every function paints a rectangle given by its top-left
-   pointer, the buffer stride and its width/height, so the caller decides where
-   the rectangle starts. The display area and the control-bar band are separate
-   rectangles: nothing here paints the band.
-*/
+ * Background painting. Every function paints a rectangle given by its top-left
+ * pointer, the buffer stride and its width/height, so the caller decides where
+ * the rectangle starts. The display area and the control-bar band are separate
+ * rectangles: nothing here paints the band. */
 
 /* The display background everywhere in the area except the media rect. */
 void paint_display_background(pixel_bgra*  dst, int stride, int area_w, int area_h,
@@ -24,14 +23,14 @@ void paint_display_background(pixel_bgra*  dst, int stride, int area_w, int area
 void paint_band(pixel_bgra*  dst, int stride, int band_w, int band_h, const Config* c);
 
 /* One horizontal run [x0,x1) of area row y: display background beside the media
-   rect, media pixels inside it. */
+ * rect, media pixels inside it. */
 void paint_span(pixel_bgra*  dst, int stride, int y, int x0, int x1,
                 const Config* c, const Image* im,
                 const MediaRect* view, ScaleKernel kernel,
                 const MediaBg* bg, int rx0, int ry0, int rx1, int ry1);
 
 /* The part of the display area a viewport slid by (dx,dy) newly covers: whole rows
-   outside the previous area, columns of the rows it shares. */
+ * outside the previous area, columns of the rows it shares. */
 void paint_exposed(pixel_bgra*  dst, int stride, int area_w, int area_h,
                    int dx, int dy, const Config* c,
                    const Image* im, const MediaRect* view, ScaleKernel kernel,

@@ -5,14 +5,14 @@
 #include <windows.h>
 
 /* --------------------------------------------------------------------------
-   application_windows.c - every window operation the app performs goes through
-   an app_* wrapper whose first argument is the app the operation belongs to.
-   A call made inside a message procedure has no object in reach and passes
-   mainthread_try_getapp(). In a build without the self-test suite the wrappers
-   are macros that call the system function directly, and mainthread_try_getapp()
-   is only valid written inline as the first argument of such a wrapper: a build
-   without the wrappers has no function to call it.
-   -------------------------------------------------------------------------- */
+ * application_windows.c - every window operation the app performs goes through
+ * an app_* wrapper whose first argument is the app the operation belongs to.
+ * A call made inside a message procedure has no object in reach and passes
+ * mainthread_try_getapp(). In a build without the self-test suite the wrappers
+ * are macros that call the system function directly, and mainthread_try_getapp()
+ * is only valid written inline as the first argument of such a wrapper: a build
+ * without the wrappers has no function to call it.
+ * -------------------------------------------------------------------------- */
 
 #ifdef WITHOUT_TESTS
 #define mainthread_try_getapp()              MUST_NOT_RESOLVE_WITHOUT_TESTS

@@ -7,10 +7,10 @@
 #include <stdbool.h>
 
 /* --------------------------------------------------------------------------
-   dialogs.c - the standard comdlg32 pickers, reached through LoadLibrary the
-   first time a control asks for one. A picker returns false when it could not
-   be opened or was cancelled; util_last_error() then holds the reason.
-   -------------------------------------------------------------------------- */
+ * dialogs.c - the standard comdlg32 pickers, reached through LoadLibrary the
+ * first time a control asks for one. A picker returns false when it could not
+ * be opened or was cancelled; util_last_error() then holds the reason.
+ * -------------------------------------------------------------------------- */
 
 bool dialog_pick_color(HWND owner, COLORREF current, COLORREF* out);
 bool dialog_pick_font(HWND owner, const char* current_face, char** out_face);

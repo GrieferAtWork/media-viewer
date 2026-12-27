@@ -21,14 +21,14 @@
 #include "../../external/sqlite/include/sqlite3.h"
 
 /* --------------------------------------------------------------------------
-    Phase 13, part 4: remembered positions. Videos and animations resume at the
-    offset they stopped at, text documents at the line their pane is scrolled to; what is
-    remembered lives in a sqlite database beside the exe, built from an ordered
-    list of migrations. doc/posstore.md.
-    -------------------------------------------------------------------------- */
+ * Phase 13, part 4: remembered positions. Videos and animations resume at the
+ * offset they stopped at, text documents at the line their pane is scrolled to; what is
+ * remembered lives in a sqlite database beside the exe, built from an ordered
+ * list of migrations. doc/posstore.md.
+ * -------------------------------------------------------------------------- */
 
 /* A store of its own, in the self-test directory: one database per test and
-   thread. Caller finalizes it. */
+ * thread. Caller finalizes it. */
 static void probe_store(PosStore* store)
 {
     test_posstore_on();
@@ -93,7 +93,7 @@ static void t13_30_position_round_trip(void)
     expect(back == 20, "the reading position came back as top line %d, not 20", back);
 
     /* The first line of the document is where every file starts: writing it
-       removes the row instead of updating it. */
+     * removes the row instead of updating it. */
     expect(posstore_save_text(&store, "notes.txt", 0),
            "the first-line position was not written: %s", util_last_error());
     expect(test_posstore_text_count(&store) == 0, "the text table holds %d rows after the first line",
@@ -177,7 +177,7 @@ static void t13_32_foreign_database_rebuilt(void)
     posstore_fini(&store);
 
     /* A database carrying a migration this build does not know: deleted and
-       rebuilt, so the remembered positions go with it. */
+     * rebuilt, so the remembered positions go with it. */
     posstore_init(&store, cfg);
     expect(test_posstore_set_path(&store, path),
            "the position store could not be moved to its own file");
@@ -257,7 +257,7 @@ static void t13_34_video_resumes(Window* win)
     expect(test_video_wait_seek(first, 400, 900), "the video did not reach 400 ms");
 
     /* Stepping away stores the offset; the item beyond it is the one that
-       releases the video object. */
+     * releases the video object. */
     expect(test_render_load(window_render(win), away), "seed64.png did not come up");
     PlayPos saved;
     expect(posstore_load_play(store, video, &saved), "leaving the video stored no position");
@@ -313,7 +313,7 @@ static void t13_35_animation_resumes(Window* win)
     expect(back != NULL, "the reopened animation has no playback object");
     if (back) {
         /* The wait runs the pump and the harvest until the frame the resume
-           asked for is the one on screen. */
+         * asked for is the one on screen. */
         expect(test_anim_wait_quiet(back, 500), "the reopened animation never settled");
         expect(test_anim_frame_index(back) == 2, "the animation restarted at frame %d, not 2",
                test_anim_frame_index(back));
@@ -358,7 +358,7 @@ static void t13_36_text_resumes(Window* win)
 
     expect(test_render_load(window_render(win), text), "scrollpair.txt did not come up again");
     /* The saved place is put back when the pane is laid out, which a composite
-       does: the pipeline is composited before the pane is read. */
+     * does: the pipeline is composited before the pane is read. */
     ui_invalidate(window_render(win));
     TextView* back = render_textview(window_render(win));
     expect(back != NULL, "the reopened text media has no pane");

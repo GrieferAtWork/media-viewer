@@ -6,10 +6,10 @@
 #include "../loader.h"
 
 /* --------------------------------------------------------------------------
-   dec_png.c - PNG/APNG through libpng, always 8-bit BGRA. open reads the header
-   (size, frame count, loop count) and sets up the transforms; next walks frames
-   in file order, seek replays the stream from the start. doc/decoders/png.md.
-   -------------------------------------------------------------------------- */
+ * dec_png.c - PNG/APNG through libpng, always 8-bit BGRA. open reads the header
+ * (size, frame count, loop count) and sets up the transforms; next walks frames
+ * in file order, seek replays the stream from the start. doc/decoders/png.md.
+ * -------------------------------------------------------------------------- */
 
 LoadStatus dec_png_open(ByteSource* src, const LoaderOptions* opts,
                         CancelCheckFn cancel, void* cancel_cookie,

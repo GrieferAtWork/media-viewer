@@ -11,16 +11,16 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
 #endif /* APP_WINDOW_FWD */
 
 /* --------------------------------------------------------------------------
-   input.c - keyboard/mouse dispatch. Real input and injected self-test input
-   go through the same handlers: tests post genuine window messages. doc/rendering.md.
-   -------------------------------------------------------------------------- */
+ * input.c - keyboard/mouse dispatch. Real input and injected self-test input
+ * go through the same handlers: tests post genuine window messages. doc/rendering.md.
+ * -------------------------------------------------------------------------- */
 
 /* Every action the app can run, whatever triggers it: a key, a bar button, a
-   menu entry or a dialog button. The ids are fixed here from the start so
-   controls, menus and tests can refer to them before their handlers exist;
-   a command whose phase has not arrived yet dispatches nothing beyond its
-   count. Seek and volume thumbs are not commands: a scroll bar reports its
-   position in the message itself, so the value travels through ui_bar_*(). */
+ * menu entry or a dialog button. The ids are fixed here from the start so
+ * controls, menus and tests can refer to them before their handlers exist;
+ * a command whose phase has not arrived yet dispatches nothing beyond its
+ * count. Seek and volume thumbs are not commands: a scroll bar reports its
+ * position in the message itself, so the value travels through ui_bar_*(). */
 typedef enum Command {
     CMD_NONE = 0,
 
@@ -54,7 +54,7 @@ typedef enum Command {
 
     /* Split screen */
     CMD_AUTO_SEPARATOR,      /* double-click on the separator: place it so the
-                                media pane matches the media's aspect ratio */
+                              * media pane matches the media's aspect ratio */
 
     /* Playback */
     CMD_PLAY_PAUSE,          /* flip the run */
@@ -65,7 +65,7 @@ typedef enum Command {
     CMD_SEEK_BACK,           /* jump back seek-step-seconds */
     CMD_SEEK_FORWARD,        /* jump forward seek-step-seconds */
     CMD_TIME_LABEL_MODE,     /* the label beside the seek bar: elapsed time or
-                                time left of the run */
+                              * time left of the run */
 
     /* Audio (bar and keys, once a video with a stream is on screen) */
     CMD_VOLUME_UP,
@@ -81,17 +81,17 @@ typedef enum Command {
     /* System */
     CMD_OPEN_EXTERNALLY,       /* the error view's "Open Externally" button */
     CMD_RELOAD,                /* the error view's "Retry" button, the menu's
-                                  "Reload": the file on screen, read again */
+                                * "Reload": the file on screen, read again */
     CMD_COPY_FILENAME,         /* the current file's path onto the clipboard */
     CMD_COPY_REFERENCE,        /* that path quoted, plus the position inside
-                                  the file: frame, line or selection */
+                                * the file: frame, line or selection */
     CMD_MOVE_TO_TRASH,         /* the unit on screen into the Recycle Bin,
-                                  after a confirmation */
+                                * after a confirmation */
     CMD_CLOSE_APP,             /* quit the viewer */
     CMD_ABOUT,                 /* the About window: open it, or close it
-                                  when it is already open */
+                                * when it is already open */
     CMD_OPEN_MENU,             /* the right-click menu, opened from the keyboard
-                                  (the "apps"/context-menu key) */
+                                * (the "apps"/context-menu key) */
 
     CMD_COUNT
 } Command;
@@ -99,8 +99,8 @@ typedef enum Command {
 /* ---------------------------------------------------------------- bindings */
 
 /* A trigger that runs a command: a key press (with modifiers) or a mouse
-   gesture. Every command may have several of them; the list itself is stored
-   in the config. */
+ * gesture. Every command may have several of them; the list itself is stored
+ * in the config. */
 typedef enum TriggerKind {
     TRIG_NONE = 0,
     TRIG_KEY,
@@ -119,7 +119,7 @@ typedef enum MouseGesture {
 } MouseGesture;
 
 /* Where a gesture counts: anywhere in the window, on the media (never on the
-   control-bar band, never on the split separator), or on the split separator. */
+ * control-bar band, never on the split separator), or on the split separator. */
 typedef enum TriggerArea {
     AREA_ANY = 0,
     AREA_DISPLAY = 1,
@@ -127,7 +127,7 @@ typedef enum TriggerArea {
 } TriggerArea;
 
 /* Modifier masks for a key binding. (winuser.h already uses MOD_* for menu
-   flags, hence the KEY_ prefix.) */
+ * flags, hence the KEY_ prefix.) */
 #define KEY_MOD_CTRL  1
 #define KEY_MOD_SHIFT 2
 #define KEY_MOD_ALT   4
@@ -142,9 +142,9 @@ typedef struct Binding {
 /* ---------------------------------------------------------------- the input state */
 
 /* Everything one window remembers about the keys and the pointer that sent it
-   messages. The object lives inside its window: it comes up with it and goes
-   with it, and is zero-initialised by the window's own construction. The
-   counted state exists only for the self-test suite. */
+ * messages. The object lives inside its window: it comes up with it and goes
+ * with it, and is zero-initialised by the window's own construction. The
+ * counted state exists only for the self-test suite. */
 typedef struct Input {
     bool _button_down;                  /* a left-button press is in progress */
     bool _drag_active;                  /* the pointer moved while that press was held */
@@ -185,9 +185,9 @@ void input_handle_mouse_down(Window* win, int x, int y);
 void input_handle_mouse_up(Window* win, int x, int y);
 
 /* The cursor a client-area point shows: the resize cursor of the split screen
-   separator, the vertical zoom arrow while the middle button is held on the
-   media, the four-way pan arrow while a media drag is held down, the window's
-   arrow everywhere else. */
+ * separator, the vertical zoom arrow while the middle button is held on the
+ * media, the four-way pan arrow while a media drag is held down, the window's
+ * arrow everywhere else. */
 HCURSOR input_cursor_at(Window* win, int x, int y);
 void input_handle_double_click(Window* win, int x, int y);
 void input_handle_right_click(Window* win, int x, int y);          /* the menu, unless it is bound */
@@ -197,13 +197,13 @@ void input_handle_x_button(Window* win, int x, int y, int button); /* XBUTTON1 /
 void input_handle_capture_lost(Window* win);                       /* WM_CAPTURECHANGED: end the drag */
 
 /* The window's client origin moved by (dx,dy) screen pixels while a press is
-   held: a pointer that stayed put now reports new client coordinates, so the
-   press anchors follow the window and the move the system injects for it is
-   not a drag. */
+ * held: a pointer that stayed put now reports new client coordinates, so the
+ * press anchors follow the window and the move the system injects for it is
+ * not a drag. */
 void input_reanchor_press(Window* win, int dx, int dy);
 
 /* true while a middle-button press on this window's media is in progress: the
-   pointer's vertical movement is being read as zoom. */
+ * pointer's vertical movement is being read as zoom. */
 bool input_middle_zoom_active(Window* win);
 
 void input_execute_command(Window* win, Command cmd);

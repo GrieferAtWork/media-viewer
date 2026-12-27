@@ -10,19 +10,19 @@
 #include "util.h"
 
 /* --------------------------------------------------------------------------
-   The grammar of `menu-items`: items separated by `,`, each one
-     -                 a separator line
-     <name>            a command, by its menu name
-     <id>."text"       a label-only entry carrying glyph `id`
-     "text"            a label-only entry with no glyph
-   Each may end with `?` (hidden when it would be greyed) and with
-   `:{ <items> }` (a sub-menu, nested as deep as written). A command carrying a
-   sub-menu is a header: it runs nothing, so the layout names that command again
-   as the first item of its own sub-menu. doc/config.md.
-   -------------------------------------------------------------------------- */
+ * The grammar of `menu-items`: items separated by `,`, each one
+ *     -                 a separator line
+ *     <name>            a command, by its menu name
+ *     <id>."text"       a label-only entry carrying glyph `id`
+ *     "text"            a label-only entry with no glyph
+ * Each may end with `?` (hidden when it would be greyed) and with
+ * `:{ <items> }` (a sub-menu, nested as deep as written). A command carrying a
+ * sub-menu is a header: it runs nothing, so the layout names that command again
+ * as the first item of its own sub-menu. doc/config.md.
+ * -------------------------------------------------------------------------- */
 
 /* The name every command carries in the layout: the enum identifier without
-   its CMD_ prefix. An enum has no gaps, so the table is indexed by Command. */
+ * its CMD_ prefix. An enum has no gaps, so the table is indexed by Command. */
 static const char* g_cmd_names[CMD_COUNT] = {
     NULL,                  /* CMD_NONE */
     "prev",                /* CMD_PREV */

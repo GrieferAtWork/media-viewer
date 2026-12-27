@@ -13,10 +13,10 @@
 #include "../../external/zlib/include/zlib.h"
 
 /* --------------------------------------------------------------------------
-   APNG fixtures: valid ones from libpng's APNG writer, malformed ones assembled
-   chunk by chunk. The palette has four levels per channel, so a frame's pixels
-   are exact values the assertions compute rather than read back.
-   -------------------------------------------------------------------------- */
+ * APNG fixtures: valid ones from libpng's APNG writer, malformed ones assembled
+ * chunk by chunk. The palette has four levels per channel, so a frame's pixels
+ * are exact values the assertions compute rather than read back.
+ * -------------------------------------------------------------------------- */
 
 static const int g_levels[4] = { 0, 85, 170, 255 };
 
@@ -252,8 +252,8 @@ static void write_chunk(FILE* fp, const char* type, const unsigned char* data, s
 }
 
 /* Two frames: frame 0 is fine, frame 1's fcTL carries the broken values. The
-   file opens and the first frame decodes; walking to frame 1 is where libpng
-   rejects it. */
+ * file opens and the first frame decodes; walking to frame 1 is where libpng
+ * rejects it. */
 bool fixture_write_apng_bad_fcTL(const char* name, int w, int h,
                                  int fw, int fh, int fx, int fy, int dispose)
 {
@@ -436,7 +436,7 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_apng_interlaced_png)
 DEFINE_REQUIRE_FIXTURE(require_fixture_apng_hidden_png)
 {
     /* The leading IDAT carries no fcTL: it is the hidden background frame,
-       which is painted but never delivered. */
+     * which is painted but never delivered. */
     static const ApngFrameSpec hidden[] = {
         { 0, 0, 8, 8,  1, 255, 0,   0, 0, 0 },
         { 0, 0, 8, 8, 17, 255, 200, 0, 0, 0 },
@@ -448,7 +448,7 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_apng_hidden_png)
 DEFINE_REQUIRE_FIXTURE(require_fixture_apng_still_dispose_png)
 {
     /* One frame with an fcTL: dispose "previous" still touches the disposal
-       buffer even though there is no canvas to build up. */
+     * buffer even though there is no canvas to build up. */
     static const ApngFrameSpec still_dispose[] = {
         { 0, 0, 6, 6, 41, 255, 0, 2, 0, 0 }
     };

@@ -4,9 +4,9 @@
 #include "util.h"
 
 /* --------------------------------------------------------------------------
-   dialogs.c - comdlg32's standard pickers, LoadLibraryed on first use so the
-   dll is never touched by a session that opens no dialog.
-   -------------------------------------------------------------------------- */
+ * dialogs.c - comdlg32's standard pickers, LoadLibraryed on first use so the
+ * dll is never touched by a session that opens no dialog.
+ * -------------------------------------------------------------------------- */
 
 typedef BOOL (*ChooseColorW_fn)(CHOOSECOLORW*);
 typedef BOOL (*ChooseFontW_fn)(CHOOSEFONTW*);

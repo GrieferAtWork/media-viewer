@@ -19,10 +19,10 @@
 #include "../transform.h"
 
 /* --------------------------------------------------------------------------
-   Phase 2, the bar's placement: which edge the band sits on, how thick it is
-   across that edge, which end the controls fill from, and what that does to the
-   sliders and the lettering of the time label.
-   -------------------------------------------------------------------------- */
+ * Phase 2, the bar's placement: which edge the band sits on, how thick it is
+ * across that edge, which end the controls fill from, and what that does to the
+ * sliders and the lettering of the time label.
+ * -------------------------------------------------------------------------- */
 
 static void bar_on(Window* win)
 {
@@ -34,7 +34,7 @@ static void bar_on(Window* win)
 /* --------------------------------------------------------------- T2.28 */
 
 /* The band hugs the configured edge and the display area is the client area left
-   over: a bottom/top band costs rows, a left/right band costs columns. */
+ * over: a bottom/top band costs rows, a left/right band costs columns. */
 static void t2_28_the_band_sits_on_the_configured_edge(Window* win)
 {
     Config* cfg = window_config(win);
@@ -87,7 +87,7 @@ static void t2_28_the_band_sits_on_the_configured_edge(Window* win)
                          "the band is not painted with the bar colour");
 
         /* The row or column the display area starts with, right beside the band,
-           is display background: the placeholder text sits in the middle. */
+         * is display background: the placeholder text sits in the middle. */
         switch (positions[i].want) {
             case BAR_POS_TOP:
                 expect_region_is(f, media.left, media.top, media.right - 1, media.top,
@@ -119,7 +119,7 @@ static void t2_28_the_band_sits_on_the_configured_edge(Window* win)
 /* --------------------------------------------------------------- T2.29 */
 
 /* `bar-thickness` is measured across the bar: a side bar gets that many columns,
-   and a thickness bigger than the client leaves no display area at all. */
+ * and a thickness bigger than the client leaves no display area at all. */
 static void t2_29_thickness_is_measured_across_the_bar(Window* win)
 {
     Config* cfg = window_config(win);
@@ -160,7 +160,7 @@ static void t2_29_thickness_is_measured_across_the_bar(Window* win)
 /* --------------------------------------------------------------- T2.30 */
 
 /* Without fillers the controls stack from the configured end: `start` is the
-   left/top end, `end` the right/bottom one, in the same slot order either way. */
+ * left/top end, `end` the right/bottom one, in the same slot order either way. */
 static void t2_30_controls_fill_from_the_configured_end(Window* win)
 {
     Config* cfg = window_config(win);
@@ -214,7 +214,7 @@ static void t2_30_controls_fill_from_the_configured_end(Window* win)
 /* --------------------------------------------------------------- T2.31 */
 
 /* A side bar's track bars are vertical: their style carries TBS_VERT, their box
-   is taller than wide, and their notifications arrive as WM_VSCROLL. */
+ * is taller than wide, and their notifications arrive as WM_VSCROLL. */
 static void t2_31_a_side_bar_seeks_vertically(Window* win)
 {
     require_fixture_anim4_gif();
@@ -252,7 +252,7 @@ static void t2_31_a_side_bar_seeks_vertically(Window* win)
            "a WM_VSCROLL of %d left the animation on frame %d", raw, test_anim_frame_index(anim));
 
     /* A side bar keeps its buttons upright: the glyph and the zoom-level number
-       sit in the same boxes they do on a bottom bar. */
+     * sit in the same boxes they do on a bottom bar. */
     int gx, gy, gs, tx, ty, tw, th;
     char text[16];
     test_ui_bar_zoom_boxes(window_bar(win), &gx, &gy, &gs, &tx, &ty, &tw, &th, text, sizeof(text));
@@ -279,7 +279,7 @@ static void t2_31_a_side_bar_seeks_vertically(Window* win)
 /* --------------------------------------------------------------- T2.32 */
 
 /* An end-aligned bar counts its sliders from that end: the thumb at the far end
-   of the control is position 0, so the control holds the mirror of the model. */
+ * of the control is position 0, so the control holds the mirror of the model. */
 static void t2_32_an_end_aligned_bar_seeks_from_that_end(Window* win)
 {
     require_fixture_anim4_gif();
@@ -320,8 +320,8 @@ static void t2_32_an_end_aligned_bar_seeks_from_that_end(Window* win)
 /* --------------------------------------------------------------- T2.33 */
 
 /* The lettering of the time label turns with the bar: counter-clockwise on the
-   left, clockwise on the right, so its bottom edge faces the media. The glyph
-   boxes of the other buttons do not move. */
+ * left, clockwise on the right, so its bottom edge faces the media. The glyph
+ * boxes of the other buttons do not move. */
 
 typedef struct Surface {
     HDC             dc;    /* [0..1] [owned] the surface the face is painted on */
@@ -364,8 +364,8 @@ static int face_lum(const Surface* s, int x, int y)
 }
 
 /* Paint the time label's face and record the ink of its lettering as a mask
-   cropped to its bounding box: pixels that differ from the face behind them,
-   ignoring the button frame four device pixels in from every edge. */
+ * cropped to its bounding box: pixels that differ from the face behind them,
+ * ignoring the button frame four device pixels in from every edge. */
 static bool label_mask(Window* win, unsigned char* mask, int cap, int* mw, int* mh)
 {
     const int inset = 4;
@@ -399,7 +399,7 @@ static bool label_mask(Window* win, unsigned char* mask, int cap, int* mw, int* 
     for (int y = inset; y < h - inset; ++y) {
         for (int x = inset; x < w - inset; ++x) {
             /* Ink is the dark lettering on the light face, the same criterion the
-               turned rendering uses to pick its source pixels. */
+             * turned rendering uses to pick its source pixels. */
             int on = face_lum(&s, x, y) < 128;
             ink[(size_t)y * (size_t)w + (size_t)x] = (unsigned char)on;
             if (!on) continue;
@@ -432,9 +432,9 @@ static int mask_ink_near(const unsigned char* m, int w, int h, int x, int y)
 }
 
 /* `src` (sw x sh) turned counter-clockwise / clockwise, compared with `dst`.
-   Both masks are cropped to their ink, so the boxes may differ by a pixel; the
-   comparison is neighbourhood-tolerant, since the two renderings anti-alias
-   their edges against slightly different backgrounds. */
+ * Both masks are cropped to their ink, so the boxes may differ by a pixel; the
+ * comparison is neighbourhood-tolerant, since the two renderings anti-alias
+ * their edges against slightly different backgrounds. */
 static int mask_rotate_diff(const unsigned char* src, int sw, int sh,
                             const unsigned char* dst, int dw, int dh, bool ccw)
 {

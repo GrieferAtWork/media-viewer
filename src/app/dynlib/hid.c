@@ -8,9 +8,9 @@
 #include "../util.h"
 
 /* --------------------------------------------------------------------------
-   The hid.dll binding singleton: hid_require() LoadLibrarys the system module
-   and resolves the five HidP entry points the pad parser uses.
-   -------------------------------------------------------------------------- */
+ * The hid.dll binding singleton: hid_require() LoadLibrarys the system module
+ * and resolves the five HidP entry points the pad parser uses.
+ * -------------------------------------------------------------------------- */
 
 static LibHid  g_hid;            /* the singleton: handle and pointers */
 static bool    g_hid_bound = false;

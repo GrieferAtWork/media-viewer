@@ -8,15 +8,15 @@
 #include <windows.h>
 
 /* --------------------------------------------------------------------------
-   mediatype.c - "what is this file?" Evidence order: header bytes, then
-   extension, then the plain-text rule. A conclusive header beats the extension;
-   a binary signature counts only when the head holds a byte plain text cannot
-   produce (SVG is text and is exempt). doc/mediatype.md.
-   -------------------------------------------------------------------------- */
+ * mediatype.c - "what is this file?" Evidence order: header bytes, then
+ * extension, then the plain-text rule. A conclusive header beats the extension;
+ * a binary signature counts only when the head holds a byte plain text cannot
+ * produce (SVG is text and is exempt). doc/mediatype.md.
+ * -------------------------------------------------------------------------- */
 
 #define MEDIATYPE_HEAD_BYTES 64           /* read before the sniff starts */
 #define MEDIATYPE_HEAD_PROBE_BYTES 2048   /* the most the head grows to when a
-                                            sniff needs more bytes (the raw rule) */
+                                           * sniff needs more bytes (the raw rule) */
 
 typedef enum MediaKind {
     KIND_UNKNOWN = 0,
@@ -72,7 +72,7 @@ typedef struct HeaderProbe {
     MediaFormat format;     /* FMT_UNKNOWN when nothing conclusive was seen */
     MediaKind   kind;
     bool        conclusive; /* the header settles the question: a signature matched,
-                            or the family was identified as unsupported */
+                             * or the family was identified as unsupported */
     const char* rule;       /* [1..1] which magic matched, for the error view */
 } HeaderProbe;
 
@@ -87,7 +87,7 @@ typedef struct MediaProbe {
     char*       extension;   /* [0..1] [owned] the extension without the dot (may be "") */
     FILE*       stream;      /* [0..1] [owned] the open read handle, handed to the decoder */
     unsigned char* head;     /* [0..1] [owned] heap buffer of the bytes the header
-                              sniff saw; grown through `stream` while sniffing */
+                              * sniff saw; grown through `stream` while sniffing */
     size_t      head_len;    /* how many of them there are */
 } MediaProbe;
 
@@ -97,15 +97,15 @@ const char* mediatype_format_name(MediaFormat fmt);
 const char* mediatype_kind_name(MediaKind kind);
 
 /* Combine a sniffed header with a path. Writes *out (the caller frees it with
-   mediatype_probe_fini); *out is zero-initialised, so a probe must be freed
-   with mediatype_probe_fini before mediatype_detect is called on it again.
-   Returns true when a kind was identified. */
+ * mediatype_probe_fini); *out is zero-initialised, so a probe must be freed
+ * with mediatype_probe_fini before mediatype_detect is called on it again.
+ * Returns true when a kind was identified. */
 bool  mediatype_detect(const char* path, const unsigned char* head, size_t head_len,
                        MediaProbe* out);
 
 /* Read the head from disk and detect. false on a read error (util_last_error()).
-   `cfg` (config.h) decides whether the opened handle keeps the file's
-   last-access time from being refreshed. */
+ * `cfg` (config.h) decides whether the opened handle keeps the file's
+ * last-access time from being refreshed. */
 struct Config;
 bool  mediatype_probe_file(struct Config* cfg, const char* path, MediaProbe* out);
 void  mediatype_probe_fini(MediaProbe* p);

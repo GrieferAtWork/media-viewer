@@ -1,20 +1,20 @@
 /* ---------------------------------------------------------------------------
-   include-relativizer
+ * include-relativizer
 
-   Rewrites every `#include <path>` / `#include "path"` directive whose target
-   exists under one of the given include directories, so the directive resolves
-   relative to the file that contains it: `#include "rel/path.h"`.
+ * Rewrites every `#include <path>` / `#include "path"` directive whose target
+ * exists under one of the given include directories, so the directive resolves
+ * relative to the file that contains it: `#include "rel/path.h"`.
 
-   Nothing is project-specific: the tool only receives the include directories
-   to search and the files to scan.
+ * Nothing is project-specific: the tool only receives the include directories
+ * to search and the files to scan.
 
-   Usage:
-     include-relativizer.exe [-I<include-dir>]... [-f<file>]... [--dry-run] [--verbose]
+ * Usage:
+ *     include-relativizer.exe [-I<include-dir>]... [-f<file>]... [--dry-run] [--verbose]
 
-   Files may also be given as bare positional arguments. Paths are compared as
-   text (separators unified to '/', "." and ".." resolved); no filesystem
-   canonicalization is performed.
-   --------------------------------------------------------------------------- */
+ * Files may also be given as bare positional arguments. Paths are compared as
+ * text (separators unified to '/', "." and ".." resolved); no filesystem
+ * canonicalization is performed.
+ * --------------------------------------------------------------------------- */
 
 #include <ctype.h>
 #include <stdio.h>
@@ -65,7 +65,7 @@ static void add(char ***list, size_t *count, const char *value) {
 static int is_sep(char c) { return c == '/' || c == '\\'; }
 
 /* Copy `path` to `out` with '/' separators, doubled separators collapsed and
-   "." / ".." segments resolved. */
+ * "." / ".." segments resolved. */
 static void normalize(const char *path, Buf *out) {
     size_t i = 0;
     if (is_sep(path[0])) buf_append(out, "/", 1);
@@ -117,7 +117,7 @@ static char *relative_path(const char *file, const char *target) {
 }
 
 /* `token` is a plain relative include path when it carries no drive letter and
-   no leading separator. */
+ * no leading separator. */
 static int is_relative_token(const char *token) {
     if (!token[0] || is_sep(token[0])) return 0;
     for (const char *p = token; *p; p++) {
@@ -127,7 +127,7 @@ static int is_relative_token(const char *token) {
 }
 
 /* Rewrites `path` in place. Returns the number of rewritten directives, or -1
-   on failure. */
+ * on failure. */
 static int process_file(const char *path, const char **dirs, size_t dir_count,
                         int dry_run, int verbose) {
     FILE *f = fopen(path, "rb");
@@ -195,7 +195,7 @@ static int process_file(const char *path, const char **dirs, size_t dir_count,
                                 if (strcmp(target.data, file.data) != 0) {
                                     char *rel = relative_path(file.data, target.data);
                                     /* An angle-bracket include needs the quoted
-                                       form even when the path text is unchanged. */
+                                     * form even when the path text is unchanged. */
                                     if (strcmp(rel, token) != 0 || src.data[k] == '<') {
                                         if (verbose) {
                                             printf("  %s: %s -> \"%s\"\n", path, token, rel);

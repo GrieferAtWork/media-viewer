@@ -9,15 +9,15 @@
 #include "../util.h"
 
 /* --------------------------------------------------------------------------
-   fixtures_raw.c - hand-written DNG files for the LibRaw decoder.
+ * fixtures_raw.c - hand-written DNG files for the LibRaw decoder.
 
-   IFD0 is the raw plane: NewSubfileType 0, DNGVersion 1.0, PhotometricInterpretation
-   34892 (LibRaw's marker for an uncompressed raw IFD), three 16-bit little-endian
-   samples per pixel, `bands` horizontal bands of h/bands rows each, every band a
-   single value. No colour filter array is present, so the samples are read as
-   straight RGB. IFD1, when present, is an uncompressed 8-bit RGB preview carrying
-   the seeded fixture pixels verbatim. doc/decoders/raw.md.
-   -------------------------------------------------------------------------- */
+ * IFD0 is the raw plane: NewSubfileType 0, DNGVersion 1.0, PhotometricInterpretation
+ * 34892 (LibRaw's marker for an uncompressed raw IFD), three 16-bit little-endian
+ * samples per pixel, `bands` horizontal bands of h/bands rows each, every band a
+ * single value. No colour filter array is present, so the samples are read as
+ * straight RGB. IFD1, when present, is an uncompressed 8-bit RGB preview carrying
+ * the seeded fixture pixels verbatim. doc/decoders/raw.md.
+ * -------------------------------------------------------------------------- */
 
 #define TIFF_SHORT     2
 #define TIFF_LONG      4
@@ -44,7 +44,7 @@ static void put32(Buf* b, unsigned int v)
 }
 
 /* One IFD entry: tag, type, count, value (a value when it fits in four bytes,
-   an offset into the file otherwise). */
+ * an offset into the file otherwise). */
 static void put_entry(Buf* b, unsigned int tag, unsigned int type,
                       unsigned int count, unsigned int value)
 {
@@ -55,14 +55,14 @@ static void put_entry(Buf* b, unsigned int tag, unsigned int type,
 }
 
 /* An IFD occupies 2 bytes of entry count, 12 per entry, and 4 for the offset of
-   the next IFD. */
+ * the next IFD. */
 static unsigned int ifd_size(unsigned int entries)
 {
     return 2 + entries * 12 + 4;
 }
 
 /* `written` bytes of raw data are present although the strip is declared
-   `declared` bytes long. */
+ * `declared` bytes long. */
 static bool write_dng(const char* name, int w, int h, int bands,
                       int tw, int th, unsigned int preview_seed,
                       unsigned int declared, unsigned int written)
@@ -167,7 +167,7 @@ bool fixture_write_dng_short(const char* name, int w, int h, int bands)
 }
 
 /* A banded raw plane with a bitmap preview, one without a preview, and one
-   whose raw strip is cut short. */
+ * whose raw strip is cut short. */
 DEFINE_REQUIRE_FIXTURE(require_fixture_raw_bands_dng)
 {
     fixture_write_dng("raw_bands.dng", 64, 48, 4, 16, 12, 301);

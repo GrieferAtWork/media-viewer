@@ -28,16 +28,16 @@
 #include "../util.h"
 
 /* --------------------------------------------------------------------------
-   Phase 13, the controls around a video: the seek bar, the frame step and seek
-   keys, the volume slot, the containers FFmpeg is routed to, the loading overlay
-   and the modules beside the exe. doc/video.md.
-   -------------------------------------------------------------------------- */
+ * Phase 13, the controls around a video: the seek bar, the frame step and seek
+ * keys, the volume slot, the containers FFmpeg is routed to, the loading overlay
+ * and the modules beside the exe. doc/video.md.
+ * -------------------------------------------------------------------------- */
 
 /* ---------------- T13.14 a click past the 16-bit thumb field seeks there ---- */
 
 /* WM_HSCROLL carries the thumb position in the high word of wParam: 16 bits.
-   A thumb beyond 65535 comes back truncated, so the seek has to read the
-   position the track bar itself holds. */
+ * A thumb beyond 65535 comes back truncated, so the seek has to read the
+ * position the track bar itself holds. */
 enum { kWideFrames = 1000, kWideFrameMs = 100, kWideMs = 1000 * 100 };
 
 static void seek_bar_click(Window* win, int percent)
@@ -100,8 +100,8 @@ static void t13_14_seek_bar_beyond_16_bits(Window* win)
 /* ---------------- T13.15 comma and period step a video one frame at a time -- */
 
 /* A key press, the frame it asked for decoded, and the UI thread taking it: no
-   render_poll here - a paused video has no frame boundary, so the picture can
-   only change through the nudge the decoder posts. */
+ * render_poll here - a paused video has no frame boundary, so the picture can
+ * only change through the nudge the decoder posts. */
 static void step_key(Window* win, Video* video, int vk)
 {
     test_ui_send_key(win, vk);
@@ -167,7 +167,7 @@ static void show_media(Window* win, const char* fixture)
 }
 
 /* The audio of a video does not outlive it: replacing the item takes the volume
-   control with it, and a later item with sound brings it back. */
+ * control with it, and a later item with sound brings it back. */
 static void t13_16_volume_follows_the_media(Window* win)
 {
     require_fixture_anim4_gif();
@@ -199,7 +199,7 @@ static void t13_16_volume_follows_the_media(Window* win)
 /* --------- T13.17 every container the registry routes to FFmpeg decodes ------ */
 
 /* One real file per container family the format table knows: each is opened,
-   comes to rest and publishes its geometry. */
+ * comes to rest and publishes its geometry. */
 static void t13_17_containers_route_to_ffmpeg(Window* win)
 {
     require_fixture_container_m2ts();
@@ -234,7 +234,7 @@ static void t13_17_containers_route_to_ffmpeg(Window* win)
 /* ------------- T13.18 a frame step pauses a playing video ------------------- */
 
 /* The step is a manual move: playback stops with it, so the frame it asked for
-   is the one the nudge paints and no frame boundary follows. */
+ * is the one the nudge paints and no frame boundary follows. */
 static void t13_18_step_pauses_playing(Window* win)
 {
     require_fixture_video10_mkv();
@@ -294,9 +294,9 @@ static bool loading_cell(Window* win, int area_w, int area_h, int* x, int* y)
 
 /* The container stage carries numbers, not pixels: the pane keeps painting the
 
-/* The container stage carries numbers, not pixels: the pane keeps painting the
-   item before it, the loading text appears over that picture, and the first
-   decoded frame takes the pane. */
+ * /* The container stage carries numbers, not pixels: the pane keeps painting the
+ * item before it, the loading text appears over that picture, and the first
+ * decoded frame takes the pane. */
 static void t13_19_a_decoding_video_keeps_the_picture(Window* win)
 {
     require_fixture_seed64_png();
@@ -323,7 +323,7 @@ static void t13_19_a_decoding_video_keeps_the_picture(Window* win)
     if (!item || !loader) { free(picture); free(video); return; }
 
     /* Nothing of the video has reached the screen yet, so the pane still shows
-       the picture it replaced and names the file it is working on. */
+     * the picture it replaced and names the file it is working on. */
     expect(!media_item_present(item), "the video counts as shown with no frame and no thumbnail");
     expect(render_media(r) == held, "the pane dropped the picture the video replaced");
     expect(strcmp(test_render_status_text(r), "video_av.mkv") == 0,
@@ -366,7 +366,7 @@ static void t13_19_a_decoding_video_keeps_the_picture(Window* win)
 /* ------------- T13.20 the seek keys jump by the configured step ------------ */
 
 /* 'l' moves forward seek-step-seconds, 'j' back; a jump past either end of the
-   run stops at that end. The step is a config value, not a constant. */
+ * run stops at that end. The step is a config value, not a constant. */
 static void t13_20_seek_keys_jump(Window* win)
 {
     require_fixture_video_100s_mkv();

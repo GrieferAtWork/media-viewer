@@ -25,13 +25,13 @@
 #include "../window.h"
 
 /* --------------------------------------------------------------------------
-   Playback of the animation on screen: how a frame boundary moves the frame, what pause stops,
-   where a finite run ends, how many pixel buffers a streamed decode holds, how
-   the seek bar picks a frame and which controls animated media alone gets.
+ * Playback of the animation on screen: how a frame boundary moves the frame, what pause stops,
+ * where a finite run ends, how many pixel buffers a streamed decode holds, how
+ * the seek bar picks a frame and which controls animated media alone gets.
 
-   anim4.gif: four flat 8x8 frames, palette indices 17, 33, 51, 67, held
-   100, 200, 300 and 400 ms, looping forever.
-   -------------------------------------------------------------------------- */
+ * anim4.gif: four flat 8x8 frames, palette indices 17, 33, 51, 67, held
+ * 100, 200, 300 and 400 ms, looping forever.
+ * -------------------------------------------------------------------------- */
 
 static const int kAnim4Delay[4] = { 100, 200, 300, 400 };
 static const int kAnim4Color[4] = { 17, 33, 51, 67 };
@@ -49,7 +49,7 @@ static Frame* play_capture(Window* win)
 }
 
 /* The pump runs on the loader thread: a frame is on screen once it has settled.
-   The wait blocks on the pump's quiet event, never on a delay. */
+ * The wait blocks on the pump's quiet event, never on a delay. */
 static void play_settle(Window* win)
 {
     expect(test_anim_wait_quiet(media_anim(render_media(window_render(win))), 2000),
@@ -66,7 +66,7 @@ static void expect_flat_on_screen(Window* win, const Frame* f, int index, const 
 }
 
 /* The colour the media background paints at a screen position: the solid
-   colour, or the checkerboard tile that position falls in. */
+ * colour, or the checkerboard tile that position falls in. */
 static color_bgr test_media_bg_at(Window* win, int screen_x, int screen_y)
 {
     const Config* cfg = window_config(win);
@@ -87,7 +87,7 @@ static color_bgr test_media_bg_at(Window* win, int screen_x, int screen_y)
 }
 
 /* ------------------------------------------------ T8.1 the frame count reaches
-   playback from the handler */
+ * playback from the handler */
 
 static void t8_1_frame_count(Window* win)
 {
@@ -307,13 +307,13 @@ static void t8_5_streaming_residency(Window* win)
 }
 
 /* ---------------------------------------- T8.6 playback starts before the file
-   is read to the end */
+ * is read to the end */
 
 static void t8_6_first_frame_early(Window* win)
 {
     Config* cfg = window_config(win);
     /* Frame 1's compressed data stops after 8 pixels: the file cannot be read
-       to the end, yet frame 0 is decodable. */
+     * to the end, yet frame 0 is decodable. */
     static const GifFrameSpec frames[2] = {
         { 0, 0, 8, 8, 17, 10, 0, -1, 0, 0, 0, 0 },
         { 0, 0, 8, 8, 33, 10, 0, -1, 0, 0, 0, 8 }
@@ -339,7 +339,7 @@ static void t8_6_first_frame_early(Window* win)
     expect(loader_status(loader) == LOADER_LOADED,
            "a file whose second frame is broken ended as %d", (int)loader_status(loader));
     /* The stage is harvested by the nudge the loader posts, so the wait for the
-       pipeline to come to rest is what proves the stage was handed over. */
+     * pipeline to come to rest is what proves the stage was handed over. */
     expect(test_render_wait_idle(window_render(win), 2000), "the pipeline never came to rest");
     render_apply_stages(window_render(win));
 
@@ -401,7 +401,7 @@ static void t8_7_seek_bar_selects_the_frame(Window* win)
     }
 
     /* The arrow keys reach the track bar: it moves its own thumb and reports the
-       position it settled on. */
+     * position it settled on. */
     for (int i = 0; i < 3; ++i) {
         gle_warnif(!app_PostMessageW(test_app(), bar, WM_KEYDOWN, VK_RIGHT, 0));
         gle_warnif(!app_PostMessageW(test_app(), bar, WM_KEYUP,   VK_RIGHT, 0));
@@ -453,7 +453,7 @@ static void t8_8_gif_transparency(Window* win)
     test_frame_free(f);
 
     /* The default checkerboard: every transparent pixel takes the colour of the
-       tile its screen position falls in. */
+     * tile its screen position falls in. */
     config_set_int(cfg, "checker-tile", 4);
     Frame* g = test_scene(win, "transparent.gif", 400, 300);
     r = test_display_rect(win);
@@ -567,7 +567,7 @@ static void t8_12_play_pause_only_for_animation(Window* win)
     require_fixture_seed8_png();
     Config* cfg = window_config(win);
     /* The band is up regardless of the media, so the missing controls are the
-       media's doing, not the bar's visibility rule. */
+     * media's doing, not the bar's visibility rule. */
     config_set(cfg, "control-bar-visibility", "always");
 
     Frame* f = test_scene(win, "seed8.png", 400, 300);
@@ -594,8 +594,8 @@ static void t8_12_play_pause_only_for_animation(Window* win)
 /* -------------------------------------------------------------- T8.18 */
 
 /* A double-click on the media stands for a second press as well as the
-   double-click gesture, so its release is a click: play/pause runs twice and a
-   playing animation keeps playing. */
+ * double-click gesture, so its release is a click: play/pause runs twice and a
+ * playing animation keeps playing. */
 static void t8_18_double_click_keeps_the_media_playing(Window* win)
 {
     require_fixture_anim4_gif();
@@ -642,9 +642,9 @@ static void t8_18_double_click_keeps_the_media_playing(Window* win)
 }
 
 /* --------------------------------------------------------------------------
-   A handle that cannot be re-wound: the bytes of a fixture pushed through a
-   named pipe. The feeding thread connects when the app opens the pipe.
-   -------------------------------------------------------------------------- */
+ * A handle that cannot be re-wound: the bytes of a fixture pushed through a
+ * named pipe. The feeding thread connects when the app opens the pipe.
+ * -------------------------------------------------------------------------- */
 
 typedef struct PipeFeed {
     HANDLE          server;     /* [0..1] [owned] closed by the feeder thread */
@@ -672,7 +672,7 @@ static DWORD WINAPI pipe_feed_thread(void* arg)
 }
 
 /* Returns the pipe path, or NULL. `feed` and `feed_thread` are released by the
-   caller after the decode has run. */
+ * caller after the decode has run. */
 static char* pipe_stream_of(const char* fixture, const char* pipe_name,
                             PipeFeed* feed, HANDLE* feed_thread)
 {
@@ -846,7 +846,7 @@ static void t8_14_drag_holds_and_restores(Window* win)
     expect(anim_playing(media_anim(render_media(window_render(win)))), "autoplay did not start the animation");
 
     /* The thumb is grabbed: playback goes quiet while it is held. The control
-       carries the thumb the drag is at; the request only names the gesture. */
+     * carries the thumb the drag is at; the request only names the gesture. */
     app_SendMessageW(test_app(), bar, TBM_SETPOS, TRUE, (LPARAM)2);
     gle_warnif(!app_PostMessageW(test_app(), window_handle(win), WM_HSCROLL, MAKEWPARAM(TB_THUMBTRACK, 2), (LPARAM)bar));
     test_input_pump(win);
@@ -981,7 +981,7 @@ static void t8_78_repaint_takes_no_frame(Window* win)
     Anim*   anim = media_anim(render_media(r));
 
     /* One hold of time has passed, so the pump has frame 1 in its delivery slot.
-       A repaint alone must not take it: the screen keeps frame 0. */
+     * A repaint alone must not take it: the screen keeps frame 0. */
     anim_tick(anim, kAnim4Delay[0]);
     expect(test_anim_wait_delivered(anim, 2000), "the pump produced no frame");
 
@@ -1045,7 +1045,7 @@ static void t8_79_a_frame_leaves_the_backdrop(Window* win)
 /* ------------------ T8.16 a frame step of a paused animation lands on screen */
 
 /* A paused item has no frame boundary: the nudge the pump posts is what repaints
-   with the frame it produced, so the test never calls render_poll itself. */
+ * with the frame it produced, so the test never calls render_poll itself. */
 static void t8_16_paused_step_lands(Window* win)
 {
     require_fixture_anim4_gif();
@@ -1084,7 +1084,7 @@ static void t8_16_paused_step_lands(Window* win)
 /* ------------------ T8.17 a frame step pauses a playing animation */
 
 /* The step is a manual move: playback stops with it, so the frame it asked for
-   is the one that stays. */
+ * is the one that stays. */
 static void t8_17_step_pauses_playing(Window* win)
 {
     require_fixture_anim4_gif();

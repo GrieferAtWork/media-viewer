@@ -7,11 +7,11 @@
 #include "../application.h"   /* app_config */
 
 /* --------------------------------------------------------------------------
-   ui_settings_paint.c - the status band: its window class, its painting and the
-   status text and warning lines it carries, plus the owner-drawn faces of the
-   footer buttons, revert/reset icons, trigger chips and colour swatches. The
-   page itself is painted by ui_settings_panel.c.
-   -------------------------------------------------------------------------- */
+ * ui_settings_paint.c - the status band: its window class, its painting and the
+ * status text and warning lines it carries, plus the owner-drawn faces of the
+ * footer buttons, revert/reset icons, trigger chips and colour swatches. The
+ * page itself is painted by ui_settings_panel.c.
+ * -------------------------------------------------------------------------- */
 
 void settings_draw_text(HDC dc, const char* utf8, RECT r, HFONT font, COLORREF color)
 {
@@ -48,7 +48,7 @@ bool settings_hex_to_rgb(const char* hex, color_bgr* out)
 }
 
 /* The status band is a child window of its own: it paints the band face, the
-   status line and the warning lines, and owns the footer buttons. */
+ * status line and the warning lines, and owns the footer buttons. */
 bool settings_foot_register(void)
 {
     WNDCLASSEXW wc;
@@ -208,7 +208,7 @@ void settings_draw_item(SettingsWindow* s, const DRAWITEMSTRUCT* dis)
     }
     else if (id >= SET_ID_SWATCH && id < SET_ID_SWATCH + config_key_count()) {
         /* The colour preview: the staged colour, framed so a swatch the same
-           colour as the page is still a swatch. */
+         * colour as the page is still a swatch. */
         const ConfigKey* key = &config_key_table()[id - SET_ID_SWATCH];
         char* text = config_value_text(&s->_stage, key);
         color_bgr staged = color_bgr_of(0, 0, 0);

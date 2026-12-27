@@ -14,11 +14,11 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
 #endif /* APP_WINDOW_FWD */
 
 /* --------------------------------------------------------------------------
-   ui_about.c - the About window: the application icon, the application name,
-   the build stamp and the third-party notices in a scrollable text area. It is
-   created on demand by the app and destroyed when it is closed.
-   doc/rendering.md.
-   -------------------------------------------------------------------------- */
+ * ui_about.c - the About window: the application icon, the application name,
+ * the build stamp and the third-party notices in a scrollable text area. It is
+ * created on demand by the app and destroyed when it is closed.
+ * doc/rendering.md.
+ * -------------------------------------------------------------------------- */
 
 /* The resource res.rc embeds the notices in. */
 #define RID_ABOUT_NOTICES 100
@@ -32,9 +32,9 @@ typedef struct AboutWindow AboutWindow;         /* opaque: the object ui_about.c
 #define RID_ABOUT_NOTICES 100
 
 /* Build the About window of `app` with `owner` as its owner window: the window,
-   its header band and the notice area inside it. Its HWND, NULL when anything
-   failed; util_last_error() then holds the reason. The app keeps the handle when
-   the window is opened through app_about_open(). */
+ * its header band and the notice area inside it. Its HWND, NULL when anything
+ * failed; util_last_error() then holds the reason. The app keeps the handle when
+ * the window is opened through app_about_open(). */
 HWND about_window_create(Application* app, Window* owner);
 
 /* The About window of `app`: NULL while it is closed. */

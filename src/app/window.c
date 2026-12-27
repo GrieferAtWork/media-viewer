@@ -24,11 +24,11 @@
 #include <string.h>
 
 /* --------------------------------------------------------------------------
-   A top-level GDI window and everything belonging to it. DPI awareness is set
-   before anything is measured; config geometry is logical (96 dpi) and scaled per
-   window. The instance is found from its HWND through GWLP_USERDATA, so several
-   windows of this class can share the message loop. doc/rendering.md.
-   -------------------------------------------------------------------------- */
+ * A top-level GDI window and everything belonging to it. DPI awareness is set
+ * before anything is measured; config geometry is logical (96 dpi) and scaled per
+ * window. The instance is found from its HWND through GWLP_USERDATA, so several
+ * windows of this class can share the message loop. doc/rendering.md.
+ * -------------------------------------------------------------------------- */
 
 /* A window instance. Its members are private to window.c. */
 struct Window {
@@ -68,10 +68,10 @@ static Window* window_of(HWND hwnd)
 }
 
 /* The window the pointer's mouse messages reach while it sits on this one: the
-   window itself, or the media pane covering the display area when the device
-   draws it. NULL when the pointer is on neither. A window whose client area a
-   child covers stops receiving the pointer's messages, so that child is the one
-   to track. Self-test mode has no pointer on screen, so there is no surface. */
+ * window itself, or the media pane covering the display area when the device
+ * draws it. NULL when the pointer is on neither. A window whose client area a
+ * child covers stops receiving the pointer's messages, so that child is the one
+ * to track. Self-test mode has no pointer on screen, so there is no surface. */
 static HWND pointer_surface(Window* w)
 {
     if (stubs_active() || !w->_hwnd) return NULL;
@@ -85,10 +85,10 @@ static HWND pointer_surface(Window* w)
 }
 
 /* Leave tracking, armed on the window the pointer sits on. WM_MOUSELEAVE is
-   posted once per request, so the exit is reported even if the pointer stops
-   moving. Arming a window the pointer is not on posts its leave at once and
-   stops tracking, so the leave handler never re-arms: the next move does. The
-   harness has no pointer, so tests post the leave themselves. */
+ * posted once per request, so the exit is reported even if the pointer stops
+ * moving. Arming a window the pointer is not on posts its leave at once and
+ * stops tracking, so the leave handler never re-arms: the next move does. The
+ * harness has no pointer, so tests post the leave themselves. */
 static void track_pointer(Window* w, HWND surface)
 {
     if (!surface || w->_leave_tracked == surface) return;
@@ -102,7 +102,7 @@ static void track_pointer(Window* w, HWND surface)
 }
 
 /* Device pixels back to logical (96 dpi) pixels, rounded to nearest, so a
-   recorded size round-trips through dpi_scale() without drifting. */
+ * recorded size round-trips through dpi_scale() without drifting. */
 static int device_to_logical(int device_px, UINT dpi)
 {
     if (dpi == 0) return device_px;
@@ -110,9 +110,9 @@ static int device_to_logical(int device_px, UINT dpi)
 }
 
 /* IsWindowArranged has no declaration in the SDK headers: it is taken from
-   user32 by name on first use. The signature is spelled out with WINAPI so the
-   pointer matches the calling convention of every other user32 entry. Only the
-   UI thread calls it. */
+ * user32 by name on first use. The signature is spelled out with WINAPI so the
+ * pointer matches the calling convention of every other user32 entry. Only the
+ * UI thread calls it. */
 typedef BOOL (WINAPI *IsWindowArrangedFn)(HWND);
 static IsWindowArrangedFn g_is_window_arranged = NULL;   /* resolved on first use */
 
@@ -128,10 +128,10 @@ static bool window_is_arranged(HWND hwnd)
 }
 
 /* The window placement is part of the config: a move or a resize is remembered so
-   the next start opens the window as it was left, maximized or not. The origin
-   recorded is always the restored one - a maximized, snapped or minimized window
-   sits in a rectangle that belongs to the monitor, not to the window. Fullscreen
-   sizes are not recorded at all. */
+ * the next start opens the window as it was left, maximized or not. The origin
+ * recorded is always the restored one - a maximized, snapped or minimized window
+ * sits in a rectangle that belongs to the monitor, not to the window. Fullscreen
+ * sizes are not recorded at all. */
 static void note_window_geometry(Window* w)
 {
     if (w->_fullscreen || !w->_hwnd) return;
@@ -142,7 +142,7 @@ static void note_window_geometry(Window* w)
     if (!app_GetWindowPlacement(w->_app, w->_hwnd, &place)) return;
 
     /* Minimizing is remembered as the restored state: the window comes back
-       normal, not maximized. */
+     * normal, not maximized. */
     const bool maximized  = (place.showCmd == SW_SHOWMAXIMIZED);
     const bool minimized  = app_IsIconic(w->_app, w->_hwnd) != FALSE;
     const bool snapped    = window_is_arranged(w->_hwnd);
@@ -151,8 +151,8 @@ static void note_window_geometry(Window* w)
                                  maximized);
 
     /* The remembered size is the restored window's client area: only a window in
-       that state has one. A maximized or snapped client area is the monitor's, and
-       a minimized window has no client area to measure. */
+     * that state has one. A maximized or snapped client area is the monitor's, and
+     * a minimized window has no client area to measure. */
     if (!maximized && !minimized && !snapped) {
         RECT client;
         gle_warnif(!app_GetClientRect(w->_app, w->_hwnd, &client));
@@ -163,9 +163,9 @@ static void note_window_geometry(Window* w)
 }
 
 /* What a session records about this window: the origin it restores to and its
-   show state. A snapped window has no normal position of its own, so its live
-   rectangle is recorded; its client size is taken from the window as it stands.
-   Sizes are logical (96 dpi) px, 0 when there is no client area to measure. */
+ * show state. A snapped window has no normal position of its own, so its live
+ * rectangle is recorded; its client size is taken from the window as it stands.
+ * Sizes are logical (96 dpi) px, 0 when there is no client area to measure. */
 void window_session_geometry(Window* w, int* x, int* y, bool* maximized,
                              int* logical_w, int* logical_h)
 {
@@ -198,7 +198,7 @@ void window_session_geometry(Window* w, int* x, int* y, bool* maximized,
     if (maximized) *maximized = maximized_state;
 
     /* Only a window in its restored state has a client area of its own: a
-       maximized or snapped one covers the monitor, a minimized one has none. */
+     * maximized or snapped one covers the monitor, a minimized one has none. */
     if (maximized_state || minimized) return;
 
     RECT client;
@@ -242,7 +242,7 @@ ViewOrder* window_view_order(Window* w) { app_assert(w != NULL); return &w->_med
 Input* window_input(Window* w) { app_assert(w != NULL); return &w->_input; }
 
 /* The watches of the directories this window has files in: built with it, ended
-   with it. */
+ * with it. */
 ChangeWatchManager* window_change_manager(Window* w) { app_assert(w != NULL); return &w->_watch_manager; }
 
 /* The drop target of this window: prepared with it, ended with it. */
@@ -254,7 +254,7 @@ PosStore* window_posstore(Window* w) { app_assert(w != NULL); return &w->_possto
 Application* window_app(Window* w) { app_assert(w != NULL); return w->_app; }
 
 /* The About window of the app this window belongs to: it exists only while it
-   is open. */
+ * is open. */
 AboutWindow* window_about(Window* w) { app_assert(w != NULL); return about_window_current(w->_app); }
 
 void window_close_about(Window* w)
@@ -271,7 +271,7 @@ void window_toggle_about(Window* w)
 }
 
 /* The rename popup of this window: its handle while one is open, NULL otherwise.
-   ui_rename.c owns the popup object; this only says which window it belongs to. */
+ * ui_rename.c owns the popup object; this only says which window it belongs to. */
 HWND window_rename_popup(Window* w) { app_assert(w != NULL); return w->_rename_popup; }
 void window_set_rename_popup(Window* w, HWND hwnd)
 {
@@ -280,7 +280,7 @@ void window_set_rename_popup(Window* w, HWND hwnd)
 }
 
 /* The settings window belongs to the app, not to this window: opening it makes
-   it an owned window, so the system destroys it with its owner. */
+ * it an owned window, so the system destroys it with its owner. */
 void window_toggle_settings(Window* w)
 {
     app_assert(w != NULL);
@@ -292,8 +292,8 @@ void window_toggle_settings(Window* w)
 void window_menu_show(Window* w, int x, int y) { ui_menu_show(window_menu(w), x, y); }
 
 /* Re-open the window's content around `path`: everything on screen is finalized
-   and built again with that file, the way it was built at startup. The window
-   itself - geometry, show state, controls - stays as it is. */
+ * and built again with that file, the way it was built at startup. The window
+ * itself - geometry, show state, controls - stays as it is. */
 void window_open_file(Window* w, const char* path)
 {
     app_assert(w != NULL);
@@ -311,7 +311,7 @@ void window_open_file(Window* w, const char* path)
     watch_manager_init(window_change_manager(w));
 
     /* The order starts over with the dropped file, then fills in from the
-       Explorer view the way a freshly opened file does. */
+     * Explorer view the way a freshly opened file does. */
     const char* alone[1] = { path };
     vo_seed(window_view_order(w), alone, 1, path);
     render_show(window_render(w), path);
@@ -321,7 +321,7 @@ void window_open_file(Window* w, const char* path)
 }
 
 /* The title-bar text: the media item on screen as `window-title` says, or the
-   message the display area shows when there is no item. */
+ * message the display area shows when there is no item. */
 void window_set_title(Window* w, const char* utf8)
 {
     app_assert(w != NULL);
@@ -340,7 +340,7 @@ void window_request_close(Window* w)
 }
 
 /* Is the mouse pointer on this window, with nothing stacked on top of it?
-   Self-test mode has no pointer on screen, so it reports true. */
+ * Self-test mode has no pointer on screen, so it reports true. */
 bool window_pointer_is_over(Window* w)
 {
     app_assert(w != NULL);
@@ -392,8 +392,8 @@ void window_monitor_size(Window* w, int* width, int* height)
 }
 
 /* Make the *client* area exactly w x h device pixels: the non-client size is
-   measured, degenerate values clamped to 1. _sizing shields the render pass,
-   since every SetWindowPos delivers WM_SIZE. */
+ * measured, degenerate values clamped to 1. _sizing shields the render pass,
+ * since every SetWindowPos delivers WM_SIZE. */
 void window_set_size(Window* w, int width, int height)
 {
     app_assert(w != NULL);
@@ -424,7 +424,7 @@ void window_set_size(Window* w, int width, int height)
     w->_sizing = false;
 
     /* A resize that changed nothing is a no-op: no WM_SIZE arrived, so there is
-       no reason to repaint. */
+     * no reason to repaint. */
     int after_w = 0, after_h = 0;
     window_get_client_size(w, &after_w, &after_h);
     if (after_w != before_w || after_h != before_h)
@@ -461,14 +461,14 @@ void window_set_fullscreen(Window* w, bool on)
         window_monitor_size(w, &mw, &mh);
 
         /* The flag is set before the geometry changes: the move/size messages
-           that follow must not be recorded as the window's own geometry. */
+         * that follow must not be recorded as the window's own geometry. */
         w->_fullscreen = true;
 
         /* One render pass for the whole transition. */
         w->_sizing = true;
 
         /* True fullscreen means no caption, no borders: swap the style so the
-           client area really is the whole monitor. */
+         * client area really is the whole monitor. */
         LONG popup = (w->_restore_style & ~WS_OVERLAPPEDWINDOW) | WS_POPUP;
         gle_warnif(!app_SetWindowLongPtrW(w->_app, w->_hwnd, GWL_STYLE, popup));
         gle_warnif(!app_SetWindowPos(w->_app, w->_hwnd, NULL, 0, 0, mw, mh,
@@ -477,7 +477,7 @@ void window_set_fullscreen(Window* w, bool on)
         w->_sizing = false;
     } else {
         /* _fullscreen stays true while the restore runs, so the intermediate
-           WM_SIZE does not overwrite the remembered geometry. */
+         * WM_SIZE does not overwrite the remembered geometry. */
         w->_sizing = true;
         gle_warnif(!app_SetWindowLongPtrW(w->_app, w->_hwnd, GWL_STYLE, w->_restore_style));
         gle_warnif(!app_SetWindowPos(w->_app, w->_hwnd, NULL, w->_restore_x, w->_restore_y,
@@ -488,9 +488,9 @@ void window_set_fullscreen(Window* w, bool on)
     }
 
     /* The window moved under a pointer that is still held down: the system
-       delivers WM_MOUSEMOVE for that, with client coordinates shifted by the
-       origin change. The press anchors follow the window so that move is not
-       read as a drag. */
+     * delivers WM_MOUSEMOVE for that, with client coordinates shifted by the
+     * origin change. The press anchors follow the window so that move is not
+     * read as a drag. */
     int new_ox = 0, new_oy = 0;
     client_origin(w->_app, w->_hwnd, &new_ox, &new_oy);
     input_reanchor_press(w, old_ox - new_ox, old_oy - new_oy);
@@ -520,15 +520,15 @@ static void react_to_change(Window* w, WatchAction action, const char* path)
         }
 
         /* A cached neighbour's file changed: its decode is thrown away and the
-           next sync starts it from the file on disk. */
+         * next sync starts it from the file on disk. */
         if (split_cache_drop(unit, path)) split_preload_sync(unit);
         return;
     }
 
     /* The file is gone: its entry stops being navigable and the cursor steps to
-       the next live unit. With none left, the display area empties. An order with no
-       entry for that name - a file the unit on screen just renamed - has nothing to
-       step over. */
+     * the next live unit. With none left, the display area empties. An order with no
+     * entry for that name - a file the unit on screen just renamed - has nothing to
+     * step over. */
     if (!vo_mark_deleted(window_view_order(w), path)) return;
     if (!render_step(render, +1) && !render_step(render, -1))
         render_clear_display(render);
@@ -551,15 +551,15 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             render_resize(window_render(w), (int)LOWORD(lp), (int)HIWORD(lp));
             note_window_geometry(w);
             /* While a resize is still being corrected, the intermediate
-               geometry is not worth a render pass: window_set_size() composites
-               once the final size is reached. */
+             * geometry is not worth a render pass: window_set_size() composites
+             * once the final size is reached. */
             if (!w->_sizing) ui_invalidate(window_render(w));
             return 0;
 
         case WM_SETTINGCHANGE:
         case WM_SYSCOLORCHANGE:
             /* Scintilla keeps its own picture of the system: the pane is
-               forwarded these messages, as its documentation asks. */
+             * forwarded these messages, as its documentation asks. */
             {
                 TextView* pane = render_textview(window_render(w));
                 if (pane) textview_forward_message(pane, msg, wp, lp);
@@ -568,15 +568,15 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
         case WM_DPICHANGED:
             /* The OS proposes a window rect that keeps the same logical size on
-               the new monitor. Applying it delivers WM_SIZE, which resizes the
-               buffers and repaints - so the composite always matches the client
-               area at the new DPI. */
+             * the new monitor. Applying it delivers WM_SIZE, which resizes the
+             * buffers and repaints - so the composite always matches the client
+             * area at the new DPI. */
             {
                 const RECT* r = (const RECT*)lp;
                 UINT dpi = HIWORD(wp);
 
                 /* The window icon is reloaded at the icon size the new monitor
-                   uses, so the shell never has to rescale it. */
+                 * uses, so the shell never has to rescale it. */
                 app_SendMessageW(w->_app, hwnd, WM_SETICON, ICON_BIG,
                              (LPARAM)app_icon_handle(GetSystemMetricsForDpi(SM_CXICON, dpi)));
                 app_SendMessageW(w->_app, hwnd, WM_SETICON, ICON_SMALL,
@@ -587,7 +587,7 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                                         SWP_NOZORDER | SWP_NOACTIVATE));
 
                 /* The pane re-measures its fonts, caret and cursors at the new
-                   DPI. */
+                 * DPI. */
                 TextView* pane = render_textview(window_render(w));
                 if (pane) textview_forward_message(pane, msg, wp, lp);
             }
@@ -634,10 +634,10 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
         case WM_APP:
             /* The loader thread posts this when a stage is ready, when the
-               "Loading..." overlay appeared or went away, or when a frame landed
-               for an item nothing is pacing. Frames of running playback are left
-               for the frame timing in window_loop. A cached decode ending only
-               frees a worker: the window is not repainted for it. */
+             * "Loading..." overlay appeared or went away, or when a frame landed
+             * for an item nothing is pacing. Frames of running playback are left
+             * for the frame timing in window_loop. A cached decode ending only
+             * frees a worker: the window is not repainted for it. */
             {
                 Render* r = window_render(w);
                 if (wp == LOADER_NUDGE_PRELOAD) {
@@ -673,7 +673,7 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
         case WM_NOTIFY:
             /* The text pane reports the input it did not consume itself; keys
-               it handled (caret movement, scrolling) never arrive here. */
+             * it handled (caret movement, scrolling) never arrive here. */
             {
                 TextView* pane = render_textview(window_render(w));
                 if (pane) textview_handle_notify(pane, lp);
@@ -682,7 +682,7 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
         case WM_KEYDOWN:
             /* A focused text pane takes the keystroke itself: the application
-               does not see it, so navigation never fights the caret. */
+             * does not see it, so navigation never fights the caret. */
             {
                 TextView* pane = render_textview(window_render(w));
                 if (!pane || !textview_is_focused(pane)) input_handle_key(w, (int)wp);
@@ -704,14 +704,14 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         case WM_HSCROLL:
         case WM_VSCROLL:
             /* A band scroll bar: LOWORD is the request, HIWORD the thumb
-               position, lParam the control's handle. */
+             * position, lParam the control's handle. */
             input_handle_scroll(w, (int)LOWORD(wp), (int)HIWORD(wp), (HWND)lp);
             return 0;
 
         case WM_MOUSEMOVE:
             /* A pointer on the window keeps the touchpad hook open. Its messages
-               reach the pane covering the display area, so leave tracking is armed
-               there while the pointer sits on it. */
+             * reach the pane covering the display area, so leave tracking is armed
+             * there while the pointer sits on it. */
             track_pointer(w, pointer_surface(w));
             touchpad_motion_open(window_touchpad(w));
             if (!layer_menu_pointer_move(window_layer_menu(w), coord_x(lp), coord_y(lp)))
@@ -720,9 +720,9 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
         case WM_SETCURSOR:
             /* LOWORD(lp) is the hit-test code: over the client area the pointer
-               is the resize cursor of the split axis when it sits on the
-               separator, the up/down zoom arrow while the middle button is held on the media, the four-way pan arrow while a media drag is held
-               down, the window's own arrow everywhere else. */
+             * is the resize cursor of the split axis when it sits on the
+             * separator, the up/down zoom arrow while the middle button is held on the media, the four-way pan arrow while a media drag is held
+             * down, the window's own arrow everywhere else. */
             if (LOWORD(lp) == HTCLIENT) {
                 POINT p;
                 if (GetCursorPos(&p)) {
@@ -735,8 +735,8 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
         case WM_MOUSELEAVE:
             /* The request is spent with the message; the next move arms it again.
-               A leave the window reports while the pointer sits on the pane is not
-               the pointer's exit from the window, so the hook stays open. */
+             * A leave the window reports while the pointer sits on the pane is not
+             * the pointer's exit from the window, so the hook stays open. */
             w->_leave_tracked = NULL;
             if (pointer_surface(w)) return 0;
             touchpad_motion_close(window_touchpad(w));
@@ -744,7 +744,7 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
         case WM_MOUSEWHEEL:
             /* Unlike mouse move/click messages, the wheel message carries the
-               cursor position in *screen* coordinates: convert it before use. */
+             * cursor position in *screen* coordinates: convert it before use. */
             {
                 POINT p = { coord_x(lp), coord_y(lp) };
                 app_ScreenToClient(w->_app, hwnd, &p);
@@ -753,19 +753,19 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             return 0;
 
         /* A double-click is the system's stand-in for the second press of a
-           press-release-press pair: the press it replaces is handled like any
-           other press first, so the double-click gesture runs with it held. */
+         * press-release-press pair: the press it replaces is handled like any
+         * other press first, so the double-click gesture runs with it held. */
         case WM_LBUTTONDBLCLK:
         case WM_LBUTTONDOWN:
             /* Capture keeps the whole press-move-release cycle in this window:
-               a pointer that wanders out of the client area still drags the
-               media, and a release outside the window still ends the drag. */
+             * a pointer that wanders out of the client area still drags the
+             * media, and a release outside the window still ends the drag. */
             if (layer_menu_pointer_down(window_layer_menu(w), coord_x(lp), coord_y(lp)))
                 return 0;
             input_handle_mouse_down(w, coord_x(lp), coord_y(lp));
             app_SetCapture(w->_app, hwnd);
             /* WM_SETCURSOR is never sent while the mouse is captured, so the
-               pointer shape of the drag is installed here. */
+             * pointer shape of the drag is installed here. */
             SetCursor(input_cursor_at(w, coord_x(lp), coord_y(lp)));
             if (msg == WM_LBUTTONDBLCLK)
                 input_handle_double_click(w, coord_x(lp), coord_y(lp));
@@ -778,7 +778,7 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             }
             input_handle_mouse_up(w, coord_x(lp), coord_y(lp));
             /* A middle-button hold still needs the pointer's moves: the capture
-               goes only when nothing else is held. */
+             * goes only when nothing else is held. */
             if (app_GetCapture(w->_app) == hwnd && !input_middle_zoom_active(w))
                 gle_warnif(!app_ReleaseCapture(w->_app));
             SetCursor(input_cursor_at(w, coord_x(lp), coord_y(lp)));
@@ -792,7 +792,7 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         case WM_MBUTTONDOWN:
         case WM_MBUTTONDBLCLK:
             /* The gesture, and - on the media - the zoom mode the pointer's
-               vertical movement drives until the button comes up. */
+             * vertical movement drives until the button comes up. */
             input_handle_middle_click(w, coord_x(lp), coord_y(lp));
             return 0;
 
@@ -808,16 +808,16 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
         case WM_CAPTURECHANGED:
             /* The system took the capture away (another window was clicked, a
-               control appeared): the drag is over, so the media stops following
-               the pointer. Re-capturing the mouse for this same window also
-               reports a change, which is not a loss. */
+             * control appeared): the drag is over, so the media stops following
+             * the pointer. Re-capturing the mouse for this same window also
+             * reports a change, which is not a loss. */
             if (app_GetCapture(w->_app) != hwnd) input_handle_capture_lost(w);
             return 0;
 
         case WM_QUERYENDSESSION: {
             /* Session ending (a reboot): the state the restarted app comes back
-               with is written to the session file registered at app start.
-               Best-effort: nothing here may hinder the shutdown. */
+             * with is written to the session file registered at app start.
+             * Best-effort: nothing here may hinder the shutdown. */
             if (app_config(w->_app)->reopen_after_restart) {
                 char* session = session_file_for(w->_app);
                 if (session) {
@@ -827,15 +827,15 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             }
 
             /* Window geometry belongs to the session file: a config write here
-               is skipped when only that geometry changed. */
+             * is skipped when only that geometry changed. */
             config_save_at_session_end(app_config(w->_app));
             return TRUE;
         }
 
         case WM_CLOSE:
             /* Takes the window and every control it owns with it; WM_DESTROY
-               posts the quit that ends the message loop in main.c. The object
-               itself is released by its owner with window_destroy(). */
+             * posts the quit that ends the message loop in main.c. The object
+             * itself is released by its owner with window_destroy(). */
             window_close_about(w);
             drop_target_fini(window_drop_target(w));   /* the HWND goes with the drop target */
             gle_warnif(!app_DestroyWindow(w->_app, hwnd));
@@ -863,8 +863,8 @@ Window* window_create(Application* app, const char* title)
     wc.lpszClassName = WINDOW_CLASS_NAME;
 
     /* The exe's own icon, taken from the icon group res.rc embeds under id 1.
-       Loaded at the size the shell draws it at, so nothing is rescaled.
-       Shared handles: they belong to the system, not to this process. */
+     * Loaded at the size the shell draws it at, so nothing is rescaled.
+     * Shared handles: they belong to the system, not to this process. */
     wc.hIcon   = app_icon_handle(GetSystemMetrics(SM_CXICON));
     wc.hIconSm = app_icon_handle(GetSystemMetrics(SM_CXSMICON));
 
@@ -881,8 +881,8 @@ Window* window_create(Application* app, const char* title)
     w->_app    = app;
 
     /* A top-level window's frame is scaled by the DPI of the monitor it lands on.
-       A window the system places, or one placed at a remembered spot on the
-       monitor the system DPI was taken from, gets that DPI. */
+     * A window the system places, or one placed at a remembered spot on the
+     * monitor the system DPI was taken from, gets that DPI. */
     UINT dpi = GetDpiForSystem();
     int logical_w = app_config(w->_app)->logical_w;
     int logical_h = app_config(w->_app)->logical_h;
@@ -891,16 +891,16 @@ Window* window_create(Application* app, const char* title)
     gle_warnif(!AdjustWindowRectExForDpi(&r, WS_OVERLAPPEDWINDOW, FALSE, 0, dpi));
 
     /* A remembered placement is restored verbatim (its origin may legitimately
-       be negative); with none stored, Windows chooses the placement. The show
-       state is read here, before the size is set: that first resize reports the
-       window as restored and would otherwise erase it. */
+     * be negative); with none stored, Windows chooses the placement. The show
+     * state is read here, before the size is set: that first resize reports the
+     * window as restored and would otherwise erase it. */
     const bool remembered           = config_window_placement_known(app_config(w->_app));
     const bool remembered_maximized = remembered && app_config(w->_app)->window_maximized;
     int px = remembered ? app_config(w->_app)->window_x : CW_USEDEFAULT;
     int py = remembered ? app_config(w->_app)->window_y : CW_USEDEFAULT;
 
     /* WS_CLIPCHILDREN: the composite blits the whole client area; the control
-       bar's child windows are clipped out of it. */
+     * bar's child windows are clipped out of it. */
     wchar_t* wide_title = wide_from_utf8(title ? title : NO_MEDIA_MESSAGE);
     w->_hwnd = app_CreateWindowExW(app, 0, WINDOW_CLASS_NAME, wide_title ? wide_title : L"",
                                WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
@@ -919,11 +919,11 @@ Window* window_create(Application* app, const char* title)
     gle_warnif(!app_SetWindowLongPtrW(app, w->_hwnd, GWLP_USERDATA, (LONG_PTR)w));
 
     /* The file the window remembers positions in: its database is opened the
-       first time one is written. */
+     * first time one is written. */
     posstore_init(&w->_posstore, app_config(w->_app));
 
     /* The window exists before anything is built on it, so every component can
-       reference it from its constructor. */
+     * reference it from its constructor. */
     ui_bar_init(window_bar(w), w);
     ui_menu_init(window_menu(w), w);
     layer_menu_init(window_layer_menu(w), w);
@@ -953,24 +953,24 @@ Window* window_create(Application* app, const char* title)
     }
 
     /* The watches of the directories this window has files in: the media items
-       register their own files on them. A manager that cannot be set up leaves
-       monitoring off; the window still works. */
+     * register their own files on them. A manager that cannot be set up leaves
+     * monitoring off; the window still works. */
     watch_manager_init(window_change_manager(w));
 
     /* The show state belongs to the remembered placement: a window left
-       maximized comes back maximized. Under the test stubs the window is never
-       displayed, and a maximized show state requires a displayed window. */
+     * maximized comes back maximized. Under the test stubs the window is never
+     * displayed, and a maximized show state requires a displayed window. */
     if (remembered_maximized && !stubs_active()) app_ShowWindow(app, w->_hwnd, SW_SHOWMAXIMIZED);
     else if (!stubs_active()) app_ShowWindow(app, w->_hwnd, SW_SHOW);
 
     /* The pad session belongs to this window; its hook opens as soon as the
-       pointer is on it. */
+     * pointer is on it. */
     touchpad_motion_init(window_touchpad(w), w);
     if (window_pointer_is_over(w)) touchpad_motion_open(window_touchpad(w));
 
     /* Files dropped on the window open in it. The OLE registration can fail;
-       the shell's WM_DROPFILES path works either way. A stand-in window has no
-       system handle to register. */
+     * the shell's WM_DROPFILES path works either way. A stand-in window has no
+     * system handle to register. */
     if (!app_fake_windows(app)) gle_warnif(!drop_target_init(window_drop_target(w), w));
 
     return w;
@@ -986,14 +986,14 @@ void window_destroy(Window* w)
     touchpad_motion_fini(window_touchpad(w));      /* the pad goes with the window */
     if (w->_hwnd) drop_target_fini(window_drop_target(w));  /* the target goes with the HWND */
     render_fini(window_render(w));                 /* the media items, their decode threads and their
-                                                   panes go with the window; releasing the items
-                                                   releases their watch registrations */
+                                                    * panes go with the window; releasing the items
+                                                    * releases their watch registrations */
     watch_manager_fini(window_change_manager(w));  /* no file is watched any more */
     window_close_about(w);                         /* the About window goes with its owner */
     vieworder_fini(window_view_order(w));          /* the walk stops with the window */
     posstore_fini(&w->_posstore);                  /* remembered positions go with it */
     /* Notifications posted but never dispatched: their path strings are freed
-       here, before the queue goes with the HWND. */
+     * here, before the queue goes with the HWND. */
     MSG pending;
     while (app_PeekMessageW(w->_app, &pending, w->_hwnd, WM_CHANGE_WATCH, WM_CHANGE_WATCH, PM_REMOVE))
         free((void*)pending.lParam);
@@ -1005,21 +1005,21 @@ void window_destroy(Window* w)
     /* The menu was drawn by this window: it goes with it. */
     ui_menu_fini(window_menu(w));
     /* The bar's controls are gone with the window: forget their handles so
-       nothing can touch a destroyed HWND. */
+     * nothing can touch a destroyed HWND. */
     ui_bar_fini(window_bar(w));
 
     free(w);
 }
 
 /* --------------------------------------------------------- the message loop
-   The UI thread's loop. A frame changes only because time passed: while a media
-   is playing the loop waits with MsgWaitForMultipleObjects until the frame on
-   screen has run out of its hold, and only then harvests the next one. The item
-   the timing belongs to is `render_paced_media`: an item still decoding behind a
-   backdrop is paced too, so a video plays before its first frame reaches the
-   pane. Nothing else advances playback - a decode finishing posts a stage nudge
-   and repaints without taking a frame, and a repaint for any other reason leaves
-   the frames where they are. doc/rendering.md. */
+ * The UI thread's loop. A frame changes only because time passed: while a media
+ * is playing the loop waits with MsgWaitForMultipleObjects until the frame on
+ * screen has run out of its hold, and only then harvests the next one. The item
+ * the timing belongs to is `render_paced_media`: an item still decoding behind a
+ * backdrop is paced too, so a video plays before its first frame reaches the
+ * pane. Nothing else advances playback - a decode finishing posts a stage nudge
+ * and repaints without taking a frame, and a repaint for any other reason leaves
+ * the frames where they are. doc/rendering.md. */
 
 static LARGE_INTEGER qpc_now(void)
 {
@@ -1086,8 +1086,8 @@ void window_loop(Window* w)
         }
 
         /* Arm the timing for this item: the frame on screen starts being held
-           now, and the decode of the one after it is started right away so it is
-           ready by the boundary. */
+         * now, and the decode of the one after it is started right away so it is
+         * ready by the boundary. */
         if (paced != item) {
             paced       = item;
             last_frame  = qpc_now();
@@ -1101,7 +1101,7 @@ void window_loop(Window* w)
         }
 
         /* Time-driven: wait for the next message or for the current frame's hold
-           to run out, whichever comes first. */
+         * to run out, whichever comes first. */
         for (;;) {
             LARGE_INTEGER now = qpc_now();
             long long remain  = next_frame.QuadPart - now.QuadPart;
@@ -1115,7 +1115,7 @@ void window_loop(Window* w)
             if (now.QuadPart < next_frame.QuadPart) continue;
 
             /* The frame on screen has run out of its hold: this is the moment a
-               new one is taken. */
+             * new one is taken. */
             bool landed = render_poll(pipeline);
 
             Media* current  = render_paced_media(pipeline);
@@ -1125,8 +1125,8 @@ void window_loop(Window* w)
             if (!running || current != paced) break;
 
             /* The position moves by the time that really passed. The fraction of a
-               millisecond left over at every boundary is carried to the next one in
-               ticks, so rounding never accumulates. */
+             * millisecond left over at every boundary is carried to the next one in
+             * ticks, so rounding never accumulates. */
             long long delta   = now.QuadPart - last_frame.QuadPart + pace_carry;
             long long elapsed = delta * 1000 / freq.QuadPart;
             pace_carry        = delta - elapsed * freq.QuadPart / 1000;

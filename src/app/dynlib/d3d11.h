@@ -3,8 +3,7 @@
  * Nothing links against d3d11.lib: the entry points are function pointers in the
  * LibD3D11 singleton, which comes up the first time a window wants a swap chain.
  * The media pane's shader is compiled ahead of time (gpu_shader.hlsl ->
- * gpu_shader_code.h), so no shader compiler module is loaded. doc/gpu.md.
- */
+ * gpu_shader_code.h), so no shader compiler module is loaded. doc/gpu.md. */
 #ifndef APP_DYNLIB_D3D11_H
 #define APP_DYNLIB_D3D11_H
 

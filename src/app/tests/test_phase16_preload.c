@@ -28,20 +28,20 @@
 #include <string.h>
 
 /* --------------------------------------------------------------------------
-   Phase 16: the preload cache.
+ * Phase 16: the preload cache.
 
-   The pipeline holds a Media object for the view-order entries around the
-   cursor. A cached object decodes without painting: no composite, no overlay,
-   no pane, no pump. The counts that decide how deep the cache is are pinned to
-   0 by the harness, so every test here sets them itself.
+ * The pipeline holds a Media object for the view-order entries around the
+ * cursor. A cached object decodes without painting: no composite, no overlay,
+ * no pane, no pump. The counts that decide how deep the cache is are pinned to
+ * 0 by the harness, so every test here sets them itself.
 
-   `counts(a, b, c)` is preload-prev-count / preload-next-count / preload-threads.
-   -------------------------------------------------------------------------- */
+ * `counts(a, b, c)` is preload-prev-count / preload-next-count / preload-threads.
+ * -------------------------------------------------------------------------- */
 
 /* -------------------------------------------------------------- T16.1 */
 
 /* The slot ahead of the cursor holds the next entry, decoded, and is not on
-   screen: its loader is terminal, its item is not displayed. */
+ * screen: its loader is terminal, its item is not displayed. */
 static void t16_1_next_slot_is_filled_and_decoded(Window* win)
 {
     counts(0, 1, 2);
@@ -70,7 +70,7 @@ static void t16_1_next_slot_is_filled_and_decoded(Window* win)
 /* -------------------------------------------------------------- T16.2 */
 
 /* With the prev count 0 there is no slot behind the cursor at all, and stepping
-   back builds the media from scratch. */
+ * back builds the media from scratch. */
 static void t16_2_prev_slot_empty_by_default(Window* win)
 {
     counts(0, 1, 2);
@@ -152,8 +152,8 @@ static void t16_4_deeper_cache_fills_every_slot(Window* win)
 /* -------------------------------------------------------------- T16.5 */
 
 /* Stepping forward hands the cached object to the pipeline: the shown media is
-   the very object that sat in the slot, and the one the cursor left takes the
-   prev slot. */
+ * the very object that sat in the slot, and the one the cursor left takes the
+ * prev slot. */
 static void t16_5_navigation_adopts_the_cached_object(Window* win)
 {
     counts(1, 1, 2);
@@ -177,7 +177,7 @@ static void t16_5_navigation_adopts_the_cached_object(Window* win)
     expect(test_split_wait_cached(un(win), 2000), "the forward window never came to rest");
     expect(render_media(rd(win)) == ahead, "the navigation built a new object instead of adopting the cached one");
     /* Three decodes are alive: the shown item, the backdrop in the prev slot and
-       the slot the window slid to. */
+     * the slot the window slid to. */
     expect(test_image_live_buffers() == baseline + 3,
            "%lld buffers are live after the step; adopting builds none",
            (int)(test_image_live_buffers() - baseline));
@@ -192,7 +192,7 @@ static void t16_5_navigation_adopts_the_cached_object(Window* win)
 /* -------------------------------------------------------------- T16.6 */
 
 /* Two slots each side: after every step two sit behind and two ahead, and the
-   entry that left the window is gone. */
+ * entry that left the window is gone. */
 static void t16_6_window_slides_under_counts_2_2(Window* win)
 {
     counts(2, 2, 2);
@@ -225,7 +225,7 @@ static void t16_6_window_slides_under_counts_2_2(Window* win)
 /* -------------------------------------------------------------- T16.7 */
 
 /* Stepping back shows the file the prev cache held, through that very object,
-   and no backdrop object is left behind. */
+ * and no backdrop object is left behind. */
 static void t16_7_step_back_reuses_the_object(Window* win)
 {
     counts(1, 1, 2);
@@ -252,8 +252,8 @@ static void t16_7_step_back_reuses_the_object(Window* win)
 /* -------------------------------------------------------------- T16.8 */
 
 /* The view of an item belongs to the item: neither the neighbour the cursor
-   lands on nor the one it comes back to carries the zoom, pan or rule of the
-   side the cursor left. */
+ * lands on nor the one it comes back to carries the zoom, pan or rule of the
+ * side the cursor left. */
 static void t16_8_view_does_not_survive_navigation(Window* win)
 {
     Config* cfg = window_config(win);
@@ -290,7 +290,7 @@ static void t16_8_view_does_not_survive_navigation(Window* win)
 /* -------------------------------------------------------------- T16.9 */
 
 /* One thread: only the nearest empty slot is started, and the number of cached
-   decodes holding a worker never goes above 1. */
+ * decodes holding a worker never goes above 1. */
 static void t16_9_cap_one_runs_one_nearest_first(Window* win)
 {
     counts(0, 4, 1);
@@ -360,7 +360,7 @@ static void t16_10_cap_two_runs_two(Window* win)
 /* -------------------------------------------------------------- T16.11 */
 
 /* A cached video keeps its worker: the loader is its decoder and its pump, so
-   the cap is met for good and the next slot never starts. */
+ * the cap is met for good and the next slot never starts. */
 static void t16_11_a_video_claim_meets_the_cap(Window* win)
 {
     require_fixture_video_av_mkv();
@@ -385,7 +385,7 @@ static void t16_11_a_video_claim_meets_the_cap(Window* win)
 /* -------------------------------------------------------------- T16.12 */
 
 /* An animation decoded in full closes its handler, hands the worker back, and
-   the nudge it posts starts the slot behind it. */
+ * the nudge it posts starts the slot behind it. */
 static void t16_12_an_animation_claim_ends_and_the_next_starts(Window* win)
 {
     require_fixture_anim4_gif();
@@ -414,7 +414,7 @@ static void t16_12_an_animation_claim_ends_and_the_next_starts(Window* win)
 /* -------------------------------------------------------------- T16.13 */
 
 /* No threads: nothing is cached until navigation puts an object in a slot, and
-   stepping back reuses it without a decode. */
+ * stepping back reuses it without a decode. */
 static void t16_13_cap_zero_caches_only_through_navigation(Window* win)
 {
     counts(1, 2, 0);
@@ -446,7 +446,7 @@ static void t16_13_cap_zero_caches_only_through_navigation(Window* win)
 /* -------------------------------------------------------------- T16.14 */
 
 /* With no prev slots the object the cursor leaves is the classic backdrop and is
-   released once the new side paints. */
+ * released once the new side paints. */
 static void t16_14_cap_zero_without_prev_count_frees_it(Window* win)
 {
     counts(0, 2, 0);
@@ -626,7 +626,7 @@ static void t16_19_vector_cached_without_raster(Window* win)
 /* -------------------------------------------------------------- T16.20 */
 
 /* A cached file that fails to decode shows its error only when the cursor
-   lands on it. */
+ * lands on it. */
 static void t16_20_cached_error_shown_only_on_navigation(Window* win)
 {
     require_fixture_truncated_png();
@@ -662,7 +662,7 @@ static void t16_20_cached_error_shown_only_on_navigation(Window* win)
 /* -------------------------------------------------------------- T16.21 */
 
 /* A cached decode with an embedded preview repaints nothing: the composite and
-   the commit counts stay put and the screen is unchanged. */
+ * the commit counts stay put and the screen is unchanged. */
 static void t16_21_cached_decode_repaints_nothing(Window* win)
 {
     require_fixture_exif_preview_jpg();
@@ -702,7 +702,7 @@ static void t16_21_cached_decode_repaints_nothing(Window* win)
 /* -------------------------------------------------------------- T16.22 */
 
 /* A cached item that is still decoding arms no "Loading..." overlay, and leaves
-   the shown item's overlay state alone. */
+ * the shown item's overlay state alone. */
 static void t16_22_cached_item_arms_no_overlay(Window* win)
 {
     counts(0, 1, 2);
@@ -721,13 +721,13 @@ static void t16_22_cached_item_arms_no_overlay(Window* win)
     expect(!media_overlay_wanted(cached), "a cached item wants the loading overlay");
 
     /* The shown decode runs to its end while the cached one stays held: the item
-       on screen ends up whole and carries no overlay, and the cached decode still
-       has none. */
+     * on screen ends up whole and carries no overlay, and the cached decode still
+     * has none. */
     test_loader_release(media_loader(render_media(rd(win))));
     expect(test_loader_wait_terminal(media_loader(render_media(rd(win))), 2000),
            "the shown decode never finished");
     /* The decode's stage is on the pipeline: an item that paints itself carries no
-       loading overlay. */
+     * loading overlay. */
     expect(render_apply_stages(rd(win)), "the shown item's stage never reached the pipeline");
     Media* shown_item = render_media(rd(win));
     expect(media_item_present(shown_item), "the shown item is not whole on screen");
@@ -742,7 +742,7 @@ static void t16_22_cached_item_arms_no_overlay(Window* win)
 /* -------------------------------------------------------------- T16.23 */
 
 /* The adopted item is on screen whole: its loader was terminal before the
-   step, and one composite shows the media, not a preview. */
+ * step, and one composite shows the media, not a preview. */
 static void t16_23_promotion_shows_the_full_media(Window* win)
 {
     require_fixture_exif_preview_jpg();
@@ -772,7 +772,7 @@ static void t16_23_promotion_shows_the_full_media(Window* win)
 /* -------------------------------------------------------------- T16.24 */
 
 /* A cached neighbour's file is rewritten: the watch drops the slot and the next
-   sync rebuilds it from the file on disk. */
+ * sync rebuilds it from the file on disk. */
 static void t16_24_cached_file_change_rebuilds_the_slot(Window* win)
 {
     Config* cfg = window_config(win);
@@ -842,7 +842,7 @@ static void t16_25_cached_delete_skips_the_slot(Window* win)
 /* -------------------------------------------------------------- T16.26 */
 
 /* Changing the counts takes effect at once, without a reload: raising the
-   forward count fills two slots, lowering it to 0 frees them. */
+ * forward count fills two slots, lowering it to 0 frees them. */
 static void t16_26_settings_counts_take_effect_at_once(Window* win)
 {
     Config* cfg = window_config(win);
@@ -867,7 +867,7 @@ static void t16_26_settings_counts_take_effect_at_once(Window* win)
            test_split_cached_count(un(win), NULL, NULL));
 
     /* The harvested stages sit in the pipeline's objects: a slot emptied while its
-       decode is still winding down hands those buffers back at once. */
+     * decode is still winding down hands those buffers back at once. */
     render_poll(rd(win));
 
     test_config_set_int(cfg, "preload-next-count", 0);
@@ -883,7 +883,7 @@ static void t16_26_settings_counts_take_effect_at_once(Window* win)
 /* -------------------------------------------------------------- T16.27 */
 
 /* An order the walk is still filling: a forward window is as deep as the
-   entries it holds, and reaches the full depth once the walk closes. */
+ * entries it holds, and reaches the full depth once the walk closes. */
 static void t16_27_growing_order_widens_the_window(Window* win)
 {
     counts(0, 3, 3);
@@ -925,7 +925,7 @@ static void t16_27_growing_order_widens_the_window(Window* win)
 /* -------------------------------------------------------------- T16.28 */
 
 /* A closed order wraps: at the last entry the forward slots hold the first
-   ones. An order still being walked does not. */
+ * ones. An order still being walked does not. */
 static void t16_28_wrapping_forward_window(Window* win)
 {
     Config* cfg = window_config(win);
@@ -965,7 +965,7 @@ static void t16_28_wrapping_forward_window(Window* win)
 /* -------------------------------------------------------------- T16.29 */
 
 /* Starting a cached decode does not hold the UI: render_show returns while it is
-   still in flight and the shown item composites. */
+ * still in flight and the shown item composites. */
 static void t16_29_preload_does_not_block_the_ui(Window* win)
 {
     counts(0, 1, 1);
@@ -994,7 +994,7 @@ static void t16_29_preload_does_not_block_the_ui(Window* win)
 /* -------------------------------------------------------------- T16.30 */
 
 /* Eight slots ahead of the cursor over an order of twelve entries: each one
-   names a distinct file. */
+ * names a distinct file. */
 static void t16_30_cache_array_is_the_config_size(Window* win)
 {
     counts(0, 8, 8);
@@ -1024,8 +1024,8 @@ static void t16_30_cache_array_is_the_config_size(Window* win)
 /* -------------------------------------------------------------- T16.46 */
 
 /* The error view's controls belong to the item that painted it: a navigation that
-   parks that item in a cache slot takes them off the screen, and the cursor landing
-   on it again brings them back. */
+ * parks that item in a cache slot takes them off the screen, and the cursor landing
+ * on it again brings them back. */
 static void t16_46_error_controls_follow_the_item(Window* win)
 {
     require_fixture_truncated_png();
@@ -1052,7 +1052,7 @@ static void t16_46_error_controls_follow_the_item(Window* win)
            "the error view's controls are hidden");
 
     /* The navigation's own repaint still shows the item the cursor left: its side A
-       has no pixels yet, so the parked item paints the display area from its slot. */
+     * has no pixels yet, so the parked item paints the display area from its slot. */
     render_go_next(rd(win));
     Media* parked = test_split_cached_side(un(win), -1);
     expect(parked == failed, "the item the cursor left is not in a cache slot");
@@ -1079,8 +1079,8 @@ static void t16_46_error_controls_follow_the_item(Window* win)
 /* -------------------------------------------------------------- T16.41 */
 
 /* More cached decodes than the parked-worker pool holds: a decode that came to
-   rest leaves its worker in the pool, so none of them keeps a thread the cap
-   still counts. */
+ * rest leaves its worker in the pool, so none of them keeps a thread the cap
+ * still counts. */
 static void t16_41_every_cached_worker_returns_to_the_pool(Window* win)
 {
     counts(0, 5, 5);
@@ -1108,9 +1108,9 @@ static void t16_41_every_cached_worker_returns_to_the_pool(Window* win)
 /* -------------------------------------------------------------- T16.45 */
 
 /* Fifty navigations with no wait in between: workers come back to the pool and
-   are claimed again in the same breath. When the burst settles the cursor is
-   where it started, the cache is filled, every decode in it came to rest and
-   none of them holds a worker. */
+ * are claimed again in the same breath. When the burst settles the cursor is
+ * where it started, the cache is filled, every decode in it came to rest and
+ * none of them holds a worker. */
 static void t16_45_a_navigation_burst_leaves_no_worker_in_between(Window* win)
 {
     counts(2, 6, 3);
@@ -1154,8 +1154,8 @@ static char* prose(const char* name, const char* body)
 }
 
 /* Three pairs in the order. With the forward count at two, the unit on screen
-   uses up none of it: while the first pair is shown the second pair's two files
-   are decoded, and while the second is shown the third pair's are. */
+ * uses up none of it: while the first pair is shown the second pair's two files
+ * are decoded, and while the second is shown the third pair's are. */
 static void t16_47_a_split_unit_leaves_the_slots_full(Window* win)
 {
     counts(0, 2, 2);

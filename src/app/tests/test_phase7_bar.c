@@ -26,15 +26,15 @@
 #include <commctrl.h>
 
 /* --------------------------------------------------------------------------
-   Phase 7: the control bar with its real GDI controls, keyboard/mouse dispatch
-   and the right-click menu.
+ * Phase 7: the control bar with its real GDI controls, keyboard/mouse dispatch
+ * and the right-click menu.
 
-   Everything here is checked through the same handlers a user drives: the
-   harness clicks a bar button, posts a key, or moves the pointer.
-   -------------------------------------------------------------------------- */
+ * Everything here is checked through the same handlers a user drives: the
+ * harness clicks a bar button, posts a key, or moves the pointer.
+ * -------------------------------------------------------------------------- */
 
 /* The bar is normally hidden for still media; these tests need the controls,
-   so they turn it on explicitly. Shared with test_phase7_input.c. */
+ * so they turn it on explicitly. Shared with test_phase7_input.c. */
 void test_p7_bar_always(void)
 {
     Config* cfg = app_config(test_app());
@@ -64,8 +64,8 @@ int test_p7_shown_bar_controls(Window* win)
 /* --------------------------------------------------------------- T7.1 */
 
 /* Prev/Next follow the view-order: with looping on, every item has both
-   neighbours; with looping off the first item has no previous one and the last
-   has no next one. A disabled control cannot be clicked and dispatches nothing. */
+ * neighbours; with looping off the first item has no previous one and the last
+ * has no next one. A disabled control cannot be clicked and dispatches nothing. */
 static void t7_1_prev_next_state(Window* win)
 {
     require_fixture_seed16_png();
@@ -488,7 +488,7 @@ static void t7_9_wheel_zoom_direction(Window* win)
     expect(n == 1 && d == 1, "the wheel test starts at %lld/%lld, expected 1/1", n, d);
 
     /* Up = zoom in, about the cursor. The cursor sits on the media centre, so
-       the picture stays centred while it grows. */
+     * the picture stays centred while it grows. */
     test_ui_mouse_wheel(win, 200, 200, +120);
     ui_invalidate(window_render(win));
     transform_zoom_rational(media_view(render_media(window_render(win))), &n, &d);
@@ -550,7 +550,7 @@ static void t7_10_drag_pan(Window* win)
 /* ------------------------------------------------------ menu helper */
 
 /* Position of the entry running `cmd` in the top level of the menu, or -1 when
-   the menu has no such entry at that level (it may still sit in a sub-menu). */
+ * the menu has no such entry at that level (it may still sit in a sub-menu). */
 int test_p7_menu_index_of(Window* win, Command cmd)
 {
     int parent = -1, index = -1;
@@ -559,7 +559,7 @@ int test_p7_menu_index_of(Window* win, Command cmd)
 }
 
 /* Where the entry running `cmd` sits: *out_parent is -1 for the top level,
-   otherwise the index of the top-level entry whose sub-menu holds it. */
+ * otherwise the index of the top-level entry whose sub-menu holds it. */
 bool test_p7_menu_spot(Window* win, Command cmd, int* out_parent, int* out_index)
 {
     return test_ui_menu_find(window_menu(win), cmd, out_parent, out_index);
@@ -682,8 +682,8 @@ static void t7_14_media_specific_controls(Window* win)
 /* -------------------------------------------------------------- T7.79 */
 
 /* The lettered label beside the seek bar belongs to media with a run to play:
-   an animation or a video. A still, a text file and a multi-resolution icon
-   have no run. */
+ * an animation or a video. A still, a text file and a multi-resolution icon
+ * have no run. */
 static void t7_79_time_label_follows_playable_media(Window* win)
 {
     require_fixture_anim4_gif();
@@ -734,7 +734,7 @@ static void t7_79_time_label_follows_playable_media(Window* win)
 /* -------------------------------------------------------------- T7.80 */
 
 /* The label reads "played / total" or "-left / total"; a click on it switches
-   between the two, and the choice is the config's `time-label-mode`. */
+ * between the two, and the choice is the config's `time-label-mode`. */
 static void t7_80_time_label_mode(Window* win)
 {
     require_fixture_video_long_mkv();
@@ -785,8 +785,8 @@ static void t7_80_time_label_mode(Window* win)
 /* -------------------------------------------------------------- T7.81 */
 
 /* An animation's label counts frames: the 1-based number of the frame on screen
-   over the size of the run, the frame padded to the width of the total so the
-   text keeps its length through the run. */
+ * over the size of the run, the frame padded to the width of the total so the
+ * text keeps its length through the run. */
 static void t7_81_time_label_of_an_animation(Window* win)
 {
     require_fixture_slow75_gif();
@@ -860,7 +860,7 @@ static void t7_107_short_animation_label(Window* win)
 /* -------------------------------------------------------------- T7.83 */
 
 /* The volume track bar is capped by `volume-slider-max-width`; the width that
-   frees up goes to the seek bar. */
+ * frees up goes to the seek bar. */
 static void t7_83_volume_slider_is_capped(Window* win)
 {
     require_fixture_video_av_mkv();
@@ -879,7 +879,7 @@ static void t7_83_volume_slider_is_capped(Window* win)
     expect(seek_w > vol_w, "the seek bar (%d px) is not wider than the capped volume bar (%d px)", seek_w, vol_w);
 
     /* A lower ceiling narrows the volume bar and widens the seek bar by exactly
-       the freed width. */
+     * the freed width. */
     config_set(cfg, "volume-slider-max-width", "100");
     ui_invalidate(window_render(win));
 
@@ -904,7 +904,7 @@ static void t7_83_volume_slider_is_capped(Window* win)
 /* -------------------------------------------------------------- T7.84 */
 
 /* Media without a sound stream has no volume control: it is neither on the band
-   nor counted in its width, so the seek bar keeps the space. */
+ * nor counted in its width, so the seek bar keeps the space. */
 static void t7_84_no_volume_control_without_audio(Window* win)
 {
     require_fixture_video_100s_mkv();
@@ -955,7 +955,7 @@ static void t7_49_zoom_button_reads_auto_fit(Window* win)
     free(label);
 
     /* Auto-fit is not part of the cycle: the first press lands on Fit and the
-       cycle never returns to auto-fit. */
+     * cycle never returns to auto-fit. */
     for (int i = 0; i < 4; ++i) {
         test_ui_click_button(win, ui_bar_control(window_bar(win), SLOT_ZOOMFIT));
         expect(transform_mode(media_view(render_media(window_render(win)))) != ZOOM_AUTO_FIT,

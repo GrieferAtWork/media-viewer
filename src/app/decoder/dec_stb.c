@@ -9,14 +9,14 @@
 #include "../image.h"
 
 /* --------------------------------------------------------------------------
-   bmp, tga, ppm, pgm through stb, which identifies the format from the
-   bytes, so one set of entry points covers them all. The probe's handle stays in
-   the context: open reads the header through it, load/first decode frame 0
-   through it, close releases it; a handle that cannot be re-wound is decoded in
-   one pass at open. Every stb refill consults the cancel predicate - a cancelled
-   read stops at "end of file" and reports LOAD_CANCELLED with no error text. stb
-   always delivers 8 bits per channel. doc/decoders/stb.md.
-   -------------------------------------------------------------------------- */
+ * bmp, tga, ppm, pgm through stb, which identifies the format from the
+ * bytes, so one set of entry points covers them all. The probe's handle stays in
+ * the context: open reads the header through it, load/first decode frame 0
+ * through it, close releases it; a handle that cannot be re-wound is decoded in
+ * one pass at open. Every stb refill consults the cancel predicate - a cancelled
+ * read stops at "end of file" and reports LOAD_CANCELLED with no error text. stb
+ * always delivers 8 bits per channel. doc/decoders/stb.md.
+ * -------------------------------------------------------------------------- */
 
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_THREAD_LOCAL __declspec(thread)
@@ -38,8 +38,8 @@ static int stb_stream_read(void* user, char* data, int size)
     size_t got = 0;
 
     /* stb asks for 128-byte refills, but a bulk read (a binary PPM's pixels) can
-       ask for megabytes. Reading in blocks makes every request a unit of work:
-       the cancel predicate is consulted before each block. */
+     * ask for megabytes. Reading in blocks makes every request a unit of work:
+     * the cancel predicate is consulted before each block. */
     while (got < (size_t)size) {
         if (s->cancelled) return (int)got;
         if (s->cancel && s->cancel(s->cookie)) {
@@ -83,7 +83,7 @@ typedef struct StbCtx {
 } StbCtx;
 
 /* Move the stream to an absolute offset: forward by skipping, otherwise by
-   re-winding. FALSE when the handle allows neither. */
+ * re-winding. FALSE when the handle allows neither. */
 static bool stb_goto(StbCtx* c, long long offset)
 {
     long long here = source_pos(&c->src);
@@ -93,7 +93,7 @@ static bool stb_goto(StbCtx* c, long long offset)
 }
 
 /* -1: cancelled. 0: failed (reason in the thread's last-error slot). 1: frame 0
-   is available in c->frame0. */
+ * is available in c->frame0. */
 static int stb_frame0(StbCtx* c, CancelCheckFn cancel, void* cancel_cookie)
 {
     if (image_is_valid(&c->frame0)) return 1;
@@ -106,14 +106,14 @@ static int stb_frame0(StbCtx* c, CancelCheckFn cancel, void* cancel_cookie)
     s.cancelled = false;
 
     /* A sequential handle is already sitting on byte 0: only a re-windable one
-       has to be positioned. */
+     * has to be positioned. */
     if (!c->sequential && !stb_goto(c, 0)) {
         util_set_error("the stream cannot be re-wound");
         return 0;
     }
 
     /* stb's out-parameter is the number of channels the *file* has; the pixel
-       count is what was requested, so 4 bytes per pixel are guaranteed. */
+     * count is what was requested, so 4 bytes per pixel are guaranteed. */
     int channels_in_file = 0;
     int w = 0, h = 0;
     unsigned char* px = stbi_load_from_callbacks(&g_stb_io, &s, &w, &h,
@@ -164,7 +164,7 @@ LoadStatus dec_stb_open(ByteSource* src, const LoaderOptions* opts,
 
     if (c->sequential) {
         /* A handle that cannot be re-wound is read once: the pixels are decoded
-           together with the header and stay in the context. */
+         * together with the header and stay in the context. */
         int r = stb_frame0(c, cancel, cancel_cookie);
         if (r == -1) {
             dec_stb_close((LoaderCtx*)c);
@@ -178,7 +178,7 @@ LoadStatus dec_stb_open(ByteSource* src, const LoaderOptions* opts,
         c->h = c->frame0.h;
     } else {
         /* Header only: dimensions and channel count, no pixel data. The stream
-           read consults the cancel predicate, so a cancelled request stops here. */
+         * read consults the cancel predicate, so a cancelled request stops here. */
         StbStream s;
         s.src       = &c->src;
         s.cancel    = cancel;

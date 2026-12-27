@@ -7,19 +7,19 @@
 #include <limits.h>
 
 /* --------------------------------------------------------------------------
-   config_keys.c - the one table every tunable lives in. Order is the order the
-   .ini is written in: a key that depends on an earlier one (media-background
-   following display-background) has to come after it.
+ * config_keys.c - the one table every tunable lives in. Order is the order the
+ * .ini is written in: a key that depends on an earlier one (media-background
+ * following display-background) has to come after it.
 
-   `label`, `tab`, `section` and `sub` drive the settings dialog: a key with no
-   tab shows up only on the "All settings" page. doc/config.md.
-   -------------------------------------------------------------------------- */
+ * `label`, `tab`, `section` and `sub` drive the settings dialog: a key with no
+ * tab shows up only on the "All settings" page. doc/config.md.
+ * -------------------------------------------------------------------------- */
 
 #define OFF(field) offsetof(Config, field)
 
 /* The built-in right-click menu: an entry with a sub-menu repeats its own
-   command as the first item of it, except Play / pause, whose sub-menu lists the
-   playback action the state calls for. See doc/config.md for the grammar. */
+ * command as the first item of it, except Play / pause, whose sub-menu lists the
+ * playback action the state calls for. See doc/config.md for the grammar. */
 #define MENU_LAYOUT_DEFAULT \
     "play_pause?:{play?, pause?, seek_back, seek_forward, prev_frame, next_frame}, " \
     "volume_mute?:{volume_mute, volume_up, volume_down}, " \
@@ -32,7 +32,7 @@
     "-, settings, close"
 
 /* Camera raw extensions: the same list as the raw rows of the extension table
-   (mediatype.c). Kept separate so the raw formats stay a block of their own. */
+ * (mediatype.c). Kept separate so the raw formats stay a block of their own. */
 #define RAW_IMAGE_FORMAT_EXTENSIONS \
     "*.3fr;*.ari;*.arw;*.bay;*.braw;*.crw;*.cr2;*.cr3;*.cap;*.data;*.dcs;*.dcr;" \
     "*.dng;*.drf;*.eip;*.erf;*.fff;*.gpr;*.iiq;*.k25;*.kdc;*.mdc;*.mef;*.mos;" \
@@ -59,7 +59,7 @@
     RAW_IMAGE_FORMAT_EXTENSIONS
 
 /* name, label, kind, default, field, min, max, has_range, clamp, enums,
-   enum count, binding slot, tab, section, sub */
+ * enum count, binding slot, tab, section, sub */
 static const ConfigKey g_keys[] = {
     {"display-background",    "Display background",        CFG_COLOUR,  "#000000", OFF(display_bg),            0,      0,     false, false, {NULL}, 0, 0, "general", "Surfaces", NULL},
     {"bar-background",        "Control-bar background",    CFG_COLOUR,  "#333333", OFF(bar_bg),                0,      0,     false, false, {NULL}, 0, 0, "general", "Surfaces", NULL},

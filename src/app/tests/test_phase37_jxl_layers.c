@@ -25,17 +25,17 @@
 #include "../window.h"
 
 /* --------------------------------------------------------------------------
-   Phase 37 (layers in JPEG XL): the codestream is walked uncoalesced, so every
-   frame is a layer the handler composites itself with the visibility the caller
-   hands it, and the frames of an animation carry that visibility with them.
+ * Phase 37 (layers in JPEG XL): the codestream is walked uncoalesced, so every
+ * frame is a layer the handler composites itself with the visibility the caller
+ * hands it, and the frames of an animation carry that visibility with them.
 
-           jxl_layers.jxl       16x12 still, three named frames: "Bottom" over
-                                the whole canvas, "Middle" at 2,2 8x6, "Top" at
-                                5,0 4x4.
-           jxl_layers_add.jxl   8x8 still, "Base" then "Added" at 1,1 5x5 added.
-           jxl_layers_anim.jxl  20x16, three frames of 100 ms named "First",
-                                "Second" (4,4 6x6) and "Third" (8,0 4x8).
-           ---------------------------------------------------------------- */
+ *         jxl_layers.jxl       16x12 still, three named frames: "Bottom" over
+ *                              the whole canvas, "Middle" at 2,2 8x6, "Top" at
+ *                              5,0 4x4.
+ *         jxl_layers_add.jxl   8x8 still, "Base" then "Added" at 1,1 5x5 added.
+ *         jxl_layers_anim.jxl  20x16, three frames of 100 ms named "First",
+ *                              "Second" (4,4 6x6) and "Third" (8,0 4x8).
+ *         ---------------------------------------------------------------- */
 
 static const Loader* jxl_handler(void)
 {
@@ -77,8 +77,8 @@ static LoaderCtx* jxl_open_fixture(const char* fixture, const Loader* l)
 }
 
 /* The picture of frame `frame` of `fixture`, composited with the visibility
-   `want` (NULL: every layer painted). `out_layers`/`out_count` come out holding
-   the array the handler built, which the caller owns. */
+ * `want` (NULL: every layer painted). `out_layers`/`out_count` come out holding
+ * the array the handler built, which the caller owns. */
 static void jxl_composite(const char* fixture, int frame, const bool* want, int want_count,
                           Image* out, LayerState** out_layers, int* out_count)
 {
@@ -384,7 +384,7 @@ static void t37_9_an_animation_keeps_its_layers_as_frames_advance(Window* win)
     expect(test_anim_wait_quiet(anim, 2000), "the animation never came to rest");
 
     /* The run names every frame it has walked: as the pump reaches frame 2 the
-       item carries three layers. */
+     * item carries three layers. */
     anim_set_playing(anim, false);
     anim_seek(anim, 2);
     expect(test_anim_wait_quiet(anim, 2000), "the seek never came to rest");

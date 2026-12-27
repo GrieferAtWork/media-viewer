@@ -9,8 +9,8 @@
 #include "../util.h"
 
 /* --------------------------------------------------------------------------
-   fixtures_sgi.c - SGI fixtures for the sgi reader. doc/decoders/sgi.md.
-   -------------------------------------------------------------------------- */
+ * fixtures_sgi.c - SGI fixtures for the sgi reader. doc/decoders/sgi.md.
+ * -------------------------------------------------------------------------- */
 
 #define SGI_HEADER_BYTES 512
 #define SGI_MAXRUN       127
@@ -131,7 +131,7 @@ static void put_token(Buf* b, unsigned token, int bpc)
 }
 
 /* One scanline as run-length tokens: equal samples become a run, a stretch of
-   differing samples a literal run; `term` is the terminator token. */
+ * differing samples a literal run; `term` is the terminator token. */
 static void put_rle_row(Buf* out, const int* vals, int w, int bpc, int term)
 {
     int i = 0;
@@ -204,7 +204,7 @@ static void fill_row(const SgiSpec* s, int z, int y, int* vals)
 }
 
 /* A whole picture: the header, then the plain planes or the tables and the
-   run-length blocks. */
+ * run-length blocks. */
 static void put_picture(Buf* b, const SgiSpec* s)
 {
     int rows  = s->planes * s->h;
@@ -257,7 +257,7 @@ static void put_picture(Buf* b, const SgiSpec* s)
     }
 
     /* One entry may point at the bytes of an earlier block: the same samples,
-       read from an offset the table order does not lead to. */
+     * read from an offset the table order does not lead to. */
     if (s->overlap >= 0 && s->overlap < rows) {
         offs[s->overlap] = offs[0];
         lens[s->overlap] = lens[0];
@@ -345,7 +345,7 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_sgi_rle_unsort_sgi){ write_sgi_picture(&S
 DEFINE_REQUIRE_FIXTURE(require_fixture_sgi_scale16_sgi)
 {
     /* 2-byte samples chosen so the division by 257 shows: 65535 -> 255,
-       32767 -> 127, 257 -> 1, 256 -> 0, 128 -> 0, 0 -> 0. */
+     * 32767 -> 127, 257 -> 1, 256 -> 0, 128 -> 0, 0 -> 0. */
     Buf b;
     buf_init(&b);
     put_header(&b, 0x01DA, 0, 2, 3, 3, 2, 1, 0);

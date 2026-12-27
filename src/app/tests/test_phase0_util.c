@@ -13,12 +13,12 @@
 #include <string.h>
 
 /* --------------------------------------------------------------------------
-   Phase 0, the utility layer (`src/app/util.c`): the growable buffer, raw
-   heap blocks, string duplication/conversion, formatted allocation, path
-   helpers, file reads/writes, error slots and DPI scaling. Everything here is
-   headless: no window, no media, no threads other than the one spawned by
-   T0.20 to prove the last-error slot is per-thread.
-   -------------------------------------------------------------------------- */
+ * Phase 0, the utility layer (`src/app/util.c`): the growable buffer, raw
+ * heap blocks, string duplication/conversion, formatted allocation, path
+ * helpers, file reads/writes, error slots and DPI scaling. Everything here is
+ * headless: no window, no media, no threads other than the one spawned by
+ * T0.20 to prove the last-error slot is per-thread.
+ * -------------------------------------------------------------------------- */
 
 /* -------------------------------------------------------------- T0.10 */
 
@@ -37,7 +37,7 @@ static void t0_10_growable_buffer(void)
     free(empty);
 
     /* Reserving grows the capacity without touching the length, and repeated
-       reservations never shrink it. */
+     * reservations never shrink it. */
     expect(buf_reserve(&b, 100), "buf_reserve(100) failed on a fresh buffer");
     expect(b.data != NULL && b.cap >= 101 && b.len == 0,
            "buf_reserve(100) gave cap=%lu (need 101) with len=%lu",
@@ -74,7 +74,7 @@ static void t0_10_growable_buffer(void)
            "the grown buffer is not terminated at position 4007");
 
     /* buf_take hands over the contents (embedded NULs and all) and empties
-       the buffer; its length is the buffer's, not strlen's. */
+     * the buffer; its length is the buffer's, not strlen's. */
     size_t taken_len = b.len;
     char* taken = buf_take(&b);
     expect(taken != NULL && memcmp(taken, "abcx\0y\0", 7) == 0 &&
@@ -193,7 +193,7 @@ static void t0_13_utf8_to_wide(void)
     expect(wide_from_utf8(NULL) == NULL, "wide_from_utf8(NULL) returned a buffer");
 
     /* UTF-8 in, wide out, UTF-8 out: the bytes come back identical. Written as
-       escapes so the source stays readable in any code page. */
+     * escapes so the source stays readable in any code page. */
     static const char utf8[] = "\xC3\xA9\xE4\xB8\x80";   /* ÃƒÂ© + Ã¤Â¸â‚¬ */
     wchar_t* uni = wide_from_utf8(utf8);
     expect(uni != NULL && wcslen(uni) == 2,
@@ -236,7 +236,7 @@ static void t0_14_heap_format(void)
     free(nothing);
 
     /* The buffer is sized from what vsnprintf would have written, so long
-       output is never truncated. */
+     * output is never truncated. */
     Buf big; buf_init(&big);
     for (int i = 0; i < 1000; ++i) buf_append_str(&big, "0123456789");
     char* big_text = buf_take(&big);
@@ -330,7 +330,7 @@ static void t0_16_module_dir(void)
                "'%s' is not a directory", dir);
 
         /* The self-test directory hangs off the project root, which is the
-           parent of the module directory (the exe lives in <root>\out). */
+         * parent of the module directory (the exe lives in <root>\out). */
         char* root = heap_parent_dir(dir);
         expect(root != NULL && strstr(selftest_dir(), root) != 0,
                "the self-test directory '%s' is not under the project root '%s'",
@@ -678,7 +678,7 @@ static void t0_25_temp_path(void)
 /* -------------------------------------------------------------- T0.26 */
 
 /* heap_module_name() and heap_module_sidecar(): the exe's own file name and a
-   file beside it named after that name. */
+ * file beside it named after that name. */
 static void t0_26_module_name_and_sidecar(void)
 {
     char* name    = heap_module_name();
@@ -716,8 +716,8 @@ static void t0_26_module_name_and_sidecar(void)
 /* -------------------------------------------------------------- T0.27 */
 
 /* win_error_text: "0x<hex> (<decimal>): <message>". The message wording is
-   locale-dependent, so only the prefix and the absence of a message are
-   asserted here. */
+ * locale-dependent, so only the prefix and the absence of a message are
+ * asserted here. */
 static void t0_27_win_error_text(void)
 {
     char* missing = win_error_text(ERROR_FILE_NOT_FOUND);
@@ -750,9 +750,9 @@ static void t0_27_win_error_text(void)
 /* -------------------------------------------------------------- T0.28 */
 
 /* --phase and --only take several values: one per argument, or a ',' / blank
-   separated list inside a single argument. A list attached with `=` stays in
-   that argument. Either filter runs the harness instead of the GUI, and implies
-   --verbose. Parsing a list stops at the first argument starting with '-'. */
+ * separated list inside a single argument. A list attached with `=` stays in
+ * that argument. Either filter runs the harness instead of the GUI, and implies
+ * --verbose. Parsing a list stops at the first argument starting with '-'. */
 static void t0_28_multi_value_filters(void)
 {
     CliOptions o;
@@ -880,8 +880,8 @@ static void t0_28_multi_value_filters(void)
 /* -------------------------------------------------------------- T0.29 */
 
 /* Repeating --only or --phase adds to the values already collected, in the
-   order the arguments appear, no matter how the values were written or which
-   filter came first. */
+ * order the arguments appear, no matter how the values were written or which
+ * filter came first. */
 static void t0_29_repeated_filters_accumulate(void)
 {
     CliOptions o;

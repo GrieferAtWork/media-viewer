@@ -16,16 +16,16 @@
 #include "image.h"
 
 /* --------------------------------------------------------------------------
-   The media pane of one window: a child window that covers the window's display
-   area, presented through a Direct3D 11 swap chain. Every picture the device
-   shows is drawn into one off-screen render target of the pane's size, which is
-   copied to the swap chain's back buffer before Present. Pictures are COM
-   objects the app holds by reference; decoder surfaces are handed to the draw
-   directly and belong to the caller. doc/gpu.md.
-   -------------------------------------------------------------------------- */
+ * The media pane of one window: a child window that covers the window's display
+ * area, presented through a Direct3D 11 swap chain. Every picture the device
+ * shows is drawn into one off-screen render target of the pane's size, which is
+ * copied to the swap chain's back buffer before Present. Pictures are COM
+ * objects the app holds by reference; decoder surfaces are handed to the draw
+ * directly and belong to the caller. doc/gpu.md.
+ * -------------------------------------------------------------------------- */
 
 /* The second checkerboard tile: the configured media background shifted by 64
-   levels, away from whichever edge it is closest to. */
+ * levels, away from whichever edge it is closest to. */
 color_bgr partner_colour(color_bgr cl)
 {
     pixel_channel v;
@@ -53,7 +53,7 @@ void pane_hide(GpuRenderer* gpu)
 }
 
 /* The pane window shows whatever the swap chain last presented, so it is only
-   made visible by a presentation, never by a placement. */
+ * made visible by a presentation, never by a placement. */
 static void pane_show(GpuRenderer* gpu)
 {
     if (gpu->_visible) return;
@@ -62,7 +62,7 @@ static void pane_show(GpuRenderer* gpu)
 }
 
 /* Make the render target and the swap-chain buffers the pane's size. Runs only
-   when the pane window is resized. */
+ * when the pane window is resized. */
 bool fit_targets(GpuRenderer* gpu, int w, int h)
 {
     app_assert(gpu != NULL);
@@ -70,7 +70,7 @@ bool fit_targets(GpuRenderer* gpu, int w, int h)
     if (gpu->_target && gpu->_width == w && gpu->_height == h) return true;
 
     /* The swap chain's buffers cannot be resized while one of them is still
-       referenced. */
+     * referenced. */
     if (gpu->_back) { gpu->_back->lpVtbl->Release(gpu->_back); gpu->_back = NULL; }
 
     HRESULT hr = gpu->_chain->lpVtbl->ResizeBuffers(gpu->_chain, 0, (UINT)w, (UINT)h,
@@ -83,7 +83,7 @@ bool fit_targets(GpuRenderer* gpu, int w, int h)
     }
 
     /* Every view of the render target goes before the target itself: a view left
-       over keeps the texture it looks at alive. */
+     * over keeps the texture it looks at alive. */
     if (gpu->_processor_out) { gpu->_processor_out->lpVtbl->Release(gpu->_processor_out); gpu->_processor_out = NULL; }
     if (gpu->_target_view)   { gpu->_target_view->lpVtbl->Release(gpu->_target_view);     gpu->_target_view = NULL; }
     if (gpu->_target)        { gpu->_target->lpVtbl->Release(gpu->_target);               gpu->_target = NULL; }
@@ -150,7 +150,7 @@ void gpu_place(GpuRenderer* gpu, const RECT* area, const MediaBg* bg, color_bgr 
     gpu->_placed = true;
 
     /* The pane is the display area: it moves only when the area does, never
-       while the media pans or zooms. */
+     * while the media pans or zooms. */
     if (moved) gle_warnif(!app_MoveWindow(window_app(gpu->_owner_window), gpu->_pane, area->left, area->top, w, h, TRUE));
 
     if (gpu->_origin_x   != area->left || gpu->_origin_y   != area->top ||
@@ -173,7 +173,7 @@ void gpu_hide(GpuRenderer* gpu)
 }
 
 /* The video processor turns a decoder surface into the render target in one
-   pass, scaling as it goes. */
+ * pass, scaling as it goes. */
 static bool prepare_processor(GpuRenderer* gpu, int in_w, int in_h)
 {
     if (!gpu->_video_device || !gpu->_video_context || !gpu->_target) return false;
@@ -229,7 +229,7 @@ static bool prepare_processor(GpuRenderer* gpu, int in_w, int in_h)
 }
 
 /* The frame the next gpu_present draws. A draw with no source leaves the display
-   area at its background colour. */
+ * area at its background colour. */
 void gpu_queue(GpuRenderer* gpu, const GpuDraw* draw)
 {
     app_assert(gpu != NULL);
@@ -295,10 +295,10 @@ static void draw_decoder(GpuRenderer* gpu, const GpuDraw* draw,
 }
 
 /* One triangle over the draw's rect of `rt`: the media rect of the pane, or a
-   band of a refinement pass texture. `origin_x, origin_y` is the client position
-   of the target's first pixel, which the checker tiles are anchored to. With
-   `blend` off the transparent texels keep their alpha: the backdrop of a pass
-   texture is applied when the pane draws it. */
+ * band of a refinement pass texture. `origin_x, origin_y` is the client position
+ * of the target's first pixel, which the checker tiles are anchored to. With
+ * `blend` off the transparent texels keep their alpha: the backdrop of a pass
+ * texture is applied when the pane draws it. */
 static void draw_picture(GpuRenderer* gpu, ID3D11RenderTargetView* rt,
                          const GpuDraw* draw, const GpuPicture* picture,
                          int rx0, int ry0, int rx1, int ry1, int src_w, int src_h,
@@ -382,10 +382,10 @@ void gpu_paint_target(GpuRenderer* gpu, GpuPicture* target, const GpuDraw* draw,
 }
 
 /* The text overlay, centred in the pane and composited over the media: its
-   texels carry premultiplied ink, so the blend state leaves the untouched ones
-   exactly as the media drew them. A texture bigger than the pane loses the
-   parts that fall outside it; the grid mapping keeps the visible texels at
-   their own pixels. */
+ * texels carry premultiplied ink, so the blend state leaves the untouched ones
+ * exactly as the media drew them. A texture bigger than the pane loses the
+ * parts that fall outside it; the grid mapping keeps the visible texels at
+ * their own pixels. */
 static void draw_overlay(GpuRenderer* gpu, const GpuPicture* overlay)
 {
     int rx0 = (gpu->_width  - overlay->w) / 2;
@@ -444,8 +444,8 @@ void gpu_set_overlay(GpuRenderer* gpu, const GpuPicture* overlay)
 }
 
 /* Every draw queued on this context has reached the GPU when this returns: the
-   1x1 copy is the last command in the buffer and Map only answers once the GPU
-   has carried it out. */
+ * 1x1 copy is the last command in the buffer and Map only answers once the GPU
+ * has carried it out. */
 void gpu_wait(GpuRenderer* gpu)
 {
     app_assert(gpu != NULL);
@@ -466,7 +466,7 @@ void gpu_wait(GpuRenderer* gpu)
 }
 
 /* The queued frame drawn again into the pane: the picture it names changed in
-   place, so the pane has to sample it once more. */
+ * place, so the pane has to sample it once more. */
 void gpu_refresh(GpuRenderer* gpu)
 {
     app_assert(gpu != NULL);
@@ -538,8 +538,8 @@ void gpu_present(GpuRenderer* gpu)
 }
 
 /* The device a hardware decoder shares: the lock FFmpeg's d3d11 device context
-   uses for its context calls is the renderer's own, so decoder work and pane
-   draws never run at the same time. */
+ * uses for its context calls is the renderer's own, so decoder work and pane
+ * draws never run at the same time. */
 void gpu_ffmpeg_lock(void* ctx)   { EnterCriticalSection(&((GpuRenderer*)ctx)->_ffmpeg_lock); }
 void gpu_ffmpeg_unlock(void* ctx) { LeaveCriticalSection(&((GpuRenderer*)ctx)->_ffmpeg_lock); }
 
@@ -588,9 +588,9 @@ static bool           g_pane_class_registered = false;
 static SRWLOCK        g_pane_class_lock = SRWLOCK_INIT;
 
 /* A mouse gesture begun on the pane belongs to the window it sits in: the
-   pointer's position is carried from the pane's client area to the window's
-   before the message is handed on. The wheel message names a screen position
-   and a raw-input report names a device: neither needs mapping. */
+ * pointer's position is carried from the pane's client area to the window's
+ * before the message is handed on. The wheel message names a screen position
+ * and a raw-input report names a device: neither needs mapping. */
 static LRESULT hand_mouse_to_owner(HWND pane, UINT message, WPARAM wParam, LPARAM lParam)
 {
     HWND owner = app_GetParent(mainthread_try_getapp(), pane);
@@ -619,7 +619,7 @@ static LRESULT WINAPI pane_window_proc(HWND hwnd, UINT message, WPARAM wParam, L
         }
         case WM_SETCURSOR:
             /* The pane has no cursor of its own: the owner picks it from the
-               pointer's position, which is the media rect the pane covers. */
+             * pointer's position, which is the media rect the pane covers. */
             if (LOWORD(lParam) == HTCLIENT) return hand_mouse_to_owner(hwnd, message, wParam, lParam);
             return app_DefWindowProcW(mainthread_try_getapp(), hwnd, message, wParam, lParam);
         case WM_MOUSEMOVE:
@@ -734,10 +734,10 @@ GpuRenderer* gpu_create(Window* owner_window)   // [lock]
     }
 
     /* The shader is compiled ahead of time (gpu_shader.hlsl -> gpu_shader_code.h),
-       so no shader compiler module is needed at runtime. */
+     * so no shader compiler module is needed at runtime. */
     /* The video interfaces come from the device and its context. A device that
-       has no video support (WARP, the reference rasterizer) answers E_NOINTERFACE:
-       decoder surfaces are then never drawn by the pane. */
+     * has no video support (WARP, the reference rasterizer) answers E_NOINTERFACE:
+     * decoder surfaces are then never drawn by the pane. */
     gle_warnif(gpu->_device->lpVtbl->QueryInterface(gpu->_device, &g_iid_video_device,
                                                     (void**)&gpu->_video_device) != S_OK);
     if (gpu->_video_device)
@@ -758,7 +758,7 @@ GpuRenderer* gpu_create(Window* owner_window)   // [lock]
                                                             &gpu->_uniforms));
 
     /* The pane only ever draws one full-screen triangle, whose corners cover the
-       viewport: (0,0), (2,0), (0,2) in clip space. */
+     * viewport: (0,0), (2,0), (0,2) in clip space. */
     {
         static const float corners[6] = { 0.0f, 0.0f, 0.0f, 2.0f, 2.0f, 0.0f };
         D3D11_BUFFER_DESC vb;
@@ -830,7 +830,7 @@ void gpu_destroy(GpuRenderer* gpu)
     app_assert(gpu != NULL);
 
     /* A decode that outlived the window still works with this pane's device: the
-       renderer is put aside only after every reference to it is let go. */
+     * renderer is put aside only after every reference to it is let go. */
     bool waited = false;
     for (;;) {
         int pending = (int)gpu->_holders;

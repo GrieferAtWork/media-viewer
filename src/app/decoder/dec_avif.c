@@ -5,7 +5,7 @@
 #include <string.h>
 
 /* libavif.lib is linked statically (src\external\libavif\build.bat), and it
-   decodes AV1 through libdav1d.lib, which the same script builds. */
+ * decodes AV1 through libdav1d.lib, which the same script builds. */
 #include "../../external/libavif/include/avif.h"
 
 #include "../util.h"
@@ -13,13 +13,13 @@
 #include "../stream.h"
 
 /* --------------------------------------------------------------------------
-   libavif reads the ISOBMFF container and the AV1 payload of every item; the
-   frames of an image sequence are decoded one at a time on demand. Each frame
-   is converted to 8-bit BGRA, the alpha plane included, so a picture's samples
-   are scaled down from 10- or 12-bit ones. The file is held in memory for the
-   duration of the decode, so any frame can be addressed by index.
-   doc/decoders/avif.md.
-   -------------------------------------------------------------------------- */
+ * libavif reads the ISOBMFF container and the AV1 payload of every item; the
+ * frames of an image sequence are decoded one at a time on demand. Each frame
+ * is converted to 8-bit BGRA, the alpha plane included, so a picture's samples
+ * are scaled down from 10- or 12-bit ones. The file is held in memory for the
+ * duration of the decode, so any frame can be addressed by index.
+ * doc/decoders/avif.md.
+ * -------------------------------------------------------------------------- */
 
 #define AVIF_READ_BLOCK 4096
 
@@ -80,7 +80,7 @@ static const char* avif_result_name(avifResult r)
 }
 
 /* Every libavif failure is reported as what failed, libavif's own reason and the
-   result code it returned. */
+ * result code it returned. */
 static void avif_fail(const char* what, avifResult r, const avifDecoder* dec)
 {
     app_assert(what != NULL);
@@ -93,7 +93,7 @@ static void avif_fail(const char* what, avifResult r, const avifDecoder* dec)
 }
 
 /* The whole file into c->data. 1: read; 0: failed (reason in the last-error
-   slot); -1: cancelled. */
+ * slot); -1: cancelled. */
 static int avif_read_all(AvifCtx* c, CancelCheckFn cancel, void* cancel_cookie)
 {
     Buf    bit;
@@ -162,8 +162,8 @@ static alpha_state avif_alpha_state(const AvifCtx* c, const Image* im)
 }
 
 /* Decode the frame at `index` of the held container into `into`.
-   1: delivered; 0: the sequence has no such frame; -1: failed (reason in the
-   last-error slot); -2: cancelled. */
+ * 1: delivered; 0: the sequence has no such frame; -1: failed (reason in the
+ * last-error slot); -2: cancelled. */
 static int avif_fetch(AvifCtx* c, int index, Image* into)
 {
     app_assert(c != NULL);
@@ -249,7 +249,7 @@ LoadStatus dec_avif_open(ByteSource* src, const LoaderOptions* opts,
         return LOAD_ERROR;
     }
     /* libavif's own cap on the pixel count stays; a single dimension is not
-       limited and the frame count of a sequence is not capped. */
+     * limited and the frame count of a sequence is not capped. */
     c->dec->imageDimensionLimit = 0;
     c->dec->imageCountLimit     = 0;
     c->dec->maxThreads          = 1;

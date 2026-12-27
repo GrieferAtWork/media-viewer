@@ -9,8 +9,8 @@
 #include "../util.h"
 
 /* --------------------------------------------------------------------------
-   fixtures_wbmp.c - WBMP fixtures for the wbmp reader. doc/decoders/wbmp.md.
-   -------------------------------------------------------------------------- */
+ * fixtures_wbmp.c - WBMP fixtures for the wbmp reader. doc/decoders/wbmp.md.
+ * -------------------------------------------------------------------------- */
 
 const WbmpSpec WBMP_PLAIN = { "wbmp_plain.wbmp",      24, 16, 130, 0 };
 const WbmpSpec WBMP_ODD   = { "wbmp_odd.wbmp",        13,  7, 131, 0 };
@@ -29,7 +29,7 @@ unsigned int fixture_wbmp_bit(const WbmpSpec* spec, int x, int y)
 }
 
 /* One septet number, most significant first; bit 7 set on every septet but the
-   last. */
+ * last. */
 static void put_septets(Buf* b, unsigned int v)
 {
     unsigned char s[8];
@@ -47,7 +47,7 @@ static void put_septets(Buf* b, unsigned int v)
 }
 
 /* The extended header: `septets` septets, the value they carry being 129 when
-   there is more than one and 0 when there is one. */
+ * there is more than one and 0 when there is one. */
 static void put_ext_header(Buf* b, int septets)
 {
     if (septets <= 1) {
@@ -75,7 +75,7 @@ static bool write_buf(const char* name, Buf* b)
 }
 
 /* A WBMP-shaped file: the type byte, the extended header, the width, the height
-   and `rows` bitmap rows (a negative value writes all of them). */
+ * and `rows` bitmap rows (a negative value writes all of them). */
 static bool write_wbmp_file(const char* name, int w, int h, int ext_septets,
                             unsigned int seed, int rows, unsigned char type)
 {

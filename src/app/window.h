@@ -19,11 +19,11 @@
 #include "drop.h"
 
 /* --------------------------------------------------------------------------
-   window.c - a top-level GDI window and the components belonging to it (menu,
-   bar, render pipeline, touchpad session, view order, watch manager). The layout
-   is opaque to everything but window.c; the HWND exists before the components are
-   built. doc/rendering.md.
-   -------------------------------------------------------------------------- */
+ * window.c - a top-level GDI window and the components belonging to it (menu,
+ * bar, render pipeline, touchpad session, view order, watch manager). The layout
+ * is opaque to everything but window.c; the HWND exists before the components are
+ * built. doc/rendering.md.
+ * -------------------------------------------------------------------------- */
 
 #ifndef APP_WINDOW_FWD
 #define APP_WINDOW_FWD
@@ -34,14 +34,14 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
 #define WINDOW_CLASS_NAME L"MediaViewerWindowClass"
 
 /* The message a change watch posts when a file it monitors changed: wParam is
-   the WatchAction, lParam the heap-allocated path of that file, which the
-   handler frees. */
+ * the WatchAction, lParam the heap-allocated path of that file, which the
+ * handler frees. */
 #define WM_CHANGE_WATCH (WM_APP + 1)
 
 /* Creates a window at the client size from the app's settings, scaled to the
-   monitor's DPI. `title` is the title-bar text (UTF-8); NULL means the "no
-   media" message. NULL when creation failed; the reason is then in
-   util_last_error(). */
+ * monitor's DPI. `title` is the title-bar text (UTF-8); NULL means the "no
+ * media" message. NULL when creation failed; the reason is then in
+ * util_last_error(). */
 Window* window_create(Application* app, const char* title);
 
 /* Finalizes the window and everything it owns and releases the object itself. */
@@ -50,7 +50,7 @@ void    window_destroy(Window* window);
 HWND    window_handle(const Window* window);
 
 /* The settings this window's app uses: the object every component of the window
-   reads its geometry, colours and behaviour from. */
+ * reads its geometry, colours and behaviour from. */
 Config* window_config(Window* window);
 
 /* Replaces the title-bar text (UTF-8). A no-op when the window is gone. */
@@ -58,13 +58,13 @@ void    window_set_title(Window* window, const char* utf8);
 
 void    window_get_client_size(Window* window, int* w, int* h);
 /* The placement and logical (96 dpi) client size a session records for this
-   window: the origin it restores to and its show state, or - for a snapped
-   window - the rectangle it currently occupies. */
+ * window: the origin it restores to and its show state, or - for a snapped
+ * window - the rectangle it currently occupies. */
 void    window_session_geometry(Window* window, int* x, int* y, bool* maximized,
                                 int* logical_w, int* logical_h);
 
 /* Make the client area exactly w x h device pixels. Degenerate values are
-   clamped to 1; WM_SIZE then drives the render pipeline. */
+ * clamped to 1; WM_SIZE then drives the render pipeline. */
 void    window_set_size(Window* window, int w, int h);
 
 void    window_set_fullscreen(Window* window, bool on);
@@ -72,13 +72,13 @@ void    window_toggle_fullscreen(Window* window);
 bool    window_is_fullscreen(const Window* window);
 
 /* The UI thread's message loop: runs until the window is closed. While the media
-   on screen is playing it also times the frames - a frame is swapped exactly when
-   the one on screen has run out of its hold. */
+ * on screen is playing it also times the frames - a frame is swapped exactly when
+ * the one on screen has run out of its hold. */
 void    window_loop(Window* window);
 
 /* The "close app" command: posts WM_CLOSE, which destroys the window with all
-   its controls and ends the message loop. The object itself is released by
-   whoever created it, with window_destroy(). */
+ * its controls and ends the message loop. The object itself is released by
+ * whoever created it, with window_destroy(). */
 void    window_request_close(Window* window);
 
 /* The right-click menu this window owns: created with it, emptied with it. */
@@ -95,43 +95,43 @@ LayerMenu* window_layer_menu(Window* window);
 Render* window_render(Window* window);
 
 /* The touchpad session this window owns: the pad its hook registers, and the
-   gesture state that pad's frames land in. */
+ * gesture state that pad's frames land in. */
 TouchpadMotion* window_touchpad(Window* window);
 
 /* The media view-order this window walks: Prev/Next and the split unit are read
-   from it. It comes up with the window and goes with it. */
+ * from it. It comes up with the window and goes with it. */
 ViewOrder* window_view_order(Window* window);
 
 /* The change-watch manager of this window: one watch per directory that holds a
-   file on display. It comes up with the window and ends with it. */
+ * file on display. It comes up with the window and ends with it. */
 ChangeWatchManager* window_change_manager(Window* window);
 
 /* The store of remembered positions - playback offsets of videos and animations,
-   caret and top line of text files. It comes up with the window and ends with it. */
+ * caret and top line of text files. It comes up with the window and ends with it. */
 PosStore* window_posstore(Window* window);
 
 /* The app this window belongs to: its config, its dialogs. */
 Application*    window_app(Window* window);
 
 /* The About window of the app this window belongs to: allocated the moment it is
-   first shown and released when it is closed. NULL while no About window exists. */
+ * first shown and released when it is closed. NULL while no About window exists. */
 AboutWindow* window_about(Window* window);
 void         window_toggle_about(Window* window);  /* open it, close it if open */
 void         window_close_about(Window* window);   /* destroy it when there is one */
 
 /* The rename popup of this window: its handle while one is open, NULL otherwise.
-   ui_rename.c owns the popup object; this names the window it belongs to. */
+ * ui_rename.c owns the popup object; this names the window it belongs to. */
 HWND         window_rename_popup(Window* window);
 void         window_set_rename_popup(Window* window, HWND hwnd);
 
 /* The settings window belongs to the app: it is opened as an owned window of
-   this one and closed through the app. */
+ * this one and closed through the app. */
 void            window_toggle_settings(Window* window);
 
 /* Re-open this window's content around `path`: the pipeline, the view order and
-   the change watches are finalized and built again with that file, exactly as
-   they were when the app started with it. The window itself - geometry, show
-   state, controls - is untouched. */
+ * the change watches are finalized and built again with that file, exactly as
+ * they were when the app started with it. The window itself - geometry, show
+ * state, controls - is untouched. */
 void            window_open_file(Window* window, const char* path);
 
 /* The drop target this window owns: prepared with it, ended with it. */

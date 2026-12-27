@@ -16,12 +16,12 @@
 #include "util.h"
 
 /* --------------------------------------------------------------------------
-   The shell's own thumbnail store: `IThumbnailCache` on the local cache. The
-   cache is only consulted, never asked to produce anything, so a file nobody
-   has ever thumbnailled yields nothing. A loader thread holds its COM (STA)
-   context through the flag it passes in and ends it with
-   thumbcache_thread_release() before the thread exits.
-   -------------------------------------------------------------------------- */
+ * The shell's own thumbnail store: `IThumbnailCache` on the local cache. The
+ * cache is only consulted, never asked to produce anything, so a file nobody
+ * has ever thumbnailled yields nothing. A loader thread holds its COM (STA)
+ * context through the flag it passes in and ends it with
+ * thumbcache_thread_release() before the thread exits.
+ * -------------------------------------------------------------------------- */
 
 /* A bitmap is only worth showing when it has more than a couple of pixels. */
 #define THUMBCACHE_MIN_SIDE 4
@@ -35,7 +35,7 @@ static bool sta_ready(bool* sta)
 }
 
 /* Copy `hbm` into a BGRA buffer. The handle is never deleted: it may live in
-   shared memory. `alpha` says whether the bitmap carries a real alpha channel. */
+ * shared memory. `alpha` says whether the bitmap carries a real alpha channel. */
 static bool bitmap_to_image(HBITMAP hbm, WTS_ALPHATYPE alpha, Image* out)
 {
     app_assert(out != NULL);
@@ -86,7 +86,7 @@ bool thumbcache_lookup(Application* app, const char* path, bool* sta, Image* out
     image_init(out, app);
 
     /* The cache holds what Explorer stored on this machine: not reproducible
-       under the self-test suite. */
+     * under the self-test suite. */
     if (stubs_active()) return false;
 
     config_rlock(cfg);

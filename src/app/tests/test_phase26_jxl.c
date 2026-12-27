@@ -21,22 +21,22 @@
 #include "../window.h"
 
 /* --------------------------------------------------------------------------
-   Phase 26 (JPEG XL): the libjxl handler - routing, geometry, RGB, gray and
-   alpha pictures, a codestream inside a container, truncated and foreign
-   files, the preview path, animations, cancellation, and on-screen media.
+ * Phase 26 (JPEG XL): the libjxl handler - routing, geometry, RGB, gray and
+ * alpha pictures, a codestream inside a container, truncated and foreign
+ * files, the preview path, animations, cancellation, and on-screen media.
 
-    jxl_rgb.jxl        40x30 RGB, seed 70.
-    jxl_gray.jxl       24x18 gray, seed 71.
-    jxl_rgba.jxl       20x16 RGBA, seed 72.
-    jxl_container.jxl  jxl_rgb.jxl's codestream inside a JXL container.
-    jxl_head_only.jxl  the codestream marker and nothing after it.
-    jxl_cut.jxl        the first 40 bytes of jxl_rgb.jxl.
-    not_jxl.jxl        sixteen bytes that are no codestream.
-    jxl_as_txt.txt     jxl_gray.jxl under a text extension.
-    jxl_thumb.jxl      40x30 RGB (seed 70) with a 10x8 preview (seed 73).
-    jxl_anim.jxl       20x16 RGB, 3 frames seeded 74, 75, 76, 100 ms each.
-    jxl_anim_thumb.jxl that animation plus a 5x4 preview (seed 75).
-   -------------------------------------------------------------------------- */
+ * jxl_rgb.jxl        40x30 RGB, seed 70.
+ * jxl_gray.jxl       24x18 gray, seed 71.
+ * jxl_rgba.jxl       20x16 RGBA, seed 72.
+ * jxl_container.jxl  jxl_rgb.jxl's codestream inside a JXL container.
+ * jxl_head_only.jxl  the codestream marker and nothing after it.
+ * jxl_cut.jxl        the first 40 bytes of jxl_rgb.jxl.
+ * not_jxl.jxl        sixteen bytes that are no codestream.
+ * jxl_as_txt.txt     jxl_gray.jxl under a text extension.
+ * jxl_thumb.jxl      40x30 RGB (seed 70) with a 10x8 preview (seed 73).
+ * jxl_anim.jxl       20x16 RGB, 3 frames seeded 74, 75, 76, 100 ms each.
+ * jxl_anim_thumb.jxl that animation plus a 5x4 preview (seed 75).
+ * -------------------------------------------------------------------------- */
 
 /* ------------------------------------------------------------- fixture list */
 
@@ -84,7 +84,7 @@ static LoadStatus jxl_open(const char* fixture, bool streaming,
 }
 
 /* A handler that reports layers hands the test the array it built: the test owns
-   it and releases it after each frame. */
+ * it and releases it after each frame. */
 static void jxl_release_layers(FrameInfo* fi)
 {
     loader_layers_free(fi->layers, fi->layer_count);
@@ -111,7 +111,7 @@ static bool jxl_decode_fixture(const char* fixture, Image* out)
 }
 
 /* Every pixel of a seeded fixture is fixture_expected_pixel's colour, with the
-   fixture's alpha where the codestream carries a fourth component. */
+ * fixture's alpha where the codestream carries a fourth component. */
 static void expect_jxl_rgb(const Image* im, unsigned int seed, bool alpha,
                            const char* what)
 {

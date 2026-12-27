@@ -12,13 +12,13 @@
 #include "../stream.h"
 
 /* --------------------------------------------------------------------------
-   Silicon Graphics Image (SGI, "RGB"): a 512-byte header, then one picture.
-   Every multi-byte value - header fields, samples, run-length tokens - is big
-   endian. The planes follow one another (never interleaved): plane 0 red,
-   plane 1 green, plane 2 blue, plane 3 alpha. Inside a plane the scanlines run
-   bottom row first, samples left to right. Samples are unsigned; a 2-byte
-   sample is reduced to 8 bits by integer division by 257. doc/decoders/sgi.md.
-   -------------------------------------------------------------------------- */
+ * Silicon Graphics Image (SGI, "RGB"): a 512-byte header, then one picture.
+ * Every multi-byte value - header fields, samples, run-length tokens - is big
+ * endian. The planes follow one another (never interleaved): plane 0 red,
+ * plane 1 green, plane 2 blue, plane 3 alpha. Inside a plane the scanlines run
+ * bottom row first, samples left to right. Samples are unsigned; a 2-byte
+ * sample is reduced to 8 bits by integer division by 257. doc/decoders/sgi.md.
+ * -------------------------------------------------------------------------- */
 
 #define SGI_HEADER_BYTES  512
 #define SGI_MAGIC         0x01DA
@@ -42,7 +42,7 @@ typedef struct SgiCtx {
     bool             streaming;   /* LoaderOptions.stream_frames */
     SgiHead          head;        /* [const] the checked header */
     long long        first_block; /* 512 for a plain picture; 512 + 8 * planes * height
-                                  for a run-length one */
+                                   * for a run-length one */
     unsigned char*   block;       /* [1..1] [owned] one scanline's run-length bytes */
     size_t           block_cap;   /* 4 * width + 10 */
     Image            frame0;      /* [owned] the picture, kept until handed over */
@@ -61,7 +61,7 @@ static unsigned be32(const unsigned char* p)
 }
 
 /* A 2-byte sample is unsigned and runs from 0 to 65535; dividing by 257 maps
-   both ends onto 0 and 255. */
+ * both ends onto 0 and 255. */
 static unsigned char sgi_sample(const unsigned char* p, int bpc)
 {
     app_assert(p != NULL);
@@ -71,7 +71,7 @@ static unsigned char sgi_sample(const unsigned char* p, int bpc)
 }
 
 /* The 512-byte header, checked field by field. false with the reason in the
-   thread's last error. */
+ * thread's last error. */
 static bool sgi_head_parse(const unsigned char* h, SgiHead* out)
 {
     app_assert(h != NULL);
@@ -149,7 +149,7 @@ static bool sgi_head_parse(const unsigned char* h, SgiHead* out)
 }
 
 /* One scanline's run-length bytes decoded into `samples`, exactly `width` of
-   them. false with the reason recorded. */
+ * them. false with the reason recorded. */
 static bool sgi_rle_scanline(const unsigned char* block, size_t len, int bpc, int width,
                              unsigned char* samples)
 {
@@ -219,7 +219,7 @@ static bool sgi_rle_scanline(const unsigned char* block, size_t len, int bpc, in
 }
 
 /* Plane `plane`, scanline `row` (0 = the bottom row) of `samples` onto the BGRA
-   raster. */
+ * raster. */
 static void sgi_put_row(pixel_bgra* px, int w, int h, int plane, int row,
                         const unsigned char* samples, bool* any_alpha)
 {
@@ -235,7 +235,7 @@ static void sgi_put_row(pixel_bgra* px, int w, int h, int plane, int row,
 
         switch (plane) {
             case 0: *p = pixel_bgra_of(v, v, v, 255); break;   /* red: gray until
-                                                                the rest arrives */
+                                                                * the rest arrives */
             case 1: *p = pixel_bgra_withg(*p, v); break;
             case 2: *p = pixel_bgra_withb(*p, v); break;
             default:
@@ -247,7 +247,7 @@ static void sgi_put_row(pixel_bgra* px, int w, int h, int plane, int row,
 }
 
 /* A plain scanline reduced to one byte per sample, in place: sample x is read
-   from bytes 2x and 2x+1 before byte x is written. */
+ * from bytes 2x and 2x+1 before byte x is written. */
 static void sgi_row_samples(unsigned char* row, int bpc, int width)
 {
     app_assert(row != NULL);
@@ -274,7 +274,7 @@ static LoadStatus sgi_decode_plain(SgiCtx* c, pixel_bgra** px_out, bool* any_alp
     }
 
     /* The first scanline is read before the raster is allocated: a header may
-       declare a picture far larger than the file behind it. */
+     * declare a picture far larger than the file behind it. */
     if (source_read(&c->src, row, row_bytes) < row_bytes) {
         free(row);
         util_set_error("the sgi picture ends after 0 of its %lld scanlines", rows);
@@ -314,8 +314,8 @@ static LoadStatus sgi_decode_plain(SgiCtx* c, pixel_bgra** px_out, bool* any_alp
 }
 
 /* The run-length tables and blocks onto `*px_out`. Each scanline is read at
-   its own offset: the blocks are not ordered, need not be adjacent and may
-   share bytes. */
+ * its own offset: the blocks are not ordered, need not be adjacent and may
+ * share bytes. */
 static LoadStatus sgi_decode_rle(SgiCtx* c, pixel_bgra** px_out, bool* any_alpha,
                                  CancelCheckFn cancel, void* cancel_cookie)
 {
@@ -415,7 +415,7 @@ static LoadStatus sgi_decode_rle(SgiCtx* c, pixel_bgra** px_out, bool* any_alpha
 }
 
 /* The whole picture into `out`. false with the reason recorded; LOAD_CANCELLED
-   when the predicate trips. */
+ * when the predicate trips. */
 static LoadStatus sgi_decode(SgiCtx* c, Image* out, CancelCheckFn cancel, void* cancel_cookie)
 {
     app_assert(c != NULL);
@@ -522,7 +522,7 @@ LoadStatus dec_sgi_first(LoaderCtx* ctx_, Image* out, bool last_call, FrameInfo*
 
     if (!c->decoded || !image_is_valid(&c->frame0)) {
         /* The header read in open left the stream at the pixel data; a handle
-           that can be re-wound is put back there. */
+         * that can be re-wound is put back there. */
         if (c->src.seekable && !source_seek(&c->src, SGI_HEADER_BYTES)) {
             util_set_error("the sgi picture's pixel data at byte %d cannot be reached",
                            SGI_HEADER_BYTES);

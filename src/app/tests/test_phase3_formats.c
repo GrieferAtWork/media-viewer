@@ -16,8 +16,8 @@
 #include "../util.h"
 
 /* Phase 3 tests are almost entirely pure unit tests: a 64-byte header plus a
-   path, no file I/O and no window. Only T3.8, T3.10, T3.12 and T3.13 touch the
-   fixture files. */
+ * path, no file I/O and no window. Only T3.8, T3.10, T3.12 and T3.13 touch the
+ * fixture files. */
 
 static void head_copy(unsigned char* head, const unsigned char* bytes, size_t n,
                       size_t* out_len)
@@ -50,7 +50,7 @@ static int detail_count(const MediaProbe* p, const char* needle)
 }
 
 /* mediatype_detect zero-initialises the probe, so a probe reused for a second
-   detection must be freed first; this helper keeps that discipline explicit. */
+ * detection must be freed first; this helper keeps that discipline explicit. */
 static void reprobe(MediaProbe* p, const char* path,
                     const unsigned char* head, size_t len)
 {
@@ -142,7 +142,7 @@ static void t3_1_magic_table(void)
         { "movie.ogv",   ogg_head,  sizeof(ogg_head),  FMT_OGG, KIND_VIDEO },
         { "shot.webp",   webp_head, sizeof(webp_head), FMT_WEBP, KIND_IMAGE },
         /* MPEG-TS has no signature inside 64 bytes: 188-byte packets put the
-           sync byte too far apart, so only the extension identifies it. */
+         * sync byte too far apart, so only the extension identifies it. */
         { "stream.m2ts", ts_head,   sizeof(ts_head),   FMT_MPEGTS, KIND_VIDEO },
         { "shell.ico",   ico_head,  sizeof(ico_head),  FMT_ICO, KIND_IMAGE },
         { "shot.nef",    raf_head,  sizeof(raf_head),  FMT_RAW, KIND_IMAGE }
@@ -172,7 +172,7 @@ static void t3_1_magic_table(void)
     }
 
     /* Netpbm: P2/P5 are PGM and P3/P6 are PPM. P1/P4 are PBM bitmaps, which no
-       handler in the registry supports, so they are not guessed as PPM. */
+     * handler in the registry supports, so they are not guessed as PPM. */
     {
         unsigned char head[MEDIATYPE_HEAD_BYTES];
         size_t len = 0;
@@ -205,7 +205,7 @@ static void t3_1_magic_table(void)
         mediatype_probe_fini(&p);
 
         /* The PBM rejection is decisive: a '.ppm' name cannot rescue a file
-           the header has already identified as an unsupported bitmap. */
+         * the header has already identified as an unsupported bitmap. */
         head_text(head, "P4\n4 4\n\x88\x11\n", &len);
         mediatype_detect("bitmap.ppm", head, len, &p);
         expect(p.kind == KIND_UNKNOWN && p.from_header,
@@ -214,7 +214,7 @@ static void t3_1_magic_table(void)
     }
 
     /* Camera raw: LibRaw's identify() decides. A magic it recognises is
-       conclusive; plain binary filler is not a raw format. */
+     * conclusive; plain binary filler is not a raw format. */
     {
         unsigned char head[MEDIATYPE_HEAD_BYTES];
         size_t len = 0;
@@ -243,8 +243,8 @@ static void t3_1_magic_table(void)
     }
 
     /* An icon directory is a 4-byte signature: 00 00 then type 1. A cursor
-       (type 2) needs its entry count too: a raw TGA header starts with the same
-       four bytes, so a type-2 match without a count is not decisive. */
+     * (type 2) needs its entry count too: a raw TGA header starts with the same
+     * four bytes, so a type-2 match without a count is not decisive. */
     {
         unsigned char head[MEDIATYPE_HEAD_BYTES];
         size_t len = 0;
@@ -266,7 +266,7 @@ static void t3_1_magic_table(void)
     }
 
     /* TGA has no magic: the sniff is structural. Type 11 (RLE greyscale) is a
-       valid TGA, and a colormap flag bigger than 1 is not. */
+     * valid TGA, and a colormap flag bigger than 1 is not. */
     {
         unsigned char head[MEDIATYPE_HEAD_BYTES];
         size_t len = 0;
@@ -297,10 +297,10 @@ static void t3_1_magic_table(void)
         mediatype_probe_fini(&p);
 
         /* The paths below carry no media extension on purpose: the sniff is
-           tested on its own, without the extension as a fallback. */
+         * tested on its own, without the extension as a fallback. */
 
         /* Image type 8 (RLE colormap) does not exist in the TrueVision
-           format: only 1, 2, 3, 9, 10 and 11 are decodable. */
+         * format: only 1, 2, 3, 9, 10 and 11 are decodable. */
         unsigned char t8[18] = { 0 };
         t8[1] = 1;               /* colormap present */
         t8[2] = 8;               /* RLE colormap */
@@ -314,7 +314,7 @@ static void t3_1_magic_table(void)
         mediatype_probe_fini(&p);
 
         /* A paletted image indexes one byte per pixel: a colormap with 24 bpp
-           is self-contradictory and is not accepted. */
+         * is self-contradictory and is not accepted. */
         unsigned char wide[18] = { 0 };
         wide[1] = 1; wide[2] = 1; wide[5] = 1; wide[7] = 8;
         wide[12] = 8; wide[14] = 8; wide[16] = 24;
@@ -433,7 +433,7 @@ static void t3_2_header_beats_extension(void)
     mediatype_probe_fini(&p);
 
     /* Plain text under a media extension: the extension still decides, and the
-       description says so - the decoder will produce the real error later. */
+     * description says so - the decoder will produce the real error later. */
     head_text(head, "just some words, no magic", &len);
     mediatype_detect("photo.jpg", head, len, &p);
     expect(p.format == FMT_JPG && p.kind == KIND_IMAGE,
@@ -443,8 +443,8 @@ static void t3_2_header_beats_extension(void)
     mediatype_probe_fini(&p);
 
     /* MPEG-TS is the only format whose signature the head cannot see - its sync
-       byte sits 188 bytes in - so there plainly-text content outweighs the
-       extension: 'app.ts' is TypeScript, not a transport stream. */
+     * byte sits 188 bytes in - so there plainly-text content outweighs the
+     * extension: 'app.ts' is TypeScript, not a transport stream. */
     head_text(head, "export const flag = true;\n", &len);
     mediatype_detect("app.ts", head, len, &p);
     expect(p.format == FMT_TXT && p.kind == KIND_TEXT,
@@ -532,7 +532,7 @@ static void t3_4_short_headers(void)
     MediaProbe p;
 
     /* 3 bytes: "BM" is plain ASCII, so the binary gate fails and the extension
-       decides. */
+     * decides. */
     head_text(head, "BMx", &len);
     mediatype_detect("truncated.bmp", head, len, &p);
     expect(p.format == FMT_BMP && !p.from_header,
@@ -543,8 +543,8 @@ static void t3_4_short_headers(void)
     mediatype_probe_fini(&p);
 
     /* A head that really is binary: the magic is there, the rest of the BMP
-       header is not. The probe still calls it BMP; the decoder reports the
-       missing header. */
+     * header is not. The probe still calls it BMP; the decoder reports the
+     * missing header. */
     static const unsigned char short_bmp[3] = { 'B','M', 0x04 };
     head_copy(head, short_bmp, sizeof(short_bmp), &len);
     mediatype_detect("cut.bmp", head, len, &p);
@@ -562,7 +562,7 @@ static void t3_4_short_headers(void)
     mediatype_probe_fini(&p);
 
     /* 3 bytes of an icon directory: the fourth byte of the signature is missing,
-       so the extension decides. */
+     * so the extension decides. */
     static const unsigned char short_ico[3] = { 0x00, 0x00, 0x01 };
     head_copy(head, short_ico, sizeof(short_ico), &len);
     mediatype_detect("cut.ico", head, len, &p);
@@ -571,7 +571,7 @@ static void t3_4_short_headers(void)
     mediatype_probe_fini(&p);
 
     /* 1 byte: not even Netpbm's two-byte magic is present, so the extension
-       decides. */
+     * decides. */
     head_text(head, "P", &len);
     mediatype_detect("one_byte.ppm", head, len, &p);
     expect(p.format == FMT_PPM && !p.from_header,
@@ -579,7 +579,7 @@ static void t3_4_short_headers(void)
     mediatype_probe_fini(&p);
 
     /* No bytes at all: the extension still names the format, and the detail says
-       the file is empty. */
+     * the file is empty. */
     mediatype_detect("empty.png", head, 0, &p);
     expect(p.format == FMT_PNG && p.kind == KIND_IMAGE,
            "'empty.png' (no bytes at all) was detected as %s",
@@ -589,7 +589,7 @@ static void t3_4_short_headers(void)
     mediatype_probe_fini(&p);
 
     /* A one-byte head is bounded by the length it was given, not by 64: only
-       byte 0 is inspected, and a lone NUL matches nothing. */
+     * byte 0 is inspected, and a lone NUL matches nothing. */
     memset(head, 0, sizeof(head));
     mediatype_detect("tiny.bin", head, 1, &p);
     expect(p.kind == KIND_UNKNOWN, "a 1-byte head invented a media type (%s)",
@@ -640,7 +640,7 @@ static void t3_5_view_order_pattern(void)
     expect(!vo_name_matches(cfg, "holiday.jpg.txt"), "'*.jpg' matches the name 'holiday.jpg.txt'");
 
     /* The filter looks at the name only: what the file holds is decided when it
-       is opened, not here. */
+     * is opened, not here. */
     expect(config_set(cfg, "view-order-pattern", "*.dat"), "'*.dat' was rejected");
     expect(vo_name_matches(cfg, "notes.dat"), "'*.dat' does not match 'notes.dat'");
 
@@ -676,7 +676,7 @@ static void t3_6_registry_routing(void)
            "unknown formats are routed to a handler");
 
     /* Routing a probe goes through the same lookup, so a probe and its handler
-       can never disagree. */
+     * can never disagree. */
     unsigned char head[MEDIATYPE_HEAD_BYTES];
     size_t len = 0;
     head_text(head, "P6\n4 4\n255\n", &len);
@@ -701,8 +701,8 @@ static void t3_6_registry_routing(void)
 static void t3_7_handler_capabilities(void)
 {
     /* A handler's capabilities are the entry points it declares: no `next`
-       means no animation, no `raster` means no raster on the fly, and a handler
-       with neither `first` nor `raster` cannot decode anything at all. */
+     * means no animation, no `raster` means no raster on the fly, and a handler
+     * with neither `first` nor `raster` cannot decode anything at all. */
 
     /* Compiled-in decoders: stb (bmp, jpg, tga, ppm, pgm), openpsd (psd). */
     static const MediaFormat wired[] = {
@@ -782,7 +782,7 @@ static void t3_7_handler_capabilities(void)
     expect(loader_decoder_ready(txt), "txt is not reported as decodable");
 
     /* Layer visibility is remembered only where a handler can composite it: the
-       bit is set for psd, jxl and pdn and for nothing else. */
+     * bit is set for psd, jxl and pdn and for nothing else. */
     static const MediaFormat layered[] = { FMT_PSD, FMT_JXL, FMT_PDN };
     for (int i = 0; i < (int)countof(layered); ++i) {
         expect(loader_has_layers(loader_find_format(layered[i])),
@@ -903,7 +903,7 @@ static void t3_9_text_encodings(void)
     mediatype_probe_fini(&p);
 
     /* UTF-32 has NULs on both parities, so only the content rule can recognise
-       it: these paths deliberately have no extension to fall back on. */
+     * it: these paths deliberately have no extension to fall back on. */
     static const unsigned char u32le[] = { 'h',0,0,0,'e',0,0,0,'l',0,0,0,'l',0,0,0,'o',0,0,0 };
     head_copy(head, u32le, sizeof(u32le), &len);
     mediatype_detect("wide32le", head, len, &p);
@@ -971,13 +971,13 @@ static void t3_10_unreadable_file(void)
     expect(!ok, "probing a non-existent file reported success");
     expect(util_last_error()[0] != '\0', "the read failure carries no message");
     /* The reason is copied into the probe itself, so the item that failed can
-       be described even after another item has touched the global last error. */
+     * be described even after another item has touched the global last error. */
     expect(p.kind == KIND_UNKNOWN && p.format == FMT_UNKNOWN,
            "a failed probe claims %s", mediatype_format_name(p.format));
     expect(detail_contains(&p, "could not read"),
            "the failed probe describes nothing: %s", mediatype_error_text(&p));
     /* The reason is a single sentence: the file name appears once, not once
-       per layer of the read. */
+     * per layer of the read. */
     expect(detail_count(&p, "does_not_exist.png") == 1,
            "the failure names the file %d times: %s",
            detail_count(&p, "does_not_exist.png"), mediatype_error_text(&p));
@@ -1006,8 +1006,8 @@ static void t3_11_binary_signature_gate(void)
     MediaProbe p;
 
     /* "BM" is a two-byte magic that plain text can spell. A head made only of
-       printable ASCII has nothing that a decoder could be built on, so the
-       text rule decides and the extension cannot be overridden. */
+     * printable ASCII has nothing that a decoder could be built on, so the
+     * text rule decides and the extension cannot be overridden. */
     head_text(head, "BMP files were introduced by Microsoft in 1990.", &len);
     mediatype_detect("notes", head, len, &p);
     expect(p.format == FMT_TXT && p.kind == KIND_TEXT,
@@ -1019,7 +1019,7 @@ static void t3_11_binary_signature_gate(void)
     mediatype_probe_fini(&p);
 
     /* The same coincidence with a media extension: the extension still decides,
-       and it is not described as a header hit. */
+     * and it is not described as a header hit. */
     mediatype_detect("notes.bmp", head, len, &p);
     expect(p.format == FMT_BMP && !p.from_header,
            "'notes.bmp' full of sentences was identified by the header: %s",
@@ -1037,8 +1037,8 @@ static void t3_11_binary_signature_gate(void)
     mediatype_probe_fini(&p);
 
     /* A Netpbm header is text too, but it is a header: the magic plus the
-       control bytes that separate the fields make it binary, so the header
-       wins over a contradictory extension. */
+     * control bytes that separate the fields make it binary, so the header
+     * wins over a contradictory extension. */
     head_text(head, "P3\n4 4\n255\n0 0 0 255 255 255\n", &len);
     mediatype_detect("picture.txt", head, len, &p);
     expect(p.format == FMT_PPM && p.from_header,
@@ -1095,7 +1095,7 @@ static void t3_12_non_ascii_file_name(void)
     mediatype_probe_fini(&p);
 
     /* The same name with a file that is not there: the reason quotes it once,
-       in its UTF-8 spelling. */
+     * in its UTF-8 spelling. */
     char* absent_name = heap_dup_w(L"\u30AA\u30F3\u25CB-missing.png");
     char* absent      = heap_join_path(selftest_media_dir(), absent_name);
     expect(!test_mediatype_probe_file(absent, &p),
@@ -1114,7 +1114,7 @@ static void t3_13_head_preload(void)
 {
     require_fixture_seed8_png();
     /* Binary filler: no magic, so LibRaw's identify() is the rule that gets
-       a chance, and the head grows to its probe size first. */
+     * a chance, and the head grows to its probe size first. */
     static const size_t BIG = 3000;
     unsigned char* filler = (unsigned char*)malloc(BIG);
     expect(filler != NULL, "could not allocate the filler");
@@ -1175,7 +1175,7 @@ static void t3_13_head_preload(void)
     }
 
     /* source_open takes the grown head over, so reading the source reproduces
-       the file from byte 0. */
+     * the file from byte 0. */
     {
         char* path = fixture_path("preload_big.bin");
         MediaProbe p;

@@ -9,10 +9,9 @@
 #include "scale.h"
 
 /*
-   The composite's background: the control-bar band, the display background
-   beside the media rect, and the runs a slid viewport exposes. The media
-   pixels themselves come from scale.c.
-*/
+ * The composite's background: the control-bar band, the display background
+ * beside the media rect, and the runs a slid viewport exposes. The media
+ * pixels themselves come from scale.c. */
 
 void paint_display_background(pixel_bgra*  dst, int stride, int area_w, int area_h,
                            int rect_x0, int rect_y0,
@@ -21,7 +20,7 @@ void paint_display_background(pixel_bgra*  dst, int stride, int area_w, int area
     const pixel_bgra back = color_bgr_aspixel(c->display_bg, 255);
 
     /* An empty rect (the media slid off the area) means the whole area is
-       display background. */
+     * display background. */
     if (rect_x1 <= rect_x0 || rect_y1 <= rect_y0) {
         for (int y = 0; y < area_h; ++y)
             fill_bgra(dst + (size_t)y * (size_t)stride, area_w, back);
@@ -74,8 +73,8 @@ void paint_span(pixel_bgra*  dst, int stride, int y, int x0, int x1,
 }
 
 /* The area's rows and columns the slid viewport newly covers; everything else
-   keeps the pixels the previous composite painted. The band is not part of the
-   area, so it needs no special case here. */
+ * keeps the pixels the previous composite painted. The band is not part of the
+ * area, so it needs no special case here. */
 void paint_exposed(pixel_bgra*  dst, int stride, int area_w, int area_h,
                    int dx, int dy, const Config* c,
                    const Image* im, const MediaRect* view, ScaleKernel kernel,

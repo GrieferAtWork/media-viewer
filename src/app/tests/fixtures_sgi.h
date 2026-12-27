@@ -6,14 +6,14 @@
 #include "../pixel.h"   /* pixel_bgra */
 
 /* --------------------------------------------------------------------------
-   fixtures_sgi.c - SGI fixtures for the sgi reader. Every picture is written
-   by hand: a 512-byte big-endian header, then the planes one after the other,
-   each plane's scanlines bottom row first, samples 1 or 2 bytes wide. Plain
-   storage writes the samples as they are; run-length storage writes an offset
-   table, a length table and one block per scanline.
-   fixture_sgi_pixel() is the value the assertions read back.
-   doc/decoders/sgi.md.
-   -------------------------------------------------------------------------- */
+ * fixtures_sgi.c - SGI fixtures for the sgi reader. Every picture is written
+ * by hand: a 512-byte big-endian header, then the planes one after the other,
+ * each plane's scanlines bottom row first, samples 1 or 2 bytes wide. Plain
+ * storage writes the samples as they are; run-length storage writes an offset
+ * table, a length table and one block per scanline.
+ * fixture_sgi_pixel() is the value the assertions read back.
+ * doc/decoders/sgi.md.
+ * -------------------------------------------------------------------------- */
 
 typedef struct SgiSpec {
     const char* name;

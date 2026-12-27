@@ -11,22 +11,22 @@
 #include <string.h>
 
 /* --------------------------------------------------------------------------
-   A dropped file reaches the window by one of two routes: the shell's
-   WM_DROPFILES list (DragAcceptFiles) or the OLE data object of a drag
-   (RegisterDragDrop). Both end with one file handed to the window. doc/drop.md
-   -------------------------------------------------------------------------- */
+ * A dropped file reaches the window by one of two routes: the shell's
+ * WM_DROPFILES list (DragAcceptFiles) or the OLE data object of a drag
+ * (RegisterDragDrop). Both end with one file handed to the window. doc/drop.md
+ * -------------------------------------------------------------------------- */
 
 /* -------------------------------------------------------------- the OLE data object */
 
 /* Ask the data object for one shell format. The CFSTR_* names are not
-   predefined format ids: they have to be registered first. */
+ * predefined format ids: they have to be registered first. */
 static CLIPFORMAT shell_format(const char* name)
 {
     return (CLIPFORMAT)RegisterClipboardFormat(name);
 }
 
 /* true when `data` answers with a medium for `format` (index -1 for the whole
-   item), which the caller releases with ReleaseStgMedium. */
+ * item), which the caller releases with ReleaseStgMedium. */
 static bool data_object_get(IDataObject* data, CLIPFORMAT format, LONG index,
                             DWORD tymed, STGMEDIUM* medium)
 {
@@ -53,7 +53,7 @@ typedef struct DropItem {
 } DropItem;
 
 /* Read the descriptor into heap items. `count` receives how many there are;
-   NULL when the data object carries no file list. */
+ * NULL when the data object carries no file list. */
 static DropItem* data_object_items(IDataObject* data, int* out_count)
 {
     app_assert(out_count != NULL);
@@ -72,7 +72,7 @@ static DropItem* data_object_items(IDataObject* data, int* out_count)
     if (!bits) { GlobalUnlock(medium.hGlobal); ReleaseStgMedium(&medium); return NULL; }
 
     /* cItems is the header's only field before the entries, so both descriptor
-       shapes put the count at the same offset. */
+     * shapes put the count at the same offset. */
     size_t item  = wide ? sizeof(FILEDESCRIPTORW) : sizeof(FILEDESCRIPTORA);
     int    count = (int)((const FILEGROUPDESCRIPTORA*)bits)->cItems;
     if (count <= 0 || size < sizeof(DWORD) + (size_t)count * item) count = 0;
@@ -113,7 +113,7 @@ static void drop_items_free(DropItem* items, int count)
 }
 
 /* The first entry of the list that is a file rather than a directory; -1 when
-   there is none. */
+ * there is none. */
 static int first_dropped_file(DropItem* items, int count)
 {
     for (int i = 0; i < count; ++i)
@@ -124,7 +124,7 @@ static int first_dropped_file(DropItem* items, int count)
 }
 
 /* The first entry of a shell file list that is a file that exists: heap-
-   allocated UTF-8, NULL when the list holds none. */
+ * allocated UTF-8, NULL when the list holds none. */
 static char* hdrop_first_file(HDROP hdrop)
 {
     if (!hdrop) return NULL;
@@ -149,8 +149,8 @@ static char* hdrop_first_file(HDROP hdrop)
 }
 
 /* The real path of the first dropped file, taken from the data object's CF_HDROP
-   block: the same DROPFILES structure WM_DROPFILES carries. NULL when the source
-   does not offer it; the medium is released here. */
+ * block: the same DROPFILES structure WM_DROPFILES carries. NULL when the source
+ * does not offer it; the medium is released here. */
 static char* hdrop_path_of(IDataObject* data)
 {
     STGMEDIUM medium;
@@ -189,8 +189,8 @@ static size_t pipe_write(HANDLE pipe, const void* bits, size_t len)
 }
 
 /* Take a medium's contents into a `Buf`: the data object can only be consumed on
-   the thread that owns it, so the bytes are collected here and handed to the
-   feeder. false when the medium holds nothing. */
+ * the thread that owns it, so the bytes are collected here and handed to the
+ * feeder. false when the medium holds nothing. */
 static bool medium_bits(const STGMEDIUM* medium, Buf* out)
 {
     buf_init(out);
@@ -213,7 +213,7 @@ static bool medium_bits(const STGMEDIUM* medium, Buf* out)
 }
 
 /* The thread that pushes one dropped file's bytes into its pipe: plain handles,
-   no COM - the data object was already drained by the thread that owns it. */
+ * no COM - the data object was already drained by the thread that owns it. */
 static DWORD feed_thread(void* arg)
 {
     DropFeed* feed = (DropFeed*)arg;
@@ -233,7 +233,7 @@ static DWORD feed_thread(void* arg)
 }
 
 /* End the feed of this target: the pipe is closed - which releases a feeder
-   still waiting for a reader - and the thread is joined. */
+ * still waiting for a reader - and the thread is joined. */
 static void feed_end(DropTarget* target)
 {
     app_assert(target != NULL);
@@ -259,7 +259,7 @@ static void feed_end(DropTarget* target)
 }
 
 /* The pipe of a drop: the dropped file's own name, under a per-process pipe
-   directory (pipe names may contain `\`). */
+ * directory (pipe names may contain `\`). */
 static char* pipe_name_of(const char* name)
 {
     if (!name || !name[0]) return NULL;
@@ -275,9 +275,9 @@ static char* pipe_name_of(const char* name)
 }
 
 /* The fallback for a data object that names a file but gives no path: its
-   contents are taken here - the data object belongs to this thread - and pushed
-   through a named pipe whose path is returned, so nothing is written to disk.
-   NULL when the object has nothing readable. */
+ * contents are taken here - the data object belongs to this thread - and pushed
+ * through a named pipe whose path is returned, so nothing is written to disk.
+ * NULL when the object has nothing readable. */
 static char* pipe_drop_path(DropTarget* target, IDataObject* data,
                             const DropItem* item, int index)
 {
@@ -370,7 +370,7 @@ static ULONG STDMETHODCALLTYPE drop_release(IDropTarget* iface)
 }
 
 /* What a drag over this window may do: a file may be copied in, anything else
-   cannot. */
+ * cannot. */
 static bool offers_a_file(IDataObject* data, CLIPFORMAT format)
 {
     if (!format) return false;
@@ -438,7 +438,7 @@ static HRESULT STDMETHODCALLTYPE drop_drop(IDropTarget* iface, IDataObject* data
     if (!data) return S_OK;
 
     /* The shell lists the dropped files with their real paths: that is the file
-       the view order has to walk, so it is used as it is. */
+     * the view order has to walk, so it is used as it is. */
     char* path = hdrop_path_of(data);
     if (path) {
         window_open_file(target->_owner_window, path);
@@ -448,7 +448,7 @@ static HRESULT STDMETHODCALLTYPE drop_drop(IDropTarget* iface, IDataObject* data
     }
 
     /* Without the shell list only the names and the bytes are available, so the
-       contents are streamed through a named pipe of their own. */
+     * contents are streamed through a named pipe of their own. */
     int count = 0;
     DropItem* items = data_object_items(data, &count);
     if (!items) return S_OK;

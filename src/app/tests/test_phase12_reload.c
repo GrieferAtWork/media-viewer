@@ -22,14 +22,14 @@
 #include <string.h>
 
 /* --------------------------------------------------------------------------
-   Phase 12d: "Reload" - the unit on screen read from the start again.
+ * Phase 12d: "Reload" - the unit on screen read from the start again.
 
-     - a file that failed to decode shows "Retry" beside "Open Externally";
-     - the context menu carries "Reload" for every unit on screen;
-     - f5 and ctrl+r run the same command;
-     - the command also works on media that decoded, so a file that changed on
-       disk is picked up by reading it again.
-   -------------------------------------------------------------------------- */
+ * - a file that failed to decode shows "Retry" beside "Open Externally";
+ * - the context menu carries "Reload" for every unit on screen;
+ * - f5 and ctrl+r run the same command;
+ * - the command also works on media that decoded, so a file that changed on
+ *     disk is picked up by reading it again.
+ * -------------------------------------------------------------------------- */
 
 static int reload_menu_index(Window* win)
 {
@@ -63,7 +63,7 @@ static void show_order(Window* win, const char** paths, int count, const char* i
 /* -------------------------------------------------------------- T12.22 */
 
 /* A failed load shows both controls on one row, sized by the config button
-   dimensions, "Retry" to the right of "Open Externally". */
+ * dimensions, "Retry" to the right of "Open Externally". */
 static void t12_22_retry_beside_open_externally(Window* win)
 {
     require_fixture_truncated_png();
@@ -103,7 +103,7 @@ static void t12_22_retry_beside_open_externally(Window* win)
 /* -------------------------------------------------------------- T12.23 */
 
 /* Clicking Retry re-reads the file that failed: the item is rebuilt and the
-   error view - with its own controls - comes back. */
+ * error view - with its own controls - comes back. */
 static void t12_23_retry_click_reloads_the_failed_file(Window* win)
 {
     require_fixture_truncated_png();
@@ -119,7 +119,7 @@ static void t12_23_retry_click_reloads_the_failed_file(Window* win)
            "clicking Retry ran %d commands", test_input_command_exec_count(win, CMD_RELOAD) - ran);
 
     /* The retired item keeps painting the pane until the rebuilt one has
-       something to show. */
+     * something to show. */
     test_split_wait_loaded(render_split(window_render(win)));
     ui_invalidate(window_render(win));
 
@@ -138,7 +138,7 @@ static void t12_23_retry_click_reloads_the_failed_file(Window* win)
 /* -------------------------------------------------------------- T12.24 */
 
 /* Reload runs on media that decoded: no error view, no controls, the same
-   pixels afterwards. */
+ * pixels afterwards. */
 static void t12_24_reload_of_media_that_decoded(Window* win)
 {
     require_fixture_seed64_png();
@@ -180,7 +180,7 @@ static void t12_24_reload_of_media_that_decoded(Window* win)
 /* -------------------------------------------------------------- T12.25 */
 
 /* The file behind a failed load is replaced with a decodable one; Reload reads
-   it again and the media appears. */
+ * it again and the media appears. */
 static void t12_25_reload_picks_up_a_replaced_file(Window* win)
 {
     char* name = test_private_name("reload8.png");
@@ -269,7 +269,7 @@ static void t12_26_reload_menu_entry_and_glyph(Window* win)
 /* -------------------------------------------------------------- T12.27 */
 
 /* f5 and ctrl+r run it. A Reload with no trigger stays on the menu and still
-   works. */
+ * works. */
 static void t12_27_reload_key(Window* win)
 {
     require_fixture_seed64_png();
@@ -295,7 +295,7 @@ static void t12_27_reload_key(Window* win)
            "plain r ran %d reload commands", test_input_command_exec_count(win, CMD_RELOAD) - ran - 2);
 
     /* The reload is only on screen once its stages have been applied: waiting for
-       the decodes to come to rest is not enough. */
+     * the decodes to come to rest is not enough. */
     test_split_wait_loaded(render_split(window_render(win)));
     ui_invalidate(window_render(win));
     int w = 0, h = 0;
@@ -320,7 +320,7 @@ static void t12_27_reload_key(Window* win)
 /* -------------------------------------------------------------- T12.28 */
 
 /* A split unit reloads as a whole: both sides are read again and the pair stays
-   a pair. */
+ * a pair. */
 static void t12_28_reload_keeps_a_split_unit(Window* win)
 {
     require_fixture_pair_png();
@@ -358,8 +358,8 @@ static void t12_28_reload_keeps_a_split_unit(Window* win)
 /* -------------------------------------------------------------- T12.31 */
 
 /* Reload while a side is still decoding: the pane keeps the picture the unit
-   before it left, the menu entry stays live, and the reloaded side takes the pane
-   once it has its pixels. */
+ * before it left, the menu entry stays live, and the reloaded side takes the pane
+ * once it has its pixels. */
 static void t12_31_reload_during_a_load_keeps_the_picture(Window* win)
 {
     require_fixture_seed64_png();
@@ -483,9 +483,9 @@ static void draw_error_control(Window* win, MediaOverlay* ov, HWND ctl, Command 
 }
 
 /* Ink the control carries: the face painted with no command against the face
-   painted with `cmd`, so every differing pixel is the glyph. `mask` is filled
-   with that command's coverage at `gs` px and compared cell by cell against
-   the ink. */
+ * painted with `cmd`, so every differing pixel is the glyph. `mask` is filled
+ * with that command's coverage at `gs` px and compared cell by cell against
+ * the ink. */
 typedef struct GlyphInk {
     int gs;         /* side of the glyph box, device px */
     int ink;        /* pixels the glyph covers */

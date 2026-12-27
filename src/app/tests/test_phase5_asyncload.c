@@ -22,11 +22,11 @@
 #include "../util.h"
 
 /* Phase 5 - decoding happens on the loader thread. Nothing here sleeps or reads
-   wall-clock time: a test waits for the loader's own state (preview handed over,
-   overlay armed, decode terminal, loader idle) and reads the screen at that
-   instant. The fixtures chosen for the "still running" assertions - the 48 MB
-   PPM and the 4 MP JPEG - take far longer than a composite pass, so the state a
-   test asserts cannot change while it is looking at the screen. */
+ * wall-clock time: a test waits for the loader's own state (preview handed over,
+ * overlay armed, decode terminal, loader idle) and reads the screen at that
+ * instant. The fixtures chosen for the "still running" assertions - the 48 MB
+ * PPM and the 4 MP JPEG - take far longer than a composite pass, so the state a
+ * test asserts cannot change while it is looking at the screen. */
 
 /* ---------------------------------------------------------------- helpers */
 
@@ -42,7 +42,7 @@ static const char* loader_state(LoaderThread* loader)
 }
 
 /* Nothing on screen and no pipeline left: a decode running in an earlier test
-    can never reach an assertion of this one. */
+ * can never reach an assertion of this one. */
 static Frame* empty_scene(Window* win, int w, int h)
 {
     render_clear_display(window_render(win));
@@ -65,8 +65,8 @@ static int display_area_bottom(Window* win)
 }
 
 /* Where the media on screen sits and which pixels it is drawn from. A preview
-   is displayed at the size of the media it stands for, so the view's rect and
-   the pixel buffer are not the same size. */
+ * is displayed at the size of the media it stands for, so the view's rect and
+ * the pixel buffer are not the same size. */
 static void media_view_geometry(Window* win, MediaRect* r, int* sw, int* sh)
 {
     Media* m = render_media(window_render(win));
@@ -75,8 +75,8 @@ static void media_view_geometry(Window* win, MediaRect* r, int* sw, int* sh)
 }
 
 /* The media pixel a screen point shows: destination cell d of a rect of
-   `displayed` cells covers the source span [d*S/D, (d+1)*S/D), sampled at the
-   centre of that span. */
+ * `displayed` cells covers the source span [d*S/D, (d+1)*S/D), sampled at the
+ * centre of that span. */
 static int media_index_at(int screen, int rect0, int displayed, int source)
 {
     long long d = (long long)screen - (long long)rect0;
@@ -86,9 +86,9 @@ static int media_index_at(int screen, int rect0, int displayed, int source)
 }
 
 /* The media's pixels as they appear on screen: the four corners of the display
-   rect, and its centre when `centre` is set. `block` > 0 means the fixture's
-   colour is a function of the macroblock coordinate (JPEG). The view's rect is
-   pane-local, and these tests show one media in the whole display area. */
+ * rect, and its centre when `centre` is set. `block` > 0 means the fixture's
+ * colour is a function of the macroblock coordinate (JPEG). The view's rect is
+ * pane-local, and these tests show one media in the whole display area. */
 static void expect_screen_matches(Window* win, const Frame* f, unsigned int seed, int block,
                                   int tolerance, int centre)
 {
@@ -136,7 +136,7 @@ static void expect_screen_matches(Window* win, const Frame* f, unsigned int seed
 }
 
 /* Ink in rows 0..y1-1 (pixels that differ from the display background): the
-   bounding box it spans. */
+ * bounding box it spans. */
 static int ink_box(const Frame* f, int y1, int* left, int* top, int* right, int* bottom)
 {
     const Config* cfg = app_config(test_app());
@@ -162,7 +162,7 @@ static int ink_box(const Frame* f, int y1, int* left, int* top, int* right, int*
 }
 
 /* The glyph box "Loading..." occupies when centred in a `area_h` tall display area
-   of width `area_w`. Returns 0 when the font cannot be measured. */
+ * of width `area_w`. Returns 0 when the font cannot be measured. */
 static bool overlay_text_box(Window* win, int area_w, int area_h, int* x, int* y, int* w, int* h)
 {
     static const wchar_t text[] = L"Loading...";
@@ -183,8 +183,8 @@ static bool overlay_text_box(Window* win, int area_w, int area_h, int* x, int* y
 }
 
 /* The box and the count of the area's pixels within `tol` units of an RGB
-   colour. A fixture's own colours never reach the overlay's ink: every channel
-   of every fixture pixel is 16 or more. */
+ * colour. A fixture's own colours never reach the overlay's ink: every channel
+ * of every fixture pixel is 16 or more. */
 static int colour_box(const Frame* f, int area_w, int area_h, color_bgr colour,
                       int tol, int* left, int* top, int* right, int* bottom)
 {
@@ -207,7 +207,7 @@ static int colour_box(const Frame* f, int area_w, int area_h, color_bgr colour,
 }
 
 /* T5.1 thumbnail_first: a JPEG that carries an EXIF thumbnail shows that
-   thumbnail while its picture is still being decoded. */
+ * thumbnail while its picture is still being decoded. */
 static void t5_1_thumbnail_first(Window* win)
 {
     require_fixture_exif_preview_jpg();
@@ -217,7 +217,7 @@ static void t5_1_thumbnail_first(Window* win)
     int w = 0, h = 0;
 
     /* The held decode sits long enough for the overlay mark to pass; this test
-       is about the preview, not the loading text. */
+     * is about the preview, not the loading text. */
     expect(test_config_set_int(cfg, "loading-overlay-ms", 100000),
            "the overlay delay cannot be raised");
 
@@ -228,7 +228,7 @@ static void t5_1_thumbnail_first(Window* win)
     if (!loader) { test_frame_free(scene); free(path); return; }
 
     /* The embedded strip is handed over while the header is read; the decode is
-       stepped through that pass and stops at its next boundary. */
+     * stepped through that pass and stops at its next boundary. */
     int units = 0;
     while (!test_loader_preview(loader) && test_loader_step(loader)) ++units;
     expect(test_loader_preview(loader),
@@ -245,7 +245,7 @@ static void t5_1_thumbnail_first(Window* win)
     expect(strcmp(shown_path(win), path) == 0,
            "the preview belongs to %s", shown_path(win));
     /* The preview stands for the 1200x900 picture it previews: it covers the whole
-       display area, its pixels sampled up. */
+     * display area, its pixels sampled up. */
     int area_w, area_h;
     window_get_client_size(win, &area_w, &area_h);
     area_h = display_area_bottom(win);
@@ -287,9 +287,9 @@ static void t5_1_thumbnail_first(Window* win)
 }
 
 /* T5.2 loading_overlay: with the overlay delay set to 0 ms the "Loading..." text
-   is drawn in the display area of any decode still in flight; once the media is on
-   screen the overlay is gone. The delay is set to 0 so the test does not depend
-   on how fast the fixture decodes. */
+ * is drawn in the display area of any decode still in flight; once the media is on
+ * screen the overlay is gone. The delay is set to 0 so the test does not depend
+ * on how fast the fixture decodes. */
 static void t5_2_loading_overlay(Window* win)
 {
     require_fixture_media1200x600_ppm();
@@ -302,7 +302,7 @@ static void t5_2_loading_overlay(Window* win)
     int area = display_area_bottom(win);
 
     /* Held at its first unit of work: the decode stays in flight while the
-       overlay is read off the screen. */
+     * overlay is read off the screen. */
     test_loader_hold_upcoming(true);
 
     render_show(window_render(win), path);
@@ -325,7 +325,7 @@ static void t5_2_loading_overlay(Window* win)
     expect_region_has_ink(f, 0, 0, f->w - 1, area - 1, 1,
                           "no overlay was drawn: the display area is empty");
     /* The shadow sits one pixel down and right of the glyphs, so the ink may
-       reach one column and one row past the text box. */
+     * reach one column and one row past the text box. */
     expect(left >= tx - 1 && right <= tx + tw + 1,
            "the overlay ink spans columns %d..%d; the text box is %d..%d",
            left, right, tx, tx + tw - 1);
@@ -340,7 +340,7 @@ static void t5_2_loading_overlay(Window* win)
         test_failure_image(f, 0, 0, f->w - 1, area - 1, left, top);
 
     /* The ink is the text colour: glyph interiors carry it untouched by the
-       antialiasing of the edges. */
+     * antialiasing of the edges. */
     expect_region_colour_count(f, tx - 1, ty - 1, tx + tw + 1, ty + th + 1,
                                color_bgr_aspixel(cfg->text_fg, 255), 8, 1, 1000000,
                                "the overlay ink is not the configured text colour");
@@ -371,7 +371,7 @@ static void t5_2_loading_overlay(Window* win)
 }
 
 /* T5.3 no_overlay_for_fast: a small file decoded within the default overlay
-   delay never arms the overlay, and nothing but the media itself is drawn. */
+ * delay never arms the overlay, and nothing but the media itself is drawn. */
 static void t5_3_no_overlay_for_fast(Window* win)
 {
     require_fixture_seed16_png();
@@ -408,7 +408,7 @@ static void t5_3_no_overlay_for_fast(Window* win)
 }
 
 /* T5.4 previous_stays: while a new file decodes, the media already on screen is
-   untouched. */
+ * untouched. */
 static void t5_4_previous_stays(Window* win)
 {
     require_fixture_media1200x600_ppm();
@@ -463,7 +463,7 @@ static void t5_4_previous_stays(Window* win)
 }
 
 /* T5.5 cancel_on_navigate: navigating while a decode is in flight abandons it
-   and loads the neighbour instead. */
+ * and loads the neighbour instead. */
 static void t5_5_cancel_on_navigate(Window* win)
 {
     require_fixture_media1200x600_ppm();
@@ -489,7 +489,7 @@ static void t5_5_cancel_on_navigate(Window* win)
     test_ui_send_key(win, VK_RIGHT);
 
     /* Navigation replaced the pipeline: the held decode is gone with it, and the
-       neighbour's pipeline is what the screen shows. */
+     * neighbour's pipeline is what the screen shows. */
     LoaderThread* second = media_loader(split_side_a(render_split(window_render(win))));
     expect(second != NULL && strcmp(split_side_a_path(render_split(window_render(win))), b) == 0,
            "navigation produced no pipeline for the neighbour");
@@ -497,7 +497,7 @@ static void t5_5_cancel_on_navigate(Window* win)
     expect(loader_status(second) == LOADER_LOADED, "the neighbour is %s", loader_state(second));
 
     /* The repaint harvests the neighbour's stage; the abandoned decode produced
-       no stage and left no pixels behind. */
+     * no stage and left no pixels behind. */
     ui_invalidate(window_render(win));
     Frame* f = test_frame_capture(win, window_render(win));
     expect(test_loader_pending_stages(second) == 0, "%d stages are still queued",
@@ -521,8 +521,8 @@ static void t5_5_cancel_on_navigate(Window* win)
 }
 
 /* T5.6 zoom_survives_promotion: the promoted media keeps the on-screen centre of
-   the preview it replaces, so a zoom/pan anchor carried across the promotion
-   still points at the same place. */
+ * the preview it replaces, so a zoom/pan anchor carried across the promotion
+ * still points at the same place. */
 static void t5_6_zoom_survives_promotion(Window* win)
 {
     require_fixture_exif_preview_jpg();
@@ -564,7 +564,7 @@ static void t5_6_zoom_survives_promotion(Window* win)
            cy - half_h, cy + half_h, by0, by1);
 
     /* The same screen point carries the same image point before and after: the
-       centre of the media is the centre of the preview. */
+     * centre of the media is the centre of the preview. */
     Frame* f = test_frame_capture(win, window_render(win));
     int rx0, ry0, rx1, ry1;
     test_media_display_rect(render_media(window_render(win)), &rx0, &ry0, &rx1, &ry1);
@@ -576,7 +576,7 @@ static void t5_6_zoom_survives_promotion(Window* win)
 }
 
 /* T5.7 main_thread_never_blocks: bringing up a pipeline and repainting while its
-   decode is still running both come back without waiting for the decode. */
+ * decode is still running both come back without waiting for the decode. */
 static void t5_7_main_thread_never_blocks(Window* win)
 {
     require_fixture_media1200x600_ppm();
@@ -594,14 +594,14 @@ static void t5_7_main_thread_never_blocks(Window* win)
            "the decode runs on the UI thread (%lu)", (unsigned long)test_loader_thread_id(loader));
 
     /* render_show came back with the pipeline up and its decode not terminal: the
-       new unit was painted once. */
+     * new unit was painted once. */
     int composited = test_render_composite_count(window_render(win)) - c0;
     expect(composited == 1, "bringing up a pipeline composited %d scenes", composited);
     expect(loader_status(loader) != LOADER_LOADED, "render_show returned a finished decode");
 
     /* The claimed worker wakes on its own schedule: the sitting event is what
-       proves the decode is in flight and stopped at a boundary. `held` alone is
-       set at loader creation and says nothing about that. */
+     * proves the decode is in flight and stopped at a boundary. `held` alone is
+     * set at loader creation and says nothing about that. */
     expect(test_loader_wait_sitting(loader, 4000),
            "the held decode never stopped at a unit of work");
     expect(loader_status(loader) == LOADER_RUNNING,
@@ -621,7 +621,7 @@ static void t5_7_main_thread_never_blocks(Window* win)
     expect(!test_render_pending(window_render(win)), "a composed scene was never committed");
 
     /* The repaint is back while the decode is still in flight, so it cannot have
-       waited for it. */
+     * waited for it. */
     expect(loader_status(loader) == LOADER_RUNNING,
            "the UI thread's repaint came back after the decode was %s", loader_state(loader));
 
@@ -639,9 +639,9 @@ static void t5_7_main_thread_never_blocks(Window* win)
 }
 
 /* T5.8 loader_is_reentrant: 50 navigations in a row leave one loaded item and
-   no buffers behind. Every decode is held at its first unit of work, so no
-   request other than the newest can finish before navigation overtakes it:
-   exactly one decode reaches the screen. */
+ * no buffers behind. Every decode is held at its first unit of work, so no
+ * request other than the newest can finish before navigation overtakes it:
+ * exactly one decode reaches the screen. */
 static void t5_8_loader_is_reentrant(Window* win)
 {
     require_fixture_exif_preview_jpg();
@@ -677,7 +677,7 @@ static void t5_8_loader_is_reentrant(Window* win)
     }
 
     /* Every navigation replaced the pipeline before its decode finished: only
-       the newest one is left, and only it can reach the screen. */
+     * the newest one is left, and only it can reach the screen. */
     expect(strcmp(split_side_a_path(render_split(window_render(win))), order[50]) == 0,
            "the pipeline on screen decodes %s, not %s",
            split_side_a_path(render_split(window_render(win))), order[50]);
@@ -688,7 +688,7 @@ static void t5_8_loader_is_reentrant(Window* win)
     expect(loader_status(last) == LOADER_LOADED, "the newest decode ended %s", loader_state(last));
 
     /* The newest item publishes its stages in order: the embedded preview first,
-       then the media. Each composite harvests one of them. */
+     * then the media. Each composite harvests one of them. */
     while (test_loader_pending_stages(last)) ui_invalidate(window_render(win));
 
     int w = 0, h = 0;
@@ -712,7 +712,7 @@ static void t5_8_loader_is_reentrant(Window* win)
 }
 
 /* A PSD's flattened preview plane is handed over before its channel planes are
-   decoded: the preview is a real image, not a placeholder. */
+ * decoded: the preview is a real image, not a placeholder. */
 static void t5_9_psd_preview_first(Window* win)
 {
     require_fixture_preview_psd();
@@ -754,8 +754,8 @@ static void t5_9_psd_preview_first(Window* win)
 }
 
 /* A decode the UI thread no longer wants publishes nothing: its stage is
-   discarded with its pipeline, and only the pipeline on screen can hand one
-   over. */
+ * discarded with its pipeline, and only the pipeline on screen can hand one
+ * over. */
 static void t5_10_no_stage_from_abandoned_pipeline(Window* win)
 {
     require_fixture_media1200x600_ppm();
@@ -775,14 +775,14 @@ static void t5_10_no_stage_from_abandoned_pipeline(Window* win)
     long long buffers = test_image_live_buffers();
 
     /* Navigating away drops the pipeline mid-decode: nothing it read reaches
-       the queue or the screen. */
+     * the queue or the screen. */
     test_loader_hold_upcoming(false);
     render_show(window_render(win), b);
     Media* item = render_media(window_render(win));
     expect(item != NULL, "navigating produced no item for seed8.png: %s", util_last_error());
     expect(test_media_wait_loaded(item, 2000), "seed8.png never finished loading");
     /* The navigation's own composite may already have taken the item's single
-       stage: nothing from the abandoned decode can be in the queue. */
+     * stage: nothing from the abandoned decode can be in the queue. */
     expect(test_loader_pending_stages(media_loader(item)) <= 1, "the loaded item queued %d stages",
            test_loader_pending_stages(media_loader(item)));
 
@@ -803,9 +803,9 @@ static void t5_10_no_stage_from_abandoned_pipeline(Window* win)
     free(b);
 }
 /* T5.19 preview_at_media_size: a preview is displayed at the resolution of the
-   media it stands for. The 200x200 EXIF preview of an 800x800 picture covers the
-   display area at 100% zoom instead of its own 200x200, and at 25% zoom the view is
-   exactly 200x200 - the preview shown one pixel per media pixel. */
+ * media it stands for. The 200x200 EXIF preview of an 800x800 picture covers the
+ * display area at 100% zoom instead of its own 200x200, and at 25% zoom the view is
+ * exactly 200x200 - the preview shown one pixel per media pixel. */
 static void t5_19_preview_at_media_size(Window* win)
 {
     require_fixture_exif_preview_4x_jpg();
@@ -815,7 +815,7 @@ static void t5_19_preview_at_media_size(Window* win)
     int w = 0, h = 0, rx0, ry0, rx1, ry1;
 
     /* The held decode sits long enough for the overlay mark to pass; this test
-       is about the preview, not the loading text. */
+     * is about the preview, not the loading text. */
     expect(test_config_set_int(cfg, "loading-overlay-ms", 100000),
            "the overlay delay cannot be raised");
 
@@ -854,7 +854,7 @@ static void t5_19_preview_at_media_size(Window* win)
     expect_screen_matches(win, f, 6, 8, 1, 1);
 
     /* At 25% zoom the view is the preview's own size: one screen pixel per media
-       pixel, and every macroblock of the picture lands in exactly one of them. */
+     * pixel, and every macroblock of the picture lands in exactly one of them. */
     transform_zoom_ratio(media_view(render_media(window_render(win))), 1, 4);
     ui_invalidate(window_render(win));
     test_frame_free(f);
@@ -883,8 +883,8 @@ static void t5_19_preview_at_media_size(Window* win)
 }
 
 /* T5.20 loading_text_over_preview: the "Loading..." text is painted on top of the
-   preview that stands for a decode still in flight, and its ink is gone once the
-   picture itself arrives. */
+ * preview that stands for a decode still in flight, and its ink is gone once the
+ * picture itself arrives. */
 static void t5_20_loading_text_over_preview(Window* win)
 {
     require_fixture_exif_preview_jpg();
@@ -899,9 +899,9 @@ static void t5_20_loading_text_over_preview(Window* win)
     if (!loader) { test_frame_free(scene); free(path); return; }
 
     /* The embedded strip is handed over while the header is read: step the held
-       decode through that pass until the preview is on the pipeline. */
+     * decode through that pass until the preview is on the pipeline. */
     /* The embedded strip is handed over while the header is read: step the held
-       decode through that pass until the preview is on the pipeline. */
+     * decode through that pass until the preview is on the pipeline. */
     int units = 0;
     while (!test_loader_preview(loader) && test_loader_step(loader)) ++units;
     expect(test_loader_preview(loader),
@@ -918,7 +918,7 @@ static void t5_20_loading_text_over_preview(Window* win)
     Frame* f = test_frame_capture(win, window_render(win));
 
     /* The display area as the composite used it: the band is hidden while a still
-       media - preview or picture - is on screen. */
+     * media - preview or picture - is on screen. */
     int area_w, area_h;
     window_get_client_size(win, &area_w, &area_h);
     area_h = display_area_bottom(win);

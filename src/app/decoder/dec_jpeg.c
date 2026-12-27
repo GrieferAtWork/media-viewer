@@ -14,14 +14,14 @@
 #include "../mediatype.h"
 
 /* --------------------------------------------------------------------------
-   libjpeg, always delivering 8-bit BGRA: widen_row expands the library's own
-   channel count (1, 3 or 4) to BGRA. Bytes come through a source manager; each
-   JPEG_READ_BUF refill and each JPEG_ROW_BLOCK of rows is a unit where the cancel
-   predicate is checked. Errors longjmp into the context's jmp_buf and never reach
-   stderr; a cancelled read reports LOAD_CANCELLED. An APP1 EXIF block that
-   announces an embedded JPEG is decoded from memory as the thumbnail.
-   doc/decoders/jpeg.md.
-   -------------------------------------------------------------------------- */
+ * libjpeg, always delivering 8-bit BGRA: widen_row expands the library's own
+ * channel count (1, 3 or 4) to BGRA. Bytes come through a source manager; each
+ * JPEG_READ_BUF refill and each JPEG_ROW_BLOCK of rows is a unit where the cancel
+ * predicate is checked. Errors longjmp into the context's jmp_buf and never reach
+ * stderr; a cancelled read reports LOAD_CANCELLED. An APP1 EXIF block that
+ * announces an embedded JPEG is decoded from memory as the thumbnail.
+ * doc/decoders/jpeg.md.
+ * -------------------------------------------------------------------------- */
 
 #define JPEG_ROW_BLOCK 32
 #define JPEG_READ_BUF  4096
@@ -29,7 +29,7 @@
 typedef struct JpegCtx JpegCtx;
 
 /* The error manager the library sees. pub must be the first member: libjpeg
-   passes back the jpeg_error_mgr pointer it was handed. */
+ * passes back the jpeg_error_mgr pointer it was handed. */
 typedef struct JpegErr {
     struct jpeg_error_mgr pub;
     JpegCtx*              ctx;
@@ -37,7 +37,7 @@ typedef struct JpegErr {
 } JpegErr;
 
 /* The byte source. The FILE handle belongs to the context; this manager only
-   borrows it, and its buffer is libjpeg's input window. */
+ * borrows it, and its buffer is libjpeg's input window. */
 typedef struct JpegSource {
     struct jpeg_source_mgr pub;
     JpegCtx*               ctx;
@@ -64,7 +64,7 @@ typedef struct JpegCtx {
     bool          frame0_released; /* true: frame 0's buffer moved to a caller */
 
     unsigned char* exif;           /* [0..exif_len] [owned] the APP1 TIFF block,
-                                   NULL when the file has none */
+                                    * NULL when the file has none */
     size_t        exif_len;
 
     unsigned char* scratch;        /* [owned] one block of scanline rows, per decode */
@@ -137,7 +137,7 @@ static void jpeg_term_source(j_decompress_ptr cinfo)
 }
 
 /* The APP1 payload is "Exif\0\0" followed by a TIFF. The TIFF is copied out so
-   the preview can be read later, after the main stream has been taken apart. */
+ * the preview can be read later, after the main stream has been taken apart. */
 static void capture_exif(JpegCtx* c)
 {
     for (jpeg_saved_marker_ptr m = c->jpeg.marker_list; m; m = m->next) {
@@ -158,7 +158,7 @@ static void capture_exif(JpegCtx* c)
 }
 
 /* Take the decompressor apart: a stream that is closed cleanly can be
-   restarted from the top of the file by the next call. */
+ * restarted from the top of the file by the next call. */
 static void jpeg_end_stream(JpegCtx* c)
 {
     if (c->jpeg_open) {
@@ -180,7 +180,7 @@ static void jpeg_release(JpegCtx* c)
 }
 
 /* (Re)start the stream: drop the decompressor, rewind the handle, attach the
-   byte source, read the header. The caller guards this with setjmp. */
+ * byte source, read the header. The caller guards this with setjmp. */
 static bool jpeg_stream_start(JpegCtx* c)
 {
     bool restart = c->stream_started;
@@ -245,7 +245,7 @@ static void widen_row(pixel_bgra* dst, const JSAMPLE* src, int w, int comps)
                                    (unsigned char)src[x * 3 + 0], 255);
     } else {
         /* CMYK samples are ink-free values: 0 is full ink, 255 bare paper. The
-           key sample scales all three primaries down. */
+         * key sample scales all three primaries down. */
         for (int x = 0; x < w; ++x) {
             unsigned int k = (unsigned int)src[x * 4 + 3];
             dst[x] = pixel_bgra_of((unsigned char)(((unsigned int)src[x * 4 + 2] * k) / 255u),
@@ -258,10 +258,10 @@ static void widen_row(pixel_bgra* dst, const JSAMPLE* src, int w, int comps)
 
 /* ------------------------------------------------------- the embedded preview
 
-   The EXIF TIFF is read with explicit bounds: a value is fetched only when its
-   bytes are inside the block. A directory holds a thumbnail when it announces
-   Compression 6 with the offset and byte count of the JPEG. The first IFD, the
-   next IFD and the Exif sub-IFD are all tried. */
+ * The EXIF TIFF is read with explicit bounds: a value is fetched only when its
+ * bytes are inside the block. A directory holds a thumbnail when it announces
+ * Compression 6 with the offset and byte count of the JPEG. The first IFD, the
+ * next IFD and the Exif sub-IFD are all tried. */
 
 typedef struct Tiff {
     const unsigned char* d;
@@ -490,8 +490,8 @@ static int jpeg_frame0(JpegCtx* c, CancelCheckFn cancel, void* cancel_cookie)
     c->scratch       = NULL;
 
     /* The guard unwinds the stream, the scratch rows and frame 0. The scratch
-       pointer lives in the context: longjmp leaves non-volatile locals
-       indeterminate. */
+     * pointer lives in the context: longjmp leaves non-volatile locals
+     * indeterminate. */
     if (setjmp(c->err.jump)) {
         jpeg_end_stream(c);
         free(c->scratch);
@@ -638,7 +638,7 @@ LoadStatus dec_jpeg_load(LoaderCtx* ctx_, ThumbnailSinkFn sink, void* sink_cooki
     app_assert(c != NULL);
 
     /* The EXIF preview is handed over before the main pixels: it is small,
-       complete, and already in the header the decompressor kept. */
+     * complete, and already in the header the decompressor kept. */
     if (sink) {
         Image thumb; image_init(&thumb, c->app);
         int p = jpeg_preview_from_exif(c, &thumb, cancel, cancel_cookie);

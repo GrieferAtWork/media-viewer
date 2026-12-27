@@ -14,16 +14,16 @@
 #include "window.h"
 
 /* --------------------------------------------------------------------------
-   An order is one ViewOrder object: a heap array of entries, the index of the
-   entry on screen, and the thread filling the array. The UI thread reads it,
-   the enumeration thread writes it; every entry point takes the order's own
-   _lock, so the two cannot overlap.
-   -------------------------------------------------------------------------- */
+ * An order is one ViewOrder object: a heap array of entries, the index of the
+ * entry on screen, and the thread filling the array. The UI thread reads it,
+ * the enumeration thread writes it; every entry point takes the order's own
+ * _lock, so the two cannot overlap.
+ * -------------------------------------------------------------------------- */
 
 typedef struct VoEntry {
     char* path;      /* [0..1] [owned] heap string, released with the order */
     bool  resolved;  /* the source vouched for it and its file is
-                        still there */
+                      * still there */
 } VoEntry;
 
 /* ------------------------------------------------------------ init / fini */
@@ -48,7 +48,7 @@ bool vieworder_init(ViewOrder* order, Window* owner_window)
 }
 
 /* Stop the walk, close the change event and end the instance. The caller owns the
-   storage. */
+ * storage. */
 void vieworder_fini(ViewOrder* order)
 {
     app_assert(order != NULL);
@@ -143,7 +143,7 @@ static int append_locked(ViewOrder* order, const char* path)
     }
 
     /* Prev/Next only change when the new entry sits next to the cursor or the
-       cursor itself moved; every other append leaves the neighbours alone. */
+     * cursor itself moved; every other append leaves the neighbours alone. */
     if (cursor_moved ||
         (order->_current_index >= 0 && order->_path_count - 1 == order->_current_index + 1)) {
         nudge_ui(order);
@@ -354,8 +354,8 @@ static bool wait_until(bool (*holds)(const VoWait*), const VoWait* wait, int tim
 /* --------------------------------------------------------------- the origin view */
 
 /* Only the view's window is saved: element 0 of an IDList array is the folder it
-   shows, and a search view is a virtual folder with no path. "Show in Explorer"
-   works from the window and the file it shows. */
+ * shows, and a search view is a virtual folder with no path. "Show in Explorer"
+ * works from the window and the file it shows. */
 void vo_set_origin(ViewOrder* order, HWND view_window)   // [lock]
 {
     app_assert(order != NULL);
@@ -407,8 +407,8 @@ static int neighbour_from(ViewOrder* order, int from, int delta)
 }
 
 /* The index `delta` steps away that still exists, or -1: entries whose file is
-   gone are stepped over. Past an end, wrapping happens only once the order is
-   closed. */
+ * gone are stepped over. Past an end, wrapping happens only once the order is
+ * closed. */
 static int neighbour_locked(ViewOrder* order, int delta)
 {
     return neighbour_from(order, order->_current_index, delta);
@@ -440,7 +440,7 @@ const char* vo_move(ViewOrder* order, int delta)   // [lock]
     int target = neighbour_locked(order, delta);
     while (target >= 0 && !file_is_there(order->_path_entries[target].path)) {
         /* The file is gone: the entry stays in the list but is no longer a
-           neighbour anyone can navigate to. */
+         * neighbour anyone can navigate to. */
         order->_path_entries[target].resolved = false;
         target = neighbour_locked(order, delta);
     }
@@ -452,9 +452,9 @@ const char* vo_move(ViewOrder* order, int delta)   // [lock]
 }
 
 /* The entry `offset` navigable entries `dir` steps from the cursor: +1 is the
-   next file, -1 the one before it, 2 the one after that. Entries whose file is
-   gone are stepped over, and past an end the order wraps only once it is closed.
-   NULL when there is no such entry. The pointer belongs to the order. */
+ * next file, -1 the one before it, 2 the one after that. Entries whose file is
+ * gone are stepped over, and past an end the order wraps only once it is closed.
+ * NULL when there is no such entry. The pointer belongs to the order. */
 const char* vo_entry_at(ViewOrder* order, int dir, int offset)   // [lock]
 {
     app_assert(order != NULL);
@@ -471,8 +471,8 @@ const char* vo_entry_at(ViewOrder* order, int dir, int offset)   // [lock]
 }
 
 /* Take `path` out of the navigable list: the entry keeps its place, but it is no
-   longer a neighbour and the display shows nothing for it. false when the order
-   does not hold that path. */
+ * longer a neighbour and the display shows nothing for it. false when the order
+ * does not hold that path. */
 bool vo_mark_deleted(ViewOrder* order, const char* path)   // [lock]
 {
     app_assert(order != NULL);
@@ -490,7 +490,7 @@ bool vo_mark_deleted(ViewOrder* order, const char* path)   // [lock]
 }
 
 /* The entry of `old_path` takes `new_path`'s name in place: its position and the
-   cursor are untouched, and the launched file follows when it was the renamed one. */
+ * cursor are untouched, and the launched file follows when it was the renamed one. */
 bool vo_rename(ViewOrder* order, const char* old_path, const char* new_path)   // [lock]
 {
     app_assert(order != NULL);
@@ -529,8 +529,8 @@ typedef struct VoWalkJob {
     char*      launched_path;      /* [0..1] [owned] absolute, as the entries are spelled */
     HWND       foreground_window;  /* [0..1] GetForegroundWindow() at startup */
     char**     source_paths;       /* [1..1] [owned] [0..source_count] [owned]
-                                    a shell listing's stand-in, NULL for a
-                                    real view */
+                                    * a shell listing's stand-in, NULL for a
+                                    * real view */
     int        source_count;       /* entries in source_paths */
 } VoWalkJob;
 
@@ -580,7 +580,7 @@ static DWORD WINAPI view_order_thread(void* arg)
     const char* launched = job->launched_path;
 
     /* The list is emptied so the entries arrive one by one: navigation sees a
-       growing order instead of a finished one. */
+     * growing order instead of a finished one. */
     vo_rebuild_start(order);
 
     bool has_order = false;
@@ -610,7 +610,7 @@ static DWORD WINAPI view_order_thread(void* arg)
                                       vo_sink_append, order, vo_walk_stopped, order);
 
     /* The file the viewer was opened with belongs to the order whatever its
-       name: it is the one the view is showing. */
+     * name: it is the one the view is showing. */
     if (window_handle(order->_owner_window) && vo_count(order) == 0)
         vo_append(order, launched);
 
@@ -654,13 +654,13 @@ bool vo_start(ViewOrder* order, const char* initial_path, HWND foreground_window
     }
 
     /* The entries the walk appends are paths the shell resolved, so the launched
-       file is remembered in the same absolute form: a path spelled differently
-       would never be recognised as the current entry. */
+     * file is remembered in the same absolute form: a path spelled differently
+     * would never be recognised as the current entry. */
     free(order->_launched_path);
     order->_launched_path = heap_strdup(job->launched_path);
 
     /* The thread is made while the lock is held: it waits here until this
-       function releases it, so the order is ready before the thread touches it. */
+     * function releases it, so the order is ready before the thread touches it. */
     HANDLE thread = CreateThread(NULL, 0, view_order_thread, job, 0, NULL);
     if (!thread) {
         ReleaseSRWLockExclusive(&order->_lock);
@@ -715,7 +715,7 @@ bool test_vo_wait_resolved(ViewOrder* order, int index, int timeout_ms)   // [lo
 }
 
 /* The walk finished: the order is closed, and - if one was started - the thread
-   that ran it is back, waited for with the same timeout. */
+ * that ran it is back, waited for with the same timeout. */
 bool test_vo_wait_complete(ViewOrder* order, int timeout_ms)   // [lock]
 {
     app_assert(order != NULL);

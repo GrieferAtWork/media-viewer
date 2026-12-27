@@ -19,18 +19,18 @@
 #include <string.h>
 
 /* --------------------------------------------------------------------------
-   Phase 12a: change monitoring.
+ * Phase 12a: change monitoring.
 
-     - every media item on screen is registered with the watch of the directory
-       its file sits in;
-     - rewriting a watched file reloads the unit, keeping zoom and pan;
-     - deleting it moves the cursor to the next live entry;
-     - navigating registers the new file: inside an already watched directory the
-       watch is kept and only its filter grows, a new directory gets its own
-       watch, and a watch ends with its last registration;
-     - `watch-changes` off registers nothing and reloads nothing;
-     - a named pipe engages no watch.
-   -------------------------------------------------------------------------- */
+ * - every media item on screen is registered with the watch of the directory
+ *     its file sits in;
+ * - rewriting a watched file reloads the unit, keeping zoom and pan;
+ * - deleting it moves the cursor to the next live entry;
+ * - navigating registers the new file: inside an already watched directory the
+ *     watch is kept and only its filter grows, a new directory gets its own
+ *     watch, and a watch ends with its last registration;
+ * - `watch-changes` off registers nothing and reloads nothing;
+ * - a named pipe engages no watch.
+ * -------------------------------------------------------------------------- */
 
 /* Put `path` alone in the view order, show it and let its decode come to rest. */
 static void settle(Window* win)
@@ -66,11 +66,11 @@ static void ignored_notice(void* cookie, WatchAction action, const char* path)
 /* -------------------------------------------------------------- T12.1 */
 
 /* The watched file is rewritten with a known new colour: the watch notices it,
-   the unit reloads and the pixels on screen are the new ones. */
+ * the unit reloads and the pixels on screen are the new ones. */
 static void t12_1_written_file_reloads(Window* win)
 {
     /* The watched file is a private copy: its directory belongs to this test
-       alone, so no other test can produce a change event on it. */
+     * alone, so no other test can produce a change event on it. */
     char* name  = test_private_name("watch16.png");
     const unsigned int seed_before = 21, seed_after = 97;
 
@@ -149,7 +149,7 @@ static void t12_2_one_watch_per_window(Window* win)
 /* -------------------------------------------------------------- T12.3 */
 
 /* A split unit reads both of its files at once, so both directories it spans hold
-   a live watch. Rewriting either side reloads the unit. */
+ * a live watch. Rewriting either side reloads the unit. */
 static void t12_3_split_unit_watches_both_directories(Window* win)
 {
     char* media_name = test_private_name("watch_nav_a.png");
@@ -221,7 +221,7 @@ static void t12_3_split_unit_watches_both_directories(Window* win)
 /* -------------------------------------------------------------- T12.4 */
 
 /* With `watch-changes` off nothing is registered, so writing the file on screen
-   produces no reload. Switching monitoring on registers it again. */
+ * produces no reload. Switching monitoring on registers it again. */
 static void t12_4_monitoring_off(Window* win)
 {
     Config* cfg = window_config(win);
@@ -263,7 +263,7 @@ static void t12_4_monitoring_off(Window* win)
 /* -------------------------------------------------------------- T12.5 */
 
 /* The watched file is deleted: the entry stops being navigable, the cursor steps
-   to the next live one, and nothing crashes. */
+ * to the next live one, and nothing crashes. */
 static void t12_5_delete_moves_to_next(Window* win)
 {
     char* gone_name  = test_private_name("watch_gone.png");
@@ -288,7 +288,7 @@ static void t12_5_delete_moves_to_next(Window* win)
     test_input_pump(win);
 
     /* The stepped-to unit decodes asynchronously: its pane keeps the backdrop of
-       the deleted file until its own pixels are in. */
+     * the deleted file until its own pixels are in. */
     test_split_wait_loaded(render_split(window_render(win)));
     ui_invalidate(window_render(win));
 
@@ -319,7 +319,7 @@ static void t12_5_delete_moves_to_next(Window* win)
 /* -------------------------------------------------------------- T12.6 */
 
 /* An automatic reload - a save can report the same file several times - keeps the
-   zoom and the pan the user set. */
+ * zoom and the pan the user set. */
 static void t12_6_reload_keeps_zoom_and_pan(Window* win)
 {
     char* name = test_private_name("watch_zoom.png");
@@ -349,7 +349,7 @@ static void t12_6_reload_keeps_zoom_and_pan(Window* win)
     ui_invalidate(window_render(win));
 
     /* One save reports several changes - the truncation, the size, each write -
-       so the reload may run more than once. */
+     * so the reload may run more than once. */
     expect(test_input_command_exec_count(win, CMD_RELOAD) > reloads,
            "the rewrite ran no Reload command");
 
@@ -405,12 +405,12 @@ static void t12_7_named_pipe_arms_nothing(void)
 /* -------------------------------------------------------------- T12.8 */
 
 /* Inside the directory that is already watched, the watch is kept: only its set of
-   file names grows. A different directory gets its own watch. */
+ * file names grows. A different directory gets its own watch. */
 static void t12_8_same_directory_reuses_the_watch(Window* win)
 {
     /* The file the cursor leaves stays live in the prev cache: without it the
-       backdrop is released as soon as the new side has pixels, and the watch of
-       the directory would end with it. */
+     * backdrop is released as soon as the new side has pixels, and the watch of
+     * the directory would end with it. */
     test_config_set_int(window_config(win), "preload-prev-count", 1);
 
     char* first_name  = test_private_name("watch_same_a.png");
@@ -480,7 +480,7 @@ static void t12_8_same_directory_reuses_the_watch(Window* win)
 /* -------------------------------------------------------------- T12.9 */
 
 /* The same file can be registered twice, and a watch ends with its last
-   registration: emptying the pipeline ends it, showing a file arms it again. */
+ * registration: emptying the pipeline ends it, showing a file arms it again. */
 static void t12_9_watch_ends_with_its_last_registration(Window* win)
 {
     char* name     = test_private_name("watch_last.png");

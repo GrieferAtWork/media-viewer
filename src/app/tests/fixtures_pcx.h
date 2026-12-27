@@ -5,15 +5,15 @@
 #include "../pixel.h"   /* pixel_bgra */
 
 /* --------------------------------------------------------------------------
-   fixtures_pcx.c - .pcx and .dcx fixtures, written by hand: a 128-byte header,
-   run-length encoded scanlines, and the 256-colour palette an 8-bit indexed page
-   carries at its end. A .dcx puts the container magic and one offset per page in
-   front of the pages themselves.
+ * fixtures_pcx.c - .pcx and .dcx fixtures, written by hand: a 128-byte header,
+ * run-length encoded scanlines, and the 256-colour palette an 8-bit indexed page
+ * carries at its end. A .dcx puts the container magic and one offset per page in
+ * front of the pages themselves.
 
-   Every pixel comes from fixture_expected_pixel, so the decoded colour of any
-   page is known analytically; fixture_pcx_pixel() is what the assertions read
-   back.
-   -------------------------------------------------------------------------- */
+ * Every pixel comes from fixture_expected_pixel, so the decoded colour of any
+ * page is known analytically; fixture_pcx_pixel() is what the assertions read
+ * back.
+ * -------------------------------------------------------------------------- */
 
 typedef struct PcxPageSpec {
     int          w, h;      /* the page's size */
@@ -39,7 +39,7 @@ bool fixture_write_pcx_header(const char* name, const PcxPageSpec* page,
 bool fixture_write_dcx_bad_index(const char* name, const PcxPageSpec* page);
 
 /* The colour and alpha a decoded page holds at (x,y). A flat page stores palette
-   index 0 everywhere. */
+ * index 0 everywhere. */
 pixel_bgra fixture_pcx_pixel(unsigned int seed, int x, int y, int planes, int bits, bool flat);
 
 /* The palette index (x,y) points at, for an indexed page. */

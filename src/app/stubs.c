@@ -38,8 +38,8 @@ void open_externally(Application* app, const char* path)
 }
 
 /* "Show in Explorer": the view the file came from is still open, select the
-   file in it and bring it to the front; otherwise open the containing folder
-   with the file selected. */
+ * file in it and bring it to the front; otherwise open the containing folder
+ * with the file selected. */
 
 void show_in_explorer(Application* app, const char* file, HWND origin_window)
 {
@@ -58,8 +58,8 @@ void show_in_explorer(Application* app, const char* file, HWND origin_window)
         return;
 
     /* The shell calls need an apartment-threaded COM context on this thread.
-       S_OK means the apartment was opened here and has to be closed again;
-       S_FALSE means it was already there. */
+     * S_OK means the apartment was opened here and has to be closed again;
+     * S_FALSE means it was already there. */
     HRESULT hr = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
     if (hr != S_OK && hr != S_FALSE)
         return;
@@ -80,7 +80,7 @@ void show_in_explorer(Application* app, const char* file, HWND origin_window)
 }
 
 /* The clipboard holds UTF-16: the text is widened, emptied into a movable
-   global block and handed to CF_UNICODETEXT. */
+ * global block and handed to CF_UNICODETEXT. */
 void copy_to_clipboard(Application* app, const char* text)
 {
     app_assert(app != NULL);
@@ -125,7 +125,7 @@ void copy_to_clipboard(Application* app, const char* text)
     free(wide);
 
     /* SetClipboardData takes ownership of the block; it is freed only when
-       the write failed. */
+     * the write failed. */
     if (!block || !SetClipboardData(CF_UNICODETEXT, hmem)) {
         GlobalFree(hmem);
         gle_warnif(!CloseClipboard());
@@ -163,7 +163,7 @@ bool confirm_yes_no(Application* app, HWND owner, const char* title, const char*
 }
 
 /* The shell's Recycle Bin: FO_DELETE with FOF_ALLOWUNDO hands the file to it,
-   so it can be restored from there. pFrom wants a double-null terminated path. */
+ * so it can be restored from there. pFrom wants a double-null terminated path. */
 bool move_to_trash(Application* app, const char* path)
 {
     app_assert(app != NULL);
@@ -213,8 +213,8 @@ bool move_to_trash(Application* app, const char* path)
 }
 
 /* Ask the OS to start this process again when the session ends: the command
-   line names the session file to restore from. A crash or hang does not trigger
-   the restart. */
+ * line names the session file to restore from. A crash or hang does not trigger
+ * the restart. */
 bool register_restart(Application* app, const char* command_line)
 {
     app_assert(app != NULL);
@@ -280,7 +280,7 @@ int         test_unregister_count(void)     { return test_app()->unregister_coun
 bool        test_restart_armed(void)        { return test_app()->restart_armed; }
 
 /* The yes/no popup and the Recycle Bin: how often they were asked, what they
-   were asked about, and in which order paths were moved. */
+ * were asked about, and in which order paths were moved. */
 void test_stubs_set_confirm_answer(bool answer) { test_app()->confirm_answer = answer; }
 int  test_confirm_count(void)                   { return test_app()->confirm_count; }
 const char* test_last_confirm_text(void)        { return test_app()->last_confirm; }
@@ -295,7 +295,7 @@ long        test_audio_sample_count(void) { return test_app()->audio_samples; }
 int         test_audio_peak(void)    { return test_app()->audio_peak; }
 
 /* The sample the null sink recorded at position `index` (0 for the first one
-   ever submitted); 0 outside the recording. */
+ * ever submitted); 0 outside the recording. */
 short       test_audio_sample_at(long index)
 {
     const Application* app = test_app();

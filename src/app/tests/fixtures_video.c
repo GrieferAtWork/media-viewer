@@ -13,16 +13,16 @@
 #include "../util.h"
 
 /* --------------------------------------------------------------------------
-   fixtures_video.c - video fixtures built by ffmpeg.exe, which build.bat copies
-   next to the executable.
+ * fixtures_video.c - video fixtures built by ffmpeg.exe, which build.bat copies
+ * next to the executable.
 
-   The picture: frame f is flat, its colour fixture_frame_colour(f). FFV1 keeps
-   it lossless, so the decoded pixels are those values exactly.
-   The sound: one channel of pcm_s16le, fixture_audio_sample(i) per sample -
-   8192 for a half second, 24576 for the next, alternating. Both are exact
-   binary fractions of 1/2^k, so no rounding happens on the way in or out.
-   doc/video.md.
-   -------------------------------------------------------------------------- */
+ * The picture: frame f is flat, its colour fixture_frame_colour(f). FFV1 keeps
+ * it lossless, so the decoded pixels are those values exactly.
+ * The sound: one channel of pcm_s16le, fixture_audio_sample(i) per sample -
+ * 8192 for a half second, 24576 for the next, alternating. Both are exact
+ * binary fractions of 1/2^k, so no rounding happens on the way in or out.
+ * doc/video.md.
+ * -------------------------------------------------------------------------- */
 
 void fixture_frame_colour(int frame, int* r, int* g, int* b)
 {
@@ -45,7 +45,7 @@ int fixture_audio_sample(int index, int sample_rate)
 }
 
 /* true when the fixture file is already on disk. Video fixtures are static, so
-   an existing one is reused and ffmpeg.exe is not run for it. */
+ * an existing one is reused and ffmpeg.exe is not run for it. */
 static bool fixture_file_present(const char* name)
 {
     app_assert(name != NULL);
@@ -60,7 +60,7 @@ static bool fixture_file_present(const char* name)
 }
 
 /* ffmpeg.exe with `args`; its output goes to build\selftest\ffmpeg.log instead
-   of the console. false when the process could not run or reported an error. */
+ * of the console. false when the process could not run or reported an error. */
 bool fixture_run_ffmpeg(const char* args)
 {
     app_assert(args != NULL);
@@ -129,7 +129,7 @@ bool fixture_run_ffmpeg(const char* args)
 }
 
 /* "frame N" is the frame number ffmpeg's geq filter sees. Commas inside a lavfi
-   option are escaped so the filter graph parser does not split on them. */
+ * option are escaped so the filter graph parser does not split on them. */
 static char* video_source(int w, int h, int fps)
 {
     return heap_format("-f lavfi -i \"nullsrc=s=%dx%d:r=%d,format=rgb24,"
@@ -140,8 +140,8 @@ static char* video_source(int w, int h, int fps)
 static char* audio_source(int sample_rate, int frames, int fps)
 {
     /* Two identical expressions: aevalsrc makes one channel per expression, so the
-       stream is stereo and the app's converter is a plain passthrough. `n` is the
-       sample index, so the level flips every half second. */
+     * stream is stereo and the app's converter is a plain passthrough. `n` is the
+     * sample index, so the level flips every half second. */
     char* flip = heap_format("0.25+0.5*mod(floor(n/%d)\\,2)", sample_rate / 2);
     char* source = heap_format("%s|%s", flip, flip);
     free(flip);
@@ -178,7 +178,7 @@ bool fixture_write_video(const char* name, int w, int h, int frames, int fps, in
 }
 
 /* Band `band` of frame `frame` in a fixture from fixture_write_video_bands: grey,
-   so the subsampled chroma is neutral and the decoded band colour is exact. */
+ * so the subsampled chroma is neutral and the decoded band colour is exact. */
 void fixture_band_colour(int frame, int band, int* r, int* g, int* b)
 {
     app_assert(r != NULL);
@@ -189,7 +189,7 @@ void fixture_band_colour(int frame, int band, int* r, int* g, int* b)
 }
 
 /* A lossless FFV1 yuv420p video whose frames are split into horizontal bands of
-   `split` rows, each band a flat grey of its own. */
+ * `split` rows, each band a flat grey of its own. */
 bool fixture_write_video_container(const char* name, int w, int h, int frames, int fps,
                                    const char* codec)
 {
@@ -280,7 +280,7 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_video_noaudio_mkv)
 DEFINE_REQUIRE_FIXTURE(require_fixture_video_long_mkv)
 {
     /* 600 frames: far more than the lookahead can ever hold, so decoding it
-       proves the pipeline streams instead of buffering the file. */
+     * proves the pipeline streams instead of buffering the file. */
     if (!fixture_write_video("video_long.mkv", 64, 48, 600, 10, 48000))
         printf("[fixtures] video_long.mkv: %s\n", util_last_error());
 }
@@ -288,13 +288,13 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_video_long_mkv)
 DEFINE_REQUIRE_FIXTURE(require_fixture_video_100s_mkv)
 {
     /* 1000 frames at 10 fps: 100 seconds. Its seek bar spans more than 65535,
-       the largest thumb position WM_HSCROLL can carry. */
+     * the largest thumb position WM_HSCROLL can carry. */
     if (!fixture_write_video("video_100s.mkv", 32, 24, 1000, 10, 0))
         printf("[fixtures] video_100s.mkv: %s\n", util_last_error());
 }
 
 /* Ten h264 frames: the codec whose hardware decoder sits on the same device as
-   the media pane. */
+ * the media pane. */
 DEFINE_REQUIRE_FIXTURE(require_fixture_video_h264_mkv)
 {
     if (!fixture_write_video_container("video_h264.mkv", 32, 24, 10, 10, "libopenh264"))
@@ -304,7 +304,7 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_video_h264_mkv)
 DEFINE_REQUIRE_FIXTURE(require_fixture_video_bands_mkv)
 {
     /* Subsampled chroma: three eight-row bands, so a view clipped at the top
-       can be checked for the rows it actually read. */
+     * can be checked for the rows it actually read. */
     if (!fixture_write_video_bands("video_bands.mkv", 32, 24, 10, 10, 8))
         printf("[fixtures] video_bands.mkv: %s\n", util_last_error());
 }

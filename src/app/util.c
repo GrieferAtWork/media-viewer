@@ -64,7 +64,7 @@ void buf_append_str_dbg(Buf* b, const char* s LEAK_DBG__PARAMS)
 }
 
 /* Hands over the buffer contents as a NUL-terminated heap string, or NULL if
-   the buffer cannot be grown to hold the terminator. */
+ * the buffer cannot be grown to hold the terminator. */
 /* Appends the formatted text; `ap` is consumed. */
 void buf_append_vformat_dbg(Buf* b, LEAK_DBG_PARAMS_ const char* fmt, va_list ap)
 {
@@ -169,7 +169,7 @@ void command_line_split_free(char** args, int argc)
 }
 
 /* Formatted allocation of the exact length: vsnprintf reports the size it
-   would have written, so the buffer is allocated once and never truncated. */
+ * would have written, so the buffer is allocated once and never truncated. */
 char* heap_format_v_dbg(LEAK_DBG_PARAMS_ const char* fmt, va_list ap)
 {
     va_list ap2;
@@ -231,8 +231,8 @@ const char* path_basename(const char* path)
 }
 
 /* One wildcard of a ';' separated list: '*' stands for any run of characters,
-   '?' for exactly one. Comparison is case-insensitive; the recursion is bounded
-   by the length of the pattern. */
+ * '?' for exactly one. Comparison is case-insensitive; the recursion is bounded
+ * by the length of the pattern. */
 static bool wildcard_match(const char* pat, const char* pat_end, const char* text)
 {
     while (pat < pat_end) {
@@ -287,7 +287,7 @@ bool name_matches_patterns(const char* patterns, const char* name)
 }
 
 /* The running executable's own path, heap-allocated UTF-8. NULL when the OS
-   reports none. */
+ * reports none. */
 static char* module_path_dbg(LEAK_DBG_PARAMS)
 {
     size_t cap = 256;
@@ -348,7 +348,7 @@ char* heap_module_sidecar_dbg(const char* ext LEAK_DBG__PARAMS)
 }
 
 /* The user's temp directory, as GetTempPathW reports it: heap-allocated UTF-8,
-   ending in '\'. NULL when the OS gives no temp path. */
+ * ending in '\'. NULL when the OS gives no temp path. */
 char* heap_temp_path_dbg(LEAK_DBG_PARAMS)
 {
     size_t cap = 260;
@@ -379,7 +379,7 @@ char* heap_temp_path_dbg(LEAK_DBG_PARAMS)
 }
 
 /* The path as the OS sees it: relative paths resolved against the current
-   directory, separators normalised. Heap-allocated UTF-8. */
+ * directory, separators normalised. Heap-allocated UTF-8. */
 char* heap_absolute_path_dbg(const char* path LEAK_DBG__PARAMS)
 {
     if (!path || !path[0]) return heap_strdup_dbg("" LEAK_DBG__ARGS);
@@ -415,7 +415,7 @@ char* heap_absolute_path_dbg(const char* path LEAK_DBG__PARAMS)
 }
 
 /* Reads at most max_bytes from the start of a file. An empty file is a
-   successful read that yields "". */
+ * successful read that yields "". */
 static char* read_file_bounded_dbg(const char* path, size_t max_bytes,
                                    size_t* out_len LEAK_DBG__PARAMS)
 {
@@ -460,11 +460,11 @@ char* heap_read_file_dbg(const char* path, size_t* out_len LEAK_DBG__PARAMS)
 }
 
 /* Opens a file for reading from a UTF-8 path. NULL on failure; the message is in
-   the calling thread's last-error slot. The open shares read, write and delete:
-   a media file may be replaced or moved while a decoder holds it. With
-   `preserve-access-time` on, the handle is given the all-set sentinel right after
-   the open, so reads through it leave the file's last-access time alone; that
-   needs the write-attributes access right, so the open asks for it. */
+ * the calling thread's last-error slot. The open shares read, write and delete:
+ * a media file may be replaced or moved while a decoder holds it. With
+ * `preserve-access-time` on, the handle is given the all-set sentinel right after
+ * the open, so reads through it leave the file's last-access time alone; that
+ * needs the write-attributes access right, so the open asks for it. */
 FILE* file_open_read(Config* cfg, const char* path)
 {
     if (!path) {
@@ -546,7 +546,7 @@ bool heap_write_file(const char* path, const void* data, size_t len)
 }
 
 /* Deletes a file given as a UTF-8 path. false when it does not exist or the OS
-   refuses; the reason is left in GetLastError. */
+ * refuses; the reason is left in GetLastError. */
 bool file_delete(const char* path)
 {
     if (!path) { SetLastError(ERROR_INVALID_PARAMETER); return false; }
@@ -584,9 +584,9 @@ const char* error_get(const char* slot)
 }
 
 /* "0x<hex> (<decimal>): <FormatMessageW message>" for a Win32 error code.
-   FormatMessageW allocates the message itself (no size limit here); its trailing
-   CR/LF is dropped. Codes with no system message read as "(no message)". The
-   returned UTF-8 string is heap-allocated and owned by the caller. */
+ * FormatMessageW allocates the message itself (no size limit here); its trailing
+ * CR/LF is dropped. Codes with no system message read as "(no message)". The
+ * returned UTF-8 string is heap-allocated and owned by the caller. */
 char* win_error_text_dbg(DWORD code LEAK_DBG__PARAMS)
 {
     wchar_t* wide = NULL;
@@ -612,7 +612,7 @@ char* win_error_text_dbg(DWORD code LEAK_DBG__PARAMS)
 }
 
 /* Per-thread last-error slot. The string is owned by the thread that set it and
-   released by util_thread_shutdown(). */
+ * released by util_thread_shutdown(). */
 static __declspec(thread) char* g_last_error = NULL;
 
 void util_set_error(const char* fmt, ...)
@@ -633,7 +633,7 @@ int dpi_scale(int logical_px, UINT dpi)
 }
 
 /* Releases the last-error string of the *calling* thread; every thread that sets
-   an error calls this before it exits. */
+ * an error calls this before it exits. */
 void util_thread_shutdown(void)
 {
     free(g_last_error);
@@ -645,7 +645,7 @@ void util_thread_shutdown(void)
 /* ------------------------------------------------------------- message dialogs */
 
 /* Modal dialog for a GUI failure. The message is formatted printf-style, widened
-   and released inside the call. */
+ * and released inside the call. */
 void show_messagebox(const char* fmt, ...)
 {
     va_list ap;
@@ -662,8 +662,8 @@ void show_messagebox(const char* fmt, ...)
 /* ------------------------------------------------------- the harness's console */
 
 /* The viewer is a GUI-subsystem process: it owns no console. Its standard handles
-   are inherited from whoever started it. If none were inherited, the parent
-   process's console is attached. Returns true when output has somewhere to go. */
+ * are inherited from whoever started it. If none were inherited, the parent
+ * process's console is attached. Returns true when output has somewhere to go. */
 bool util_attach_console(void)
 {
     if (GetStdHandle(STD_OUTPUT_HANDLE) != NULL) return true;   /* already usable */
@@ -700,7 +700,7 @@ bool test_write_jpg_rgb(const char* path, int w, int h, const unsigned char* rgb
 /* ------------------------------------------------------- performance tracing */
 
 /* Enabled by --perf-log in main(). The log is opened by the first trace and
-   closed by perf_trace_close(). Traces are serialised by a lock. */
+ * closed by perf_trace_close(). Traces are serialised by a lock. */
 bool perf_trace_enabled = false;
 
 static SRWLOCK       g_perf_lock  = SRWLOCK_INIT;
@@ -745,7 +745,7 @@ void perf_trace_start(void)
 }
 
 /* The log sits next to the exe and is created fresh on each run. Returns NULL
-   when it cannot be opened; such a trace is dropped. Opened with FILE_SHARE_READ. */
+ * when it cannot be opened; such a trace is dropped. Opened with FILE_SHARE_READ. */
 static HANDLE perf_log_open(void)
 {
     if (g_perf_log) return g_perf_log;
@@ -859,7 +859,7 @@ void perf_trace_close(void)
 /* ------------------------------------------------------------ debug helpers */
 
 /* Installed before the self-test runs: CRT errors go to stderr, and in a debug
-   build every allocation/free validates the heap. */
+ * build every allocation/free validates the heap. */
 void test_debug_runtime_setup(void)
 {
     _set_error_mode(_OUT_TO_STDERR);

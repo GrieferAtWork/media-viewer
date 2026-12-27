@@ -22,9 +22,9 @@
 #include <string.h>
 
 /* --------------------------------------------------------------------------
-   Phase 11, part 3: the panes of a unit and the media objects that hold them
-   while a side of the new unit is still decoding.
-   -------------------------------------------------------------------------- */
+ * Phase 11, part 3: the panes of a unit and the media objects that hold them
+ * while a side of the new unit is still decoding.
+ * -------------------------------------------------------------------------- */
 
 /* The display area: the client area beside the control bar. */
 static void display_area(Window* win, BarAreas* areas, int* w, int* bottom)
@@ -35,7 +35,7 @@ static void display_area(Window* win, BarAreas* areas, int* w, int* bottom)
 }
 
 /* Pixels in the rectangle (x0,y0)-(x1,y1) that are not the display background:
-   how many, and their bounding box. */
+ * how many, and their bounding box. */
 static bool ink_box(const Frame* f, int x0, int y0, int x1, int y1,
                     int* left, int* top, int* right, int* bottom, int* count)
 {
@@ -99,8 +99,8 @@ static bool loading_box(Window* win, int pane_w, int pane_h, int* x, int* y, int
 /* -------------------------------------------------------------- T11.33 */
 
 /* Navigating to a unit whose media is still decoding: the description of the new
-   unit is already on screen, the media pane still holds the media of the unit
-   before it and carries the loading text of the decoding one. */
+ * unit is already on screen, the media pane still holds the media of the unit
+ * before it and carries the loading text of the decoding one. */
 static void t11_33_a_decoding_side_keeps_the_media_pane(Window* win)
 {
     require_fixture_media1200x600_ppm();
@@ -136,7 +136,7 @@ static void t11_33_a_decoding_side_keeps_the_media_pane(Window* win)
            test_split_side_b_error(render_split(window_render(win))));
 
     /* The media pane belongs to the decoding side but is painted by the unit
-       the cursor left. */
+     * the cursor left. */
     Media* held = split_shown_a(render_split(window_render(win)));
     expect(held != NULL && held != split_side_a(render_split(window_render(win))),
            "the media pane holds nothing while its own side is decoding");
@@ -183,7 +183,7 @@ static void t11_33_a_decoding_side_keeps_the_media_pane(Window* win)
 /* -------------------------------------------------------------- T11.34 */
 
 /* The loading text of a decoding side stays in the pane its media has not
-   reached, through a pan, and goes as soon as that media is on screen. */
+ * reached, through a pan, and goes as soon as that media is on screen. */
 static void t11_34_the_loading_text_survives_a_pan(Window* win)
 {
     require_fixture_media1200x600_ppm();
@@ -253,8 +253,8 @@ static void t11_34_the_loading_text_survives_a_pan(Window* win)
 /* -------------------------------------------------------------- T11.35 */
 
 /* A unit with no side B has no text pane: the description of the unit before it
-   is released with its pane, while the media pane keeps the picture the cursor
-   left behind until the new one is ready. */
+ * is released with its pane, while the media pane keeps the picture the cursor
+ * left behind until the new one is ready. */
 static void t11_35_a_unit_without_side_b_has_no_text_pane(Window* win)
 {
     require_fixture_media1200x600_ppm();
@@ -310,9 +310,9 @@ static void t11_35_a_unit_without_side_b_has_no_text_pane(Window* win)
 /* -------------------------------------------------------------- T11.36 */
 
 /* A media side that is a video with no cached picture: the pane still paints the
-   media the cursor left behind, yet the frame boundary belongs to the video. Its
-   clock runs behind the backdrop, the frames come off the decoder, and the first
-   one takes the pane. */
+ * media the cursor left behind, yet the frame boundary belongs to the video. Its
+ * clock runs behind the backdrop, the frames come off the decoder, and the first
+ * one takes the pane. */
 static void t11_36_a_decoding_video_is_paced_by_its_own_clock(Window* win)
 {
     require_fixture_pair_png();
@@ -354,8 +354,8 @@ static void t11_36_a_decoding_video_is_paced_by_its_own_clock(Window* win)
     expect(!media_playing(held), "the backdrop was paced while the video waited");
 
     /* One boundary: the hold is armed, the frame the position reached takes the
-       pane. The sink opens with that harvest and its clock starts at the first
-       sample of the file, so the picture is held to the start of the run. */
+     * pane. The sink opens with that harvest and its clock starts at the first
+     * sample of the file, so the picture is held to the start of the run. */
     media_tick(item, 100);
     expect(test_video_wait_lookahead(movie, 900), "the decoder fell behind at position %d ms",
            video_position_ms(movie));

@@ -58,10 +58,10 @@ static bool gesture_is_bound_to(Command cmd, int gesture, int area)
 /* --------------------------------------------------------------- T1.1 */
 
 /* The defaults the specification promises. This table is the contract: the key
-   table in config.c has to match it, and every key config.c knows has to
-   appear here (the count check catches an undocumented key). */
+ * table in config.c has to match it, and every key config.c knows has to
+ * appear here (the count check catches an undocumented key). */
 /* "def" is the built-in default; "selftest" is what a self-test config holds
-   when the harness pins the key (empty when it does not). */
+ * when the harness pins the key (empty when it does not). */
 static const struct { const char* key; const char* def; } g_documented[] = {
     {"display-background",    "#000000"},
     {"bar-background",        "#333333"},
@@ -806,12 +806,12 @@ static void t1_15_values_that_do_not_fit(void)
 /* --------------------------------------------------------------- T1.17 */
 
 /* The config is shared: the UI thread writes it, loader threads read it. A
-   reader that briefly holds the lock can never see a half-applied change. */
+ * reader that briefly holds the lock can never see a half-applied change. */
 static volatile LONG g_lock_reads      = 0;
 static volatile LONG g_lock_inconsist = 0;
 
 /* Helper threads get the config they must read as an argument: the test context
-   is per-thread, so a spawned thread cannot reach `test_app()`. */
+ * is per-thread, so a spawned thread cannot reach `test_app()`. */
 typedef struct ConfigReader {
     Config* cfg;       /* [1..1] the config the thread locks */
     int     rounds;
@@ -829,7 +829,7 @@ static DWORD WINAPI config_reader_thread(void* arg)
         if (cfg->media_bg_alias && cfg->media_bg != cfg->display_bg) ++g_lock_inconsist;
 
         /* Font names are heap strings that a setter frees and replaces, so a
-           locked read must always see one of the two names being written. */
+         * locked read must always see one of the two names being written. */
         if (!cfg->font_name || (strcmp(cfg->font_name, "Consolas") != 0 &&
                               strcmp(cfg->font_name, "Segoe UI") != 0)) ++g_lock_inconsist;
 
@@ -840,8 +840,8 @@ static DWORD WINAPI config_reader_thread(void* arg)
 }
 
 /* SRW locks are not re-entrant: a locked entry point uses the `*_locked`
-   helpers instead of acquiring the lock again. Shared mode still lets two
-   readers hold the lock at the same time. */
+ * helpers instead of acquiring the lock again. Shared mode still lets two
+ * readers hold the lock at the same time. */
 static volatile LONG g_shared_held = 0;
 
 typedef struct SharedReader {
@@ -885,8 +885,8 @@ static void t1_17_lock_serializes_reads_and_writes(void)
     test_config_here("t1-17.ini");
 
     /* Two readers overlap: the second acquires the shared lock while the first
-       still holds it. A blocking acquisition would leave the second reader
-       stuck and the count at 1. */
+     * still holds it. A blocking acquisition would leave the second reader
+     * stuck and the count at 1. */
     HANDLE events[2] = { CreateEvent(NULL, TRUE, FALSE, NULL),
                          CreateEvent(NULL, TRUE, FALSE, NULL) };
     SharedReader shared = { cfg, events };
@@ -912,7 +912,7 @@ static void t1_17_lock_serializes_reads_and_writes(void)
     free(why);
 
     /* Opposite geometry values force normalize() to grow and shrink the bar;
-       the alias toggle makes the media colour follow the display colour. */
+     * the alias toggle makes the media colour follow the display colour. */
     for (int i = 0; i < 600; ++i) {
         config_set_int(cfg, "bar-pad", (i % 2) ? 40 : 1);
         config_set_int(cfg, "button-height", (i % 2) ? 2 : 60);
@@ -932,7 +932,7 @@ static void t1_17_lock_serializes_reads_and_writes(void)
            g_lock_inconsist, g_lock_reads);
 
     /* The state left behind is the last write. bar-thickness is never written here,
-       so it keeps the value it started with. */
+     * so it keeps the value it started with. */
     expect(cfg->bar_pad == 40 && cfg->button_h == 2 &&
            cfg->bar_thickness == 40,
            "the final geometry is %d/%d/%d",
@@ -942,7 +942,7 @@ static void t1_17_lock_serializes_reads_and_writes(void)
 /* --------------------------------------------------------------- T1.18 */
 
 /* Derived rules run after the whole file is read, so they see the final value
-   of every key they depend on. */
+ * of every key they depend on. */
 static void t1_18_key_order_and_short_bar_thickness(void)
 {
     Config* cfg = app_config(test_app());
@@ -984,7 +984,7 @@ static void t1_18_key_order_and_short_bar_thickness(void)
 /* --------------------------------------------------------------- T1.19 */
 
 /* The default .ini is named after the exe, beside it: with a renamed exe the
-   file the app reads and writes changes name with it. */
+ * file the app reads and writes changes name with it. */
 static void t1_19_default_ini_is_named_after_the_exe(void)
 {
     Config* cfg = app_config(test_app());

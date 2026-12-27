@@ -7,11 +7,11 @@
 #include "scale.h"
 
 /* --------------------------------------------------------------------------
-   Cache of displayed destination cells for a CPU linear downsample: a byte per
-   cell marking which cells hold the exact average, keyed on the item's pixels,
-   the zoom and the visible rect, so a pan keeps the cells still on screen. Its
-   size follows the window, not the media. doc/rendering.md, doc/scale.md.
-   -------------------------------------------------------------------------- */
+ * Cache of displayed destination cells for a CPU linear downsample: a byte per
+ * cell marking which cells hold the exact average, keyed on the item's pixels,
+ * the zoom and the visible rect, so a pan keeps the cells still on screen. Its
+ * size follows the window, not the media. doc/rendering.md, doc/scale.md.
+ * -------------------------------------------------------------------------- */
 
 /* Prepare the caller's storage: no cached cells, no open pass. */
 void media_refine_init(MediaRefine* r)
@@ -70,7 +70,7 @@ static void cells_copy_overlap(const CellGrid* from, const CellGrid* to)
 }
 
 /* The grid for the rect [dx0,dx1) x [dy0,dy1): built when the source, the zoom or
-   the rect change, carrying over the cells the old and the new rect share. */
+ * the rect change, carrying over the cells the old and the new rect share. */
 static bool cells_prepare(MediaRefine* r, const pixel_bgra* pixels,
                           long long zn, long long zd,
                           int dx0, int dy0, int dx1, int dy1, long long content_gen)
@@ -128,7 +128,7 @@ bool media_refine_cells(MediaRefine* r, const Image* im, long long zn, long long
 CellGrid* media_refine_grid(MediaRefine* r) { app_assert(r != NULL); return &r->_cell_cache; }
 
 /* Whether the cached grid holds every cell of destination row dy, columns
-   [dx0, dx1). */
+ * [dx0, dx1). */
 static bool cells_cover(const CellGrid* g, int dy, int dx0, int dx1)
 {
     return g->cells && g->exact &&
@@ -146,8 +146,8 @@ pixel_bgra* media_refine_cell(const MediaRefine* r, int dx, int dy)
 }
 
 /* ---------------------------------------------------------------- refinement
-   The queued CPU pass works on the cached cells and writes the blended result
-   into render.c's composite buffer. */
+ * The queued CPU pass works on the cached cells and writes the blended result
+ * into render.c's composite buffer. */
 
 void media_refine_start(MediaRefine* r, const Image* im, const MediaRect* view,
                         const MediaBg* bg, int x0, int y0, int x1, int y1)
@@ -219,8 +219,8 @@ bool media_refine_range(const MediaRefine* r, int* x0, int* y0, int* x1, int* y1
 }
 
 /* Draws row y of the CPU job into `bits` (stride `stride`, the visible row is
-   row_w wide). Returns the number of cells sampled: a cell the previous view
-   already computed is copied, not recalculated. */
+ * row_w wide). Returns the number of cells sampled: a cell the previous view
+ * already computed is copied, not recalculated. */
 int media_refine_row(MediaRefine* r, int y, pixel_bgra* bits, int stride, int row_w)
 {
     app_assert(r != NULL);
@@ -229,7 +229,7 @@ int media_refine_row(MediaRefine* r, int y, pixel_bgra* bits, int stride, int ro
     r->_cpu_next_row = y + 1;
 
     /* A resize may have made the buffer narrower than the queued row: the
-       extra columns are skipped. */
+     * extra columns are skipped. */
     int x0 = r->_cpu_x0;
     int x1 = r->_cpu_x1 > row_w ? row_w : r->_cpu_x1;
     if (x1 <= x0) return 0;
@@ -257,10 +257,10 @@ int media_refine_row(MediaRefine* r, int y, pixel_bgra* bits, int stride, int ro
 }
 
 /* ---------------------------------------------------------------- device pass
-   The rect the pane shows is a texture the device owns: it is first filled with
-   the nearest texel of every cell, and rows are averaged over it until the whole
-   rect holds the exact cell averages. The source texels never come back to the
-   CPU, so a refinement pass costs nothing but the draws. */
+ * The rect the pane shows is a texture the device owns: it is first filled with
+ * the nearest texel of every cell, and rows are averaged over it until the whole
+ * rect holds the exact cell averages. The source texels never come back to the
+ * CPU, so a refinement pass costs nothing but the draws. */
 
 /* The pass already covers this picture, this view, this rect and this backdrop. */
 static bool pass_covers(const MediaRefine* r, const GpuPicture* source, const MediaRect* view,
@@ -277,7 +277,7 @@ static bool pass_covers(const MediaRefine* r, const GpuPicture* source, const Me
 }
 
 /* The same picture at the same zoom behind a different rect: the cells the two
-   rects share move with the rect, the rest start at their nearest texel. */
+ * rects share move with the rect, the rest start at their nearest texel. */
 static bool pass_carries(const MediaRefine* r, const GpuPicture* source, const MediaRect* view,
                          const MediaBg* bg)
 {
@@ -330,7 +330,7 @@ GpuPicture* media_refine_pass_picture(MediaRefine* r, GpuRenderer* gpu,
 
     if (carry) {
         /* Cells are shared between the two passes, not pixels: the rects can be
-           at different places while the view grid slides under them. */
+         * at different places while the view grid slides under them. */
         int nx0 = x0 - view->x0,  nx1 = x1 - view->x0;
         int ny0 = y0 - view->y0,  ny1 = y1 - view->y0;
         int cx0 = r->_pass_x0 - r->_pass_view.x0, cx1 = r->_pass_x1 - r->_pass_view.x0;
@@ -356,7 +356,7 @@ GpuPicture* media_refine_pass_picture(MediaRefine* r, GpuRenderer* gpu,
             gpu_paint_target(gpu, fresh, &shift, x0, y0);
 
             /* Rows the old pass averaged and the new rect covers whole are exact
-               already; the pass starts where they run out. */
+             * already; the pass starts where they run out. */
             int exact_to = r->_pass_next_row - r->_pass_view.y0;
             if (exact_to > oy1) exact_to = oy1;
             if (ox0 == nx0 && ox1 == nx1 && oy0 <= ny0 && exact_to > ny0)
@@ -415,7 +415,7 @@ int media_refine_row_device(MediaRefine* r, int y)
 
 #ifndef WITHOUT_TESTS
 /* How many destination cells the cache holds: the visible rect, never the whole
-   displayed image. 0 when nothing is cached. */
+ * displayed image. 0 when nothing is cached. */
 int test_media_cell_cache_cells(const MediaRefine* r)
 {
     app_assert(r != NULL);

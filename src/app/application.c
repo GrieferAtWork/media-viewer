@@ -15,11 +15,11 @@
 #include "dialog/ui_about.h"
 
 /* --------------------------------------------------------------------------
-   application.c - the app-level object. Its storage belongs to the caller;
-   app_init() fills it and app_fini() empties it. Everything that reads settings
-   is created from it, and the dialogs the app opens are opened and closed
-   through it. doc/config.md.
-   -------------------------------------------------------------------------- */
+ * application.c - the app-level object. Its storage belongs to the caller;
+ * app_init() fills it and app_fini() empties it. Everything that reads settings
+ * is created from it, and the dialogs the app opens are opened and closed
+ * through it. doc/config.md.
+ * -------------------------------------------------------------------------- */
 
 void app_init(Application* app)
 {
@@ -31,9 +31,9 @@ void app_init(Application* app)
 }
 
 /* Every item of this app is destroyed before the app closes, so a worker still
-   attached to a loader ends its body and hands itself back to the pool. Nothing
-   is joined here: the pool holds the retired workers, and only `loader_pool_clear()`
-   joins them. */
+ * attached to a loader ends its body and hands itself back to the pool. Nothing
+ * is joined here: the pool holds the retired workers, and only `loader_pool_clear()`
+ * joins them. */
 static void app_retire_workers(Application* app)
 {
     for (;;) {
@@ -84,8 +84,8 @@ const char* app_session_file(Application* app)
 #endif // !WITHOUT_TESTS
 
 /* A handle this app kept: valid as long as its window is. A dialog closed by
-   its title bar or by the system leaves nothing behind that could clear it, so
-   the handle is forgotten the moment it stops being a window. */
+ * its title bar or by the system leaves nothing behind that could clear it, so
+ * the handle is forgotten the moment it stops being a window. */
 static HWND app_live_window(Application* app, HWND hwnd)
 {
     return (hwnd && app_IsWindow(app, hwnd)) ? hwnd : NULL;

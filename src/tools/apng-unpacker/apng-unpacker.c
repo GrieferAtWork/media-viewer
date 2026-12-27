@@ -3,8 +3,7 @@
  * Frames after the first are partial rectangles at an offset, so the tool keeps a
  * full-size canvas, applies blend_op when drawing each frame and dispose_op
  * afterwards. Each frame is written as a standalone full-size RGBA PNG:
- * OUT_DIR\frame_000.png, frame_001.png, ... A plain PNG yields frame_000.png.
- */
+ * OUT_DIR\frame_000.png, frame_001.png, ... A plain PNG yields frame_000.png. */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -20,9 +19,9 @@
 
 typedef struct
 {
-    png_uint_32 w, h;          /* canvas size == base image size          */
-    unsigned char *px;         /* w*h*4 bytes, RGBA                       */
-    unsigned char *snapshot;   /* canvas as it was before the last frame  */
+    png_uint_32 w, h;          /* canvas size == base image size */
+    unsigned char *px;         /* w*h*4 bytes, RGBA */
+    unsigned char *snapshot;   /* canvas as it was before the last frame */
 } Canvas;
 
 static bool make_dir(const char *path)
@@ -377,7 +376,7 @@ int main(int argc, char *argv[])
             png_set_add_alpha(png, 0xFF, PNG_FILLER_AFTER);
 
         /* png_get_acTL() returns a "found it" flag; the counts come out of
-        * the out-parameters. */
+         * the out-parameters. */
         if (!png_get_acTL(png, info, &num_frames, &num_plays)) num_frames = 1;
     }
     __except(EXCEPTION_EXECUTE_HANDLER)

@@ -18,8 +18,8 @@ static const pixel_bgra* viewport_bits(const Render* r)
 }
 
 /* The composited *visible* buffer *is* the client-area content: ui_invalidate()
-   copies it to the window with a single BitBlt. Reading it back is both
-   flicker-free and works for a window the harness never shows. */
+ * copies it to the window with a single BitBlt. Reading it back is both
+ * flicker-free and works for a window the harness never shows. */
 Frame* test_frame_capture(Window* win, Render* r)
 {
     HWND hwnd = window_handle(win);
@@ -63,11 +63,11 @@ Frame* test_frame_capture(Window* win, Render* r)
 }
 
 /* A plain window's client area: its own painting plus the child controls on top
-   of it. A window renders itself into a device context when it is asked to with
-   WM_PRINTCLIENT, so nothing has to be shown on screen: every window is printed
-   into the capture DIB at the place it sits in its parent. An owner-drawn control
-   has no painting of its own - the owner answers WM_DRAWITEM, so the harness
-   hands it the capture DC the way the system hands a control its own. */
+ * of it. A window renders itself into a device context when it is asked to with
+ * WM_PRINTCLIENT, so nothing has to be shown on screen: every window is printed
+ * into the capture DIB at the place it sits in its parent. An owner-drawn control
+ * has no painting of its own - the owner answers WM_DRAWITEM, so the harness
+ * hands it the capture DC the way the system hands a control its own. */
 static void print_owner_drawn(HWND owner, HWND child, HDC dc, int ox, int oy)
 {
     if (!(app_GetWindowLongPtrW(test_app(), child, GWL_STYLE) & BS_OWNERDRAW)) return;
@@ -96,7 +96,7 @@ static void print_window_tree(HWND hwnd, HDC dc, int ox, int oy)
     gle_warnif(!SetWindowOrgEx(dc, -ox, -oy, NULL));
 
     /* The window paints itself; a clip it sets (the page band, say) also bounds
-       every control printed on top of it. */
+     * every control printed on top of it. */
     app_SendMessageW(test_app(), hwnd, WM_PRINTCLIENT, (WPARAM)dc, PRF_CLIENT);
 
     for (HWND child = app_GetWindow(test_app(), hwnd, GW_CHILD); child; child = app_GetWindow(test_app(), child, GW_HWNDNEXT)) {
@@ -178,7 +178,7 @@ Frame* test_window_capture(HWND hwnd)
         if (!f->bgra) { free(f); f = NULL; }
         else {
             /* GDI writes the three colour channels only: a DIB it painted into
-               has a zero alpha, which would make the failure dumps invisible. */
+             * has a zero alpha, which would make the failure dumps invisible. */
             const pixel_bgra* src = (const pixel_bgra*)bits;
             size_t count = (size_t)w * (size_t)h;
             for (size_t i = 0; i < count; ++i) f->bgra[i] = src[i] | 0xFF000000u;

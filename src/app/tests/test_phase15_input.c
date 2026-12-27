@@ -14,15 +14,15 @@
 #include "test_frame.h"
 
 /* --------------------------------------------------------------------------
-   Phase 15, input controls: every kind of widget the settings dialog builds is
-   driven the way the user drives it - a click on the checkbox, a selection in
-   the dropdown, keystrokes in the edit - and the staged copy has to follow.
-   -------------------------------------------------------------------------- */
+ * Phase 15, input controls: every kind of widget the settings dialog builds is
+ * driven the way the user drives it - a click on the checkbox, a selection in
+ * the dropdown, keystrokes in the edit - and the staged copy has to follow.
+ * -------------------------------------------------------------------------- */
 
 static long long style_of(HWND h) { return app_GetWindowLongPtrW(test_app(), h, GWL_STYLE); }
 
 /* Type `text` into an edit the way the keyboard does: one WM_CHAR at a time,
-   so the control sends its own notifications. */
+ * so the control sends its own notifications. */
 static void type_into(HWND edit, const char* text)
 {
     if (!edit || !text) return;
@@ -58,7 +58,7 @@ static bool contains_ci(const char* haystack, const char* needle)
 /* -------------------------------------------------------------- T15.19 */
 
 /* The widget a key gets follows its kind: checkbox, dropdown, number edit,
-    plain edit, multiline edit. */
+ * plain edit, multiline edit. */
 static void t15_19_each_kind_uses_its_widget(void)
 {
     SettingsWindow* s = test_settings_open();
@@ -108,7 +108,7 @@ static void t15_19_each_kind_uses_its_widget(void)
 /* -------------------------------------------------------------- T15.20 */
 
 /* Clicking a checkbox flips it, stages the new value and lights up the footer;
-    clicking again returns to the applied value. */
+ * clicking again returns to the applied value. */
 static void t15_20_clicking_a_checkbox_stages_its_value(void)
 {
     SettingsWindow* s = test_settings_open();
@@ -188,7 +188,7 @@ static void t15_21_checkbox_shows_the_staged_value(void)
 /* -------------------------------------------------------------- T15.22 */
 
 /* A dropdown holds every enum value, starts on the current one, and picking an
-    entry stages it. */
+ * entry stages it. */
 static void t15_22_selecting_in_a_dropdown_stages_the_value(void)
 {
     SettingsWindow* s = test_settings_open();
@@ -238,9 +238,9 @@ static void t15_22_selecting_in_a_dropdown_stages_the_value(void)
 /* -------------------------------------------------------------- T15.23 */
 
 /* A number edit is the system ES_NUMBER control (its style is checked by
-    T15.19), so only digits are ever typed into it: typed digits reach the
-    stage, and a value out of range is clamped with a warning while the edit
-    keeps the text that was typed. */
+ * T15.19), so only digits are ever typed into it: typed digits reach the
+ * stage, and a value out of range is clamped with a warning while the edit
+ * keeps the text that was typed. */
 static void t15_23_number_edits_stage_digits_and_clamp(void)
 {
     SettingsWindow* s = test_settings_open();
@@ -265,7 +265,7 @@ static void t15_23_number_edits_stage_digits_and_clamp(void)
     free(staged);
 
     /* A value above the key's maximum is clamped to it; the edit still reads
-       what was typed. */
+     * what was typed. */
     gle_warnif(!app_SetWindowTextW(test_app(), edit, L""));
     type_into(edit, "99999");
 
@@ -321,7 +321,7 @@ static void t15_24_float_edits_stage_decimal_values(void)
 /* -------------------------------------------------------------- T15.25 */
 
 /* Typing a colour into the edit stages it, and the swatch beside the row paints
-    the same colour. */
+ * the same colour. */
 static void t15_25_colour_edits_drive_the_swatch(void)
 {
     SettingsWindow* s = test_settings_open();
@@ -372,8 +372,8 @@ static void t15_25_colour_edits_drive_the_swatch(void)
 /* -------------------------------------------------------------- T15.69 */
 
 /* The preview of a colour key repaints on the change itself: its pixels carry
-   the new value without the page being rebuilt. A swatch is owner-drawn, so it
-   has no pixels of its own: they come from the page capture. */
+ * the new value without the page being rebuilt. A swatch is owner-drawn, so it
+ * has no pixels of its own: they come from the page capture. */
 static void t15_69_the_preview_repaints_on_a_change(void)
 {
     SettingsWindow* s = test_settings_open();
@@ -409,7 +409,7 @@ static void t15_69_the_preview_repaints_on_a_change(void)
 /* -------------------------------------------------------------- T15.73 */
 
 /* The view-order filter is a multiline field like the menu layout: it wraps at
-   its own width and its row is as tall as a multiline row. */
+ * its own width and its row is as tall as a multiline row. */
 static void t15_73_the_view_order_filter_is_a_tall_field(void)
 {
     SettingsWindow* s = test_settings_open();
@@ -441,7 +441,7 @@ static void t15_73_the_view_order_filter_is_a_tall_field(void)
 /* -------------------------------------------------------------- T15.27 */
 
 /* A binding row shows one chip per trigger: typing triggers adds chips, clicking
-    a chip removes that trigger from the stage and from the edit. */
+ * a chip removes that trigger from the stage and from the edit. */
 static void t15_27_binding_chips_follow_the_triggers(void)
 {
     Config* cfg = app_config(test_app());
@@ -531,7 +531,7 @@ static void t15_28_revert_and_reset_buttons(void)
 /* -------------------------------------------------------------- T15.29 */
 
 /* Apply, Save and Cancel are disabled while nothing is pending and enabled
-    once a change is staged. */
+ * once a change is staged. */
 static void t15_29_footer_buttons_track_the_pending_count(void)
 {
     SettingsWindow* s = test_settings_open();
@@ -562,9 +562,9 @@ static void t15_29_footer_buttons_track_the_pending_count(void)
 /* -------------------------------------------------------------- T15.30 */
 
 /* The filter edit is visible only on the All settings page, and typing into it
-    narrows the list. */
+ * narrows the list. */
 /* The settings window is never shown by the harness, so IsWindowVisible on a
-    child is always false: the WS_VISIBLE style bit is what the dialog sets. */
+ * child is always false: the WS_VISIBLE style bit is what the dialog sets. */
 static bool control_shown(HWND h)
 {
     return h != NULL && (app_GetWindowLongPtrW(test_app(), h, GWL_STYLE) & WS_VISIBLE) != 0;
@@ -600,7 +600,7 @@ static void t15_30_the_filter_box_only_shows_on_all_settings(void)
 /* -------------------------------------------------------------- T15.35 */
 
 /* The checkbox is the system control: an auto-checkbox whose face is the page's
-   own - painted, not blank - and whose picture changes when its state does. */
+ * own - painted, not blank - and whose picture changes when its state does. */
 static void t15_35_checkbox_is_the_system_control(void)
 {
     const Config* cfg = app_config(test_app());
@@ -610,7 +610,7 @@ static void t15_35_checkbox_is_the_system_control(void)
     test_settings_tab(s, "general");
 
     /* A row below the page bottom is clipped by the page window: the page is
-       scrolled to it before its control is measured. */
+     * scrolled to it before its control is measured. */
     expect(test_settings_reveal_row(s, "autoplay"), "the 'autoplay' row is not on the page");
 
     HWND box = test_settings_control(s, "autoplay");
@@ -653,9 +653,9 @@ static void t15_35_checkbox_is_the_system_control(void)
 /* -------------------------------------------------------------- T15.36 */
 
 /* A dropdown's list holds every option and is tall enough to show them all,
-    and picking one sends the selection notification the parent needs to stage
-    the value. The list is measured, never dropped: the harness keeps every
-    window off screen, so an opened list would paint a popup on the desktop. */
+ * and picking one sends the selection notification the parent needs to stage
+ * the value. The list is measured, never dropped: the harness keeps every
+ * window off screen, so an opened list would paint a popup on the desktop. */
 static void t15_36_a_dropdown_shows_and_picks_its_options(void)
 {
     SettingsWindow* s = test_settings_open();
@@ -719,7 +719,7 @@ static void t15_36_a_dropdown_shows_and_picks_its_options(void)
 /* -------------------------------------------------------------- T15.38 */
 
 /* Applying a font change remakes the dialog's fonts: the controls keep using
-    them instead of falling back to the system default. */
+ * them instead of falling back to the system default. */
 static void t15_38_controls_keep_their_font_after_apply(void)
 {
     const Config* cfg = app_config(test_app());
@@ -764,7 +764,7 @@ static void t15_38_controls_keep_their_font_after_apply(void)
 /* -------------------------------------------------------------- T15.68 */
 
 /* The font is applied while the dialog is built: every control carries it
-    before any Apply. */
+ * before any Apply. */
 static void t15_68_controls_have_their_font_from_the_start(void)
 {
     SettingsWindow* s = test_settings_open();
@@ -802,7 +802,7 @@ static void t15_68_controls_have_their_font_from_the_start(void)
 /* -------------------------------------------------------------- T15.41 */
 
 /* Every checkbox shows the state its key is staged in - no click needed - and the
-   system control's picture changes when that state is set. */
+ * system control's picture changes when that state is set. */
 static void t15_41_checkbox_state_shows_without_a_click(void)
 {
     SettingsWindow* s = test_settings_open();
@@ -908,7 +908,7 @@ static void expect_glyph_faces(const SettingsWindow* s, HWND revert, HWND reset,
 }
 
 /* A revert or reset glyph is drawn in the lifted face while it can be used and
-   in the band face when it cannot. */
+ * in the band face when it cannot. */
 static void t15_46_revert_and_reset_show_their_state(void)
 {
     const Config* cfg = app_config(test_app());
@@ -949,7 +949,7 @@ static void t15_46_revert_and_reset_show_their_state(void)
 /* -------------------------------------------------------------- T15.47 */
 
 /* A key's warnings are replaced by each attempt at its value: fixing a rejected
-   value clears the warning it produced. */
+ * value clears the warning it produced. */
 static void t15_47_a_fixed_value_clears_its_warning(void)
 {
     SettingsWindow* s = test_settings_open();
@@ -995,8 +995,8 @@ static void t15_47_a_fixed_value_clears_its_warning(void)
 /* -------------------------------------------------------------- T15.64 */
 
 /* Every edit scrolls: a single-line one with ES_AUTOHSCROLL, a multiline one with
-   ES_AUTOVSCROLL. Text typed past the width of a box is kept whole instead of
-   being dropped at the edge. */
+ * ES_AUTOVSCROLL. Text typed past the width of a box is kept whole instead of
+ * being dropped at the edge. */
 static void t15_64_every_edit_scrolls(void)
 {
     SettingsWindow* s = test_settings_open();
@@ -1038,7 +1038,7 @@ static void t15_64_every_edit_scrolls(void)
 /* -------------------------------------------------------------- T15.63 */
 
 /* The per-key reset button is enabled only for the key whose staged value differs
-   from its default: staging one key does not light up the reset of the others. */
+ * from its default: staging one key does not light up the reset of the others. */
 static void t15_63_reset_state_is_per_key(void)
 {
     SettingsWindow* s = test_settings_open();
@@ -1092,9 +1092,9 @@ static void t15_63_reset_state_is_per_key(void)
 /* -------------------------------------------------------------- T15.62 */
 
 /* Every control spans the row from its label to the glyph band. A colour swatch
-   or the chips of a binding share the column, so the last of them is the one that
-   reaches the band; the band itself is revert, a gap, reset, flush with the page
-   edge. */
+ * or the chips of a binding share the column, so the last of them is the one that
+ * reaches the band; the band itself is revert, a gap, reset, flush with the page
+ * edge. */
 static void t15_62_every_control_fills_its_row(void)
 {
     SettingsWindow* s = test_settings_open();
@@ -1179,9 +1179,9 @@ static void t15_62_every_control_fills_its_row(void)
 /* -------------------------------------------------------------- T15.61 */
 
 /* A font key is a button labelled with the face it uses. Clicking it opens the
-   standard font dialog - recorded by the self-test instead of shown - and the
-   picked face replaces the label and the staged value; a cancelled dialog leaves
-   both alone. */
+ * standard font dialog - recorded by the self-test instead of shown - and the
+ * picked face replaces the label and the staged value; a cancelled dialog leaves
+ * both alone. */
 static void t15_61_a_font_button_opens_the_font_picker(void)
 {
     const Config* cfg = app_config(test_app());
@@ -1267,8 +1267,8 @@ static void t15_61_a_font_button_opens_the_font_picker(void)
 /* -------------------------------------------------------------- T15.59 */
 
 /* The colour preview is a button: clicking it opens the standard color dialog -
-   recorded by the self-test instead of shown - and the picked colour lands in the
-   staged value, the edit and the swatch. */
+ * recorded by the self-test instead of shown - and the picked colour lands in the
+ * staged value, the edit and the swatch. */
 static void t15_59_the_swatch_opens_the_color_picker(void)
 {
     SettingsWindow* s = test_settings_open();
@@ -1351,7 +1351,7 @@ static void t15_59_the_swatch_opens_the_color_picker(void)
 /* -------------------------------------------------------------- T15.65 */
 
 /* A dropdown's dropped list needs a row for the selection field on top of one
-    row per option; without it the list scrolls and an option is out of view. */
+ * row per option; without it the list scrolls and an option is out of view. */
 static void t15_65_every_dropdown_has_a_row_per_option(void)
 {
     SettingsWindow* s = test_settings_open();
@@ -1391,7 +1391,7 @@ static void t15_65_every_dropdown_has_a_row_per_option(void)
 /* -------------------------------------------------------------- T15.70 */
 
 /* Every page carries a revert and reset button per listed row; switching tabs
-   shows the buttons of the keys of that page and hides those of the rest. */
+ * shows the buttons of the keys of that page and hides those of the rest. */
 static void t15_70_revert_and_reset_show_on_every_tab(void)
 {
     SettingsWindow* s = test_settings_open();
@@ -1431,8 +1431,8 @@ static void t15_70_revert_and_reset_show_on_every_tab(void)
 /* -------------------------------------------------------------- T15.71 */
 
 /* A chip is as wide as the text it carries: retyping a trigger with the same
-   number of triggers but different names resizes the chips and the control
-   beside them. */
+ * number of triggers but different names resizes the chips and the control
+ * beside them. */
 static void t15_71_chips_resize_with_the_trigger_text(void)
 {
     SettingsWindow* s = test_settings_open();
@@ -1489,7 +1489,7 @@ static void t15_71_chips_resize_with_the_trigger_text(void)
 /* -------------------------------------------------------------- T15.72 */
 
 /* Undoing a bad colour by typing back the value that is already staged clears
-   the complaint: the upper-case spelling and the exact staged text alike. */
+ * the complaint: the upper-case spelling and the exact staged text alike. */
 static void t15_72_typing_back_the_staged_value_clears_the_warning(void)
 {
     SettingsWindow* s = test_settings_open();
@@ -1534,7 +1534,7 @@ static void t15_72_typing_back_the_staged_value_clears_the_warning(void)
 /* -------------------------------------------------------------- T15.74 */
 
 /* Every int key has up-down arrows beside its edit and no other kind has them;
-    the arrows are buddies of the edit and span the key's range. */
+ * the arrows are buddies of the edit and span the key's range. */
 static void t15_74_int_keys_get_updown_arrows(void)
 {
     SettingsWindow* s = test_settings_open();
@@ -1587,7 +1587,7 @@ static void t15_74_int_keys_get_updown_arrows(void)
 }
 
 /* Press one of the arrows of an up-down control: the top half of its window is
-    the up button, the bottom half the down one. */
+ * the up button, the bottom half the down one. */
 static void click_spin_arrow(HWND spin, bool up)
 {
     RECT rc;
@@ -1602,7 +1602,7 @@ static void click_spin_arrow(HWND spin, bool up)
 /* -------------------------------------------------------------- T15.75 */
 
 /* The arrows start at the staged value; clicking one steps it, writes it into
-    the edit and stages it; past the upper limit the position stays put. */
+ * the edit and stages it; past the upper limit the position stays put. */
 static void t15_75_the_arrows_step_the_value(void)
 {
     SettingsWindow* s = test_settings_open();

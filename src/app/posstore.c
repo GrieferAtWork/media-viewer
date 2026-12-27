@@ -14,12 +14,12 @@
 #include "util.h"
 
 /* --------------------------------------------------------------------------
-   One sqlite database per store, beside the exe and named after it. Each entry
-   in k_migrations is one schema step, run in order; the text of a migration is
-   its identity, so a changed migration is a different one. A file whose applied
-   migrations do not match this list is deleted and built from scratch.
-   doc/posstore.md.
-   -------------------------------------------------------------------------- */
+ * One sqlite database per store, beside the exe and named after it. Each entry
+ * in k_migrations is one schema step, run in order; the text of a migration is
+ * its identity, so a changed migration is a different one. A file whose applied
+ * migrations do not match this list is deleted and built from scratch.
+ * doc/posstore.md.
+ * -------------------------------------------------------------------------- */
 
 /* One row per migration this database ran, in the order it ran. */
 static const char* const k_migration_table =
@@ -29,7 +29,7 @@ static const char* const k_migration_table =
     ");";
 
 /* The schema, in the order it was introduced. A new table, column or index is a
-   new entry at the end of this list. */
+ * new entry at the end of this list. */
 static const char* const k_migrations[] = {
     "CREATE TABLE IF NOT EXISTS play_positions ("
     "  path        TEXT PRIMARY KEY,"
@@ -47,7 +47,7 @@ static const char* const k_migrations[] = {
     ");",
 
     /* A streamed animation only holds the frame it is showing, so its stop is
-       a frame index rather than a millisecond offset. */
+     * a frame index rather than a millisecond offset. */
     "CREATE TABLE IF NOT EXISTS animation_frames ("
     "  path        TEXT PRIMARY KEY,"
     "  frame_index INTEGER NOT NULL,"
@@ -56,7 +56,7 @@ static const char* const k_migrations[] = {
     ");",
 
     /* The layer visibility a layered file was left with: one character per
-       layer, in the order the file lists its layers. */
+     * layer, in the order the file lists its layers. */
     "CREATE TABLE IF NOT EXISTS layer_states ("
     "  path        TEXT PRIMARY KEY,"
     "  visibility  TEXT NOT NULL,"
@@ -64,7 +64,7 @@ static const char* const k_migrations[] = {
     ");",
 
     /* A text document is remembered by the line at the top of its pane; the
-       caret columns older databases carry are dropped. */
+     * caret columns older databases carry are dropped. */
     "ALTER TABLE text_positions DROP COLUMN caret_line;"
     "ALTER TABLE text_positions DROP COLUMN caret_column;"
 };
@@ -82,7 +82,7 @@ static bool exec_sql(sqlite3* db, const char* sql)
 }
 
 /* The file this store writes. With no path set, it is the sidecar named after
-   the exe. Caller holds _lock. NULL when that name cannot be built. */
+ * the exe. Caller holds _lock. NULL when that name cannot be built. */
 static const char* store_path_locked(PosStore* store)
 {
     if (!store->_path) store->_path = heap_module_sidecar("db");
@@ -95,7 +95,7 @@ static sqlite3* open_db(const char* path)
     if (!path) { util_set_error("could not name the position database"); return NULL; }
 
     /* The path is UTF-8; sqlite reads a wide name the way the rest of the app
-       hands file names to the OS. */
+     * hands file names to the OS. */
     wchar_t* wide = wide_from_utf8(path);
     if (!wide) { util_set_error("out of memory for the position database path"); return NULL; }
 
@@ -116,13 +116,13 @@ static sqlite3* open_db(const char* path)
 }
 
 /* Run the migrations this file is missing. false when the migrations it ran do
-   not match the start of this app's list, or one of them failed. */
+ * not match the start of this app's list, or one of them failed. */
 static bool run_migrations(sqlite3* db)
 {
     if (!exec_sql(db, k_migration_table)) return false;
 
     /* The migrations already run, in the order they ran: the SQL text of a
-       migration is its identity, so a changed statement is a different one. */
+     * migration is its identity, so a changed statement is a different one. */
     int applied = 0;
     sqlite3_stmt* st = NULL;
     if (sqlite3_prepare_v2(db, "SELECT migration FROM schema_migrations ORDER BY rowid",
@@ -156,7 +156,7 @@ static bool run_migrations(sqlite3* db)
 }
 
 /* Bring the database up: open, migrate. A file whose schema is not this app's is
-   deleted and rebuilt. Caller holds _lock. */
+ * deleted and rebuilt. Caller holds _lock. */
 static sqlite3* store_db(PosStore* store)
 {
     if (store->_db) return store->_db;
@@ -173,7 +173,7 @@ static sqlite3* store_db(PosStore* store)
         sqlite3_close(db);
 
         /* The last attempt opens a file that was just deleted, so it starts
-           with the migrations this app knows. */
+         * with the migrations this app knows. */
         gle_warnif(!file_delete(store->_path));
     }
 
@@ -181,7 +181,7 @@ static sqlite3* store_db(PosStore* store)
 }
 
 /* The path that keys a row: the same file written two ways is one row. Caller
-   frees it. */
+ * frees it. */
 static char* store_key(const char* path)
 {
     app_assert(path != NULL);
@@ -305,7 +305,7 @@ bool posstore_save_text(PosStore* store, const char* path, int top_line)   // [l
         if (key) {
             sqlite3_stmt* st = NULL;
             /* The top line of the document is where every file starts: there is
-               nothing to remember, so the row is removed instead of written. */
+             * nothing to remember, so the row is removed instead of written. */
             const char* sql = top_line > 0
                 ? "INSERT INTO text_positions (path, first_visible_line, saved_at)"
                   " VALUES (?, ?, ?)"
@@ -334,7 +334,7 @@ bool posstore_save_text(PosStore* store, const char* path, int top_line)   // [l
 }
 
 /* true when `table` has a row for `path`; its columns after the key land in
-   `out`, in order. Caller holds _lock and has an open database. */
+ * `out`, in order. Caller holds _lock and has an open database. */
 static bool load_row(sqlite3* db, const char* path, const char* table,
                      int columns, int* out)
 {
@@ -375,7 +375,7 @@ bool posstore_load_play(PosStore* store, const char* path, PlayPos* out)   // [l
         int values[2] = {0, 0};
         if (load_row(db, path, "play_positions", 2, values)) {
             /* A position at or past the end means the file was watched to its
-               last frame: it starts from the beginning again. */
+             * last frame: it starts from the beginning again. */
             if (values[0] > 0 && (values[1] <= 0 || values[0] < values[1])) {
                 out->position_ms = values[0];
                 out->duration_ms = values[1];
@@ -475,7 +475,7 @@ bool posstore_load_frame(PosStore* store, const char* path, FramePos* out)   // 
         int values[2] = {0, 0};
         if (load_row(db, path, "animation_frames", 2, values)) {
             /* Frame 0 is where the run starts anyway; a frame index at or past
-               the last frame belongs to a finished run. */
+             * the last frame belongs to a finished run. */
             if (values[0] > 0 && values[0] < values[1]) {
                 out->frame_index = values[0];
                 out->frame_count = values[1];

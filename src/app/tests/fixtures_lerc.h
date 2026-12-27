@@ -4,16 +4,16 @@
 #include <stdbool.h>
 
 /* --------------------------------------------------------------------------
-   fixtures_lerc.c - .lerc1 and .lerc2 files.
+ * fixtures_lerc.c - .lerc1 and .lerc2 files.
 
-   The Lerc 2.x blobs are written by liblerc's encoder: `depth` values per
-   pixel in `bands` bands, of the blob's data type, maxZError 0 (lossless).
-   An 8-bit blob's samples are fixture_expected_pixel's channels (or its
-   luminance for a single value per pixel, or fixture_alpha_at for the fourth);
-   a float blob is a ramp from `min` to `min + span` along `axis`
-   (1 = x, 2 = y). mask_mod N marks every (x + y) % N == 0 pixel invalid.
-   doc/decoders/lerc.md.
-   -------------------------------------------------------------------------- */
+ * The Lerc 2.x blobs are written by liblerc's encoder: `depth` values per
+ * pixel in `bands` bands, of the blob's data type, maxZError 0 (lossless).
+ * An 8-bit blob's samples are fixture_expected_pixel's channels (or its
+ * luminance for a single value per pixel, or fixture_alpha_at for the fourth);
+ * a float blob is a ramp from `min` to `min + span` along `axis`
+ * (1 = x, 2 = y). mask_mod N marks every (x + y) % N == 0 pixel invalid.
+ * doc/decoders/lerc.md.
+ * -------------------------------------------------------------------------- */
 
 typedef struct LercSpec {
     int    w, h;

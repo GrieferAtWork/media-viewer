@@ -21,20 +21,20 @@
 #include "../window.h"
 
 /* --------------------------------------------------------------------------
-   Phase 24 (Lerc): the liblerc handler - routing, geometry, interleaved and
-   planar bands, an alpha component, the valid-pixel mask, the value-range
-   scaling of wider data types, the Lerc 1.0 blob, truncated and foreign
-   files, cancellation, and on-screen still media.
+ * Phase 24 (Lerc): the liblerc handler - routing, geometry, interleaved and
+ * planar bands, an alpha component, the valid-pixel mask, the value-range
+ * scaling of wider data types, the Lerc 1.0 blob, truncated and foreign
+ * files, cancellation, and on-screen still media.
 
-   lerc_rgb.lerc2     24x18 interleaved RGB, seed 40.
-   lerc_gray.lerc2    16x12 8-bit gray, seed 41.
-   lerc_planar.lerc2  20x16 RGB in three bands, seed 42.
-   lerc_rgba.lerc2    14x10 RGBA, seed 43.
-   lerc_masked.lerc2  18x14 gray, (x + y) % 3 == 0 marked invalid, seed 44.
-   lerc_float.lerc2   12x10 float ramp 0..255 along x.
-   lerc_old.lerc2     10x11 gray, encoded by codec v2.4, seed 46.
-   lerc1_world.lerc1  257x257 float, the Lerc 1.0 blob shipped with liblerc.
-   -------------------------------------------------------------------------- */
+ * lerc_rgb.lerc2     24x18 interleaved RGB, seed 40.
+ * lerc_gray.lerc2    16x12 8-bit gray, seed 41.
+ * lerc_planar.lerc2  20x16 RGB in three bands, seed 42.
+ * lerc_rgba.lerc2    14x10 RGBA, seed 43.
+ * lerc_masked.lerc2  18x14 gray, (x + y) % 3 == 0 marked invalid, seed 44.
+ * lerc_float.lerc2   12x10 float ramp 0..255 along x.
+ * lerc_old.lerc2     10x11 gray, encoded by codec v2.4, seed 46.
+ * lerc1_world.lerc1  257x257 float, the Lerc 1.0 blob shipped with liblerc.
+ * -------------------------------------------------------------------------- */
 
 /* ---------------------------------------------------------------- helpers */
 
@@ -97,7 +97,7 @@ static bool lerc_decode_fixture(const char* fixture, Image* out)
 }
 
 /* Every pixel of a seeded colour fixture is fixture_expected_pixel's colour,
-   with the alpha fixture's alpha where the blob carries a fourth value. */
+ * with the alpha fixture's alpha where the blob carries a fourth value. */
 static void expect_lerc_rgb(const Image* im, unsigned int seed, bool alpha,
                             const char* what)
 {
@@ -363,7 +363,7 @@ static void t24_10_lerc1_blob_decodes(void)
     expect(out.w == 257 && out.h == 257, "lerc1_world.lerc1 decoded to %dx%d", out.w, out.h);
 
     /* The blob's value range maps to 0..255, so both extremes appear, and a
-       pixel is either fully opaque or fully transparent. */
+     * pixel is either fully opaque or fully transparent. */
     int low = -1, high = -1;
     int low_x = -1, low_y = -1, high_x = -1, high_y = -1;
     for (int y = 0; y < out.h; ++y) {
@@ -491,7 +491,7 @@ static void t24_14_cancellation_stops_the_decode(void)
     expect(ctx == NULL, "a cancelled open left a context behind");
 
     /* Cancelled partway through the stream: the first block is read, the second
-       is not. */
+     * is not. */
     CancelProbe probe;
     probe.calls     = 0;
     probe.stop_after = 2;

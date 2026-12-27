@@ -13,10 +13,10 @@
 #include "test_frame.h"
 
 /* --------------------------------------------------------------------------
-   Phase 15, scrolling of the settings page: the panel scrollbar shows up exactly
-   when the page is taller than the panel, tracks its thumb, and moves the rows
-   and the controls of the page with it.
-   -------------------------------------------------------------------------- */
+ * Phase 15, scrolling of the settings page: the panel scrollbar shows up exactly
+ * when the page is taller than the panel, tracks its thumb, and moves the rows
+ * and the controls of the page with it.
+ * -------------------------------------------------------------------------- */
 
 static void resize_settings(const SettingsWindow* s, int logical_w, int logical_h)
 {
@@ -76,13 +76,13 @@ static bool bar_scroll_info(const SettingsWindow* s, SCROLLINFO* si)
 }
 
 /* The height of the longest block of pixels in the bar that is not the trough:
-   the thumb. A control whose range/page was never set shows only the arrows.
-   The bar's own DC is not painted until it is asked to be, so the pixels come
-   from a capture of the parent window. */
+ * the thumb. A control whose range/page was never set shows only the arrows.
+ * The bar's own DC is not painted until it is asked to be, so the pixels come
+ * from a capture of the parent window. */
 /* The thumb in the bar's column: the trough is painted with a dithered pattern,
-   the thumb with a solid one, so the thumb is the longest run of identical
-   pixels in the column. The bar's own DC is not painted until it is asked to
-   be, so the pixels come from a capture of the parent window. */
+ * the thumb with a solid one, so the thumb is the longest run of identical
+ * pixels in the column. The bar's own DC is not painted until it is asked to
+ * be, so the pixels come from a capture of the parent window. */
 static void thumb_span(const Frame* f, int x, int y0, int y1, int* top, int* bottom)
 {
     *top = -1; *bottom = -1;
@@ -113,7 +113,7 @@ static int thumb_height(const Frame* f, int x, int y0, int y1)
 /* -------------------------------------------------------------- T15.31 */
 
 /* The scrollbar is there when the page overflows the panel and gone when the
-    window is tall enough for the whole page; its rectangle spans the panel. */
+ * window is tall enough for the whole page; its rectangle spans the panel. */
 static void t15_31_the_scrollbar_appears_only_when_the_page_overflows(void)
 {
     SettingsWindow* s = test_settings_open();
@@ -171,7 +171,7 @@ static void t15_31_the_scrollbar_appears_only_when_the_page_overflows(void)
 /* -------------------------------------------------------------- T15.32 */
 
 /* Line and page requests move the rows by the expected amount, the thumb in the
-   scrollbar reports the same position, and both clamp at the ends. */
+ * scrollbar reports the same position, and both clamp at the ends. */
 static void t15_32_scrolling_moves_the_rows_and_the_thumb(void)
 {
     SettingsWindow* s = test_settings_open();
@@ -296,8 +296,8 @@ static void t15_33_a_filtered_page_that_fits_has_no_scrollbar(void)
 /* -------------------------------------------------------------- T15.39 */
 
 /* Scrolling moves rows. A control that leaves the page window keeps its own
-   rectangle: the page window clips it, so nothing of it is painted below the
-   page. */
+ * rectangle: the page window clips it, so nothing of it is painted below the
+ * page. */
 static void t15_39_scrolled_controls_stay_inside_the_panel(void)
 {
     SettingsWindow* s = test_settings_open();
@@ -328,7 +328,7 @@ static void t15_39_scrolled_controls_stay_inside_the_panel(void)
             if (!app_GetWindowRect(test_app(), ctrl, &rc)) continue;
 
             /* A combo box sizes its own window; every other control keeps the
-               height the layout asked for. */
+             * height the layout asked for. */
             const ConfigKey* key = &config_key_table()[row->key];
             if (key->kind != CFG_ENUM) {
                 int want = (key->kind == CFG_LONG_STRING) ? dpi_scale(SET_TALL_H, dpi)
@@ -342,9 +342,9 @@ static void t15_39_scrolled_controls_stay_inside_the_panel(void)
             if (tl.y >= py + ph || tl.y + (rc.bottom - rc.top) <= py) {
                 ++clipped;
                 /* Below the page nothing of a clipped control is painted: the
-                   row there reads the same everywhere. One probe per pass is
-                   enough - a control that bleeds below the page does so on
-                   every row of the same band. */
+                 * row there reads the same everywhere. One probe per pass is
+                 * enough - a control that bleeds below the page does so on
+                 * every row of the same band. */
                 if (clipped == 1) {
                     int probe_y = py + ph + 2;
                     POINT inside = { (rc.left + rc.right) / 2, probe_y };
@@ -368,7 +368,7 @@ static void t15_39_scrolled_controls_stay_inside_the_panel(void)
 /* -------------------------------------------------------------- T15.40 */
 
 /* The thumb is as tall as the visible page: the control's range is the content
-   height, its page the panel height, and its position the scroll offset. */
+ * height, its page the panel height, and its position the scroll offset. */
 /* The geometry the system scroll bar of the page window reports. */
 static bool bar_geometry(const SettingsWindow* s, SCROLLBARINFO* sbi)
 {
@@ -415,7 +415,7 @@ static void t15_40_the_thumb_matches_the_visible_page(void)
 
     int thumb = captured_thumb(s);
     /* page/range is the thumb's share of the bar; half of it is well above the
-       minimal thumb an unset range produces. */
+     * minimal thumb an unset range produces. */
     int expected = bh * ph / (si.nMax - si.nMin + 1);
     expect(thumb >= expected / 2,
            "the thumb is %d px tall, the page is %d of %d (%d px of the %d px bar)",
@@ -438,9 +438,9 @@ static void t15_40_the_thumb_matches_the_visible_page(void)
 /* -------------------------------------------------------------- T15.42 */
 
 /* A drag of the thumb: the control reports SB_THUMBTRACK while the pointer
-   moves and SB_THUMBPOSITION when it is released. Every step lands the page at
-   the position the control reports, the painted thumb follows it, and nothing
-   moves after the drag ends. */
+ * moves and SB_THUMBPOSITION when it is released. Every step lands the page at
+ * the position the control reports, the painted thumb follows it, and nothing
+ * moves after the drag ends. */
 static void t15_42_dragging_the_thumb_moves_the_page(void)
 {
     SettingsWindow* s = test_settings_open();
@@ -461,7 +461,7 @@ static void t15_42_dragging_the_thumb_moves_the_page(void)
     expect(max > 0, "the All settings page has no scroll range");
 
     /* The control can drag the thumb to the last position the page can reach:
-       a range that ends short of the page bottom leaves the drag clamped. */
+     * a range that ends short of the page bottom leaves the drag clamped. */
     expect(si.nMax - (int)si.nPage + 1 == max,
            "the thumb can be dragged to %d, the page stops at %d",
            si.nMax - (int)si.nPage + 1, max);
@@ -511,7 +511,7 @@ static void t15_42_dragging_the_thumb_moves_the_page(void)
 /* -------------------------------------------------------------- T15.43 */
 
 /* The panel has one scroll bar and it is vertical: no horizontal scroll bar
-    sits beside it, and the bar occupies the whole right column of the page. */
+ * sits beside it, and the bar occupies the whole right column of the page. */
 static void t15_43_the_panel_has_one_vertical_scrollbar(void)
 {
     SettingsWindow* s = test_settings_open();
@@ -521,7 +521,7 @@ static void t15_43_the_panel_has_one_vertical_scrollbar(void)
     resize_settings(s, 780, 620);
 
     /* The page window's scroll bar is the system's own: it is drawn by the
-       window manager, not created as a control. */
+     * window manager, not created as a control. */
     SCROLLBARINFO vert, horz;
     vert.cbSize = horz.cbSize = sizeof(SCROLLBARINFO);
     expect(app_GetScrollBarInfo(test_app(), s->_panel, OBJID_VSCROLL, &vert),
@@ -550,7 +550,7 @@ static void t15_43_the_panel_has_one_vertical_scrollbar(void)
 /* -------------------------------------------------------------- T15.45 */
 
 /* The wheel moves the page by whole rows in the direction of the rotation, and
-   does nothing on a page that fits. */
+ * does nothing on a page that fits. */
 static void t15_45_the_wheel_scrolls_the_page(void)
 {
     SettingsWindow* s = test_settings_open();
@@ -594,7 +594,7 @@ static void t15_45_the_wheel_scrolls_the_page(void)
 /* -------------------------------------------------------------- T15.49 */
 
 /* The page is a window of its own: the controls live inside it, and the scroll
-   bar is the window's standard one. */
+ * bar is the window's standard one. */
 static void t15_49_the_page_is_a_window_with_a_scroll_bar(void)
 {
     SettingsWindow* s = test_settings_open();
@@ -642,8 +642,8 @@ static void t15_49_the_page_is_a_window_with_a_scroll_bar(void)
 /* -------------------------------------------------------------- T15.60 */
 
 /* Scrolling shifts the whole page with ScrollWindowEx: every control of the
-   page, inside the panel or outside it, ends up at its row's content offset
-   minus the scroll position. */
+ * page, inside the panel or outside it, ends up at its row's content offset
+ * minus the scroll position. */
 static void t15_60_scrolling_shifts_every_control_with_the_page(void)
 {
     const Config* cfg = app_config(test_app());
@@ -681,7 +681,7 @@ static void t15_60_scrolling_shifts_every_control_with_the_page(void)
     }
 
     /* The rows painted on the page moved with the controls: every label inside
-       the panel still carries ink at its own rectangle. */
+     * the panel still carries ink at its own rectangle. */
     Frame* f = test_window_capture(s->_hwnd);
     if (f) {
         for (int r = 0; r < s->_row_count; ++r) {
@@ -719,7 +719,7 @@ static void t15_60_scrolling_shifts_every_control_with_the_page(void)
 /* -------------------------------------------------------------- T15.76 */
 
 /* The arrows of an int setting are a scroll-bar control: their movement is
-   reported to the page window, and must not scroll it. */
+ * reported to the page window, and must not scroll it. */
 static void t15_76_the_spin_arrows_keep_the_page_scrolled(void)
 {
     SettingsWindow* s = test_settings_open();

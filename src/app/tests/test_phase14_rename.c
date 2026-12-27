@@ -24,10 +24,10 @@
 #include "../util.h"
 
 /* --------------------------------------------------------------------------
-   Phase 14: the rename popup. doc/rendering.md holds its geometry; the rename
-   itself moves the file, re-points the view-order entry and puts the unit back
-   on the pipeline.
-   -------------------------------------------------------------------------- */
+ * Phase 14: the rename popup. doc/rendering.md holds its geometry; the rename
+ * itself moves the file, re-points the view-order entry and puts the unit back
+ * on the pipeline.
+ * -------------------------------------------------------------------------- */
 
 static bool file_present(const char* path)
 {
@@ -71,7 +71,7 @@ static void click(RenameDialog* r, const char* which)
 /* --------------------------------------------------------------- T14.1 */
 
 /* F2 opens one popup whose field holds the name of the media file under the
-   cursor; pressing F2 again does not open a second one. */
+ * cursor; pressing F2 again does not open a second one. */
 static void t14_1_dialog_prefills(Window* win)
 {
     char* a = test_private_path("pop_a.png");
@@ -108,7 +108,7 @@ static void t14_1_dialog_prefills(Window* win)
 /* --------------------------------------------------------------- T14.2 */
 
 /* Confirm moves the file, re-points the order entry in place, puts the new name
-   on the pipeline and re-arms the watch on it. */
+ * on the pipeline and re-arms the watch on it. */
 static void t14_2_confirm_renames(Window* win)
 {
     char* a = test_private_path("mv_src.png");
@@ -190,7 +190,7 @@ static void t14_3_cancel_no_effect(Window* win)
 /* --------------------------------------------------------------- T14.4 */
 
 /* A name already taken is refused: the popup stays open, says why, and nothing
-   on disk changes. */
+ * on disk changes. */
 static void t14_4_collision(Window* win)
 {
     char* a = test_private_path("clash_a.png");
@@ -230,7 +230,7 @@ static void t14_4_collision(Window* win)
 /* --------------------------------------------------------------- T14.5 */
 
 /* An unpaired file may take any extension: content decides the kind, so a text
-   body behind a .png name becomes readable after the rename. */
+ * body behind a .png name becomes readable after the rename. */
 static void t14_5_extension_change(Window* win)
 {
     const char body[] = "renamed text body, rendered as text";
@@ -272,7 +272,7 @@ static void t14_5_extension_change(Window* win)
 /* --------------------------------------------------------------- T14.6 */
 
 /* U records the file the current item is; the self-test has no Explorer view, so
-   nothing is opened and no origin window is remembered. */
+ * nothing is opened and no origin window is remembered. */
 static void t14_6_show_in_explorer_stub(Window* win)
 {
     char* a = test_private_path("explorer_u.png");
@@ -304,7 +304,7 @@ static void t14_6_show_in_explorer_stub(Window* win)
 /* --------------------------------------------------------------- T14.7 */
 
 /* A paired unit is renamed as a whole: both files take the typed stem, each
-   keeping its own extension, and both order entries follow. */
+ * keeping its own extension, and both order entries follow. */
 static void t14_7_pair_renamed_together(Window* win)
 {
     char* a = test_private_path("unit_a.png");
@@ -361,7 +361,7 @@ static void t14_7_pair_renamed_together(Window* win)
 /* --------------------------------------------------------------- T14.8 */
 
 /* The description file keeps its own extension, so a typed extension that
-   differs from the media file's disables Confirm. */
+ * differs from the media file's disables Confirm. */
 static void t14_8_pair_extension_locked(Window* win)
 {
     char* a = test_private_path("lock_a.png");
@@ -449,7 +449,7 @@ static void t14_10_no_media_no_popup(Window* win)
 /* -------------------------------------------------------------- T14.11 */
 
 /* The popup paints its heading and its buttons; the Confirm face is brightened
-   when enabled and the bar face when disabled. */
+ * when enabled and the bar face when disabled. */
 static void t14_11_popup_painted(Window* win)
 {
     const Config* cfg = window_config(win);
@@ -509,7 +509,7 @@ static void t14_11_popup_painted(Window* win)
 /* -------------------------------------------------------------- T14.12 */
 
 /* Ink per column of a button face: how many pixels of each column differ from
-   the face colour. Returns the total ink of the face. */
+ * the face colour. Returns the total ink of the face. */
 static int face_ink_columns(const Frame* f, int x, int y, int w, int h,
                             color_bgr face, int* columns)
 {
@@ -530,7 +530,7 @@ static int face_ink_columns(const Frame* f, int x, int y, int w, int h,
 }
 
 /* Both buttons are owner-drawn, so the label each face carries is what the popup
-   paints: Confirm on the left face, Cancel on the right one. */
+ * paints: Confirm on the left face, Cancel on the right one. */
 static void t14_12_each_button_names_itself(Window* win)
 {
     const Config* cfg = window_config(win);
@@ -588,7 +588,7 @@ static void t14_12_each_button_names_itself(Window* win)
 /* -------------------------------------------------------------- T14.13 */
 
 /* The popup focuses the name edit and selects everything before the last dot:
-   the caret sits at the end of the selection and the extension is not covered. */
+ * the caret sits at the end of the selection and the extension is not covered. */
 static void t14_13_field_focus_and_stem_selection(Window* win)
 {
     char* a = test_private_path("dot.name.png");

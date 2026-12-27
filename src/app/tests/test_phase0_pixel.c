@@ -8,9 +8,9 @@
 #include "../image.h"
 
 /* --------------------------------------------------------------------------
-    Phase 0, the pixel type (`src/app/pixel.h`): one 32-bit value holding an
-    8-bit BGRA pixel. Both tests are headless - they only read bytes.
-    -------------------------------------------------------------------------- */
+ * Phase 0, the pixel type (`src/app/pixel.h`): one 32-bit value holding an
+ * 8-bit BGRA pixel. Both tests are headless - they only read bytes.
+ * -------------------------------------------------------------------------- */
 
 /* -------------------------------------------------------------- T0.33 */
 
@@ -23,7 +23,7 @@ static void t0_33_pixel_bgra_byte_order(void)
     pixel_bgra px = pixel_bgra_of(B, G, R, A);
 
     /* Writing the pixel stores its channels in B, G, R, A address order: blue
-       in the lowest byte, alpha in the highest. */
+     * in the lowest byte, alpha in the highest. */
     union pixel_probe { pixel_bgra px; uint8_t bytes[4]; } probe;
     probe.px = px;
     expect(probe.bytes[0] == B && probe.bytes[1] == G &&
@@ -61,7 +61,7 @@ static void t0_33_pixel_bgra_byte_order(void)
            pixel_bgra_getr(from_bytes), pixel_bgra_geta(from_bytes));
 
     /* The layout matches what the decoders hand over: pixels_to_bgra() trades
-       bytes 0 and 2 of an RGBA pixel, and the result packs into pixel_bgra. */
+     * bytes 0 and 2 of an RGBA pixel, and the result packs into pixel_bgra. */
     unsigned char rgba[4] = { (unsigned char)R, (unsigned char)G,
                               (unsigned char)B, (unsigned char)A };
     pixels_to_bgra((pixel_bgra*)rgba, 1);

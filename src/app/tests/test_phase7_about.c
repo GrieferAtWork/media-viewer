@@ -16,9 +16,9 @@
 #include <string.h>
 
 /* --------------------------------------------------------------------------
-   Phase 7's About window: when it exists, what it letters, how it reacts to a
-   resize and to the keys that close it.
-   -------------------------------------------------------------------------- */
+ * Phase 7's About window: when it exists, what it letters, how it reacts to a
+ * resize and to the keys that close it.
+ * -------------------------------------------------------------------------- */
 
 /* -------------------------------------------------------------- T7.67 */
 
@@ -75,7 +75,7 @@ static void t7_69_about_notice_control(Window* win)
 }
 
 /* The header band copied into a frame, so a pixel failure has a picture to
-   review. `buf` must hold w * h pixels. */
+ * review. `buf` must hold w * h pixels. */
 static Frame about_band_frame(const AboutWindow* about, int w, int h, pixel_bgra* buf)
 {
     for (int y = 0; y < h; ++y)
@@ -87,7 +87,7 @@ static Frame about_band_frame(const AboutWindow* about, int w, int h, pixel_bgra
 /* -------------------------------------------------------------- T7.72 */
 
 /* The icon is painted in the header: inside its box there is ink, outside there
-   is only the display background. */
+ * is only the display background. */
 static void t7_72_about_header_icon(Window* win)
 {
     const Config* cfg = window_config(win);
@@ -119,7 +119,7 @@ static void t7_72_about_header_icon(Window* win)
 /* -------------------------------------------------------------- T7.73 */
 
 /* A resize re-flows the notice area: it fills the client area below the header,
-   and a small window shrinks the icon. */
+ * and a small window shrinks the icon. */
 static void t7_73_about_resize(Window* win)
 {
     test_press(win, CMD_ABOUT, 1);
@@ -153,7 +153,7 @@ static void t7_73_about_resize(Window* win)
 /* -------------------------------------------------------------- T7.74 */
 
 /* ESC closes the About window, whether the key lands on the window or on the
-   notice area that holds the focus. */
+ * notice area that holds the focus. */
 static void t7_74_about_escape(Window* win)
 {
     test_press(win, CMD_ABOUT, 1);
@@ -193,7 +193,7 @@ static void t7_75_about_dies_with_owner(Window* win)
 /* -------------------------------------------------------------- T7.76 */
 
 /* The About window is reached by its key only: the default layout does not list
-   it, although the command has a menu label and can be put in the layout. */
+ * it, although the command has a menu label and can be put in the layout. */
 static void t7_76_about_has_no_menu_entry(Window* win)
 {
     expect(ui_menu_label(CMD_ABOUT) != NULL, "the About command carries no menu label");
@@ -203,7 +203,7 @@ static void t7_76_about_has_no_menu_entry(Window* win)
 /* -------------------------------------------------------------- T7.77 */
 
 /* The About window follows the window's colours and fonts: the ink is the text
-   colour, the notice area uses the media font. */
+ * colour, the notice area uses the media font. */
 static void t7_77_about_follows_config(Window* win)
 {
     Config* cfg = window_config(win);
@@ -245,7 +245,7 @@ static void t7_77_about_follows_config(Window* win)
 /* -------------------------------------------------------------- T7.78 */
 
 /* The notice area always sits inside the client area, right below the header
-   band - also in a window too small for the whole header. */
+ * band - also in a window too small for the whole header. */
 static void t7_78_about_notice_fits(Window* win)
 {
     test_press(win, CMD_ABOUT, 1);

@@ -17,13 +17,13 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
 #endif /* APP_WINDOW_FWD */
 
 /* --------------------------------------------------------------------------
-   video.c - playback of one video file. The media item's loader thread is the
-   decoder: it reads the container, fills a frame queue and a PCM buffer to the
-   configured lookahead, and waits for the UI thread to wake it. The UI thread
-   sends commands (seek, play/pause, volume) and consumes what the decoder
-   produced: the frames go to media.c, which scales them for the screen, and PCM
-   goes to the audio sink. doc/video.md.
-   -------------------------------------------------------------------------- */
+ * video.c - playback of one video file. The media item's loader thread is the
+ * decoder: it reads the container, fills a frame queue and a PCM buffer to the
+ * configured lookahead, and waits for the UI thread to wake it. The UI thread
+ * sends commands (seek, play/pause, volume) and consumes what the decoder
+ * produced: the frames go to media.c, which scales them for the screen, and PCM
+ * goes to the audio sink. doc/video.md.
+ * -------------------------------------------------------------------------- */
 
 #ifndef APP_VIDEO_FWD
 #define APP_VIDEO_FWD
@@ -31,31 +31,31 @@ typedef struct Video Video;
 #endif /* APP_VIDEO_FWD */
 
 /* Playback for `path`, shown in `owner_window` and driven by `loader`, the item's
-   loader thread: the object is created and destroyed by that thread. NULL when
-   FFmpeg cannot be bound; the reason is then in the calling thread's last-error
-   slot. */
+ * loader thread: the object is created and destroyed by that thread. NULL when
+ * FFmpeg cannot be bound; the reason is then in the calling thread's last-error
+ * slot. */
 Video* video_create(Window* owner_window, LoaderThread* loader, const char* path);
 void   video_destroy(Video* video);
 
 /* Drop the window this playback is shown in: the app keeps serving its settings.
-   Called by the media owning the item while that window is still alive. */
+ * Called by the media owning the item while that window is still alive. */
 void   video_detach_window(Video* video);   // [lock]
 
 /* The loader thread: open the container and its decoders. false when the file has
-   no picture, with the reason in video_error. */
+ * no picture, with the reason in video_error. */
 bool   video_open(Video* video);
 
 /* The loader thread: one round of decoding - a pending seek, then both buffers
-   filled up to the lookahead horizon. Does nothing when the file is exhausted or
-   the buffers are already full. */
+ * filled up to the lookahead horizon. Does nothing when the file is exhausted or
+ * the buffers are already full. */
 void   video_work(Video* video);
 
 /* The UI thread: apply whatever the decoder produced since the last pass - frames
-   for the screen, PCM for the sink. True when a new frame arrived. */
+ * for the screen, PCM for the sink. True when a new frame arrived. */
 bool   video_harvest(Video* video);           // [lock]
 
 /* The frame on screen, as FFmpeg decoded it. It belongs to the video object:
-   the caller reads it and never frees it. NULL before the first frame. */
+ * the caller reads it and never frees it. NULL before the first frame. */
 const AVFrame* video_frame(Video* video);   // [lock]
 
 bool         video_ready(const Video* video);      // [lock] the container and its decoders are up
@@ -71,7 +71,7 @@ int          video_position_ms(const Video* video); // [lock] playback time insi
 bool         video_eof(const Video* video);        // [lock] the container is exhausted
 
 /* The UI thread's frame step: feed `delta_ms` of elapsed time to the playback,
-   which moves the position and wakes the decoder. */
+ * which moves the position and wakes the decoder. */
 void         video_tick(Video* video, int delta_ms);   // [lock]
 
 void         video_set_playing(Video* video, bool playing);  // [lock]
@@ -96,8 +96,8 @@ int  test_video_decode_ahead_ms(const Video* video);         // the configured l
 int  test_video_run_ms(const Video* video);                  // [lock] display-time offset of the run being read: 0 inside the first pass, one duration per loop
 
 /* The sink's own audio clock: where inside the file the sound reaching the device
-   is, -1 while there is no sink. The stub sink plays nothing, so a test drives its
-   clock with test_video_audio_clock_ms. */
+ * is, -1 while there is no sink. The stub sink plays nothing, so a test drives its
+ * clock with test_video_audio_clock_ms. */
 int  test_video_audio_position_ms(const Video* video);       // [lock]
 void test_video_audio_clock_ms(Video* video, int ms);        // [lock] sets the stub sink's clock
 #endif // !WITHOUT_TESTS

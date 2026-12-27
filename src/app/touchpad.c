@@ -12,12 +12,12 @@
 #include <string.h>
 
 /* --------------------------------------------------------------------------
-   Reading a precision touchpad: every WM_INPUT carries one HID packet, not one
-   frame - a report spans packets and its Contact Count usage says how many contacts
-   it holds. Contacts are collected per id until that count is reached, then the
-   frame goes to the sink given at init. max_x/max_y are the pad surface's logical
-   maxima. doc/touchpad.md.
-   -------------------------------------------------------------------------- */
+ * Reading a precision touchpad: every WM_INPUT carries one HID packet, not one
+ * frame - a report spans packets and its Contact Count usage says how many contacts
+ * it holds. Contacts are collected per id until that count is reached, then the
+ * frame goes to the sink given at init. max_x/max_y are the pad surface's logical
+ * maxima. doc/touchpad.md.
+ * -------------------------------------------------------------------------- */
 
 /* Usages the SDK header does not define. */
 #define HID_USAGE_DIGITIZER_CONFIDENCE         ((USAGE) 0x47)
@@ -39,7 +39,7 @@ typedef struct TouchPointerSlot {
 } TouchPointerSlot;
 
 /* One pad seen by this hook: its HID parsing state and the frame under
-   construction. */
+ * construction. */
 typedef struct TouchpadDevice {
     HANDLE device;                          /* [1..1] the raw-input device handle, not owned */
     BYTE* ppd_buf;                          /* [0..1] [owned] the preparse data `ppd` points into */
@@ -49,7 +49,7 @@ typedef struct TouchpadDevice {
     HIDP_VALUE_CAPS contact_count;
     bool has_contact_count;
     TouchPointerValue* inputs;              /* [0..input_count] [owned] the frame being
-                                            assembled */
+                                             * assembled */
     int input_count, input_cap;
     ULONG inputs_expected;
     ULONG max_x, max_y;
@@ -58,10 +58,10 @@ typedef struct TouchpadDevice {
 } TouchpadDevice;
 
 /* The state behind a Touchpad: the devices it has parsed and whether the
-   filter is registered. */
+ * filter is registered. */
 struct TouchpadCtx {
     TouchpadDevice* devices;                /* [owned] [0..device_count] [owned] the pads
-                                            this hook parsed */
+                                             * this hook parsed */
     int device_count, device_cap;
     bool hook_open;
 };
@@ -81,7 +81,7 @@ static bool button_caps_cover(const HIDP_BUTTON_CAPS* c, USAGE page, USAGE usage
 }
 
 /* Grow the array when it is full, append one zero-initialised element, raise
-   the count and return the new element. The caller fills it in. */
+ * the count and return the new element. The caller fills it in. */
 static void* append_one(void** base, int* count, int* cap, size_t element_size)
 {
     if (*count >= *cap) {
@@ -252,7 +252,7 @@ static TouchpadDevice* device_for(Touchpad* t, HANDLE device)
 }
 
 /* One WM_INPUT packet: collect its contacts, and hand over the frame once the
-   report's contact count is reached. */
+ * report's contact count is reached. */
 static void handle_packet(Touchpad* t, RAWINPUT* ri)
 {
     const LibHid* hid = t->_hid;

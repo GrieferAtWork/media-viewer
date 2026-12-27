@@ -6,13 +6,13 @@
 #include "util.h"
 
 /* --------------------------------------------------------------------------
-   Change monitoring. A watch belongs to one directory - the unit
-   ReadDirectoryChangesW reads - and holds its handle, its read thread and the
-   registrations of the files someone cares about; a notification calls every
-   registration of that file, on the watch thread. The read is overlapped, so
-   stopping never leaves the thread stuck inside the OS. Rules and locking:
-   doc/watch.md.
-   -------------------------------------------------------------------------- */
+ * Change monitoring. A watch belongs to one directory - the unit
+ * ReadDirectoryChangesW reads - and holds its handle, its read thread and the
+ * registrations of the files someone cares about; a notification calls every
+ * registration of that file, on the watch thread. The read is overlapped, so
+ * stopping never leaves the thread stuck inside the OS. Rules and locking:
+ * doc/watch.md.
+ * -------------------------------------------------------------------------- */
 
 /* What a directory is watched for: its file names, its sizes, its write times. */
 #define WATCH_FILTER \
@@ -117,8 +117,8 @@ static void notify(ChangeWatch* watch, const FILE_NOTIFY_INFORMATION* entry)
     size_t len = entry->FileNameLength / sizeof(wchar_t);
 
     /* The callbacks run while the lock is held: add and remove wait for the
-       walk, so a callback can never be called through a freed handle. A
-       callback therefore never touches the watch it was called from. */
+     * walk, so a callback can never be called through a freed handle. A
+     * callback therefore never touches the watch it was called from. */
     bool matched = false;
     AcquireSRWLockExclusive(&watch->_lock);
     for (const WatchHandle* h = watch->_handles; h; h = h->_next) {
@@ -133,7 +133,7 @@ static void notify(ChangeWatch* watch, const FILE_NOTIFY_INFORMATION* entry)
 }
 
 /* The read buffer overflowed: something in the directory changed, which file is
-   not known, so every registration is told. */
+ * not known, so every registration is told. */
 static void notify_every(ChangeWatch* watch)
 {
     AcquireSRWLockExclusive(&watch->_lock);
@@ -169,8 +169,8 @@ static DWORD WINAPI watch_loop(void* arg)
         HANDLE who[2] = { io, stop };
         if (WaitForMultipleObjects(2, who, FALSE, INFINITE) != WAIT_OBJECT_0) {
             /* Stop requested. This read was issued by this thread a few lines
-               above, so the cancellation cannot race with another issuer; the
-               drain keeps the OVERLAPPED alive until the read is truly done. */
+             * above, so the cancellation cannot race with another issuer; the
+             * drain keeps the OVERLAPPED alive until the read is truly done. */
             gle_warnif(!CancelIoEx(dir, &ov));
             (void)GetOverlappedResult(dir, &ov, &returned, TRUE); /* Expected to fail */
             break;
@@ -220,7 +220,7 @@ static bool watch_start(ChangeWatch* watch, const char* dirname)
         return false;
     }
     /* The pipe namespace opens as a handle too, but reports no file changes: a
-       watch only lives on a real directory. */
+     * watch only lives on a real directory. */
     if (GetFileType(dir) != FILE_TYPE_DISK) {
         gle_warnif(!CloseHandle(dir));
         util_set_error("'%s' is not a directory on a disk", dirname);

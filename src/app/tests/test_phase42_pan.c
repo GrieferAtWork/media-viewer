@@ -23,15 +23,15 @@
 #include "../util.h"
 
 /* --------------------------------------------------------------------------
-    Panning the device-drawn media rect: every pan step leaves the pane on the
-    media's own pixels, the backdrop never shows through an opaque picture, and
-    no pan keeps memory the window does not need. doc/gpu.md.
-    -------------------------------------------------------------------------- */
+ * Panning the device-drawn media rect: every pan step leaves the pane on the
+ * media's own pixels, the backdrop never shows through an opaque picture, and
+ * no pan keeps memory the window does not need. doc/gpu.md.
+ * -------------------------------------------------------------------------- */
 
 /* -------------------------------------------------------------- T42.47 */
 
 /* Ten pan steps, each compared with the CPU composite's picture of the same
-   view: a step that lets the backdrop through the pane is caught here. */
+ * view: a step that lets the backdrop through the pane is caught here. */
 static void t42_47_every_pan_step_draws_the_media(Window* win)
 {
     Config* cfg = window_config(win);
@@ -60,7 +60,7 @@ static void t42_47_every_pan_step_draws_the_media(Window* win)
 /* -------------------------------------------------------------- T42.49 */
 
 /* The weight source texels [a0,a1) carry for destination cells [d0,d1) of an
-   axis of D destination cells built from S source texels. */
+ * axis of D destination cells built from S source texels. */
 static long long cell_overlap(int a0, int a1, int d0, int d1, int D, int S)
 {
     long long lo = (long long)a0 * D > (long long)d0 * S ? (long long)a0 * D : (long long)d0 * S;
@@ -69,7 +69,7 @@ static long long cell_overlap(int a0, int a1, int d0, int d1, int D, int S)
 }
 
 /* A 1200x600 media zoomed down tenfold: every displayed cell covers dozens of
-   texels, and the pane averages all of them. */
+ * texels, and the pane averages all of them. */
 static void t42_49_a_wide_cell_averages_every_texel(Window* win)
 {
     Config* cfg = window_config(win);
@@ -143,7 +143,7 @@ static void t42_49_a_wide_cell_averages_every_texel(Window* win)
 /* -------------------------------------------------------------- T42.20 */
 
 /* Presenting the same queued frame twice gives the same pixels: the pane's
-   picture does not jitter between frames. */
+ * picture does not jitter between frames. */
 static void t42_20_presenting_twice_draws_the_same_frame(Window* win)
 {
     Config* cfg = window_config(win);
@@ -180,7 +180,7 @@ static void t42_20_presenting_twice_draws_the_same_frame(Window* win)
 /* -------------------------------------------------------------- T42.21 */
 
 /* A picture with no alpha at all: the pane's texels are opaque everywhere, so
-   the media background can never be seen through it. */
+ * the media background can never be seen through it. */
 static void t42_21_a_media_without_alpha_never_shows_the_backdrop(Window* win)
 {
     Config* cfg = window_config(win);
@@ -223,7 +223,7 @@ static void t42_21_a_media_without_alpha_never_shows_the_backdrop(Window* win)
 /* -------------------------------------------------------------- T42.22 */
 
 /* Panning an opaque media at its own pixel size: texel (x,y) of the pane is the
-   media's own pixel at the view position, so the checkerboard cannot appear. */
+ * media's own pixel at the view position, so the checkerboard cannot appear. */
 static void t42_22_pan_at_100_percent_shows_the_media_pixels(Window* win)
 {
     Config* cfg = window_config(win);
@@ -268,7 +268,7 @@ static void t42_22_pan_at_100_percent_shows_the_media_pixels(Window* win)
 /* -------------------------------------------------------------- T42.23 */
 
 /* Thirty pans through a linear downsample: the refine pass restarts on every
-   view change, so nothing a pan builds is left behind. */
+ * view change, so nothing a pan builds is left behind. */
 static void t42_23_panning_holds_no_extra_buffers(Window* win)
 {
     Config* cfg = window_config(win);
@@ -310,7 +310,7 @@ static void t42_23_panning_holds_no_extra_buffers(Window* win)
 /* -------------------------------------------------------------- T42.24 */
 
 /* A pan that changes the view presents the pane exactly once per composite:
-   the picture is not queued and redrawn in two steps. */
+ * the picture is not queued and redrawn in two steps. */
 static void t42_24_a_pan_presents_the_pane_once(Window* win)
 {
     Config* cfg = window_config(win);
@@ -344,8 +344,8 @@ static void t42_24_a_pan_presents_the_pane_once(Window* win)
 /* -------------------------------------------------------------- T42.25 */
 
 /* Zooming in from fit, step by step: the pane rect follows the view, the view
-   keeps the media's aspect, and every texel drawn is the media pixel the nearest
-   mapping puts there - the picture is neither stretched nor shifted. */
+ * keeps the media's aspect, and every texel drawn is the media pixel the nearest
+ * mapping puts there - the picture is neither stretched nor shifted. */
 static void t42_25_zoom_steps_draw_the_view_right(Window* win)
 {
     Config* cfg = window_config(win);
@@ -394,7 +394,7 @@ static void t42_25_zoom_steps_draw_the_view_right(Window* win)
 /* -------------------------------------------------------------- T42.26 */
 
 /* Toggling a layer of a layered file redraws the pane with the new composite:
-   the picture changes, and it matches what the CPU paints for the same view. */
+ * the picture changes, and it matches what the CPU paints for the same view. */
 static void t42_26_layer_toggles_redraw_the_pane(Window* win)
 {
     Config* cfg = window_config(win);
@@ -430,8 +430,8 @@ static void t42_26_layer_toggles_redraw_the_pane(Window* win)
 /* -------------------------------------------------------------- T42.33 */
 
 /* A fully transparent media shows nothing but the backdrop: panning must not
-    move the checkerboard's tiles, and every step of the pan must show the same
-    picture as the CPU composite. */
+ * move the checkerboard's tiles, and every step of the pan must show the same
+ * picture as the CPU composite. */
 static void t42_33_a_pan_leaves_the_backdrop_in_place(Window* win)
 {
     Config* cfg = window_config(win);
@@ -476,8 +476,8 @@ static void t42_33_a_pan_leaves_the_backdrop_in_place(Window* win)
 /* -------------------------------------------------------------- T42.34 */
 
 /* The same while the pointer is held and dragged: the pane is redrawn at every
-    move, and at each of those intermediate frames the tiles still sit where the
-    client origin puts them. */
+ * move, and at each of those intermediate frames the tiles still sit where the
+ * client origin puts them. */
 static void t42_34_a_drag_leaves_the_tiles_anchored(Window* win)
 {
     Config* cfg = window_config(win);
@@ -555,7 +555,7 @@ static void t42_34_a_drag_leaves_the_tiles_anchored(Window* win)
 /* -------------------------------------------------------------- T42.35 */
 
 /* An item with per-pixel alpha panned step by step: the pane's picture is the
-    CPU's picture at every step, transparent texels included. */
+ * CPU's picture at every step, transparent texels included. */
 static void t42_35_an_alpha_pan_matches_the_cpu_every_step(Window* win)
 {
     Config* cfg = window_config(win);
@@ -578,8 +578,8 @@ static void t42_35_an_alpha_pan_matches_the_cpu_every_step(Window* win)
 /* -------------------------------------------------------------- T42.36 */
 
 /* Layer toggles on a two-layer file with a checkerboard behind: every
-    intermediate frame sits on the media rect, shows the layer the CPU drew, and
-    never lets the backdrop through an opaque texel. */
+ * intermediate frame sits on the media rect, shows the layer the CPU drew, and
+ * never lets the backdrop through an opaque texel. */
 static void t42_36_layer_toggles_do_not_flicker(Window* win)
 {
     Config* cfg = window_config(win);
@@ -626,7 +626,7 @@ static void t42_36_layer_toggles_do_not_flicker(Window* win)
 /* -------------------------------------------------------------- T42.37 */
 
 /* A long pan must not leave textures behind on the device: the media's own
-    picture is uploaded once and every step samples that same texture. */
+ * picture is uploaded once and every step samples that same texture. */
 static void t42_37_a_long_pan_uploads_no_extra_textures(Window* win)
 {
     Config* cfg = window_config(win);
@@ -667,7 +667,7 @@ static void t42_37_a_long_pan_uploads_no_extra_textures(Window* win)
 /* -------------------------------------------------------------- T42.40 */
 
 /* A pointer drag: 40 moves of the media. Every texture the pane took is let go
-    of again, so the device holds no more pictures than the media on screen. */
+ * of again, so the device holds no more pictures than the media on screen. */
 static void t42_40_a_drag_lets_go_of_every_texture(Window* win)
 {
     Config* cfg = window_config(win);

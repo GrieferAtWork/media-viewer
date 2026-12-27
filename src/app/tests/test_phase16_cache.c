@@ -23,21 +23,21 @@
 #include <string.h>
 
 /* --------------------------------------------------------------------------
-    Phase 16b: what a cached object does when the cursor lands on it.
+ * Phase 16b: what a cached object does when the cursor lands on it.
 
-    A slot holds a Media that decoded without ever being painted. Stepping onto
-    it must put it on screen at once: its own view (default zoom, no pan), its
-    pane for a text side, its decoder for a video - and nothing from the unit it
-    replaced.
+ * A slot holds a Media that decoded without ever being painted. Stepping onto
+ * it must put it on screen at once: its own view (default zoom, no pan), its
+ * pane for a text side, its decoder for a video - and nothing from the unit it
+ * replaced.
 
-    `counts(a, b, c)` is preload-prev-count / preload-next-count / preload-threads.
-    -------------------------------------------------------------------------- */
+ * `counts(a, b, c)` is preload-prev-count / preload-next-count / preload-threads.
+ * -------------------------------------------------------------------------- */
 
 /* -------------------------------------------------------------- T16.31 */
 
 /* A step onto a decoded neighbour is a repaint of its own: the navigation
-   composites and publishes the scene it put on the pipeline, and the screen
-   carries both the media and the background around it. */
+ * composites and publishes the scene it put on the pipeline, and the screen
+ * carries both the media and the background around it. */
 static void t16_31_navigation_paints_the_cached_item(Window* win)
 {
     const Config* cfg = window_config(win);
@@ -83,7 +83,7 @@ static void t16_31_navigation_paints_the_cached_item(Window* win)
 /* -------------------------------------------------------------- T16.32 */
 
 /* The description side of a unit can come out of the cache: the document its
-   decode held becomes a pane as the navigation puts it on screen. */
+ * decode held becomes a pane as the navigation puts it on screen. */
 static void t16_32_cached_text_side_gets_its_pane(Window* win)
 {
     counts(2, 0, 2);
@@ -101,7 +101,7 @@ static void t16_32_cached_text_side_gets_its_pane(Window* win)
     expect(cached_text != NULL, "the description entry is not cached behind the cursor");
 
     /* Both decodes are at their end and harvested: the document sits in the
-       cached item, with no pane around it. */
+     * cached item, with no pane around it. */
     render_poll(rd(win));
     expect(test_media_text_length(cached_text) > 0, "the cached description holds no document");
     expect(textview_handle(media_textview(cached_text)) == NULL, "the cached text opened a pane");
@@ -125,7 +125,7 @@ static void t16_32_cached_text_side_gets_its_pane(Window* win)
 /* -------------------------------------------------------------- T16.33 */
 
 /* Stepping onto a cached video wakes its decoder: frames arrive right after the
-   step, with no reload. */
+ * step, with no reload. */
 static void t16_33_cached_video_plays_after_the_step(Window* win)
 {
     require_fixture_video_av_mkv();
@@ -153,8 +153,8 @@ static void t16_33_cached_video_plays_after_the_step(Window* win)
 /* -------------------------------------------------------------- T16.34 */
 
 /* Stepping back to the object that just left the screen: it comes out of the
-   prev slot already decoded, and the pane around it is painted again - the
-   media of the unit it left does not survive behind it. */
+ * prev slot already decoded, and the pane around it is painted again - the
+ * media of the unit it left does not survive behind it. */
 static void t16_34_rotation_back_repaints_the_whole_pane(Window* win)
 {
     require_fixture_media1200x600_ppm();
@@ -196,8 +196,8 @@ static void t16_34_rotation_back_repaints_the_whole_pane(Window* win)
 /* -------------------------------------------------------------- T16.35 */
 
 /* A picture that leaves the screen for the slot its entry sits in is not
-   cancelled: its decode runs to the end while it sits there, and stepping back
-   onto it shows the whole media, never the thumbnail it had reached. */
+ * cancelled: its decode runs to the end while it sits there, and stepping back
+ * onto it shows the whole media, never the thumbnail it had reached. */
 static void t16_35_cached_picture_keeps_decoding(Window* win)
 {
     require_fixture_exif_preview_jpg();
@@ -231,7 +231,7 @@ static void t16_35_cached_picture_keeps_decoding(Window* win)
 /* -------------------------------------------------------------- T16.36 */
 
 /* A video that goes into a slot keeps its decoder: after the round trip it still
-   produces frames and audio. */
+ * produces frames and audio. */
 static void t16_36_cached_video_survives_a_round_trip(Window* win)
 {
     require_fixture_video_av_mkv();
@@ -274,7 +274,7 @@ static void t16_36_cached_video_survives_a_round_trip(Window* win)
 /* -------------------------------------------------------------- T16.37 */
 
 /* The view belongs to the media it was built for: a neighbour the cursor lands
-   on starts at its own default zoom, not at the zoom of the item left behind. */
+ * on starts at its own default zoom, not at the zoom of the item left behind. */
 static void t16_37_navigation_resets_zoom_and_pan(Window* win)
 {
     Config* cfg = window_config(win);
@@ -320,7 +320,7 @@ static void t16_37_navigation_resets_zoom_and_pan(Window* win)
 /* -------------------------------------------------------------- T16.38 */
 
 /* The description side of a unit is shown whatever way it got there: built
-   fresh, adopted out of a slot, or rotated back to. */
+ * fresh, adopted out of a slot, or rotated back to. */
 static void t16_38_description_side_loads_every_way(Window* win)
 {
     counts(2, 1, 2);
@@ -364,7 +364,7 @@ static void t16_38_description_side_loads_every_way(Window* win)
 /* -------------------------------------------------------------- T16.39 */
 
 /* Stepping from a text item onto a unit whose media side is still decoding: the
-    description the cursor left behind does not take over the media pane. */
+ * description the cursor left behind does not take over the media pane. */
 static void t16_39_text_behind_the_cursor_stays_in_its_pane(Window* win)
 {
     require_fixture_notes_txt();
@@ -414,7 +414,7 @@ static void t16_39_text_behind_the_cursor_stays_in_its_pane(Window* win)
 /* -------------------------------------------------------------- T16.40 */
 
 /* An item that sat in a slot with a zoom and a pan of its own starts clean when
-   the cursor steps back onto it. */
+ * the cursor steps back onto it. */
 static void t16_40_cached_item_starts_clean(Window* win)
 {
     counts(2, 2, 2);
@@ -459,8 +459,8 @@ static void t16_40_cached_item_starts_clean(Window* win)
 /* -------------------------------------------------------------- T16.42 */
 
 /* Sliding the cursor forward keeps the objects inside the prev window: the entry
-   the cache held two slots behind the new cursor is the object it already had,
-   not a decode started again. */
+ * the cache held two slots behind the new cursor is the object it already had,
+ * not a decode started again. */
 static void t16_42_forward_shift_keeps_the_deeper_slot(Window* win)
 {
     counts(2, 0, 4);
@@ -492,8 +492,8 @@ static void t16_42_forward_shift_keeps_the_deeper_slot(Window* win)
 /* -------------------------------------------------------------- T16.43 */
 
 /* Sliding the cursor back keeps the entries behind it cached: the second step
-    left lands on the object the cache already held, with no decode started for
-    it on the way. */
+ * left lands on the object the cache already held, with no decode started for
+ * it on the way. */
 static void t16_43_backward_shift_keeps_the_behind_window(Window* win)
 {
     counts(2, 2, 4);
@@ -520,7 +520,7 @@ static void t16_43_backward_shift_keeps_the_behind_window(Window* win)
 /* -------------------------------------------------------------- T16.44 */
 
 /* The same shift the other way: with two entries ahead of the cursor cached, two
-   steps forward land on objects the cache already held. */
+ * steps forward land on objects the cache already held. */
 static void t16_44_forward_shift_keeps_the_ahead_window(Window* win)
 {
     counts(0, 2, 4);

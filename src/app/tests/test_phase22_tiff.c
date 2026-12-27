@@ -23,29 +23,29 @@
 #include "../window.h"
 
 /* --------------------------------------------------------------------------
-   Phase 22 (TIFF): the libtiff handler - routing, page geometry, the pixel
-   layouts libtiff converts (RGB, gray, bilevel, palette, alpha), compression,
-   tiles, multi-page walking, BigTIFF and big-endian files, the libraw sub-decoder, cancellation and
-   failure reports.
+ * Phase 22 (TIFF): the libtiff handler - routing, page geometry, the pixel
+ * layouts libtiff converts (RGB, gray, bilevel, palette, alpha), compression,
+ * tiles, multi-page walking, BigTIFF and big-endian files, the libraw sub-decoder, cancellation and
+ * failure reports.
 
-   tiff_rgb.tif     24x18 RGB, seed 21.
-   tiff_gray.tif    16x12 8-bit gray, seed 22.
-   tiff_mono.tif    12x10 bilevel, seed 23.
-   tiff_cmap.tif    20x16 8-bit palette, seed 24.
-   tiff_rgba.tif    12x10 RGB + alpha, seed 25.
-   tiff_packbits.tif 200x4 RGB, PackBits, seed 26.
-   tiff_lzw.tif     32x24 RGB, LZW, seed 27.
-   tiff_lzma.tif    40x32 RGB, LZMA2, seed 31.
-   tiff_zstd.tif    40x32 RGB, Zstd, seed 32.
-    tiff_lerc.tif    40x32 RGB, LERC, seed 33.
-   tiff_strips.tif  16x12 RGB in strips of 2 rows, seed 28.
-   tiff_tiles.tif   64x64 RGB in 32x32 tiles, seed 29.
-   tiff_two.tif     two pages: 20x16 RGB (seed 101), 12x8 gray (seed 102).
-   tiff_big.tiff    BigTIFF, 24x18 RGB, seed 21.
-   tiff_be.tif      big-endian classic TIFF, 24x18 RGB, seed 21.
-   tiff_12bit.tif   tiff_gray.tif whose BitsPerSample is rewritten to 12.
-   tiff_dng.tif     raw_plain.dng behind a .tif extension.
-   -------------------------------------------------------------------------- */
+ * tiff_rgb.tif     24x18 RGB, seed 21.
+ * tiff_gray.tif    16x12 8-bit gray, seed 22.
+ * tiff_mono.tif    12x10 bilevel, seed 23.
+ * tiff_cmap.tif    20x16 8-bit palette, seed 24.
+ * tiff_rgba.tif    12x10 RGB + alpha, seed 25.
+ * tiff_packbits.tif 200x4 RGB, PackBits, seed 26.
+ * tiff_lzw.tif     32x24 RGB, LZW, seed 27.
+ * tiff_lzma.tif    40x32 RGB, LZMA2, seed 31.
+ * tiff_zstd.tif    40x32 RGB, Zstd, seed 32.
+ * tiff_lerc.tif    40x32 RGB, LERC, seed 33.
+ * tiff_strips.tif  16x12 RGB in strips of 2 rows, seed 28.
+ * tiff_tiles.tif   64x64 RGB in 32x32 tiles, seed 29.
+ * tiff_two.tif     two pages: 20x16 RGB (seed 101), 12x8 gray (seed 102).
+ * tiff_big.tiff    BigTIFF, 24x18 RGB, seed 21.
+ * tiff_be.tif      big-endian classic TIFF, 24x18 RGB, seed 21.
+ * tiff_12bit.tif   tiff_gray.tif whose BitsPerSample is rewritten to 12.
+ * tiff_dng.tif     raw_plain.dng behind a .tif extension.
+ * -------------------------------------------------------------------------- */
 
 /* ---------------------------------------------------------------- helpers */
 
@@ -512,7 +512,7 @@ static void t22_12_a_cut_file_reports_it(void)
     LoaderInfo info;
 
     /* libtiff writes pixel data before the directory, so cutting the tail of
-       tiff_rgb.tif removes the last directory: the open fails. */
+     * tiff_rgb.tif removes the last directory: the open fails. */
     expect(tiff_open("tiff_cut.tif", true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
            "tiff_cut.tif opened as a TIFF");
     expect(ctx == NULL, "a cut TIFF left a context behind");
@@ -626,7 +626,7 @@ static void t22_16_header_beats_extension(void)
     mediatype_probe_fini(&p);
 
     /* Bytes no TIFF header rule matches: the extension identifies the format, and
-       the decoder then says why the file is not a TIFF. */
+     * the decoder then says why the file is not a TIFF. */
     path = fixture_path("not_tiff.tif");
     expect(test_mediatype_probe_file(path, &p),
            "not_tiff.tif could not be probed: %s", mediatype_error_text(&p));
@@ -654,7 +654,7 @@ static void t22_19_libraw_covers_what_libtiff_refuses(void)
     LoaderInfo info;
 
     /* The directory is readable; only the sample width is beyond libtiff's RGBA
-       reader. */
+     * reader. */
     expect(tiff_open("tiff_12bit.tif", true, NULL, NULL, &ctx, &info) == LOAD_OK,
            "tiff_12bit.tif could not be opened: %s", util_last_error());
     expect(info.frames == 1, "tiff_12bit.tif reports %d frames", info.frames);
@@ -665,7 +665,7 @@ static void t22_19_libraw_covers_what_libtiff_refuses(void)
     LoadStatus st = l->first(ctx, &out, true, &fi, NULL, NULL);
 
     /* Either libraw decoded it, or the failure is the libtiff message: the
-       libraw attempt leaves no trace in the error. */
+     * libraw attempt leaves no trace in the error. */
     expect(st == LOAD_OK || strstr(util_last_error(), "libtiff") != NULL,
            "tiff_12bit.tif is described as '%s'", util_last_error());
     expect(st == LOAD_OK || strstr(util_last_error(), "12-bit") != NULL,
@@ -674,7 +674,7 @@ static void t22_19_libraw_covers_what_libtiff_refuses(void)
            "the libraw attempt shows up in '%s'", util_last_error());
 
     /* The handle is gone and libraw could not read the file: the page is not
-       recoverable, and every later call repeats the libtiff message. */
+     * recoverable, and every later call repeats the libtiff message. */
     expect(l->next(ctx, &out, &fi, NULL, NULL) == LOAD_ERROR,
            "tiff_12bit.tif reported no failure on the second call");
     expect(strstr(util_last_error(), "libtiff") != NULL &&
@@ -712,7 +712,7 @@ static void t22_21_libraw_takes_over_a_page_libtiff_cannot_read(void)
     LoaderInfo info;
 
     /* A DNG carries a TIFF header: libtiff reads the directory, then refuses the
-       raw photometric interpretation. */
+     * raw photometric interpretation. */
     expect(tiff_open("tiff_dng.tif", true, NULL, NULL, &ctx, &info) == LOAD_OK,
            "tiff_dng.tif could not be opened: %s", util_last_error());
     expect(info.frames == 1, "tiff_dng.tif reports %d frames", info.frames);

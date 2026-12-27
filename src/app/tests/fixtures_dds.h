@@ -6,12 +6,12 @@
 #include "../pixel.h"   /* pixel_bgra */
 
 /* --------------------------------------------------------------------------
-   fixtures_dds.c - DDS fixtures for the dds reader: the "DDS " magic, a
-   124-byte header, then the pixels of one level. Uncompressed formats carry
-   channel masks; the BC1/BC2/BC3 fixtures write 4x4 blocks whose texels all
-   share the block's colour and alpha. fixture_dds_pixel() is the value the
-   assertions read back. doc/decoders/dds.md.
-   -------------------------------------------------------------------------- */
+ * fixtures_dds.c - DDS fixtures for the dds reader: the "DDS " magic, a
+ * 124-byte header, then the pixels of one level. Uncompressed formats carry
+ * channel masks; the BC1/BC2/BC3 fixtures write 4x4 blocks whose texels all
+ * share the block's colour and alpha. fixture_dds_pixel() is the value the
+ * assertions read back. doc/decoders/dds.md.
+ * -------------------------------------------------------------------------- */
 
 typedef struct DdsSpec {
     const char* name;

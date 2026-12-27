@@ -12,11 +12,11 @@
 #include "../../external/zlib/include/zlib.h"
 
 /* --------------------------------------------------------------------------
-   fixtures_pdn.c - Paint.NET fixtures: the "PDN3" magic, a length-prefixed XML
-   header, a hand-written .NET BinaryFormatter graph and one chunk stream per
-   layer surface. fixture_pdn_pixel() is the composited value the assertions
-   read back. doc/decoders/pdn.md.
-   -------------------------------------------------------------------------- */
+ * fixtures_pdn.c - Paint.NET fixtures: the "PDN3" magic, a length-prefixed XML
+ * header, a hand-written .NET BinaryFormatter graph and one chunk stream per
+ * layer surface. fixture_pdn_pixel() is the composited value the assertions
+ * read back. doc/decoders/pdn.md.
+ * -------------------------------------------------------------------------- */
 
 void require_fixture_pdn_thumb_png(void);
 
@@ -91,7 +91,7 @@ static unsigned char surface_byte(const PdnSpec* s, int i, int row, int col)
 }
 
 /* One record header: the id, the class, and the members with their types. A
-   member whose type is a class names that class and the library defining it. */
+ * member whose type is a class names that class and the library defining it. */
 static void put_class(Buf* b, int rectype, int id, const char* cls, int count,
                       const char* names[], const unsigned char types[],
                       const unsigned char prims[], const char* member_classes[])

@@ -10,13 +10,13 @@
 #include "../../external/libjxl/include/jxl/encode.h"
 
 /* --------------------------------------------------------------------------
-   fixtures_jxl.c - JPEG XL fixtures for the libjxl decoder.
+ * fixtures_jxl.c - JPEG XL fixtures for the libjxl decoder.
 
-   They are encoded by the vendored libjxl encoder (libjxlenc.lib) in lossless
-   mode, so the decoded pixels are exactly the seeded ones. Frame i of an
-   animation is seeded with seed + i; the preview is seeded with thumb_seed.
-   doc/decoders/jxl.md.
-   -------------------------------------------------------------------------- */
+ * They are encoded by the vendored libjxl encoder (libjxlenc.lib) in lossless
+ * mode, so the decoded pixels are exactly the seeded ones. Frame i of an
+ * animation is seeded with seed + i; the preview is seeded with thumb_seed.
+ * doc/decoders/jxl.md.
+ * -------------------------------------------------------------------------- */
 
 /* The seeded RGB(A) (or gray) bytes of a `channels`-component picture. */
 static void fill_pixels(unsigned int seed, int w, int h, int channels,
@@ -219,7 +219,7 @@ bool fixture_write_jxl(const JxlSpec* spec)
 }
 
 /* The first `keep` bytes of a prepared fixture, written under `name`; keep 0
-   copies the whole file. */
+ * copies the whole file. */
 static bool write_prefix(const char* name, const char* source, size_t keep)
 {
     char* path = fixture_path(source);
@@ -269,8 +269,8 @@ static bool read_fixture_bytes(const char* name, Buf* out)
 }
 
 /* jxl_rgb.jxl's codestream inside a JXL container: the 12-byte signature box,
-   a ftyp box naming the 'jxl ' brand, then the 'jxlc' box that carries the
-   codestream; its 32-bit size counts its own header. */
+ * a ftyp box naming the 'jxl ' brand, then the 'jxlc' box that carries the
+ * codestream; its 32-bit size counts its own header. */
 static bool write_container(const char* name, const char* source)
 {
     Buf codestream;
@@ -319,8 +319,8 @@ static int fixture_clamp255(double v)
 }
 
 /* The pixel the picture composites to at (x, y) after the frames up to `up_to`
-   (-1: all of them), painted with `visible` (NULL: every one painted). The same
-   blend arithmetic dec_jxl.c uses. */
+ * (-1: all of them), painted with `visible` (NULL: every one painted). The same
+ * blend arithmetic dec_jxl.c uses. */
 pixel_bgra fixture_jxl_composite(const JxlSpec* spec, int up_to,
                                  const bool* visible, int x, int y)
 {

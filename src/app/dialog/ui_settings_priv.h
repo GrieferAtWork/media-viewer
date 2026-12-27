@@ -10,18 +10,18 @@
 #include "../input.h"
 
 /* --------------------------------------------------------------------------
-   Shared internals of the settings module.
+ * Shared internals of the settings module.
 
-   ui_settings.c       - the object: window creation, message handling, staging.
-   ui_settings_page.c  - the rows of the current page and the placement of the
-                         controls that belong to it.
-   ui_settings_panel.c - the page window: its class, its painting, its scroll bar.
-   ui_settings_paint.c - the footer band window and the owner-drawn faces.
+ * ui_settings.c       - the object: window creation, message handling, staging.
+ * ui_settings_page.c  - the rows of the current page and the placement of the
+ *                       controls that belong to it.
+ * ui_settings_panel.c - the page window: its class, its painting, its scroll bar.
+ * ui_settings_paint.c - the footer band window and the owner-drawn faces.
 
-   Every control of every config key is created once, in WM_CREATE. A layout
-   pass only measures the bands and moves the controls of the current page; it
-   never creates or destroys a window.
-   -------------------------------------------------------------------------- */
+ * Every control of every config key is created once, in WM_CREATE. A layout
+ * pass only measures the bands and moves the controls of the current page; it
+ * never creates or destroys a window.
+ * -------------------------------------------------------------------------- */
 
 #define SETTINGS_CLASS L"MediaViewerSettings"
 #define SETTINGS_PANEL_CLASS L"MediaViewerSettingsPanel"
@@ -79,14 +79,14 @@ enum {
 enum { ROW_SECTION = 0, ROW_SUB = 1, ROW_FILTER = 2, ROW_CONTROL = 3 };
 
 /* One row of the page. `y` is the offset inside the page content: on screen it
-   sits at `y - scroll position`, in page client pixels. */
+ * sits at `y - scroll position`, in page client pixels. */
 typedef struct SettingsRow {
     int key;              /* [valid_if(type == ROW_CONTROL)] index in the key table;
-                            -1 for a heading or the filter row */
+                           * -1 for a heading or the filter row */
     int type;             /* ROW_* */
     const char* head;     /* [0..1] row text: the key label of a ROW_CONTROL row, the
-                            heading of a ROW_SECTION / ROW_SUB row, NULL for the
-                            filter row; points into the key table, never owned */
+                           * heading of a ROW_SECTION / ROW_SUB row, NULL for the
+                           * filter row; points into the key table, never owned */
     int y;                /* offset inside the page content, device px */
     int h;                /* row height, device px; always positive */
     int x;                /* control column start, page client px */
@@ -94,8 +94,8 @@ typedef struct SettingsRow {
 } SettingsRow;
 
 /* The windows of one config key. They belong to the dialog: created with it and
-   destroyed with it, since every one of them is a child of the page window. A
-   page shows the ones of the keys it lists and hides the rest. */
+ * destroyed with it, since every one of them is a child of the page window. A
+ * page shows the ones of the keys it lists and hides the rest. */
 typedef struct SettingsControl {
     HWND value;   /* [0..1] [owned] checkbox, dropdown, font button or edit */
     HWND spin;    /* [0..1] [owned] up-down arrows: only an int key has them */
@@ -103,8 +103,8 @@ typedef struct SettingsControl {
     HWND revert;  /* [0..1] [owned] restore the applied value */
     HWND reset;   /* [0..1] [owned] restore the default */
     HWND chip[MAX_BINDINGS_PER_COMMAND];   /* [0..1] [owned] trigger chips: only a
-                                            CFG_BINDING key has any, and the first
-                                            chip_count of them are shown */
+                                            * CFG_BINDING key has any, and the first
+                                            * chip_count of them are shown */
     int chip_count;   /* chips shown: never more than MAX_BINDINGS_PER_COMMAND */
     int chip_w[MAX_BINDINGS_PER_COMMAND];   /* width of each shown chip, device px */
     bool on_page;     /* the key is listed on the page being built */
@@ -117,7 +117,7 @@ struct SettingsWindow {
 
     Application* _app;             /* [1..1] [const] the app this dialog belongs to */
     Config  _stage;                /* [owned] staged model: its heap strings are
-                                    released when the dialog closes */
+                                    * released when the dialog closes */
     bool    _stage_ready;          /* [const] set once while the stage was taken */
 
     int     _tab;                  /* index of the page in view: always a g_tabs entry */
@@ -125,7 +125,7 @@ struct SettingsWindow {
     int     _pending;              /* keys whose staged value differs from the applied one */
     bool    _dirty;                /* the layout has work to do */
     HWND    _self_text;            /* edit whose text the dialog wrote last: its
-                                    EN_CHANGE is that write, not a typed attempt */
+                                    * EN_CHANGE is that write, not a typed attempt */
 
     SettingsControl* _ctl;         /* [1..1] [owned] [0..config_key_count] one per key */
     SettingsRow*     _rows;        /* [1..1] [owned] [0.._row_count] rows of the page in view */
@@ -136,7 +136,7 @@ struct SettingsWindow {
     WNDPROC _tabs_proc;            /* [1..1] its original message procedure */
     HWND    _panel;                /* [1..1] [owned] the page window: parent of every row control */
     HWND    _filter;               /* [1..1] [owned] the "All settings" filter box: hidden on
-                                    every other page */
+                                    * every other page */
     HWND    _foot;                 /* [1..1] [owned] the status band window */
     HWND    _apply, _save, _cancel;/* [1..1] [owned] children of _foot */
 
@@ -148,11 +148,11 @@ struct SettingsWindow {
     int     _bar_w;                          /* width of the page's scroll bar, 0 = none */
 
     /* The page whose controls were last placed. Control geometry follows the
-       tab, the filter, the dpi and the width of the content column; the page
-       height and the scroll position do not touch it. */
+     * tab, the filter, the dpi and the width of the content column; the page
+     * height and the scroll position do not touch it. */
     int     _placed_tab, _placed_dpi, _placed_w;
     unsigned _placed_chips;                  /* signature of the chips that placement
-                                              showed: their count and their widths */
+                                              * showed: their count and their widths */
     char*   _placed_filter;                  /* [0..1] [owned] filter it was built with */
 
     HFONT  _head_font, _label_font, _small_font, _mono_font, _italic_font; /* [0..1] [owned] */

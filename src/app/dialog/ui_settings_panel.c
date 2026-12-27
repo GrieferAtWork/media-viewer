@@ -7,10 +7,10 @@
 #include "../window.h"
 
 /* --------------------------------------------------------------------------
-   ui_settings_panel.c - the page: a child window of the settings window that
-   owns the controls of the current tab, the standard WS_VSCROLL scroll bar and
-   the row text.
-   -------------------------------------------------------------------------- */
+ * ui_settings_panel.c - the page: a child window of the settings window that
+ * owns the controls of the current tab, the standard WS_VSCROLL scroll bar and
+ * the row text.
+ * -------------------------------------------------------------------------- */
 
 bool settings_panel_register(void)
 {
@@ -30,7 +30,7 @@ bool settings_panel_register(void)
 }
 
 /* The width of the panel's scroll bar: zero when the page fits and the system
-   draws no bar. The scroll range must already be set for the bar to exist. */
+ * draws no bar. The scroll range must already be set for the bar to exist. */
 int settings_panel_bar_width(SettingsWindow* s)
 {
     app_assert(s != NULL);
@@ -45,7 +45,7 @@ int settings_panel_bar_width(SettingsWindow* s)
 }
 
 /* The panel's scroll bar in panel client coordinates. No rectangle when the
-   page fits and the bar is not shown. */
+ * page fits and the bar is not shown. */
 bool settings_panel_bar_rect(const SettingsWindow* s, int* x, int* y, int* w, int* h)
 {
     app_assert(s != NULL);
@@ -64,8 +64,8 @@ bool settings_panel_bar_rect(const SettingsWindow* s, int* x, int* y, int* w, in
 }
 
 /* The page background, the row labels, the section headings and the colour
-   swatches. The scroll bar is part of the client area, so the fill stops in
-   front of it. */
+ * swatches. The scroll bar is part of the client area, so the fill stops in
+ * front of it. */
 void settings_paint_panel(SettingsWindow* s, HDC dc, const RECT* area)
 {
     perf_span(paint);
@@ -158,8 +158,8 @@ LRESULT CALLBACK settings_panel_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
         case WM_VSCROLL:
             /* A scroll-bar control reports its own movement to its owner: the
-               up-down arrows of an int setting are such a control, and only the
-               page's standard scroll bar (lParam NULL) scrolls the page. */
+             * up-down arrows of an int setting are such a control, and only the
+             * page's standard scroll bar (lParam NULL) scrolls the page. */
             if (lp) return 0;
 
             switch (LOWORD(wp)) {

@@ -4,12 +4,12 @@
 #include <stdbool.h>
 
 /* --------------------------------------------------------------------------
-   fixtures_svg.c - svg fixtures built from shapes whose coverage is exact
-   arithmetic, so the raster a test expects is computed, not measured.
+ * fixtures_svg.c - svg fixtures built from shapes whose coverage is exact
+ * arithmetic, so the raster a test expects is computed, not measured.
 
-   shapes100.svg is 100 x 100 device pixels at zoom 1: a red rect covers
-   (10,10) .. (70,50) and a blue circle is centred at (80,80) with radius 15.
-   -------------------------------------------------------------------------- */
+ * shapes100.svg is 100 x 100 device pixels at zoom 1: a red rect covers
+ * (10,10) .. (70,50) and a blue circle is centred at (80,80) with radius 15.
+ * -------------------------------------------------------------------------- */
 
 
 void fixture_svg_shape(int* w, int* h,

@@ -16,8 +16,7 @@
  *
  * Build:
  *   call ..\..\..\vcvars.bat
- *   cl /W3 /TC /DUNICODE /D_UNICODE explorer-items.c /link ole32.lib user32.lib shell32.lib
- */
+ *   cl /W3 /TC /DUNICODE /D_UNICODE explorer-items.c /link ole32.lib user32.lib shell32.lib */
 
 #include <windows.h>
 #include <stdio.h>
@@ -25,8 +24,8 @@
 #include <stdbool.h>
 
 #include <shobjidl.h>   /* IShellBrowser, IShellView, IServiceProvider, IDataObject */
-#include <exdisp.h>     /* IShellWindows, IWebBrowser2, CLSID_ShellWindows           */
-#include <shlguid.h>    /* SID_STopLevelBrowser                                      */
+#include <exdisp.h>     /* IShellWindows, IWebBrowser2, CLSID_ShellWindows */
+#include <shlguid.h>    /* SID_STopLevelBrowser */
 #include <shlobj.h>     /* CIDA, CFSTR_SHELLIDLIST, SHGetPathFromIDListEx, ILCombine */
 
 /* Number of elements in a fixed array. */
@@ -44,7 +43,7 @@ typedef struct {
     IShellView    *view;
 } WinCtx;
 
-/* ------------------------------------------------------- the window context    */
+/* ------------------------------------------------------- the window context */
 
 /* Build the shell context of shell window `index`. Returns false (nothing to
  * release) when that entry is not an Explorer window. */
@@ -124,7 +123,7 @@ static void print_window(const WinCtx *ctx)
             (void *) ctx->hwnd, ctx->title[0] ? ctx->title : L"(untitled)");
 }
 
-/* ---------------------------------------------------------- PIDL / CIDA help   */
+/* ---------------------------------------------------------- PIDL / CIDA help */
 
 /* Element `i` of a Shell IDList Array: aoffset[0] is the folder itself, the
  * items are relative to it. */
@@ -371,7 +370,7 @@ static PIDLIST_ABSOLUTE parse_argument(const wchar_t *arg)
     return NULL;
 }
 
-/* ------------------------------------------------------------------ main   */
+/* ------------------------------------------------------------------ main */
 
 int main(void)
 {

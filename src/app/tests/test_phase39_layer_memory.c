@@ -24,17 +24,17 @@
 #include "../window.h"
 
 /* --------------------------------------------------------------------------
-   Phase 39 (remembered layer visibility): an item whose layers were changed
-   writes their visibility to the `layer_states` table when it is destroyed, and a
-   later decode of that file composes with it from its very first picture. A
-   selection that differs from the file's own is marked on the band button, the
-   right-click entry and each layer line; a middle click on the layer button runs
-   CMD_RESET_LAYERS. doc/posstore.md, doc/media.md.
+ * Phase 39 (remembered layer visibility): an item whose layers were changed
+ * writes their visibility to the `layer_states` table when it is destroyed, and a
+ * later decode of that file composes with it from its very first picture. A
+ * selection that differs from the file's own is marked on the band button, the
+ * right-click entry and each layer line; a middle click on the layer button runs
+ * CMD_RESET_LAYERS. doc/posstore.md, doc/media.md.
 
-           pdn_names.pdn      8x6, three layers, all painted by the file.
-           pdn_invisible.pdn  8x6, two layers, the top one hidden by the file.
-           seed64.png         media with no layers at all.
-           ---------------------------------------------------------------- */
+ *         pdn_names.pdn      8x6, three layers, all painted by the file.
+ *         pdn_invisible.pdn  8x6, two layers, the top one hidden by the file.
+ *         seed64.png         media with no layers at all.
+ *         ---------------------------------------------------------------- */
 
 static void probe_store(PosStore* store)
 {
@@ -102,7 +102,7 @@ static void show_elsewhere(Window* win, const char* fixture)
 }
 
 /* A fresh capture of the window and the centre of the layer button's mark;
-   NULL without the button. The caller frees the frame. */
+ * NULL without the button. The caller frees the frame. */
 static Frame* band_mark_spot(Window* win, int* x, int* y)
 {
     UIBar* bar = window_bar(win);

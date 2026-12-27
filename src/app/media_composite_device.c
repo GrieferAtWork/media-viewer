@@ -18,13 +18,13 @@
 #include <stdlib.h>
 
 /* --------------------------------------------------------------------------
-   The media rect of an item drawn by the media pane's swap chain: the view math
-   stays on the CPU, every sampling of the picture happens on the device.
-   doc/gpu.md.
-   -------------------------------------------------------------------------- */
+ * The media rect of an item drawn by the media pane's swap chain: the view math
+ * stays on the CPU, every sampling of the picture happens on the device.
+ * doc/gpu.md.
+ * -------------------------------------------------------------------------- */
 
 /* The item owns `picture` from here on; the caller's pointer is left empty. The
-   item holds a reference to the renderer the picture lives on. */
+ * item holds a reference to the renderer the picture lives on. */
 void media_take_picture(Media* m, GpuRenderer* gpu, GpuPicture* picture)
 {
     app_assert(m != NULL);
@@ -50,8 +50,8 @@ void media_drop_picture(Media* m)
 }
 
 /* The item's picture is on the device and the CPU has to paint it: copy it back.
-   The frames of a running animation belong to playback, so they are never
-   filled from the device here. */
+ * The frames of a running animation belong to playback, so they are never
+ * filled from the device here. */
 bool media_pixels_from_device(Media* m)
 {
     app_assert(m != NULL);
@@ -61,7 +61,7 @@ bool media_pixels_from_device(Media* m)
 }
 
 /* A frame the decoder left on the device, copied back into the item's pixels for
-   the CPU composite. */
+ * the CPU composite. */
 bool media_hwframe_to_pixels(Media* m)
 {
     app_assert(m != NULL);
@@ -115,7 +115,7 @@ static ID3D11Texture2D* frame_surface(const AVFrame* fr, int* index)
 }
 
 /* A frame the decoder put in memory, converted whole and uploaded: the device
-   scales it, so only the native-resolution pixels ever leave the decoder. */
+ * scales it, so only the native-resolution pixels ever leave the decoder. */
 static GpuPicture* upload_video_frame(Media* m, GpuRenderer* gpu, const AVFrame* fr)
 {
     LibFFmpeg* ff = ffmpeg_require();
@@ -161,7 +161,7 @@ static GpuPicture* upload_video_frame(Media* m, GpuRenderer* gpu, const AVFrame*
 }
 
 /* Draw `view`'s clipped rect with the device: the pane window is the display
-   area, and the swap chain shows the part of the source the media rect covers. */
+ * area, and the swap chain shows the part of the source the media rect covers. */
 static void device_draw(GpuRenderer* gpu, const PaneRect* pane, const MediaBg* bg,
                         color_bgr display, const MediaRect* view,
                         int x0, int y0, int x1, int y1, bool linear,
@@ -194,12 +194,12 @@ static void device_draw(GpuRenderer* gpu, const PaneRect* pane, const MediaBg* b
 
     gpu_queue(gpu, &draw);
     /* The frame is shown as soon as it is queued: the pane never moves, so a
-       frame left in the target would sit on screen at the wrong place. */
+     * frame left in the target would sit on screen at the wrong place. */
     gpu_present(gpu);
 }
 
 /* Draw a picture that already holds the media rect, one texel per destination
-   cell: the rect the refinement pass painted. */
+ * cell: the rect the refinement pass painted. */
 static void draw_cells(GpuRenderer* gpu, const PaneRect* pane, const MediaBg* bg,
                        color_bgr display, int x0, int y0, int x1, int y1,
                        const GpuPicture* picture)
@@ -260,8 +260,8 @@ static bool pane_holds_background(Media* m, GpuRenderer* gpu, const PaneRect* pa
 }
 
 /* The picture on the device, at `mw` x `mh` nominal size, painted into the media
-   rect. `picture` is NULL when `decoder` is the source; the caller keeps
-   ownership of it. With no source the pane holds its background alone. */
+ * rect. `picture` is NULL when `decoder` is the source; the caller keeps
+ * ownership of it. With no source the pane holds its background alone. */
 bool media_composite_picture(Media* m, GpuRenderer* gpu, const PaneRect* pane,
                              const BarAreas* areas, const Config* c,
                              const GpuPicture* picture, ID3D11Texture2D* decoder, int subresource,
@@ -299,7 +299,7 @@ bool media_composite_picture(Media* m, GpuRenderer* gpu, const PaneRect* pane,
     ScaleKernel kernel = scale_method_for(c, source, sw, sh, view.dw, view.dh);
 
     /* Any grid that shrinks an axis gets the exact cell averages: the shader
-       walks each cell's whole span, whatever its width. */
+     * walks each cell's whole span, whatever its width. */
     bool refine = kernel == KERNEL_LINEAR && !decoder && picture &&
                   (view.dw < sw || view.dh < sh);
 
@@ -307,8 +307,8 @@ bool media_composite_picture(Media* m, GpuRenderer* gpu, const PaneRect* pane,
 
     if (refine) {
         /* The rect becomes a texture on the device: cells a pan carried over keep
-           the averages the pass already drew, the rest take their nearest source
-           texel until the pass averages them. */
+         * the averages the pass already drew, the rest take their nearest source
+         * texel until the pass averages them. */
         GpuPicture* cells = media_refine_pass_picture(&m->_refine, gpu, picture, &view, &bg,
                                                      x0, y0, x1, y1);
         if (cells) {
@@ -325,7 +325,7 @@ bool media_composite_picture(Media* m, GpuRenderer* gpu, const PaneRect* pane,
 }
 
 /* The media rect of a picture, video frame or animation frame: the device draws
-   it, taking over any pixels still in memory. */
+ * it, taking over any pixels still in memory. */
 bool media_composite_device(Media* m, GpuRenderer* gpu, const PaneRect* pane,
                             const BarAreas* areas, const Config* c)
 {
@@ -333,8 +333,8 @@ bool media_composite_device(Media* m, GpuRenderer* gpu, const PaneRect* pane,
     app_assert(gpu != NULL);
 
     /* The device draws the picture, so a CPU copy of it is dropped. The frame
-       buffers of a running animation belong to playback: only playback frees
-       them, and it keeps them for the frames still in memory. */
+     * buffers of a running animation belong to playback: only playback frees
+     * them, and it keeps them for the frames still in memory. */
     if (m->_picture && !m->_anim) image_clear(&m->_pixels);
 
     const AVFrame* fr = m->_video_frame;
@@ -346,8 +346,8 @@ bool media_composite_device(Media* m, GpuRenderer* gpu, const PaneRect* pane,
 
     if (!decoder && media_kind(m) == KIND_VIDEO && fr && m->_picture_gen != m->_content_gen) {
         /* Every frame of a streamed video is its own picture: the picture the
-           item carried - a thumbnail, an earlier frame - is replaced. The item
-           takes ownership of the new one. */
+         * item carried - a thumbnail, an earlier frame - is replaced. The item
+         * takes ownership of the new one. */
         media_take_picture(m, gpu, upload_video_frame(m, gpu, fr));
         if (!m->_picture) return false;
     } else if (!m->_picture && !m->_anim && image_is_valid(&m->_pixels)) {

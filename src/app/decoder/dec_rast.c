@@ -12,13 +12,13 @@
 #include "../stream.h"
 
 /* --------------------------------------------------------------------------
-   Sun Raster (Sun bitmap): a 32-byte header of eight big-endian 32-bit fields,
-   an optional colour map, then the pixel data of one picture. Rows top to
-   bottom, each padded to a whole 16-bit word. A file can hold several such
-   pictures one after the other; every picture is a frame of the same item,
-   held forever. Types 4 (TIFF), 5 (IFF) and 65535 (experimental) are valid
-   headers but their pixel data is not read. doc/decoders/rast.md.
-   -------------------------------------------------------------------------- */
+ * Sun Raster (Sun bitmap): a 32-byte header of eight big-endian 32-bit fields,
+ * an optional colour map, then the pixel data of one picture. Rows top to
+ * bottom, each padded to a whole 16-bit word. A file can hold several such
+ * pictures one after the other; every picture is a frame of the same item,
+ * held forever. Types 4 (TIFF), 5 (IFF) and 65535 (experimental) are valid
+ * headers but their pixel data is not read. doc/decoders/rast.md.
+ * -------------------------------------------------------------------------- */
 
 #define RAST_MAGIC        0x59A66A95u
 #define RAST_HEADER_BYTES 32
@@ -32,7 +32,7 @@ typedef struct RastPicture {
     int         w, h;         /* the size the header declares */
     int         depth;        /* bits per pixel: 1, 4, 8, 24, 32 */
     int         type;         /* 0 old, 1 standard, 2 run-length, 3 RGB, 4 TIFF,
-                              5 IFF, 65535 experimental */
+                               * 5 IFF, 65535 experimental */
     int         map_type;     /* 0 none, 1 RGB, 2 raw */
     int         map_len;      /* bytes of the map sitting before the pixels */
     size_t      row_bytes;    /* bytes of one padded pixel row */
@@ -81,7 +81,7 @@ static size_t rast_row_bytes(int w, int depth)
 }
 
 /* The header at `h`: every field checked. false with the reason in
-   util_last_error(). */
+ * util_last_error(). */
 static bool rast_header_parse(const unsigned char* h, RastPicture* p)
 {
     app_assert(h != NULL);
@@ -155,9 +155,9 @@ static bool rast_header_parse(const unsigned char* h, RastPicture* p)
 }
 
 /* The next run of the stream, advancing `at`. A byte other than `128` is a
-   literal; `128` is an escape whose following byte is the run length minus one
-   and whose byte after that is the value, `128 0` being a literal `128`.
-   false when the stream ends mid-run. */
+ * literal; `128` is an escape whose following byte is the run length minus one
+ * and whose byte after that is the value, `128 0` being a literal `128`.
+ * false when the stream ends mid-run. */
 static bool rast_rle_run(const unsigned char* data, size_t len, long long* at,
                          size_t* out_count, unsigned char* out_value)
 {
@@ -192,7 +192,7 @@ static bool rast_rle_run(const unsigned char* data, size_t len, long long* at,
 }
 
 /* The byte after the run-length stream of a picture: -1 when the stream ends
-   before it produced `wanted` bytes. */
+ * before it produced `wanted` bytes. */
 static long long rast_rle_end(const unsigned char* data, size_t len,
                               long long from, size_t wanted)
 {
@@ -209,8 +209,8 @@ static long long rast_rle_end(const unsigned char* data, size_t len,
 }
 
 /* Split the file into its pictures: a magic, its header, its map, its pixel
-   data, then the next magic if one follows. Bytes between a picture's data and
-   the next magic are skipped. */
+ * data, then the next magic if one follows. Bytes between a picture's data and
+ * the next magic are skipped. */
 static LoadStatus rast_walk(const unsigned char* data, size_t len,
                             RastPicture** out, int* out_count)
 {
@@ -277,7 +277,7 @@ static LoadStatus rast_walk(const unsigned char* data, size_t len,
 }
 
 /* The pixel bytes of one picture into `px`, RLE-decoded when the type says so.
-   false with the reason recorded; LOAD_CANCELLED when the predicate trips. */
+ * false with the reason recorded; LOAD_CANCELLED when the predicate trips. */
 static LoadStatus rast_picture_bytes(const RastPicture* p, const unsigned char* data,
                                      size_t len, unsigned char* px,
                                      CancelCheckFn cancel, void* cancel_cookie)
@@ -328,7 +328,7 @@ static unsigned rast_index(const unsigned char* row, int x, int depth)
 }
 
 /* The colour an index maps to: the picture's map, or the ramp a mapless picture
-   carries. Indices the depth cannot address are clamped to the last entry. */
+ * carries. Indices the depth cannot address are clamped to the last entry. */
 static void rast_index_color(const RastPicture* p, unsigned idx, int* r, int* g, int* b)
 {
     app_assert(p != NULL);
@@ -446,9 +446,9 @@ static LoadStatus rast_picture_decode(RastCtx* c, int index, Image* out,
     free(px);
 
     /* A 32-bit picture's colour is followed by a byte the formats that write it use
-       as the pixel's alpha, so its alpha is read as fully opaque when every pixel
-       carries the same alpha or when the pixels the alpha hides differ in colour -
-       colours that would be lost are meant to be seen. */
+     * as the pixel's alpha, so its alpha is read as fully opaque when every pixel
+     * carries the same alpha or when the pixels the alpha hides differ in colour -
+     * colours that would be lost are meant to be seen. */
     alpha_state state = ALPHA_NO;
     if (p->depth == 32 && !uniform && !hidden_diff) {
         state = ALPHA_YES;

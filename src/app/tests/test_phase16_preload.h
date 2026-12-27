@@ -8,10 +8,10 @@
 #include "../window.h"
 
 /* --------------------------------------------------------------------------
-   Phase 16: preloading the view-order entries around the cursor. The pipeline
-   keeps a Media object per cached entry, decodes it off screen, and hands it to
-   the side the cursor lands on.
-   -------------------------------------------------------------------------- */
+ * Phase 16: preloading the view-order entries around the cursor. The pipeline
+ * keeps a Media object per cached entry, decodes it off screen, and hands it to
+ * the side the cursor lands on.
+ * -------------------------------------------------------------------------- */
 
 extern const Test phase16_preload_tests[];
 extern const Test phase16_cache_tests[];

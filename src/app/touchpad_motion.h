@@ -15,11 +15,11 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
 #endif /* APP_WINDOW_FWD */
 
 /* --------------------------------------------------------------------------
-   touchpad_motion.c - two-finger gesture math. A session owns the pad it reads
-   and is owned by the window whose message loop receives the reports. Two
-   contacts: their average motion pans, the change of their distance zooms about
-   their midpoint. doc/touchpad.md.
-   -------------------------------------------------------------------------- */
+ * touchpad_motion.c - two-finger gesture math. A session owns the pad it reads
+ * and is owned by the window whose message loop receives the reports. Two
+ * contacts: their average motion pans, the change of their distance zooms about
+ * their midpoint. doc/touchpad.md.
+ * -------------------------------------------------------------------------- */
 
 /* A contact of a folded frame, in thousandths of a screen pixel. */
 typedef struct PadPoint {
@@ -43,7 +43,7 @@ typedef struct TouchpadMotion {
 } TouchpadMotion;
 
 /* Prepare a session and the pad it owns: the pad's completed frames are folded
-   straight into this session. */
+ * straight into this session. */
 void touchpad_motion_init(TouchpadMotion* m, Window* owner_window);
 
 /* End the session and the pad it owns. */
@@ -57,8 +57,8 @@ void touchpad_motion_close(TouchpadMotion* m);
 void touchpad_motion_handle_input(TouchpadMotion* m, HRAWINPUT raw_input);
 
 /* Feed one complete frame to the session. Returns true when the view moved.
-   The repaint is issued here, but only once the message queue holds no further
-   WM_INPUT. Only exactly two pressed contacts produce motion. */
+ * The repaint is issued here, but only once the message queue holds no further
+ * WM_INPUT. Only exactly two pressed contacts produce motion. */
 bool touchpad_motion_apply(TouchpadMotion* m, size_t count,
                            const TouchPointerValue points[],
                            ULONG max_x, ULONG max_y);
@@ -67,7 +67,7 @@ bool touchpad_motion_apply(TouchpadMotion* m, size_t count,
 bool touchpad_motion_gesture_active(const TouchpadMotion* m);
 
 /* Pad units -> thousandths of a screen pixel: a sweep of the whole pad side
-   covers `scale` DPI-adjusted pixels. */
+ * covers `scale` DPI-adjusted pixels. */
 long long touchpad_coord_millipixels(ULONG coord, ULONG dimension,
                                      double scale, UINT dpi);
 

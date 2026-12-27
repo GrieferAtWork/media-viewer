@@ -8,10 +8,10 @@
 #include "../util.h"
 
 /* --------------------------------------------------------------------------
-   The shlwapi binding singleton: shlwapi_require() LoadLibrarys the system
-   module and resolves StrCmpLogicalW. ascii_version_cmp() is the same
-   comparison written out, used when the binding is unavailable.
-   -------------------------------------------------------------------------- */
+ * The shlwapi binding singleton: shlwapi_require() LoadLibrarys the system
+ * module and resolves StrCmpLogicalW. ascii_version_cmp() is the same
+ * comparison written out, used when the binding is unavailable.
+ * -------------------------------------------------------------------------- */
 
 static LibShlwapi  g_shlwapi;          /* the singleton: handle and pointers */
 static bool        g_shlwapi_bound = false;
@@ -59,7 +59,7 @@ static wchar_t ascii_tolower(wchar_t c)
 }
 
 /* Compare the digit runs starting at *pa and *pb as numbers. Both sides are
-   digits on entry. On equality the two cursors are left after the runs. */
+ * digits on entry. On equality the two cursors are left after the runs. */
 static int digit_run_cmp(const wchar_t** pa, const wchar_t** pb)
 {
     const wchar_t* a_raw = *pa;
