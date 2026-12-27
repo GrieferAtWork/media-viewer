@@ -178,6 +178,12 @@ background, `media_composite_picture` draws it directly instead of rebuilding it
 a view, rect or background change starts a fresh pass. `gpu_refresh` presents the
 frame again after rows have been averaged into the picture it already names.
 
+`gpu_wait(gpu)` returns once every draw queued on the context has been executed:
+it flushes, copies one texel of the render target into a 1x1 staging texture and
+maps it, which the driver only answers after that copy - the last command in the
+buffer - has run. `render_refine()` fences a band of rows with it, so a pass that
+is interrupted leaves the rows it already drew on the device.
+
 ## Video decoded on the device
 
 With `video-hardware-decode` picking `d3d11va`, `video-gpu-rendering` set to

@@ -562,6 +562,10 @@ bool render_input_pending(void)
     return false;
 }
 
+/* Rows a device pass averages between two input checks. The draws are queued,
+   so a band is fenced with gpu_wait before the next check. */
+static const int REFINE_DEVICE_BAND = 8;
+
 void render_refine(Render* r)
 {
     Media* item = render_media(r);
@@ -573,22 +577,32 @@ void render_refine(Render* r)
     if (media_refine_is_device(refine)) {
         /* Each row is averaged on the device, into the pass's own texture: the
            pane already shows that texture, so a refresh presents it again with
-           the rows that have become exact. */
+           the rows that have become exact. A band of rows is issued at a time
+           and fenced with gpu_wait, so the input check below sees the time the
+           band really took instead of the time it took to queue it. */
+        GpuRenderer* gpu = render_gpu_visible(r);
         long long sampled = 0;
-        for (int y = y0; y < y1; ++y) {
+        int y = y0;
+        while (y < y1) {
             if (render_input_pending()) {
 #ifndef WITHOUT_TESTS
                 r->_refine_abort_count++;
 #endif // !WITHOUT_TESTS
                 break;
             }
-            int cells = media_refine_row_device(refine, y);
-            if (cells) {
-                sampled += cells;
+            int stop = y + REFINE_DEVICE_BAND < y1 ? y + REFINE_DEVICE_BAND : y1;
+            for (; y < stop; ++y) {
+                int cells = media_refine_row_device(refine, y);
+                if (cells) {
+                    sampled += cells;
 #ifndef WITHOUT_TESTS
-                r->_refine_rows_sampled++;
+                    r->_refine_rows_sampled++;
 #endif // !WITHOUT_TESTS
+                }
+                if (render_input_pending())
+                    break;
             }
+            if (gpu) gpu_wait(gpu);
         }
 #ifndef WITHOUT_TESTS
         r->_refine_cells_sampled += sampled;

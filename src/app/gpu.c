@@ -443,6 +443,28 @@ void gpu_set_overlay(GpuRenderer* gpu, const GpuPicture* overlay)
     gpu->_pending_new = true;
 }
 
+/* Every draw queued on this context has reached the GPU when this returns: the
+   1x1 copy is the last command in the buffer and Map only answers once the GPU
+   has carried it out. */
+void gpu_wait(GpuRenderer* gpu)
+{
+    app_assert(gpu != NULL);
+
+    gpu->_context->lpVtbl->Flush(gpu->_context);
+    if (gpu->_sync && gpu->_target) {
+        D3D11_BOX box;
+        box.left  = 0; box.top  = 0; box.front = 0;
+        box.right = 1; box.bottom = 1; box.back  = 1;
+        gpu->_context->lpVtbl->CopySubresourceRegion(
+            gpu->_context, (ID3D11Resource*)gpu->_sync, 0, 0, 0, 0,
+            (ID3D11Resource*)gpu->_target, 0, &box);
+        D3D11_MAPPED_SUBRESOURCE mapped;
+        if (SUCCEEDED(gpu->_context->lpVtbl->Map(gpu->_context, (ID3D11Resource*)gpu->_sync,
+                                                0, D3D11_MAP_READ, 0, &mapped)))
+            gpu->_context->lpVtbl->Unmap(gpu->_context, (ID3D11Resource*)gpu->_sync, 0);
+    }
+}
+
 /* The queued frame drawn again into the pane: the picture it names changed in
    place, so the pane has to sample it once more. */
 void gpu_refresh(GpuRenderer* gpu)
@@ -766,6 +788,21 @@ GpuRenderer* gpu_create(Window* owner_window)   // [lock]
 
     /* The overlay's texels hold premultiplied ink, so adding them to the target
      * composites the text over the media. */
+    /* The fence texture gpu_wait copies a texel of the render target into. */
+    D3D11_TEXTURE2D_DESC fence;
+    memset(&fence, 0, sizeof fence);
+    fence.Width          = 1;
+    fence.Height         = 1;
+    fence.MipLevels      = 1;
+    fence.ArraySize      = 1;
+    fence.Format         = DXGI_FORMAT_B8G8R8A8_UNORM;
+    fence.SampleDesc.Count   = 1;
+    fence.SampleDesc.Quality = 0;
+    fence.Usage          = D3D11_USAGE_STAGING;
+    fence.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+    shaders &= SUCCEEDED(gpu->_device->lpVtbl->CreateTexture2D(gpu->_device, &fence, NULL,
+                                                               &gpu->_sync));
+
     D3D11_BLEND_DESC blend;
     memset(&blend, 0, sizeof blend);
     blend.RenderTarget[0].BlendEnable        = TRUE;
@@ -816,6 +853,7 @@ void gpu_destroy(GpuRenderer* gpu)
     if (gpu->_processor_enum)   gpu->_processor_enum->lpVtbl->Release(gpu->_processor_enum);
     if (gpu->_target)           gpu->_target->lpVtbl->Release(gpu->_target);
     if (gpu->_target_view)      gpu->_target_view->lpVtbl->Release(gpu->_target_view);
+    if (gpu->_sync)             gpu->_sync->lpVtbl->Release(gpu->_sync);
     if (gpu->_back)             gpu->_back->lpVtbl->Release(gpu->_back);
     if (gpu->_video_context)    gpu->_video_context->lpVtbl->Release(gpu->_video_context);
     if (gpu->_video_device)     gpu->_video_device->lpVtbl->Release(gpu->_video_device);

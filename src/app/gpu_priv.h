@@ -72,6 +72,7 @@ struct GpuRenderer {
     ID3D11Texture2D*    _back;             /* [1..1] [owned] the swap chain's back buffer */
     ID3D11Texture2D*    _target;           /* [0..1] [owned] the pane-sized render target */
     ID3D11RenderTargetView* _target_view;  /* [0..1] [owned] */
+    ID3D11Texture2D*    _sync;             /* [1..1] [owned] 1x1 staging texture: the draw fence */
     ID3D11VertexShader* _vs;               /* [1..1] [owned] */
     ID3D11PixelShader*  _ps;               /* [1..1] [owned] */
     ID3D11SamplerState* _nearest;          /* [1..1] [owned] point filter */

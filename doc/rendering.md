@@ -192,9 +192,13 @@ produces the exact averages afterwards, walking the visible media rows of the it
   is copied back to the CPU. A pass for the same picture at the same zoom carries
   the cells its old rect and the new one share, so a pan keeps the rows already
   averaged and only the newly exposed cells come from the source;
-- before every row `render_input_pending()` looks for a UI message in the queue (keys,
-  mouse moves, wheel, button presses, `WM_COMMAND`, `WM_APP`, a pending repaint); if
-  input is waiting the pass stops where it is. The UI loop dispatches it and calls
+- rows are issued in bands of `REFINE_DEVICE_BAND` and the band is fenced with
+  `gpu_wait()` (`doc/gpu.md`): a queued draw costs the UI thread microseconds, so
+  without the fence the pass runs to the end before any input is seen;
+- before every row (a band on the device) `render_input_pending()` looks for a UI
+  message in the queue (keys, mouse moves, wheel, button presses, `WM_COMMAND`,
+  `WM_APP`, a pending repaint); if input is waiting the pass stops where it is,
+  leaving the rows already drawn as they are. The UI loop dispatches it and calls
   `render_refine()` again, so the pass continues from the row it stopped at; if the
   input moved the camera, the following composite records a fresh job from the first row.
 - every `media_composite()` starts by discarding the outstanding job, so rows queued for

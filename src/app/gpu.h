@@ -123,6 +123,9 @@ void gpu_paint_target(GpuRenderer* gpu, GpuPicture* target, const GpuDraw* draw,
 /* Draw the queued frame again: the picture it names changed in place. */
 void gpu_refresh(GpuRenderer* gpu);
 
+/* Wait until every draw queued on this pane's context has been executed. */
+void gpu_wait(GpuRenderer* gpu);
+
 #ifndef WITHOUT_TESTS
 int         test_gpu_device_holders(GpuRenderer* gpu);   /* decodes that still use this device */
 /* The anchor the checker tiles are drawn from: the client position the pane's
