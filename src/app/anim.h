@@ -67,9 +67,6 @@ int anim_current_frame(Anim* anim);     // [lock]
 /* Number of frames in the run. */
 int anim_frame_count(Anim* anim);       // [lock]
 
-/* Length of one pass of the run in ms: the sum of every frame's delay. A delay
-   of FRAME_DELAY_FOREVER (a frame that never advances) counts as nothing. */
-int anim_total_ms(Anim* anim);          // [lock]
 
 /* The UI thread: the visibility the frames of the run composite with. The frame
    on screen is read again with it. */

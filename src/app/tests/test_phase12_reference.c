@@ -104,8 +104,8 @@ static void t12_10_still_image(Window* win)
 
 /* --------------------------------------------------------------- T12.11 */
 
-/* Animated media: the frame on screen, in seconds under a minute and as
-   minutes plus seconds beyond it. slow75.gif holds one frame per second. */
+/* Animated media: the 1-based number of the frame on screen. slow75.gif holds
+   one frame per second. */
 static void t12_11_animation_frame(Window* win)
 {
     require_fixture_slow75_gif();
@@ -123,27 +123,27 @@ static void t12_11_animation_frame(Window* win)
         ui_invalidate(window_render(win));
 
         char position[16];
-        snprintf(position, sizeof(position), ":%ds", frame);
+        snprintf(position, sizeof(position), ":%d", frame + 1);
         char* want = reference_of("slow75.gif", position);
         copy_reference(win);
         expect_clipboard(want);
         free(want);
     }
 
-    anim_seek(anim, 70);
+    anim_seek(anim, 74);
     settle(anim);
     ui_invalidate(window_render(win));
 
-    char* want = reference_of("slow75.gif", ":1m10s");
+    char* want = reference_of("slow75.gif", ":75");
     copy_reference(win);
     expect_clipboard(want);
     free(want);
 
-    /* A paused animation on frame 0 still reports 0s. */
+    /* A paused animation on frame 0 still reports the first frame. */
     anim_seek(anim, 0);
     settle(anim);
     ui_invalidate(window_render(win));
-    want = reference_of("slow75.gif", ":0s");
+    want = reference_of("slow75.gif", ":1");
     copy_reference(win);
     expect_clipboard(want);
     free(want);
@@ -402,7 +402,7 @@ static void t12_30_video_without_picture(Window* win)
 
 const Test phase12_reference_tests[] = {
     INTEGRATION_TEST("T12.10", "a still image copies its quoted path",            t12_10_still_image),
-    INTEGRATION_TEST("T12.11", "animated media carry the frame's time",           t12_11_animation_frame),
+    INTEGRATION_TEST("T12.11", "animations carry their frame number",             t12_11_animation_frame),
     REAL_INTEGRATION_TEST("T12.12", "text copies the caret line only while focused",   t12_12_text_caret_line),
     REAL_INTEGRATION_TEST("T12.13", "a text selection copies its line/column range",   t12_13_text_selection),
     REAL_INTEGRATION_TEST("T12.14", "a media pair copies \"<media>, <text>\"",         t12_14_media_pair),

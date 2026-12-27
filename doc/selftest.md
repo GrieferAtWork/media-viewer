@@ -20,7 +20,7 @@ tests the optimized build).
 | 4.5 | T4.16 – T4.28 | loader interface |
 | 5 | T5.1 – T5.20 | async loading, loader threads |
 | 6 | T6.1 – T6.46 | zoom/pan, resampling |
-| 7 | T7.1 – T7.106 | control bar, input dispatch, menu, zoom rules, glyphs/labels |
+| 7 | T7.1 – T7.107 | control bar, input dispatch, menu, zoom rules, glyphs/labels |
 | 8 | T8.1 – T8.80 | animation decoding, streaming, on-screen playback |
 | 9 | T9.1 – T9.9 | SVG |
 | 10 | T10.1 – T10.16 | view-order loading, Explorer integration, seed files |
@@ -171,6 +171,17 @@ the issue starts.
 ---
 
 *Flaky tests go here*
+
+### T15.56
+
+```
+  FAIL  T15.56   the 'animation-gpu-rendering' edit does not want character messages
+```
+
+Seen once in a debug run of the whole suite (the test alone and the run right after it
+pass): the "all" tab lays out its controls lazily, so a key whose row has not been built
+yet returns a handle for a control that is not an `EDIT` and the DLGC check is skipped,
+or the edit is mid-creation and answers `WM_GETDLGCODE` before its class is set.
 
 ### T35.9
 

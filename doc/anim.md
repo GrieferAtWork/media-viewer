@@ -141,9 +141,8 @@ then wraps, regardless of loop config.
 
 `anim_frame_offset_ms(anim)` = sum of delays of the frames before the one on screen.
 In a streamed run the earlier frames aren't decoded, so each counts as the current
-frame's delay. `anim_total_ms(anim)` = sum of the delays of *every* frame: one pass of
-the run; a `FRAME_DELAY_FOREVER` delay counts as 0. Both feed the band's time label
-(`doc/rendering.md`).
+frame's delay. The band's time label and the clipboard reference count frames instead
+of milliseconds (`doc/rendering.md`).
 
 `anim_seek_ms(anim, ms)` jumps to the frame covering `ms`: the first frame whose
 accumulated delay reaches it. A time before 0 lands on frame 0, a time past the end

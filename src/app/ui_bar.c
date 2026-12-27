@@ -312,10 +312,12 @@ int  ui_bar_effective_volume(UIBar* bar)
 }
 
 /* --------------------------------------------------------------------------
-   The time label: the lettered control beside the seek bar. It reads
-   "mm:ss / mm:ss" - the length of the run after the slash, before it either the
-   time already played or, marked with a leading '-', the time still left,
-   whichever `time-label-mode` selects. Nothing playable, no label.
+   The time label: the lettered control beside the seek bar. An animation reads
+   "frame / total frames" with 1-based frame numbers, the frame padded to the
+   width of the total so the label never changes length mid-run. Anything else
+   reads "mm:ss / mm:ss". Before the slash sits the current position or, marked
+   with a leading '-', what the run still has, whichever `time-label-mode` selects.
+   Nothing playable, no label.
    -------------------------------------------------------------------------- */
 
 /* The label's text for the media on screen. */
@@ -324,23 +326,38 @@ static void time_label_text(UIBar* bar, char* out, size_t out_size)
     app_assert(out != NULL);
     app_assert(out_size > 0);
 
-    int at_ms = 0, total_ms = 0;
-
     Media* item  = render_media(window_render(bar->_owner_window));
     Video* video = item ? media_video(item) : NULL;
     Anim*  anim  = video ? NULL : (item ? media_anim(item) : NULL);
 
+    bool remaining = (window_config(bar->_owner_window)->time_label_mode == TIME_LABEL_REMAINING);
+
+    if (anim) {
+        int total = anim_frame_count(anim);
+        if (total < 0) total = 0;
+
+        int frame = anim_current_frame(anim) + 1;
+        if (frame < 1)   frame = 1;
+        if (frame > total) frame = total;
+
+        int first = remaining ? total - frame : frame;
+        if (first < 0) first = 0;
+
+        int digits = 1;
+        for (int t = total / 10; t > 0; t /= 10) ++digits;
+
+        snprintf(out, out_size, "%s%0*d / %d", remaining ? "-" : "", digits, first, total);
+        return;
+    }
+
+    int at_ms = 0, total_ms = 0;
     if (video) {
         at_ms    = video_position_ms(video);
         total_ms = video_duration_ms(video);
-    } else if (anim) {
-        at_ms    = anim_frame_offset_ms(anim);
-        total_ms = anim_total_ms(anim);
     }
 
     if (total_ms < 0) total_ms = 0;
 
-    bool remaining = (window_config(bar->_owner_window)->time_label_mode == TIME_LABEL_REMAINING);
     int first = remaining ? total_ms - at_ms : at_ms;
     if (first < 0) first = 0;
 

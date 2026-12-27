@@ -784,8 +784,9 @@ static void t7_80_time_label_mode(Window* win)
 
 /* -------------------------------------------------------------- T7.81 */
 
-/* An animation's run is the sum of its frame delays; the frame on screen sets
-   the part before the slash. */
+/* An animation's label counts frames: the 1-based number of the frame on screen
+   over the size of the run, the frame padded to the width of the total so the
+   text keeps its length through the run. */
 static void t7_81_time_label_of_an_animation(Window* win)
 {
     require_fixture_slow75_gif();
@@ -794,14 +795,14 @@ static void t7_81_time_label_of_an_animation(Window* win)
     config_set(cfg, "autoplay", "false");
     config_set(cfg, "time-label-mode", "current");
 
-    /* slow75.gif: 75 frames held one second each - 75 s in total. */
+    /* slow75.gif: 75 frames held one second each. */
     Frame* f = test_scene(win, "slow75.gif", 400, 300);
     HWND seek = ui_bar_control(window_bar(win), SLOT_SEEK);
     expect(seek != NULL, "an animation has no seek control");
     if (!seek) { test_frame_free(f); return; }
 
     char* label = test_p7_control_text(win, SLOT_TIME);
-    expect(strcmp(label, "00:00 / 01:15") == 0, "frame 0 of a 75 s run reads \"%s\"", label);
+    expect(strcmp(label, "01 / 75") == 0, "frame 0 of a 75 frame run reads \"%s\"", label);
     free(label);
 
     app_SendMessageW(test_app(), seek, TBM_SETPOS, TRUE, 30);
@@ -812,13 +813,45 @@ static void t7_81_time_label_of_an_animation(Window* win)
     ui_invalidate(window_render(win));
 
     label = test_p7_control_text(win, SLOT_TIME);
-    expect(strcmp(label, "00:30 / 01:15") == 0, "frame 30 reads \"%s\"", label);
+    expect(strcmp(label, "31 / 75") == 0, "frame 30 reads \"%s\"", label);
     free(label);
 
     test_ui_click_button(win, ui_bar_control(window_bar(win), SLOT_TIME));
     ui_invalidate(window_render(win));
     label = test_p7_control_text(win, SLOT_TIME);
-    expect(strcmp(label, "-00:45 / 01:15") == 0, "in remaining mode frame 30 reads \"%s\"", label);
+    expect(strcmp(label, "-44 / 75") == 0, "in remaining mode frame 30 reads \"%s\"", label);
+    free(label);
+
+    /* The last frame has no frames left. */
+    app_SendMessageW(test_app(), seek, TBM_SETPOS, TRUE, 74);
+    gle_warnif(!app_PostMessageW(test_app(), window_handle(win), WM_HSCROLL, MAKEWPARAM(TB_THUMBPOSITION, 74), (LPARAM)seek));
+    test_input_pump(win);
+    expect(test_anim_wait_quiet(media_anim(render_media(window_render(win))), 2000),
+           "the thumb at 74 did not settle");
+    ui_invalidate(window_render(win));
+
+    label = test_p7_control_text(win, SLOT_TIME);
+    expect(strcmp(label, "-00 / 75") == 0, "the last frame in remaining mode reads \"%s\"", label);
+    free(label);
+
+    test_frame_free(f);
+}
+
+/* -------------------------------------------------------------- T7.107 */
+
+/* A run of fewer than ten frames has a one-digit total, so nothing is padded. */
+static void t7_107_short_animation_label(Window* win)
+{
+    require_fixture_anim4_gif();
+    Config* cfg = window_config(win);
+    test_p7_bar_always();
+    config_set(cfg, "autoplay", "false");
+    config_set(cfg, "time-label-mode", "current");
+
+    Frame* f = test_scene(win, "anim4.gif", 400, 300);
+
+    char* label = test_p7_control_text(win, SLOT_TIME);
+    expect(strcmp(label, "1 / 4") == 0, "the first frame of a 4 frame run reads \"%s\"", label);
     free(label);
 
     test_frame_free(f);
@@ -956,9 +989,10 @@ const Test phase7_tests[] = {
     INTEGRATION_TEST("T7.14", "controls the media cannot use are hidden", t7_14_media_specific_controls),
     REAL_INTEGRATION_TEST("T7.79", "the time label follows playable media", t7_79_time_label_follows_playable_media),
     INTEGRATION_TEST("T7.80", "the time label shows played or left time and a click switches it", t7_80_time_label_mode),
-    INTEGRATION_TEST("T7.81", "an animation's label sums its frame delays", t7_81_time_label_of_an_animation),
+    INTEGRATION_TEST("T7.81", "an animation's label counts frames", t7_81_time_label_of_an_animation),
     INTEGRATION_TEST("T7.83", "the volume bar obeys its width ceiling and frees the rest to the seek bar", t7_83_volume_slider_is_capped),
     INTEGRATION_TEST("T7.84", "media without audio has no volume control and no volume width", t7_84_no_volume_control_without_audio),
+    INTEGRATION_TEST("T7.107", "a run under ten frames pads nothing",                t7_107_short_animation_label),
     INTEGRATION_TEST("T7.49", "the zoom button names auto-fit and the cycle steps out of it", t7_49_zoom_button_reads_auto_fit),
     TEST_TABLE_END,
 };

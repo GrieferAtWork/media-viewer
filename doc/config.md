@@ -160,7 +160,8 @@ text in `render.c`: the basename of the item on the pipeline (`basename`, the de
 its whole path (`full-path`), or the app name `Media Viewer` whatever is on screen
 (`fixed`); with no item the first two show the message the empty display area carries —
 `config_window_title(cfg, path)`; `time-label-mode` decides what the
-label beside the seek bar shows before the slash — the time played (`current`) or,
+label beside the seek bar shows before the slash — the position reached (`current`) or,
+with a leading `-`, what the run still has (`remaining`);
 `volume-slider-max-width` caps how wide the volume track bar gets in the band (it is
 absent entirely when the media on screen has no audio); `default-zoom-image` /
 `default-zoom-animation` / `default-zoom-video` pick the zoom rule a media item's

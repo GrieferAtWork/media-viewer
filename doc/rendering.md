@@ -283,10 +283,12 @@ the `layers` entry in the right-click menu. When that item's visibility differs 
 file's own (`media_layers_differ_from_file()`), the button's glyph carries the
 `cmd-layer-mark` disc in its top-right corner; `ui_bar_layer_marked(bar)` reports it.
 
-The Time label reads `mm:ss / mm:ss` — whole seconds, truncated — with the length of the
-run after the slash (`video_duration_ms()` / `anim_total_ms()`) and, before it, either the
-time already played (`video_position_ms()` / `anim_frame_offset_ms()`) or, marked with a
-leading `-`, the time left, as `time-label-mode` says. A click on it flips the mode and re-renders. It is lettered in
+The Time label of an animation reads `frame / total frames` — 1-based frame numbers,
+`anim_current_frame() + 1` and `anim_frame_count()`, the frame zero-padded to the width
+of the total — everything else reads `mm:ss / mm:ss`
+(whole seconds, truncated) with the length of the run after the slash
+(`video_duration_ms()`) and, before it, either the position reached (`video_position_ms()`)
+or, marked with a leading `-`, what the run still has, as `time-label-mode` says. A click on it flips the mode and re-renders. It is lettered in
 `ui-font`/`ui-font-size` at the window's DPI (`ui_bar_label_font()`), inked against the
 face like a glyph.
 
@@ -495,9 +497,9 @@ over its glyph (`doc/icons.md`). Its visibility is the media's own
 - "Copy filename" writes `heap_absolute_path(media_current_path(render_media()))` to the
   clipboard as `CF_UNICODETEXT` via `copy_to_clipboard()` (`stubs.c`).
 - "Copy reference" (`reference.c`) writes the same path in double quotes plus the position
-  inside the file — an animation's frame time, a video's playback position (`:45s`, `:1m10s`;
-  nothing when its decoder failed), a text pane's selection or caret line — and for a split
-  unit both sides: `"<media>, <text>"`.
+  inside the file — an animation's 1-based frame number (`:45`), a video's playback position
+  (`:45s`, `:1m10s`; nothing when its decoder failed), a text pane's selection or caret line —
+  and for a split unit both sides: `"<media>, <text>"`.
 - "Move to trash" (`trash.c`) asks `confirm_yes_no()`, then hands every file of the unit on
   screen (side A and, when present, side B) to `move_to_trash()`, i.e. the Recycle Bin
   (`FOF_ALLOWUNDO`). Both files leave the view order as unresolved entries and the display

@@ -919,19 +919,6 @@ int anim_frame_count(Anim* anim)   // [lock]
     return count;
 }
 
-int anim_total_ms(Anim* anim)   // [lock]
-{
-    app_assert(anim != NULL);
-
-    AcquireSRWLockExclusive(&anim->_lock);
-    int total = 0;
-    for (int i = 0; i < anim->_frame_count; ++i) {
-        int delay = frame_delay(anim, i);
-        if (delay < FRAME_DELAY_FOREVER) total += delay;
-    }
-    ReleaseSRWLockExclusive(&anim->_lock);
-    return total;
-}
 
 #ifndef WITHOUT_TESTS
 /* true once the pump has produced every frame the run asks for and the
