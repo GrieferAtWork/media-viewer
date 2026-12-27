@@ -2,6 +2,7 @@
 #include "mock_windows.h"
 
 #include <commctrl.h>
+#include <emmintrin.h>     /* SSE2: baseline on every x86-64 target */
 #include <psapi.h>
 #include <string.h>
 
@@ -405,7 +406,14 @@ static void mock_close_dc(MockWindow* m)
     if (!m->dc) return;
     if (m->dib_bits && m->pixels) {
         size_t count = (size_t)m->pw * (size_t)m->ph;
-        for (size_t i = 0; i < count; ++i)
+        const __m128i opaque = _mm_set1_epi32((int)0xFF000000u);
+
+        size_t i = 0;
+        for (; i + 4 <= count; i += 4) {
+            __m128i px = _mm_loadu_si128((const __m128i*)(m->dib_bits + i));
+            _mm_storeu_si128((__m128i*)(m->pixels + i), _mm_or_si128(px, opaque));
+        }
+        for (; i < count; ++i)
             m->pixels[i] = m->dib_bits[i] | 0xFF000000u;
     }
     gle_warnif(!DeleteObject(m->dib));
