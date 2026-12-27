@@ -975,7 +975,6 @@ Window* window_create(Application* app, const char* title)
        system handle to register. */
     if (!app_fake_windows(app)) gle_warnif(!drop_target_init(window_drop_target(w), w));
 
-    ui_invalidate(window_render(w));
     return w;
 }
 
