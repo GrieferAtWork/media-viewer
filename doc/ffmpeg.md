@@ -51,6 +51,7 @@ the two sets of same-named headers cannot collide.
 ## Hardware decoding entry points
 
 The binding also resolves `avcodec_find_decoder_by_name`, `avcodec_get_hw_config`,
-`av_hwdevice_ctx_create`, `av_hwframe_transfer_data` and `av_pix_fmt_desc_get` - the
+`av_hwdevice_ctx_create`, `av_hwframe_transfer_data`, `av_frame_copy_props` and
+`av_pix_fmt_desc_get` - the
 functions `src/app/video_decoder.c` needs to pick a vendor decoder or attach a hwaccel
 device. doc/video.md.

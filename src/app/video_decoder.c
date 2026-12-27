@@ -115,12 +115,28 @@ void frames_clear(Video* video)   /* caller holds _lock */
     v->_shown_ms = -1;   /* nothing decoded since this clear is on the screen */
 }
 
+/* One picture straight out of the video decoder, hwaccel surface and all; NULL
+ * when the decoder needs more packets or is done. */
+static AVFrame* receive_raw_frame(Decoder* d)
+{
+    const LibFFmpeg* ff = d->_ff;
+    AVFrame* frame = ff->av_frame_alloc();
+    if (!frame) { util_set_error("out of memory for a video frame"); return NULL; }
+
+    if (ff->avcodec_receive_frame(d->_vcodec, frame) != 0) {
+        ff->av_frame_free(&frame);
+        return NULL;
+    }
+    return frame;
+}
+
 /* The picture FFmpeg just produced, ready for the UI thread: a hwaccel frame is
  * copied back to memory. `frame` is consumed either way; NULL when nothing came
  * out of the decoder. */
 static AVFrame* take_video_frame(Decoder* d, AVFrame* frame)
 {
     const LibFFmpeg* ff = d->_ff;
+    if (!frame) return NULL;
     const AVPixFmtDescriptor* desc = ff->av_pix_fmt_desc_get((enum AVPixelFormat)frame->format);
 
     if (!desc || !(desc->flags & AV_PIX_FMT_FLAG_HWACCEL)) return frame;
@@ -141,20 +157,18 @@ static AVFrame* take_video_frame(Decoder* d, AVFrame* frame)
         util_set_error("the hardware decoder could not hand over the frame");
         return NULL;
     }
+    /* The transfer moves pixels only, so the picture's own properties - its
+     * display time above all - still live on the hwframe. */
+    ff->av_frame_copy_props(mem, frame);
     ff->av_frame_free(&frame);
     return mem;
 }
 
-/* One received picture, or NULL when the decoder needs more packets or is done. */
+/* One received picture, copied back to memory when it is on a surface; NULL when
+ * the decoder needs more packets or is done. */
 static AVFrame* receive_video_frame(Decoder* d)
 {
-    const LibFFmpeg* ff = d->_ff;
-    AVFrame* frame = ff->av_frame_alloc();
-    if (!frame) { util_set_error("out of memory for a video frame"); return NULL; }
-
-    int r = ff->avcodec_receive_frame(d->_vcodec, frame);
-    if (r != 0) { ff->av_frame_free(&frame); return NULL; }
-    return take_video_frame(d, frame);
+    return take_video_frame(d, receive_raw_frame(d));
 }
 
 /* `frame` joins the queue and becomes owned by it. Its display time is `stamp_ms`,
@@ -517,28 +531,36 @@ static void mark_eof(Video* v)   /* caller holds _lock */
     v->_eof = true;
 }
 
-static void decode_video_packet(Decoder* d)
+/* Every picture the video decoder currently has to hand out. */
+static void drain_video_frames(Decoder* d)
 {
-    const LibFFmpeg* ff = d->_ff;
-    if (ff->avcodec_send_packet(d->_vcodec, d->_pkt) < 0) return;
-
     AVFrame* frame;
     while ((frame = receive_video_frame(d)) != NULL) push_frame(d, frame, -1);
 }
 
-static void decode_audio_packet(Decoder* d)
+static void decode_video_packet(Decoder* d)
+{
+    const LibFFmpeg* ff = d->_ff;
+
+    /* FFmpeg refuses a packet while it still holds the previous one: the
+     * pictures it already has come out and the packet is sent again. Dropping
+     * it here loses part of the stream. */
+    int r = ff->avcodec_send_packet(d->_vcodec, d->_pkt);
+    if (r == AVERROR(EAGAIN)) {
+        drain_video_frames(d);
+        r = ff->avcodec_send_packet(d->_vcodec, d->_pkt);
+    }
+    if (r < 0) return;
+    drain_video_frames(d);
+}
+
+/* Every audio picture the decoder currently has to hand out. true when at least
+ * one came out. */
+static bool drain_audio_frames(Decoder* d)
 {
     Video* v = d->_video;
     const LibFFmpeg* ff = d->_ff;
-
-    /* A video with no sink to play into has no use for PCM: without this the
-     * buffer fills with every sample of the file. */
-    AcquireSRWLockExclusive(&v->_lock);
-    bool wanted = v->_has_audio;
-    ReleaseSRWLockExclusive(&v->_lock);
-    if (!wanted) return;
-
-    if (ff->avcodec_send_packet(d->_acodec, d->_pkt) < 0) return;
+    bool any = false;
 
     while (ff->avcodec_receive_frame(d->_acodec, d->_frame) == 0) {
         if (d->_frame->pts != AV_NOPTS_VALUE && d->_frame->pts < d->_drop_before_pts) continue;
@@ -552,7 +574,7 @@ static void decode_audio_packet(Decoder* d)
                 ff->swr_init(swr) < 0) {
                 ff->swr_free(&swr);
                 util_set_error("could not set up the audio converter");
-                return;
+                return false;
             }
             d->_swr = swr;
         }
@@ -563,7 +585,7 @@ static void decode_audio_packet(Decoder* d)
         if ((size_t)wanted * 2 > d->_pcm_space) {
             size_t space = (size_t)wanted * 2;
             short* grown = (short*)realloc(d->_pcm, space * sizeof(short));
-            if (!grown) { util_set_error("out of memory for the audio scratch"); return; }
+            if (!grown) { util_set_error("out of memory for the audio scratch"); return false; }
             d->_pcm = grown;
             d->_pcm_space = space;
         }
@@ -583,7 +605,32 @@ static void decode_audio_packet(Decoder* d)
         v->_audio_to_ms   = when_ms;
         v->_audio_end_ms  = when_ms + (int64_t)got * 1000 / v->_audio_rate;
         ReleaseSRWLockExclusive(&v->_lock);
+        any = true;
     }
+    return any;
+}
+
+static void decode_audio_packet(Decoder* d)
+{
+    Video* v = d->_video;
+    const LibFFmpeg* ff = d->_ff;
+
+    /* A video with no sink to play into has no use for PCM: without this the
+     * buffer fills with every sample of the file. */
+    AcquireSRWLockExclusive(&v->_lock);
+    bool wanted = v->_has_audio;
+    ReleaseSRWLockExclusive(&v->_lock);
+    if (!wanted) return;
+
+    /* FFmpeg refuses a packet while it still holds the previous one: the
+     * samples it already has come out and the packet is sent again. */
+    int r = ff->avcodec_send_packet(d->_acodec, d->_pkt);
+    if (r == AVERROR(EAGAIN)) {
+        if (!drain_audio_frames(d)) return;
+        r = ff->avcodec_send_packet(d->_acodec, d->_pkt);
+    }
+    if (r < 0) return;
+    drain_audio_frames(d);
 }
 
 /* The container ran out and `loop-videos` is on: rewind it to its earliest start
@@ -637,8 +684,7 @@ bool decoder_step(Decoder* decoder)
     if (r == AVERROR_EOF) {
         ff->avcodec_send_packet(d->_vcodec, NULL);     /* flush what is still inside */
         if (d->_acodec) ff->avcodec_send_packet(d->_acodec, NULL);
-        AVFrame* tail;
-        while ((tail = receive_video_frame(d)) != NULL) push_frame(d, tail, -1);
+        drain_video_frames(d);
 
         if (d->_frames_decoded == 0) {
             decoder_fail(d, "FFmpeg found no picture in \"%s\"", path_basename(v->_path));
@@ -677,6 +723,28 @@ static int64_t picture_display_ms(const Decoder* d, const AVFrame* frame)
     return pts_to_ms(pts, st->time_base) - d->_base_ms;
 }
 
+/* Pictures out of the video decoder during a seek walk: the first one at or past
+ * `land_ms` joins the queue stamped with the target; the earlier ones are held as
+ * the picture to show when the file ends before the target. A thrown-away picture
+ * is released straight from its hwaccel surface - only a kept one is copied back
+ * to memory. */
+static void collect_seek_frames(Decoder* d, AVFrame** short_of_target, bool* queued,
+                                int land_ms, int target_ms)
+{
+    const LibFFmpeg* ff = d->_ff;
+    while (!*queued) {
+        AVFrame* frame = receive_raw_frame(d);
+        if (!frame) break;
+        if (picture_display_ms(d, frame) >= land_ms) {
+            push_frame(d, take_video_frame(d, frame), target_ms);
+            *queued = true;
+        } else {
+            ff->av_frame_free(short_of_target);   /* NULL-safe, clears the pointer */
+            *short_of_target = frame;
+        }
+    }
+}
+
 void decoder_seek(Decoder* decoder, int target_ms)
 {
     Decoder* d = decoder;
@@ -689,8 +757,6 @@ void decoder_seek(Decoder* decoder, int target_ms)
     int land_ms = target_ms;
     int64_t total = container_duration_ms(d->_fmt);
     if (total > 0 && land_ms > total) land_ms = (int)total;
-
-    AVFrame* short_of_target = NULL;   /* newest picture decoded before the target */
 
     int64_t ts = (int64_t)(land_ms + d->_base_ms) * AV_TIME_BASE / 1000;
     if (ff->avformat_seek_file(d->_fmt, -1, INT64_MIN, ts, INT64_MAX, AVSEEK_FLAG_BACKWARD) < 0) {
@@ -722,24 +788,16 @@ void decoder_seek(Decoder* decoder, int target_ms)
      * are needed as references and are decoded but not queued; the frame that
      * reaches the target is queued, stamped with the target. */
     bool queued = false;
+    AVFrame* short_of_target = NULL;   /* newest picture decoded before the target */
     while (!queued) {
         int r = ff->av_read_frame(d->_fmt, d->_pkt);
         if (r == AVERROR_EOF) {
             ff->avcodec_send_packet(d->_vcodec, NULL);      /* flush what is left */
-            AVFrame* frame;
-            while (!queued && (frame = receive_video_frame(d)) != NULL) {
-                if (picture_display_ms(d, frame) >= land_ms) {
-                    push_frame(d, frame, target_ms);
-                    queued = true;
-                } else {
-                    if (short_of_target) ff->av_frame_free(&short_of_target);
-                    short_of_target = frame;
-                }
-            }
+            collect_seek_frames(d, &short_of_target, &queued, land_ms, target_ms);
             /* The walk ran off the end of the file without reaching the target:
              * the last picture decoded is the one to show. */
             if (!queued && short_of_target) {
-                push_frame(d, short_of_target, target_ms);
+                push_frame(d, take_video_frame(d, short_of_target), target_ms);
                 short_of_target = NULL;
                 queued = true;
             }
@@ -751,18 +809,15 @@ void decoder_seek(Decoder* decoder, int target_ms)
         if (r < 0) break;
 
         if (d->_pkt->stream_index == d->_vstream) {
-            if (ff->avcodec_send_packet(d->_vcodec, d->_pkt) == 0) {
-                AVFrame* frame;
-                while (!queued && (frame = receive_video_frame(d)) != NULL) {
-                    if (picture_display_ms(d, frame) >= land_ms) {
-                        push_frame(d, frame, target_ms);
-                        queued = true;
-                    } else {
-                        if (short_of_target) ff->av_frame_free(&short_of_target);
-                        short_of_target = frame;
-                    }
-                }
+            /* FFmpeg refuses a packet while it still holds the previous one: the
+             * pictures it already has come out and the packet is sent again. */
+            int s = ff->avcodec_send_packet(d->_vcodec, d->_pkt);
+            if (s == AVERROR(EAGAIN)) {
+                collect_seek_frames(d, &short_of_target, &queued, land_ms, target_ms);
+                s = ff->avcodec_send_packet(d->_vcodec, d->_pkt);
             }
+            if (s == 0)
+                collect_seek_frames(d, &short_of_target, &queued, land_ms, target_ms);
         } else if (d->_pkt->stream_index == d->_astream) {
             decode_audio_packet(d);
         }

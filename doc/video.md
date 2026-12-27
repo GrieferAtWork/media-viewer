@@ -29,6 +29,11 @@ doc/index.md.
 Nothing is pre-loaded: the file is walked packet by packet, so only the lookahead is
 ever in memory.
 
+A packet is handed to a decoder with `avcodec_send_packet`. `AVERROR(EAGAIN)` means it
+still holds the packet sent before that one: its pictures are read out first and the
+packet is then sent again. Any other negative return ends that packet. Afterwards every
+picture the decoder has is taken with `avcodec_receive_frame` until it returns none.
+
 ## Lookahead
 
 `video-decode-ahead` (10..60000 ms, default 250) is how far ahead of `_play_ms` both
@@ -60,7 +65,8 @@ decoder; `cuvid`, `qsv` and `amf` name a dedicated vendor decoder (`h264_qsv`,
 device's pixel format. `auto` tries d3d11va, cuvid, qsv, amf, cuda, dxva2 in that
 order and takes the first that opens. A dedicated decoder hands frames back in memory;
 a hwaccel frame is brought back with `av_hwframe_transfer_data` into a freshly allocated
-frame, which the decoder then owns. When the media pane has a Direct3D device
+frame, whose properties (pts, colour, side data) are then copied off the hwframe with
+`av_frame_copy_props`; the decoder owns the result. When the media pane has a Direct3D device
 (`doc/gpu.md`) and the chosen way is `d3d11va`, that device is the hwaccel device:
 `av_hwdevice_ctx_alloc` is filled with it (AddRef'd, released when the device context
 is freed) instead of `av_hwdevice_ctx_create`, the decoder holds a reference to that
@@ -150,7 +156,9 @@ backdrop still paints its pane (`doc/split.md`).
 `video_seek` clamps to the duration, clears both buffers, flushes the sink and wakes the
 decoder with the target. The decoder seeks the container backwards, which rewinds to the
 keyframe before the target: the frames in between are decoded as references and
-discarded, the frame that reaches the target is queued with the target as its stamp. A
+discarded - a hwaccel reference is released straight from its surface, only a queued
+picture is copied back to memory - and the frame that reaches the target is queued with
+the target as its stamp. A
 target past the end is addressed at the end; when no picture reaches it, the last one
 decoded is queued with the target as its stamp. A failed seek marks the container
 exhausted; so does a stream that yields no picture at all. `video_step_frame` clears

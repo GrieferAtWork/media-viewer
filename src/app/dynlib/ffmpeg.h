@@ -58,6 +58,7 @@ typedef struct LibFFmpeg {
     ffmpeg_av_strerror                   av_strerror;                   // [1..1] [const]
     ffmpeg_av_frame_alloc                av_frame_alloc;                // [1..1] [const]
     ffmpeg_av_frame_free                 av_frame_free;                 // [1..1] [const]
+    ffmpeg_av_frame_copy_props           av_frame_copy_props;           // [1..1] [const]
     ffmpeg_av_pix_fmt_desc_get           av_pix_fmt_desc_get;           // [1..1] [const]
     ffmpeg_av_buffer_unref               av_buffer_unref;               // [1..1] [const]
     ffmpeg_av_hwdevice_ctx_alloc         av_hwdevice_ctx_alloc;         // [1..1] [const]
