@@ -16,6 +16,7 @@
 
 static void safe_print(const char *s)
 {
+    if (!s) s = "(null)";
     DWORD written;
     WriteFile(GetStdHandle(STD_ERROR_HANDLE), s, (DWORD)lstrlenA(s), &written, NULL);
     OutputDebugStringA(s);
@@ -24,7 +25,7 @@ static void safe_print(const char *s)
 /* Minimal unsigned-to-hex for the safe printer */
 static void safe_print_x(unsigned long long v)
 {
-    char buf[24];
+    char buf[sizeof("FFFFFFFFFFFFFFFF")];
     int i = (int)sizeof(buf) - 1;
     buf[i--] = '\0';
     do {
@@ -33,6 +34,25 @@ static void safe_print_x(unsigned long long v)
         v /= 16;
     } while (v);
     safe_print(&buf[i + 1]);
+}
+
+static void safe_print_u(unsigned long long v)
+{
+    char buf[sizeof("18446744073709551615")];
+    int i = (int)sizeof(buf) - 1;
+    buf[i--] = '\0';
+    do {
+        int nibble = (v % 10);
+        buf[i--] = (char)('0' + nibble);
+        v /= 10;
+    } while (v);
+    safe_print(&buf[i + 1]);
+}
+
+static void safe_print_d(long long v)
+{
+    if (v < 0) { safe_print("-"); v = -v; }
+    safe_print_u((unsigned long long)v);
 }
 
 
@@ -117,9 +137,19 @@ static void _test_report_context(PCONTEXT context)
          * about the context of the failing expect()-call here. That way, even if failure
          * messages cannot be constructed, we still print as much information as we have,
          * to make debugging as straight-format as possible. */
-        printf("  FAIL  %-8s <unable to construct message>\n"
-               "%s(%d): while evaluating message arguments of `expect(%s, ...)`:\n",
-               ctx->current_id, ctx->failure_file, ctx->failure_line, ctx->failure_pred);
+        const char *id = ctx->current_id ? ctx->current_id : "<unknown>";
+        safe_print("  FAIL  ");
+        safe_print(id);
+        static const char pad[] = "        "; // 8 spaces
+        size_t id_len = strlen(id);
+        if (id_len < 8) safe_print((pad + 8) - id_len);
+        safe_print(" <unable to construct message>\n");
+        safe_print(ctx->failure_file);
+        safe_print("(");
+        safe_print_d(ctx->failure_line);
+        safe_print("): while evaluating message arguments of `expect(");
+        safe_print(ctx->failure_pred);
+        safe_print(", ...)`:\n");
     }
     if (context)
         print_stack(context);
@@ -187,23 +217,28 @@ int _test_exception_filter(const char* thread_name, /*DWORD*/unsigned long code,
            const char* last_test = ctx ? ctx->current_id : NULL;
            if (last_test && !*last_test) last_test = NULL;
            if (!last_test) last_test = "before first test / after last test";
-            printf("self-test aborted at <%s>: exception 0x%08lx (%s)\n",
-                   last_test, (unsigned long)code, exception_name(code));
+            safe_print("self-test aborted at <");
+            safe_print(last_test);
         } else {
-            printf("self-test aborted due to crash in thread <%s>: exception 0x%08lx (%s)\n",
-                   thread_name, (unsigned long)code, exception_name(code));
+            safe_print("self-test aborted due to crash in thread <");
+            safe_print(thread_name);
         }
-        printf("subsequent tests are skipped.\n");
-        fflush(stdout);
-        if (!IsDebuggerPresent())
-            ExitProcess(3);
     } else {
         if (!thread_name) thread_name = "main thread";
-        printf("Unhandled exception in thread '%s': exception 0x%08lx (%s)\n",
-               thread_name, (unsigned long)code, exception_name(code));
+        safe_print("Unhandled exception in thread <");
+        safe_print(thread_name);
+    }
+    safe_print(">: exception 0x");
+    safe_print_x(code);
+    safe_print(" (");
+    safe_print(exception_name(code));
+    safe_print(")\n");
+    if (stubs_active()) {
+        safe_print("subsequent tests are skipped.\n");
+        if (!IsDebuggerPresent())
+            ExitProcess(3);
     }
 
-    fflush(stdout);
     if (!IsDebuggerPresent())
         gle_warnif(!app_MessageBoxW(test_app(), NULL, L"Attach debugger", L"Media viewer (CRASH)", MB_OK | MB_ICONERROR));
     _test_subsystem_output_unlock();
@@ -228,21 +263,33 @@ __declspec(noreturn) void _app_assert(const char* expr, const char* file, int li
             _test_context_flush_safe(ctx); /* Print any partial output of failing test */
     }
 restart:
-#define MSG_FMT  "%s(%d): %s: assertion failure%s%s%s: %s\n"
-#define MSG_ARGS file, line, func,                  \
-                 last_test ? " during test <" : "", \
-                 last_test ? last_test : "",        \
-                 last_test ? ">" : "", expr
     _test_report_context(&ctx);
-    printf(MSG_FMT, MSG_ARGS);
+    safe_print(file);
+    safe_print("(");
+    safe_print_d(line);
+    safe_print("): ");
+    safe_print(func);
+    safe_print(": assertion failure");
+    if (last_test) {
+        safe_print(" during test <");
+        safe_print(last_test);
+        safe_print(">");
+    }
+    safe_print(": ");
+    safe_print(expr);
+    safe_print("\n");
     if (stubs_active()) {
-        printf("subsequent tests were skipped\n");
-        fflush(stdout);
+        safe_print("subsequent tests were skipped\n");
         if (!IsDebuggerPresent())
             ExitProcess(6);
     }
-    if (!IsDebuggerPresent())
-        show_messagebox(MSG_FMT, MSG_ARGS);
+    if (!IsDebuggerPresent()) {
+        show_messagebox("%s(%d): %s: assertion failure%s%s%s: %s\n",
+                        file, line, func,
+                        last_test ? " during test <" : "",
+                        last_test ? last_test : "",
+                        last_test ? ">" : "", expr);
+    }
     __debugbreak(); /* Let a human attach a debugger */
     goto restart; /* Re-print message (now presumably piped to debugger stdout) */
 #undef MSG_FMT
@@ -303,8 +350,9 @@ void test_dump_thread_stacks(void)
     HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, pid);
     if (snap == INVALID_HANDLE_VALUE) {
         char* why = win_error_text(GetLastError());
-        printf("snapshot failed: %s\n", why);
-        fflush(stdout);
+        safe_print("snapshot failed: ");
+        safe_print(why);
+        safe_print("\n");
         free(why);
         return;
     }
@@ -317,12 +365,18 @@ void test_dump_thread_stacks(void)
                 HANDLE th = OpenThread(THREAD_GET_CONTEXT | THREAD_SUSPEND_RESUME, FALSE, te.th32ThreadID);
                 if (!th) {
                     char* why = win_error_text(GetLastError());
-                    printf("  OpenThread(%lu) failed: %s\n", te.th32ThreadID, why);
-                    fflush(stdout);
+                    safe_print("  OpenThread(");
+                    safe_print_u(te.th32ThreadID);
+                    safe_print(") failed: ");
+                    safe_print(why);
+                    safe_print("\n");
                     free(why);
                 } else {
-                    printf("Thread %lu (%#lx):\n", te.th32ThreadID, te.th32ThreadID);
-                    fflush(stdout);
+                    safe_print("Thread ");
+                    safe_print_u(te.th32ThreadID);
+                    safe_print(" (0x");
+                    safe_print_x(te.th32ThreadID);
+                    safe_print("):\n");
                     CONTEXT c;
                     memset(&c, 0, sizeof c);
                     c.ContextFlags = CONTEXT_FULL;
@@ -331,8 +385,9 @@ void test_dump_thread_stacks(void)
                         print_stack(&c);
                     } else {
                         char *why = win_error_text(GetLastError());
-                        printf("  Unable to query context: %s\n", why);
-                        fflush(stdout);
+                        safe_print("  Unable to query context: ");
+                        safe_print(why);
+                        safe_print("\n");
                         free(why);
                     }
                     (void)ResumeThread(th);
