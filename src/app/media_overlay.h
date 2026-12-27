@@ -6,6 +6,7 @@
 #include <windows.h>
 #include <uxtheme.h>   /* HTHEME: the "Button" theme of the error view's controls */
 #include "config.h"   /* Config: the colours and padding an overlay draws with */
+#include "gpu.h"      /* GpuRenderer, GpuPicture: a pane overlay the device centres */
 
 #ifndef APP_WINDOW_FWD
 #define APP_WINDOW_FWD
@@ -21,6 +22,9 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
 /* Logical pixels of clearance between an error view control's glyph and its
    frame. */
 #define ERROR_ICON_MARGIN_LOGICAL 2
+
+/* The text a decode in flight letters over the media it has not reached. */
+#define OVERLAY_LOADING_TEXT L"Loading..."
 
 /* One overlay. Its members belong to media_overlay.c. */
 typedef struct MediaOverlay {
@@ -65,6 +69,13 @@ void media_overlay_draw_loading(Window* window, HDC dc, int area_w, int area_h,
 /* The ink the "Loading..." overlay's shadow is drawn in: black when the
    configured text colour is light, white when it is dark. */
 color_bgr media_overlay_shadow_color(const Config* cfg);
+
+/* The same text as a picture the media pane can centre over what it draws:
+   glyphs lettered by GDI, held as premultiplied ink with its coverage in alpha,
+   sized to the glyphs (plus the shadow's pixel when `shadow` is set). NULL when
+   the device refuses it; whoever gets a picture owns it. */
+GpuPicture* media_overlay_picture(Window* window, GpuRenderer* gpu,
+                                  const wchar_t* wide, bool shadow);
 
 
 #ifndef WITHOUT_TESTS

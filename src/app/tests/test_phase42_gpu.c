@@ -341,9 +341,8 @@ static void t42_45_pane_shows_what_it_presents(Window* win)
     if (!gpu) return;
     expect(test_gpu_is_visible(gpu), "the playing animation is not on the pane");
 
-    /* A navigation to a still whose decode is held: its thumbnail is painted by
-       the CPU, so the pane is out of sight while its swap chain still holds the
-       last frame of the animation that left the screen. */
+    /* A navigation to a still whose decode is held: its thumbnail is drawn by the
+       device, and the pane stays on the display area the whole time. */
     test_loader_hold_upcoming(true);
     char* path = fixture_path("exif_preview.jpg");
     render_show(r, path);
@@ -358,10 +357,12 @@ static void t42_45_pane_shows_what_it_presents(Window* win)
     expect(test_loader_wait_overlay(loader, 2000), "the held decode armed no overlay");
     while (media_poll(side_a)) {}
     ui_invalidate(r);
-    expect(!test_gpu_is_visible(gpu), "the pane covers the thumbnail the CPU painted");
+    expect(test_gpu_is_visible(gpu), "the thumbnail put the pane out of sight");
+    expect(media_picture(side_a) != NULL, "the thumbnail never reached the device");
+    expect(test_gpu_has_overlay(gpu), "the loading text is not on the pane");
 
-    /* Putting the pane back on the display area shows nothing: the frame the
-       swap chain kept belongs to media that is no longer there. */
+    /* A pane taken out of the window comes back only with a frame: a placement
+    alone reveals nothing. */
     int ax0, ay0, ax1, ay1;
     display_area(win, &ax0, &ay0, &ax1, &ay1);
     RECT area = { ax0, ay0, ax1, ay1 };
@@ -369,10 +370,17 @@ static void t42_45_pane_shows_what_it_presents(Window* win)
     bg.mode = cfg->media_bg_mode;
     bg.rgb  = cfg->media_bg;
     bg.tile = dpi_scale(cfg->checker_tile, window_dpi(win));
+    gpu_hide(gpu);
     gpu_place(gpu, &area, &bg, cfg->display_bg);
     expect(!test_gpu_is_visible(gpu), "a placement revealed a frame nothing shows");
 
     /* The frame the device draws is the one the pane then reveals. */
+    GpuDraw none;
+    memset(&none, 0, sizeof none);
+    gpu_queue(gpu, &none);
+    gpu_present(gpu);
+    expect(test_gpu_is_visible(gpu), "the presentation left the pane hidden");
+
     test_loader_release(loader);
     expect(test_media_wait_loaded(side_a, 2000), "the held decode never finished");
     while (media_poll(side_a)) {}
@@ -424,10 +432,48 @@ static void t42_46_each_type_has_its_own_key(Window* win)
     expect(!test_gpu_is_visible(gpu), "a media whose key is none still covers the display area");
 }
 
-/* ------------------------------------- T42.9 the loading overlay stays on the CPU */
+/* ------------------------------------- T42.48 the error view keeps the pane aside */
 
-static void t42_9_loading_overlay_untouched(Window* win)
+static void t42_48_the_error_view_hides_the_pane(Window* win)
 {
+    gpu_on(win);
+    require_fixture_broken_svg();
+    require_fixture_seed64_png();
+
+    Render* r = window_render(win);
+    char* path = fixture_path("broken.svg");
+    render_show(r, path);
+    free(path);
+
+    GpuRenderer* gpu = pane_of(win);
+    expect(gpu != NULL, "the window has no media pane");
+    if (!gpu) return;
+
+    Media* item = split_side_a(render_split(r));
+    expect(item != NULL, "the navigation produced no media object");
+    if (!item) return;
+    expect(test_media_wait_loaded(item, 2000), "the broken file never reached its error state");
+    while (media_poll(item)) {}
+    ui_invalidate(r);
+
+    expect(!test_gpu_is_visible(gpu), "the pane covers the error view the CPU painted");
+
+    /* A media that does paint takes the pane back. */
+    path = fixture_path("seed64.png");
+    render_show(r, path);
+    free(path);
+    item = split_side_a(render_split(r));
+    expect(test_media_wait_loaded(item, 2000), "the still media never decoded");
+    while (media_poll(item)) {}
+    ui_invalidate(r);
+    expect(test_gpu_is_visible(gpu), "a media that paints left its pane hidden");
+}
+
+/* ------------------------------------- T42.9 the loading overlay is drawn by the pane */
+
+static void t42_9_loading_overlay_on_the_pane(Window* win)
+{
+    gpu_on(win);
     require_fixture_exif_preview_jpg();
 
     test_loader_hold_upcoming(true);
@@ -442,24 +488,53 @@ static void t42_9_loading_overlay_untouched(Window* win)
     while (!test_loader_preview(loader) && test_loader_step(loader)) ++units;
     expect(test_loader_wait_overlay(loader, 2000), "the held decode armed no overlay");
 
-    gpu_on(win);
-    ui_invalidate(window_render(win));
-    Frame* f = test_frame_capture(win, window_render(win));
+    Render* r = window_render(win);
+    ui_invalidate(r);
 
     GpuRenderer* gpu = pane_of(win);
     expect(gpu != NULL, "the media pane has no device");
-    if (gpu) {
-        render_commit(window_render(win));
-        expect(!test_gpu_is_visible(gpu), "the pane covers the media rect the overlay is drawn on");
-    }
+    if (!gpu) { test_loader_hold_upcoming(false); return; }
+
+    expect(test_gpu_is_visible(gpu), "the pane is out of sight while the loading text is on it");
+    expect(test_gpu_has_overlay(gpu), "the pane holds no loading text");
 
     const Config* cfg = window_config(win);
-    expect_region_colour_count(f, 0, 0, f->w - 1, f->h - 1,
-                               color_bgr_aspixel(cfg->text_fg, 255), 0, 1, 1000000,
-                               "the loading text was not drawn");
+    pixel_bgra ink   = color_bgr_aspixel(cfg->text_fg, 255);
+    pixel_bgra shade = color_bgr_aspixel(media_overlay_shadow_color(cfg), 255);
+
+    int w = 0, h = 0;
+    pixel_bgra* dev = device_pixels(win, &w, &h);
+    expect(dev != NULL && w > 0 && h > 0, "the pane drew no frame");
+    if (dev) {
+        Frame f = frame_view(dev, w, h);
+        expect_region_colour_count(&f, 0, 0, w - 1, h - 1, ink, 0, 1, 1000000,
+                                   "the loading text is not lettered on the pane");
+
+        int left = w, right = -1, top = h, bottom = -1, count = 0;
+        for (int y = 0; y < h; ++y) {
+            for (int x = 0; x < w; ++x) {
+                pixel_bgra px = dev[(size_t)y * (size_t)w + (size_t)x];
+                if (memcmp(&px, &ink, sizeof px) != 0 && memcmp(&px, &shade, sizeof px) != 0)
+                    continue;
+                if (x < left) left = x;
+                if (x > right) right = x;
+                if (y < top) top = y;
+                if (y > bottom) bottom = y;
+                ++count;
+            }
+        }
+        expect(count > 0, "no ink of the loading text was drawn");
+        if (count > 0) {
+            int cx = (left + right + 1) / 2, cy = (top + bottom + 1) / 2;
+            expect(cx >= w / 2 - 2 && cx <= w / 2 + 2,
+                   "the loading text sits at column %d of a %d wide pane", cx, w);
+            expect(cy >= h / 2 - 2 && cy <= h / 2 + 2,
+                   "the loading text sits at row %d of a %d tall pane", cy, h);
+        }
+    }
+    free(dev);
 
     test_loader_hold_upcoming(false);
-    test_frame_free(f);
 }
 
 /* ------------------------------------- T42.10 turning it off changes nothing */
@@ -1185,7 +1260,8 @@ const Test phase42_gpu_tests[] = {
     REAL_INTEGRATION_TEST("T42.8",  "each frame of an animation is uploaded once",              t42_8_animation_frames_uploaded_once),
     REAL_INTEGRATION_TEST("T42.45", "the pane reveals only the frame it presents",     t42_45_pane_shows_what_it_presents),
     REAL_INTEGRATION_TEST("T42.46", "each media type follows its own rendering key",   t42_46_each_type_has_its_own_key),
-    REAL_INTEGRATION_TEST("T42.9",  "the loading overlay is painted by the CPU, pane hidden",   t42_9_loading_overlay_untouched),
+    REAL_INTEGRATION_TEST("T42.48", "the error view keeps the pane out of the way",    t42_48_the_error_view_hides_the_pane),
+    REAL_INTEGRATION_TEST("T42.9",  "the loading text is lettered by the pane itself",          t42_9_loading_overlay_on_the_pane),
     REAL_INTEGRATION_TEST("T42.10", "turning the device off leaves the same picture",           t42_10_switch_off_is_exact),
     REAL_INTEGRATION_TEST("T42.11", "an item destroyed mid-decode releases its texture",        t42_11_destroyed_item_releases_texture),
     REAL_INTEGRATION_TEST("T42.12", "a hardware-decoded video is drawn from its decoder surface", t42_12_video_frames_stay_on_the_device),

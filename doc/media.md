@@ -270,10 +270,11 @@ surface is queued as that surface, not as a texture. Once the picture is on the
 device `_pixels` is cleared, and `_preview_w`/`_preview_h` fall back to
 `gpu_size()` so the transform still knows the source resolution.
 
-An item whose picture is on the device but which must show an overlay ("Loading...",
-an error view) composites on the CPU for that frame and calls `gpu_hide()` first;
-`media_pixels_from_device()` copies the device picture back into `_pixels` before the
-CPU path paints it.
+An item whose picture is on the device and which must show the loading text shows
+it as a pane overlay (`gpu_set_overlay`), drawn with the media in the same frame.
+Only an item with an error view composites on the CPU for that frame and calls
+`gpu_hide()` first; `media_pixels_from_device()` copies the device picture back
+into `_pixels` before the CPU path paints it.
 
 Each `Media` owns its `Transform` (`media_view(m)`); `transform_note_media()` /
 `transform_note_area()` keep it aware of the media and its pane before the rect is computed,
@@ -321,8 +322,11 @@ media of the unit this item replaced (`doc/split.md`). Both end in
 covering the control bar. The run is painted twice: one device pixel down and right in
 shadow ink, then at its own position in `text-color`. Shadow ink is the extreme farthest
 from `text-color` (`media_overlay_shadow_color()`: black when text luminance is ≥ 128,
-white below). Arming and clearing both post a `WM_APP` nudge (`doc/loaderthread.md`), so
-the text appears and disappears without user input.
+white below). While the media pane is on the device the same text is lettered by
+`media_overlay_picture(window, gpu, wide, shadow)` into a picture the pane centres over
+its media (`doc/gpu.md`), and the CPU run is skipped. Arming and clearing both post a
+`WM_APP` nudge (`doc/loaderthread.md`), so the text appears and disappears without user
+input.
 
 `media_destroy(media)` records where playback or reading stopped (`media_remember_position`:
 the video offset, the animation frame, the text pane's top line — all through the window's position
@@ -340,5 +344,6 @@ backdrops (`doc/split.md`).
 ## Tests
 
 Golden pixels and error rendering: T4.1–T4.13, T4.15, T4.24, T4.30. Async display and
-overlay: T5.1–T5.5, T5.8, T5.11, T5.12, T5.14, T5.19, T5.20. Vector media: T9.3–T9.9. Split units:
+overlay: T5.1–T5.5, T5.8, T5.11, T5.12, T5.14, T5.19, T5.20, T42.9, T42.48. Vector media:
+T9.3–T9.9. Split units:
 T11.13–T11.18, T11.24. See `doc/selftest.md`.

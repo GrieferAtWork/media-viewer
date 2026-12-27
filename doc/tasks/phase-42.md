@@ -2,8 +2,8 @@
 
 **Goal:** With a config switch on, the media the viewer shows is drawn and presented by the
 GPU: the media pane is painted by the graphics device instead of by the CPU composite, while
-everything else (the control bar, the backdrop, the dialogs, the text pane, the "Loading..."
-status) stays as it is.
+everything else (the control bar, the backdrop, the dialogs, the text pane) stays
+as it is; the "Loading..." text of a media the device draws is lettered by the pane.
 
 **Extra requirements**
 
@@ -48,7 +48,7 @@ status) stays as it is.
 - `T42.6` — panning and zooming an already-uploaded picture draw it again without a second upload.
 - `T42.7` — a downsample first drawn from the nearest texel is replaced, once the averaging pass is done, by the exact averaged rect the CPU would have produced.
 - `T42.8` — with animation streaming off, walking a four-frame animation produces four textures and four uploads; walking the run again uploads nothing.
-- `T42.9` — while the "Loading..." overlay is on screen the pane stays hidden and the overlay is painted by the CPU composite.
+- `T42.9` — while the "Loading..." text is on screen the pane is visible and the text is lettered by the pane, centred in it.
 - `T42.10` — turning the switch off mid-session leaves the identical picture, read back from the CPU composite with no tolerance.
 - `T42.11` — an item navigated away while its loader thread is still working leaves no texture behind.
 - `T42.12` — a video decoded with `d3d11va` hands the pane its decoder surface: nothing is copied back to memory, and the swap chain shows frames.

@@ -8,9 +8,9 @@ Sources: `src/app/gpu.c`, `src/app/gpu_textures.c`, `src/app/gpu.h`,
 One `GpuRenderer` per window's `Render`. It owns a `WS_CHILD` window that covers
 the window's **display area** — the client area left by the control band, holding
 the split panes and the media rect — plus a Direct3D 11 device and a swap chain created on that window's
-handle. Only that area is drawn by the device: the control bar, overlays, menus,
-dialogs and the text pane are painted into the main window's composite buffer as
-before.
+handle. Only that area is drawn by the device: the control bar, menus, dialogs,
+the text pane and the error view of an item that would not load are painted into
+the main window's composite buffer as before.
 
 ## Coming up and being put aside
 
@@ -34,6 +34,11 @@ paints the identical picture.
 
 `render_commit` composites the main window, then — when the pane is active —
 `gpu_present` draws the queued frame and presents it.
+
+The pane window comes and goes only when what sits on it changes rendering
+config: a media whose key is `none`, or an item showing its error view, puts the
+pane aside; everything else that the device can draw — a thumbnail, a media still
+decoding, the centred text over it — stays on it.
 
 ## The pane window and the swap chain
 
@@ -104,6 +109,22 @@ cmd /c "tools\shader-embed\shader-embed.exe src\app\gpu_shader.hlsl src\app\gpu_
 
 Direct3D itself comes from `src/app/dynlib/d3d11.h`/`d3d11.c` (`d3d11_require()`),
 loaded lazily like the other components and never linked.
+
+## The text over the media
+
+`gpu_set_overlay(gpu, picture)` centres a picture in the pane over what the media
+drew; `NULL` takes it away. It is drawn in the same frame as the media, so a pane
+showing a thumbnail and a decode in flight shows both at once.
+
+The picture is lettered by GDI (`media_overlay_picture`) into a DIBSection no
+bigger than the glyphs. The text is drawn twice, once over black and once over
+white: a texel of coverage `a` over ground `b` reads `a*ink + (1-a)*b`, so each
+channel's coverage is `255 + dark - lit` and the texel's alpha the largest of the
+three, its RGB the ink premultiplied by it. The overlay is composited with a
+blend state of `Src = ONE, Dest = INV_SRC_ALPHA` for colour and alpha alike; the
+media draw sets the default opaque blend state again before each frame, so the
+overlay state never reaches it. The overlay quad keeps the texture's own alpha
+(`blend` off in the shader).
 
 ## Pictures
 

@@ -4,11 +4,13 @@
 #include "media_overlay.h"
 
 #include <string.h>
+#include <stdlib.h>
 #include <vsstyle.h>
 
 #include "window.h"
 #include "render.h"
 #include "config.h"
+#include "gpu.h"
 #include "util.h"
 #include "ui_menu.h"
 #include "input.h"
@@ -408,7 +410,7 @@ void media_overlay_draw_loading(Window* window, HDC dc, int area_w, int area_h,
                                   int ox, int oy)
 {
     const Config* c = window_config(window);
-    static const wchar_t text[] = L"Loading...";
+    static const wchar_t text[] = OVERLAY_LOADING_TEXT;
     int len = (int)wcslen(text);
 
     gle_warnif(SelectObject(dc, render_text_font(window_render(window))) == HGDI_ERROR);
@@ -434,6 +436,100 @@ void media_overlay_draw_loading(Window* window, HDC dc, int area_w, int area_h,
                                     color_bgr_getb(c->text_fg))) == CLR_INVALID);
     gle_warnif(!TextOutW(dc, x, y, text, len));
     gle_warnif(!SelectClipRgn(dc, NULL));
+}
+
+/* A centred overlay for the media pane: the text lettered by GDI into a picture
+   no bigger than the glyphs. The same run painted over black gives the ink
+   premultiplied by its coverage; painted over white it gives the coverage, since
+   a texel of coverage a over ground b reads a*ink + (1-a)*b. */
+GpuPicture* media_overlay_picture(Window* window, GpuRenderer* gpu,
+                                  const wchar_t* wide, bool shadow)
+{
+    app_assert(window != NULL);
+    app_assert(gpu != NULL);
+    if (!wide || !wide[0]) return NULL;
+
+    const Config* c = window_config(window);
+    color_bgr ink   = c->text_fg;
+    color_bgr shade = shadow ? media_overlay_shadow_color(c) : ink;
+    int len         = (int)wcslen(wide);
+
+    HDC base = app_GetDC(window_app(window), window_handle(window));
+    if (!base) return NULL;
+    HDC dc = CreateCompatibleDC(base);
+    app_ReleaseDC(window_app(window), window_handle(window), base);
+    if (!dc) return NULL;
+
+    GpuPicture* picture = NULL;
+
+    gle_warnif(SelectObject(dc, render_text_font(window_render(window))) == HGDI_ERROR);
+    gle_warnif(!SetBkMode(dc, TRANSPARENT));
+
+    SIZE ext;
+    if (GetTextExtentPoint32W(dc, wide, len, &ext) && ext.cx > 0 && ext.cy > 0) {
+        int w = ext.cx + (shadow ? 1 : 0);   /* the shadow sits one device pixel down and right */
+        int h = ext.cy + (shadow ? 1 : 0);
+
+        BITMAPINFO bmi;
+        memset(&bmi, 0, sizeof bmi);
+        bmi.bmiHeader.biSize        = sizeof(BITMAPINFOHEADER);
+        bmi.bmiHeader.biWidth       = w;
+        bmi.bmiHeader.biHeight      = -h;           /* top-down */
+        bmi.bmiHeader.biPlanes      = 1;
+        bmi.bmiHeader.biBitCount    = 32;
+        bmi.bmiHeader.biCompression = BI_RGB;
+
+        pixel_bgra* bits = NULL;
+        HBITMAP dib = CreateDIBSection(dc, &bmi, DIB_RGB_COLORS, (void**)&bits, NULL, 0);
+        if (dib && bits && SelectObject(dc, dib) != HGDI_ERROR) {
+            size_t count = (size_t)w * (size_t)h;
+            pixel_bgra* dark = (pixel_bgra*)malloc(count * sizeof(pixel_bgra));
+            if (dark) {
+                for (int pass = 0; pass < 2; ++pass) {
+                    pixel_bgra ground = pass ? pixel_bgra_of(255, 255, 255, 255)
+                                            : pixel_bgra_of(0, 0, 0, 255);
+                    for (size_t i = 0; i < count; ++i) bits[i] = ground;
+
+                    gle_warnif(SetTextColor(dc, RGB(color_bgr_getr(shade),
+                                                   color_bgr_getg(shade),
+                                                   color_bgr_getb(shade))) == CLR_INVALID);
+                    if (shadow) gle_warnif(!TextOutW(dc, 1, 1, wide, len));
+
+                    gle_warnif(SetTextColor(dc, RGB(color_bgr_getr(ink),
+                                                   color_bgr_getg(ink),
+                                                   color_bgr_getb(ink))) == CLR_INVALID);
+                    gle_warnif(!TextOutW(dc, 0, 0, wide, len));
+
+                    if (!pass) {
+                        memcpy(dark, bits, count * sizeof(pixel_bgra));
+                    } else {
+                        for (size_t i = 0; i < count; ++i) {
+                            int a = pixel_bgra_getb(dark[i]) - pixel_bgra_getb(bits[i]) + 255;
+                            int g = pixel_bgra_getg(dark[i]) - pixel_bgra_getg(bits[i]) + 255;
+                            int r = pixel_bgra_getr(dark[i]) - pixel_bgra_getr(bits[i]) + 255;
+                            if (a < 0) a = 0;
+                            if (a > 255) a = 255;
+                            if (g < 0) g = 0;
+                            if (g > 255) g = 255;
+                            if (r < 0) r = 0;
+                            if (r > 255) r = 255;
+                            int cover = a > g ? (a > r ? a : r) : (g > r ? g : r);
+                            dark[i] = pixel_bgra_of(pixel_bgra_getb(dark[i]),
+                                                   pixel_bgra_getg(dark[i]),
+                                                   pixel_bgra_getr(dark[i]),
+                                                   (uint8_t)cover);
+                        }
+                        picture = gpu_picture_create(gpu, dark, w, h);
+                    }
+                }
+            }
+            free(dark);
+            gle_warnif(!DeleteObject(dib));
+        }
+    }
+
+    gle_warnif(!DeleteDC(dc));
+    return picture;
 }
 
 #ifndef WITHOUT_TESTS

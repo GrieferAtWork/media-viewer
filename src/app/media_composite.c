@@ -191,10 +191,8 @@ static bool composite_vector(Media* m, HDC dc, pixel_bgra* dst, int world_w, int
     if (m->_handler && m->_handler->raster &&
         m->_handler->raster(m->_vec_ctx, &m->_vec_raster, &req, NULL, NULL) == LOAD_OK) {
         /* The raster is at the pane's size: the device presents it, and does the
-           scaling of every view of it. An overlay keeps the CPU composite. */
-        GpuRenderer* pane_gpu = render_gpu_visible(window_render(m->_owner_window));
-        GpuRenderer* gpu = loading ? NULL : pane_gpu;
-        if (!gpu && pane_gpu) gpu_hide(pane_gpu);
+           scaling of every view of it. */
+        GpuRenderer* gpu = render_gpu_visible(window_render(m->_owner_window));
         GpuPicture* raster_picture = gpu ? gpu_picture_create(gpu, m->_vec_raster.bgra,
                                                               pane->w, pane->h) : NULL;
         if (raster_picture) {
@@ -204,10 +202,16 @@ static bool composite_vector(Media* m, HDC dc, pixel_bgra* dst, int world_w, int
                 return true;
         }
 
+        if (gpu) gpu_hide(gpu);   /* the CPU paints this raster */
+
         if (x1 > x0 && y1 > y0)
             scale_composite(&m->_vec_raster, pane->w, pane->h, KERNEL_NEAREST,
                             vb, world_w, pane->x, pane->y, x0, y0, x1, y1, &bg);
     } else {
+        /* The error view and its controls are the CPU's. */
+        GpuRenderer* gpu = render_gpu_visible(window_render(m->_owner_window));
+        if (gpu) gpu_hide(gpu);
+
         error_set(&m->_error, "%s", util_last_error());
         m->_rect_x0 = m->_rect_y0 = m->_rect_x1 = m->_rect_y1 = 0;
         media_overlay_draw_error(&m->_overlay, m->_owner_window, dc,
@@ -353,11 +357,6 @@ bool media_composite(Media* m, HDC dc, pixel_bgra* dst, int world_w, int world_h
     /* A text media is the pane: the composite fills the area it sits on and the
        pane's own pixels come from Scintilla. */
     if (media_kind(m) == KIND_TEXT && textview_has_document(&m->_textview)) {
-        /* The text pane covers the display area: the media pane has nothing to
-            show and stays out of the way. */
-        GpuRenderer* pane_gpu = render_gpu_visible(window_render(m->_owner_window));
-        if (pane_gpu) gpu_hide(pane_gpu);
-
         int vx = (world_w - client_w) / 2;
         int vy = (world_h - client_h) / 2;
         *view_x = vx; *view_y = vy;
@@ -374,11 +373,11 @@ bool media_composite(Media* m, HDC dc, pixel_bgra* dst, int world_w, int world_h
     }
 
     /* A media rect the pane's swap chain owns: only the backdrop around it is
-       painted here, every sample of the picture comes from the device. An
-       overlay drawn over the media means the CPU composite paints the whole
-       area, as it always has. */
+       painted here, every sample of the picture comes from the device - a preview
+       of a media still decoding included. An item whose load failed paints its
+       error view on the CPU, which takes the pane out of the way. */
     GpuRenderer* gpu = render_gpu_visible(window_render(m->_owner_window));
-    if (gpu && !loading && media_has_pixels(m)) {
+    if (gpu && !media_error_text(m)[0]) {
         int vx = (world_w - client_w) / 2;
         int vy = (world_h - client_h) / 2;
         *view_x = vx; *view_y = vy;
@@ -386,7 +385,10 @@ bool media_composite(Media* m, HDC dc, pixel_bgra* dst, int world_w, int world_h
 
         paint_media_backdrop(m, vb, world_w, vx, vy, areas, 0, 0, 0, 0, c);
         media_scene_reset(m);
-        if (media_composite_device(m, gpu, pane, areas, c)) return true;
+        if (media_composite_device(m, gpu, pane, areas, c)) {
+            media_overlay_hide_error_buttons(&m->_overlay);
+            return true;
+        }
     }
 
     /* The CPU paints the media rect: the pane is put out of the way and whatever

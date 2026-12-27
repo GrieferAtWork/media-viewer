@@ -105,13 +105,17 @@ unit under the cursor is (a, b), per pane X in {A, B}:
 
 at every composite, per pane X in {A, B}:
     CURR.X has something to display        paint CURR.X, release PREV.X; while the item
-                                           only shows a preview of itself, `media_composite`
-                                           draws the "Loading..." text on top of it
+                                           only shows a preview of itself, the "Loading..."
+                                           text goes on top of it
     CURR.X is absent                       release PREV.X: no pane for X
     otherwise                              paint PREV.X, draw CURR.X's "Loading..." over it
     nothing painted, a side decoding       blank area plus that side's "Loading..."
     nothing painted, no side decoding      the display area is empty
 ```
+
+The "Loading..." text of a pane whose media rect the device draws is handed to the
+pane as its overlay before the composite runs, not lettered into the scene
+(`doc/gpu.md`).
 
 "has something to display" is `media_item_present(m)`: pixels, a video frame, a
 vector raster, a text pane, or the error text in their place - true only once

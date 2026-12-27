@@ -102,6 +102,8 @@ struct GpuRenderer {
 
     GpuPicture*     _pending_picture;  /* [0..1] [owned] the picture the pane holds for the next frame */
     GpuDraw         _pending;                  /* the frame gpu_present draws */
+    GpuPicture*     _overlay;                  /* [0..1] [owned] text centred over the media */
+    ID3D11BlendState* _overlay_blend;          /* [1..1] [owned] premultiplied ink over what is there */
     bool            _pending_new;              /* _pending has not been drawn yet */
     int             _origin_x, _origin_y;      /* client coords of the pane: the tile anchor */
     MediaBg         _background;               /* what the media's transparent pixels fall into */

@@ -103,6 +103,11 @@ void gpu_hide(GpuRenderer* gpu);
 void gpu_queue(GpuRenderer* gpu, const GpuDraw* draw);
 void gpu_present(GpuRenderer* gpu);
 
+/* Text centred over whatever the pane draws: `overlay` holds premultiplied ink
+ * with its coverage in alpha, and is borrowed - the renderer keeps its own
+ * reference. NULL takes the overlay away. The frame is presented again with it. */
+void gpu_set_overlay(GpuRenderer* gpu, const GpuPicture* overlay);
+
 /* A picture copied back into an image: what the CPU composite needs when the
    switch has been turned off. */
 bool gpu_picture_image(GpuRenderer* gpu, const GpuPicture* p, Image* out);
@@ -132,6 +137,7 @@ int         test_gpu_upload_count(GpuRenderer* gpu);       /* pictures ever copi
 int         test_gpu_video_draw_count(GpuRenderer* gpu);   /* frames drawn from a decoder surface */
 long long   test_gpu_present_count(GpuRenderer* gpu);      /* frames the swap chain showed */
 bool        test_gpu_is_visible(GpuRenderer* gpu);         /* the pane window is shown */
+bool        test_gpu_has_overlay(GpuRenderer* gpu);        /* the pane holds a text overlay */
 /* The pixels the device last drew, BGRA, row-major; NULL when it drew none. */
 pixel_bgra* test_gpu_read_pixels(GpuRenderer* gpu, int* w, int* h);   // [lock]
 #endif // !WITHOUT_TESTS

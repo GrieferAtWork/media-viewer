@@ -77,6 +77,23 @@ TextView* render_textview(Render* r)
     return item ? media_textview(item) : NULL;
 }
 
+/* The text the pane's device centres over what it draws: the loading message of
+   a decode that has not reached the screen. Nothing else is lettered here while
+   the pane is on the device. */
+static void note_pane_overlay(Render* r)
+{
+    GpuRenderer* gpu = render_gpu_visible(r);
+    if (!gpu) return;
+
+    Media* own = split_side_a(&r->_pipeline);
+    GpuPicture* picture = (own && media_overlay_wanted(own))
+                        ? media_overlay_picture(r->_owner_window, gpu, OVERLAY_LOADING_TEXT, true)
+                        : NULL;
+
+    gpu_set_overlay(gpu, picture);
+    if (picture) gpu_picture_destroy(gpu, picture);
+}
+
 /* Everything due since the last pass: the stages the loaders published and the
    frame each playing item produced. The UI thread's frame boundary calls this;
    nothing else takes a frame. */
@@ -420,6 +437,10 @@ void render_stage(Render* r)
             util_set_error("could not decode the status text \"%s\"", r->_status_text);
     }
 
+    /* The pane's own text goes on before anything is composed, so the device
+       presents it with the frame it queues. */
+    note_pane_overlay(r);
+
     /* Control-bar band and display area: clamped to the client area, so a
        degenerate window (1x1) still renders instead of drawing outside its
        buffer. */
@@ -450,7 +471,7 @@ void render_stage(Render* r)
 
     int area_w = areas.display.right - areas.display.left;
     int area_h = areas.display.bottom - areas.display.top;
-    if (!media_painted && wide && area_w > 0 && area_h > 0) {
+    if (!media_painted && wide && area_w > 0 && area_h > 0 && !render_gpu_visible(r)) {
         HDC dc = r->_scene_dc;
         gle_warnif(SelectObject(dc, ensure_font(r)) == HGDI_ERROR);
         gle_warnif(SetTextColor(dc, RGB(color_bgr_getr(c->text_fg),

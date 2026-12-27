@@ -237,9 +237,31 @@ static void device_view(Media* m, const PaneRect* pane, const BarAreas* areas,
     *y1 = view->y1 < areas->display.bottom ? view->y1 : areas->display.bottom;
 }
 
+/* The pane shows nothing but the display background: no media rect, no refinement. */
+static bool pane_holds_background(Media* m, GpuRenderer* gpu, const PaneRect* pane,
+                                  const Config* c)
+{
+    MediaBg bg;
+    pane_background(c, m->_owner_window, &bg);
+
+    RECT area;
+    area.left  = pane->x; area.top    = pane->y;
+    area.right = pane->x + pane->w; area.bottom = pane->y + pane->h;
+    gpu_place(gpu, &area, &bg, c->display_bg);
+
+    GpuDraw none;
+    memset(&none, 0, sizeof none);
+    gpu_queue(gpu, &none);
+    gpu_present(gpu);
+
+    m->_rect_x0 = m->_rect_y0 = m->_rect_x1 = m->_rect_y1 = 0;
+    media_refine_clear(&m->_refine);
+    return true;
+}
+
 /* The picture on the device, at `mw` x `mh` nominal size, painted into the media
    rect. `picture` is NULL when `decoder` is the source; the caller keeps
-   ownership of it. Returns false when the item has nothing the device can draw. */
+   ownership of it. With no source the pane holds its background alone. */
 bool media_composite_picture(Media* m, GpuRenderer* gpu, const PaneRect* pane,
                              const BarAreas* areas, const Config* c,
                              const GpuPicture* picture, ID3D11Texture2D* decoder, int subresource,
@@ -250,7 +272,7 @@ bool media_composite_picture(Media* m, GpuRenderer* gpu, const PaneRect* pane,
     app_assert(pane != NULL);
     app_assert(areas != NULL);
 
-    if (!decoder && !picture) return false;
+    if (!decoder && !picture) return pane_holds_background(m, gpu, pane, c);
     if (!decoder) { sw = gpu_picture_width(picture); sh = gpu_picture_height(picture); }
     if (sw <= 0 || sh <= 0) return false;
     if (mw <= 0 || mh <= 0) { mw = sw; mh = sh; }
@@ -286,20 +308,7 @@ bool media_composite_picture(Media* m, GpuRenderer* gpu, const PaneRect* pane,
                   sw <= (GPU_AREA_SPAN - 1) * view.dw &&
                   sh <= (GPU_AREA_SPAN - 1) * view.dh;
 
-    if (x1 <= x0 || y1 <= y0) {
-        /* The media is outside the display area: the pane shows its background. */
-        media_refine_clear(&m->_refine);
-        RECT area;
-        area.left  = pane->x; area.top    = pane->y;
-        area.right = pane->x + pane->w; area.bottom = pane->y + pane->h;
-        gpu_place(gpu, &area, &bg, c->display_bg);
-
-        GpuDraw none;
-        memset(&none, 0, sizeof none);
-        gpu_queue(gpu, &none);
-        gpu_present(gpu);
-        return true;
-    }
+    if (x1 <= x0 || y1 <= y0) return pane_holds_background(m, gpu, pane, c);
 
     if (refine) {
         /* The rect becomes a texture on the device: cells a pan carried over keep

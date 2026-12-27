@@ -326,6 +326,7 @@ static void draw_picture(GpuRenderer* gpu, ID3D11RenderTargetView* rt,
     ID3D11SamplerState* sampler = draw->linear ? gpu->_linear : gpu->_nearest;
 
     gpu->_context->lpVtbl->OMSetRenderTargets(gpu->_context, 1, &rt, NULL);
+    gpu->_context->lpVtbl->OMSetBlendState(gpu->_context, NULL, NULL, 0xffffffff);
 
     /* The viewport is the rect: the shader only sees the pixels it paints. */
     D3D11_VIEWPORT vp;
@@ -380,6 +381,68 @@ void gpu_paint_target(GpuRenderer* gpu, GpuPicture* target, const GpuDraw* draw,
                  false);
 }
 
+/* The text overlay, centred in the pane and composited over the media: its
+   texels carry premultiplied ink, so the blend state leaves the untouched ones
+   exactly as the media drew them. A texture bigger than the pane loses the
+   parts that fall outside it; the grid mapping keeps the visible texels at
+   their own pixels. */
+static void draw_overlay(GpuRenderer* gpu, const GpuPicture* overlay)
+{
+    int rx0 = (gpu->_width  - overlay->w) / 2;
+    int ry0 = (gpu->_height - overlay->h) / 2;
+    int rx1 = rx0 + overlay->w;
+    int ry1 = ry0 + overlay->h;
+    int vx0 = rx0 < 0 ? 0 : rx0;
+    int vy0 = ry0 < 0 ? 0 : ry0;
+    int vx1 = rx1 > gpu->_width  ? gpu->_width  : rx1;
+    int vy1 = ry1 > gpu->_height ? gpu->_height : ry1;
+    if (vx1 <= vx0 || vy1 <= vy0) return;
+
+    GpuUniforms uniforms;
+    memset(&uniforms, 0, sizeof uniforms);
+    uniforms.rect_x0 = rx0;
+    uniforms.rect_y0 = ry0;
+    uniforms.src_w   = overlay->w;
+    uniforms.src_h   = overlay->h;
+    uniforms.grid_w  = overlay->w;
+    uniforms.grid_h  = overlay->h;
+    uniforms.nearest = 1;
+
+    D3D11_VIEWPORT vp;
+    vp.TopLeftX = (FLOAT)vx0;
+    vp.TopLeftY = (FLOAT)vy0;
+    vp.Width    = (FLOAT)(vx1 - vx0);
+    vp.Height   = (FLOAT)(vy1 - vy0);
+    vp.MinDepth = 0.0f;
+    vp.MaxDepth = 1.0f;
+
+    gpu->_context->lpVtbl->OMSetRenderTargets(gpu->_context, 1, &gpu->_target_view, NULL);
+    gpu->_context->lpVtbl->OMSetBlendState(gpu->_context, gpu->_overlay_blend, NULL, 0xffffffff);
+    gpu->_context->lpVtbl->RSSetViewports(gpu->_context, 1, &vp);
+    gpu->_context->lpVtbl->UpdateSubresource(gpu->_context, (ID3D11Resource*)gpu->_uniforms, 0,
+                                             NULL, &uniforms, 0, 0);
+    gpu->_context->lpVtbl->VSSetConstantBuffers(gpu->_context, 0, 1, &gpu->_uniforms);
+    gpu->_context->lpVtbl->PSSetConstantBuffers(gpu->_context, 0, 1, &gpu->_uniforms);
+    gpu->_context->lpVtbl->VSSetShader(gpu->_context, gpu->_vs, NULL, 0);
+    gpu->_context->lpVtbl->PSSetShader(gpu->_context, gpu->_ps, NULL, 0);
+    gpu->_context->lpVtbl->PSSetShaderResources(gpu->_context, 0, 1, &overlay->view);
+    gpu->_context->lpVtbl->PSSetSamplers(gpu->_context, 0, 1, &gpu->_nearest);
+    gpu->_context->lpVtbl->IASetInputLayout(gpu->_context, gpu->_quad_layout);
+
+    UINT stride = sizeof(float) * 2;
+    UINT offset = 0;
+    gpu->_context->lpVtbl->IASetVertexBuffers(gpu->_context, 0, 1, &gpu->_quad, &stride, &offset);
+    gpu->_context->lpVtbl->Draw(gpu->_context, 3, 0);
+}
+
+void gpu_set_overlay(GpuRenderer* gpu, const GpuPicture* overlay)
+{
+    app_assert(gpu != NULL);
+    if (gpu->_overlay) gpu_picture_destroy(gpu, gpu->_overlay);
+    gpu->_overlay = overlay ? gpu_picture_copy(gpu, overlay) : NULL;
+    gpu->_pending_new = true;
+}
+
 /* The queued frame drawn again into the pane: the picture it names changed in
    place, so the pane has to sample it once more. */
 void gpu_refresh(GpuRenderer* gpu)
@@ -422,6 +485,7 @@ void gpu_present(GpuRenderer* gpu)
         vp.MaxDepth = 1.0f;
 
         gpu->_context->lpVtbl->OMSetRenderTargets(gpu->_context, 1, &gpu->_target_view, NULL);
+        gpu->_context->lpVtbl->OMSetBlendState(gpu->_context, NULL, NULL, 0xffffffff);
         gpu->_context->lpVtbl->RSSetViewports(gpu->_context, 1, &vp);
 
         /* The display area around the media rect. */
@@ -436,6 +500,8 @@ void gpu_present(GpuRenderer* gpu)
                                            &draw, picture, rx0, ry0, rx1, ry1, src_w, src_h,
                                            gpu->_origin_x, gpu->_origin_y, true);
         }
+
+        if (gpu->_overlay) draw_overlay(gpu, gpu->_overlay);
 
         gpu->_context->lpVtbl->Flush(gpu->_context);
         if (gpu->_back)
@@ -475,6 +541,12 @@ int test_gpu_device_holders(GpuRenderer* gpu)
 {
     app_assert(gpu != NULL);
     return (int)gpu->_holders;
+}
+
+bool test_gpu_has_overlay(GpuRenderer* gpu)
+{
+    app_assert(gpu != NULL);
+    return gpu->_overlay != NULL;
 }
 
 void test_gpu_tile_anchor(const GpuRenderer* gpu, int* x, int* y)
@@ -691,6 +763,22 @@ GpuRenderer* gpu_create(Window* owner_window)   // [lock]
 
     gpu->_nearest = make_sampler(gpu->_device, D3D11_FILTER_MIN_MAG_MIP_POINT);
     gpu->_linear  = make_sampler(gpu->_device, D3D11_FILTER_MIN_MAG_MIP_LINEAR);
+
+    /* The overlay's texels hold premultiplied ink, so adding them to the target
+     * composites the text over the media. */
+    D3D11_BLEND_DESC blend;
+    memset(&blend, 0, sizeof blend);
+    blend.RenderTarget[0].BlendEnable        = TRUE;
+    blend.RenderTarget[0].SrcBlend           = D3D11_BLEND_ONE;
+    blend.RenderTarget[0].DestBlend          = D3D11_BLEND_INV_SRC_ALPHA;
+    blend.RenderTarget[0].BlendOp            = D3D11_BLEND_OP_ADD;
+    blend.RenderTarget[0].SrcBlendAlpha      = D3D11_BLEND_ONE;
+    blend.RenderTarget[0].DestBlendAlpha     = D3D11_BLEND_INV_SRC_ALPHA;
+    blend.RenderTarget[0].BlendOpAlpha       = D3D11_BLEND_OP_ADD;
+    blend.RenderTarget[0].RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
+    shaders &= SUCCEEDED(gpu->_device->lpVtbl->CreateBlendState(gpu->_device, &blend,
+                                                                 &gpu->_overlay_blend));
+
     if (!shaders || !gpu->_nearest || !gpu->_linear) {
         gpu_destroy(gpu);
         util_set_error("could not build the media pane's shaders");
@@ -720,6 +808,8 @@ void gpu_destroy(GpuRenderer* gpu)
 
     if (gpu->_pending_picture)
         gpu_picture_destroy(gpu, gpu->_pending_picture);
+    if (gpu->_overlay)
+        gpu_picture_destroy(gpu, gpu->_overlay);
 
     if (gpu->_processor_out)    gpu->_processor_out->lpVtbl->Release(gpu->_processor_out);
     if (gpu->_processor)        gpu->_processor->lpVtbl->Release(gpu->_processor);
@@ -732,6 +822,7 @@ void gpu_destroy(GpuRenderer* gpu)
     if (gpu->_uniforms)         gpu->_uniforms->lpVtbl->Release(gpu->_uniforms);
     if (gpu->_quad)             gpu->_quad->lpVtbl->Release(gpu->_quad);
     if (gpu->_quad_layout)      gpu->_quad_layout->lpVtbl->Release(gpu->_quad_layout);
+    if (gpu->_overlay_blend)    gpu->_overlay_blend->lpVtbl->Release(gpu->_overlay_blend);
     if (gpu->_linear)           gpu->_linear->lpVtbl->Release(gpu->_linear);
     if (gpu->_nearest)          gpu->_nearest->lpVtbl->Release(gpu->_nearest);
     if (gpu->_ps)               gpu->_ps->lpVtbl->Release(gpu->_ps);

@@ -91,10 +91,11 @@ of windows can exist.
 that viewport is the scene.
 
 ```
-render_stage()   apply pipeline stages -> bar band -> the unit's panes
+render_stage()   apply pipeline stages -> pane overlay text -> bar band -> the unit's panes
                  (display background around the media rect, media composited over the
                  media background inside it, side B's pane over its area, the
-                 "Loading..." text of every side still decoding) ->
+                 "Loading..." text of every side still decoding; on a pane the device draws,
+                  that text is the pane's overlay, set before the composite) ->
                  display background where nothing was painted
 render_commit()  one BitBlt of the viewport to the window; with the media's own
                  type set to `d3d11` and a picture queued, the media pane's swap chain is presented too
