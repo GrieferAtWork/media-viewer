@@ -2,8 +2,8 @@
 
 A video is the media whose loader thread runs no format handler: the worker sniffs the
 file, finds `KIND_VIDEO`, and plays it through FFmpeg. The loader thread **is** the
-decoder thread - it creates the `Video`, opens the container and runs every decode
-round. Everything a video holds is private to the video component: `video.h` keeps
+decoder thread - it creates the `Video`, opens a read head per stream and runs every
+decode round. Everything a video holds is private to the video component: `video.h` keeps
 `Video` opaque, `video_decoder.h` is the internal header shared by `video.c` and
 `video_decoder.c`. The UI thread talks to it only through the `video_*` entry points.
 doc/index.md.
@@ -12,9 +12,10 @@ doc/index.md.
 
 - **Loader thread** (`doc/loaderthread.md`). The only reader of the file and the only
   caller of FFmpeg. `video_open()` (in `video.c`) runs `decoder_open()`
-  (`video_decoder.c`): open the container, pick the best video and audio streams, open
-  both decoders and publish the state under `_lock` (`_ready`, `_width`/`_height`,
-  `_duration_ms`, `_frame_delay_ms`, `_has_audio`, `_audio_rate`). `video_work()` is one
+  (`video_decoder.c`): open one container per read head, pick the best video and audio
+  streams, open both decoders and publish the state under `_lock` (`_ready`,
+  `_width`/`_height`, `_duration_ms`, `_frame_delay_ms`, `_has_audio`, `_audio_rate`).
+  `video_work()` is one
   round: a pending `_seek_ms` first, otherwise packets until both buffers reach the
   horizon. The worker first asks the shell thumbnail cache for the file's picture -
   before FFmpeg opens the container - then publishes one stage: geometry, or the
@@ -27,7 +28,10 @@ doc/index.md.
   produced: `video_harvest` moves frames to the screen and PCM to the sink.
 
 Nothing is pre-loaded: the file is walked packet by packet, so only the lookahead is
-ever in memory.
+ever in memory. Each stream has its own `ReadHead`: its own `AVFormatContext`, hence its
+own file position, its own queue of that stream's packets and the decoder it feeds. The
+two heads move independently - an audio track stored after hours of video is reached by
+seeking the audio head while the video head stays where it is.
 
 A packet is handed to a decoder with `avcodec_send_packet`. `AVERROR(EAGAIN)` means it
 still holds the packet sent before that one: its pictures are read out first and the
@@ -36,23 +40,31 @@ picture the decoder has is taken with `avcodec_receive_frame` until it returns n
 
 ## Lookahead
 
-`video-decode-ahead` (10..60000 ms, default 250) is how far ahead of `_play_ms` both
-buffers are kept. `_video_to_ms` and `_audio_to_ms` are the display times of the last
-frame and the last audio frame the decoder read; it keeps reading packets until both
-reach `_play_ms + _ahead_ms` (or a seek is pending, or the container is exhausted). The
-buffers themselves grow as needed - the horizon is the only limit. A command or a frame
+`video-decode-ahead` (10..60000 ms, default 250) is how far ahead of `_play_ms` the
+buffers are kept. Each head reads until its queue reaches `_play_ms + _ahead_ms -
+_run_ms` in file time, never less than `_ahead_ms`; the audio head reads one frame
+interval further. `_video_to_ms` and `_audio_to_ms` are the display times of the last
+frame and the last audio frame the decoder read. The PCM buffer grows as needed; the
+frame ring does not: it holds at most `_frame_limit`
+pictures, `_ahead_ms` divided by the frame interval plus two, and a full ring stops the
+decode until `video_harvest` empties it. A command or a frame
 tick wakes the worker through `loader_wake()`. A published stage posts a `WM_APP`
 nudge (`doc/loaderthread.md`), and so does a frame whose stamp is at or before `_play_ms`
 while the item is paused; a frame boundary posts nothing. With nothing to do the worker
 blocks on `_queue_event`: an idle video costs no CPU.
 
-With `loop-videos` on and the item playing, the end of the container is not the end of
-the decode: at EOF the packets are flushed, the container is seeked back to its earliest
-stream start, both decoders' buffers are flushed and `_run_ms` grows by `_duration_ms`.
-The next run's frames and PCM therefore sit in the buffers with stamps one duration
-higher, so the ring is already full when the position reaches the wrap. A paused item
-stays at its last frame; a container with no reported length, or one that cannot be
-seeked, stays exhausted.
+With `loop-videos` on and the item playing, the end of the video head is not the end of
+the decode: once every picture of the file has been read and neither queue holds a
+packet, the audio head reads the PCM of the run it has not queued yet, both decoders are
+flushed with a NULL packet, both heads are told to resume at `_base_ms` and `_run_ms`
+grows by `_duration_ms`. The next run's frames and PCM therefore sit in the buffers with
+stamps one duration higher, so the ring is already full when the position reaches the
+wrap. A paused item stays at its last frame; a container with no reported length stays
+exhausted.
+
+A head seeks only when it is next asked to read: `_want_ms` holds the file time to
+resume at, `head_fill` calls `avformat_seek_file` backwards to it, flushes that head's
+decoder and empties its queue before reading again.
 
 ## Decoders
 
@@ -73,7 +85,10 @@ is freed) instead of `av_hwdevice_ctx_create`, the decoder holds a reference to 
 renderer (`gpu_hold_device`/`gpu_release_device`, taken when the renderer pointer is
 captured) until its context is closed, and
 `gpu_ffmpeg_lock`/`gpu_ffmpeg_unlock`
-guard its device context. A frame that then comes out as `AV_PIX_FMT_D3D11` is passed on
+guard its device context. `ctx->extra_hw_frames` is set before opening a hwaccel
+decoder to the number of pictures the app can hold at once: the ring's limit
+(`video-decode-ahead` divided by the frame interval, plus two) plus the frame on screen
+and the one still leaving the decoder. A frame that then comes out as `AV_PIX_FMT_D3D11` is passed on
 unchanged: the pane draws it through its video processor and nothing is copied back to
 memory.
 
@@ -85,8 +100,9 @@ stream start (`_base_ms`), plus `_run_ms` - the offset of the run being read, on
 duration per loop; a frame without a pts is timed as its index times the exact frame
 interval. Frames sit oldest-first in `_frames` as `VideoFrame { frame, pts_ms }`;
 a picture decoded while `_seek_ms` is pending is freed before it joins the ring.
-`video_harvest` moves every frame whose stamp is at or before `_play_ms` into `_shown`
-and compacts the ring. `_shown_ms` is the stamp of the picture that moved there; emptying
+Every push first releases the frames whose stamp is at or before `_play_ms` except the
+newest of them; that one is what `video_harvest` moves into `_shown` and compacts the
+ring around. `_shown_ms` is the stamp of the picture that moved there; emptying
 the ring (a seek, a loop restart) or a soft rewind sets it to -1, so the frame still on
 screen is never counted as one the decoder produced for the new position. `media.c` holds
 a view of `_shown` and scales it for the screen itself with `sws_scale` (doc/media.md).
@@ -154,7 +170,7 @@ timed against is `render_paced_media()`: the pipeline's own media, even while a
 backdrop still paints its pane (`doc/split.md`).
 
 `video_seek` clamps to the duration, clears both buffers, flushes the sink and wakes the
-decoder with the target. The decoder seeks the container backwards, which rewinds to the
+decoder with the target. Both heads then seek backwards in the file, which rewinds to the
 keyframe before the target: the frames in between are decoded as references and
 discarded - a hwaccel reference is released straight from its surface, only a queued
 picture is copied back to memory - and the frame that reaches the target is queued with

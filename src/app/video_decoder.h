@@ -23,16 +23,32 @@ typedef struct VideoFrame {
     int64_t   pts_ms;    /* display time inside the file */
 } VideoFrame;
 
+/* One stream's read head: its own handle on the container, hence its own file
+ * position, its own queue of that stream's packets, and the decoder it feeds.
+ * The two heads move independently: an audio track stored after hours of video
+ * is reached by seeking the audio head without the video head moving. */
+typedef struct ReadHead {
+    AVFormatContext*  _fmt;      /* [1..1] [owned] the container this head reads */
+    AVCodecContext*   _codec;    /* [0..1] [owned] the decoder this head feeds */
+    int               _stream;   /* [1..1] [const] stream this head reads */
+    AVPacket**        _pkts;     /* [owned] [0.._count] [owned] queued packets, oldest first */
+    size_t            _count;    /* packets in _pkts */
+    size_t            _space;    /* slots allocated in _pkts */
+    int64_t           _to_ms;    /* file time of the last packet queued: -1 before the first */
+    int64_t           _want_ms;  /* file time to resume reading at: -1 when no seek is pending */
+    bool              _eof;      /* this head's container has no more packets */
+} ReadHead;
+
 /* Everything FFmpeg holds between the file and the buffers. Only the loader
  * thread that runs the decode touches it. */
 typedef struct Decoder {
     Video*            _video;          /* [1..1] [const] the item this decoder belongs to */
     const LibFFmpeg*  _ff;             /* [1..1] [const] the bound FFmpeg singleton */
-    AVFormatContext*  _fmt;            /* [0..1] [owned] the container */
-    AVCodecContext*   _vcodec;         /* [0..1] [owned] the video decoder */
-    AVCodecContext*   _acodec;         /* [0..1] [owned] [valid_if(_astream >= 0)] the audio decoder */
-    AVFrame*          _frame;          /* [0..1] [owned] scratch frame for the audio decoder */
-    AVPacket*         _pkt;            /* [0..1] [owned] scratch packet */
+    AVFormatContext*  _fmt;            /* [0..1] [owned] the container the metadata comes from */
+    ReadHead          _vhead;          /* [owned] the video stream's read head */
+    ReadHead          _ahead;          /* [0..1] [owned] [valid_if(_astream >= 0)] the audio stream's head */
+    int               _vstream;        /* [1..1] [const] index of the video stream */
+    int               _astream;        /* [1..1] [const] index of the audio stream, -1 without one */
     enum AVPixelFormat _hw_format;     /* format the GPU hands over, NONE when the decoder works in software */
     GpuRenderer*      _gpu;            /* [0..1] the pane renderer whose device the
                                         * decoder shares; NULL when the picture is composed on the CPU.
@@ -40,11 +56,11 @@ typedef struct Decoder {
     SwrContext*       _swr;            /* [0..1] [owned] decoder audio -> s16 stereo */
     short*            _pcm;            /* [0..1] [owned] resampled audio scratch */
     size_t            _pcm_space;      /* [valid_if(_pcm)] samples the scratch holds */
-    int               _vstream;        /* [1..1] [const] index of the video stream */
-    int               _astream;        /* [1..1] [const] index of the audio stream, -1 without one */
+    AVFrame*          _frame;          /* [0..1] [owned] scratch frame for the audio decoder */
     int64_t           _base_ms;        /* [const] start time of the earliest stream */
-    int64_t           _drop_before_pts;/* audio frames before this pts are not played */
+    int64_t           _drop_before_pts;/* audio packets before this pts are not played */
     int               _frames_decoded; /* frames produced: fallback for a missing pts */
+    int               _ring_frames;    /* most pictures the frame ring holds at once */
 } Decoder;
 
 struct Video {
@@ -68,10 +84,12 @@ struct Video {
     int           _width, _height; /* [lock(_lock)] [valid_if(_ready)] source frame size */
     int           _duration_ms;    /* [lock(_lock)] length of the file, 0 when unknown */
     int           _frame_delay_ms; /* [lock(_lock)] frame interval, rounded down */
+    int           _frame_limit;    /* [lock(_lock)] most frames _frames holds at once:
+                                    * the lookahead window, plus the frames outside it. At least 1 */
     bool          _has_audio;      /* [lock(_lock)] an audio stream is decoded */
     int           _audio_rate;     /* [lock(_lock)] [valid_if(_has_audio)] its sample rate */
     bool          _playing;        /* [lock(_lock)] the position advances with time */
-    bool          _eof;            /* [lock(_lock)] the container is exhausted */
+    bool          _eof;            /* [lock(_lock)] both read heads are exhausted */
     int64_t       _play_ms;        /* [lock(_lock)] playback position inside the file */
     int64_t       _run_ms;         /* [lock(_lock)] display-time offset of the run being
                                     * read: 0 for the first pass, one duration per loop.
@@ -97,10 +115,10 @@ struct Video {
                                     * first sample the sink took in after its clock was reset */
     bool          _audio_new;      /* [lock(_lock)] the anchor is not settled yet */
 
-    int64_t       _video_to_ms;    /* [lock(_lock)] display time of the last frame the decoder
+    int64_t       _video_to_ms;    /* [lock(_lock)] display time of the last frame the video head
                                     * read: how far the frame buffer reaches */
     int64_t       _audio_to_ms;    /* [lock(_lock)] [valid_if(_has_audio)] display time of the
-                                    * last audio frame the decoder read */
+                                    * last audio frame the audio head read */
     int64_t       _audio_end_ms;   /* [lock(_lock)] [valid_if(_has_audio)] display time the
                                     * decoded audio runs up to: the end of that frame */
 
