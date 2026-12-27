@@ -1107,65 +1107,68 @@ static void t15_62_every_control_fills_its_row(void)
     int band = 2 * icon + gap;
     int total = 0, checked = 0;
 
-    for (int i = 0; i < config_key_count(); ++i) {
-        const ConfigKey* key = &table[i];
-        if (!key->tab) continue;
-        ++total;
+    for (int t = 0; t < test_settings_tab_count(s); ++t) {
+        const char* tab = test_settings_tab_id(s, t);
+        test_settings_tab(s, tab);
 
-        test_settings_tab(s, key->tab);
+        for (int i = 0; i < config_key_count(); ++i) {
+            const ConfigKey* key = &table[i];
+            if (!key->tab || _stricmp(key->tab, tab) != 0) continue;
+            ++total;
 
-        HWND edge = test_settings_control(s, key->name);
-        if (key->kind == CFG_COLOUR)
-            edge = test_settings_swatch_button(s, key->name);
-        else if (key->kind == CFG_INT)
-            edge = test_settings_spin(s, key->name);
-        else if (key->kind == CFG_BINDING) {
-            int chips = test_settings_chip_count(s, key->name);
-            if (chips > 0) edge = test_settings_chip(s, key->name, chips - 1);
+            HWND edge = test_settings_control(s, key->name);
+            if (key->kind == CFG_COLOUR)
+                edge = test_settings_swatch_button(s, key->name);
+            else if (key->kind == CFG_INT)
+                edge = test_settings_spin(s, key->name);
+            else if (key->kind == CFG_BINDING) {
+                int chips = test_settings_chip_count(s, key->name);
+                if (chips > 0) edge = test_settings_chip(s, key->name, chips - 1);
+            }
+            expect(edge != NULL, "'%s' has no control", key->name);
+            if (!edge) continue;
+
+            RECT rc;
+            expect(app_GetWindowRect(test_app(), edge, &rc), "the '%s' control has no rectangle", key->name);
+            POINT tl = { rc.left, rc.top };
+            POINT tr = { rc.right, rc.top };
+            expect(app_ScreenToClient(test_app(), s->_hwnd, &tl),
+                   "the '%s' control is off screen", key->name);
+            expect(app_ScreenToClient(test_app(), s->_hwnd, &tr),
+                   "the '%s' control is off screen", key->name);
+
+            int right = s->_pad + s->_panel_w - band;
+            expect(tr.x == right, "the '%s' control stops %d px short of the glyph band",
+                  key->name, right - tr.x);
+            expect(tl.x > s->_pad, "the '%s' control has no label beside it", key->name);
+
+            HWND revert = test_settings_revert(s, key->name);
+            HWND reset  = test_settings_reset(s, key->name);
+            expect(revert && reset, "the '%s' row has no revert or reset button", key->name);
+            if (!revert || !reset) continue;
+
+            RECT gr;
+            expect(app_GetWindowRect(test_app(), revert, &gr), "the '%s' revert button has no rectangle", key->name);
+            POINT gt = { gr.left, gr.top };
+            POINT gb = { gr.right, gr.bottom };
+            expect(app_ScreenToClient(test_app(), s->_hwnd, &gt) && app_ScreenToClient(test_app(), s->_hwnd, &gb),
+                   "the '%s' revert button is off screen", key->name);
+            expect(gt.x == s->_pad + s->_panel_w - band + gap / 2,
+                   "the revert of '%s' starts %d px from the band edge instead of %d",
+                   key->name, gt.x - (s->_pad + s->_panel_w - band), gap / 2);
+            expect(gr.right - gr.left == icon && gr.bottom - gr.top == icon,
+                   "the revert of '%s' is %dx%d instead of %d px", key->name,
+                   gr.right - gr.left, gr.bottom - gr.top, icon);
+            expect(gt.y == tl.y, "the revert of '%s' is not level with its row", key->name);
+
+            expect(app_GetWindowRect(test_app(), reset, &gr), "the '%s' reset button has no rectangle", key->name);
+            POINT rt = { gr.right, gr.top };
+            expect(app_ScreenToClient(test_app(), s->_hwnd, &rt), "the '%s' reset button is off screen", key->name);
+            expect(rt.x == s->_pad + s->_panel_w,
+                   "the reset of '%s' stops %d px short of the page edge",
+                   key->name, s->_pad + s->_panel_w - rt.x);
+            ++checked;
         }
-        expect(edge != NULL, "'%s' has no control", key->name);
-        if (!edge) continue;
-
-        RECT rc;
-        expect(app_GetWindowRect(test_app(), edge, &rc), "the '%s' control has no rectangle", key->name);
-        POINT tl = { rc.left, rc.top };
-        POINT tr = { rc.right, rc.top };
-        expect(app_ScreenToClient(test_app(), s->_hwnd, &tl),
-               "the '%s' control is off screen", key->name);
-        expect(app_ScreenToClient(test_app(), s->_hwnd, &tr),
-               "the '%s' control is off screen", key->name);
-
-        int right = s->_pad + s->_panel_w - band;
-        expect(tr.x == right, "the '%s' control stops %d px short of the glyph band",
-              key->name, right - tr.x);
-        expect(tl.x > s->_pad, "the '%s' control has no label beside it", key->name);
-
-        HWND revert = test_settings_revert(s, key->name);
-        HWND reset  = test_settings_reset(s, key->name);
-        expect(revert && reset, "the '%s' row has no revert or reset button", key->name);
-        if (!revert || !reset) continue;
-
-        RECT gr;
-        expect(app_GetWindowRect(test_app(), revert, &gr), "the '%s' revert button has no rectangle", key->name);
-        POINT gt = { gr.left, gr.top };
-        POINT gb = { gr.right, gr.bottom };
-        expect(app_ScreenToClient(test_app(), s->_hwnd, &gt) && app_ScreenToClient(test_app(), s->_hwnd, &gb),
-               "the '%s' revert button is off screen", key->name);
-        expect(gt.x == s->_pad + s->_panel_w - band + gap / 2,
-               "the revert of '%s' starts %d px from the band edge instead of %d",
-               key->name, gt.x - (s->_pad + s->_panel_w - band), gap / 2);
-        expect(gr.right - gr.left == icon && gr.bottom - gr.top == icon,
-               "the revert of '%s' is %dx%d instead of %d px", key->name,
-               gr.right - gr.left, gr.bottom - gr.top, icon);
-        expect(gt.y == tl.y, "the revert of '%s' is not level with its row", key->name);
-
-        expect(app_GetWindowRect(test_app(), reset, &gr), "the '%s' reset button has no rectangle", key->name);
-        POINT rt = { gr.right, gr.top };
-        expect(app_ScreenToClient(test_app(), s->_hwnd, &rt), "the '%s' reset button is off screen", key->name);
-        expect(rt.x == s->_pad + s->_panel_w,
-               "the reset of '%s' stops %d px short of the page edge",
-               key->name, s->_pad + s->_panel_w - rt.x);
-        ++checked;
     }
 
     expect(checked == total, "only %d of %d keys with a tab were measured",
