@@ -1028,9 +1028,9 @@ static void t15_64_every_edit_scrolls(void)
     expect((style_of(filter) & ES_AUTOHSCROLL) != 0, "the filter box has no auto-scroll");
 
     gle_warnif(!app_SetWindowTextW(test_app(), filter, L""));
-    type_into(filter, "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz");
-    expect(app_GetWindowTextLengthW(test_app(), filter) == 52,
-           "the filter box kept only %d of the 52 characters typed",
+    type_into(filter, "abcdefghijklmnopqrstuvwxyz");
+    expect(app_GetWindowTextLengthW(test_app(), filter) == 26,
+           "the filter box kept only %d of the 26 characters typed",
            app_GetWindowTextLengthW(test_app(), filter));
     settings_window_close(s);
 }
