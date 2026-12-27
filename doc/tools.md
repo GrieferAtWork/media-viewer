@@ -82,7 +82,7 @@ shader-embed.exe <source.hlsl> <output.h>
 
 Compiles the `VS` entry point as `vs_5_0` and the `PS` entry point as `ps_5_0` with
 `D3DCOMPILE_OPTIMIZATION_LEVEL3` and writes the two DXBC blobs into the output header
-as `g_shader_vs` / `g_shader_vs_size` and `g_shader_ps` / `g_shader_ps_size`, so the
+as `g_shader_vs` and `g_shader_ps`, so the
 app never loads `d3dcompiler.dll` at runtime. Regenerating
 `src/app/gpu_shader_code.h` from `src/app/gpu_shader.hlsl` is the only use:
 

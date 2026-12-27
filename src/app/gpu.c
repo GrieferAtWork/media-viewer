@@ -723,9 +723,9 @@ GpuRenderer* gpu_create(Window* owner_window)   // [lock]
                                                          (void**)&gpu->_video_context) != S_OK);
 
     bool shaders = SUCCEEDED(gpu->_device->lpVtbl->CreateVertexShader(gpu->_device,
-                    g_shader_vs, g_shader_vs_size, NULL, &gpu->_vs)) &&
+                    g_shader_vs, countof(g_shader_vs), NULL, &gpu->_vs)) &&
                    SUCCEEDED(gpu->_device->lpVtbl->CreatePixelShader(gpu->_device,
-                    g_shader_ps, g_shader_ps_size, NULL, &gpu->_ps));
+                    g_shader_ps, countof(g_shader_ps), NULL, &gpu->_ps));
 
     D3D11_BUFFER_DESC buffer;
     memset(&buffer, 0, sizeof buffer);
@@ -754,7 +754,7 @@ GpuRenderer* gpu_create(Window* owner_window)   // [lock]
             { "POSITION", 0, DXGI_FORMAT_R32G32_FLOAT, 0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0 }
         };
         shaders &= SUCCEEDED(gpu->_device->lpVtbl->CreateInputLayout(gpu->_device, layout, 1,
-                                                     g_shader_vs, g_shader_vs_size,
+                                                     g_shader_vs, countof(g_shader_vs),
                                                      &gpu->_quad_layout));
     }
 

@@ -16,8 +16,7 @@ static const char* header =
     "   ps_5_0). Generated artifact: regenerate with tools/shader-embed whenever\n"
     "   src/app/gpu_shader.hlsl changes. */\n"
     "#ifndef APP_GPU_SHADER_CODE_H\n"
-    "#define APP_GPU_SHADER_CODE_H\n"
-    "#include <stddef.h>\n\n";
+    "#define APP_GPU_SHADER_CODE_H\n\n";
 
 static char* read_file(const char* path, size_t* out_size)
 {
@@ -50,8 +49,7 @@ static int write_blob(FILE* out, const char* name, const ID3DBlob* blob)
             fprintf(out, "0x%02x%s", bytes[j], (j + 1 < size) ? ", " : ",");
         fprintf(out, "\n");
     }
-    fprintf(out, "};\n");
-    fprintf(out, "static const size_t %s_size = %zu;\n\n", name, size);
+    fprintf(out, "};\n\n");
     return 0;
 }
 
