@@ -132,7 +132,9 @@ Settings are read through the window the test drives: `window_config(win)`.
 | `mediatype.c`, `vieworder.c`, `vieworder_explorer.c`, `stream.c`, `anim.c`, `loader.c/.h`, `image.c`, `dec_*.c`, `media.c`, `media_overlay.c`, `media_paint.c`, `media_refine.c`, `split.c`, `split_cache.c`, `textview.c`, `transform.c`, `scale.c`, `config.c`, `util.c`, `window.c`, `render.c`, `ui_bar.c`, `ui_menu.c`, `ui_about.c`, `icons.c`, `input.c`, `reference.c`, `trash.c`, `watch.c`, `stubs.c`, `session.c` | application subsystems — each documented in `doc/` (see the index) |
 
 Artifacts: `build\selftest\` (fixtures in `build\selftest\media\`, failure dumps as
-`fail-<ID>.png`).
+`fail-<ID>.png`). The pool scans `build\selftest\fail-*` once before the first test is
+handed out and deletes the dumps of a test (`fail-<ID>.png`, `fail-<ID>-2.png`, ...)
+before that test runs.
 
 `build.bat` runs `src\tools\icon-generator\icon-generator.exe`, which regenerates
 the `.ico` files in `tools\icon-generator\icons` when stale — each of them
@@ -219,7 +221,8 @@ failure.
 Every pixel check goes through the region/image helpers, so any failure - tolerance
 based ones included - writes `build\selftest\fail-<ID>.png`: the captured frame with
 the compared region outlined in red and the offending pixel marked yellow. A second
-failure in the same test writes `fail-<ID>-2.png`, and so on. Like `expect`, the last
+failure in the same test writes `fail-<ID>-2.png`, and so on. Before a test runs, the
+pool removes every dump in `build\selftest` whose name belongs to it. Like `expect`, the last
 argument of every helper is a printf-style format: its arguments are formatted only
 when the assertion fails.
 

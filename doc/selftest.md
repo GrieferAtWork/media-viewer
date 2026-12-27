@@ -73,8 +73,9 @@ live in `build\selftest\media\private-<test id>-<thread id>` (`test_private_*` a
 there as well, since a watch covers one directory. A test that saves the config (`config_save()`, or a session end) aims it at
 its own directory with `test_config_here("<name>.ini")`, so the `.ini` beside the exe is
 untouched. Failure images (`build\selftest\fail-T<id>.png`) are review artifacts and
-stay in `build\selftest`; the two harness probe tests (`T0.1`, `T0.35`) delete the ones
-their deliberate failures write. Every assertion that inspects pixels - tolerance-based ones
+stay in `build\selftest`: before the run starts every `fail-*` file there is listed,
+and each test deletes the images named after it (`fail-<id>.png`, `fail-<id>-2.png`,
+...) before it runs. Every assertion that inspects pixels - tolerance-based ones
 included - writes one: the captured frame with the compared region outlined in red and
 the offending pixel marked yellow (`doc/harness.md`, "Assertions").
 

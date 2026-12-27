@@ -356,7 +356,76 @@ typedef struct TestPool {
     CRITICAL_SECTION lock;       /* [lock] next, running, running_count, last_take */
     LARGE_INTEGER last_take;     /* QPC reading of the most recent hand-out */
     HANDLE drain;                /* [owned] [1..1] set while no test is running */
+    char** old_fail_files;       /* [owned] [1..1] [0..old_fail_count] fail-* names in selftest_dir() */
+    int old_fail_count;          /* tests in `old_fail_files` */
 } TestPool;
+
+/* `fail-<id>.png` and `fail-<id>-<n>.png` belong to the test with that id;
+   `fail-<id>...` of a longer id does not. */
+static bool old_fail_names_test(const char* name, const char* id)
+{
+    static const char prefix[] = "fail-";
+    if (strncmp(name, prefix, sizeof(prefix) - 1) != 0) return false;
+
+    const char* rest = name + (sizeof(prefix) - 1);
+    size_t id_len = strlen(id);
+    if (strncmp(rest, id, id_len) != 0) return false;
+    rest += id_len;
+
+    if (*rest == '.') return true;         /* fail-<id>.<ext> */
+    if (*rest != '-') return false;
+    ++rest;
+    int digits = 0;
+    while (*rest >= '0' && *rest <= '9') { ++rest; ++digits; }
+    return digits > 0 && *rest == '.';     /* fail-<id>-<n>.<ext> */
+}
+
+/* Every `fail-*` review image still lying in build\selftest, read once before the
+   first test of the run starts. */
+static void test_pool_scan_failures(TestPool* pool)
+{
+    char* pattern_utf8 = heap_join_path(selftest_dir(), "fail-*");
+    if (!pattern_utf8) return;
+    wchar_t* pattern = wide_from_utf8(pattern_utf8);
+    free(pattern_utf8);
+    if (!pattern) return;
+
+    WIN32_FIND_DATAW data;
+    HANDLE find = FindFirstFileW(pattern, &data);
+    free(pattern);
+    if (find == INVALID_HANDLE_VALUE) return;   /* none: ERROR_FILE_NOT_FOUND */
+
+    int capacity = 8;
+    pool->old_fail_files = malloc((size_t)capacity * sizeof(char*));
+    while (pool->old_fail_files) {
+        if (!(data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
+            char* name = heap_dup_w(data.cFileName);
+            if (name) {
+                if (pool->old_fail_count == capacity) {
+                    capacity *= 2;
+                    char** grown = realloc(pool->old_fail_files, (size_t)capacity * sizeof(char*));
+                    if (!grown) { pool->old_fail_files = NULL; break; }
+                    pool->old_fail_files = grown;
+                }
+                pool->old_fail_files[pool->old_fail_count++] = name;
+            }
+        }
+        if (!FindNextFileW(find, &data)) break;
+    }
+    FindClose(find);
+}
+
+/* Remove the review images this test wrote in an earlier run before it runs again. */
+static void test_pool_clear_failures(const TestPool* pool, const char* id)
+{
+    for (int i = 0; i < pool->old_fail_count; ++i) {
+        if (!old_fail_names_test(pool->old_fail_files[i], id)) continue;
+        char* path = heap_join_path(selftest_dir(), pool->old_fail_files[i]);
+        if (!path) continue;
+        if (!file_delete(path)) gle_warnif(GetLastError() != ERROR_FILE_NOT_FOUND);
+        free(path);
+    }
+}
 
 static void test_pool_init(TestPool* pool, const Test** tests, int count, int workers,
                            bool force_real_windows)
@@ -372,12 +441,15 @@ static void test_pool_init(TestPool* pool, const Test** tests, int count, int wo
     app_assert(pool->drain != NULL);
     InitializeCriticalSection(&pool->lock);
     gle_warnif(!QueryPerformanceCounter(&pool->last_take));
+    test_pool_scan_failures(pool);
 }
 
 static void test_pool_fini(TestPool* pool)
 {
     DeleteCriticalSection(&pool->lock);
     if (pool->drain) CloseHandle(pool->drain);
+    for (int i = 0; i < pool->old_fail_count; ++i) free(pool->old_fail_files[i]);
+    free(pool->old_fail_files);
     free(pool->running);
     free(pool->tests);
 }
@@ -432,6 +504,7 @@ static DWORD WINAPI test_pool_worker(void* arg)
     for (;;) {
         int idx = test_pool_take(pool);
         if (idx < 0) break;
+        test_pool_clear_failures(pool, pool->tests[idx]->id);
         test_run_one(pool->tests[idx], pool->force_real_windows);
         test_pool_finish(pool, idx);
     }
