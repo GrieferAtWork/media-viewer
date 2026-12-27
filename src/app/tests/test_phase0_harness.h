@@ -11,7 +11,7 @@
    test_phase0_pixel.c the pixel type: packing, byte order and channel edits.
    -------------------------------------------------------------------------- */
 
-extern const Test phase0_tests[];        /* T0.1 - T0.9 */
+extern const Test phase0_tests[];      /* T0.1 - T0.9, T0.35, T0.36 */
 extern const Test phase0_util_tests[];   /* T0.10 - T0.32 */
 extern const Test phase0_pixel_tests[];  /* T0.33 - T0.34 */
 

@@ -51,6 +51,15 @@ typedef struct Test {
 
 #define TEST_TABLE_END                 { NULL, NULL, NULL, TEST_KIND_UNIT, false, false }
 
+/* One phase file's table: `tests` ends with a TEST_TABLE_END entry. */
+typedef struct TestTable {
+    int         phase;
+    const Test* tests;
+} TestTable;
+
+/* Every registered table, in run order. */
+const TestTable* test_registry_tables(int* count);
+
 /* Runs every registered test. `phases` (NULL = all of them) restricts the run
    to the listed phase numbers, `only_ids` (NULL = all of them) to the listed
    test ids; both filters are OR-ed. `verbose` prints a `PASS ...` line for each

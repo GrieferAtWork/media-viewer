@@ -27,11 +27,11 @@
     no pan keeps memory the window does not need. doc/gpu.md.
     -------------------------------------------------------------------------- */
 
-/* -------------------------------------------------------------- T42.19 */
+/* -------------------------------------------------------------- T42.47 */
 
 /* Ten pan steps, each compared with the CPU composite's picture of the same
    view: a step that lets the backdrop through the pane is caught here. */
-static void t42_19_every_pan_step_draws_the_media(Window* win)
+static void t42_47_every_pan_step_draws_the_media(Window* win)
 {
     Config* cfg = window_config(win);
     gpu_on(win);
@@ -621,7 +621,7 @@ static void t42_40_a_drag_lets_go_of_every_texture(Window* win)
 }
 
 const Test phase42_pan_tests[] = {
-    REAL_INTEGRATION_TEST("T42.19", "every pan step draws the media through the pane",       t42_19_every_pan_step_draws_the_media),
+    REAL_INTEGRATION_TEST("T42.47", "every pan step draws the media through the pane",       t42_47_every_pan_step_draws_the_media),
     REAL_INTEGRATION_TEST("T42.20", "presenting the same frame twice draws the same pixels", t42_20_presenting_twice_draws_the_same_frame),
     REAL_INTEGRATION_TEST("T42.21", "a media without alpha never shows the media background", t42_21_a_media_without_alpha_never_shows_the_backdrop),
     REAL_INTEGRATION_TEST("T42.22", "a 100% pan shows the media's own pixels",               t42_22_pan_at_100_percent_shows_the_media_pixels),

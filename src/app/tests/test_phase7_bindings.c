@@ -50,11 +50,11 @@ static bool bound_gesture(Command cmd, int gesture, int area)
     return false;
 }
 
-/* -------------------------------------------------------------- T7.54 */
+/* -------------------------------------------------------------- T7.105 */
 
 /* The multimedia keys are plain key codes: they run the commands the config
    binds them to, exactly like any other key. */
-static void t7_54_multimedia_keys(Window* win)
+static void t7_105_multimedia_keys(Window* win)
 {
     require_fixture_anim4_gif();
     Config* cfg = window_config(win);
@@ -552,7 +552,7 @@ static void t7_87_separator_gesture_area(void)
 }
 
 const Test phase7_binding_tests[] = {
-    INTEGRATION_TEST("T7.54", "the multimedia keys run their commands",                t7_54_multimedia_keys),
+    INTEGRATION_TEST("T7.105", "the multimedia keys run their commands",                t7_105_multimedia_keys),
     INTEGRATION_TEST("T7.55", "the mouse back and forward buttons navigate",           t7_55_mouse_back_and_forward),
     INTEGRATION_TEST("T7.56", "a media-only gesture ignores clicks in the band",       t7_56_gesture_area),
     INTEGRATION_TEST("T7.57", "a bound right click replaces the context menu",         t7_57_bound_gesture_replaces_the_menu),

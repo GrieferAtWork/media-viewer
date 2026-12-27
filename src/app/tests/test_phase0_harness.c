@@ -681,6 +681,46 @@ static void t0_35_tolerance_failure_writes_a_review_image(Window* win)
     test_frame_free(f);
 }
 
+/* -------------------------------------------------------------- T0.36 */
+
+/* `--only`, the review images and the report all key on the test id, so one id
+   must name exactly one test. Every id used more than once is listed with the
+   names of the tests that carry it. */
+static void t0_36_test_ids_are_unique(void)
+{
+    int table_count = 0;
+    const TestTable* tables = test_registry_tables(&table_count);
+    expect(table_count > 0, "the harness registered no test tables");
+
+    int total = 0;
+    for (int t = 0; t < table_count; ++t)
+        for (const Test* test = tables[t].tests; test->id; ++test) ++total;
+    expect(total > 0, "the harness registered no tests");
+
+    const Test** all = malloc((size_t)total * sizeof(const Test*));
+    expect(all != NULL, "the id list for %d tests could not be allocated", total);
+    if (!all) return;
+
+    int n = 0;
+    for (int t = 0; t < table_count; ++t)
+        for (const Test* test = tables[t].tests; test->id; ++test)
+            all[n++] = test;
+
+    int duplicates = 0;
+    for (int a = 0; a < n; ++a)
+        for (int b = a + 1; b < n; ++b) {
+            if (strcmp(all[a]->id, all[b]->id) != 0) continue;
+            ++duplicates;
+            test_context_printf("  duplicate test id %s: '%s' and '%s'\n",
+                                all[a]->id, all[a]->name, all[b]->name);
+        }
+    free(all);
+
+    expect(duplicates == 0,
+           "%d test id(s) are re-used: tests with duplicate ids must be refactored "
+           "to use unique ids", duplicates);
+}
+
 const Test phase0_tests[] = {
     INTEGRATION_TEST("T0.1", "harness negative probe", t0_1_negative_probe),
     INTEGRATION_TEST("T0.2", "window exists and captures", t0_2_window_and_capture),
@@ -693,5 +733,6 @@ const Test phase0_tests[] = {
     UNIT_TEST("T0.9", "dynamic buffers, reads, errors", t0_9_buffers_and_file_reads),
     INTEGRATION_TEST("T0.35", "a tolerance failure writes a review image",
                      t0_35_tolerance_failure_writes_a_review_image),
+    UNIT_TEST("T0.36", "no test id is used twice", t0_36_test_ids_are_unique),
     TEST_TABLE_END,
 };

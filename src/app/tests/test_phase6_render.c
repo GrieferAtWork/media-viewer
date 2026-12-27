@@ -459,11 +459,11 @@ static void t6_36_pan_reuses_the_composited_scene(Window* win)
     test_frame_free(f);
 }
 
-/* -------------- T6.44 a side band keeps its colour while the view slides */
+/* -------------- T6.46 a side band keeps its colour while the view slides */
 
 /* A left band travels with the viewport: the columns it leaves behind become
    media again, and the recomposite must match a scene painted from scratch. */
-static void t6_44_a_side_band_survives_a_slide(Window* win)
+static void t6_46_a_side_band_survives_a_slide(Window* win)
 {
     require_fixture_media100x50_ppm();
     Config* cfg = window_config(win);
@@ -777,8 +777,8 @@ const Test phase6_render_tests[] = {
       t6_36_pan_reuses_the_composited_scene),
     INTEGRATION_TEST("T6.37", "a pan past the world margin recomposites the scene",
       t6_37_pan_past_the_world_margin),
-    INTEGRATION_TEST("T6.44", "a side band keeps its colour while the view slides",
-      t6_44_a_side_band_survives_a_slide),
+    INTEGRATION_TEST("T6.46", "a side band keeps its colour while the view slides",
+      t6_46_a_side_band_survives_a_slide),
     INTEGRATION_TEST("T6.38", "a panned alpha media keeps the tiles anchored to the client",
       t6_38_alpha_pan_keeps_the_tiles_anchored),
     UNIT_TEST("T6.39", "a composite row matches the linear and area kernels",

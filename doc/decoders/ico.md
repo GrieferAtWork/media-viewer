@@ -60,7 +60,7 @@ tests compare against, so no assertion carries a hand-copied value.
 
 | name | shape | used by |
 |---|---|---|
-| `icon3.ico` | 16x16 32-bit with a mask (seed 1), 8x8 24-bit with a mask (seed 2), 32x32 16-bit without one (seed 3) | T8.60–T8.64, T8.67, T8.68, T8.72–T8.78 |
+| `icon3.ico` | 16x16 32-bit with a mask (seed 1), 8x8 24-bit with a mask (seed 2), 32x32 16-bit without one (seed 3) | T8.60–T8.64, T8.67, T8.68, T8.72–T8.80 |
 | `icon1.ico` | one 24x24 32-bit entry | T8.60, T8.77; its bytes under the `.wbmp` name: T30.11 |
 | `iconpng.ico` | two PNG entries, 10x10 (seed 5) and 20x20 (seed 6) | T8.60, T8.65 |
 | `icon256.ico` | one record sized 0x0, 8-bit with a mask (seed 7) | T8.60, T8.66 |
@@ -79,7 +79,7 @@ tests compare against, so no assertion carries a hand-copied value.
 
 ## Tests
 
-T8.60–T8.78 (directory walking, every BMP depth and its AND mask, PNG entries, size 0
+T8.60–T8.80 (directory walking, every BMP depth and its AND mask, PNG entries, size 0
 as 256, refused types/empty directories/cut directories, compressed or out-of-range
 records), T17.1/T17.4–T17.7/T17.15/T17.22/T17.25 (cursors, hotspots, forever delay).
 Full catalogue: `doc/selftest.md`.

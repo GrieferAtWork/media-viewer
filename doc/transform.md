@@ -144,6 +144,6 @@ for a file already on screen displays it exactly as its predecessor did.
 
 ## Tests
 
-T6.1–T6.7, T6.13–T6.17, T6.19, T6.23, T6.28–T6.31, T6.34, T6.40, T6.42, T6.44 — modes,
+T6.1–T6.7, T6.13–T6.17, T6.19, T6.23, T6.28–T6.31, T6.34, T6.40, T6.42, T6.44, T6.46 — modes,
 rationals, rails, clamping, wheel anchoring, pan steps, independent views. See
 `doc/selftest.md`.

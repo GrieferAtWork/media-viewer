@@ -286,11 +286,11 @@ static void t7_28_embedded_glyphs(Window* win)
     }
 }
 
-/* --------------------------------------------------------------- T7.29 */
+/* --------------------------------------------------------------- T7.101 */
 
 /* A glyph is the largest square that fits its box minus the margin on each
    side, scaled with the DPI; nothing is drawn when no square is left. */
-static void t7_29_glyph_size_rules(void)
+static void t7_101_glyph_size_rules(void)
 {
     expect(icon_square_size(36, 24, 2, 96)  == 20, "a 36x24 box at 100 DPI holds a %d px glyph",
            icon_square_size(36, 24, 2, 96));
@@ -1085,7 +1085,7 @@ static void t7_64_window_icons_follow_the_monitor_dpi(Window* win)
            icon_image_size(hbig), want_big);
 }
 
-/* --------------------------------------------------------------- T7.87 */
+/* --------------------------------------------------------------- T7.106 */
 
 /* Ink of one column of a coverage mask. */
 static int mask_column_ink(const unsigned char* mask, int size, int x)
@@ -1098,7 +1098,7 @@ static int mask_column_ink(const unsigned char* mask, int size, int x)
 /* The seek pair is one double arrow mirrored in the middle of the grid: the
    side the arrow points at ends in a point, the other in the base of a
    triangle. */
-static void t7_87_seek_glyphs_point_the_right_way(void)
+static void t7_106_seek_glyphs_point_the_right_way(void)
 {
     static unsigned char back[32 * 32], fwd[32 * 32];
     const int S = 32;
@@ -1342,7 +1342,7 @@ static void t7_99_play_pause_glyph_follows_the_run(Window* win)
 
 const Test phase7_icon_tests[] = {
     INTEGRATION_TEST("T7.28", "every command with a control carries an embedded glyph", t7_28_embedded_glyphs),
-    UNIT_TEST("T7.29", "the glyph size comes from box, margin and DPI", t7_29_glyph_size_rules),
+    UNIT_TEST("T7.101", "the glyph size comes from box, margin and DPI", t7_101_glyph_size_rules),
     UNIT_TEST("T7.30", "a glyph is alpha-blended into the pixels below it", t7_30_blending_is_exact),
     UNIT_TEST("T7.31", "the glyph ink contrasts with the surface it is drawn on", t7_31_contrast_ink),
     INTEGRATION_TEST("T7.32", "control-bar buttons paint their command's glyph", t7_32_bar_button_glyphs),
@@ -1355,7 +1355,7 @@ const Test phase7_icon_tests[] = {
     INTEGRATION_TEST("T7.93", "the zoom-rule entry in effect is painted with a tinted square behind its glyph", t7_93_the_active_zoom_rule_is_marked),
     INTEGRATION_TEST("T7.63", "the exe carries an application icon and the window class uses it", t7_63_application_icon_is_registered),
     INTEGRATION_TEST("T7.64", "the window icons match the icon sizes of the monitor DPI", t7_64_window_icons_follow_the_monitor_dpi),
-    UNIT_TEST("T7.87", "the seek glyphs point the way the run jumps", t7_87_seek_glyphs_point_the_right_way),
+    UNIT_TEST("T7.106", "the seek glyphs point the way the run jumps", t7_106_seek_glyphs_point_the_right_way),
     INTEGRATION_TEST("T7.99", "the play/pause button and its sub-menu entry show the action a click takes", t7_99_play_pause_glyph_follows_the_run),
     UNIT_TEST("T7.98", "glyphs drawn from several threads at once stay exact", t7_98_glyphs_survive_concurrent_draws),
     TEST_TABLE_END,

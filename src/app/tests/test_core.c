@@ -77,7 +77,7 @@
    tests, terminated by a NULL entry. This lists them in run order.
    -------------------------------------------------------------------------- */
 
-static const struct { int phase; const Test* tests; } g_tables[] = {
+static const TestTable g_tables[] = {
     { 0, phase0_tests },
     { 0, phase0_util_tests },
     { 0, phase0_pixel_tests },
@@ -159,6 +159,13 @@ static const struct { int phase; const Test* tests; } g_tables[] = {
     { 42, phase42_video_tests },
 };
 
+
+const TestTable* test_registry_tables(int* count)
+{
+    app_assert(count != NULL);
+    *count = (int)countof(g_tables);
+    return g_tables;
+}
 
 static int test_total(void)
 {

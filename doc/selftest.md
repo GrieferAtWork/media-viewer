@@ -12,15 +12,16 @@ tests the optimized build).
 | 0 | T0.10 – T0.32 | util, command-line parsing, name comparison |
 | 0 | T0.33 – T0.34 | the `pixel_bgra` type: byte order, packing, channel edits |
 | 0 | T0.35 | pixel assertions: a tolerance failure writes a review image |
+| 0 | T0.36 | every test id names exactly one test |
 | 1 | T1.1 – T1.21 | config, window geometry |
 | 2 | T2.1 – T2.26 | window shell, dropped files |
 | 3 | T3.1 – T3.13 | format detection |
 | 4 | T4.1 – T4.30 | still-image decoders, decode lifecycle |
 | 4.5 | T4.16 – T4.28 | loader interface |
 | 5 | T5.1 – T5.20 | async loading, loader threads |
-| 6 | T6.1 – T6.45 | zoom/pan, resampling |
-| 7 | T7.1 – T7.97 | control bar, input dispatch, menu, zoom rules, glyphs/labels |
-| 8 | T8.1 – T8.79 | animation decoding, streaming, on-screen playback |
+| 6 | T6.1 – T6.46 | zoom/pan, resampling |
+| 7 | T7.1 – T7.106 | control bar, input dispatch, menu, zoom rules, glyphs/labels |
+| 8 | T8.1 – T8.80 | animation decoding, streaming, on-screen playback |
 | 9 | T9.1 – T9.9 | SVG |
 | 10 | T10.1 – T10.16 | view-order loading, Explorer integration, seed files |
 | 11 | T11.1 – T11.39 | text pane, split unit, panes, backdrops |
@@ -53,7 +54,7 @@ tests the optimized build).
 | 39 | T39.1 – T39.14 | Remembered layer visibility |
 | 40 | T40.1 – T40.10 | Session restore after a reboot |
 | 41 | T41.1 – T41.18 | PSD/PSB layer kinds |
-| 42 | T42.1 – T42.45 | GPU media rendering |
+| 42 | T42.1 – T42.47 | GPU media rendering |
 
 ## Waiting for asynchronous work
 
@@ -253,7 +254,7 @@ budget: the host is down-clocked, not the code.
 - T42.11
 - T42.12
 - T42.18
-- T42.19
+- T42.47
 - T42.23
 - T42.25
 - T42.27

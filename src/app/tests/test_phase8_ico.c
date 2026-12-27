@@ -747,9 +747,9 @@ static void t8_77_a_single_entry_icon_is_a_still_image(Window* win)
     test_frame_free(f);
 }
 
-/* ------------------ T8.78 every entry is zoomed at its own resolution */
+/* ------------------ T8.80 every entry is zoomed at its own resolution */
 
-static void t8_78_each_entry_zooms_at_its_own_size(Window* win)
+static void t8_80_each_entry_zooms_at_its_own_size(Window* win)
 {
     require_fixture_icon3_ico();
     static const int size[3] = { 16, 8, 32 };   /* icon3.ico's entries */
@@ -802,6 +802,6 @@ const Test phase8_ico_tests[] = {
     INTEGRATION_TEST("T8.75", "a multi-entry icon has no play state",                t8_75_a_multi_resolution_icon_never_plays),
     INTEGRATION_TEST("T8.76", "the seek bar spans the entries",                      t8_76_seek_bar_spans_the_entries),
     INTEGRATION_TEST("T8.77", "a single-entry icon is a still image",                t8_77_a_single_entry_icon_is_a_still_image),
-    INTEGRATION_TEST("T8.78", "each entry is zoomed at its own resolution",          t8_78_each_entry_zooms_at_its_own_size),
+    INTEGRATION_TEST("T8.80", "each entry is zoomed at its own resolution",          t8_80_each_entry_zooms_at_its_own_size),
     TEST_TABLE_END
 };

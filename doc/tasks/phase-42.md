@@ -58,7 +58,7 @@ status) stays as it is.
 - `T42.16` — mouse messages sent to the pane window reach the main window's input handling: a drag pans, the wheel zooms.
 - `T42.17` — navigating to another media shows the new picture on the device, at the pane's position, with the expected texels.
 - `T42.18` — a window destroyed while its media's decode is still in flight puts its pane aside only after the decode let go of the device.
-- `T42.19`–`T42.24` — panning: the pane stays on the display area, every step draws the media's own pixels through it, an alpha-less media never lets the backdrop through, a pan presents the pane once and leaves no pixel buffers or textures behind.
+- `T42.20`–`T42.24`, `T42.47` — panning: the pane stays on the display area, every step draws the media's own pixels through it, an alpha-less media never lets the backdrop through, a pan presents the pane once and leaves no pixel buffers or textures behind.
 - `T42.25`–`T42.26` — zoom steps and layer toggles draw the view with the right aspect and never flicker the pane.
 - `T42.27`–`T42.32` — mouse messages the pane receives reach the window: the back/forward buttons navigate, the middle button arms the zoom gesture, a double click toggles fullscreen, a drag pans, and a raw `WM_INPUT` posting reaches the touchpad hook.
 - `T42.33`–`T42.36` — the checkerboard is anchored to the display area and does not move while the media pans or is dragged; an alpha media panned step by step and a layer toggled mid-draw match the CPU composite.

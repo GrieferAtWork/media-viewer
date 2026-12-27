@@ -473,11 +473,11 @@ static void t7_47_menu_entries_need_viewable_media(Window* win)
     test_frame_free(f);
 }
 
-/* -------------------------------------------------------------- T7.51 */
+/* -------------------------------------------------------------- T7.102 */
 
 /* The frame entries are on the menu only for animated media, are clickable
    there, carry their own glyphs and dispatch their own commands. */
-static void t7_51_menu_frame_entries(Window* win)
+static void t7_102_menu_frame_entries(Window* win)
 {
     require_fixture_anim4_gif();
     require_fixture_media100x50_ppm();
@@ -529,12 +529,12 @@ static void t7_51_menu_frame_entries(Window* win)
     test_frame_free(f);
 }
 
-/* -------------------------------------------------------------- T7.52 */
+/* -------------------------------------------------------------- T7.103 */
 
 /* "Copy filename" puts the absolute path of the file on screen onto the
    clipboard. With no file it is on the menu but greyed, and invoking it copies
    nothing. */
-static void t7_52_menu_copy_filename(Window* win)
+static void t7_103_menu_copy_filename(Window* win)
 {
     require_fixture_seed8_png();
     test_p7_bar_always();
@@ -579,11 +579,11 @@ static void t7_52_menu_copy_filename(Window* win)
     test_frame_free(f);
 }
 
-/* -------------------------------------------------------------- T7.53 */
+/* -------------------------------------------------------------- T7.104 */
 
 /* Mute is a soft override: the slider keeps the level, the media is silent, and
    any level change unmutes. Unmuting restores the level that was there before. */
-static void t7_53_mute_is_a_soft_override(Window* win)
+static void t7_104_mute_is_a_soft_override(Window* win)
 {
     require_fixture_video_av_mkv();
     test_p7_bar_always();
@@ -1106,9 +1106,9 @@ const Test phase7_menu_tests[] = {
     INTEGRATION_TEST("T7.27", "the menu's volume entries step the level and mute the media", t7_27_menu_volume_actions),
     REAL_INTEGRATION_TEST("T7.45", "menu entries the current state cannot use are greyed or hidden", t7_45_unusable_menu_entries_are_greyed),
     INTEGRATION_TEST("T7.47", "pan/zoom need viewable media, Explorer/open-external/rename/copy-filename a file", t7_47_menu_entries_need_viewable_media),
-    INTEGRATION_TEST("T7.51", "the frame entries exist for animated media and dispatch their commands", t7_51_menu_frame_entries),
-    INTEGRATION_TEST("T7.52", "Copy filename puts the current file's absolute path on the clipboard", t7_52_menu_copy_filename),
-    INTEGRATION_TEST("T7.53", "mute is a soft override over the volume level", t7_53_mute_is_a_soft_override),
+    INTEGRATION_TEST("T7.102", "the frame entries exist for animated media and dispatch their commands", t7_102_menu_frame_entries),
+    INTEGRATION_TEST("T7.103", "Copy filename puts the current file's absolute path on the clipboard", t7_103_menu_copy_filename),
+    INTEGRATION_TEST("T7.104", "mute is a soft override over the volume level", t7_104_mute_is_a_soft_override),
     INTEGRATION_TEST("T7.65", "two menus created at once are separate objects", t7_65_menu_instances_are_independent),
     INTEGRATION_TEST("T7.92", "the zoom-rule entries set their rule and mark the one in effect", t7_92_zoom_rule_entries_set_and_mark_the_rule),
     INTEGRATION_TEST("T7.94", "the menu-items layout orders entries, nests sub-menus, and rejects bad text", t7_94_menu_layout_config),
