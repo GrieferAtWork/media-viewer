@@ -110,6 +110,7 @@ struct GpuRenderer {
     color_bgr       _display;                  /* the display area around the media rect */
     int             _width, _height;           /* [1..1] client size of the pane window */
     bool            _visible;                  /* the pane window is shown */
+    bool            _aside;                    /* the CPU paints the media rect: the pane presents nothing */
     bool            _placed;                   /* the pane fits the display area it was placed in */
 #ifndef WITHOUT_TESTS
     long long       _present_count;            /* frames the swap chain showed */

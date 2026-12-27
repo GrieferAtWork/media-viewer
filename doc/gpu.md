@@ -60,7 +60,9 @@ the area is placed off and stays hidden until a presentation finds it fitting.
 the off-screen render target to the pane's size. Every view of the old render
 target is released before `ResizeBuffers`, which requires every reference to the
 old buffers to be gone; a stale view keeps the texture it looks at alive.
-`gpu_hide` shows no picture and hides the window. A media whose picture is not the
+`gpu_hide` puts the pane aside and hides its window: while the pane is aside
+`gpu_present` presents nothing, a frame it queued earlier included, and the pane
+window stays out of sight until a `gpu_queue` hands it one. A media whose picture is not the
 device's - a text item, whose pane is the display area - gets its pane hidden
 before the composite runs, so nothing covers the text pane.
 

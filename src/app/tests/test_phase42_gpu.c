@@ -25,6 +25,7 @@
 #include "../util.h"
 #include "../textview.h"
 #include "../video.h"
+#include "../vieworder.h"
 #include "../window.h"
 
 /* --------------------------------------------------------------------------
@@ -467,6 +468,76 @@ static void t42_48_the_error_view_hides_the_pane(Window* win)
     while (media_poll(item)) {}
     ui_invalidate(r);
     expect(test_gpu_is_visible(gpu), "a media that paints left its pane hidden");
+}
+
+/* ------------------------------------- T42.50 a frame the pane drew before an error stays off */
+
+static void t42_50_a_drawn_frame_does_not_uncover_an_error(Window* win)
+{
+    gpu_on(win);
+    Config* cfg = window_config(win);
+    config_set(cfg, "preload-prev-count", "0");
+    config_set(cfg, "preload-next-count", "0");
+
+    require_fixture_broken_svg();
+    require_fixture_seed64_png();
+
+    char* broken = fixture_path("broken.svg");
+    char* good   = fixture_path("seed64.png");
+
+    Render* r = window_render(win);
+    Frame* f = test_scene(win, "seed64.png", 400, 300);
+    test_frame_free(f);
+
+    GpuRenderer* gpu = pane_of(win);
+    expect(gpu != NULL, "the window has no media pane: %s", util_last_error());
+    if (!gpu) { free(broken); free(good); return; }
+    expect(test_gpu_is_visible(gpu), "the still media is not on the pane");
+
+    const char* order[2] = { broken, good };
+    vo_seed(window_view_order(win), order, 2, good);
+    expect(test_vo_wait_resolved(window_view_order(win), 0, 2000),
+           "the broken entry never became navigable");
+
+    /* The pane holds a frame; the navigation lands on a file whose error view the
+     * CPU paints. The presentation that follows that repaint must not show the
+     * frame the pane was holding. */
+    const char* landed = render_step(r, -1);
+    expect(landed != NULL && strcmp(landed, broken) == 0,
+           "prev landed on %s instead of the broken file", landed ? landed : "nothing");
+
+    Media* item = split_side_a(render_split(r));
+    expect(item != NULL, "the navigation produced no media object");
+    if (!item) { free(broken); free(good); return; }
+    expect(test_media_wait_loaded(item, 2000), "the broken file never reached its error state");
+    while (media_poll(item)) {}
+    ui_invalidate(r);
+    test_input_pump(win);
+
+    expect(media_error_text(item)[0], "the broken file shows no error view");
+    expect(!test_gpu_is_visible(gpu), "the frame the pane drew before the navigation covers the error view");
+
+    /* A repaint of a pane still put aside presents nothing. */
+    long long presented = test_gpu_present_count(gpu);
+    ui_invalidate(r);
+    test_input_pump(win);
+    expect(!test_gpu_is_visible(gpu), "a repaint brought the put-aside pane back");
+    expect(test_gpu_present_count(gpu) == presented,
+           "the repaint presented %lld frames from a put-aside pane",
+           test_gpu_present_count(gpu) - presented);
+
+    /* A media the device draws takes the pane back. */
+    render_step(r, +1);
+    item = split_side_a(render_split(r));
+    expect(item != NULL, "stepping back produced no media object");
+    expect(test_media_wait_loaded(item, 2000), "the still media never decoded");
+    while (media_poll(item)) {}
+    ui_invalidate(r);
+    test_input_pump(win);
+    expect(test_gpu_is_visible(gpu), "the media the pane came back to left its pane hidden");
+
+    free(broken);
+    free(good);
 }
 
 /* ------------------------------------- T42.9 the loading overlay is drawn by the pane */
@@ -1261,6 +1332,7 @@ const Test phase42_gpu_tests[] = {
     REAL_INTEGRATION_TEST("T42.45", "the pane reveals only the frame it presents",     t42_45_pane_shows_what_it_presents),
     REAL_INTEGRATION_TEST("T42.46", "each media type follows its own rendering key",   t42_46_each_type_has_its_own_key),
     REAL_INTEGRATION_TEST("T42.48", "the error view keeps the pane out of the way",    t42_48_the_error_view_hides_the_pane),
+    REAL_INTEGRATION_TEST("T42.50", "a frame the pane drew before an error stays off", t42_50_a_drawn_frame_does_not_uncover_an_error),
     REAL_INTEGRATION_TEST("T42.9",  "the loading text is lettered by the pane itself",          t42_9_loading_overlay_on_the_pane),
     REAL_INTEGRATION_TEST("T42.10", "turning the device off leaves the same picture",           t42_10_switch_off_is_exact),
     REAL_INTEGRATION_TEST("T42.11", "an item destroyed mid-decode releases its texture",        t42_11_destroyed_item_releases_texture),

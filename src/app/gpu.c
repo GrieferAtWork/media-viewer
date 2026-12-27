@@ -169,6 +169,7 @@ void gpu_place(GpuRenderer* gpu, const RECT* area, const MediaBg* bg, color_bgr 
 void gpu_hide(GpuRenderer* gpu)
 {
     app_assert(gpu != NULL);
+    gpu->_aside = true;
     pane_hide(gpu);
 }
 
@@ -243,6 +244,8 @@ void gpu_queue(GpuRenderer* gpu, const GpuDraw* draw)
     gpu->_pending = *draw;
     gpu->_pending.picture = gpu->_pending_picture;
 
+    /* A frame to draw puts the pane back over the display area. */
+    gpu->_aside = false;
     gpu->_pending_new = true;
 }
 
@@ -477,6 +480,10 @@ void gpu_refresh(GpuRenderer* gpu)
 void gpu_present(GpuRenderer* gpu)
 {
     app_assert(gpu != NULL);
+
+    /* The pane is put aside: the CPU composite paints the media rect, and a
+     * presentation would show the frame the pane last drew over it. */
+    if (gpu->_aside) return;
 
     /* Nothing new to show: the pane already holds this frame. */
     if (!gpu->_pending_new) return;

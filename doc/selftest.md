@@ -54,7 +54,7 @@ tests the optimized build).
 | 39 | T39.1 – T39.14 | Remembered layer visibility |
 | 40 | T40.1 – T40.10 | Session restore after a reboot |
 | 41 | T41.1 – T41.18 | PSD/PSB layer kinds |
-| 42 | T42.1 – T42.47 | GPU media rendering |
+| 42 | T42.1 – T42.50 | GPU media rendering |
 
 ## Waiting for asynchronous work
 
