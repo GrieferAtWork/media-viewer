@@ -359,7 +359,6 @@ static void t13_19_a_decoding_video_keeps_the_picture(Window* win)
 
     test_frame_free(before);
     test_frame_free(during);
-    config_set(cfg, "video-decode-ahead", "250");
     free(picture);
     free(video);
 }

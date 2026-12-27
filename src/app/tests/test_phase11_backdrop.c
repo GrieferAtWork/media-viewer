@@ -373,7 +373,6 @@ static void t11_36_a_decoding_video_is_paced_by_its_own_clock(Window* win)
     expect_region_is(f, x0, y0, x1 - 1, y1 - 1, pixel_bgra_of(fb, fg, fr, 255), "the video frame in the pane");
     test_frame_free(f);
 
-    config_set(cfg, "video-decode-ahead", "250");
     free(held_path);
     free(video);
 }

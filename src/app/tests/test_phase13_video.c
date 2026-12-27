@@ -16,6 +16,7 @@
 #include "../media.h"
 #include "../mediatype.h"
 #include "../video.h"
+#include "../video_decoder.h"   /* the read heads: the test looks at their file positions */
 #include "../video_audio.h"
 #include "../dynlib/ffmpeg.h"
 #include "../image.h"
@@ -36,6 +37,8 @@
  * video10.mkv: the same ten frames, used by the frame step keys.
  * video_100s.mkv: 1000 frames of 32x24 - a seek range wider than the 16-bit
  * thumb field of WM_HSCROLL.
+ * audio_last.mkv: 60 frames of 32x24 at 30 fps carrying one second of PCM that
+ * starts at 1000 ms, so its packets sit past the first second of picture.
  * broken.mkv: a real MKV whose container is cut off after 256 bytes.
  * -------------------------------------------------------------------------- */
 
@@ -830,6 +833,60 @@ static void t13_26_soft_loop(Window* win)
            (long)mismatches, count - (long)kAudioRate * 2);
 }
 
+/* ---------------- T13.27 the two heads read the file on their own positions */
+
+/* audio_last.mkv is two seconds of picture whose sound is a second of PCM that
+ * starts at 1000 ms: every one of its packets lies past the picture packets of
+ * the first second. With the lookahead at its smallest the picture head stops
+ * almost at the start of the file, so only a head carrying its own file position
+ * can get at that sound. */
+static void t13_27_heads_read_independently(Window* win)
+{
+    require_fixture_audio_last_mkv();
+    Config* cfg = window_config(win);
+    config_set(cfg, "video-decode-ahead", "1");
+
+    long before = test_audio_sample_count();
+    Video* video = test_video_scene(win, "audio_last.mkv");
+    if (!video) return;
+
+    /* Pin the position: the lookahead window is then one millisecond wide. */
+    video_seek(video, 0);
+    expect(test_video_wait_lookahead(video, 900), "the decoder fell behind at position %d ms",
+           video_position_ms(video));
+
+    expect(test_video_decode_ahead_ms(video) == 1, "the lookahead is %d ms",
+           test_video_decode_ahead_ms(video));
+    expect(video_duration_ms(video) == 2000, "the fixture is %d ms long",
+           video_duration_ms(video));
+    expect(video_frame_delay_ms(video) == 33, "the fixture runs at %d ms per frame",
+           video_frame_delay_ms(video));
+
+    test_video_settle(win);
+    long fed = test_audio_sample_count() - before;
+    expect(fed > 0 || test_video_pcm_samples(video) > 0,
+           "the audio buffer holds no sample");
+
+    const Decoder* d = &video->_decoder;
+    expect(d->_vhead._codec != NULL, "the picture head has no decoder");
+    expect(d->_ahead._codec != NULL, "the audio head has no decoder");
+    expect(d->_frames_decoded > 0, "the picture head decoded no frame");
+
+    /* The picture head has not gone near the sound's packets, yet a whole audio
+     * packet's worth of PCM reached the sink: the audio head read the file on its
+     * own. */
+    expect(fed >= kAudioBlockMs * kAudioRate / 1000 * 2,
+           "the audio head fed only %ld samples to the sink", fed);
+    long mismatches = 0;
+    for (long i = 0; i < fed; ++i) {
+        if (test_audio_sample_at(before + i) != (short)fixture_audio_sample((int)(i / 2), kAudioRate))
+            mismatches++;
+    }
+    expect(mismatches == 0, "%ld of the %ld samples differ from the fixture", mismatches, fed);
+    expect(d->_vhead._to_ms >= 0 && d->_vhead._to_ms < 1000,
+           "the picture head read as far as %lld ms of the file", (long long)d->_vhead._to_ms);
+}
+
 /* ---------------- T13.25 the sink accepts an apartment it did not open */
 
 /* A text pane's Scintilla window opens an STA COM apartment on the UI thread
@@ -868,6 +925,7 @@ const Test phase13_video_tests[] = {
     INTEGRATION_TEST("T13.23", "the audio clock restarts with a seek",            t13_23_sync_after_seek),
     REAL_INTEGRATION_TEST("T13.24", "a split video keeps its sound and loops",         t13_24_split_video_keeps_its_audio),
     INTEGRATION_TEST("T13.26", "the looped run is decoded before the wrap",       t13_26_soft_loop),
+    INTEGRATION_TEST("T13.27", "the picture and audio heads read the file separately", t13_27_heads_read_independently),
     UNIT_TEST("T13.25", "the audio engine accepts a thread already in an STA apartment", t13_25_sink_shares_an_existing_apartment),
     TEST_TABLE_END
 };

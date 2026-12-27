@@ -144,7 +144,7 @@ static const ConfigKey g_keys[] = {
     {"loop-videos",           "Loop videos",               CFG_BOOL,    "true",    OFF(loop_videos),           0,      0,     false, false, {NULL}, 0, 0, "playback", "Looping", NULL},
     {"loop-animations",       "Loop animations",           CFG_BOOL,    "true",    OFF(loop_animations),       0,      0,     false, false, {NULL}, 0, 0, "playback", "Looping", NULL},
     {"stream-animations",     "Stream animations",         CFG_BOOL,    "true",    OFF(stream_animations),     0,      0,     false, false, {NULL}, 0, 0, "playback", "Decoding", "Animations"},
-    {"video-decode-ahead",    "Decode-ahead buffer",       CFG_INT,     "250",     OFF(video_decode_ahead_ms), 10,     60000, true,  true,  {NULL}, 0, 0, "playback", "Decoding", "Video"},
+    {"video-decode-ahead",    "Decode-ahead buffer",       CFG_INT,     "250",     OFF(video_decode_ahead_ms), 1,      60000, true,  true,  {NULL}, 0, 0, "playback", "Decoding", "Video"},
     {"video-hardware-decode", "Video hardware decoding",   CFG_ENUM,    "auto",    OFF(video_hw_decode),       0,      7,     true,  false,
         {"none", "auto", "cuvid", "qsv", "amf", "cuda", "d3d11va", "dxva2"}, 8, 0, "playback", "Decoding", "Video"},
 

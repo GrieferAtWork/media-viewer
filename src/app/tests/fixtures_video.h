@@ -29,6 +29,12 @@ int fixture_audio_sample(int index, int sample_rate);
  * carries a PCM audio stream of the same length; with 0 it has no audio. */
 bool fixture_write_video(const char* name, int w, int h, int frames, int fps, int sample_rate);
 
+/* The same picture with one second of PCM that starts at `audio_start_ms`: its
+ * packets are muxed after the picture packets that come before it on the
+ * timeline, so the sound sits past them in the file. */
+bool fixture_write_video_audio_last(const char* name, int w, int h, int frames, int fps,
+                                    int sample_rate, int audio_start_ms);
+
 /* The same picture muxed into whichever container `name`'s extension selects,
  * with `codec` overriding FFmpeg's default choice when that default cannot take
  * the frame rate (MPEG-1 caps at 25/30 fps). Lossy: only geometry and frame

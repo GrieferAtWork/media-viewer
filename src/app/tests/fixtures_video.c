@@ -137,7 +137,7 @@ static char* video_source(int w, int h, int fps)
                        w, h, fps);
 }
 
-static char* audio_source(int sample_rate, int frames, int fps)
+static char* audio_source(int sample_rate, double duration)
 {
     /* Two identical expressions: aevalsrc makes one channel per expression, so the
      * stream is stereo and the app's converter is a plain passthrough. `n` is the
@@ -146,7 +146,7 @@ static char* audio_source(int sample_rate, int frames, int fps)
     char* source = heap_format("%s|%s", flip, flip);
     free(flip);
     char* args = heap_format("-f lavfi -i \"aevalsrc=%s:sample_rate=%d:duration=%g\"",
-                             source, sample_rate, (double)frames / (double)fps);
+                             source, sample_rate, duration);
     free(source);
     return args;
 }
@@ -162,7 +162,7 @@ bool fixture_write_video(const char* name, int w, int h, int frames, int fps, in
     char* args;
 
     if (sample_rate > 0) {
-        char* sound = audio_source(sample_rate, frames, fps);
+        char* sound = audio_source(sample_rate, (double)frames / (double)fps);
         args   = heap_format("%s %s -frames:v %d -c:v ffv1 -c:a pcm_s16le \"%s\"",
                              source, sound, frames, out);
         free(sound);
@@ -172,6 +172,35 @@ bool fixture_write_video(const char* name, int w, int h, int frames, int fps, in
 
     bool ok = fixture_run_ffmpeg(args);
     free(args);
+    free(source);
+    free(out);
+    return ok;
+}
+
+/* A lossless FFV1 video whose sound is one second of PCM starting at
+ * `audio_start_ms` inside the timeline, muxed with no interleaving delay: every
+ * audio packet sits in the file after the picture packets that precede it on the
+ * timeline. `audio_start_ms` must leave a second of room inside the video. */
+bool fixture_write_video_audio_last(const char* name, int w, int h, int frames, int fps,
+                                    int sample_rate, int audio_start_ms)
+{
+    app_assert(name != NULL);
+    app_assert(w > 0 && h > 0 && frames > 0 && fps > 0);
+    app_assert(sample_rate > 0);
+    app_assert(audio_start_ms >= 0);
+    app_assert((double)audio_start_ms + 1000.0 <= (double)frames * 1000.0 / fps);
+    if (fixture_file_present(name)) return true;
+
+    char* out    = fixture_path(name);
+    char* source = video_source(w, h, fps);
+    char* sound  = audio_source(sample_rate, 1.0);
+    char* args   = heap_format("%s -itsoffset %d %s -frames:v %d -c:v ffv1 -c:a pcm_s16le "
+                               "-max_interleave_delta 0 \"%s\"",
+                               source, audio_start_ms / 1000, sound, frames, out);
+
+    bool ok = fixture_run_ffmpeg(args);
+    free(args);
+    free(sound);
     free(source);
     free(out);
     return ok;
@@ -275,6 +304,14 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_video_noaudio_mkv)
 {
     if (!fixture_write_video("video_noaudio.mkv", 32, 24, 10, 10, 0))
         printf("[fixtures] video_noaudio.mkv: %s\n", util_last_error());
+}
+
+/* 60 frames at 30 fps with one second of PCM starting at 1000 ms: the whole
+ * sound lies past the first half of the picture's packets. */
+DEFINE_REQUIRE_FIXTURE(require_fixture_audio_last_mkv)
+{
+    if (!fixture_write_video_audio_last("audio_last.mkv", 32, 24, 60, 30, 48000, 1000))
+        printf("[fixtures] audio_last.mkv: %s\n", util_last_error());
 }
 
 DEFINE_REQUIRE_FIXTURE(require_fixture_video_long_mkv)
