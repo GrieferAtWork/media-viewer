@@ -470,20 +470,22 @@ bool split_rects(const MediaSplit* s, const BarAreas* areas,
     const Config* cfg = window_config(s->_owner_window);
     int b = separator_boundary(cfg, area_w, area_h);
 
+    /* Both panes start as the whole display area; the layout cuts the separator
+     * out of it. */
+    text->x = media->x; text->y = media->y; text->w = area_w; text->h = area_h;
+
     switch (cfg->split_layout) {
         case SPLIT_LEFT_RIGHT:
-            media->w = b;  text->x = media->x + b; text->w = area_w - b; text->h = area_h;
+            media->w = b;  text->x = media->x + b; text->w = area_w - b;
             break;
         case SPLIT_RIGHT_LEFT:
-            text->x = media->x; text->w = b; text->h = area_h;
-            media->x = media->x + b; media->w = area_w - b;
+            text->w = b;   media->x = media->x + b; media->w = area_w - b;
             break;
         case SPLIT_TOP_BOTTOM:
-            media->h = b;  text->y = media->y + b; text->h = area_h - b; text->w = area_w;
+            media->h = b;  text->y = media->y + b; text->h = area_h - b;
             break;
         case SPLIT_BOTTOM_TOP:
-            text->y = media->y; text->h = b; text->w = area_w;
-            media->y = media->y + b; media->h = area_h - b;
+            text->h = b;   media->y = media->y + b; media->h = area_h - b;
             break;
         default:
             return false;

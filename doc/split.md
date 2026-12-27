@@ -178,7 +178,8 @@ client area and the control-bar band, `doc/rendering.md`). false when there is n
 unit or the display area is empty - then `media` is the whole area and `text` is
 empty. The ratio clamp below keeps the boundary at least one pixel inside the
 display area, so neither pane is empty unless it is one pixel wide along the split
-axis.
+axis. Both panes start as the whole display area - its origin and size - and the
+layout carves the separator out of that box.
 
 | layout | media pane | side B's pane | separator measured from |
 |---|---|---|---|

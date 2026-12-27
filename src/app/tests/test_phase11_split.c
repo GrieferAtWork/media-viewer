@@ -1043,6 +1043,61 @@ static void t11_39_the_limits_hold_the_separator_back(Window* win)
     test_frame_free(f);
 }
 
+/* -------------------------------------------------------------- T11.40 */
+
+/* The band's edge moves the display area, and every layout's panes start at that
+ * edge: the text pane on screen sits exactly where the layout puts it. */
+static void t11_40_panes_follow_the_bar_position(Window* win)
+{
+    require_fixture_pair_png();
+    require_fixture_pair_txt();
+    Config* cfg = window_config(win);
+    config_set(cfg, "control-bar-visibility", "always");
+    window_set_size(win, 800, 600);
+
+    static const char* positions[] = { "bottom", "top", "left", "right" };
+    static const char* layouts[]   = { "left-right", "right-left", "top-bottom", "bottom-top" };
+
+    for (size_t p = 0; p < countof(positions); ++p) {
+        config_set(cfg, "bar-position", positions[p]);
+        Frame* f = load_unit(win, "pair.png", "pair.txt");
+
+        BarAreas areas;
+        test_client_areas(win, &areas);
+
+        for (size_t l = 0; l < countof(layouts); ++l) {
+            config_set(cfg, "split-layout", layouts[l]);
+            ui_invalidate(window_render(win));
+            test_input_pump(win);
+
+            PaneRect media, text;
+            expect(split_rects(render_split(window_render(win)), &areas, &media, &text),
+                   "%s/%s: no panes", positions[p], layouts[l]);
+            expect(media.x >= areas.display.left && media.y >= areas.display.top &&
+                   media.x + media.w <= areas.display.right && media.y + media.h <= areas.display.bottom,
+                   "%s/%s: the media pane (%d,%d %dx%d) leaves the display area (%d,%d)-(%d,%d)",
+                   positions[p], layouts[l], media.x, media.y, media.w, media.h,
+                   areas.display.left, areas.display.top, areas.display.right, areas.display.bottom);
+            expect(text.x >= areas.display.left && text.y >= areas.display.top &&
+                   text.x + text.w <= areas.display.right && text.y + text.h <= areas.display.bottom,
+                   "%s/%s: the text pane (%d,%d %dx%d) leaves the display area (%d,%d)-(%d,%d)",
+                   positions[p], layouts[l], text.x, text.y, text.w, text.h,
+                   areas.display.left, areas.display.top, areas.display.right, areas.display.bottom);
+
+            int px, py, pw, ph;
+            expect(pane_rect(win, &px, &py, &pw, &ph), "%s/%s: the pane's geometry cannot be read",
+                   positions[p], layouts[l]);
+            expect(px == text.x && py == text.y && pw == text.w && ph == text.h,
+                   "%s/%s: the pane is at (%d,%d) %dx%d, the layout says (%d,%d) %dx%d",
+                   positions[p], layouts[l], px, py, pw, ph, text.x, text.y, text.w, text.h);
+        }
+
+        test_frame_free(f);
+    }
+
+    config_reset(cfg);
+}
+
 const Test phase11_split_tests[] = {
     REAL_INTEGRATION_TEST("T11.13", "a media and its .txt are one unit", t11_13_a_pair_is_one_unit),
     REAL_INTEGRATION_TEST("T11.14", "names that do not pair",            t11_14_names_that_do_not_pair),
@@ -1064,5 +1119,6 @@ const Test phase11_split_tests[] = {
     REAL_INTEGRATION_TEST("T11.37", "a double click on the separator positions it", t11_37_a_double_click_on_the_separator_positions_it),
     REAL_INTEGRATION_TEST("T11.38", "auto positioning follows the layout",  t11_38_auto_positioning_follows_the_layout),
     REAL_INTEGRATION_TEST("T11.39", "the separator limits hold it back",    t11_39_the_limits_hold_the_separator_back),
+    REAL_INTEGRATION_TEST("T11.40", "the panes follow the bar's edge",       t11_40_panes_follow_the_bar_position),
     TEST_TABLE_END
 };
