@@ -123,6 +123,16 @@ int  media_frame_delay_ms(Media* media);
 /* Feed `delta_ms` of elapsed time to the item's playback. */
 void media_tick(Media* media, int delta_ms);
 
+/* Move the item's run: `position` is the unit its seek bar counts in - a video's
+ * milliseconds, an animation's frame index. false when the item has no run. */
+bool media_seek(Media* media, int position);
+
+/* The same jump, measured in milliseconds of the run. */
+bool media_seek_ms(Media* media, int ms);
+
+/* Where the item's run sits, in milliseconds; -1 when it has none. */
+int  media_position_ms(Media* media);
+
 /* The handles to the parts this item owns: the zoom/pan of its pane, its
  * overlay, its decode thread, its text pane and its playback object. The
  * members of each are private to their own module. */
@@ -241,6 +251,9 @@ size_t        test_media_text_length(Media* media);
 
 int           test_media_frame_count(Media* media);
 int           test_media_loops(Media* media);
+
+/* How many seeks this item's run has taken. */
+int           test_media_seek_count(Media* media);
 
 /* Size of the decoded image, 0/0 when there is none. */
 void test_media_image_size(Media* media, int* w, int* h);

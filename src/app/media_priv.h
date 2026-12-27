@@ -100,6 +100,9 @@ struct Media {
                                            * the UI thread reads it plainly, every other thread
                                            * only through media_anim_ref [lock(_anim_lock)] */
     SRWLOCK             _anim_lock;       /* guards _anim for the reads off the UI thread */
+#ifndef WITHOUT_TESTS
+    int                 _seek_count;      /* how many seeks this item's run has taken */
+#endif
 
     /* A raster-per-paint item (SVG): the handler keeps the parsed geometry and each
      * paint rasterizes the region it shows. `_vec_raster` is the scratch it paints

@@ -17,6 +17,7 @@
 #include "../media.h"
 #include "../mediatype.h"
 #include "../video.h"
+#include "../anim.h"
 #include "../dynlib/ffmpeg.h"
 #include "../image.h"
 #include "../input.h"
@@ -422,6 +423,67 @@ static void t13_20_seek_keys_jump(Window* win)
            test_input_command_exec_count(win, CMD_SEEK_FORWARD) - forward_before);
 }
 
+/* ---------------- T13.38 one click on the seek bar seeks once ------------- */
+
+/* The press that grabs the thumb reports TB_THUMBTRACK at the position the thumb
+ * already holds. Seeking on it is a second seek for the same click: the grab and
+ * the pointer's move each count as one. */
+static void t13_38_track_click_seeks_once(Window* win)
+{
+    test_bar_on(win);
+    require_fixture_anim4_gif();
+    Frame* f = test_scene(win, "anim4.gif", 800, 300);
+
+    HWND seek = ui_bar_control(window_bar(win), SLOT_SEEK);
+    expect(seek != NULL, "an animation has no seek control");
+    if (!seek) { test_frame_free(f); return; }
+
+    int bx, by, bw, bh;
+    expect(test_ui_bar_control_geometry(window_bar(win), SLOT_SEEK, &bx, &by, &bw, &bh),
+           "the seek bar has no geometry");
+
+    Media* item = render_media(window_render(win));
+    Anim*  anim = media_anim(item);
+    expect(anim != NULL, "anim4.gif has no playback");
+    if (!anim) { test_frame_free(f); return; }
+
+    anim_set_playing(anim, false);
+    test_input_pump(win);
+
+    /* The thumb sits at the near end of the bar: frame 0. */
+    app_SendMessageW(test_app(), seek, TBM_SETPOS, TRUE, (LPARAM)0);
+
+    int seeks = test_media_seek_count(item);
+
+    /* A press on the thumb: the grab reports frame 0, the pointer never moves. */
+    RECT thumb;
+    app_SendMessageW(test_app(), seek, TBM_GETTHUMBRECT, 0, (LPARAM)&thumb);
+    int cx = thumb.left + (thumb.right - thumb.left) / 2;
+    app_SendMessageW(test_app(), seek, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(cx, bh / 2));
+
+    expect(test_media_seek_count(item) == seeks,
+           "grabbing the thumb at frame 0 ran %d seeks", test_media_seek_count(item) - seeks);
+    expect(test_anim_wait_quiet(anim, 2000), "the playback pump did not settle");
+    expect(test_anim_frame_index(anim) == 0, "grabbing the thumb moved the run to frame %d",
+           test_anim_frame_index(anim));
+
+    /* A press on the bare track: the thumb jumps to the pointer, and that is the
+     * only seek. */
+    app_SendMessageW(test_app(), seek, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(bw * 3 / 4, bh / 2));
+
+    int landed = (int)app_SendMessageW(test_app(), seek, TBM_GETPOS, 0, 0);
+    expect(landed > 0, "the click at %d%% of the bar left the thumb at %d", 75, landed);
+    expect(test_media_seek_count(item) == seeks + 1,
+           "one click on the bar ran %d seeks", test_media_seek_count(item) - seeks);
+    expect(test_anim_wait_quiet(anim, 2000), "the playback pump did not settle");
+    expect(test_anim_frame_index(anim) == landed,
+           "the click that put the thumb at %d left the run on frame %d", landed,
+           test_anim_frame_index(anim));
+    expect(!anim_playing(anim), "the drag of the thumb left the run playing");
+
+    test_frame_free(f);
+}
+
 const Test phase13_controls_tests[] = {
     INTEGRATION_TEST("T13.14", "a seek bar past the 16-bit thumb field keeps its position", t13_14_seek_bar_beyond_16_bits),
     INTEGRATION_TEST("T13.15", "the frame step keys move a video one frame at a time", t13_15_frame_step),
@@ -430,5 +492,6 @@ const Test phase13_controls_tests[] = {
     INTEGRATION_TEST("T13.18", "a frame step pauses a playing video",                  t13_18_step_pauses_playing),
     INTEGRATION_TEST("T13.19", "a decoding video keeps the picture, then its first frame", t13_19_a_decoding_video_keeps_the_picture),
     INTEGRATION_TEST("T13.20", "the seek keys jump a video by the configured seconds", t13_20_seek_keys_jump),
+    INTEGRATION_TEST("T13.38", "one click on the seek bar seeks the run once", t13_38_track_click_seeks_once),
     TEST_TABLE_END
 };

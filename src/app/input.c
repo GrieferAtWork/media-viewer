@@ -127,18 +127,17 @@ void input_handle_key_release(Window* win, int vk)
 /* ------------------------------------------------------------- dispatch */
 
 /* A jump along the run of the media on screen: `direction` steps of
- * seek-step-seconds. A video is seeked in milliseconds; an animation's frame
- * that covers that time is picked. Playback is not touched. */
-static void seek_along_run(Window* win, Anim* anim, Video* video, int direction)
+ * seek-step-seconds. Playback is not touched. */
+static void seek_along_run(Window* win, Media* item, int direction)
 {
     double seconds = window_config(win)->seek_step_seconds;
     int step_ms = (int)(seconds * 1000.0 + 0.5);
     if (step_ms <= 0) return;
 
-    int delta = direction * step_ms;
+    int at = item ? media_position_ms(item) : -1;
+    if (at < 0) return;
 
-    if (video) video_seek(video, video_position_ms(video) + delta);
-    else if (anim) anim_seek_ms(anim, anim_frame_offset_ms(anim) + delta);
+    media_seek_ms(item, at + direction * step_ms);
 }
 
 /* Where the context menu comes up when no pointer gesture opened it: the pointer
@@ -323,8 +322,8 @@ void input_execute_command(Window* win, Command cmd)
             if (anim)   anim_step(anim, 1);
             else if (video) video_step_frame(video, 1);
             break;
-        case CMD_SEEK_BACK:    seek_along_run(win, anim, video, -1); break;
-        case CMD_SEEK_FORWARD: seek_along_run(win, anim, video, 1);  break;
+        case CMD_SEEK_BACK:    seek_along_run(win, item, -1); break;
+        case CMD_SEEK_FORWARD: seek_along_run(win, item, 1);  break;
         case CMD_TIME_LABEL_MODE:
             ui_bar_toggle_time_mode(window_bar(win));
             break;

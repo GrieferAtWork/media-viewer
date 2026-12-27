@@ -87,6 +87,9 @@ typedef struct UIBar {
     bool      _volume_muted;            /* mute override over the volume level */
     bool      _seek_dragging;           /* a seek thumb drag is in progress */
     bool      _seek_drag_playing;       /* [valid_if(_seek_dragging)] the play state the drag paused */
+    bool      _slider_grab;             /* only while a track bar's grab press is being handed to
+                                         * its stock proc: the TB_THUMBTRACK that press reports is
+                                         * the position the thumb already held, not a move */
     HFONT     _text_font;               /* [0..1] [owned] the font the time label is lettered in */
     int       _text_font_size;          /* [valid_if(_text_font != NULL)] its device-pixel size */
     char*     _text_font_name;          /* [0..1] [owned] the config ui-font that font was built from */

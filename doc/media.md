@@ -117,6 +117,10 @@ there is no handle (`doc/watch.md`).
 | `media_playing(media)` | true while the item's frames advance with time |
 | `media_frame_delay_ms(media)` | how long the frame on screen is held, in ms |
 | `media_tick(media, ms)` | hand `ms` of elapsed time to the item's playback |
+| `media_seek(media, position)` | move the run to the unit its seek bar counts in: a video's milliseconds, an animation's frame index; false when the item has no run |
+| `media_seek_ms(media, ms)` | the same jump measured in milliseconds of the run |
+| `media_position_ms(media)` | where the run sits, in milliseconds; -1 when there is none |
+| `test_media_seek_count(media)` | how many seeks this item's run has taken |
 | `test_media_wait_loaded(media, ms)` | block until the decode is loaded, failed or abandoned |
 | `test_media_loading(media)` | true while the decode is pending or in flight |
 | `test_media_clear(media)` | retire the item: pixels, error, vector context, pane. The frame a video shows belongs to the playback object its loader thread runs, so clearing the item only drops the view of it (`media_clear`, static to `media.c`, is what `media_destroy` and the stage harvest call) |

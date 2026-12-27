@@ -732,7 +732,9 @@ static LRESULT CALLBACK bar_button_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
 
 /* A press on the track of a track bar pages the thumb instead of pulling it to
  * the pointer. Starting the press on the thumb itself makes the drag follow the
- * pointer, so the click lands where it was clicked. */
+ * pointer, so the click lands where it was clicked. That grab press reports
+ * TB_THUMBTRACK at the position the thumb already holds: it is marked as the
+ * grab's so the media is not seeked back to where it is. */
 static void slider_start_drag(UIBar* bar, HWND hwnd, int x, int y)
 {
     RECT thumb;
@@ -741,7 +743,10 @@ static void slider_start_drag(UIBar* bar, HWND hwnd, int x, int y)
     LONG cx = thumb.left + (thumb.right - thumb.left) / 2;
     LONG cy = thumb.top  + (thumb.bottom - thumb.top)  / 2;
 
+    bar->_slider_grab = true;
     app_CallWindowProcW(window_app(bar->_owner_window), bar->_stock_slider_proc, hwnd, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(cx, cy));
+    bar->_slider_grab = false;
+
     app_CallWindowProcW(window_app(bar->_owner_window), bar->_stock_slider_proc, hwnd, WM_MOUSEMOVE,   MK_LBUTTON, MAKELPARAM(x, y));
 }
 
@@ -767,13 +772,6 @@ static LRESULT CALLBACK bar_slider_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
  * restores the play state the drag interrupted.
  * -------------------------------------------------------------------------- */
 
-/* A video seek counts milliseconds, an animation seek counts frames. */
-static void seek_media(Video* video, Anim* anim, int position)
-{
-    if (video) video_seek(video, position);
-    else       anim_seek(anim, position);
-}
-
 /* The thumb position a WM_HSCROLL carries is the high word of wParam: 16 bits.
  * A thumb past 65535 - a video longer than 65.5 seconds - arrives truncated, so
  * the position is always read from the control itself. */
@@ -781,9 +779,7 @@ bool ui_bar_seek_scroll(UIBar* bar, int request)
 {
     UIBarControl* s = &bar->_controls[SLOT_SEEK];
     Media* item = render_media(window_render(bar->_owner_window));
-    Video* video = item ? media_video(item) : NULL;
-    Anim* anim = video ? NULL : media_anim(item);
-    if (!video && !anim) return false;
+    if (!item || media_position_ms(item) < 0) return false;
 
     int position = s->_hwnd ? (int)app_SendMessageW(window_app(bar->_owner_window), s->_hwnd, TBM_GETPOS, 0, 0) : 0;
     position = slider_model(s, position);
@@ -793,15 +789,14 @@ bool ui_bar_seek_scroll(UIBar* bar, int request)
         case TB_THUMBTRACK:
             if (!bar->_seek_dragging) {
                 bar->_seek_dragging     = true;
-                bar->_seek_drag_playing = video ? video_playing(video) : anim_playing(anim);
-                if (video) video_set_playing(video, false);
-                else       anim_set_playing(anim, false);
+                bar->_seek_drag_playing = ui_bar_playing(bar);
+                ui_bar_set_playing(bar, false);
             }
-            seek_media(video, anim, position);
+            if (!bar->_slider_grab) media_seek(item, position);
             return true;
 
         case TB_THUMBPOSITION:
-            seek_media(video, anim, position);
+            if (!bar->_slider_grab) media_seek(item, position);
             return true;
 
         /* Line, page, Home and End are applied by the control itself. */
@@ -811,14 +806,13 @@ bool ui_bar_seek_scroll(UIBar* bar, int request)
         case TB_PAGEDOWN:
         case TB_TOP:
         case TB_BOTTOM:
-            seek_media(video, anim, position);
+            if (!bar->_slider_grab) media_seek(item, position);
             return true;
 
         case TB_ENDTRACK:
             if (bar->_seek_dragging) {
                 bar->_seek_dragging = false;
-                if (video) video_set_playing(video, bar->_seek_drag_playing);
-                else       anim_set_playing(anim, bar->_seek_drag_playing);
+                ui_bar_set_playing(bar, bar->_seek_drag_playing);
             }
             gle_warnif(!app_SetFocus(window_app(bar->_owner_window), window_handle(bar->_owner_window)));   /* the keyboard shortcuts live there */
             return true;
@@ -832,6 +826,9 @@ bool ui_bar_seek_scroll(UIBar* bar, int request)
 bool ui_bar_volume_scroll(UIBar* bar, int request, int position)
 {
     UIBarControl* v = &bar->_controls[SLOT_VOLUME];
+
+    /* The grab press reports the level the thumb already holds. */
+    if (bar->_slider_grab) return true;
 
     switch (request) {
         case TB_THUMBTRACK:

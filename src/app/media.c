@@ -780,10 +780,65 @@ void media_tick(Media* m, int delta_ms)
 }
 
 
+/* Move the item's run: `position` is the unit its seek bar counts in - a video's
+ * milliseconds, an animation's frame index. false when the item has no run. */
+bool media_seek(Media* m, int position)
+{
+    app_assert(m != NULL);
+
+    Video* video = media_video(m);
+    if (video) video_seek(video, position);
+    else {
+        Anim* anim = media_anim(m);
+        if (!anim) return false;
+        anim_seek(anim, position);
+    }
+
+#ifndef WITHOUT_TESTS
+    m->_seek_count++;
+#endif
+    return true;
+}
+
+/* The same jump, measured in milliseconds of the run. */
+bool media_seek_ms(Media* m, int ms)
+{
+    app_assert(m != NULL);
+
+    Video* video = media_video(m);
+    if (video) video_seek(video, ms);
+    else {
+        Anim* anim = media_anim(m);
+        if (!anim) return false;
+        anim_seek_ms(anim, ms);
+    }
+
+#ifndef WITHOUT_TESTS
+    m->_seek_count++;
+#endif
+    return true;
+}
+
+/* Where the item's run sits, in milliseconds; -1 when it has none. */
+int media_position_ms(Media* m)
+{
+    app_assert(m != NULL);
+
+    Video* video = media_video(m);
+    if (video) return video_position_ms(video);
+
+    Anim* anim = media_anim(m);
+    return anim ? anim_frame_offset_ms(anim) : -1;
+}
+
+
 #ifndef WITHOUT_TESTS
 /* Drop the current item: pixels, error text, pane, playback. A harness call on a
  * pipeline that holds no item does nothing. */
 void test_media_clear(Media* media) { if (media) media_clear(media); }
+
+/* How many seeks this item's run has taken. */
+int test_media_seek_count(Media* m) { app_assert(m != NULL); return m->_seek_count; }
 
 /* The item, with its decode waited for and its stages applied. */
 Media* test_media_create(Window* owner_window, const char* path)

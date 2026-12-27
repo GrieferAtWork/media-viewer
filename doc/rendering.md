@@ -409,7 +409,9 @@ the move to `anim_seek` or the volume state. The thumb position in `HIWORD` is 1
 video longer than 65535 ms puts the thumb past what the request can carry, so
 `ui_bar_seek_scroll()` reads it from the control with `TBM_GETPOS` instead of the request.
 A press on the bare track becomes a thumb drag
-(`slider_start_drag`), so a click anywhere on the bar jumps the thumb there. While a thumb
+(`slider_start_drag`), so a click anywhere on the bar jumps the thumb there; the
+`TB_THUMBTRACK` the grab press itself reports carries the thumb's unchanged
+position and is ignored. While a thumb
 drag is in progress the animation is paused and every `TB_THUMBTRACK` seeks;
 `TB_ENDTRACK` restores the play state that was in effect before the grab and hands focus
 back to the window, where the keyboard shortcuts live — as does every control click.

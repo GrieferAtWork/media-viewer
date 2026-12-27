@@ -1080,13 +1080,16 @@ static LRESULT mock_defproc(Application* app, HWND hwnd, UINT msg, WPARAM wp, LP
         }
 
         case WM_LBUTTONDOWN: {
-            /* A press on a track bar grabs the thumb; a press on the bare channel
-             * pulls the thumb to the pointer. */
+            /* A press on a track bar grabs the thumb - reporting TB_THUMBTRACK at
+             * the position it holds - and a press on the bare channel pulls the
+             * thumb to the pointer. */
             if (m->cls && wcscmp(m->cls, TRACKBAR_CLASSW) == 0 && m->hi > m->lo) {
                 int px = (int)(short)LOWORD(lp);
                 RECT thumb = mock_thumb_rect(m);
-                if (px >= thumb.left && px < thumb.right) m->dragging = true;
-                else {
+                if (px >= thumb.left && px < thumb.right) {
+                    m->dragging = true;
+                    mock_notify(table, m, WM_HSCROLL, MAKEWPARAM(TB_THUMBTRACK, (WORD)m->pos), (LPARAM)m->self);
+                } else {
                     m->pos = mock_thumb_pos(m, px);
                     mock_notify(table, m, WM_HSCROLL, MAKEWPARAM(TB_THUMBPOSITION, (WORD)m->pos), (LPARAM)m->self);
                 }
