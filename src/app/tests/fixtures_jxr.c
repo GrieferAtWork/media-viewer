@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "../util.h"
+#include "../test_context.h"
 #include "../../external/libjxr/include/JXRGlue.h"
 
 /* --------------------------------------------------------------------------
@@ -186,12 +187,9 @@ bool fixture_write_jxr(const JxrSpec* spec)
 static bool write_prefix(const char* name, const char* source, size_t keep)
 {
     char* path = fixture_path(source);
-    FILE* f = path ? fopen(path, "rb") : NULL;
+    FILE* f = file_open_read(app_config(test_app()), path);
     free(path);
-    if (!f) {
-        util_set_error("could not read %s", source);
-        return false;
-    }
+    if (!f) return false;
 
     Buf b; buf_init(&b);
     unsigned char block[1024];

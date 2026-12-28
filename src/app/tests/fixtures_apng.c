@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "../util.h"
+#include "../test_context.h"
 #include "../../external/libpng/include/png.h"
 #include "../../external/zlib/include/zlib.h"
 
@@ -144,7 +145,7 @@ bool fixture_write_apng_truncated(const char* name, int w, int h, int plays,
     if (!fixture_write_apng(name, w, h, plays, frames, count, false)) return false;
 
     char* path = fixture_path(name);
-    FILE* fp = fopen(path, "rb");
+    FILE* fp = file_open_read(app_config(test_app()), path);
     if (!fp) { free(path); return false; }
     fseek(fp, 0, SEEK_END);
     long size = ftell(fp);

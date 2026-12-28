@@ -172,16 +172,6 @@ the issue starts.
 
 *Flaky tests go here*
 
-### T28.2
-
-```
-  FAIL  T28.2    jxr_rgb.jxr could not be probed: could not read "jxr_rgb.jxr": 0x20 (32): The process cannot access the file because it is being used by another process.
-```
-
-Seen once in a release run of the whole suite (the test alone and the run right after
-it pass): several fixture requirements write `jxr_rgb.jxr` at once, so a probe opens
-it while another thread still holds it.
-
 ### T35.9
 
 ```

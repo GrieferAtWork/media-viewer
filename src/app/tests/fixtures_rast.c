@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "../util.h"
+#include "../test_context.h"
 
 /* --------------------------------------------------------------------------
  * fixtures_rast.c - Sun Raster fixtures for the sun raster reader.
@@ -281,12 +282,9 @@ static bool write_buf(const char* name, Buf* b)
 static bool copy_fixture(const char* name, const char* source, size_t cut_at)
 {
     char* path = fixture_path(source);
-    FILE* f = path ? fopen(path, "rb") : NULL;
+    FILE* f = file_open_read(app_config(test_app()), path);
     free(path);
-    if (!f) {
-        util_set_error("could not read %s", source);
-        return false;
-    }
+    if (!f) return false;
 
     Buf b;
     buf_init(&b);

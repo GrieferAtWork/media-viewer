@@ -294,7 +294,7 @@ static void t17_5_hotspot_is_not_read_as_depth(void)
 
     /* The first record's planes and bit-count bytes hold the hotspot. */
     char* path = fixture_path("cursor_arrow.cur");
-    FILE* fp = fopen(path, "rb");
+    FILE* fp = file_open_read(app_config(test_app()), path);
     if (fp) {
         unsigned char rec[16];
         if (fseek(fp, 6, SEEK_SET) == 0 && fread(rec, 1, sizeof rec, fp) == sizeof rec)

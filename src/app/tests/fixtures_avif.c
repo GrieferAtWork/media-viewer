@@ -10,6 +10,7 @@
 #include <windows.h>
 
 #include "../util.h"
+#include "../test_context.h"
 
 /* --------------------------------------------------------------------------
  * fixtures_avif.c - AVIF fixtures written by ffmpeg.exe, whose libaom-av1 encoder
@@ -171,12 +172,9 @@ bool fixture_write_avif(const AvifSpec* spec)
 static bool write_prefix(const char* name, const char* source, size_t keep)
 {
     char* path = fixture_path(source);
-    FILE* f = path ? fopen(path, "rb") : NULL;
+    FILE* f = file_open_read(app_config(test_app()), path);
     free(path);
-    if (!f) {
-        util_set_error("could not read %s", source);
-        return false;
-    }
+    if (!f) return false;
 
     Buf b; buf_init(&b);
     unsigned char block[1024];
@@ -254,7 +252,7 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_avif_cut_avif)
 
     size_t whole = 0;
     char* probe = fixture_path(AVIF_RGB.name);
-    FILE* f = probe ? fopen(probe, "rb") : NULL;
+    FILE* f = file_open_read(app_config(test_app()), probe);
     free(probe);
     if (f) {
         unsigned char block[4096];

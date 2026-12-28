@@ -14,6 +14,7 @@
 #include "../../external/liblerc/include/Lerc_c_api.h"
 
 #include "../util.h"
+#include "../test_context.h"
 
 /* --------------------------------------------------------------------------
  * liblerc's encoder writes every Lerc 2.x fixture; the Lerc 1.0 blob is a
@@ -113,7 +114,7 @@ bool fixture_copy_lerc1(const char* name, size_t keep)
     char* root   = heap_parent_dir(module);      /* the exe sits in <root>\out */
     char* src    = heap_join_path(root, "src\\external\\liblerc\\src\\testData\\world.lerc1");
 
-    FILE* f = fopen(src, "rb");
+    FILE* f = file_open_read(app_config(test_app()), src);
     bool  ok = false;
     if (f) {
         Buf data;
@@ -203,7 +204,7 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_lerc_as_txt_txt)
 
     unsigned char head[4096];
     char* path = fixture_path("lerc_gray.lerc2");
-    FILE* f = fopen(path, "rb");
+    FILE* f = file_open_read(app_config(test_app()), path);
     if (f) {
         size_t n = fread(head, 1, sizeof head, f);
         fclose(f);
@@ -218,7 +219,7 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_lerc_cut_lerc2)
 
     unsigned char head[4096];
     char* path = fixture_path("lerc_gray.lerc2");
-    FILE* f = fopen(path, "rb");
+    FILE* f = file_open_read(app_config(test_app()), path);
     if (f) {
         size_t n = fread(head, 1, sizeof head, f);
         fclose(f);

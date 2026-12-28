@@ -11,6 +11,7 @@
 #include "../../external/libtiff/include/tiffio.h"
 
 #include "../util.h"
+#include "../test_context.h"
 
 /* --------------------------------------------------------------------------
  * | page                | stored as                                  |
@@ -455,7 +456,7 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_tiff_cut_tif)
     require_fixture_tiff_rgb_tif();
 
     char* path = fixture_path("tiff_rgb.tif");
-    FILE* f = fopen(path, "rb");
+    FILE* f = file_open_read(app_config(test_app()), path);
     if (f) {
         fseek(f, 0, SEEK_END);
         long long len = ftell(f);

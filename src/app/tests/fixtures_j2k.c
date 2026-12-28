@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "../util.h"
+#include "../test_context.h"
 
 /* --------------------------------------------------------------------------
  * fixtures_j2k.c - JPEG 2000 fixtures for the libopenjpeg decoder.
@@ -97,12 +98,9 @@ bool fixture_write_j2k(const J2kSpec* spec)
 static bool write_prefix(const char* name, const char* source, size_t keep)
 {
     char* path = fixture_path(source);
-    FILE* f = path ? fopen(path, "rb") : NULL;
+    FILE* f = file_open_read(app_config(test_app()), path);
     free(path);
-    if (!f) {
-        util_set_error("could not read %s", source);
-        return false;
-    }
+    if (!f) return false;
 
     Buf b; buf_init(&b);
     unsigned char block[1024];
@@ -164,12 +162,9 @@ static void append_box64(Buf* b, const char* type, const unsigned char* data, si
 static bool read_fixture_bytes(const char* name, Buf* out)
 {
     char* path = fixture_path(name);
-    FILE* f = path ? fopen(path, "rb") : NULL;
+    FILE* f = file_open_read(app_config(test_app()), path);
     free(path);
-    if (!f) {
-        util_set_error("could not read %s", name);
-        return false;
-    }
+    if (!f) return false;
     buf_init(out);
     unsigned char block[1024];
     size_t got;

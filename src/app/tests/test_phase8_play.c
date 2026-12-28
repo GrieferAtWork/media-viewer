@@ -680,9 +680,9 @@ static char* pipe_stream_of(const char* fixture, const char* pipe_name,
     *feed_thread = NULL;
 
     char* src = fixture_path(fixture);
-    FILE* in = fopen(src, "rb");
+    FILE* in = file_open_read(app_config(test_app()), src);
     free(src);
-    if (!in) { util_set_error("the fixture could not be read"); return NULL; }
+    if (!in) return NULL;
 
     fseek(in, 0, SEEK_END);
     long long size = ftell(in);

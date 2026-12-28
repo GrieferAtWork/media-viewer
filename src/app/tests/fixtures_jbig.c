@@ -15,6 +15,7 @@
 #include "../../external/libjbig/include/jbig.h"
 
 #include "../util.h"
+#include "../test_context.h"
 
 /* --------------------------------------------------------------------------
  * libjbig's encoder writes every fixture. A pixel's value is
@@ -139,7 +140,7 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_jbg_as_txt_txt)
 
     unsigned char head[2048];
     char* path = fixture_path("jbg_mono.jbg");
-    FILE* f = fopen(path, "rb");
+    FILE* f = file_open_read(app_config(test_app()), path);
     if (f) {
         size_t n = fread(head, 1, sizeof head, f);
         fclose(f);
@@ -155,7 +156,7 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_jbg_cut_jbg)
 
     unsigned char head[2048];
     char* path = fixture_path("jbg_mono.jbg");
-    FILE* f = fopen(path, "rb");
+    FILE* f = file_open_read(app_config(test_app()), path);
     if (f) {
         size_t n = fread(head, 1, sizeof head, f);
         fclose(f);

@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "../util.h"
+#include "../test_context.h"
 
 /* --------------------------------------------------------------------------
  * fixtures_dds.c - DDS fixtures for the dds reader. doc/decoders/dds.md.
@@ -456,7 +457,7 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_png_as_dds)
 {
     require_fixture_truncated_png();
     char* path = fixture_path("truncated.png");
-    FILE* f = path ? fopen(path, "rb") : NULL;
+    FILE* f = file_open_read(app_config(test_app()), path);
     free(path);
     if (!f) {
         printf("[fixtures] png_as_dds.dds: could not read truncated.png\n");

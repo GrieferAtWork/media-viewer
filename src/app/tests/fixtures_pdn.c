@@ -8,6 +8,7 @@
 #include <math.h>
 
 #include "../util.h"
+#include "../test_context.h"
 #include "../pixel.h"
 #include "../../external/zlib/include/zlib.h"
 
@@ -346,7 +347,7 @@ static bool gzip_bytes(const unsigned char* src, size_t n, unsigned char* out,
 static bool read_file(const char* name, Buf* out)
 {
     char* path = fixture_path(name);
-    FILE* f = path ? fopen(path, "rb") : NULL;
+    FILE* f = file_open_read(app_config(test_app()), path);
     free(path);
     if (!f) return false;
 
