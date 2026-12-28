@@ -249,7 +249,7 @@ static void origin_limit(int size, int pane, PanEdgesMode mode, long long* lo, l
 static void clamp_pan(Transform* t)
 {
     PanEdgesMode mode = t->_config->pan_edges_mode;
-    if (mode == PAN_EDGES_ALWAYS) return;
+    if (mode == PAN_EDGES_ALWAYS || t->_pan_free) return;
 
     long long n, d, lo, hi;
     int dw, dh;
@@ -277,6 +277,7 @@ void transform_init(Transform* t, Config* cfg)
     t->_media_w = t->_media_h = 0;
     t->_pane_w  = t->_pane_h  = 0;
     t->_paint_limit = DISPLAY_LIMIT;
+    t->_pan_free = false;
     /* No media has been noted yet: the still-image default applies until the
      * item's first stage settles its class. */
     transform_reset(t, config_default_zoom(cfg, KIND_UNKNOWN, false));
@@ -394,6 +395,22 @@ void transform_pan(Transform* t, int dx, int dy)
     clamp_pan(t);
 }
 
+/* A pan-navigate gesture takes the media out of its pane even when the config
+ * forbids it: the rails are lifted for the length of the gesture and the pan is
+ * brought back to the nearest allowed position when it ends. */
+void transform_pan_free_begin(Transform* t)
+{
+    app_assert(t != NULL);
+    t->_pan_free = true;
+}
+
+void transform_pan_free_end(Transform* t)
+{
+    app_assert(t != NULL);
+    t->_pan_free = false;
+    clamp_pan(t);
+}
+
 /* Multiply the zoom by num/den. anchor is the screen point that must stay on
  * the same media point; anchored = 0 keeps the media centre fixed instead. */
 static void apply_zoom(Transform* t, long long num, long long den,
@@ -494,7 +511,7 @@ void transform_rect(const Transform* t, MediaRect* out)
     long long origin_x = (long long)t->_pane_w / 2 + t->_pan_x - (long long)dw / 2;
     long long origin_y = (long long)t->_pane_h / 2 + t->_pan_y - (long long)dh / 2;
 
-    if (t->_config->pan_edges_mode != PAN_EDGES_ALWAYS) {
+    if (t->_config->pan_edges_mode != PAN_EDGES_ALWAYS && !t->_pan_free) {
         /* The media never leaves its pane: it is either inside it or
          * covering it, and `never` centres every axis it does not fill. */
         long long lo, hi;

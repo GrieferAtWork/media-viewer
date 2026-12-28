@@ -382,6 +382,9 @@ void input_handle_mouse_move(Window* win, int x, int y)
 
     if (x != in->_drag_x0 || y != in->_drag_y0) in->_drag_active = true;
     if (in->_drag_active) {
+        /* The drag is a pan: it may navigate when the button comes up. */
+        pannav_note_pan(window_pannav(win), PAN_DEVICE_MOUSE);
+
         /* The media follows the pointer: every move shifts it by the distance
          * the pointer travelled. */
         int dx = x - in->_drag_x1;
@@ -525,6 +528,7 @@ void input_handle_mouse_up(Window* win, int x, int y)
 #endif // !WITHOUT_TESTS
         in->_drag_x1 = x;
         in->_drag_y1 = y;
+        pannav_end_pan(window_pannav(win), PAN_DEVICE_MOUSE);
     } else {
 #ifndef WITHOUT_TESTS
         in->_click_count++;
@@ -552,6 +556,7 @@ void input_handle_capture_lost(Window* win)
 #ifndef WITHOUT_TESTS
     if (in->_drag_active) in->_drag_count++;
 #endif // !WITHOUT_TESTS
+    pannav_end_pan(window_pannav(win), PAN_DEVICE_MOUSE);
     in->_button_down = false;
     in->_drag_active = false;
 }

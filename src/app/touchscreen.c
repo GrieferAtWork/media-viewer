@@ -151,7 +151,7 @@ void touchscreen_init(TouchScreen* t, Window* owner_window)
 
     memset(t, 0, sizeof *t);
     t->_owner_window = owner_window;
-    gesture_init(&t->_gesture, owner_window);
+    gesture_init(&t->_gesture, owner_window, PAN_DEVICE_TOUCHSCREEN);
 }
 
 void touchscreen_fini(TouchScreen* t)

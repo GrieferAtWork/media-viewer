@@ -164,6 +164,8 @@ the objects inside the window instead of destroying them.
 | navigation onto a cached entry | `split_cache_take()` removes the object from its slot, gives a layered picture the visibility the store holds for that file - or the file's own when nothing is stored - and recomposes only when that changes something (`media_layers_restore()`, `doc/media.md`), `media_set_displayed(m, true)` re-claims a worker for it, re-opens the text document it held and resets its view to the configured default zoom rule. Both sides of the new unit are taken out of the slots before the leaving side takes its slot |
 | the leaving side fits no slot | it becomes `_prev_a` and its decode is abandoned |
 | the counts changing | `cache_reserve()` sizes both caches to `preload-prev-count` / `preload-next-count`; slots past the count are destroyed, a count of 0 allocates nothing |
+| a pan preview | `split_cache_neighbour(split, dir)` names the entry a step in `dir` lands on; `split_cache_find()` returns the object already decoding it, `split_cache_put()` puts a pan-made object into that entry's free slot |
+| a preview the pan steps onto but no slot can hold | `split_cache_stage()` keeps it in `_staged`; `split_cache_take()` consumes it, `split_cache_sync()` and `split_cache_clear()` release it (`doc/pannav.md`) |
 
 `split_preload_sync(split)` (the UI thread only) is called when navigation changes,
 when either count changes, and when a cached loader parked its worker

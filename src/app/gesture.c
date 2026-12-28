@@ -3,7 +3,9 @@
 
 #include "gesture.h"
 
+#include "config.h"
 #include "media.h"
+#include "pannav.h"
 #include "render.h"
 #include "transform.h"
 #include "window.h"
@@ -67,13 +69,14 @@ static Transform* gesture_view(const Gesture* g)
     return item ? media_view(item) : NULL;
 }
 
-void gesture_init(Gesture* g, Window* owner_window)
+void gesture_init(Gesture* g, Window* owner_window, PanDevice device)
 {
     app_assert(g != NULL);
     app_assert(owner_window != NULL);
 
     memset(g, 0, sizeof *g);
     g->_owner_window = owner_window;
+    g->_device = device;
 }
 
 void gesture_fini(Gesture* g)
@@ -109,6 +112,13 @@ bool gesture_apply(Gesture* g, const GestureContact contacts[], int count,
 {
     app_assert(g != NULL);
     app_assert(count >= 0);
+
+    /* A pan that may navigate is open while the device holds it: any finger on the
+     * screen, exactly two on the pad. */
+    PanNav* nav = window_pannav(g->_owner_window);
+    bool holding = (g->_device == PAN_DEVICE_TOUCHPAD) ? (count == 2) : (count > 0);
+    if (holding) pannav_note_pan(nav, g->_device);
+    else         pannav_end_pan(nav, g->_device);
 
     bool applied = false;
     bool folded  = false;

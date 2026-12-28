@@ -66,7 +66,7 @@ void touchpad_motion_init(TouchpadMotion* m, Window* owner_window)
 
     memset(m, 0, sizeof *m);
     m->_owner_window = owner_window;
-    gesture_init(&m->_gesture, owner_window);
+    gesture_init(&m->_gesture, owner_window, PAN_DEVICE_TOUCHPAD);
     touchpad_init(&m->_pad, pad_frame_arrived, m);
 }
 

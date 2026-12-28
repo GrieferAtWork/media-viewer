@@ -1,0 +1,387 @@
+#include "definc.h"
+#include "application_windows.h"
+
+#include "pannav.h"
+
+#include "config.h"
+#include "media.h"
+#include "render.h"
+#include "split.h"
+#include "split_cache.h"
+#include "transform.h"
+#include "util.h"
+#include "window.h"
+
+#include <string.h>
+
+/* --------------------------------------------------------------------------
+ * A pan that takes the media out of its pane puts the view-order neighbour next to
+ * it: the neighbour stands at the media's edge, the display area clips it, and the
+ * part still visible decides whether the pan ends on that neighbour. doc/pannav.md.
+ * -------------------------------------------------------------------------- */
+
+static long long rect_area(const RECT* r)
+{
+    long long w = (long long)r->right - r->left;
+    long long h = (long long)r->bottom - r->top;
+    return (w > 0 && h > 0) ? w * h : 0;
+}
+
+static void rect_intersect(RECT* out, const RECT* a, const RECT* b)
+{
+    out->left   = a->left   > b->left   ? a->left   : b->left;
+    out->top    = a->top    > b->top    ? a->top    : b->top;
+    out->right  = a->right  < b->right  ? a->right  : b->right;
+    out->bottom = a->bottom < b->bottom ? a->bottom : b->bottom;
+    if (out->right  < out->left)  out->right  = out->left;
+    if (out->bottom < out->top)   out->bottom = out->top;
+}
+
+static void clear_rect(RECT* r) { r->left = r->right = r->top = r->bottom = 0; }
+
+/* Let go of the preview: an object borrowed from a cache stays in its slot, one
+ * this state made goes to a cache slot when one is free and is destroyed when none
+ * is. */
+static void drop_preview(PanNav* nav)
+{
+    if (!nav->_preview) return;
+
+    if (nav->_preview_owned) {
+        if (!nav->_preview_path ||
+            !split_cache_put(render_split(window_render(nav->_owner_window)),
+                             nav->_preview_path, nav->_preview))
+            media_destroy(nav->_preview);
+    }
+
+    nav->_preview = NULL;
+    nav->_preview_owned = false;
+    free(nav->_preview_path);
+    nav->_preview_path = NULL;
+    nav->_side = 0;
+    clear_rect(&nav->_rect);
+    clear_rect(&nav->_shown);
+    nav->_shown_area = 0;
+    nav->_media_area = 0;
+}
+
+bool pannav_enabled(const Config* cfg, PanDevice device)
+{
+    app_assert(cfg != NULL);
+
+    switch (device) {
+        case PAN_DEVICE_TOUCHSCREEN: return cfg->pan_navigate_touchscreen;
+        case PAN_DEVICE_MOUSE:       return cfg->pan_navigate_mouse;
+        case PAN_DEVICE_TOUCHPAD:    return cfg->pan_navigate_touchpad;
+    }
+    return false;
+}
+
+void pannav_init(PanNav* nav, Window* owner_window)
+{
+    app_assert(nav != NULL);
+    app_assert(owner_window != NULL);
+
+    memset(nav, 0, sizeof *nav);
+    nav->_owner_window = owner_window;
+}
+
+void pannav_fini(PanNav* nav)
+{
+    app_assert(nav != NULL);
+    drop_preview(nav);
+    render_gpu_resume(window_render(nav->_owner_window));
+    DBG_memset(nav, sizeof(PanNav));
+}
+
+void pannav_note_pan(PanNav* nav, PanDevice device)
+{
+    app_assert(nav != NULL);
+
+    if (!pannav_enabled(window_config(nav->_owner_window), device)) return;
+    if (nav->_active) return;
+
+    Render* render = window_render(nav->_owner_window);
+    Media* item = render_media(render);
+    if (!item) return;
+
+    nav->_active = true;
+    nav->_side   = 0;
+
+    /* The neighbour is composed by the CPU: the pane's device is put aside until
+     * the pan is over. */
+    transform_pan_free_begin(media_view(item));
+    render_gpu_suspend(render);
+}
+
+void pannav_end_pan(PanNav* nav, PanDevice device)
+{
+    app_assert(nav != NULL);
+    (void)device;
+
+    if (!nav->_active) return;
+
+    nav->_active = false;
+
+    Render* render = window_render(nav->_owner_window);
+    Media* item = render_media(render);
+    if (item) transform_pan_free_end(media_view(item));   /* the snap back */
+
+    if (nav->_preview && nav->_preview_path && nav->_shown_area > nav->_media_area) {
+        /* An object the pan created joins the pipeline before the cursor moves, so
+         * the navigation takes it over instead of decoding the entry again. One the
+         * cache already holds is there already. */
+        if (nav->_preview_owned)
+            split_cache_stage(render_split(render), nav->_preview_path, nav->_preview);
+        nav->_preview = NULL;
+        nav->_preview_owned = false;
+        free(nav->_preview_path);
+        nav->_preview_path = NULL;
+
+        render_gpu_resume(render);
+        if (nav->_side < 0) render_go_prev(render);
+        else                render_go_next(render);
+    } else {
+        render_gpu_resume(render);
+        drop_preview(nav);
+    }
+}
+
+bool pannav_preview(PanNav* nav, const BarAreas* areas, const PaneRect* pane,
+                    const PaneRect* text)
+{
+    app_assert(nav != NULL);
+    app_assert(areas != NULL);
+    app_assert(pane != NULL);
+
+    clear_rect(&nav->_rect);
+    clear_rect(&nav->_shown);
+    nav->_shown_area = 0;
+    nav->_media_area = 0;
+
+    if (!nav->_active) return false;
+
+    Render* render = window_render(nav->_owner_window);
+    MediaSplit* split = render_split(render);
+    Media* current = render_media(render);
+
+    if (!current || pane->w <= 0 || pane->h <= 0) { drop_preview(nav); return false; }
+
+    Transform* view = media_view(current);
+    transform_note_area(view, pane->w, pane->h);
+
+    MediaRect media;
+    transform_rect(view, &media);
+
+    /* The pan leans to the side the media moved away from its centre toward. */
+    long long centred_x0 = (long long)pane->w / 2 - (long long)media.dw / 2;
+    int side = 0;
+    if ((long long)media.x0 > centred_x0) side = -1;
+    else if ((long long)media.x0 < centred_x0) side = +1;
+
+    if (side == 0) { drop_preview(nav); return false; }
+
+    const char* path = split_cache_neighbour(split, side);
+    if (!path) { drop_preview(nav); return false; }
+
+    if (!nav->_preview || !nav->_preview_path || strcmp(nav->_preview_path, path) != 0) {
+        drop_preview(nav);
+
+        Media* pm = split_cache_find(split, path);
+        nav->_preview = pm ? pm : media_create(nav->_owner_window, path, false, NULL);
+        if (!nav->_preview) return false;
+        nav->_preview_owned = (pm == NULL);
+        nav->_preview_path = heap_strdup(path);
+    }
+
+    Media* preview = nav->_preview;
+    nav->_side = side;
+
+    /* The neighbour stands at the zoom its kind starts with. A decode with no size
+     * of its own yet stands for the whole area. */
+    Transform* pv = media_view(preview);
+    int nw = 0, nh = 0;
+    media_natural_size(preview, &nw, &nh);
+    if (nw <= 0 || nh <= 0) { nw = pane->w; nh = pane->h; }
+    transform_note_media(pv, nw, nh, DISPLAY_LIMIT);
+    transform_note_area(pv, pane->w, pane->h);
+    transform_reset(pv, config_default_zoom(window_config(nav->_owner_window),
+                                           media_kind(preview), media_is_animated(preview)));
+
+    MediaRect pv_view;
+    transform_rect(pv, &pv_view);
+
+    int media_x0 = pane->x + media.x0, media_x1 = pane->x + media.x1;
+    int media_y0 = pane->y + media.y0, media_y1 = pane->y + media.y1;
+
+    /* A unit of nothing but text fills its pane: that is the area "1" takes. */
+    if (media_kind(current) == KIND_TEXT && !media_has_pixels(current)) {
+        media_x0 = pane->x; media_y0 = pane->y;
+        media_x1 = pane->x + pane->w; media_y1 = pane->y + pane->h;
+    }
+
+    /* The neighbour touches the media's edge and stands on the media's side of the
+     * unit: the description pane of a pair is never panned or replaced. */
+    nav->_rect.left   = (side < 0) ? media_x0 - pv_view.dw : media_x1;
+    nav->_rect.right  = nav->_rect.left + pv_view.dw;
+    nav->_rect.top    = pane->y + pv_view.y0;
+    nav->_rect.bottom = nav->_rect.top + pv_view.dh;
+
+    RECT display = { areas->display.left, areas->display.top,
+                     areas->display.right, areas->display.bottom };
+    RECT media_rect = { media_x0, media_y0, media_x1, media_y1 };
+
+    rect_intersect(&nav->_shown, &nav->_rect, &display);
+
+    /* Whatever the media or the unit's description pane covers is not part of the
+     * preview that shows; the two never meet each other. */
+    RECT hidden;
+    rect_intersect(&hidden, &nav->_shown, &media_rect);
+    nav->_shown_area = rect_area(&nav->_shown) - rect_area(&hidden);
+
+    if (text && text->w > 0 && text->h > 0) {
+        RECT text_rect = { text->x, text->y, text->x + text->w, text->y + text->h };
+        rect_intersect(&hidden, &nav->_shown, &text_rect);
+        nav->_shown_area -= rect_area(&hidden);
+    }
+
+    RECT media_on_screen;
+    rect_intersect(&media_on_screen, &media_rect, &display);
+    nav->_media_area = rect_area(&media_on_screen);
+
+    return nav->_shown_area > 0;
+}
+
+bool pannav_shown_rect(const PanNav* nav, RECT* out)
+{
+    app_assert(nav != NULL);
+    app_assert(out != NULL);
+    if (!nav->_preview || nav->_shown_area <= 0) return false;
+    *out = nav->_shown;
+    return true;
+}
+
+/* The name of a neighbour whose picture is not there yet, in the middle of the
+ * strip it stands on. */
+static void paint_name_plane(HDC dc, Render* render, const RECT* strip,
+                             const char* path, const Config* cfg)
+{
+    const char* name = path_basename(path);
+    if (!name || !dc) return;
+
+    wchar_t* wide = wide_from_utf8(name);
+    if (!wide) return;
+
+    HFONT old = SelectObject(dc, render_text_font(render));
+    gle_warnif(old == HGDI_ERROR);
+    gle_warnif(SetTextColor(dc, RGB(color_bgr_getr(cfg->text_fg),
+                                   color_bgr_getg(cfg->text_fg),
+                                   color_bgr_getb(cfg->text_fg))) == CLR_INVALID);
+    gle_warnif(!SetBkMode(dc, TRANSPARENT));
+    gle_warnif(!SelectClipRgn(dc, NULL));
+    gle_warnif(!IntersectClipRect(dc, strip->left, strip->top, strip->right, strip->bottom));
+
+    SIZE sz;
+    gle_warnif(!GetTextExtentPoint32W(dc, wide, (int)wcslen(wide), &sz));
+
+    int x = strip->left + ((strip->right - strip->left) - sz.cx) / 2;
+    int y = strip->top  + ((strip->bottom - strip->top) - sz.cy) / 2;
+    if (x < strip->left) x = strip->left;
+    if (y < strip->top)  y = strip->top;
+    gle_warnif(!TextOutW(dc, x, y, wide, (int)wcslen(wide)));
+
+    gle_warnif(!SelectClipRgn(dc, NULL));
+    if (old && old != HGDI_ERROR) gle_warnif(SelectObject(dc, old) == HGDI_ERROR);
+    free(wide);
+}
+
+void pannav_paint(const PanNav* nav, HDC dc, pixel_bgra* dst, int world_w,
+                  int view_x, int view_y, const PaneRect* pane)
+{
+    app_assert(nav != NULL);
+    app_assert(dst != NULL);
+    app_assert(pane != NULL);
+
+    if (!nav->_preview || nav->_shown_area <= 0) return;
+
+    Render* render = window_render(nav->_owner_window);
+    const Config* cfg = window_config(nav->_owner_window);
+
+    PaneRect place = { nav->_shown.left, nav->_shown.top,
+                       nav->_shown.right - nav->_shown.left,
+                       nav->_shown.bottom - nav->_shown.top };
+    if (media_preview_place(nav->_preview, &place)) return;
+
+    /* The media on screen covers the preview wherever the two meet. */
+    MediaRect mr;
+    transform_rect(media_view(render_media(render)), &mr);
+    int media_left  = pane->x + mr.x0;
+    int media_right = pane->x + mr.x1;
+
+    /* The strips of the preview the media does not cover, in client coordinates;
+     * the world buffer's viewport is where client (0,0) lives. */
+    pixel_bgra* vb = dst + (size_t)view_y * (size_t)world_w + (size_t)view_x;
+
+    RECT parts[2];
+    int count = 0;
+
+    if (nav->_shown.left < media_left) {
+        parts[count].left   = nav->_shown.left;
+        parts[count].right  = nav->_shown.right < media_left ? nav->_shown.right : media_left;
+        parts[count].top    = nav->_shown.top;
+        parts[count].bottom = nav->_shown.bottom;
+        if (parts[count].right > parts[count].left) ++count;
+    }
+    if (nav->_shown.right > media_right) {
+        parts[count].left   = nav->_shown.left > media_right ? nav->_shown.left : media_right;
+        parts[count].right  = nav->_shown.right;
+        parts[count].top    = nav->_shown.top;
+        parts[count].bottom = nav->_shown.bottom;
+        if (parts[count].right > parts[count].left) ++count;
+    }
+
+    for (int i = 0; i < count; ++i) {
+        if (!media_paint_preview(nav->_preview, vb, world_w, &nav->_rect, &parts[i], cfg)) {
+            RECT world = { parts[i].left + view_x, parts[i].top + view_y,
+                           parts[i].right + view_x, parts[i].bottom + view_y };
+            paint_name_plane(dc, render, &world, nav->_preview_path, cfg);
+        }
+    }
+}
+
+#ifndef WITHOUT_TESTS
+bool test_pannav_active(const PanNav* nav)
+{
+    app_assert(nav != NULL);
+    return nav->_active;
+}
+
+int test_pannav_side(const PanNav* nav)
+{
+    app_assert(nav != NULL);
+    return nav->_preview ? nav->_side : 0;
+}
+
+const char* test_pannav_preview_path(const PanNav* nav)
+{
+    app_assert(nav != NULL);
+    return nav->_preview ? nav->_preview_path : NULL;
+}
+
+Media* test_pannav_preview_media(const PanNav* nav)
+{
+    app_assert(nav != NULL);
+    return nav->_preview;
+}
+
+bool test_pannav_rects(const PanNav* nav, RECT* rect, RECT* shown,
+                       long long* shown_area, long long* media_area)
+{
+    app_assert(nav != NULL);
+    if (!nav->_preview) return false;
+    if (rect)       *rect       = nav->_rect;
+    if (shown)      *shown      = nav->_shown;
+    if (shown_area) *shown_area = nav->_shown_area;
+    if (media_area) *media_area = nav->_media_area;
+    return true;
+}
+#endif // !WITHOUT_TESTS

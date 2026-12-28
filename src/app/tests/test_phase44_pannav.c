@@ -1,0 +1,806 @@
+#include "../application_windows.h"
+#include "../definc.h"
+//
+
+#include "test_core.h"
+#include "fixtures.h"
+#include "test_phase16_helpers.h"
+#include "test_phase44_pannav.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "../config.h"
+#include "../image.h"
+#include "../input.h"
+#include "../media.h"
+#include "../mock_windows.h"
+#include "../pannav.h"
+#include "../render.h"
+#include "../scale.h"
+#include "../split.h"
+#include "../textview.h"
+#include "../touchpad_motion.h"
+#include "../touchscreen.h"
+#include "../transform.h"
+#include "../ui_bar.h"
+#include "../util.h"
+#include "../vieworder.h"
+#include "../window.h"
+
+/* --------------------------------------------------------------------------
+ * Phase 44: a pan that takes the media out of its pane shows the view-order
+ * neighbour beside it, and a pan that ends with more neighbour than media on
+ * screen steps onto that neighbour. doc/pannav.md.
+ *
+ * A 600x400 window with a 200x200 still puts the media at (200,100)..(400,300):
+ * a pan of `d` device pixels left moves it to (200-d,100)..(400-d,300).
+ * -------------------------------------------------------------------------- */
+
+/* A still of a known size written for this test; the caller frees the path. */
+static char* still_size(const char* name, int w, int h, unsigned int seed)
+{
+    char* priv = test_private_name(name);
+    fixture_write_png(priv, w, h, seed);
+    free(priv);
+    return test_private_path(name);
+}
+
+/* Repaint and read back the rect the media covers on screen. */
+static void media_on_screen(Window* win, int* x0, int* y0, int* x1, int* y1)
+{
+    ui_invalidate(window_render(win));
+    test_input_pump(win);
+    test_media_display_rect(render_media(window_render(win)), x0, y0, x1, y1);
+}
+
+/* The part of the preview on screen; false when no preview is shown. */
+static bool preview_rect(Window* win, RECT* shown, long long* shown_area, long long* media_area)
+{
+    return test_pannav_rects(window_pannav(win), NULL, shown, shown_area, media_area);
+}
+
+/* Hold the left button on the middle of the media and slide it `dx` device pixels
+ * in ten steps. The press starts on the media, never on the separator. */
+static void drag_left_button(Window* win, int dx)
+{
+    int mx0, my0, mx1, my1;
+    media_on_screen(win, &mx0, &my0, &mx1, &my1);
+    int cx = (mx0 + mx1) / 2;
+    int cy = (my0 + my1) / 2;
+
+    test_ui_mouse_down(win, cx, cy);
+    for (int step = 1; step <= 10; ++step) {
+        test_ui_mouse_move(win, cx + dx * step / 10, cy);
+        test_input_pump(win);
+    }
+}
+
+/* Let go of the held button where it was pressed. */
+static void release_left_button(Window* win)
+{
+    int mx0, my0, mx1, my1;
+    media_on_screen(win, &mx0, &my0, &mx1, &my1);
+    test_ui_mouse_up(win, (mx0 + mx1) / 2, (my0 + my1) / 2);
+    test_input_pump(win);
+}
+
+/* An order of three 200x200 stills with the middle one on screen. */
+static bool three_stills(Window* win, char** a, char** b, char** c)
+{
+    counts(1, 1, 2);
+    *a = still_size("p44_a.png", 200, 200, 401);
+    *b = still_size("p44_b.png", 200, 200, 402);
+    *c = still_size("p44_c.png", 200, 200, 403);
+    const char* order[3] = { *a, *b, *c };
+    return show_order(win, order, 3, *b);
+}
+
+/* -------------------------------------------------------------- T44.1 */
+
+/* Each gate decides for its own device, following its config key. */
+static void t44_1_the_three_device_gates(void)
+{
+    Config* cfg = app_config(test_app());
+
+    expect(cfg->pan_navigate_touchscreen, "pan-navigate-touchscreen is off by default");
+    expect(!cfg->pan_navigate_mouse,      "pan-navigate-mouse is on by default");
+    expect(cfg->pan_navigate_touchpad,    "pan-navigate-touchpad is off by default");
+
+    expect(pannav_enabled(cfg, PAN_DEVICE_TOUCHSCREEN), "the touchscreen gate does not follow its config");
+    expect(!pannav_enabled(cfg, PAN_DEVICE_MOUSE),      "the mouse gate does not follow its config");
+    expect(pannav_enabled(cfg, PAN_DEVICE_TOUCHPAD),    "the touchpad gate does not follow its config");
+
+    test_config_set_bool(cfg, "pan-navigate-mouse", true);
+    expect(pannav_enabled(cfg, PAN_DEVICE_MOUSE), "turning the mouse gate on left the mouse out");
+
+    test_config_set_bool(cfg, "pan-navigate-touchscreen", false);
+    expect(!pannav_enabled(cfg, PAN_DEVICE_TOUCHSCREEN), "turning the touchscreen gate off left it in");
+}
+
+/* -------------------------------------------------------------- T44.2 */
+
+/* With the mouse gate closed a drag pans the media, shows no preview, and the
+ * release steps nowhere. */
+static void t44_2_a_disabled_device_only_pans(Window* win)
+{
+    char *a, *b, *c;
+    expect(three_stills(win, &a, &b, &c), "the first unit never came up");
+    config_set(window_config(win), "pan-beyond-edges", "always");
+
+    int bx0, by0, bx1, by1;
+    media_on_screen(win, &bx0, &by0, &bx1, &by1);
+    Media* before = render_media(window_render(win));
+
+    drag_left_button(win, -250);
+
+    expect(!test_pannav_active(window_pannav(win)),
+           "a mouse drag counted as a navigating pan with the mouse gate closed");
+    expect(test_pannav_preview_media(window_pannav(win)) == NULL, "a closed gate showed a preview");
+
+    int x0, y0, x1, y1;
+    media_on_screen(win, &x0, &y0, &x1, &y1);
+    expect(x1 == bx1 - 250, "the closed-gate drag left the media ending at %d instead of %d",
+           x1, bx1 - 250);
+    expect(x0 == 0 && y0 == by0, "the media that left the pane is not clipped to it: %d,%d", x0, y0);
+
+    release_left_button(win);
+
+    expect(render_media(window_render(win)) == before, "a closed-gate release navigated");
+    media_on_screen(win, &x0, &y0, &x1, &y1);
+    expect(x1 == bx1 - 250, "a closed-gate release moved the media back to %d", x1);
+
+    free(a); free(b); free(c);
+}
+
+/* -------------------------------------------------------------- T44.3 */
+
+/* A drag with the gate open stands the neighbour beside the media: on the side the
+ * media moved away from, inside the display area, never under the media, and
+ * centred vertically like the media. */
+static void t44_3_the_neighbour_stands_beside_the_media(Window* win)
+{
+    Config* cfg = window_config(win);
+    char *a, *b, *c;
+    expect(three_stills(win, &a, &b, &c), "the first unit never came up");
+    test_config_set_bool(cfg, "pan-navigate-mouse", true);
+    config_set(cfg, "pan-beyond-edges", "always");
+
+    Frame* before = test_frame_capture(win, window_render(win));
+
+    drag_left_button(win, -200);
+
+    PanNav* nav = window_pannav(win);
+    expect(test_pannav_active(nav), "the held left button is not an active pan");
+    expect(test_pannav_side(nav) > 0, "a pan that moved the media left previews the neighbour ahead of it");
+    const char* path = test_pannav_preview_path(nav);
+    expect(path && strcmp(path, c) == 0, "the preview shows \"%s\", not the neighbour \"%s\"",
+           path ? path : "(nothing)", c);
+
+    BarAreas areas;
+    test_client_areas(win, &areas);
+    RECT shown;
+    long long shown_area, media_area;
+    expect(preview_rect(win, &shown, &shown_area, &media_area), "the preview has no rect on screen");
+
+    int mx0, my0, mx1, my1;
+    media_on_screen(win, &mx0, &my0, &mx1, &my1);
+
+    expect(shown.left >= areas.display.left && shown.right <= areas.display.right &&
+           shown.top >= areas.display.top && shown.bottom <= areas.display.bottom,
+           "the preview rect %d,%d..%d,%d sticks out of the display area %d,%d..%d,%d",
+           shown.left, shown.top, shown.right, shown.bottom,
+           areas.display.left, areas.display.top, areas.display.right, areas.display.bottom);
+    expect(shown.left >= mx1, "the preview starts at %d, inside the media's rect ending at %d",
+           shown.left, mx1);
+    expect(shown.top + shown.bottom == my0 + my1,
+           "the preview spans %d..%d while the media spans %d..%d", shown.top, shown.bottom, my0, my1);
+    expect(shown_area > 0, "the preview takes no display area");
+
+    Frame* now = test_frame_capture(win, window_render(win));
+    expect(now != NULL && before != NULL, "the screen could not be captured");
+    if (now && before) {
+        expect_region_differs(now, shown.left, shown.top, shown.right - 1, shown.bottom - 1,
+                              before, shown.left, shown.top, "the neighbour beside the media painted nothing");
+        test_frame_free(now);
+        test_frame_free(before);
+    }
+
+    release_left_button(win);
+    free(a); free(b); free(c);
+}
+
+/* -------------------------------------------------------------- T44.4 */
+
+/* Only the neighbour the pan leans toward is shown; the other side of the media
+ * keeps the display background. */
+static void t44_4_only_one_neighbour_shows(Window* win)
+{
+    Config* cfg = window_config(win);
+    char *a, *b, *c;
+    expect(three_stills(win, &a, &b, &c), "the first unit never came up");
+    test_config_set_bool(cfg, "pan-navigate-mouse", true);
+    config_set(cfg, "pan-beyond-edges", "always");
+
+    drag_left_button(win, -100);
+
+    RECT shown;
+    expect(preview_rect(win, &shown, NULL, NULL), "the pan showed no preview");
+    expect(shown.left >= 100, "the preview is on the wrong side of the media");
+
+    int mx0, my0, mx1, my1;
+    media_on_screen(win, &mx0, &my0, &mx1, &my1);
+    expect(mx0 > 0, "the media left no room on its other side to check");
+
+    Frame* f = test_frame_capture(win, window_render(win));
+    expect(f != NULL, "the screen could not be captured");
+    if (f) {
+        expect_region_rgb_is(f, 0, my0, mx0 - 1, my1 - 1, color_bgr_aspixel(cfg->display_bg, 255), 0,
+                             "the side of the media with no preview is not the display background");
+        test_frame_free(f);
+    }
+
+    release_left_button(win);
+    free(a); free(b); free(c);
+}
+
+/* -------------------------------------------------------------- T44.5 */
+
+/* Releasing the button when the neighbour covers more of the display area than the
+ * media does steps onto that neighbour. */
+static void t44_5_more_neighbour_than_media_steps_to_it(Window* win)
+{
+    Config* cfg = window_config(win);
+    char *a, *b, *c;
+    expect(three_stills(win, &a, &b, &c), "the first unit never came up");
+    test_config_set_bool(cfg, "pan-navigate-mouse", true);
+    config_set(cfg, "pan-beyond-edges", "always");
+
+    drag_left_button(win, -250);
+
+    long long shown_area, media_area;
+    expect(preview_rect(win, NULL, &shown_area, &media_area), "the pan showed no preview");
+    expect(shown_area > media_area, "the preview takes %lld pixels, the media %lld",
+           shown_area, media_area);
+
+    Media* neighbour = test_split_cached_side(un(win), 1);
+    expect(neighbour != NULL, "the neighbour the preview showed is not on the pipeline");
+
+    release_left_button(win);
+    expect(test_render_wait_idle(window_render(win), 2000), "the step never settled");
+
+    expect(render_media(window_render(win)) == neighbour, "the release did not land on the neighbour");
+    const char* now = media_current_path(render_media(window_render(win)));
+    expect(now && strcmp(now, c) == 0, "the media on screen is \"%s\", not \"%s\"",
+           now ? now : "(nothing)", c);
+
+    free(a); free(b); free(c);
+}
+
+/* -------------------------------------------------------------- T44.6 */
+
+/* Below the threshold the release steps nowhere and the media is brought back to
+ * the closest position `pan-beyond-edges` allows: with `never`, its centre. */
+static void t44_6_a_pan_below_the_threshold_snaps_back(Window* win)
+{
+    Config* cfg = window_config(win);
+    char *a, *b, *c;
+    expect(three_stills(win, &a, &b, &c), "the first unit never came up");
+    test_config_set_bool(cfg, "pan-navigate-mouse", true);
+    config_set(cfg, "pan-beyond-edges", "never");
+
+    int bx0, by0, bx1, by1;
+    media_on_screen(win, &bx0, &by0, &bx1, &by1);
+
+    drag_left_button(win, -100);
+
+    long long shown_area, media_area;
+    expect(preview_rect(win, NULL, &shown_area, &media_area), "the pan showed no preview");
+    expect(shown_area <= media_area, "this pan should stop short of the threshold: %lld over %lld",
+           shown_area, media_area);
+
+    release_left_button(win);
+
+    int x0, y0, x1, y1;
+    media_on_screen(win, &x0, &y0, &x1, &y1);
+    expect(x0 == bx0 && y0 == by0, "the media snapped to %d,%d instead of its centred %d,%d",
+           x0, y0, bx0, by0);
+
+    free(a); free(b); free(c);
+}
+
+/* -------------------------------------------------------------- T44.7 */
+
+/* `pan-beyond-edges=always` never snaps a pan back: a release below the threshold
+ * leaves the media exactly where the pan left it. */
+static void t44_7_always_keeps_the_media_where_the_pan_left_it(Window* win)
+{
+    Config* cfg = window_config(win);
+    char *a, *b, *c;
+    expect(three_stills(win, &a, &b, &c), "the first unit never came up");
+    test_config_set_bool(cfg, "pan-navigate-mouse", true);
+    config_set(cfg, "pan-beyond-edges", "always");
+
+    drag_left_button(win, -100);
+
+    long long shown_area, media_area;
+    expect(preview_rect(win, NULL, &shown_area, &media_area), "the pan showed no preview");
+    expect(shown_area <= media_area, "this pan should stop short of the threshold");
+
+    int px0, py0, px1, py1;
+    media_on_screen(win, &px0, &py0, &px1, &py1);
+    expect(px0 > 0, "the pan left the media at its centred position");
+
+    release_left_button(win);
+
+    int x0, y0, x1, y1;
+    media_on_screen(win, &x0, &y0, &x1, &y1);
+    expect(x0 == px0 && y0 == py0, "the media snapped from %d,%d to %d,%d", px0, py0, x0, y0);
+
+    free(a); free(b); free(c);
+}
+
+/* -------------------------------------------------------------- T44.8 */
+
+/* Two fingers on the pad hold the preview; the frame that reports one finger ends
+ * the pan and steps onto the neighbour. */
+static void t44_8_the_pad_holds_two_fingers_and_steps_with_one(Window* win)
+{
+    Config* cfg = window_config(win);
+    char *a, *b, *c;
+    expect(three_stills(win, &a, &b, &c), "the first unit never came up");
+    config_set(cfg, "pan-beyond-edges", "always");
+    config_set(cfg, "touchpad-scale-x", "1000");
+    config_set(cfg, "touchpad-scale-y", "1000");
+    test_touchpad_motion_reset(window_touchpad(win));
+
+    BarAreas areas;
+    test_client_areas(win, &areas);
+    test_ui_mouse_move(win, (areas.display.left + areas.display.right) / 2,
+                          (areas.display.top + areas.display.bottom) / 2);
+    test_input_pump(win);
+
+    const ULONG pad_w = 1000, pad_h = 800;
+    TouchPointerValue frame[2] = { { 1, 100, 100, true }, { 2, 500, 300, true } };
+    touchpad_motion_apply(window_touchpad(win), 2, frame, pad_w, pad_h);
+
+    for (int step = 0; step < 10; ++step) {
+        frame[0].x += 30;
+        frame[1].x += 30;
+        touchpad_motion_apply(window_touchpad(win), 2, frame, pad_w, pad_h);
+        ui_invalidate(window_render(win));
+        test_input_pump(win);
+    }
+
+    PanNav* nav = window_pannav(win);
+    expect(test_pannav_active(nav), "two fingers on the pad are not a held pan");
+    expect(test_pannav_side(nav) < 0, "fingers sliding right preview the neighbour behind the media");
+    const char* path = test_pannav_preview_path(nav);
+    expect(path && strcmp(path, a) == 0, "the pad preview shows \"%s\", not \"%s\"",
+           path ? path : "(nothing)", a);
+
+    TouchPointerValue one[1] = { { 1, 400, 300, true } };
+    touchpad_motion_apply(window_touchpad(win), 1, one, pad_w, pad_h);
+    test_input_pump(win);
+    expect(test_render_wait_idle(window_render(win), 2000), "the step never settled");
+
+    expect(!test_pannav_active(nav), "the pan is still held with one finger on the pad");
+    const char* now = media_current_path(render_media(window_render(win)));
+    expect(now && strcmp(now, a) == 0, "one finger left the pad and the viewer stayed on \"%s\"",
+           now ? now : "(nothing)");
+
+    free(a); free(b); free(c);
+}
+
+/* -------------------------------------------------------------- T44.9 */
+
+/* One finger on the screen holds the preview; the last finger leaving the screen
+ * steps onto the neighbour it showed. */
+static void t44_9_a_finger_lift_off_steps_to_the_neighbour(Window* win)
+{
+    Config* cfg = window_config(win);
+    char *a, *b, *c;
+    expect(three_stills(win, &a, &b, &c), "the first unit never came up");
+    config_set(cfg, "pan-beyond-edges", "always");
+    test_touchscreen_reset(window_touchscreen(win));
+
+    BarAreas areas;
+    test_client_areas(win, &areas);
+    int cx = (areas.display.left + areas.display.right) / 2;
+    int cy = (areas.display.top + areas.display.bottom) / 2;
+    HWND hwnd = window_handle(win);
+
+    for (int step = 0; step <= 10; ++step) {
+        POINT pt = { cx + 25 * step, cy };
+        expect(app_ClientToScreen(test_app(), hwnd, &pt) != FALSE, "the touch point is not on screen");
+        UINT message = (step == 0) ? WM_POINTERDOWN : WM_POINTERUPDATE;
+        DWORD flags = POINTER_MESSAGE_FLAG_INCONTACT | POINTER_MESSAGE_FLAG_FIRSTBUTTON;
+        expect(app_PostMessageW(test_app(), hwnd, message, MAKEWPARAM(1u, flags),
+                                MAKELPARAM(pt.x, pt.y)) != FALSE,
+               "the pointer message never reached the window");
+        test_input_pump(win);
+    }
+
+    PanNav* nav = window_pannav(win);
+    expect(test_pannav_active(nav), "a finger on the screen is not a held pan");
+    expect(test_pannav_side(nav) < 0, "a finger sliding right previews the neighbour behind the media");
+    const char* path = test_pannav_preview_path(nav);
+    expect(path && strcmp(path, a) == 0, "the touch preview shows \"%s\", not \"%s\"",
+           path ? path : "(nothing)", a);
+
+    POINT up = { cx + 250, cy };
+    expect(app_ClientToScreen(test_app(), hwnd, &up) != FALSE, "the release point is not on screen");
+    expect(app_PostMessageW(test_app(), hwnd, WM_POINTERUP,
+                            MAKEWPARAM(1u, POINTER_MESSAGE_FLAG_INRANGE),
+                            MAKELPARAM(up.x, up.y)) != FALSE,
+           "the release never reached the window");
+    test_input_pump(win);
+    expect(test_render_wait_idle(window_render(win), 2000), "the step never settled");
+
+    expect(!test_pannav_active(nav), "the pan is still held after the finger left the screen");
+    const char* now = media_current_path(render_media(window_render(win)));
+    expect(now && strcmp(now, a) == 0, "the last finger up left the viewer on \"%s\"",
+           now ? now : "(nothing)");
+
+    free(a); free(b); free(c);
+}
+
+/* -------------------------------------------------------------- T44.10 */
+
+/* The neighbour the preview paints is the object the preload cache already holds:
+ * nothing is decoded twice for it. */
+static void t44_10_the_preview_uses_the_preloaded_object(Window* win)
+{
+    Config* cfg = window_config(win);
+    char *a, *b, *c;
+    expect(three_stills(win, &a, &b, &c), "the first unit never came up");
+    test_config_set_bool(cfg, "pan-navigate-mouse", true);
+    config_set(cfg, "pan-beyond-edges", "always");
+
+    Media* cached = test_split_cached_side(un(win), 1);
+    expect(cached != NULL, "the neighbour is not preloaded");
+
+    drag_left_button(win, -200);
+    expect(test_pannav_preview_media(window_pannav(win)) == cached,
+           "the preview built its own copy of the neighbour instead of the cached one");
+
+    release_left_button(win);
+    free(a); free(b); free(c);
+}
+
+/* -------------------------------------------------------------- T44.11 */
+
+/* With no cache room for it, a preview a pan did not step onto is let go of: its
+ * picture is no longer alive afterwards. */
+static void t44_11_an_uncached_preview_is_disposed(Window* win)
+{
+    Config* cfg = window_config(win);
+    counts(0, 0, 2);
+    test_config_set_bool(cfg, "pan-navigate-mouse", true);
+    config_set(cfg, "pan-beyond-edges", "never");
+
+    char* a = still_size("p44_unc_a.png", 200, 200, 411);
+    char* b = still_size("p44_unc_b.png", 200, 200, 412);
+    const char* order[2] = { a, b };
+    expect(show_order(win, order, 2, a), "the first unit never came up");
+
+    long long baseline = test_image_live_buffers();
+
+    drag_left_button(win, -100);
+    Media* preview = test_pannav_preview_media(window_pannav(win));
+    expect(preview != NULL, "the pan built no preview");
+    expect(test_media_wait_loaded(preview, 2000), "the preview's decode never finished");
+    expect(test_image_live_buffers() > baseline, "the preview holds no pixel buffer while it is shown");
+
+    release_left_button(win);
+
+    expect(test_pannav_preview_media(window_pannav(win)) == NULL, "the preview outlived the pan");
+    expect(test_image_live_buffers() == baseline,
+           "a preview nobody stepped onto left %d pixel buffers alive",
+           (int)(test_image_live_buffers() - baseline));
+
+    free(a); free(b);
+}
+
+/* -------------------------------------------------------------- T44.12 */
+
+/* Stepping onto a neighbour takes the preview's object over even when the cache
+ * has no room for it. */
+static void t44_12_the_step_reuses_the_preview_object(Window* win)
+{
+    Config* cfg = window_config(win);
+    counts(0, 0, 2);
+    test_config_set_bool(cfg, "pan-navigate-mouse", true);
+    config_set(cfg, "pan-beyond-edges", "always");
+
+    char* a = still_size("p44_solo_a.png", 200, 200, 421);
+    char* b = still_size("p44_solo_b.png", 200, 200, 422);
+    const char* order[2] = { a, b };
+    expect(show_order(win, order, 2, a), "the first unit never came up");
+
+    drag_left_button(win, -250);
+    Media* preview = test_pannav_preview_media(window_pannav(win));
+    expect(preview != NULL, "the pan built no preview");
+
+    release_left_button(win);
+    expect(test_render_wait_idle(window_render(win), 2000), "the step never settled");
+
+    expect(render_media(window_render(win)) == preview,
+           "the navigation decoded the neighbour again instead of taking the preview's object");
+
+    free(a); free(b);
+}
+
+static int ink_inside(const Frame* f, int x0, int y0, int x1, int y1, int* left, int* right)
+{
+    const Config* cfg = app_config(test_app());
+    int n = 0;
+    *left = x1;
+    *right = -1;
+    for (int y = y0; y < y1; ++y)
+        for (int x = x0; x < x1; ++x) {
+            if (pixel_bgra_ascolor(test_frame_px(f, x, y)) == cfg->display_bg) continue;
+            ++n;
+            if (x < *left) *left = x;
+            if (x > *right) *right = x;
+        }
+    return n;
+}
+
+/* -------------------------------------------------------------- T44.13 */
+
+/* A neighbour that has produced no picture of its own is a flat plane carrying its
+ * name: ink appears where the display background was. */
+static void t44_13_a_pictureless_neighbour_shows_its_name(Window* win)
+{
+    Config* cfg = window_config(win);
+    counts(1, 1, 2);
+    char* here = still_size("p44_here.png", 200, 200, 431);
+    char* ahead = still_size("p44_ahead.png", 200, 200, 432);
+    expect(test_write_raw("p44_broken.png", "NNNN", 4), "the test could not write the unreadable file");
+    char* broken = test_private_path("p44_broken.png");
+
+    const char* order[3] = { broken, here, ahead };
+    expect(show_order(win, order, 3, here), "the first unit never came up");
+    test_config_set_bool(cfg, "pan-navigate-mouse", true);
+    config_set(cfg, "pan-beyond-edges", "always");
+
+    drag_left_button(win, 200);
+
+    RECT shown;
+    expect(preview_rect(win, &shown, NULL, NULL), "the pan showed no preview");
+
+    Media* preview = test_pannav_preview_media(window_pannav(win));
+    expect(preview != NULL, "the neighbour has no media object");
+    expect(test_media_wait_loaded(preview, 2000), "the unreadable neighbour never finished loading");
+    ui_invalidate(window_render(win));
+    test_input_pump(win);
+
+    expect(!media_has_pixels(preview), "the unreadable neighbour produced a picture");
+
+    Frame* f = test_frame_capture(win, window_render(win));
+    expect(f != NULL, "the screen could not be captured");
+    if (f) {
+        int left = 0, right = 0;
+        int ink = ink_inside(f, shown.left, shown.top, shown.right, shown.bottom, &left, &right);
+        expect(ink > 0, "the plane of the unreadable neighbour carries no ink");
+        expect(right >= left && right - left > 10, "its name spans only %d..%d", left, right);
+        test_frame_free(f);
+    }
+
+    release_left_button(win);
+    free(here); free(ahead); free(broken);
+}
+
+static int child_place(Window* win, HWND pane)
+{
+    HWND main = window_handle(win);
+    int place = 0;
+    for (HWND child = app_GetWindow(test_app(), main, GW_CHILD); child;
+         child = app_GetWindow(test_app(), child, GW_HWNDNEXT)) {
+        if (child == pane) return place;
+        ++place;
+    }
+    return -1;
+}
+
+/* -------------------------------------------------------------- T44.14 */
+
+/* A text neighbour is previewed as its pane, and that pane sits at the bottom of
+ * the z order, under the pane already on screen. */
+static void t44_14_a_text_neighbour_is_a_pane_at_the_bottom(Window* win)
+{
+    Config* cfg = window_config(win);
+    counts(1, 1, 2);
+    char* image = still_size("p44_pic.png", 200, 200, 441);
+    char* other = still_size("p44_other.png", 200, 200, 443);
+    expect(test_write_txt("p44_note.txt", "the neighbour that is only text"),
+           "the text neighbour could not be written");
+    expect(test_write_txt("p44_pic.txt", "the picture's own description"),
+           "the unit description could not be written");
+    char* neighbour = test_private_path("p44_note.txt");
+    char* own_text  = test_private_path("p44_pic.txt");
+
+    const char* order[4] = { neighbour, image, own_text, other };
+    expect(show_order(win, order, 4, image), "the first unit never came up");
+    test_config_set_bool(cfg, "pan-navigate-mouse", true);
+    config_set(cfg, "pan-beyond-edges", "always");
+
+    drag_left_button(win, 200);
+
+    Media* preview = test_pannav_preview_media(window_pannav(win));
+    expect(preview != NULL, "the pan built no preview");
+    expect(media_kind(preview) == KIND_TEXT, "the text neighbour is not a text item");
+    expect(test_media_wait_loaded(preview, 2000), "the text neighbour never opened");
+    ui_invalidate(window_render(win));
+    test_input_pump(win);
+
+    HWND pane = test_textview_handle(media_textview(preview));
+    expect(pane != NULL, "the text preview has no pane window");
+
+    HWND shown_pane = test_textview_handle(render_textview(window_render(win)));
+    expect(shown_pane != NULL, "the unit on screen has no pane window");
+
+    int place  = child_place(win, pane);
+    int above  = child_place(win, shown_pane);
+    expect(place >= 0 && above >= 0 && place > above,
+           "the preview pane sits at z %d, the pane on screen at z %d", place, above);
+
+    RECT shown;
+    expect(preview_rect(win, &shown, NULL, NULL), "the text preview has no rect");
+    RECT pane_rect = { 0, 0, 0, 0 };
+    expect(app_GetWindowRect(test_app(), pane, &pane_rect) != FALSE, "the pane has no position");
+
+    release_left_button(win);
+    free(image); free(other); free(neighbour); free(own_text);
+}
+
+/* -------------------------------------------------------------- T44.15 */
+
+/* The description pane of the unit on screen is neither panned nor replaced, and
+ * it is not part of the comparison: only the media side counts. */
+static void t44_15_a_split_pair_pans_its_media_side_only(Window* win)
+{
+    Config* cfg = window_config(win);
+    counts(1, 1, 2);
+    char* other = still_size("p44_pair_a.png", 200, 200, 451);
+    char* image = still_size("p44_pair.png", 200, 200, 452);
+    expect(test_write_txt("p44_pair.txt", "the description that stays put"),
+           "the description could not be written");
+    char* pair_text = test_private_path("p44_pair.txt");
+
+    const char* order[3] = { other, image, pair_text };
+    expect(show_order(win, order, 3, image), "the first unit never came up");
+    test_config_set_bool(cfg, "pan-navigate-mouse", true);
+    config_set(cfg, "pan-beyond-edges", "always");
+
+    Media* text_side = split_side_b(un(win));
+    expect(text_side != NULL, "the unit on screen has no description side");
+
+    test_split_wait_loaded(un(win));
+    ui_invalidate(window_render(win));
+    test_input_pump(win);
+
+    TextView* pane = render_textview(window_render(win));
+    expect(pane != NULL, "the unit's description has no pane: %s",
+           test_split_side_b_error(un(win)));
+    expect(pane == media_textview(text_side), "the unit's description is not the one on screen");
+
+    HWND hwnd = test_textview_handle(pane);
+    RECT before = { 0, 0, 0, 0 };
+    expect(hwnd != NULL && app_GetWindowRect(test_app(), hwnd, &before) != FALSE,
+           "the description pane has no position");
+
+    drag_left_button(win, -150);
+
+    RECT after = { 0, 0, 0, 0 };
+    expect(app_GetWindowRect(test_app(), hwnd, &after) != FALSE, "the pane lost its position");
+    expect(after.left == before.left && after.right == before.right,
+           "the description pane moved from %d..%d to %d..%d", before.left, before.right,
+           after.left, after.right);
+    expect(render_textview(window_render(win)) == pane, "the pan replaced the description pane");
+
+    BarAreas areas;
+    test_client_areas(win, &areas);
+    PaneRect media_area, text_area;
+    split_rects(un(win), &areas, &media_area, &text_area);
+
+    long long shown_area, media_pixels;
+    expect(preview_rect(win, NULL, &shown_area, &media_pixels), "the pan showed no preview");
+
+    int mx0, my0, mx1, my1;
+    media_on_screen(win, &mx0, &my0, &mx1, &my1);
+    long long on_screen = (long long)(mx1 - mx0) * (my1 - my0);
+    expect(media_pixels == on_screen, "the comparison counted %lld pixels, the media side takes %lld",
+           media_pixels, on_screen);
+
+    long long room = (long long)(areas.display.right - areas.display.left) *
+                     (areas.display.bottom - areas.display.top) - on_screen;
+    expect(shown_area <= room, "the preview counts %lld pixels, more than the %lld outside the media",
+           shown_area, room);
+
+    release_left_button(win);
+    free(other); free(image); free(pair_text);
+}
+
+/* -------------------------------------------------------------- T44.16 */
+
+/* A transparent preview sits on the checkerboard: its tiles keep the phase the
+ * top-left of the display area gives them. */
+static void t44_16_a_transparent_preview_keeps_the_checker_phase(Window* win)
+{
+    Config* cfg = window_config(win);
+    counts(1, 1, 2);
+    test_config_set_bool(cfg, "pan-navigate-mouse", true);
+    config_set(cfg, "pan-beyond-edges", "always");
+    config_set(cfg, "media-background-mode", "checkerboard");
+    config_set(cfg, "checker-tile", "16");
+    config_set(cfg, "media-background", "#112233");
+
+    char* here = still_size("p44_ck.png", 200, 200, 461);
+    char* back = still_size("p44_back.png", 200, 200, 462);
+    char* raw  = test_private_name("p44_clear.png");
+    fixture_write_png_clear(raw, 200, 200);
+    free(raw);
+    char* neighbour = test_private_path("p44_clear.png");
+
+    const char* order[3] = { back, here, neighbour };
+    expect(show_order(win, order, 3, here), "the first unit never came up");
+
+    drag_left_button(win, -200);
+
+    Media* preview = test_pannav_preview_media(window_pannav(win));
+    expect(preview != NULL, "the pan built no preview");
+    expect(test_media_wait_loaded(preview, 2000), "the transparent neighbour never decoded");
+    ui_invalidate(window_render(win));
+    test_input_pump(win);
+
+    RECT shown;
+    expect(preview_rect(win, &shown, NULL, NULL), "the pan showed no preview");
+
+    MediaBg bg;
+    bg.mode = cfg->media_bg_mode;
+    bg.rgb  = cfg->media_bg;
+    bg.tile = dpi_scale(cfg->checker_tile, window_dpi(win));
+
+    BarAreas areas;
+    test_client_areas(win, &areas);
+
+    Frame* f = test_frame_capture(win, window_render(win));
+    expect(f != NULL, "the screen could not be captured: %s", util_last_error());
+    if (f) {
+        for (int y = shown.top; y < shown.bottom; y += 7) {
+            for (int x = shown.left; x < shown.right; x += 7) {
+                pixel_bgra want = color_bgr_aspixel(test_media_bg_colour(&bg,
+                                        x - areas.display.left, y - areas.display.top), 255);
+                expect_region_is(f, x, y, x, y, want,
+                                 "the preview at %d,%d sits on tiles anchored elsewhere", x, y);
+            }
+        }
+        test_frame_free(f);
+    }
+
+    release_left_button(win);
+    free(here); free(back); free(neighbour);
+}
+
+const Test phase44_pannav_tests[] = {
+    UNIT_TEST("T44.1",  "the three device gates decide who may pan-navigate",          t44_1_the_three_device_gates),
+    INTEGRATION_TEST("T44.2", "a disabled device pans without a preview or a step",    t44_2_a_disabled_device_only_pans),
+    INTEGRATION_TEST("T44.3", "the neighbour stands beside the media it leans to",     t44_3_the_neighbour_stands_beside_the_media),
+    INTEGRATION_TEST("T44.4", "only the neighbour the pan leans to is shown",          t44_4_only_one_neighbour_shows),
+    INTEGRATION_TEST("T44.5", "more neighbour than media steps onto it",               t44_5_more_neighbour_than_media_steps_to_it),
+    INTEGRATION_TEST("T44.6", "a pan below the threshold snaps the media back",        t44_6_a_pan_below_the_threshold_snaps_back),
+    INTEGRATION_TEST("T44.7", "pan-beyond-edges=always never snaps back",              t44_7_always_keeps_the_media_where_the_pan_left_it),
+    INTEGRATION_TEST("T44.8", "the pad holds two fingers and steps when one leaves",   t44_8_the_pad_holds_two_fingers_and_steps_with_one),
+    INTEGRATION_TEST("T44.9", "a lifted finger steps onto the neighbour it showed",    t44_9_a_finger_lift_off_steps_to_the_neighbour),
+    INTEGRATION_TEST("T44.10", "the preview paints the object the cache holds",        t44_10_the_preview_uses_the_preloaded_object),
+    INTEGRATION_TEST("T44.11", "a preview nobody steps onto is disposed",           t44_11_an_uncached_preview_is_disposed),
+    INTEGRATION_TEST("T44.12", "the step takes over the preview's media object",       t44_12_the_step_reuses_the_preview_object),
+    INTEGRATION_TEST("T44.13", "a pictureless neighbour is a plane with its name",     t44_13_a_pictureless_neighbour_shows_its_name),
+    REAL_INTEGRATION_TEST("T44.14", "a text neighbour is a pane at the bottom of the order",t44_14_a_text_neighbour_is_a_pane_at_the_bottom),
+    REAL_INTEGRATION_TEST("T44.15", "a split pair pans its media side only",                t44_15_a_split_pair_pans_its_media_side_only),
+    INTEGRATION_TEST("T44.16", "a transparent preview keeps the checkerboard's phase", t44_16_a_transparent_preview_keeps_the_checker_phase),
+    TEST_TABLE_END,
+};

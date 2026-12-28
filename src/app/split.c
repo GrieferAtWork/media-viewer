@@ -689,6 +689,12 @@ bool split_composite(MediaSplit* s, HDC dc, pixel_bgra* dst, int world_w, int wo
     if (s->_a && a != s->_a) media_draw_loading(s->_a, dc, &media, *view_x, *view_y);
     if (s->_b && b != s->_b) media_draw_loading(s->_b, dc, &text, *view_x, *view_y);
 
+    /* A pan that took the media out of its pane shows the view-order neighbour next
+     * to it, in the strips the media does not cover. */
+    PanNav* nav = window_pannav(s->_owner_window);
+    if (pannav_preview(nav, areas, &media, b ? &text : NULL))
+        pannav_paint(nav, dc, dst, world_w, *view_x, *view_y, &media);
+
     return true;
 }
 

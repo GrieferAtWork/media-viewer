@@ -161,6 +161,10 @@ void media_frame_changed(Media* media);
  * pane sits on; Scintilla draws the text itself. */
 void media_place_pane(Media* media, const PaneRect* pane);
 
+/* Place a neighbour's text pane as a preview at `place`: its document is opened if
+ * the item only held one. false when there is no document to show. */
+bool media_preview_place(Media* media, const PaneRect* place);
+
 /* true when this item's decode is in flight past the 10 ms mark and has nothing of
  * its own on screen yet: the pane it is about to fill carries the loading text. */
 bool media_overlay_wanted(Media* media);
@@ -213,6 +217,12 @@ void          media_natural_size(Media* media, int* w, int* h);
 bool media_composite(Media* media, HDC dc, pixel_bgra* dst, int world_w, int world_h,
                      int* view_x, int* view_y, int client_w, int client_h,
                      const BarAreas* areas, const PaneRect* pane);
+
+/* Paint this item's picture into the world buffer: it is displayed as `view` (its
+ * own coordinates inside the buffer) and only the part inside `clip` is written.
+ * false when the item has no picture of its own. */
+bool media_paint_preview(Media* media, pixel_bgra* dst, int world_w,
+                         const RECT* view, const RECT* clip, const Config* cfg);
 
 /* Forgets the composited scene: a new composite buffer holds none. */
 void media_scene_reset(Media* media);

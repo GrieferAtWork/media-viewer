@@ -40,6 +40,7 @@ struct Window {
     Render          _pipeline;             /* [owned] the off-screen composite blitted to the client area */
     TouchpadMotion  _gesture_session;      /* [owned] the pad whose reports this window receives */
     TouchScreen     _touch_screen;         /* [owned] the fingers on this window's pointer messages */
+    PanNav          _pan_navigation;       /* the pan that may navigate this window's view */
     ViewOrder       _media_order;          /* [owned] the order Prev/Next walks */
     Input           _input;                /* the key/pointer state of this window's messages */
     ChangeWatchManager _watch_manager;     /* [owned] one watch per directory holding a file on display */
@@ -239,6 +240,7 @@ Render* window_render(Window* w) { app_assert(w != NULL); return &w->_pipeline; 
 
 TouchpadMotion* window_touchpad(Window* w) { app_assert(w != NULL); return &w->_gesture_session; }
 TouchScreen*    window_touchscreen(Window* w) { app_assert(w != NULL); return &w->_touch_screen; }
+PanNav*         window_pannav(Window* w) { app_assert(w != NULL); return &w->_pan_navigation; }
 
 /* The view order this window walks: created with it, finished with it. */
 ViewOrder* window_view_order(Window* w) { app_assert(w != NULL); return &w->_media_order; }
@@ -988,6 +990,10 @@ Window* window_create(Application* app, const char* title)
      * sends the pointer messages to the window the contact sits on. */
     touchscreen_init(window_touchscreen(w), w);
 
+    /* A pan of a finger, a pad or the left button may navigate: the state of that
+     * gesture belongs to this window. */
+    pannav_init(window_pannav(w), w);
+
     /* Files dropped on the window open in it. The OLE registration can fail;
      * the shell's WM_DROPFILES path works either way. A stand-in window has no
      * system handle to register. */
@@ -1005,6 +1011,7 @@ void window_destroy(Window* w)
 
     touchpad_motion_fini(window_touchpad(w));      /* the pad goes with the window */
     touchscreen_fini(window_touchscreen(w));       /* the fingers on it go with it too */
+    pannav_fini(window_pannav(w));                 /* a pan in progress goes with them */
     if (w->_hwnd) drop_target_fini(window_drop_target(w));  /* the target goes with the HWND */
     render_fini(window_render(w));                 /* the media items, their decode threads and their
                                                     * panes go with the window; releasing the items

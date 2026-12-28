@@ -133,6 +133,8 @@ An enum whose first value is `none` also accepts `false/0/no/off` for `none` and
 | `loop-vieworder` / `loop-videos` / `loop-animations` | true | bool | reject |
 | `pan-beyond-edges` | `always` | always, bounded, never | reject |
 | `pan-invert` | false | bool | reject |
+| `pan-navigate-touchscreen` / `pan-navigate-touchpad` | true | bool | reject |
+| `pan-navigate-mouse` | false | bool | reject |
 | `preload-prev-count` / `preload-next-count` | 0 / 1 | 0..64 | clamp |
 | `preload-threads` | 2 | 0 or more | clamp |
 | `stream-animations` | true | bool | reject |
@@ -170,7 +172,9 @@ view starts with — `config_default_zoom(kind, animated)` maps a media to one o
 (video, a media with more than one frame, everything else) and `transform_reset()`
 applies it (`auto-fit` = Fit capped at 1/1, unreachable by the zoom cycle —
 `doc/transform.md`); `pan-invert` in `input.c` (keys move the media
-instead of steering the view; drags and pad gestures unaffected); `middle-zoom-step`
+instead of steering the view; drags and pad gestures unaffected); `pan-navigate-touchscreen` /
+`pan-navigate-mouse` / `pan-navigate-touchpad` in `pannav.c` (which devices preview a
+neighbour while panning and step onto it when the pan ends — `doc/pannav.md`); `middle-zoom-step`
 in `input.c` (the fraction of the zoom each screen pixel of pointer travel adds while
 the middle button is held on the media — `doc/rendering.md`);
 `seek-step-seconds` in `input.c` (the size of a seek jump: a video is seeked by

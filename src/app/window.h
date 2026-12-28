@@ -14,6 +14,7 @@
 #include "dialog/ui_settings.h"
 #include "touchpad_motion.h"
 #include "touchscreen.h"
+#include "pannav.h"
 #include "vieworder.h"
 #include "watch.h"
 #include "posstore.h"
@@ -102,6 +103,10 @@ TouchpadMotion* window_touchpad(Window* window);
 /* The touchscreen state of this window: the fingers its pointer messages carry
  * and the gesture they fold into. */
 TouchScreen* window_touchscreen(Window* window);
+
+/* The pan-navigate state of this window: the pan of a finger, a pad or the left
+ * button that takes the media out of its pane. */
+PanNav* window_pannav(Window* window);
 
 /* The media view-order this window walks: Prev/Next and the split unit are read
  * from it. It comes up with the window and goes with it. */

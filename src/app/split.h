@@ -51,6 +51,7 @@ typedef struct MediaSplit {
                                * one behind */
     PreloadCache _cache_prev; /* the entries behind the cursor, decoded in advance */
     PreloadCache _cache_next; /* the entries ahead of it */
+    CachedItem   _staged;     /* a media object held for the navigation that follows it */
 } MediaSplit;
 
 /* Prepare the pipeline the caller supplies: empty, painting into `owner_window`

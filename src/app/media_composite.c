@@ -246,6 +246,23 @@ void media_place_pane(Media* m, const PaneRect* pane)
     if (m->_text_pending) { m->_text_pending = false; restore_text_position(m); }
 }
 
+/* Put a neighbour's text pane where its preview stands: an item held in a cache
+ * keeps its document in place of a pane, and the preview needs one. The pane goes
+ * under every pane already on screen. false when the item has no document. */
+bool media_preview_place(Media* m, const PaneRect* place)
+{
+    app_assert(m != NULL);
+    app_assert(place != NULL);
+    if (m->_kind != KIND_TEXT) return false;
+
+    open_deferred_document(m);
+    if (!textview_has_document(&m->_textview)) return false;
+
+    media_place_pane(m, place);
+    textview_send_to_back(&m->_textview);
+    return true;
+}
+
 /* The "Loading..." text of a decode not yet on screen, centred in the pane it will
  * fill. Not drawn while the decode is under the 10 ms mark, nor while the item's own
  * media - as opposed to a preview of it - is on screen. */
@@ -594,5 +611,46 @@ bool media_composite(Media* m, HDC dc, pixel_bgra* dst, int world_w, int world_h
     if (loading) media_draw_loading(m, dc, pane, vx, vy);
 
     media_overlay_hide_error_buttons(&m->_overlay);
+    return true;
+}
+
+/* Paint a neighbour beside the media on screen: its picture is placed at `view`,
+ * whose coordinates are already those of the world buffer, and only the part inside
+ * `clip` is written. The first frame of a media whose playback has not started is
+ * what a preview ever shows; a media with no picture of its own paints nothing and
+ * returns false. */
+bool media_paint_preview(Media* m, pixel_bgra* vb, int world_w, const RECT* view,
+                         const RECT* clip, const Config* c)
+{
+    app_assert(m != NULL);
+    app_assert(vb != NULL);
+    app_assert(view != NULL);
+    app_assert(clip != NULL);
+    app_assert(c != NULL);
+
+    if (view->right <= view->left || view->bottom <= view->top) return false;
+
+    int x0 = clip->left   > view->left   ? clip->left   : view->left;
+    int y0 = clip->top    > view->top    ? clip->top    : view->top;
+    int x1 = clip->right  < view->right  ? clip->right  : view->right;
+    int y1 = clip->bottom < view->bottom ? clip->bottom : view->bottom;
+    if (x1 <= x0 || y1 <= y0) return false;
+
+    if (!media_pixels_from_device(m)) return false;
+    const Image* im = &m->_pixels;
+    if (!image_is_valid(im)) return false;
+
+    int dw = view->right - view->left, dh = view->bottom - view->top;
+
+    ScaleSource source = SCALE_IMAGE;
+    if (media_kind(m) == KIND_VIDEO) source = SCALE_VIDEO;
+    else if (media_is_animated(m))   source = SCALE_ANIMATION;
+
+    MediaBg bg;
+    pane_background(c, m->_owner_window, &bg);
+
+    ScaleKernel kernel = scale_method_for(c, source, im->w, im->h, dw, dh);
+    scale_composite(im, dw, dh, kernel, vb, world_w, view->left, view->top,
+                    x0, y0, x1, y1, &bg);
     return true;
 }

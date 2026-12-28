@@ -246,7 +246,74 @@ Media* split_cache_take(MediaSplit* s, const char* path)
             return m;
         }
     }
+
+    if (s->_staged._media && same_path(s->_staged._path, path)) {
+        Media* m = s->_staged._media;
+        s->_staged._media = NULL;
+        free(s->_staged._path);
+        s->_staged._path = NULL;
+        media_set_displayed(m, true);
+        return m;
+    }
     return NULL;
+}
+
+/* The view-order entry the next navigation in `dir` lands on. */
+const char* split_cache_neighbour(const MediaSplit* s, int dir)
+{
+    app_assert(s != NULL);
+    return slot_entry(s, dir, 0);
+}
+
+/* The media object either cache decodes for `path`, left where it sits. */
+Media* split_cache_find(const MediaSplit* s, const char* path)
+{
+    app_assert(s != NULL);
+    if (!path) return NULL;
+
+    for (int dir = -1; dir <= 1; dir += 2) {
+        const PreloadCache* cache = cache_of(s, dir);
+        for (int i = 0; i < cache->_count; ++i)
+            if (cache->_slots[i]._media && same_path(cache->_slots[i]._path, path))
+                return cache->_slots[i]._media;
+    }
+    return NULL;
+}
+
+/* Put a media object into the free slot whose entry is `path`. */
+bool split_cache_put(MediaSplit* s, const char* path, Media* media)
+{
+    app_assert(s != NULL);
+    app_assert(media != NULL);
+    if (!path) return false;
+
+    for (int dir = -1; dir <= 1; dir += 2) {
+        PreloadCache* cache = cache_of_mut(s, dir);
+        int pos = cache_slot_index(s, cache, dir, path);
+        if (pos >= 0 && !cache->_slots[pos]._media) {
+            free(cache->_slots[pos]._path);
+            cache->_slots[pos]._path = heap_strdup(path);
+            cache->_slots[pos]._media = media;
+            return true;
+        }
+    }
+    return false;
+}
+
+/* Hold a media object for the navigation that lands on `path`: the slot of that
+ * entry takes it when one is free, the pipeline keeps it until the next
+ * navigation otherwise. */
+bool split_cache_stage(MediaSplit* s, const char* path, Media* media)
+{
+    app_assert(s != NULL);
+    app_assert(media != NULL);
+    if (split_cache_put(s, path, media)) return true;
+
+    if (s->_staged._media) media_destroy(s->_staged._media);
+    free(s->_staged._path);
+    s->_staged._path = heap_strdup(path);
+    s->_staged._media = media;
+    return true;
 }
 
 /* Bring both caches to the cursor: every held object moves to the slot its entry
@@ -313,6 +380,11 @@ int split_cache_sync(MediaSplit* s, Media* retired)
         }
     }
 
+    /* A staged object is held only for the navigation that follows it; a pass that
+     * did not take it means that navigation did not come. */
+    release(s->_staged._media); s->_staged._media = NULL;
+    free(s->_staged._path);     s->_staged._path  = NULL;
+
     return started;
 }
 
@@ -345,6 +417,9 @@ void split_cache_clear(MediaSplit* s)
         cache->_slots = NULL;
         cache->_count = 0;
     }
+
+    release(s->_staged._media); s->_staged._media = NULL;
+    free(s->_staged._path);     s->_staged._path  = NULL;
 }
 
 void split_preload_sync(MediaSplit* split) { split_cache_sync(split, NULL); }

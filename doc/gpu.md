@@ -22,7 +22,9 @@ applies: its kind, and whether its frames advance. A pane holding no media has n
 type of its own and stays with the CPU. `render_gpu_visible(render)` returns the
 renderer only while that media's key is `d3d11`, `NULL` when Direct3D cannot be
 loaded, the device cannot be created or the swap chain fails - media then go
-through the CPU composite and nothing else changes.
+through the CPU composite and nothing else changes. A pan that previews a neighbour
+puts the pane aside the same way: `render_gpu_suspend(render)` hides it and makes
+`render_gpu_visible` return NULL until `render_gpu_resume(render)` hands the pane back.
 
 The renderer is built before a unit goes on the pipeline (`render_show`,
 `render_reload`) whenever any media type asks for the device, so a decode starting

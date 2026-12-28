@@ -131,3 +131,8 @@ changes nothing paints nothing.
 pressed contacts and the pointer is on the window. `input_handle_mouse_wheel`
 returns immediately then, so the wheel neither zooms nor accumulates; it resumes
 as soon as a finger lifts or the pointer leaves the window.
+
+**Pan navigation**: the pad's gesture is tagged `PAN_DEVICE_TOUCHPAD`. While exactly
+two fingers are down `pannav_note_pan` opens the pan; a frame with fewer than two
+calls `pannav_end_pan`, which may step onto the previewed neighbour. The gate is
+`pan-navigate-touchpad`. doc/pannav.md.

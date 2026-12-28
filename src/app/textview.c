@@ -273,6 +273,16 @@ void textview_layout(TextView* tv, int x, int y, int w, int h)
     gle_warnif(!app_MoveWindow(window_app(tv->_owner_window), tv->_hwnd, x, y, w, h, TRUE));
 }
 
+/* Put the pane's window at the bottom of the parent's children: everything the
+ * window already shows stands above it. */
+void textview_send_to_back(TextView* tv)
+{
+    app_assert(tv != NULL);
+    if (!tv->_hwnd || !app_IsWindow(window_app(tv->_owner_window), tv->_hwnd)) return;
+    gle_warnif(!app_SetWindowPos(window_app(tv->_owner_window), tv->_hwnd, HWND_BOTTOM,
+                                 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE));
+}
+
 /* Take the pane off the screen without giving up its document. */
 void textview_unplace(TextView* tv)
 {

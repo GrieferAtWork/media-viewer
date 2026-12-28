@@ -247,6 +247,9 @@ typedef struct Config {
     GpuRenderMode gpu_rendering_video;    /* likewise for a video */
     PanEdgesMode pan_edges_mode;      /* how far the media may be dragged out of the area */
     bool pan_invert;                  /* pan commands move the media the other way */
+    bool pan_navigate_touchscreen;    /* a touchscreen pan shows the neighbour beside the media */
+    bool pan_navigate_mouse;          /* a left-button drag does the same */
+    bool pan_navigate_touchpad;       /* a two-finger pad pan does the same */
     int preload_prev_count;           /* view-order entries decoded behind the cursor */
     int preload_next_count;           /* view-order entries decoded ahead of it */
     int preload_thread_limit;         /* cached decodes running at the same time */

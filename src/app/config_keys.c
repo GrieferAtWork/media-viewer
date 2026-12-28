@@ -205,6 +205,10 @@ static const ConfigKey g_keys[] = {
     {"touchpad-scale-x",      "Pan per full horizontal sweep", CFG_FLOAT, "1500",    OFF(touchpad_scale_x),      0.0,    100000.0, true, true, {NULL}, 0, 0, "devices", "Touchpad", NULL},
     {"touchpad-scale-y",      "Pan per full vertical sweep",  CFG_FLOAT, "1500",     OFF(touchpad_scale_y),      0.0,    100000.0, true, true, {NULL}, 0, 0, "devices", "Touchpad", NULL},
 
+    {"pan-navigate-touchscreen","Touch pan shows the neighbour", CFG_BOOL, "true",   OFF(pan_navigate_touchscreen), 0, 0, false, false, {NULL}, 0, 0, "devices", "Pan navigation", NULL},
+    {"pan-navigate-mouse",    "Mouse drag shows the neighbour", CFG_BOOL, "false",   OFF(pan_navigate_mouse),      0, 0, false, false, {NULL}, 0, 0, "devices", "Pan navigation", NULL},
+    {"pan-navigate-touchpad", "Touchpad pan shows the neighbour", CFG_BOOL, "true",  OFF(pan_navigate_touchpad),   0, 0, false, false, {NULL}, 0, 0, "devices", "Pan navigation", NULL},
+
     {"shell-thumbnail-cache", "Use the shell thumbnail cache", CFG_BOOL, "true",     OFF(shell_thumbnail_cache), 0,      0,     false, false, {NULL}, 0, 0, "integration", "Thumbnails", NULL},
     {"loader-thread-worker-timeout-ms", "Idle loader worker lifetime", CFG_INT, "30000", OFF(loader_worker_timeout_ms), 1, 3600000, true, true, {NULL}, 0, 0, "integration", "Loader threads", NULL},
 };

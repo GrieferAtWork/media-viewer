@@ -5,6 +5,7 @@
 
 #include <windows.h>
 #include <stdbool.h>
+#include "pannav.h"       /* PanDevice */
 
 #ifndef APP_WINDOW_FWD
 #define APP_WINDOW_FWD
@@ -30,6 +31,7 @@ typedef struct GestureContact {
 /* The gesture state of one window. Its members belong to gesture.c. */
 typedef struct Gesture {
     Window*        _owner_window;    /* [1..1] [const] the window whose view this folds into */
+    PanDevice      _device;          /* [const] the device the contacts come from */
     GestureContact _history[2];      /* the contacts of the frame before the newest one */
     int            _history_count;
     int            _pressed;         /* contacts of the newest folded frame */
@@ -38,8 +40,9 @@ typedef struct Gesture {
     bool           _repaint_pending; /* a view change waiting for the last packet */
 } Gesture;
 
-/* Prepare a gesture for the view of `owner_window`. */
-void gesture_init(Gesture* g, Window* owner_window);
+/* Prepare a gesture for the view of `owner_window`. `device` is the source of the
+ * contacts: it decides whether a pan of them may navigate. */
+void gesture_init(Gesture* g, Window* owner_window, PanDevice device);
 
 /* End it. */
 void gesture_fini(Gesture* g);

@@ -22,4 +22,21 @@ Media* split_cache_take(MediaSplit* split, const char* path);
 Media* split_cache_backdrop(const MediaSplit* split);
 void   split_cache_poll(MediaSplit* split);
 void   split_cache_clear(MediaSplit* split);
+
+/* The view-order entry the next navigation in `dir` lands on: the nearest entry
+ * `dir` steps from the cursor that the pipeline does not already own. NULL when
+ * there is none. */
+const char* split_cache_neighbour(const MediaSplit* split, int dir);
+
+/* The media object either cache decodes for `path`, left where it sits. NULL when
+ * no slot holds it. */
+Media* split_cache_find(const MediaSplit* split, const char* path);
+
+/* Put `media` into the free slot whose entry is `path`: false when no cache has
+ * such a slot. */
+bool split_cache_put(MediaSplit* split, const char* path, Media* media);
+
+/* Hold `media` for the navigation that lands on `path`: it goes to the slot of that
+ * entry when one is free, and to the pipeline otherwise. false when `path` is empty. */
+bool split_cache_stage(MediaSplit* split, const char* path, Media* media);
 #endif /* APP_SPLIT_CACHE_H */

@@ -108,6 +108,39 @@ neighbour.
 
 **Tests**
 
-- `T44.1 <name>` — <observable assertion>. <!-- TODO: Implementer must fill; don't fill when writing tasks -->
+- `T44.1 the three device gates decide who may pan-navigate` — the defaults are touchscreen on,
+  mouse off, touchpad on; flipping any key flips whether that device may preview and navigate.
+- `T44.2 a disabled device pans without a preview or a step` — a mouse drag with the mouse gate off
+  pans the media, shows no preview, and releasing does not navigate nor snap back.
+- `T44.3 the neighbour stands beside the media it leans to` — a pan to one side puts exactly that
+  side's neighbour next to the media, inside the display area, vertically centred, and the screen
+  changes from the pre-pan picture.
+- `T44.4 only the neighbour the pan leans to is shown` — panning left leaves the untouched half of
+  the screen exactly the display background.
+- `T44.5 more neighbour than media steps onto it` — with the shown preview area larger than the
+  media's, releasing navigates to that neighbour.
+- `T44.6 a pan below the threshold snaps the media back` — an under-threshold release puts the media
+  back at the closest position `pan-beyond-edges` allows.
+- `T44.7 pan-beyond-edges=always never snaps back` — an under-threshold release leaves the media
+  exactly where the pan left it.
+- `T44.8 the pad holds two fingers and steps when one leaves` — a two-finger pad pan previews the
+  neighbour; a following single-finger frame ends the gesture and navigates.
+- `T44.9 a lifted finger steps onto the neighbour it showed` — touchscreen pointer messages pan,
+  preview, and the final pointer-up navigates.
+- `T44.10 the preview paints the object the cache holds` — the preview media is the preload cache's
+  object for that neighbour, not a new decode.
+- `T44.11 a preview nobody steps onto is disposed` — with preload counts 0 the preview decodes,
+  holds live pixel buffers while shown, and after a non-navigating release it is gone and its buffers
+  are released.
+- `T44.12 the step takes over the preview's media object` — after navigating to a preview that could
+  not be cached, the media on screen is that same object.
+- `T44.13 a pictureless neighbour is a plane with its name` — an undecodable neighbour shows a flat
+  plane whose ink is the filename, confined to the plane.
+- `T44.14 a text neighbour is a pane at the bottom of the order` — the preview of a .txt neighbour is
+  its pane, sitting below the pane already on screen in the z order.
+- `T44.15 a split pair pans its media side only` — the description pane keeps its position and stays
+  the pane on screen, and only the media side's area counts in the comparison.
+- `T44.16 a transparent preview keeps the checkerboard's phase` — every sampled pixel of a
+  transparent preview matches the checker tile the display area's top-left anchors.
 
 **Commit.**

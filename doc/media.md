@@ -261,6 +261,21 @@ already averaged are carried over, so a pan samples only cells that came into vi
 `media_refine_pass_picture()` opens a rect-sized render target and
 `media_refine_row_device()` averages one row of it at a time.
 
+## Painting a pan preview
+
+`media_paint_preview(media, vb, world_w, view, clip, config)` samples the item into the
+part of a preview rect the media on screen does not already cover: `view` is the preview's
+own rect in client coordinates, `clip` the strip to fill inside it, `vb` the viewport pointer
+of the composite buffer. The view's origin is passed to `scale_composite` as `view->left` /
+`view->top`, so a checkerboard behind the preview keeps the phase of the display area.
+Nothing is painted for an empty rect or an item with no picture; a video or animation
+contributes only the pixels already resident. `doc/pannav.md`.
+
+`media_preview_place(media, &pane)` is the text case: it opens the deferred document,
+places the pane on `pane` and sends it to the bottom of the window's z order
+(`textview_send_to_back`, `doc/textview.md`); it returns false for a non-text item or one
+with no document.
+
 ## Composite through the media pane
 
 With the media's own `*-gpu-rendering` key set to `d3d11` and the window's renderer available (`doc/gpu.md`),

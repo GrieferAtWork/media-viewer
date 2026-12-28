@@ -56,6 +56,7 @@ tests the optimized build).
 | 41 | T41.1 – T41.18 | PSD/PSB layer kinds |
 | 42 | T42.1 – T42.51 | GPU media rendering |
 | 43 | T43.1 – T43.18 | Touchscreen contacts, pan, pinch and taps |
+| 44 | T44.1 – T44.16 | Pan navigation: neighbour previews, device gates, snap-back and the area comparison |
 
 ## Waiting for asynchronous work
 
