@@ -35,6 +35,7 @@ A general-purpose image/video/text viewer application for Windows.
 - **No** dependencies that don't come pre-installed with windows
 - **Opens instantly:** No runtime to speak of, other than your standard CRT
 - Just pure, low-level, old-school GDI, common controls, and pixel pumping
+- Optional **GPU accelerated** image/video rendering
 
 **0% CPU Usage**:
 
