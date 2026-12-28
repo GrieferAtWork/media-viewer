@@ -197,31 +197,51 @@ static void titlecase_trigger(char* s)
     }
 }
 
-/* The key bindings of an entry, in a second column. Heap string, NULL when the
- * command has no key trigger. */
+/* The command an entry is one half of: enter/exit fullscreen are the two
+ * directions of the toggle, play/pause the two states of the flip. CMD_NONE for
+ * every other command. */
+static Command shortcut_pair_cmd(Command cmd)
+{
+    switch (cmd) {
+        case CMD_ENTER_FULLSCREEN:
+        case CMD_EXIT_FULLSCREEN: return CMD_TOGGLE_FULLSCREEN;
+        case CMD_PLAY:
+        case CMD_PAUSE:           return CMD_PLAY_PAUSE;
+        default:                  return CMD_NONE;
+    }
+}
+
+/* The key bindings of an entry, in a second column: its own command's triggers,
+ * then those of the combined command it is one half of. Heap string, NULL when
+ * there is no key trigger. */
 static char* menu_entry_shortcut(const UIMenu* m, const MenuEntry* e)
 {
     if (e->cmd == CMD_NONE) return NULL;
 
     const Config* c = window_config(m->_owner_window);
-    const Binding* row = c->bindings[e->cmd];
-    int n = c->binding_count[e->cmd];
+    const Command cmds[2] = { e->cmd, shortcut_pair_cmd(e->cmd) };
 
     Buf b;
     buf_init(&b);
     int shown = 0;
-    for (int i = 0; i < n; ++i) {
-        if (row[i].kind != TRIG_KEY) continue;
-        char* one = binding_trigger_text(&row[i]);
-        if (!one) continue;
-        titlecase_trigger(one);
-        if (shown) buf_append_str(&b, ", ");
-        buf_append_str(&b, one);
-        free(one);
-        ++shown;
+
+    for (int k = 0; k < 2; ++k) {
+        if (cmds[k] == CMD_NONE) continue;
+
+        const Binding* row = c->bindings[cmds[k]];
+        for (int i = 0; i < c->binding_count[cmds[k]]; ++i) {
+            if (row[i].kind != TRIG_KEY) continue;
+
+            char* one = binding_trigger_text(&row[i]);
+            if (!one) continue;
+            titlecase_trigger(one);
+            if (shown) buf_append_str(&b, ", ");
+            buf_append_str(&b, one);
+            free(one);
+            ++shown;
+        }
     }
 
-    (void)m;
     return shown ? buf_take(&b) : NULL;
 }
 

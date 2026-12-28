@@ -1101,6 +1101,61 @@ static void t7_100_play_pause_entries_take_the_action_they_name(Window* win)
     test_frame_free(f);
 }
 
+/* -------------------------------------------------------------- T7.108 */
+
+/* The entries that are one half of a combined command carry that command's keys:
+ * Enter fullscreen and Exit fullscreen list the toggle's triggers, Play and Pause
+ * list the play/pause triggers. */
+static void t7_108_half_entries_show_the_combined_keys(Window* win)
+{
+    Config* cfg = window_config(win);
+    require_fixture_anim4_gif();
+    test_p7_bar_always();
+    Frame* f = test_scene(win, "anim4.gif", 600, 400);
+    ui_invalidate(window_render(win));
+
+    config_set(cfg, "bind-fullscreen", "f11, f, double_click_on_display");
+    config_set(cfg, "bind-exit-fullscreen", "esc");
+    config_set(cfg, "bind-play-pause", "space, k");
+
+    expect(!window_is_fullscreen(win), "the window starts in fullscreen");
+
+    char* enter = menu_shortcut(win, CMD_ENTER_FULLSCREEN);
+    expect(enter && strcmp(enter, "F11, F") == 0,
+           "the Enter fullscreen entry shows \"%s\"", enter ? enter : "(null)");
+    free(enter);
+
+    window_set_fullscreen(win, true);
+    char* exit = menu_shortcut(win, CMD_EXIT_FULLSCREEN);
+    expect(exit && strcmp(exit, "Esc, F11, F") == 0,
+           "the Exit fullscreen entry shows \"%s\"", exit ? exit : "(null)");
+    free(exit);
+    window_set_fullscreen(win, false);
+
+    ui_bar_set_playing(window_bar(win), false);
+    char* play = menu_shortcut(win, CMD_PLAY);
+    expect(play && strcmp(play, "Space, K") == 0,
+           "the Play entry shows \"%s\"", play ? play : "(null)");
+    free(play);
+
+    menu_invoke(win, CMD_PLAY);
+    expect(ui_bar_playing(window_bar(win)), "Play did not start the run");
+
+    char* pause = menu_shortcut(win, CMD_PAUSE);
+    expect(pause && strcmp(pause, "Space, K") == 0,
+           "the Pause entry shows \"%s\"", pause ? pause : "(null)");
+    free(pause);
+
+    /* Keys taken away from the combined command: no column. */
+    config_set(cfg, "bind-play-pause", "none");
+    char* unbound = menu_shortcut(win, CMD_PAUSE);
+    expect(unbound == NULL, "the Pause entry still shows \"%s\"", unbound ? unbound : "(null)");
+    free(unbound);
+
+    config_set(cfg, "menu-items", test_config_default_text("menu-items"));
+    test_frame_free(f);
+}
+
 const Test phase7_menu_tests[] = {
     INTEGRATION_TEST("T7.11", "the default layout orders the menu, hides the media-gated entries, and nests sub-menus", t7_11_menu_items),
     INTEGRATION_TEST("T7.27", "the menu's volume entries step the level and mute the media", t7_27_menu_volume_actions),
@@ -1116,5 +1171,6 @@ const Test phase7_menu_tests[] = {
     INTEGRATION_TEST("T7.96", "the keyboard menu key opens the context menu", t7_96_menu_key_opens_the_menu),
     INTEGRATION_TEST("T7.97", "a header runs nothing; only the layout-written repeat inside it does", t7_97_a_header_runs_its_command_as_the_first_sub_entry),
     INTEGRATION_TEST("T7.100", "the Play and Pause entries take the action they name", t7_100_play_pause_entries_take_the_action_they_name),
+    INTEGRATION_TEST("T7.108", "the fullscreen and play/pause halves list the combined command's keys", t7_108_half_entries_show_the_combined_keys),
     TEST_TABLE_END,
 };

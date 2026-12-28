@@ -485,7 +485,9 @@ view's "Open Externally" and "Retry" buttons dispatch nothing; a layer entry fli
 that layer's visibility and recomposes the picture on the media's loader thread
 (`render_recompose`, `doc/loaderthread.md`). Entries with key triggers letter the
 triggers right-aligned in a second column, titlecased ("Ctrl+Shift+F11", underscores
-shown as spaces); an entry that opens a sub-menu keeps
+shown as spaces); the Enter fullscreen, Exit fullscreen, Play and Pause entries also
+letter the triggers of the combined command they are one half of (`bind-fullscreen`
+and `bind-play-pause`); an entry that opens a sub-menu keeps
 `MENU_ARROW_LOGICAL` (12) logical px free at its right edge for the arrow the system
 paints there, so the column sits to the left of it. The glyph of the zoom-rule entry whose rule the
 media is under sits on a tinted square (`doc/icons.md`).
