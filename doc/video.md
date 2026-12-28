@@ -204,7 +204,9 @@ worker and only then calls `video_destroy` - sink, FFmpeg contexts, frame ring,
 PCM buffer, error text. `video_destroy` touches no window: `media_destroy` records the
 playback position in the position store and calls `video_detach_window` first, so
 `_owner_window` is NULL by then and the settings the playback reads come from
-`_app`. `media_destroy` clears the item first, dropping its view of the
+`_app`. `media_destroy` can run while the worker is still in `video_open`: every read of
+the owning window there is done under `_lock`, and an open that finds `_owner_window`
+NULL returns false before the container is touched. `media_destroy` clears the item first, dropping its view of the
 frame while the playback object still owns the buffer; `media_video(media)` hands out the
 object, `media_clear` never frees its pixels. A video whose container will not open keeps
 its `Video` around so `video_error()` can name the failure, and the loader publishes the

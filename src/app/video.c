@@ -210,29 +210,36 @@ void video_destroy(Video* video)
 
 /* ------------------------------------------------------- the loader thread */
 
-/* Open the container and its decoders; publish what the file reports. The item
- * is still attached to its window: its media destroys the playback only after
- * the loader has come to rest. */
+/* Open the container and its decoders; publish what the file reports. The owning
+ * window is read only while _lock is held: video_detach_window clears
+ * `_owner_window` before that window is destroyed, so a window seen under the lock
+ * is still there, and an open with no window has nothing to attach to. */
 bool video_open(Video* video)
 {
     Video* v = video;
     app_assert(v != NULL);
-    app_assert(v->_owner_window != NULL);
 
-    Decoder* d = &v->_decoder;
+    Decoder* d = &v->_decoder;   /* the loader thread's own state */
     memset(d, 0, sizeof(*d));
     d->_video = v;
     d->_ff    = v->_ffmpeg;
     d->_hw_format = AV_PIX_FMT_NONE;
-    d->_gpu = (config_gpu_rendering(window_config(v->_owner_window), KIND_VIDEO, true) != GPU_RENDER_NONE)
-            ? render_gpu_hold(window_render(v->_owner_window)) : NULL;
-    if (!decoder_open(d, v)) return false;
+
+    AcquireSRWLockExclusive(&v->_lock);
+    Window* win = v->_owner_window;
+    if (!win) { ReleaseSRWLockExclusive(&v->_lock); return false; }
+    d->_gpu = (config_gpu_rendering(window_config(win), KIND_VIDEO, true) != GPU_RENDER_NONE)
+            ? render_gpu_hold(window_render(win)) : NULL;
 
     /* A file watched before starts where it left off. The seek lands before the
      * first frame is handed to the screen. */
+    PosStore* store = window_posstore(win);
     PlayPos saved;
-    PosStore* store = window_posstore(v->_owner_window);
-    if (store && posstore_load_play(store, v->_path, &saved)) video_seek(v, saved.position_ms);
+    bool resumed = store && posstore_load_play(store, v->_path, &saved);
+    ReleaseSRWLockExclusive(&v->_lock);
+
+    if (!decoder_open(d, v)) return false;
+    if (resumed) video_seek(v, saved.position_ms);
 
     return true;
 }
