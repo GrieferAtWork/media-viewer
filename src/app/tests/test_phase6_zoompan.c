@@ -376,28 +376,51 @@ static void t6_13_fit_bars_visible(Window* win)
     test_frame_free(f);
 }
 
-/* ---------------------------------------------------- T6.14 zoom out stops at Fit */
+/* ------------------------- T6.14 zoom out stops at Fit or at 100% */
 
 static void t6_14_zoom_out_clamped_at_fit(Window* win)
 {
     require_fixture_media100x50_ppm();
+    require_fixture_media1200x600_ppm();
     Config* cfg = window_config(win);
     config_set(cfg, "pan-beyond-edges", "bounded");
-    Frame* f = test_scene(win, "media100x50.ppm", 200, 200);
 
-    transform_set_mode(media_view(render_media(window_render(win))), ZOOM_FIT);
+    long long n, d;
+    Transform* view;
+
+    /* A media smaller than its pane: Fit upscales it, so the floor is its own
+     * pixels and the zoom becomes a level of its own. */
+    Frame* f = test_scene(win, "media100x50.ppm", 200, 200);
+    view = media_view(render_media(window_render(win)));
+    transform_set_mode(view, ZOOM_FIT);
     ui_invalidate(window_render(win));
 
     test_press(win, CMD_ZOOM_OUT, 10);
-    long long n, d;
-    transform_zoom_rational(media_view(render_media(window_render(win))), &n, &d);
-    expect(n == 2 && d == 1,
-           "zooming out below Fit with pan-beyond-edges bounded is clamped to Fit: got %lld/%lld", n, d);
-    expect(transform_mode(media_view(render_media(window_render(win)))) == ZOOM_FIT,
-           "a clamped zoom-out leaves the mode at Fit");
+    transform_zoom_rational(view, &n, &d);
+    expect(n == 1 && d == 1,
+           "zooming out below Fit on a 100x50 media in a 200x200 pane stops at 1/1: got %lld/%lld", n, d);
+    expect(transform_mode(view) == ZOOM_CUSTOM,
+           "a zoom-out below Fit leaves the mode at %d", (int)transform_mode(view));
 
     MediaRect r = test_display_rect(win);
-    expect(r.dw == 200 && r.dh == 100, "the media is still displayed as %dx%d", r.dw, r.dh);
+    expect(r.dw == 100 && r.dh == 50, "the floor displays the media as %dx%d", r.dw, r.dh);
+    test_frame_free(f);
+
+    /* A media bigger than its pane: the floor is Fit, and a zoom-out that hits it
+     * leaves the mode alone. */
+    f = test_scene(win, "media1200x600.ppm", 600, 400);
+    view = media_view(render_media(window_render(win)));
+    transform_set_mode(view, ZOOM_FIT);
+    ui_invalidate(window_render(win));
+
+    long long fn, fd;
+    transform_zoom_rational(view, &fn, &fd);
+    expect(fn < fd, "a 1200x600 media in a 600x400 pane fits at %lld/%lld", fn, fd);
+
+    test_press(win, CMD_ZOOM_OUT, 10);
+    transform_zoom_rational(view, &n, &d);
+    expect(n == fn && d == fd, "zooming out below Fit is clamped to Fit: got %lld/%lld", n, d);
+    expect(transform_mode(view) == ZOOM_FIT, "a clamped zoom-out leaves the mode at Fit");
 
     test_frame_free(f);
 }
@@ -1110,12 +1133,23 @@ static void t6_47_pan_edges_modes(void)
     expect(r.x0 <= 0 && r.x1 >= 600 && r.y0 == 50 && r.y1 == 250,
            "`never`: panning the other way still leaves the short axis centred, (%d,%d)", r.y0, r.y1);
 
-    /* The zoom floor is Fit whenever the media may not leave the pane. */
+    /* The zoom floor of a media bigger than its pane is Fit. */
     config_set(cfg, "zoom-step", "1");
     config_set(cfg, "pan-beyond-edges", "never");
     for (int i = 0; i < 20; ++i) transform_zoom_out(&view);
     transform_zoom_rational(&view, &n, &d);
     expect(n == 3 && d == 4, "zooming out with `never` stops at Fit: got %lld/%lld", n, d);
+
+    /* A media smaller than its pane stops at 100%. */
+    Transform tiny;
+    transform_init(&tiny, cfg);
+    transform_note_media(&tiny, 200, 100, DISPLAY_LIMIT);
+    transform_note_area(&tiny, 600, 300);
+    for (int i = 0; i < 20; ++i) transform_zoom_out(&tiny);
+    transform_zoom_rational(&tiny, &n, &d);
+    expect(n == 1 && d == 1, "zooming out a 200x100 media in a 600x300 pane stops at %lld/%lld", n, d);
+    transform_rect(&tiny, &r);
+    expect(r.dw == 200 && r.dh == 100, "the floor displays that media as %dx%d", r.dw, r.dh);
 }
 
 const Test phase6_tests[] = {
@@ -1128,7 +1162,7 @@ const Test phase6_tests[] = {
     INTEGRATION_TEST("T6.7", "pan clamping in each pan-beyond-edges mode", t6_7_pan_clamp),
     INTEGRATION_TEST("T6.12", "the checkerboard is anchored to the client origin", t6_12_checkerboard_invariant),
     INTEGRATION_TEST("T6.13", "Fit leaves display-background bars", t6_13_fit_bars_visible),
-    INTEGRATION_TEST("T6.14", "zooming out stops at Fit when clamped", t6_14_zoom_out_clamped_at_fit),
+    INTEGRATION_TEST("T6.14", "zooming out stops at Fit or at 100% when clamped", t6_14_zoom_out_clamped_at_fit),
     INTEGRATION_TEST("T6.15", "zooming out ends at a single rendered pixel", t6_15_zoom_floor_one_pixel),
     INTEGRATION_TEST("T6.16", "zoom rationals stay inside the integer rails", t6_16_zoom_rails),
     INTEGRATION_TEST("T6.17", "the pan step follows the zoom level", t6_17_pan_step_follows_zoom),

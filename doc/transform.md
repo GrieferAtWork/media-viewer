@@ -78,9 +78,9 @@ makes both denominators smaller at every step.
 
 ## Limits on zoom
 
-- **Minimum**: with `pan-beyond-edges` `bounded` or `never`, the media may not
-  shrink below Fit. With it `always`, the shortest side may shrink to exactly one
-  pixel:
+- **Minimum**: with `pan-beyond-edges` `bounded` or `never`, a media bigger than its
+  pane may not shrink below Fit; a media smaller than its pane stops at `1/1`. With
+  it `always`, the shortest side may shrink to exactly one pixel:
   `1 / (2 * min(media_w, media_h))` - at that ratio `round(shorter * 1/(2*shorter))`
   is 1, and one step further would round to 0.
 - **Maximum**: the longer displayed side is the media's paint limit.

@@ -157,16 +157,21 @@ static void auto_fit_zoom(const Transform* t, long long* n, long long* d)
     if (!rational_less(*n, *d, 1, 1)) { *n = 1; *d = 1; }   /* never upscale */
 }
 
-/* Smallest allowed zoom. A mode that keeps the media inside its pane never lets
- * it go below Fit; with `always` its shorter side may shrink to a single pixel,
- * at zoom 1/(2*shorter). */
+/* Smallest allowed zoom. A mode that keeps the media inside its pane never lets a
+ * media bigger than the pane go below Fit; a media smaller than the pane stops at
+ * its own pixels. With `always` the shorter side may shrink to a single pixel, at
+ * zoom 1/(2*shorter). */
 static void min_zoom(const Transform* t, long long* n, long long* d)
 {
-    if (t->_config->pan_edges_mode != PAN_EDGES_ALWAYS) { pane_zoom(t, n, d, 0); return; }
+    if (t->_config->pan_edges_mode == PAN_EDGES_ALWAYS) {
+        int shorter = t->_media_w < t->_media_h ? t->_media_w : t->_media_h;
+        if (shorter <= 0) { *n = 1; *d = 1; return; }
+        *n = 1; *d = 2LL * shorter;
+        return;
+    }
 
-    int shorter = t->_media_w < t->_media_h ? t->_media_w : t->_media_h;
-    if (shorter <= 0) { *n = 1; *d = 1; return; }
-    *n = 1; *d = 2LL * shorter;
+    pane_zoom(t, n, d, 0);
+    if (rational_less(1, 1, *n, *d)) { *n = 1; *d = 1; }   /* Fit upscales: 100% is the floor */
 }
 
 /* Largest zoom: a displayed side stays inside what the handler can paint. */
