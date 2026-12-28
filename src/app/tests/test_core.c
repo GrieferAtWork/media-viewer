@@ -40,6 +40,7 @@
 #include "test_phase42_pan.h"
 #include "test_phase42_input.h"
 #include "test_phase42_video.h"
+#include "test_phase43_touch.h"
 #include "test_phase16_preload.h"
 #include "test_phase17_cursors.h"
 #include "test_phase18_fallback.h"
@@ -157,6 +158,7 @@ static const TestTable g_tables[] = {
     { 42, phase42_pan_tests },
     { 42, phase42_input_tests },
     { 42, phase42_video_tests },
+    { 43, phase43_touch_tests },
 };
 
 

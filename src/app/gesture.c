@@ -1,0 +1,187 @@
+#include "definc.h"
+#include "application_windows.h"
+
+#include "gesture.h"
+
+#include "media.h"
+#include "render.h"
+#include "transform.h"
+#include "window.h"
+
+#include <math.h>
+#include <string.h>
+
+/* --------------------------------------------------------------------------
+ * Two fingers on one window: their average motion pans the view, the change of
+ * their distance zooms it about the point the caller names. A frame whose motion
+ * was folded in marks the view dirty; the repaint happens once the message queue
+ * holds no further packet of pointer input. doc/touchpad.md, doc/touchscreen.md.
+ * -------------------------------------------------------------------------- */
+
+/* The pinch factor is a measured ratio, carried as whole millionths. */
+#define ZOOM_FACTOR_UNIT 1000000LL
+
+static const GestureContact* history_find(const Gesture* g, ULONG id)
+{
+    for (int i = 0; i < g->_history_count; ++i)
+        if (g->_history[i].id == id) return &g->_history[i];
+    return NULL;
+}
+
+static long long distance_mp(long long x0, long long y0, long long x1, long long y1)
+{
+    return (long long)llround(hypot((double)(x1 - x0), (double)(y1 - y0)));
+}
+
+static void remember_history(Gesture* g, const GestureContact contacts[], int count)
+{
+    g->_history_count = count < 2 ? count : 2;
+    for (int i = 0; i < g->_history_count; ++i) g->_history[i] = contacts[i];
+}
+
+static void forget_pan(Gesture* g)
+{
+    g->_pan_accum_x = 0;
+    g->_pan_accum_y = 0;
+}
+
+/* Is another packet of pointer input already sitting in the queue? */
+static bool more_pointer_packets(void)
+{
+    MSG msg;
+    Application* app = mainthread_try_getapp();
+    if (app_PeekMessageW(app, &msg, NULL, WM_INPUT, WM_INPUT, PM_NOREMOVE)) return true;
+    return app_PeekMessageW(app, &msg, NULL, WM_POINTERUPDATE, WM_POINTERUP, PM_NOREMOVE) != FALSE;
+}
+
+static void flush_repaint(Gesture* g)
+{
+    if (!g->_repaint_pending) return;
+    g->_repaint_pending = false;
+    ui_invalidate(window_render(g->_owner_window));
+}
+
+static Transform* gesture_view(const Gesture* g)
+{
+    Media* item = render_media(window_render(g->_owner_window));
+    return item ? media_view(item) : NULL;
+}
+
+void gesture_init(Gesture* g, Window* owner_window)
+{
+    app_assert(g != NULL);
+    app_assert(owner_window != NULL);
+
+    memset(g, 0, sizeof *g);
+    g->_owner_window = owner_window;
+}
+
+void gesture_fini(Gesture* g)
+{
+    app_assert(g != NULL);
+    DBG_memset(g, sizeof(Gesture));
+}
+
+void gesture_reset(Gesture* g)
+{
+    app_assert(g != NULL);
+    flush_repaint(g);
+    g->_history_count = 0;
+    g->_pressed = 0;
+    forget_pan(g);
+}
+
+bool gesture_active(const Gesture* g)
+{
+    return g->_pressed == 2;
+}
+
+void gesture_note_contacts(Gesture* g, const GestureContact contacts[], int count)
+{
+    app_assert(g != NULL);
+    forget_pan(g);
+    g->_pressed = 0;
+    remember_history(g, contacts, count);
+}
+
+bool gesture_apply(Gesture* g, const GestureContact contacts[], int count,
+                   bool anchored, int anchor_x, int anchor_y)
+{
+    app_assert(g != NULL);
+    app_assert(count >= 0);
+
+    bool applied = false;
+    bool folded  = false;
+
+    /* One finger pans, two pan and pinch. Any other number of fingers moves
+     * nothing. */
+    if (count == 1 || count == 2) {
+        long long sum_dx = 0, sum_dy = 0;
+        const GestureContact* old[2] = { NULL, NULL };
+        bool known = true;
+        for (int i = 0; i < count; ++i) {
+            old[i] = history_find(g, contacts[i].id);
+            if (!old[i]) { known = false; break; }
+            sum_dx += contacts[i].x_mp - old[i]->x_mp;
+            sum_dy += contacts[i].y_mp - old[i]->y_mp;
+        }
+
+        if (known) {
+            folded = true;
+            Transform* view = gesture_view(g);
+
+            /* Pan: the average motion of the fingers that are down. The
+             * sub-pixel remainder is kept for the next frame. */
+            g->_pan_accum_x += sum_dx;
+            g->_pan_accum_y += sum_dy;
+
+            long long unit = (long long)count * MP_PER_PIXEL;
+            long long pan_x = g->_pan_accum_x / unit;
+            long long pan_y = g->_pan_accum_y / unit;
+            g->_pan_accum_x -= pan_x * unit;
+            g->_pan_accum_y -= pan_y * unit;
+
+            if (pan_x > INT_MAX) pan_x = INT_MAX;
+            if (pan_x < INT_MIN) pan_x = INT_MIN;
+            if (pan_y > INT_MAX) pan_y = INT_MAX;
+            if (pan_y < INT_MIN) pan_y = INT_MIN;
+
+            if (view && (pan_x || pan_y)) {
+                transform_pan(view, (int)pan_x, (int)pan_y);
+                applied = true;
+            }
+
+            /* Pinch: fingers apart zooms in, together zooms out - as a factor. */
+            if (count == 2 && view) {
+                long long old_distance = distance_mp(old[0]->x_mp, old[0]->y_mp,
+                                                    old[1]->x_mp, old[1]->y_mp);
+                long long new_distance = distance_mp(contacts[0].x_mp, contacts[0].y_mp,
+                                                    contacts[1].x_mp, contacts[1].y_mp);
+                if (old_distance > 0 && new_distance > 0) {
+                    long long factor = (long long)llround((double)new_distance
+                                                         / (double)old_distance
+                                                         * (double)ZOOM_FACTOR_UNIT);
+                    if (factor > 0 && factor != ZOOM_FACTOR_UNIT) {
+                        if (anchored)
+                            transform_zoom_ratio_about(view, anchor_x, anchor_y,
+                                                      factor, ZOOM_FACTOR_UNIT);
+                        else
+                            transform_zoom_ratio(view, factor, ZOOM_FACTOR_UNIT);
+                        applied = true;
+                    }
+                }
+            }
+        }
+    }
+
+    if (!folded) forget_pan(g);
+    g->_pressed = count;
+    remember_history(g, contacts, count);
+
+    /* The view is painted only after the whole burst of packets has been folded
+     * in; a repaint per packet is far too costly. */
+    if (applied) g->_repaint_pending = true;
+    if (!more_pointer_packets()) flush_repaint(g);
+
+    return applied;
+}

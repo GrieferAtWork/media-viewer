@@ -13,6 +13,7 @@
 #include "dialog/ui_about.h"
 #include "dialog/ui_settings.h"
 #include "touchpad_motion.h"
+#include "touchscreen.h"
 #include "vieworder.h"
 #include "watch.h"
 #include "posstore.h"
@@ -97,6 +98,10 @@ Render* window_render(Window* window);
 /* The touchpad session this window owns: the pad its hook registers, and the
  * gesture state that pad's frames land in. */
 TouchpadMotion* window_touchpad(Window* window);
+
+/* The touchscreen state of this window: the fingers its pointer messages carry
+ * and the gesture they fold into. */
+TouchScreen* window_touchscreen(Window* window);
 
 /* The media view-order this window walks: Prev/Next and the split unit are read
  * from it. It comes up with the window and goes with it. */

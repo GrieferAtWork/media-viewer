@@ -2,9 +2,10 @@
 
 A precision touchpad drives pan and zoom continuously, without steps. The raw HID
 reading lives in `src/app/touchpad.c`, the gesture maths in
-`src/app/touchpad_motion.c`. A gesture session is an object (`TouchpadMotion`,
-declared in `touchpad_motion.h`); `touchpad_motion_init(session, window)` gives it the window
-it reports to, and it owns the pad it reads (`Touchpad`, declared
+`src/app/gesture.c` (`Gesture`, declared in `gesture.h` - shared with the
+touchscreen, `doc/touchscreen.md`). A gesture session is an object
+(`TouchpadMotion`, declared in `touchpad_motion.h`); `touchpad_motion_init(session, window)`
+gives it the window it reports to, and it owns the pad it reads (`Touchpad`, declared
 in `touchpad.h`, with its hook and per-device state behind an opaque
 `TouchpadCtx` pointer). The window whose message loop receives the pad's reports
 owns the session and reaches it with `window_touchpad(win)`.
@@ -89,8 +90,10 @@ pixels a full side-to-side sweep of the pad carries.
 
 ## Motion
 
-Each session keeps its own pad, history, pan accumulator and pending repaint;
-every `touchpad_motion_*` call works on the session it is given.
+Each session keeps its own pad and its own `Gesture`; every `touchpad_motion_*`
+call works on the session it is given. The pressed contacts of a frame are turned
+into `GestureContact` positions in thousandths of a pixel and handed to
+`gesture_apply` (or to `gesture_note_contacts` when the pointer is elsewhere).
 
 Each frame is compared with the previous one, per contact id. The history is the
 pressed contacts of the previous frame - at most two, since a gesture needs
@@ -98,8 +101,9 @@ exactly two fingers. With exactly two pressed contacts, both of them known from
 the previous frame:
 
 - **Pan**: the average of the two finger deltas. Their sum accumulates in
-  half-thousandths of a pixel; whole pixels go to `transform_pan(media_view(render_media()), dx, dy)` and the
-  remainder carries over. Finger right pans left, finger down pans up.
+  thousandths of a pixel; whole pixels go to `transform_pan(media_view(render_media()), dx, dy)` and the
+  remainder carries over. The fingers drag the view with them: a finger moving
+  right pans right.
 - **Zoom**: `new_distance / old_distance` between the two fingers, rounded to
   millionths and applied with `transform_zoom_ratio_about(media_view(render_media()), x, y, factor, 1000000)`.
   Spreading zooms in, pinching zooms out. The anchor is the fingers' midpoint: the
@@ -118,10 +122,10 @@ the fingers stay in the history so the gesture continues from the next frame
 rather than jumping.
 
 **Repaint**: a frame that changes the view marks it dirty and `ui_invalidate()` is
-called only when the message queue holds no further `WM_INPUT`
-(`PeekMessageW(&msg, NULL, WM_INPUT, WM_INPUT, PM_NOREMOVE)`). A burst of packets
-therefore moves the view many times and paints once; a frame that changes nothing
-paints nothing.
+called only when the message queue holds no further pointer packet
+(`PeekMessageW` over `WM_INPUT` and `WM_POINTERUPDATE` - `WM_POINTERUP`). A burst
+of packets therefore moves the view many times and paints once; a frame that
+changes nothing paints nothing.
 
 `touchpad_motion_gesture_active()` is true while the newest frame has exactly two
 pressed contacts and the pointer is on the window. `input_handle_mouse_wheel`

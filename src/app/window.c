@@ -10,6 +10,7 @@
 #include "dialog/ui_settings.h"
 #include "input.h"
 #include "touchpad_motion.h"
+#include "touchscreen.h"
 #include "application.h"
 #include "config.h"
 #include "util.h"
@@ -38,6 +39,7 @@ struct Window {
     LayerMenu       _layer_menu;           /* [owned] the layer list the bar's Layers button opens */
     Render          _pipeline;             /* [owned] the off-screen composite blitted to the client area */
     TouchpadMotion  _gesture_session;      /* [owned] the pad whose reports this window receives */
+    TouchScreen     _touch_screen;         /* [owned] the fingers on this window's pointer messages */
     ViewOrder       _media_order;          /* [owned] the order Prev/Next walks */
     Input           _input;                /* the key/pointer state of this window's messages */
     ChangeWatchManager _watch_manager;     /* [owned] one watch per directory holding a file on display */
@@ -236,6 +238,7 @@ LayerMenu* window_layer_menu(Window* w) { app_assert(w != NULL); return &w->_lay
 Render* window_render(Window* w) { app_assert(w != NULL); return &w->_pipeline; }
 
 TouchpadMotion* window_touchpad(Window* w) { app_assert(w != NULL); return &w->_gesture_session; }
+TouchScreen*    window_touchscreen(Window* w) { app_assert(w != NULL); return &w->_touch_screen; }
 
 /* The view order this window walks: created with it, finished with it. */
 ViewOrder* window_view_order(Window* w) { app_assert(w != NULL); return &w->_media_order; }
@@ -673,6 +676,16 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             touchpad_motion_handle_input(window_touchpad(w), (HRAWINPUT)lp);
             return 0;
 
+        case WM_POINTERDOWN:
+        case WM_POINTERUPDATE:
+        case WM_POINTERUP:
+        case WM_POINTERLEAVE:
+            /* A finger on this window: its contact is folded into the gesture.
+             * Consuming the message keeps the system from turning it into mouse
+             * input. */
+            touchscreen_handle_pointer(window_touchscreen(w), msg, wp, lp);
+            return 0;
+
         case WM_NOTIFY:
             /* The text pane reports the input it did not consume itself; keys
              * it handled (caret movement, scrolling) never arrive here. */
@@ -970,6 +983,10 @@ Window* window_create(Application* app, const char* title)
     touchpad_motion_init(window_touchpad(w), w);
     if (window_pointer_is_over(w)) touchpad_motion_open(window_touchpad(w));
 
+    /* The finger gestures of a touchscreen need no registration: the system
+     * sends the pointer messages to the window the contact sits on. */
+    touchscreen_init(window_touchscreen(w), w);
+
     /* Files dropped on the window open in it. The OLE registration can fail;
      * the shell's WM_DROPFILES path works either way. A stand-in window has no
      * system handle to register. */
@@ -986,6 +1003,7 @@ void window_destroy(Window* w)
         gle_warnif(!app_SetWindowLongPtrW(w->_app, w->_hwnd, GWLP_USERDATA, (LONG_PTR)NULL));
 
     touchpad_motion_fini(window_touchpad(w));      /* the pad goes with the window */
+    touchscreen_fini(window_touchscreen(w));       /* the fingers on it go with it too */
     if (w->_hwnd) drop_target_fini(window_drop_target(w));  /* the target goes with the HWND */
     render_fini(window_render(w));                 /* the media items, their decode threads and their
                                                     * panes go with the window; releasing the items

@@ -5,71 +5,32 @@
 
 #include "config.h"
 #include "render.h"
-#include "media.h"
-#include "transform.h"
 #include "window.h"
 
 #include <math.h>
 #include <string.h>
 
 /* --------------------------------------------------------------------------
- * Two-finger gestures. Pad units become screen pixels as
- * pixel = coord / pad_dimension * scale * dpi / 96, kept in thousandths of a pixel
- * so sub-pixel moves accumulate. Pinch zoom is the ratio of the fingers' distances,
- * applied as an exact factor. A frame counts only while the pointer is on this
- * window; the view is repainted after the last queued WM_INPUT of a burst.
- * doc/touchpad.md.
+ * Two fingers on a precision pad. Pad units become screen pixels as
+ * pixel = coord / pad_dimension * scale * dpi / 96, kept in thousandths of a
+ * pixel so sub-pixel moves accumulate. The pinch itself is the gesture module's
+ * work: a frame counts only while the pointer is on this window, and the view is
+ * repainted once the queue holds no further packet. doc/touchpad.md.
  * -------------------------------------------------------------------------- */
 
-/* Positions and deltas live in thousandths of a screen pixel. */
-#define MP_PER_PIXEL 1000LL
-/* The pinch factor is a measured ratio, carried as whole millionths. */
-#define ZOOM_FACTOR_UNIT 1000000LL
-
-static const PadPoint* history_find(const TouchpadMotion* m, ULONG id)
+/* The pad this session owns reports its completed frames here. */
+static void pad_frame_arrived(const TouchPointerValue points[], size_t count,
+                              ULONG max_x, ULONG max_y, void* ctx)
 {
-    for (int i = 0; i < m->_history_count; ++i)
-        if (m->_history[i].id == id) return &m->_history[i];
-    return NULL;
-}
-
-static long long distance_mp(long long x0, long long y0, long long x1, long long y1)
-{
-    return (long long)llround(hypot((double)(x1 - x0), (double)(y1 - y0)));
-}
-
-static void remember_history(TouchpadMotion* m, const PadPoint frame[2], int count)
-{
-    m->_history_count = count;
-    for (int i = 0; i < count; ++i) m->_history[i] = frame[i];
-}
-
-static void forget_pan(TouchpadMotion* m)
-{
-    m->_pan_accum_x = 0;
-    m->_pan_accum_y = 0;
-}
-
-/* Is another pad packet already sitting in the message queue? */
-static bool more_pad_packets(void)
-{
-    MSG msg;
-    return app_PeekMessageW(mainthread_try_getapp(), &msg, NULL, WM_INPUT, WM_INPUT, PM_NOREMOVE) != FALSE;
-}
-
-static void flush_repaint(TouchpadMotion* m)
-{
-    if (!m->_repaint_pending) return;
-    m->_repaint_pending = false;
-    ui_invalidate(window_render(m->_owner_window));
+    touchpad_motion_apply((TouchpadMotion*)ctx, count, points, max_x, max_y);
 }
 
 /* The two fingers' midpoint in client coordinates. The pad spans the monitor the
  * window is on: a finger at the pad's right edge is at the monitor's right edge.
  * sum_x/sum_y are the two pad coordinates. */
 static bool finger_midpoint_client(const TouchpadMotion* m, long long sum_x, long long sum_y,
-                                      ULONG max_x, ULONG max_y,
-                                      int* out_x, int* out_y)
+                                   ULONG max_x, ULONG max_y,
+                                   int* out_x, int* out_y)
 {
     HWND hwnd = window_handle(m->_owner_window);
     if (!hwnd || max_x == 0 || max_y == 0) return false;
@@ -98,20 +59,14 @@ long long touchpad_coord_millipixels(ULONG coord, ULONG dimension,
     return (long long)llround(pixels * (double)MP_PER_PIXEL);
 }
 
-/* The pad this session owns reports its completed frames here. */
-static void pad_frame_arrived(const TouchPointerValue points[], size_t count,
-                              ULONG max_x, ULONG max_y, void* ctx)
-{
-    touchpad_motion_apply((TouchpadMotion*)ctx, count, points, max_x, max_y);
-}
-
 void touchpad_motion_init(TouchpadMotion* m, Window* owner_window)
 {
     app_assert(m != NULL);
     app_assert(owner_window != NULL);
 
-    memset(m, 0, sizeof(*m));
+    memset(m, 0, sizeof *m);
     m->_owner_window = owner_window;
+    gesture_init(&m->_gesture, owner_window);
     touchpad_init(&m->_pad, pad_frame_arrived, m);
 }
 
@@ -119,6 +74,7 @@ void touchpad_motion_fini(TouchpadMotion* m)
 {
     app_assert(m != NULL);
     touchpad_fini(&m->_pad);
+    gesture_fini(&m->_gesture);
     DBG_memset(m, sizeof(TouchpadMotion));
 }
 
@@ -142,22 +98,17 @@ void touchpad_motion_handle_input(TouchpadMotion* m, HRAWINPUT raw_input)
  * pressed contacts. */
 bool touchpad_motion_gesture_active(const TouchpadMotion* m)
 {
-    return m->_pressed == 2;
+    return gesture_active(&m->_gesture);
 }
 
 bool touchpad_motion_apply(TouchpadMotion* m, size_t count,
                            const TouchPointerValue points[],
                            ULONG max_x, ULONG max_y)
 {
-    /* Pad reports are registered with RIDEV_INPUTSINK and reach this window
-     * whatever has focus, so a frame counts only where a mouse would act: pointer
-     * on this window, nothing stacked above it. */
-    bool pointer_here = window_pointer_is_over(m->_owner_window);
-
     const Config* cfg = window_config(m->_owner_window);
     UINT dpi = window_dpi(m->_owner_window);
 
-    PadPoint frame[2];
+    GestureContact frame[2];
     long long sum_x = 0, sum_y = 0;
     int pressed = 0;
     for (size_t i = 0; i < count; ++i) {
@@ -173,74 +124,22 @@ bool touchpad_motion_apply(TouchpadMotion* m, size_t count,
         }
         ++pressed;
     }
+    int tracked = pressed < 2 ? pressed : 2;
 
-    bool applied = false;
-    bool gesture = false;
-
-    if (pressed == 2 && pointer_here) {
-        const PadPoint* old0 = history_find(m, frame[0].id);
-        const PadPoint* old1 = history_find(m, frame[1].id);
-
-        if (old0 && old1) {
-            gesture = true;
-            /* Pan: the average of the two fingers' motion. The sub-pixel
-             * remainder is kept for the next frame. */
-            m->_pan_accum_x += (frame[0].x_mp - old0->x_mp) + (frame[1].x_mp - old1->x_mp);
-            m->_pan_accum_y += (frame[0].y_mp - old0->y_mp) + (frame[1].y_mp - old1->y_mp);
-
-            long long pan_x = m->_pan_accum_x / (2 * MP_PER_PIXEL);
-            long long pan_y = m->_pan_accum_y / (2 * MP_PER_PIXEL);
-            m->_pan_accum_x -= pan_x * 2 * MP_PER_PIXEL;
-            m->_pan_accum_y -= pan_y * 2 * MP_PER_PIXEL;
-
-            if (pan_x > INT_MAX) pan_x = INT_MAX;
-            if (pan_x < INT_MIN) pan_x = INT_MIN;
-            if (pan_y > INT_MAX) pan_y = INT_MAX;
-            if (pan_y < INT_MIN) pan_y = INT_MIN;
-
-            Media* item = render_media(window_render(m->_owner_window));
-            Transform* view = item ? media_view(item) : NULL;
-
-            if (view && (pan_x || pan_y)) {
-                transform_pan(view, (int)pan_x, (int)pan_y);
-                applied = true;
-            }
-
-            /* Zoom: fingers apart zooms in, together zooms out - as a factor. */
-            long long old_distance = distance_mp(old0->x_mp, old0->y_mp,
-                                                old1->x_mp, old1->y_mp);
-            long long new_distance = distance_mp(frame[0].x_mp, frame[0].y_mp,
-                                                frame[1].x_mp, frame[1].y_mp);
-            if (view && old_distance > 0 && new_distance > 0) {
-                long long factor = (long long)llround((double)new_distance
-                                                     / (double)old_distance
-                                                     * (double)ZOOM_FACTOR_UNIT);
-                if (factor > 0 && factor != ZOOM_FACTOR_UNIT) {
-                    int anchor_x, anchor_y;
-                    if (finger_midpoint_client(m, sum_x, sum_y, max_x, max_y,
-                                                  &anchor_x, &anchor_y))
-                        transform_zoom_ratio_about(view, anchor_x, anchor_y,
-                                                   factor, ZOOM_FACTOR_UNIT);
-                    else
-                        transform_zoom_ratio(view, factor, ZOOM_FACTOR_UNIT);
-                    applied = true;
-                }
-            }
-        }
+    /* Pad reports are registered with RIDEV_INPUTSINK and reach this window
+     * whatever has focus, so a frame counts only where a mouse would act: pointer
+     * on this window, nothing stacked above it. The fingers stay tracked while
+     * the pointer is away, so the gesture resumes with the next frame's delta
+     * instead of a jump. */
+    if (!window_pointer_is_over(m->_owner_window)) {
+        gesture_note_contacts(&m->_gesture, frame, tracked);
+        return false;
     }
 
-    /* The fingers stay tracked while the pointer is away, so the gesture
-     * resumes with the next frame's delta instead of a jump. */
-    m->_pressed = pointer_here ? pressed : 0;
-    if (!gesture) forget_pan(m);
-    remember_history(m, frame, pressed < 2 ? pressed : 2);
+    int anchor_x = 0, anchor_y = 0;
+    bool anchored = finger_midpoint_client(m, sum_x, sum_y, max_x, max_y, &anchor_x, &anchor_y);
 
-    /* The view is painted only after the whole burst of packets has been folded
-     * in; a repaint per packet is far too costly. */
-    if (applied) m->_repaint_pending = true;
-    if (!more_pad_packets()) flush_repaint(m);
-
-    return applied;
+    return gesture_apply(&m->_gesture, frame, tracked, anchored, anchor_x, anchor_y);
 }
 
 #ifndef WITHOUT_TESTS
@@ -257,9 +156,6 @@ long long test_touchpad_input_count(const TouchpadMotion* m)
 
 void test_touchpad_motion_reset(TouchpadMotion* m)
 {
-    flush_repaint(m);
-    m->_history_count = 0;
-    m->_pressed = 0;
-    forget_pan(m);
+    gesture_reset(&m->_gesture);
 }
 #endif // !WITHOUT_TESTS

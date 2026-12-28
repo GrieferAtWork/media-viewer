@@ -7,6 +7,7 @@
 #include <stddef.h>
 #include <stdbool.h>
 
+#include "gesture.h"
 #include "touchpad.h"
 
 #ifndef APP_WINDOW_FWD
@@ -21,22 +22,11 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
  * their midpoint. doc/touchpad.md.
  * -------------------------------------------------------------------------- */
 
-/* A contact of a folded frame, in thousandths of a screen pixel. */
-typedef struct PadPoint {
-    ULONG id;
-    long long x_mp, y_mp;
-} PadPoint;
-
 /* One gesture session. Its members belong to touchpad_motion.c. */
 typedef struct TouchpadMotion {
     Touchpad  _pad;             /* [owned] the pad whose frames land here */
-    PadPoint  _history[2];      /* the pressed contacts of the previous frame */
-    int       _history_count;
-    int       _pressed;         /* pressed contacts of the newest frame */
-    long long _pan_accum_x;     /* pan not yet applied, in half-thousandths */
-    long long _pan_accum_y;
+    Gesture   _gesture;         /* the view the pad's contacts fold into */
     Window*   _owner_window;    /* [1..1] [const] the window the pad frames arrive on */
-    bool      _repaint_pending; /* a view change waiting for the last packet */
 #ifndef WITHOUT_TESTS
     long long _input_count;     /* WM_INPUT reports this session has been handed */
 #endif // !WITHOUT_TESTS

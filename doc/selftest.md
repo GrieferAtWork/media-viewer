@@ -55,6 +55,7 @@ tests the optimized build).
 | 40 | T40.1 – T40.10 | Session restore after a reboot |
 | 41 | T41.1 – T41.18 | PSD/PSB layer kinds |
 | 42 | T42.1 – T42.51 | GPU media rendering |
+| 43 | T43.1 – T43.10 | Touchscreen contacts, pan and pinch |
 
 ## Waiting for asynchronous work
 

@@ -615,14 +615,17 @@ static SRWLOCK        g_pane_class_lock = SRWLOCK_INIT;
 
 /* A mouse gesture begun on the pane belongs to the window it sits in: the
  * pointer's position is carried from the pane's client area to the window's
- * before the message is handed on. The wheel message names a screen position
- * and a raw-input report names a device: neither needs mapping. */
+ * before the message is handed on. The wheel message names a screen position, a
+ * raw-input report names a device and a pointer message names the physical screen
+ * point of the contact: none of those needs mapping. */
 static LRESULT hand_mouse_to_owner(HWND pane, UINT message, WPARAM wParam, LPARAM lParam)
 {
     HWND owner = app_GetParent(mainthread_try_getapp(), pane);
     if (!owner) return app_DefWindowProcW(mainthread_try_getapp(), pane, message, wParam, lParam);
 
-    if (message == WM_MOUSEWHEEL || message == WM_MOUSEHWHEEL || message == WM_INPUT)
+    if (message == WM_MOUSEWHEEL || message == WM_MOUSEHWHEEL || message == WM_INPUT ||
+        message == WM_POINTERDOWN || message == WM_POINTERUPDATE ||
+        message == WM_POINTERUP || message == WM_POINTERLEAVE)
         return app_SendMessageW(mainthread_try_getapp(), owner, message, wParam, lParam);
 
     POINT p;
@@ -664,6 +667,10 @@ static LRESULT WINAPI pane_window_proc(HWND hwnd, UINT message, WPARAM wParam, L
         case WM_MOUSEWHEEL:
         case WM_MOUSEHWHEEL:
         case WM_INPUT:
+        case WM_POINTERDOWN:
+        case WM_POINTERUPDATE:
+        case WM_POINTERUP:
+        case WM_POINTERLEAVE:
             return hand_mouse_to_owner(hwnd, message, wParam, lParam);
         default:
             return app_DefWindowProcW(mainthread_try_getapp(), hwnd, message, wParam, lParam);
