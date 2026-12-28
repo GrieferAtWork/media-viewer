@@ -194,7 +194,7 @@ bool fixture_write_video_audio_last(const char* name, int w, int h, int frames, 
     char* out    = fixture_path(name);
     char* source = video_source(w, h, fps);
     char* sound  = audio_source(sample_rate, 1.0);
-    char* args   = heap_format("%s -itsoffset %d %s -frames:v %d -c:v ffv1 -c:a pcm_s16le "
+    char* args   = heap_format("%s -itsoffset %d %s -frames:v %d -c:v ffv1 -g 1 -c:a pcm_s16le "
                                "-max_interleave_delta 0 \"%s\"",
                                source, audio_start_ms / 1000, sound, frames, out);
 

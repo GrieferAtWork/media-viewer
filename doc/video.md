@@ -241,7 +241,7 @@ subsampled chroma neutral, so a band decodes to exactly that value.
 | `video_noaudio.mkv` | the same picture, no audio stream | T13.5, T13.8, T13.9, T13.10 |
 | `video_long.mkv` | 64x48, 600 frames at 10 fps with audio | T13.6 |
 | `video_100s.mkv` | 32x24, 1000 frames at 10 fps, no audio: a seek bar range past 65535 | T13.14 |
-| `audio_last.mkv` | 32x24, 60 frames at 30 fps, one second of audio muxed with `-itsoffset 1 -max_interleave_delta 0`, so its packets sit past the first second of picture | T13.27 |
+| `audio_last.mkv` | 32x24, 60 frames at 30 fps, one second of audio muxed with `-itsoffset 1 -max_interleave_delta 0`, so its packets sit past the first second of picture; every picture frame is a keyframe (`-g 1`) | T13.27 |
 | `video_bands.mkv` | 32x24, ten frames at 10 fps, three eight-row bands of flat grey, `yuv420p` | T13.12 |
 | `broken.mkv` | the first 256 bytes of a real MKV - FFmpeg's three truncation messages are asserted by the tests that open it | T12.30, T13.7 |
 | `container.webm/m4v/wmv/mpg/m2ts/ts/ogv` | 32x24, ten frames at 10 fps, muxed into every container the format table routes to FFmpeg, each with the codec that container defaults to (`mpeg2video` for `.mpg`) - lossy, so only geometry and the arrival of a frame are checked | T3.8, T13.17 |
@@ -251,4 +251,5 @@ FFmpeg picks the codec from the extension unless `codec` names one.
 `fixture_write_video_audio_last(name, w, h, frames, fps, sample_rate, audio_start_ms)`
 muxes one second of PCM starting at `audio_start_ms` with `-itsoffset` and
 `-max_interleave_delta 0`, so its packets follow the picture packets that precede
-them on the timeline.
+them on the timeline. Its FFV1 picture is written with `-g 1`, so every frame is a
+keyframe and a seek never reads an unmarked one.
