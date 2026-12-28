@@ -54,7 +54,7 @@ tests the optimized build).
 | 39 | T39.1 – T39.14 | Remembered layer visibility |
 | 40 | T40.1 – T40.10 | Session restore after a reboot |
 | 41 | T41.1 – T41.18 | PSD/PSB layer kinds |
-| 42 | T42.1 – T42.50 | GPU media rendering |
+| 42 | T42.1 – T42.51 | GPU media rendering |
 
 ## Waiting for asynchronous work
 
@@ -201,6 +201,16 @@ from the parser is written to the stage.
 Seen once in a release run of the whole suite (a run of the test alone passes): the
 private file `test_write_png` just wrote is not openable by `CreateFileW` yet when the
 times are set on it.
+
+### T13.27
+
+```
+  FAIL  T13.27   the picture head read as far as 1033 ms of the file
+```
+
+Seen once in a debug run of the whole suite (a run of the test alone passes): the
+picture head's seek position is read before the audio head's separate read of the
+same file has settled, so the picture head is a little behind.
 
 ### T42.18
 

@@ -3,6 +3,7 @@
 
 #include "test_core.h"
 #include "fixtures.h"
+#include "fixtures_video.h"
 #include "test_phase42_helpers.h"
 #include "test_phase42_video.h"
 #include "test_phase13_video.h"
@@ -10,6 +11,7 @@
 #include "../media.h"
 #include "../render.h"
 #include "../video.h"
+#include "../vieworder.h"
 #include "../window.h"
 
 /* --------------------------------------------------------------------------
@@ -104,8 +106,75 @@ static void t42_39_a_video_frame_covers_the_backdrop(Window* win)
     free(dev);
 }
 
+/* ------------------------------------- T42.51 the pane clips its rect to itself */
+
+/* A video bigger than its pane: the part of the media rect outside the pane is
+ * cut off, never squeezed into the part inside it. The pane's picture is then
+ * the one the CPU composite paints for the same view. */
+static void t42_51_a_rect_running_past_the_pane_edge(Window* win)
+{
+    Config* cfg = window_config(win);
+    gpu_on(win);
+    config_set(cfg, "video-hardware-decode", "d3d11va");
+    config_set(cfg, "control-bar-visibility", "never");
+    config_set(cfg, "split-separator", "0.5");
+    window_set_size(win, 400, 300);
+    require_fixture_video_tiles_h264_mkv();
+    require_fixture_video_tiles_txt();
+
+    char* media = fixture_path("video_tiles_h264.mkv");
+    char* text  = fixture_path("video_tiles_h264.txt");
+    const char* order[2] = { media, text };
+    vo_seed(window_view_order(win), order, 2, media);
+    render_show(window_render(win), media);
+    free(media);
+    free(text);
+
+    expect(test_render_wait_idle(window_render(win), 2000), "the unit never came to rest");
+    test_video_settle(win);
+
+    GpuRenderer* gpu = pane_of(win);
+    expect(gpu != NULL, "the media pane has no device: %s", util_last_error());
+    if (!gpu) return;
+
+    Media* item  = render_media(window_render(win));
+    Video* video = media_video(item);
+    expect(video != NULL, "the media on the pane is not a video");
+    if (!video) return;
+    video_set_playing(video, false);
+    pane_redraw(win);
+
+    const AVFrame* fr = video_frame(video);
+    expect(fr != NULL, "no frame of the video is on the pane");
+    if (!fr) return;
+    expect(fr->format == (int)AV_PIX_FMT_D3D11,
+           "the pane is not drawing from a decoder surface (format %d)", (int)fr->format);
+    expect(test_gpu_video_draw_count(gpu) > 0, "the device drew no frame of the video");
+
+    /* 320x240 at 100%: wider than a left/right pane, taller than a top/bottom
+     * one, so the pane's rect is clipped on the split axis. */
+    const char* layouts[4] = { "left-right", "right-left", "top-bottom", "bottom-top" };
+
+    transform_set_mode(media_view(item), ZOOM_HUNDRED);
+    pane_redraw(win);
+
+    for (int c = 0; c < 4; ++c) {
+        config_set(cfg, "split-layout", layouts[c]);
+        pane_redraw(win);
+
+        MediaRect view = test_display_rect(win);
+        int px0, py0, px1, py1;
+        pane_client_rect(win, &px0, &py0, &px1, &py1);
+        expect(view.x0 < 0 || view.x1 > px1 - px0 || view.y0 < 0 || view.y1 > py1 - py0,
+               "%s: the view %d,%d..%d,%d lies inside the pane, so the pane clips nothing",
+               layouts[c], view.x0, view.y0, view.x1, view.y1);
+        expect_pane_like_cpu(win, 8, "%s: the pane of a clipped media rect", layouts[c]);
+    }
+}
+
 const Test phase42_video_tests[] = {
     REAL_INTEGRATION_TEST("T42.38", "a playing video advances on the pane",            t42_38_a_playing_video_advances_on_the_pane),
     REAL_INTEGRATION_TEST("T42.39", "a video frame covers the media background",       t42_39_a_video_frame_covers_the_backdrop),
+    REAL_INTEGRATION_TEST("T42.51", "a media rect running past the pane is clipped to it", t42_51_a_rect_running_past_the_pane_edge),
     { 0, NULL, NULL }
 };

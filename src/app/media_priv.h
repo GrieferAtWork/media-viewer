@@ -152,13 +152,13 @@ void pane_background(const Config* c, Window* window, MediaBg* bg);
 /* Paints the media rect through the pane's swap chain: the backdrop around it is
  * still the CPU's. False when the item has nothing the device can draw. */
 bool media_composite_device(Media* m, GpuRenderer* gpu, const PaneRect* pane,
-                            const BarAreas* areas, const Config* c);
+                            const Config* c);
 
 /* Draws a device picture of the item: `picture` (or `decoder`, for a frame the
  * decoder keeps on the device) covers the media rect at `mw` x `mh` nominal
  * size. The caller keeps ownership of the picture it passes. */
 bool media_composite_picture(Media* m, GpuRenderer* gpu, const PaneRect* pane,
-                             const BarAreas* areas, const Config* c,
+                             const Config* c,
                              const GpuPicture* picture, ID3D11Texture2D* decoder, int subresource,
                              int sw, int sh, int mw, int mh);
 

@@ -64,5 +64,6 @@ as it is; the "Loading..." text of a media the device draws is lettered by the p
 - `T42.33`–`T42.36` — the checkerboard is anchored to the display area and does not move while the media pans or is dragged; an alpha media panned step by step and a layer toggled mid-draw match the CPU composite.
 - `T42.37`–`T42.40` — a long pan uploads no extra textures, a drag lets go of every texture it took, a playing video advances on the pane, and a video frame always covers the media background.
 - `T42.41`–`T42.43` — a refinement pass interrupted and resumed still covers the rect it was opened for, cached cells carried over by a pan paint it whole, and a pan at the same zoom keeps the refined picture and samples only the cells it exposes.
+- `T42.51` — a media rect running past the edge of its pane is clipped to the pane: the pane's picture matches the CPU composite's for the same area.
 
 **Commit.**

@@ -217,9 +217,10 @@ static void draw_cells(GpuRenderer* gpu, const PaneRect* pane, const MediaBg* bg
                 picture, NULL, 0, w, h);
 }
 
-/* The view of the item as the pane shows it, clipped to the display area. */
-static void device_view(Media* m, const PaneRect* pane, const BarAreas* areas,
-                        int mw, int mh, MediaRect* view,
+/* The view of the item as the pane shows it, clipped to the pane: the rect the
+ * pane paints is the part of the view inside the pane, so its cells and its
+ * pixels agree. */
+static void device_view(Media* m, const PaneRect* pane, int mw, int mh, MediaRect* view,
                         int* x0, int* y0, int* x1, int* y1)
 {
     transform_note_media(&m->_view, mw, mh, DISPLAY_LIMIT);
@@ -231,10 +232,10 @@ static void device_view(Media* m, const PaneRect* pane, const BarAreas* areas,
     view->x1  = view->x0 + view->dw;
     view->y1  = view->y0 + view->dh;
 
-    *x0 = view->x0 > areas->display.left ? view->x0 : areas->display.left;
-    *y0 = view->y0 > areas->display.top  ? view->y0 : areas->display.top;
-    *x1 = view->x1 < areas->display.right ? view->x1 : areas->display.right;
-    *y1 = view->y1 < areas->display.bottom ? view->y1 : areas->display.bottom;
+    *x0 = view->x0 > pane->x ? view->x0 : pane->x;
+    *y0 = view->y0 > pane->y ? view->y0 : pane->y;
+    *x1 = view->x1 < pane->x + pane->w ? view->x1 : pane->x + pane->w;
+    *y1 = view->y1 < pane->y + pane->h ? view->y1 : pane->y + pane->h;
 }
 
 /* The pane shows nothing but the display background: no media rect, no refinement. */
@@ -263,14 +264,13 @@ static bool pane_holds_background(Media* m, GpuRenderer* gpu, const PaneRect* pa
  * rect. `picture` is NULL when `decoder` is the source; the caller keeps
  * ownership of it. With no source the pane holds its background alone. */
 bool media_composite_picture(Media* m, GpuRenderer* gpu, const PaneRect* pane,
-                             const BarAreas* areas, const Config* c,
+                             const Config* c,
                              const GpuPicture* picture, ID3D11Texture2D* decoder, int subresource,
                              int sw, int sh, int mw, int mh)
 {
     app_assert(m != NULL);
     app_assert(gpu != NULL);
     app_assert(pane != NULL);
-    app_assert(areas != NULL);
 
     if (!decoder && !picture) return pane_holds_background(m, gpu, pane, c);
     if (!decoder) { sw = gpu_picture_width(picture); sh = gpu_picture_height(picture); }
@@ -279,9 +279,9 @@ bool media_composite_picture(Media* m, GpuRenderer* gpu, const PaneRect* pane,
 
     MediaRect view;
     int x0, y0, x1, y1;
-    device_view(m, pane, areas, mw, mh, &view, &x0, &y0, &x1, &y1);
+    device_view(m, pane, mw, mh, &view, &x0, &y0, &x1, &y1);
 
-    /* A view that lies wholly outside the display area clips to an empty rect. */
+    /* A view that lies wholly outside the pane clips to an empty rect. */
     if (x1 > x0 && y1 > y0) {
         m->_rect_x0 = x0; m->_rect_y0 = y0;
         m->_rect_x1 = x1; m->_rect_y1 = y1;
@@ -327,7 +327,7 @@ bool media_composite_picture(Media* m, GpuRenderer* gpu, const PaneRect* pane,
 /* The media rect of a picture, video frame or animation frame: the device draws
  * it, taking over any pixels still in memory. */
 bool media_composite_device(Media* m, GpuRenderer* gpu, const PaneRect* pane,
-                            const BarAreas* areas, const Config* c)
+                            const Config* c)
 {
     app_assert(m != NULL);
     app_assert(gpu != NULL);
@@ -359,6 +359,6 @@ bool media_composite_device(Media* m, GpuRenderer* gpu, const PaneRect* pane,
     int sw = 0, sh = 0;
     if (decoder && fr) { sw = fr->width; sh = fr->height; }
 
-    return media_composite_picture(m, gpu, pane, areas, c, m->_picture, decoder, sub,
+    return media_composite_picture(m, gpu, pane, c, m->_picture, decoder, sub,
                                    sw, sh, mw, mh);
 }

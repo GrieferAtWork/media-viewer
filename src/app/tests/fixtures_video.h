@@ -48,6 +48,11 @@ bool fixture_write_video_container(const char* name, int w, int h, int frames, i
 bool fixture_write_video_bands(const char* name, int w, int h, int frames, int fps, int split);
 void fixture_band_colour(int frame, int band, int* r, int* g, int* b);
 
+/* A yuv420p video coded by `codec` whose every frame is a grid of flat grey
+ * squares of `tile` pixels, each a different shade. */
+bool fixture_write_video_tiles(const char* name, int w, int h, int frames, int fps,
+                               int tile, const char* codec);
+
 /* The same video with a cut-off container: FFmpeg cannot open it. */
 bool fixture_write_video_broken(const char* name, int w, int h, int frames, int fps,
                                 size_t keep_bytes);

@@ -14,7 +14,7 @@
 - **media area** — the rectangle the current media occupies, inside its pane; it moves with
   pan and zoom. The **virtual** media area is the rect the view reports, which can stick out
   past the pane and past the display area; the **physical** one is that rect clipped to the
-  display area — the part actually on screen (`Media._rect_*`, the pane's draw rect).
+  pane — the part actually on screen (`Media._rect_*`, the pane's draw rect).
 
 ## Window
 

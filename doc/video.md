@@ -237,6 +237,10 @@ instead: horizontal bands of `split` rows, band `b` grey at `mod(N*53+41+b*60,25
 the value `fixture_band_colour(frame, band, &r, &g, &b)` returns. Grey keeps the
 subsampled chroma neutral, so a band decodes to exactly that value.
 
+`fixture_write_video_tiles(name, w, h, frames, fps, tile, codec)` writes `yuv420p`
+picture coded by `codec`: every frame is a grid of `tile`-pixel squares of flat grey,
+the square at column `x`, row `y` at `mod(x*60+y*40,256)`.
+
 | name | shape | used by |
 |---|---|---|
 | `video10.mkv`, `video_av.mkv` | 32x24, ten frames at 10 fps, 1 s of 48000 Hz stereo audio | T7.11, T7.14, T7.19, T7.27, T7.104, T13.1-T13.4, T13.10, T13.15, T13.16, T13.19 |
@@ -245,6 +249,7 @@ subsampled chroma neutral, so a band decodes to exactly that value.
 | `video_100s.mkv` | 32x24, 1000 frames at 10 fps, no audio: a seek bar range past 65535 | T13.14 |
 | `audio_last.mkv` | 32x24, 60 frames at 30 fps, one second of audio muxed with `-itsoffset 1 -max_interleave_delta 0`, so its packets sit past the first second of picture; every picture frame is a keyframe (`-g 1`) | T13.27 |
 | `video_bands.mkv` | 32x24, ten frames at 10 fps, three eight-row bands of flat grey, `yuv420p` | T13.12 |
+| `video_tiles_h264.mkv` | 320x240, ten frames at 10 fps, 8-pixel squares of flat grey, `yuv420p` coded by libopenh264 | T42.51 |
 | `broken.mkv` | the first 256 bytes of a real MKV - FFmpeg's three truncation messages are asserted by the tests that open it | T12.30, T13.7 |
 | `container.webm/m4v/wmv/mpg/m2ts/ts/ogv` | 32x24, ten frames at 10 fps, muxed into every container the format table routes to FFmpeg, each with the codec that container defaults to (`mpeg2video` for `.mpg`) - lossy, so only geometry and the arrival of a frame are checked | T3.8, T13.17 |
 

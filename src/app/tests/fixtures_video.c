@@ -265,6 +265,29 @@ bool fixture_write_video_bands(const char* name, int w, int h, int frames, int f
     return ok;
 }
 
+bool fixture_write_video_tiles(const char* name, int w, int h, int frames, int fps,
+                               int tile, const char* codec)
+{
+    app_assert(name != NULL);
+    app_assert(w > 0 && h > 0 && frames > 0 && fps > 0 && tile > 0 && codec != NULL);
+    if (fixture_file_present(name)) return true;
+
+    char* out  = fixture_path(name);
+    char* src  = heap_format("-f lavfi -i \"nullsrc=s=%dx%d:r=%d,format=rgb24,"
+                             "geq=r='mod(floor(X/%d)*60+floor(Y/%d)*40\\,256)':"
+                             "g='mod(floor(X/%d)*60+floor(Y/%d)*40\\,256)':"
+                             "b='mod(floor(X/%d)*60+floor(Y/%d)*40\\,256)'\"",
+                             w, h, fps, tile, tile, tile, tile, tile, tile);
+    char* args = heap_format("%s -frames:v %d -c:v %s -pix_fmt yuv420p \"%s\"",
+                             src, frames, codec, out);
+
+    bool ok = fixture_run_ffmpeg(args);
+    free(args);
+    free(src);
+    free(out);
+    return ok;
+}
+
 bool fixture_write_video_broken(const char* name, int w, int h, int frames, int fps,
                                 size_t keep_bytes)
 {
@@ -344,6 +367,19 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_video_bands_mkv)
      * can be checked for the rows it actually read. */
     if (!fixture_write_video_bands("video_bands.mkv", 32, 24, 10, 10, 8))
         printf("[fixtures] video_bands.mkv: %s\n", util_last_error());
+}
+
+/* H.264 tiles: the picture the device's own decoder can take, big enough that a
+ * pane half the window cannot hold it whole. */
+DEFINE_REQUIRE_FIXTURE(require_fixture_video_tiles_h264_mkv)
+{
+    if (!fixture_write_video_tiles("video_tiles_h264.mkv", 320, 240, 10, 10, 8, "libopenh264"))
+        printf("[fixtures] video_tiles_h264.mkv: %s\n", util_last_error());
+}
+
+DEFINE_REQUIRE_FIXTURE(require_fixture_video_tiles_txt)
+{
+    fixture_write_txt("video_tiles_h264.txt", "the tiled picture's description\n");
 }
 
 /* A real file for every container the format table routes to FFmpeg. */

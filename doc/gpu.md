@@ -85,10 +85,11 @@ copy) or a decoder surface the caller keeps alive (`decoder`, `subresource`,
 `src_w`, `src_h`). With no source the whole display area is painted the display colour.
 
 The drawn region is the media rect `[rect_x0, rect_x1) x [rect_y0, rect_y1)` in
-client coordinates, cut from a display grid of `view_w` x `view_h` cells at cells
-`[dst_x0, dst_x1) x [dst_y0, dst_y1)`. The viewport is that rect, clipped to the
-pane, so every pixel the quad covers belongs to it; the rest of the pane is
-cleared to the display colour before the draw.
+client coordinates, clipped to the pane, cut from a display grid of `view_w` x `view_h`
+cells at cells `[dst_x0, dst_x1) x [dst_y0, dst_y1)`: the cells and the rect are cut by
+the same clip, so the region never holds a stretch of the grid. The viewport is that
+rect, clipped to the pane, so every pixel the quad covers belongs to it; the rest of the
+pane is cleared to the display colour before the draw.
 
 The vertex source is a pre-made three-vertex full-screen triangle; the pixel
 shader turns `SV_Position` into the grid cell, and with `linear` off computes the

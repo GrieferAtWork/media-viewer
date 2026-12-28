@@ -197,7 +197,7 @@ static bool composite_vector(Media* m, HDC dc, pixel_bgra* dst, int world_w, int
                                                               pane->w, pane->h) : NULL;
         if (raster_picture) {
             media_take_picture(m, gpu, raster_picture);   /* the item owns it */
-            if (media_composite_picture(m, gpu, pane, areas, c, m->_picture, NULL, 0,
+            if (media_composite_picture(m, gpu, pane, c, m->_picture, NULL, 0,
                                         pane->w, pane->h, m->_vec_w, m->_vec_h))
                 return true;
         }
@@ -386,7 +386,7 @@ bool media_composite(Media* m, HDC dc, pixel_bgra* dst, int world_w, int world_h
 
         paint_media_backdrop(m, vb, world_w, vx, vy, areas, 0, 0, 0, 0, c);
         media_scene_reset(m);
-        if (media_composite_device(m, gpu, pane, areas, c)) {
+        if (media_composite_device(m, gpu, pane, c)) {
             media_overlay_hide_error_buttons(&m->_overlay);
             return true;
         }

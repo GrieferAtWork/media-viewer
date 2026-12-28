@@ -219,6 +219,44 @@ static void expect_backdrop_is_the_checker(Window* win, const pixel_bgra* dev,
     free(what);
 }
 
+/* The pane's picture against the CPU composite's picture of the same area, for a
+ * pane that is only part of the display area. The device is put aside for the
+ * reference capture. */
+static void expect_pane_like_cpu(Window* win, int tolerance, const char* format, ...)
+{
+    va_list ap;
+    va_start(ap, format);
+    char* what = heap_format_v(format, ap);
+    va_end(ap);
+
+    Render* r = window_render(win);
+
+    gpu_off(win);
+    ui_invalidate(r);
+    test_input_pump(win);
+    Frame* cpu = test_frame_capture(win, r);
+
+    gpu_on(win);
+    ui_invalidate(r);
+    test_input_pump(win);
+
+    int px0, py0, px1, py1;
+    pane_client_rect(win, &px0, &py0, &px1, &py1);
+
+    int w = 0, h = 0;
+    pixel_bgra* dev = device_pixels(win, &w, &h);
+    expect(cpu != NULL && dev != NULL && w == px1 - px0 && h == py1 - py0,
+           "%s: the pane drew %dx%d of its %dx%d area", what, w, h, px1 - px0, py1 - py0);
+    if (cpu && dev && w > 0 && h > 0) {
+        Frame d = frame_view(dev, w, h);
+        expect_region_like_rgb(&d, 0, 0, w - 1, h - 1, cpu, px0, py0, tolerance, "%s", what);
+    }
+
+    free(dev);
+    test_frame_free(cpu);
+    free(what);
+}
+
 /* No texel of the media rect the device drew may be transparent or the backdrop
  * colour that screen position falls in. Fails on the first one and writes the
  * pane's picture with the rect and the texel marked. */
