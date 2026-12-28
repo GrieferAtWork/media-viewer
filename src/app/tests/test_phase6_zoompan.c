@@ -1015,14 +1015,14 @@ static void t6_44_default_zoom_per_class(Window* win)
     /* The documented defaults: auto-fit for a still image and an animation,
      * Fit for a video. */
     test_config_reset(cfg);
-    expect(config_default_zoom(cfg, KIND_IMAGE, 1) == ZOOM_AUTO_FIT,
-           "a still image defaults to %d", (int)config_default_zoom(cfg, KIND_IMAGE, 1));
-    expect(config_default_zoom(cfg, KIND_IMAGE, 4) == ZOOM_AUTO_FIT,
-           "an animation defaults to %d", (int)config_default_zoom(cfg, KIND_IMAGE, 4));
-    expect(config_default_zoom(cfg, KIND_VIDEO, 0) == ZOOM_FIT,
-           "a video defaults to %d", (int)config_default_zoom(cfg, KIND_VIDEO, 0));
-    expect(config_default_zoom(cfg, KIND_TEXT, 1) == ZOOM_AUTO_FIT,
-           "a text item defaults to %d", (int)config_default_zoom(cfg, KIND_TEXT, 1));
+    expect(config_default_zoom(cfg, KIND_IMAGE, false) == ZOOM_AUTO_FIT,
+           "a still image defaults to %d", (int)config_default_zoom(cfg, KIND_IMAGE, false));
+    expect(config_default_zoom(cfg, KIND_IMAGE, true) == ZOOM_AUTO_FIT,
+           "an animation defaults to %d", (int)config_default_zoom(cfg, KIND_IMAGE, true));
+    expect(config_default_zoom(cfg, KIND_VIDEO, false) == ZOOM_FIT,
+           "a video defaults to %d", (int)config_default_zoom(cfg, KIND_VIDEO, false));
+    expect(config_default_zoom(cfg, KIND_TEXT, true) == ZOOM_AUTO_FIT,
+           "a text item defaults to %d", (int)config_default_zoom(cfg, KIND_TEXT, true));
 }
 
 /* ------------------- T6.45 a media drag carries the four-way pan pointer */
