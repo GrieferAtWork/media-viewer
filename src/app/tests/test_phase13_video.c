@@ -846,14 +846,8 @@ static void t13_27_heads_read_independently(Window* win)
     Config* cfg = window_config(win);
     config_set(cfg, "video-decode-ahead", "1");
 
-    long before = test_audio_sample_count();
-    Video* video = test_video_scene(win, "audio_last.mkv");
+    Video* video = test_video_scene_dry(win, "audio_last.mkv");
     if (!video) return;
-
-    /* Pin the position: the lookahead window is then one millisecond wide. */
-    video_seek(video, 0);
-    expect(test_video_wait_lookahead(video, 900), "the decoder fell behind at position %d ms",
-           video_position_ms(video));
 
     expect(test_video_decode_ahead_ms(video) == 1, "the lookahead is %d ms",
            test_video_decode_ahead_ms(video));
@@ -862,29 +856,39 @@ static void t13_27_heads_read_independently(Window* win)
     expect(video_frame_delay_ms(video) == 33, "the fixture runs at %d ms per frame",
            video_frame_delay_ms(video));
 
-    test_video_settle(win);
-    long fed = test_audio_sample_count() - before;
-    expect(fed > 0 || test_video_pcm_samples(video) > 0,
-           "the audio buffer holds no sample");
-
     const Decoder* d = &video->_decoder;
     expect(d->_vhead._codec != NULL, "the picture head has no decoder");
     expect(d->_ahead._codec != NULL, "the audio head has no decoder");
-    expect(d->_frames_decoded > 0, "the picture head decoded no frame");
 
-    /* The picture head has not gone near the sound's packets, yet a whole audio
-     * packet's worth of PCM reached the sink: the audio head read the file on its
-     * own. */
-    expect(fed >= kAudioBlockMs * kAudioRate / 1000 * 2,
-           "the audio head fed only %ld samples to the sink", fed);
+    /* Pin the position at the start of the file: the lookahead window is then one
+     * millisecond wide. No UI pass runs before the heads are read: a harvest hands
+     * the sound to the sink, and the sink's clock takes the picture position to the
+     * first sample of that sound, a whole second further in the file. A seek empties
+     * the frame ring, so a frame in it is one the heads read from the sought
+     * position: the wait proves that round ran. */
+    video_seek(video, 0);
+    expect(test_video_wait_frames(video, 2, 900),
+           "the heads read nothing after the seek to %d ms", video_position_ms(video));
+
+    /* The picture head stopped at the lookahead around the position; the audio head
+     * reached the packets past the first second: each one read the file at the
+     * position its own handle carries. */
+    expect(d->_vhead._to_ms >= 0 && d->_vhead._to_ms < 1000,
+           "the picture head read as far as %lld ms of the file", (long long)d->_vhead._to_ms);
+    expect(d->_ahead._to_ms >= 1000, "the audio head read no further than %lld ms",
+           (long long)d->_ahead._to_ms);
+
+    /* The sound the picture head never read reaches the sink. */
+    long before = test_audio_sample_count();
+    test_video_settle(win);
+    long fed = test_audio_sample_count() - before;
+    expect(fed > 0, "the audio head fed no sample to the sink");
     long mismatches = 0;
     for (long i = 0; i < fed; ++i) {
         if (test_audio_sample_at(before + i) != (short)fixture_audio_sample((int)(i / 2), kAudioRate))
             mismatches++;
     }
     expect(mismatches == 0, "%ld of the %ld samples differ from the fixture", mismatches, fed);
-    expect(d->_vhead._to_ms >= 0 && d->_vhead._to_ms < 1000,
-           "the picture head read as far as %lld ms of the file", (long long)d->_vhead._to_ms);
 }
 
 /* ---------------- T13.25 the sink accepts an apartment it did not open */
