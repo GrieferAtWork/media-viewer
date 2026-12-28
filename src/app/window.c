@@ -682,7 +682,8 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         case WM_POINTERLEAVE:
             /* A finger on this window: its contact is folded into the gesture.
              * Consuming the message keeps the system from turning it into mouse
-             * input. */
+             * input here; a contact on a child window goes to that child, where
+             * the emulation still applies. */
             touchscreen_handle_pointer(window_touchscreen(w), msg, wp, lp);
             return 0;
 

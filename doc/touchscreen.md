@@ -13,9 +13,12 @@ the window whose pointer messages it reads and reached with
 
 `window_proc` takes `WM_POINTERDOWN`, `WM_POINTERUPDATE`, `WM_POINTERUP` and
 `WM_POINTERLEAVE` and passes them to `touchscreen_handle_pointer(screen, message,
-wp, lp)`; nothing else handles them, so the system's mouse emulation of a touch
-never happens. No registration is needed: the pointer messages of a digitizer
-reach the window the contact sits on.
+wp, lp)`, and consumes them: the system's mouse emulation of a touch does not
+reach the window itself. A contact that sits on a child window - a control-bar
+button, the media pane - arrives at that child's own procedure instead, where the
+system does emulate it as mouse input, so a tap there clicks the control. No
+registration is needed: the pointer messages of a digitizer reach the window the
+contact sits on.
 
 A message comes from a finger when
 
