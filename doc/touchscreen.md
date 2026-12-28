@@ -66,8 +66,8 @@ the state that suppresses the wheel (`input_handle_mouse_wheel`).
 runs only when the queue holds no further `WM_INPUT` or `WM_POINTERUPDATE` …
 `WM_POINTERUP`: a burst of contacts moves the view many times and paints once.
 
-There is no `touchscreen`-specific config key: the messages only arrive when a
-digitizer exists.
+No `touchscreen` config key exists: the messages only arrive when a digitizer
+does.
 
 ## Taps
 
@@ -77,8 +77,9 @@ it is the only one down, it is a **tap** if it never moved more than
 taps nothing. The lift calls `input_handle_touch_tap(window, x, y, paired)`,
 which runs the `tap` gesture (`GEST_TAP`) at that client point.
 
-A tap is the second of a pair when the previous tap landed within
-`DOUBLE_TAP_RADIUS_PIXELS` (10) of it and no more than `GetDoubleClickTime()`
+A tap is the second of a pair when it lands inside the system's double-click
+rectangle around the previous one - `GetSystemMetricsForDpi(SM_CXDOUBLECLK /
+SM_CYDOUBLECLK, window_dpi(...))` halved - and no more than `GetDoubleClickTime()`
 milliseconds have passed; then the `double_tap` gesture (`GEST_DOUBLE_TAP`) runs
 on top of the tap gesture, the way a mouse double-click runs its click gesture
 too. `_tap_x`, `_tap_y` and `_tap_tick` hold the last tap.

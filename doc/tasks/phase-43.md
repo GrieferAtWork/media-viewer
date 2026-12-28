@@ -47,5 +47,7 @@ drags it, two fingers drag and pinch it, continuously and without steps.
   `tap` but not `tap_on_display`.
 - `T43.17 a double tap on the split divider` — two taps on the separator between a media file
   and its description run the auto-position command once; a single tap runs nothing.
+- `T43.18 the double-tap distance is the double-click rect` — a tap inside the system's
+  double-click rectangle of the previous one pairs, one just outside it does not.
 
 **Commit.**

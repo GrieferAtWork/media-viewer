@@ -23,8 +23,23 @@
  * down on is a tap; further than it is a drag. */
 #define TAP_SLACK_PIXELS 4
 
-/* A second tap within this many pixels of the previous one is its pair. */
-#define DOUBLE_TAP_RADIUS_PIXELS 10
+/* Is the tap at (`x`, `y`) the second of a pair? The system's double-click
+ * rectangle around the first tap, taken at this window's dpi, decides the
+ * distance; its double-click time decides the moment. */
+static bool tap_pairs_with(const TouchScreen* t, int x, int y)
+{
+    app_assert(t != NULL);
+    if (!t->_tap_pending) return false;
+
+    UINT dpi = window_dpi(t->_owner_window);
+    long long half_w = GetSystemMetricsForDpi(SM_CXDOUBLECLK, dpi) / 2;
+    long long half_h = GetSystemMetricsForDpi(SM_CYDOUBLECLK, dpi) / 2;
+
+    if (llabs((long long)t->_tap_x - x) > half_w) return false;
+    if (llabs((long long)t->_tap_y - y) > half_h) return false;
+
+    return GetTickCount64() - t->_tap_tick <= (unsigned long long)GetDoubleClickTime();
+}
 
 static int contact_index(const TouchScreen* t, ULONG id)
 {
@@ -127,20 +142,6 @@ static bool contact_is_tap(const TouchScreen* t, int i)
     long long slack = (long long)TAP_SLACK_PIXELS * MP_PER_PIXEL;
     return llabs(t->_contacts[i].x_mp - t->_downs[i].x_mp) <= slack &&
            llabs(t->_contacts[i].y_mp - t->_downs[i].y_mp) <= slack;
-}
-
-/* Is the tap at (`x`, `y`) the second of a pair? The pairing window is the
- * system's double-click time. */
-static bool tap_pairs_with(const TouchScreen* t, int x, int y)
-{
-    if (!t->_tap_pending) return false;
-
-    long long dx = (long long)t->_tap_x - x;
-    long long dy = (long long)t->_tap_y - y;
-    if (dx * dx + dy * dy > (long long)DOUBLE_TAP_RADIUS_PIXELS * DOUBLE_TAP_RADIUS_PIXELS)
-        return false;
-
-    return GetTickCount64() - t->_tap_tick <= (unsigned long long)GetDoubleClickTime();
 }
 
 void touchscreen_init(TouchScreen* t, Window* owner_window)

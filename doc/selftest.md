@@ -55,7 +55,7 @@ tests the optimized build).
 | 40 | T40.1 – T40.10 | Session restore after a reboot |
 | 41 | T41.1 – T41.18 | PSD/PSB layer kinds |
 | 42 | T42.1 – T42.51 | GPU media rendering |
-| 43 | T43.1 – T43.17 | Touchscreen contacts, pan, pinch and taps |
+| 43 | T43.1 – T43.18 | Touchscreen contacts, pan, pinch and taps |
 
 ## Waiting for asynchronous work
 
@@ -172,6 +172,16 @@ the issue starts.
 ---
 
 *Flaky tests go here*
+
+### T13.27
+
+```
+  FAIL  T13.27   the audio head fed no sample to the sink
+```
+
+Seen once in a release run of the whole suite (the debug run and a solo release run
+of the test pass); the audio pump's decoded sample reaches the sink after the test
+looks at it.
 
 ### T35.9
 

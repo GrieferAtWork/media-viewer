@@ -595,6 +595,39 @@ static void t43_17_a_double_tap_on_the_split_divider(Window* win)
            test_input_command_exec_count(win, CMD_AUTO_SEPARATOR));
 }
 
+/* -------------------------------------------------------------- T43.18 */
+
+/* The pairing distance is the system's double-click rectangle at the window's
+ * dpi: a tap inside it pairs with the previous one, a tap outside it does not. */
+static void t43_18_the_double_tap_distance_is_the_double_click_rectangle(Window* win)
+{
+    Frame* f = touch_scene(win, 800, 600);
+    Config* cfg = window_config(win);
+    int half_w = GetSystemMetricsForDpi(SM_CXDOUBLECLK, window_dpi(win)) / 2;
+    config_set(cfg, "bind-zoom-cycle", "tap_on_display");
+    config_set(cfg, "bind-fullscreen", "double_tap_on_display");
+
+    int x, y;
+    display_middle(win, &x, &y);
+
+    touch_tap(win, 1, x, y);
+    touch_tap(win, 2, x + half_w, y);
+    expect(test_input_command_exec_count(win, CMD_ZOOM_CYCLE) == 2,
+           "only %d of the two taps ran as a tap",
+           test_input_command_exec_count(win, CMD_ZOOM_CYCLE));
+    expect(test_input_command_exec_count(win, CMD_TOGGLE_FULLSCREEN) == 1,
+           "taps %d pixels apart, inside the rectangle, were no pair", half_w);
+
+    touch_tap(win, 3, x + 2 * half_w + 2, y);
+    expect(test_input_command_exec_count(win, CMD_ZOOM_CYCLE) == 3,
+           "only %d of the three taps ran as a tap",
+           test_input_command_exec_count(win, CMD_ZOOM_CYCLE));
+    expect(test_input_command_exec_count(win, CMD_TOGGLE_FULLSCREEN) == 1,
+           "a tap %d pixels beyond the rectangle counted as a pair", half_w + 2);
+
+    test_frame_free(f);
+}
+
 const Test phase43_touch_tests[] = {
     INTEGRATION_TEST("T43.1", "touch contacts are tracked",                         t43_1_contacts_are_tracked),
     INTEGRATION_TEST("T43.2", "one finger pans the view with its motion",           t43_2_one_finger_pans),
@@ -613,5 +646,6 @@ const Test phase43_touch_tests[] = {
     INTEGRATION_TEST("T43.15", "a dragged finger is no tap",                       t43_15_a_dragged_finger_is_no_tap),
     INTEGRATION_TEST("T43.16", "a tap in the band is not on the display",          t43_16_a_tap_in_the_band_is_not_on_the_display),
     REAL_INTEGRATION_TEST("T43.17", "a double tap on the split divider",           t43_17_a_double_tap_on_the_split_divider),
+    INTEGRATION_TEST("T43.18", "the double-tap distance is the double-click rect",  t43_18_the_double_tap_distance_is_the_double_click_rectangle),
     TEST_TABLE_END
 };
