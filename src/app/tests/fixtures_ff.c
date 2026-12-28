@@ -106,29 +106,6 @@ static bool write_header_only(const char* name, int w, int h, size_t pixels)
     return write_buf(name, &b);
 }
 
-/* The first `keep` bytes of a prepared fixture under `name`; keep 0 copies the
- * whole file. */
-static bool write_prefix(const char* name, const char* source, size_t keep)
-{
-    char* path = fixture_path(source);
-    FILE* f = file_open_read(app_config(test_app()), path);
-    free(path);
-    if (!f) return false;
-
-    Buf b; buf_init(&b);
-    unsigned char block[1024];
-    size_t got;
-    while ((got = fread(block, 1, sizeof block, f)) > 0) {
-        if (!keep) { buf_append(&b, block, got); continue; }
-        size_t remaining = keep - b.len;
-        if (remaining == 0) break;
-        buf_append(&b, block, remaining < got ? remaining : got);
-    }
-    fclose(f);
-
-    return write_buf(name, &b);
-}
-
 DEFINE_REQUIRE_FIXTURE(require_fixture_ff_rgb_ff)
 {
     if (!fixture_write_ff(&FF_RGB))
@@ -165,7 +142,7 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_ff_cut_ff)
 {
     /* A picture whose last row is cut in the middle. */
     require_fixture_ff_rgb_ff();
-    if (!write_prefix("ff_cut.ff", FF_RGB.name, 16 + 29 * 40 * 8 + 20))
+    if (!fixture_copy_prefix("ff_cut.ff", FF_RGB.name, 16 + 29 * 40 * 8 + 20))
         printf("[fixtures] ff_cut.ff: %s\n", util_last_error());
 }
 
@@ -184,6 +161,6 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_ff_as_txt_txt)
 {
     /* A farbfeld picture under a text extension: the header decides. */
     require_fixture_ff_rgb_ff();
-    if (!write_prefix("ff_as_txt.txt", FF_RGB.name, 0))
+    if (!fixture_copy_prefix("ff_as_txt.txt", FF_RGB.name, 0))
         printf("[fixtures] ff_as_txt.txt: %s\n", util_last_error());
 }

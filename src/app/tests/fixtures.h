@@ -99,6 +99,7 @@ unsigned int fixture_png16_sample(unsigned int seed, int x, int y, int channel);
 /* Exact bytes: used to build truncated headers, disguised extensions and
  * small text/SVG fixtures whose contents are asserted verbatim. */
 bool fixture_write_raw (const char* name, const void* data, size_t len);
+bool fixture_copy_prefix(const char* name, const char* source, size_t keep); /* first `keep` bytes of an existing fixture; 0 copies the whole file */
 bool fixture_replace_open(const char* name, const void* data, size_t len); /* shares read access: usable while a decoder holds the file */
 bool fixture_write_txt (const char* name, const char* utf8_text);
 

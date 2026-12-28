@@ -456,18 +456,6 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_dds_as_txt_txt)
 DEFINE_REQUIRE_FIXTURE(require_fixture_png_as_dds)
 {
     require_fixture_truncated_png();
-    char* path = fixture_path("truncated.png");
-    FILE* f = file_open_read(app_config(test_app()), path);
-    free(path);
-    if (!f) {
-        printf("[fixtures] png_as_dds.dds: could not read truncated.png\n");
-        return;
-    }
-    Buf b; buf_init(&b);
-    unsigned char block[1024];
-    size_t got;
-    while ((got = fread(block, 1, sizeof block, f)) > 0) buf_append(&b, block, got);
-    fclose(f);
-    if (!write_buf("png_as_dds.dds", &b)) printf("[fixtures] png_as_dds.dds: %s\n", util_last_error());
-    buf_free(&b);
+    if (!fixture_copy_prefix("png_as_dds.dds", "truncated.png", 0))
+        printf("[fixtures] png_as_dds.dds: %s\n", util_last_error());
 }

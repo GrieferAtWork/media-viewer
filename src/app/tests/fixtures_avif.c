@@ -167,34 +167,6 @@ bool fixture_write_avif(const AvifSpec* spec)
     return ok;
 }
 
-/* The first `keep` bytes of a prepared fixture written under `name`; keep 0
- * copies the whole file. */
-static bool write_prefix(const char* name, const char* source, size_t keep)
-{
-    char* path = fixture_path(source);
-    FILE* f = file_open_read(app_config(test_app()), path);
-    free(path);
-    if (!f) return false;
-
-    Buf b; buf_init(&b);
-    unsigned char block[1024];
-    size_t got;
-    while ((got = fread(block, 1, sizeof block, f)) > 0) {
-        if (!keep) { buf_append(&b, block, got); continue; }
-        size_t remaining = keep - b.len;
-        if (remaining == 0) break;
-        buf_append(&b, block, remaining < got ? remaining : got);
-    }
-    fclose(f);
-
-    size_t  n = b.len;
-    char* bytes = buf_take(&b);
-    if (!bytes) { util_set_error("out of memory for %s", name); return false; }
-    bool ok = fixture_write_raw(name, bytes, n);
-    free(bytes);
-    return ok;
-}
-
 DEFINE_REQUIRE_FIXTURE(require_fixture_avif_rgb_avif)
 {
     if (!fixture_write_avif(&AVIF_RGB))
@@ -241,7 +213,7 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_avif_head_only_avif)
 {
     /* The container header and nothing after it. */
     require_fixture_avif_rgb_avif();
-    if (!write_prefix("avif_head_only.avif", AVIF_RGB.name, 12))
+    if (!fixture_copy_prefix("avif_head_only.avif", AVIF_RGB.name, 12))
         printf("[fixtures] avif_head_only.avif: %s\n", util_last_error());
 }
 
@@ -250,18 +222,13 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_avif_cut_avif)
     /* A picture whose AV1 payload is cut in the middle. */
     require_fixture_avif_rgb_avif();
 
-    size_t whole = 0;
-    char* probe = fixture_path(AVIF_RGB.name);
-    FILE* f = file_open_read(app_config(test_app()), probe);
+    size_t  whole = 0;
+    char*   probe = fixture_path(AVIF_RGB.name);
+    char*   bytes = heap_read_file(probe, &whole);
     free(probe);
-    if (f) {
-        unsigned char block[4096];
-        size_t got;
-        while ((got = fread(block, 1, sizeof block, f)) > 0) whole += got;
-        fclose(f);
-    }
-    if (whole > 12 && !write_prefix("avif_cut.avif", AVIF_RGB.name, whole / 2))
-        printf("[fixtures] avif_cut.avif: %s\n", util_last_error());
+    if (bytes && whole > 12)
+        fixture_write_raw("avif_cut.avif", bytes, whole / 2);
+    free(bytes);
 }
 
 DEFINE_REQUIRE_FIXTURE(require_fixture_avif_avis_head_avif)
@@ -289,7 +256,7 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_avif_as_txt_txt)
 {
     /* An AVIF picture under a text extension: the header decides. */
     require_fixture_avif_rgb_avif();
-    if (!write_prefix("avif_as_txt.txt", AVIF_RGB.name, 0))
+    if (!fixture_copy_prefix("avif_as_txt.txt", AVIF_RGB.name, 0))
         printf("[fixtures] avif_as_txt.txt: %s\n", util_last_error());
 }
 
@@ -297,6 +264,6 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_avif_as_avifs_avifs)
 {
     /* The same picture under the sequence extension. */
     require_fixture_avif_rgb_avif();
-    if (!write_prefix("avif_as_avifs.avifs", AVIF_RGB.name, 0))
+    if (!fixture_copy_prefix("avif_as_avifs.avifs", AVIF_RGB.name, 0))
         printf("[fixtures] avif_as_avifs.avifs: %s\n", util_last_error());
 }

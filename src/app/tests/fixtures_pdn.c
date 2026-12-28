@@ -347,14 +347,14 @@ static bool gzip_bytes(const unsigned char* src, size_t n, unsigned char* out,
 static bool read_file(const char* name, Buf* out)
 {
     char* path = fixture_path(name);
-    FILE* f = file_open_read(app_config(test_app()), path);
+    size_t len = 0;
+    char* data = heap_read_file(path, &len);
     free(path);
-    if (!f) return false;
+    if (!data) return false;
 
-    unsigned char block[1024];
-    size_t got;
-    while ((got = fread(block, 1, sizeof block, f)) > 0) buf_append(out, block, got);
-    fclose(f);
+    buf_init(out);
+    buf_append(out, data, len);
+    free(data);
     return true;
 }
 

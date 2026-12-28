@@ -627,6 +627,21 @@ bool fixture_write_raw(const char* name, const void* data, size_t len)
     return ok;
 }
 
+/* A copy of fixture `source` under `name`, cut to its first `keep` bytes; keep
+ * 0 copies the whole file. */
+bool fixture_copy_prefix(const char* name, const char* source, size_t keep)
+{
+    char* path = fixture_path(source);
+    size_t len = 0;
+    char* data = heap_read_file_head(path, keep ? keep : (size_t)-1, &len);
+    free(path);
+    if (!data) return false;
+
+    bool ok = fixture_write_raw(name, data, len);
+    free(data);
+    return ok;
+}
+
 /* Same bytes, but the write shares read access: the fixture can be replaced
  * while a decoder still has the file open. */
 bool fixture_replace_open(const char* name, const void* data, size_t len)

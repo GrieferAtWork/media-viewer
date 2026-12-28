@@ -111,24 +111,6 @@ bool fixture_write_wbmp(const WbmpSpec* spec)
                            spec->seed, -1, 0);
 }
 
-/* The bytes of an already prepared fixture under a new name. */
-static bool copy_fixture(const char* name, const char* source)
-{
-    char* path = fixture_path(source);
-    FILE* f = file_open_read(app_config(test_app()), path);
-    free(path);
-    if (!f) return false;
-
-    Buf b; buf_init(&b);
-    unsigned char block[1024];
-    size_t got;
-    while ((got = fread(block, 1, sizeof block, f)) > 0)
-        buf_append(&b, block, got);
-    fclose(f);
-
-    return write_buf(name, &b);
-}
-
 DEFINE_REQUIRE_FIXTURE(require_fixture_wbmp_plain_wbmp)
 {
     if (!fixture_write_wbmp(&WBMP_PLAIN))
@@ -216,27 +198,27 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_wbmp_odd_bin)
 {
     /* The same picture under a name that says something else. */
     require_fixture_wbmp_odd_wbmp();
-    if (!copy_fixture("wbmp_odd.bin", "wbmp_odd.wbmp"))
+    if (!fixture_copy_prefix("wbmp_odd.bin", "wbmp_odd.wbmp", 0))
         printf("[fixtures] wbmp_odd.bin: %s\n", util_last_error());
 }
 
 DEFINE_REQUIRE_FIXTURE(require_fixture_wbmp_as_txt_txt)
 {
     require_fixture_wbmp_odd_wbmp();
-    if (!copy_fixture("wbmp_as_txt.txt", "wbmp_odd.wbmp"))
+    if (!fixture_copy_prefix("wbmp_as_txt.txt", "wbmp_odd.wbmp", 0))
         printf("[fixtures] wbmp_as_txt.txt: %s\n", util_last_error());
 }
 
 DEFINE_REQUIRE_FIXTURE(require_fixture_wbmp_as_ico_ico)
 {
     require_fixture_wbmp_odd_wbmp();
-    if (!copy_fixture("wbmp_as_ico.ico", "wbmp_odd.wbmp"))
+    if (!fixture_copy_prefix("wbmp_as_ico.ico", "wbmp_odd.wbmp", 0))
         printf("[fixtures] wbmp_as_ico.ico: %s\n", util_last_error());
 }
 
 DEFINE_REQUIRE_FIXTURE(require_fixture_icon_as_wbmp_wbmp)
 {
     require_fixture_icon1_ico();
-    if (!copy_fixture("icon_as_wbmp.wbmp", "icon1.ico"))
+    if (!fixture_copy_prefix("icon_as_wbmp.wbmp", "icon1.ico", 0))
         printf("[fixtures] icon_as_wbmp.wbmp: %s\n", util_last_error());
 }

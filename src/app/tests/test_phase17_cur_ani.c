@@ -294,16 +294,18 @@ static void t17_5_hotspot_is_not_read_as_depth(void)
 
     /* The first record's planes and bit-count bytes hold the hotspot. */
     char* path = fixture_path("cursor_arrow.cur");
-    FILE* fp = file_open_read(app_config(test_app()), path);
-    if (fp) {
-        unsigned char rec[16];
-        if (fseek(fp, 6, SEEK_SET) == 0 && fread(rec, 1, sizeof rec, fp) == sizeof rec)
-            expect(rec[3] == 12 && rec[4] == 12,
-                   "the hotspot bytes are %u,%u; the fixture writes 12,12",
-                   (unsigned)rec[3], (unsigned)rec[4]);
-        fclose(fp);
-    }
+    size_t len = 0;
+    char* data = heap_read_file_head(path, 6 + 16, &len);
     free(path);
+    if (data) {
+        const unsigned char* rec = (const unsigned char*)data + 6;
+        expect(len == 6 + 16, "the record header is %lu bytes; 22 were asked for",
+               (unsigned long)len);
+        expect(rec[3] == 12 && rec[4] == 12,
+               "the hotspot bytes are %u,%u; the fixture writes 12,12",
+               (unsigned)rec[3], (unsigned)rec[4]);
+        free(data);
+    }
 
     Image out;
     image_init(&out, test_app());

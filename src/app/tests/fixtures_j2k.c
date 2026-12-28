@@ -93,36 +93,6 @@ bool fixture_write_j2k(const J2kSpec* spec)
     return ok;
 }
 
-/* The first `keep` bytes of a prepared fixture, written under `name`; keep 0
- * copies the whole file. */
-static bool write_prefix(const char* name, const char* source, size_t keep)
-{
-    char* path = fixture_path(source);
-    FILE* f = file_open_read(app_config(test_app()), path);
-    free(path);
-    if (!f) return false;
-
-    Buf b; buf_init(&b);
-    unsigned char block[1024];
-    size_t got;
-    while ((got = fread(block, 1, sizeof block, f)) > 0) {
-        size_t take = keep ? (got > keep ? keep : got) : got;
-        buf_append(&b, block, take);
-        if (keep && b.len >= keep) break;
-    }
-    fclose(f);
-
-    size_t n = b.len;
-    char* bytes = buf_take(&b);
-    if (!bytes) {
-        util_set_error("out of memory for %s", name);
-        return false;
-    }
-    bool ok = fixture_write_raw(name, bytes, n);
-    free(bytes);
-    return ok;
-}
-
 /* j2k_raw.j2c's codestream inside a JP2-style container that carries boxes
  * ahead of the codestream box - the shape a JPM file has. */
 static void append_box(Buf* b, const char* type, const unsigned char* data, size_t len)
@@ -159,24 +129,13 @@ static void append_box64(Buf* b, const char* type, const unsigned char* data, si
     if (len) buf_append(b, data, len);
 }
 
-static bool read_fixture_bytes(const char* name, Buf* out)
-{
-    char* path = fixture_path(name);
-    FILE* f = file_open_read(app_config(test_app()), path);
-    free(path);
-    if (!f) return false;
-    buf_init(out);
-    unsigned char block[1024];
-    size_t got;
-    while ((got = fread(block, 1, sizeof block, f)) > 0) buf_append(out, block, got);
-    fclose(f);
-    return true;
-}
-
 static bool write_wrapped_codestream(const char* name, bool box64)
 {
-    Buf codestream;
-    if (!read_fixture_bytes("j2k_raw.j2c", &codestream)) return false;
+    char* path = fixture_path("j2k_raw.j2c");
+    size_t len = 0;
+    char* codestream = heap_read_file(path, &len);
+    free(path);
+    if (!codestream) return false;
 
     static const unsigned char signature[4] = { 0x0D, 0x0A, 0x87, 0x0A };
     static const unsigned char meta[8] = { 'M', 'J', 'M', ' ', 0, 0, 0, 1 };
@@ -185,13 +144,14 @@ static bool write_wrapped_codestream(const char* name, bool box64)
     append_box(&out, "jP  ", signature, sizeof signature);
     append_box(&out, "ftyp", meta, sizeof meta);
     append_box(&out, "mhdr", meta, sizeof meta);
-    if (box64) append_box64(&out, "jp2c", codestream.data, codestream.len);
-    else       append_box(&out, "jp2c", codestream.data, codestream.len);
+    if (box64) append_box64(&out, "jp2c", (const unsigned char*)codestream, len);
+    else       append_box(&out, "jp2c", (const unsigned char*)codestream, len);
     append_box(&out, "bpcc", meta, sizeof meta);   /* data after the codestream */
+
+    free(codestream);
 
     size_t n = out.len;
     char* bytes = buf_take(&out);
-    free(codestream.data);
     if (!bytes) {
         util_set_error("out of memory for %s", name);
         return false;
@@ -241,7 +201,7 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_jp2_head_only_jp2)
 {
     /* The header, nothing after it. */
     require_fixture_jp2_rgb_jp2();
-    if (!write_prefix("jp2_head_only.jp2", "jp2_rgb.jp2", 12))
+    if (!fixture_copy_prefix("jp2_head_only.jp2", "jp2_rgb.jp2", 12))
         printf("[fixtures] jp2_head_only.jp2: %s\n", util_last_error());
 }
 
@@ -249,7 +209,7 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_j2k_cut_j2c)
 {
     /* A codestream cut inside the first tile. */
     require_fixture_j2k_raw_j2c();
-    if (!write_prefix("j2k_cut.j2c", "j2k_raw.j2c", 60))
+    if (!fixture_copy_prefix("j2k_cut.j2c", "j2k_raw.j2c", 60))
         printf("[fixtures] j2k_cut.j2c: %s\n", util_last_error());
 }
 
@@ -283,6 +243,6 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_jp2_as_txt_txt)
 {
     /* A JP2 codestream under a text extension: the header decides. */
     require_fixture_jp2_gray_jp2();
-    if (!write_prefix("jp2_as_txt.txt", "jp2_gray.jp2", 0))
+    if (!fixture_copy_prefix("jp2_as_txt.txt", "jp2_gray.jp2", 0))
         printf("[fixtures] jp2_as_txt.txt: %s\n", util_last_error());
 }

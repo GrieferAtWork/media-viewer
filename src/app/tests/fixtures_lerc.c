@@ -114,24 +114,10 @@ bool fixture_copy_lerc1(const char* name, size_t keep)
     char* root   = heap_parent_dir(module);      /* the exe sits in <root>\out */
     char* src    = heap_join_path(root, "src\\external\\liblerc\\src\\testData\\world.lerc1");
 
-    FILE* f = file_open_read(app_config(test_app()), src);
-    bool  ok = false;
-    if (f) {
-        Buf data;
-        buf_init(&data);
-        unsigned char block[8192];
-        size_t got, total = 0;
-        while ((got = fread(block, 1, sizeof block, f)) > 0) {
-            if (keep && total >= keep) break;
-            size_t take = keep ? (got > keep - total ? keep - total : got) : got;
-            if (!buf_reserve(&data, total + take)) break;
-            buf_append(&data, block, take);
-            total += take;
-        }
-        fclose(f);
-        ok = total > 0 && fixture_write_raw(name, data.data, total);
-        buf_free(&data);
-    }
+    size_t len = 0;
+    char* data = heap_read_file_head(src, keep ? keep : (size_t)-1, &len);
+    bool  ok   = data && len > 0 && fixture_write_raw(name, data, len);
+    free(data);
 
     free(src);
     free(root);
@@ -202,30 +188,28 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_lerc_as_txt_txt)
     /* The same bytes under a text name. */
     require_fixture_lerc_gray_lerc2();
 
-    unsigned char head[4096];
     char* path = fixture_path("lerc_gray.lerc2");
-    FILE* f = file_open_read(app_config(test_app()), path);
-    if (f) {
-        size_t n = fread(head, 1, sizeof head, f);
-        fclose(f);
-        fixture_write_raw("lerc_as_txt.txt", head, n);
-    }
+    size_t n = 0;
+    char* data = heap_read_file(path, &n);
     free(path);
+    if (data) {
+        fixture_write_raw("lerc_as_txt.txt", data, n);
+        free(data);
+    }
 }
 
 DEFINE_REQUIRE_FIXTURE(require_fixture_lerc_cut_lerc2)
 {
     require_fixture_lerc_gray_lerc2();
 
-    unsigned char head[4096];
     char* path = fixture_path("lerc_gray.lerc2");
-    FILE* f = file_open_read(app_config(test_app()), path);
-    if (f) {
-        size_t n = fread(head, 1, sizeof head, f);
-        fclose(f);
-        if (n > 20) fixture_write_raw("lerc_cut.lerc2", head, 20);
-    }
+    size_t n = 0;
+    char* data = heap_read_file(path, &n);
     free(path);
+    if (data) {
+        if (n > 20) fixture_write_raw("lerc_cut.lerc2", data, 20);
+        free(data);
+    }
 }
 
 DEFINE_REQUIRE_FIXTURE(require_fixture_not_lerc_lerc2)

@@ -173,27 +173,6 @@ static bool write_buf(const char* name, Buf* b)
     return ok;
 }
 
-static bool copy_fixture(const char* name, const char* source, size_t cut_at)
-{
-    char* path = fixture_path(source);
-    FILE* f = file_open_read(app_config(test_app()), path);
-    free(path);
-    if (!f) return false;
-
-    Buf b;
-    buf_init(&b);
-    unsigned char block[1024];
-    size_t got;
-    while ((got = fread(block, 1, sizeof block, f)) > 0) {
-        size_t take = got;
-        if (cut_at && b.len + take > cut_at) take = cut_at - b.len;
-        if (take) buf_append(&b, block, take);
-        if (cut_at && b.len >= cut_at) break;
-    }
-    fclose(f);
-    return write_buf(name, &b);
-}
-
 /* The samples of plane `z`, scanline `y` (0 = the bottom row) into `vals`. */
 static void fill_row(const SgiSpec* s, int z, int y, int* vals)
 {
@@ -412,7 +391,7 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_sgi_truncated_sgi)
 {
     /* A head shorter than the header: 300 bytes of sgi_gray.sgi. */
     require_fixture_sgi_gray_sgi();
-    if (!copy_fixture("sgi_truncated.sgi", "sgi_gray.sgi", 300))
+    if (!fixture_copy_prefix("sgi_truncated.sgi", "sgi_gray.sgi", 300))
         printf("[fixtures] sgi_truncated.sgi: %s\n", util_last_error());
 }
 
@@ -519,20 +498,20 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_sgi_odd_bin)
 {
     /* The same bytes under names that say something else. */
     require_fixture_sgi_rgb_sgi();
-    if (!copy_fixture("sgi_odd.bin", "sgi_rgb.sgi", 0))
+    if (!fixture_copy_prefix("sgi_odd.bin", "sgi_rgb.sgi", 0))
         printf("[fixtures] sgi_odd.bin: %s\n", util_last_error());
 }
 
 DEFINE_REQUIRE_FIXTURE(require_fixture_sgi_as_txt_txt)
 {
     require_fixture_sgi_rgb16_sgi();
-    if (!copy_fixture("sgi_as_txt.txt", "sgi_rgb16.sgi", 0))
+    if (!fixture_copy_prefix("sgi_as_txt.txt", "sgi_rgb16.sgi", 0))
         printf("[fixtures] sgi_as_txt.txt: %s\n", util_last_error());
 }
 
 DEFINE_REQUIRE_FIXTURE(require_fixture_png_as_sgi_sgi)
 {
     require_fixture_truncated_png();
-    if (!copy_fixture("png_as_sgi.sgi", "truncated.png", 0))
+    if (!fixture_copy_prefix("png_as_sgi.sgi", "truncated.png", 0))
         printf("[fixtures] png_as_sgi.sgi: %s\n", util_last_error());
 }

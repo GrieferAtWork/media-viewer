@@ -278,29 +278,6 @@ static bool write_buf(const char* name, Buf* b)
     return ok;
 }
 
-/* The same bytes under another name. */
-static bool copy_fixture(const char* name, const char* source, size_t cut_at)
-{
-    char* path = fixture_path(source);
-    FILE* f = file_open_read(app_config(test_app()), path);
-    free(path);
-    if (!f) return false;
-
-    Buf b;
-    buf_init(&b);
-    unsigned char block[1024];
-    size_t got;
-    while ((got = fread(block, 1, sizeof block, f)) > 0) {
-        size_t take = got;
-        if (cut_at && b.len + take > cut_at) take = cut_at - b.len;
-        if (take) buf_append(&b, block, take);
-        if (cut_at && b.len >= cut_at) break;
-    }
-    fclose(f);
-
-    return write_buf(name, &b);
-}
-
 static void write_rast_picture(const RastSpec* spec)
 {
     Buf b;
@@ -449,7 +426,7 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_rast_truncated_ras)
 {
     /* A head shorter than the header. */
     require_fixture_rast_mono_ras();
-    if (!copy_fixture("rast_truncated.ras", "rast_mono.ras", 20))
+    if (!fixture_copy_prefix("rast_truncated.ras", "rast_mono.ras", 20))
         printf("[fixtures] rast_truncated.ras: %s\n", util_last_error());
 }
 
@@ -457,7 +434,7 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_rast_cut_ras)
 {
     /* A picture cut mid-pixel-data. */
     require_fixture_rast_mono_ras();
-    if (!copy_fixture("rast_cut.ras", "rast_mono.ras", 32 + 4 * 3))
+    if (!fixture_copy_prefix("rast_cut.ras", "rast_mono.ras", 32 + 4 * 3))
         printf("[fixtures] rast_cut.ras: %s\n", util_last_error());
 }
 
@@ -465,7 +442,7 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_rast_rle_cut_ras)
 {
     /* A run-length stream cut in the middle of a run. */
     require_fixture_rast_rle8_ras();
-    if (!copy_fixture("rast_rle_cut.ras", "rast_rle8.ras", 32 + 4))
+    if (!fixture_copy_prefix("rast_rle_cut.ras", "rast_rle8.ras", 32 + 4))
         printf("[fixtures] rast_rle_cut.ras: %s\n", util_last_error());
 }
 
@@ -473,21 +450,21 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_rast_odd_bin)
 {
     /* The same bytes under a name that says something else. */
     require_fixture_rast_mono_ras();
-    if (!copy_fixture("rast_odd.bin", "rast_mono.ras", 0))
+    if (!fixture_copy_prefix("rast_odd.bin", "rast_mono.ras", 0))
         printf("[fixtures] rast_odd.bin: %s\n", util_last_error());
 }
 
 DEFINE_REQUIRE_FIXTURE(require_fixture_rast_as_txt_txt)
 {
     require_fixture_rast_8bit_ras();
-    if (!copy_fixture("rast_as_txt.txt", "rast_8bit.ras", 0))
+    if (!fixture_copy_prefix("rast_as_txt.txt", "rast_8bit.ras", 0))
         printf("[fixtures] rast_as_txt.txt: %s\n", util_last_error());
 }
 
 DEFINE_REQUIRE_FIXTURE(require_fixture_png_as_rast_ras)
 {
     require_fixture_truncated_png();
-    if (!copy_fixture("png_as_rast.ras", "truncated.png", 0))
+    if (!fixture_copy_prefix("png_as_rast.ras", "truncated.png", 0))
         printf("[fixtures] png_as_rast.ras: %s\n", util_last_error());
 }
 

@@ -680,18 +680,10 @@ static char* pipe_stream_of(const char* fixture, const char* pipe_name,
     *feed_thread = NULL;
 
     char* src = fixture_path(fixture);
-    FILE* in = file_open_read(app_config(test_app()), src);
+    size_t len = 0;
+    char* data = heap_read_file(src, &len);
     free(src);
-    if (!in) return NULL;
-
-    fseek(in, 0, SEEK_END);
-    long long size = ftell(in);
-    fseek(in, 0, SEEK_SET);
-
-    unsigned char* data = (unsigned char*)malloc((size_t)(size > 0 ? size : 1));
-    if (!data) { fclose(in); util_set_error("out of memory for the pipe payload"); return NULL; }
-    size_t len = fread(data, 1, (size_t)size, in);
-    fclose(in);
+    if (!data) return NULL;
     if (len == 0) { free(data); util_set_error("the fixture is empty"); return NULL; }
 
     char* path = heap_format("\\\\.\\pipe\\%s", pipe_name);
@@ -707,7 +699,7 @@ static char* pipe_stream_of(const char* fixture, const char* pipe_name,
     }
 
     feed->server = h;
-    feed->data   = data;
+    feed->data   = (unsigned char*)data;
     feed->len    = len;
 
     *feed_thread = CreateThread(NULL, 0, pipe_feed_thread, feed, 0, NULL);

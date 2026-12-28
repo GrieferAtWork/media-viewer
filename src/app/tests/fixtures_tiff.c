@@ -455,21 +455,14 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_tiff_cut_tif)
      * directory, so the tail of the file (the last directory) is missing. */
     require_fixture_tiff_rgb_tif();
 
-    char* path = fixture_path("tiff_rgb.tif");
-    FILE* f = file_open_read(app_config(test_app()), path);
-    if (f) {
-        fseek(f, 0, SEEK_END);
-        long long len = ftell(f);
-        fseek(f, 0, SEEK_SET);
-        unsigned char* whole = (unsigned char*)malloc((size_t)len);
-        if (whole && fread(whole, 1, (size_t)len, f) == (size_t)len) {
-            long long cut = len - 300;   /* the last 300 bytes are gone */
-            if (cut > 0) fixture_write_raw("tiff_cut.tif", whole, (size_t)cut);
-        }
-        free(whole);
-        fclose(f);
-    }
+    char*  path  = fixture_path("tiff_rgb.tif");
+    size_t len   = 0;
+    char*  whole = heap_read_file(path, &len);
     free(path);
+    if (whole) {
+        if (len > 300) fixture_write_raw("tiff_cut.tif", whole, len - 300); /* the last 300 bytes are gone */
+        free(whole);
+    }
 }
 
 DEFINE_REQUIRE_FIXTURE(require_fixture_tiff_no_dir_tif)

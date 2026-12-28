@@ -145,21 +145,12 @@ bool fixture_write_apng_truncated(const char* name, int w, int h, int plays,
     if (!fixture_write_apng(name, w, h, plays, frames, count, false)) return false;
 
     char* path = fixture_path(name);
-    FILE* fp = file_open_read(app_config(test_app()), path);
-    if (!fp) { free(path); return false; }
-    fseek(fp, 0, SEEK_END);
-    long size = ftell(fp);
-    fseek(fp, 0, SEEK_SET);
-    unsigned char* data = (unsigned char*)malloc((size_t)size);
-    size_t kept = 0;
-    if (data) {
-        if (fread(data, 1, (size_t)size, fp) == (size_t)size)
-            kept = (size_t)size > (size_t)drop ? (size_t)size - (size_t)drop : 0;
-    }
-    fclose(fp);
+    size_t size = 0;
+    char* data = heap_read_file(path, &size);
     free(path);
     if (!data) return false;
 
+    size_t kept = size > (size_t)drop ? size - (size_t)drop : 0;
     bool ok = fixture_write_raw(name, data, kept);
     free(data);
     return ok;

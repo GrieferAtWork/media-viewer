@@ -182,37 +182,6 @@ bool fixture_write_jxr(const JxrSpec* spec)
     return ok;
 }
 
-/* The first `keep` bytes of an encoded fixture under `name`; keep 0 copies the
- * whole file. */
-static bool write_prefix(const char* name, const char* source, size_t keep)
-{
-    char* path = fixture_path(source);
-    FILE* f = file_open_read(app_config(test_app()), path);
-    free(path);
-    if (!f) return false;
-
-    Buf b; buf_init(&b);
-    unsigned char block[1024];
-    size_t got;
-    while ((got = fread(block, 1, sizeof block, f)) > 0) {
-        if (!keep) { buf_append(&b, block, got); continue; }
-        size_t remaining = keep - b.len;
-        if (remaining == 0) break;
-        buf_append(&b, block, remaining < got ? remaining : got);
-    }
-    fclose(f);
-
-    size_t n = b.len;
-    char* bytes = buf_take(&b);
-    if (!bytes) {
-        util_set_error("out of memory for %s", name);
-        return false;
-    }
-    bool ok = fixture_write_raw(name, bytes, n);
-    free(bytes);
-    return ok;
-}
-
 DEFINE_REQUIRE_FIXTURE(require_fixture_jxr_rgb_jxr)
 {
     if (!fixture_write_jxr(&JXR_RGB))
@@ -271,7 +240,7 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_jxr_head_only_jxr)
 {
     /* The container header and nothing else. */
     require_fixture_jxr_rgb_jxr();
-    if (!write_prefix("jxr_head_only.jxr", JXR_RGB.name, 20))
+    if (!fixture_copy_prefix("jxr_head_only.jxr", JXR_RGB.name, 20))
         printf("[fixtures] jxr_head_only.jxr: %s\n", util_last_error());
 }
 
@@ -279,7 +248,7 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_jxr_cut_jxr)
 {
     /* A container whose tile data is cut short. */
     require_fixture_jxr_rgb_jxr();
-    if (!write_prefix("jxr_cut.jxr", JXR_RGB.name, 40))
+    if (!fixture_copy_prefix("jxr_cut.jxr", JXR_RGB.name, 40))
         printf("[fixtures] jxr_cut.jxr: %s\n", util_last_error());
 }
 
@@ -298,20 +267,20 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_jxr_as_txt_txt)
 {
     /* The same picture under a text extension. */
     require_fixture_jxr_rgb_jxr();
-    if (!write_prefix("jxr_as_txt.txt", JXR_RGB.name, 0))
+    if (!fixture_copy_prefix("jxr_as_txt.txt", JXR_RGB.name, 0))
         printf("[fixtures] jxr_as_txt.txt: %s\n", util_last_error());
 }
 
 DEFINE_REQUIRE_FIXTURE(require_fixture_jxr_as_wdp_wdp)
 {
     require_fixture_jxr_rgb_jxr();
-    if (!write_prefix("jxr_as_wdp.wdp", JXR_RGB.name, 0))
+    if (!fixture_copy_prefix("jxr_as_wdp.wdp", JXR_RGB.name, 0))
         printf("[fixtures] jxr_as_wdp.wdp: %s\n", util_last_error());
 }
 
 DEFINE_REQUIRE_FIXTURE(require_fixture_jxr_as_hdp_hdp)
 {
     require_fixture_jxr_rgb_jxr();
-    if (!write_prefix("jxr_as_hdp.hdp", JXR_RGB.name, 0))
+    if (!fixture_copy_prefix("jxr_as_hdp.hdp", JXR_RGB.name, 0))
         printf("[fixtures] jxr_as_hdp.hdp: %s\n", util_last_error());
 }

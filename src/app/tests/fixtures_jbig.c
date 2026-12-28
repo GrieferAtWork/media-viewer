@@ -138,15 +138,14 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_jbg_as_txt_txt)
     /* The same bytes under a text name. */
     require_fixture_jbg_mono_jbg();
 
-    unsigned char head[2048];
     char* path = fixture_path("jbg_mono.jbg");
-    FILE* f = file_open_read(app_config(test_app()), path);
-    if (f) {
-        size_t n = fread(head, 1, sizeof head, f);
-        fclose(f);
-        fixture_write_raw("jbg_as_txt.txt", head, n);
-    }
+    size_t n = 0;
+    char* data = heap_read_file(path, &n);
     free(path);
+    if (data) {
+        fixture_write_raw("jbg_as_txt.txt", data, n);
+        free(data);
+    }
 }
 
 DEFINE_REQUIRE_FIXTURE(require_fixture_jbg_cut_jbg)
@@ -154,15 +153,14 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_jbg_cut_jbg)
     /* A cut-off copy of the mono file. */
     require_fixture_jbg_mono_jbg();
 
-    unsigned char head[2048];
     char* path = fixture_path("jbg_mono.jbg");
-    FILE* f = file_open_read(app_config(test_app()), path);
-    if (f) {
-        size_t n = fread(head, 1, sizeof head, f);
-        fclose(f);
-        if (n > 40) fixture_write_raw("jbg_cut.jbg", head, n - 40);
-    }
+    size_t n = 0;
+    char* data = heap_read_file(path, &n);
     free(path);
+    if (data) {
+        if (n > 40) fixture_write_raw("jbg_cut.jbg", data, n - 40);
+        free(data);
+    }
 }
 
 DEFINE_REQUIRE_FIXTURE(require_fixture_not_jbig_jbg)
