@@ -78,8 +78,9 @@ makes both denominators smaller at every step.
 
 ## Limits on zoom
 
-- **Minimum**: with `pan-beyond-edges` off, the media may not shrink below Fit.
-  With it on, the shortest side may shrink to exactly one pixel:
+- **Minimum**: with `pan-beyond-edges` `bounded` or `never`, the media may not
+  shrink below Fit. With it `always`, the shortest side may shrink to exactly one
+  pixel:
   `1 / (2 * min(media_w, media_h))` - at that ratio `round(shorter * 1/(2*shorter))`
   is 1, and one step further would round to 0.
 - **Maximum**: the longer displayed side is the media's paint limit.
@@ -94,11 +95,15 @@ origin = (pane_w/2 + pan_x - dw/2,  pane_h/2 + pan_y - dh/2)
 rect   = [origin, origin + (dw, dh))
 ```
 
-With `pan-beyond-edges` false the media rect never leaves its pane: the origin
-is clamped to `[min(0, pane_w - dw), max(0, pane_w - dw)]` (likewise for y), so media
-bigger than the pane always covers it and smaller media stays inside it. The pan is
+`pan-beyond-edges` decides how far the media rect may move. With `bounded` it never
+leaves its pane: the origin is clamped to `[min(0, pane_w - dw), max(0, pane_w - dw)]`
+(likewise for y), so media bigger than the pane always covers it and smaller media
+stays inside it. `never` clamps the same way on every axis the media covers, and
+pins every axis it does not cover to the exact centre of the pane: the origin there is
+`pane_w/2 - dw/2`, so the pan on that axis is always 0 — a Fit portrait media in a
+landscape pane stays horizontally centred however hard it is dragged. The pan is
 clamped wherever it changes — key press, drag, zoom step, resize. Bars at the sides are
-still display background when Fit does not fill the pane. With the flag true the media
+still display background when Fit does not fill the pane. With `always` the media
 may be dragged entirely out of view, and then nothing is drawn; the origin is pinned to
 the range an `int` can hold (`[INT_MIN, INT_MAX - dw]`), so the reported rect stays well
 formed.
@@ -144,6 +149,6 @@ for a file already on screen displays it exactly as its predecessor did.
 
 ## Tests
 
-T6.1–T6.7, T6.13–T6.17, T6.19, T6.23, T6.28–T6.31, T6.34, T6.40, T6.42, T6.44, T6.46 — modes,
+T6.1–T6.7, T6.13–T6.17, T6.19, T6.23, T6.28–T6.31, T6.34, T6.40, T6.42, T6.44, T6.46, T6.47 — modes,
 rationals, rails, clamping, wheel anchoring, pan steps, independent views. See
 `doc/selftest.md`.

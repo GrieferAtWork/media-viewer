@@ -19,7 +19,7 @@ tests the optimized build).
 | 4 | T4.1 – T4.30 | still-image decoders, decode lifecycle |
 | 4.5 | T4.16 – T4.28 | loader interface |
 | 5 | T5.1 – T5.20 | async loading, loader threads |
-| 6 | T6.1 – T6.46 | zoom/pan, resampling |
+| 6 | T6.1 – T6.47 | zoom/pan, resampling |
 | 7 | T7.1 – T7.107 | control bar, input dispatch, menu, zoom rules, glyphs/labels |
 | 8 | T8.1 – T8.80 | animation decoding, streaming, on-screen playback |
 | 9 | T9.1 – T9.9 | SVG |
@@ -233,6 +233,10 @@ budget: the host is down-clocked, not the code.
 
 Whole phase 42 (GPU media rendering) and T15.55 take this form in a release run
 of the full suite at 16 threads; `--phase 42` alone passes every one of them.
+
+T15.51 (`eight resizes of the All settings page took N ms`) and T42.11 (`the item
+that left the screen kept 2 textures behind`) fail only in the same full-suite run:
+both pass with `--only T15.51,T42.11`.
 
 - T5.8
 - T5.9

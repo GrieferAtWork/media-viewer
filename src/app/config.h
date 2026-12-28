@@ -78,6 +78,14 @@ typedef enum BarVisibility {
     BAR_ALWAYS = 2             /* the `control-bar-visibility` default */
 } BarVisibility;
 
+/* How far the media may be panned away from the centre of its pane. `never`
+ * also pins every axis the media does not fill to the centre of the pane. */
+typedef enum PanEdgesMode {
+    PAN_EDGES_ALWAYS  = 0,   /* the media may be dragged entirely out of view */
+    PAN_EDGES_BOUNDED = 1,   /* the media rect never leaves the pane */
+    PAN_EDGES_NEVER   = 2    /* as bounded, plus centring on the unfilled axes */
+} PanEdgesMode;
+
 /* Which edge of the client area the control bar runs along. */
 typedef enum BarPosition {
     BAR_POS_TOP    = 0,
@@ -237,7 +245,7 @@ typedef struct Config {
                                            * painted by a Direct3D 11 swap chain */
     GpuRenderMode gpu_rendering_animation;/* likewise for a media whose frames advance */
     GpuRenderMode gpu_rendering_video;    /* likewise for a video */
-    bool pan_beyond_edges;            /* the media may be dragged out of the area */
+    PanEdgesMode pan_edges_mode;      /* how far the media may be dragged out of the area */
     bool pan_invert;                  /* pan commands move the media the other way */
     int preload_prev_count;           /* view-order entries decoded behind the cursor */
     int preload_next_count;           /* view-order entries decoded ahead of it */

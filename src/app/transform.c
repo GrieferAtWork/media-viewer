@@ -157,11 +157,12 @@ static void auto_fit_zoom(const Transform* t, long long* n, long long* d)
     if (!rational_less(*n, *d, 1, 1)) { *n = 1; *d = 1; }   /* never upscale */
 }
 
-/* Smallest allowed zoom. Without pan-beyond-edges the media never goes below Fit;
- * with it, its shorter side may shrink to a single pixel, at zoom 1/(2*shorter). */
+/* Smallest allowed zoom. A mode that keeps the media inside its pane never lets
+ * it go below Fit; with `always` its shorter side may shrink to a single pixel,
+ * at zoom 1/(2*shorter). */
 static void min_zoom(const Transform* t, long long* n, long long* d)
 {
-    if (!t->_config->pan_beyond_edges) { pane_zoom(t, n, d, 0); return; }
+    if (t->_config->pan_edges_mode != PAN_EDGES_ALWAYS) { pane_zoom(t, n, d, 0); return; }
 
     int shorter = t->_media_w < t->_media_h ? t->_media_w : t->_media_h;
     if (shorter <= 0) { *n = 1; *d = 1; return; }
@@ -225,11 +226,16 @@ static void displayed_size(int src_w, int src_h,
 
 /* --------------------------------------------------------------- pan limits */
 
-/* With pan-beyond-edges off the media rect never leaves the pane: a smaller media
- * stays inside, a larger one always covers it. The origin then lies in [lo, hi]. */
-static void origin_limit(int size, int pane, long long* lo, long long* hi)
+/* The origins one axis may take: a bounded media stays inside the pane (a larger
+ * one covers it), so the origin lies in [lo, hi]. `never` additionally pins an
+ * axis the media does not fill to the exact centre of the pane. */
+static void origin_limit(int size, int pane, PanEdgesMode mode, long long* lo, long long* hi)
 {
     long long span = (long long)pane - (long long)size;
+    if (mode == PAN_EDGES_NEVER && span > 0) {
+        *lo = *hi = (long long)pane / 2 - (long long)size / 2;
+        return;
+    }
     *lo = span < 0 ? span : 0;
     *hi = span > 0 ? span : 0;
 }
@@ -237,19 +243,20 @@ static void origin_limit(int size, int pane, long long* lo, long long* hi)
 /* Bring the pan back inside the range that keeps the media within the pane. */
 static void clamp_pan(Transform* t)
 {
-    if (t->_config->pan_beyond_edges) return;
+    PanEdgesMode mode = t->_config->pan_edges_mode;
+    if (mode == PAN_EDGES_ALWAYS) return;
 
     long long n, d, lo, hi;
     int dw, dh;
     effective_zoom(t, &n, &d);
     displayed_size(t->_media_w, t->_media_h, n, d, &dw, &dh);
 
-    origin_limit(dw, t->_pane_w, &lo, &hi);
+    origin_limit(dw, t->_pane_w, mode, &lo, &hi);
     long long centre_x = (long long)t->_pane_w / 2 - dw / 2;
     if (t->_pan_x < lo - centre_x) t->_pan_x = lo - centre_x;
     if (t->_pan_x > hi - centre_x) t->_pan_x = hi - centre_x;
 
-    origin_limit(dh, t->_pane_h, &lo, &hi);
+    origin_limit(dh, t->_pane_h, mode, &lo, &hi);
     long long centre_y = (long long)t->_pane_h / 2 - dh / 2;
     if (t->_pan_y < lo - centre_y) t->_pan_y = lo - centre_y;
     if (t->_pan_y > hi - centre_y) t->_pan_y = hi - centre_y;
@@ -482,15 +489,15 @@ void transform_rect(const Transform* t, MediaRect* out)
     long long origin_x = (long long)t->_pane_w / 2 + t->_pan_x - (long long)dw / 2;
     long long origin_y = (long long)t->_pane_h / 2 + t->_pan_y - (long long)dh / 2;
 
-    if (!t->_config->pan_beyond_edges) {
+    if (t->_config->pan_edges_mode != PAN_EDGES_ALWAYS) {
         /* The media never leaves its pane: it is either inside it or
-         * covering it. */
+         * covering it, and `never` centres every axis it does not fill. */
         long long lo, hi;
-        origin_limit(dw, t->_pane_w, &lo, &hi);
+        origin_limit(dw, t->_pane_w, t->_config->pan_edges_mode, &lo, &hi);
         if (origin_x < lo) origin_x = lo;
         if (origin_x > hi) origin_x = hi;
 
-        origin_limit(dh, t->_pane_h, &lo, &hi);
+        origin_limit(dh, t->_pane_h, t->_config->pan_edges_mode, &lo, &hi);
         if (origin_y < lo) origin_y = lo;
         if (origin_y > hi) origin_y = hi;
     }

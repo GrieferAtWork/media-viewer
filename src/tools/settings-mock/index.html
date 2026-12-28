@@ -178,8 +178,7 @@ const SETTINGS = [
   {key:'zoom-step',              label:'Zoom step per +/-',              kind:'float', def:'0.1',  min:0.01, max:10, clamp:true,     tab:'zoom', section:'Zoom', sub:'Steps'},
   {key:'middle-zoom-step',       label:'Zoom per pixel of middle-button travel', kind:'float', def:'0.004', min:0.0001, max:10, clamp:true, tab:'zoom', section:'Zoom', sub:'Steps'},
 
-  {key:'pan-beyond-edges', label:'Allow panning past the media edges',     kind:'bool', def:'true',  tab:'zoom', section:'Panning'},
-  {key:'pan-invert',       label:'Pan keys move the media, not the view',  kind:'bool', def:'false', tab:'zoom', section:'Panning'},
+  {key:'pan-beyond-edges', label:'Panning past the media edges',           kind:'enum', def:'always', enums:['always','bounded','never'], tab:'zoom', section:'Panning'},  {key:'pan-invert',       label:'Pan keys move the media, not the view',  kind:'bool', def:'false', tab:'zoom', section:'Panning'},
 
   {key:'upscale-image',      label:'Image upscaling',       kind:'enum', def:'nearest', enums:['nearest','linear'], tab:'zoom', section:'Resampling', sub:'Images'},
   {key:'downscale-image',    label:'Image downscaling',     kind:'enum', def:'linear',  enums:['nearest','linear'], tab:'zoom', section:'Resampling', sub:'Images'},

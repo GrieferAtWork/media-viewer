@@ -131,7 +131,7 @@ An enum whose first value is `none` also accepts `false/0/no/off` for `none` and
 | `image-gpu-rendering` / `animation-gpu-rendering` | `none` | none, d3d11 | reject |
 | `video-gpu-rendering` | `d3d11` | none, d3d11 | reject |
 | `loop-vieworder` / `loop-videos` / `loop-animations` | true | bool | reject |
-| `pan-beyond-edges` | true | bool | reject |
+| `pan-beyond-edges` | `always` | always, bounded, never | reject |
 | `pan-invert` | false | bool | reject |
 | `preload-prev-count` / `preload-next-count` | 0 / 1 | 0..64 | clamp |
 | `preload-threads` | 2 | 0 or more | clamp |

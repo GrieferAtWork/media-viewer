@@ -232,7 +232,7 @@ static void t6_7_pan_clamp(Window* win)
     Config* cfg = window_config(win);
 
     /* Clamping on: the media is never pushed out of the display area. */
-    config_set(cfg, "pan-beyond-edges", "false");
+    config_set(cfg, "pan-beyond-edges", "bounded");
     config_set(cfg, "zoom-step", "10");          /* one pan press = 10% of the media */
     Frame* f = test_scene(win, "seed8.png", 640, 480);
 
@@ -261,7 +261,7 @@ static void t6_7_pan_clamp(Window* win)
     expect(r.x0 == 632 - 80, "one press back pans by one step (80 px); x0 = %d", r.x0);
 
     /* Clamping off: the media can be panned completely out of view. */
-    config_set(cfg, "pan-beyond-edges", "true");
+    config_set(cfg, "pan-beyond-edges", "always");
     transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);       /* resets the pan */
     test_press(win, CMD_PAN_LEFT, 20);
     r = test_display_rect(win);
@@ -273,6 +273,17 @@ static void t6_7_pan_clamp(Window* win)
     expect_region_is(f, 0, 0, 639, 479,
                      color_bgr_aspixel(cfg->display_bg, 255),
                      "everything beyond the panned-out media is display background");
+
+    /* `never`: every axis the media does not fill is pinned to the centre of the
+     * area, so no pan moves it at all. */
+    config_set(cfg, "pan-beyond-edges", "never");
+    transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
+    test_press(win, CMD_PAN_LEFT, 20);
+    test_press(win, CMD_PAN_UP, 20);
+    r = test_display_rect(win);
+    expect(r.x0 == 316 && r.x1 == 324 && r.y0 == 236 && r.y1 == 244,
+           "with pan-beyond-edges never the media stays centred: (%d,%d)-(%d,%d)",
+           r.x0, r.y0, r.x1, r.y1);
 
     test_frame_free(f);
 }
@@ -347,7 +358,7 @@ static void t6_13_fit_bars_visible(Window* win)
 {
     require_fixture_media100x50_ppm();
     Config* cfg = window_config(win);
-    config_set(cfg, "pan-beyond-edges", "false");
+    config_set(cfg, "pan-beyond-edges", "bounded");
     Frame* f = test_scene(win, "media100x50.ppm", 200, 200);
 
     transform_set_mode(media_view(render_media(window_render(win))), ZOOM_FIT);
@@ -371,7 +382,7 @@ static void t6_14_zoom_out_clamped_at_fit(Window* win)
 {
     require_fixture_media100x50_ppm();
     Config* cfg = window_config(win);
-    config_set(cfg, "pan-beyond-edges", "false");
+    config_set(cfg, "pan-beyond-edges", "bounded");
     Frame* f = test_scene(win, "media100x50.ppm", 200, 200);
 
     transform_set_mode(media_view(render_media(window_render(win))), ZOOM_FIT);
@@ -381,7 +392,7 @@ static void t6_14_zoom_out_clamped_at_fit(Window* win)
     long long n, d;
     transform_zoom_rational(media_view(render_media(window_render(win))), &n, &d);
     expect(n == 2 && d == 1,
-           "zooming out below Fit with pan-beyond-edges off is clamped to Fit: got %lld/%lld", n, d);
+           "zooming out below Fit with pan-beyond-edges bounded is clamped to Fit: got %lld/%lld", n, d);
     expect(transform_mode(media_view(render_media(window_render(win)))) == ZOOM_FIT,
            "a clamped zoom-out leaves the mode at Fit");
 
@@ -397,7 +408,7 @@ static void t6_15_zoom_floor_one_pixel(Window* win)
 {
     require_fixture_media100x50_ppm();
     Config* cfg = window_config(win);
-    config_set(cfg, "pan-beyond-edges", "true");
+    config_set(cfg, "pan-beyond-edges", "always");
     config_set(cfg, "zoom-step", "1");
     Frame* f = test_scene(win, "media100x50.ppm", 200, 200);
 
@@ -667,7 +678,7 @@ static void t6_26_drag_past_the_window_edge(Window* win)
 {
     require_fixture_media100x50_ppm();
     Config* cfg = window_config(win);
-    config_set(cfg, "pan-beyond-edges", "true");     /* unclamped: the pan is measurable */
+    config_set(cfg, "pan-beyond-edges", "always");     /* unclamped: the pan is measurable */
     Frame* f = test_scene(win, "media100x50.ppm", 640, 480);
     transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     ui_invalidate(window_render(win));
@@ -705,7 +716,7 @@ static void t6_27_capture_lost_ends_drag(Window* win)
 {
     require_fixture_media100x50_ppm();
     Config* cfg = window_config(win);
-    config_set(cfg, "pan-beyond-edges", "true");
+    config_set(cfg, "pan-beyond-edges", "always");
     Frame* f = test_scene(win, "media100x50.ppm", 640, 480);
     transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     ui_invalidate(window_render(win));
@@ -741,7 +752,7 @@ static void t6_28_drag_is_clamped(Window* win)
 {
     require_fixture_media1200x600_ppm();
     Config* cfg = window_config(win);
-    config_set(cfg, "pan-beyond-edges", "false");
+    config_set(cfg, "pan-beyond-edges", "bounded");
     Frame* f = test_scene(win, "media1200x600.ppm", 640, 480);
     transform_set_mode(media_view(render_media(window_render(win))), ZOOM_FIT);               /* 640x320 in a 640x480 area */
     ui_invalidate(window_render(win));
@@ -771,7 +782,7 @@ static void t6_29_zoom_keeps_media_inside(Window* win)
 {
     require_fixture_media100x50_ppm();
     Config* cfg = window_config(win);
-    config_set(cfg, "pan-beyond-edges", "false");
+    config_set(cfg, "pan-beyond-edges", "bounded");
     config_set(cfg, "zoom-step", "1");
     Frame* f = test_scene(win, "media100x50.ppm", 200, 200);
     transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);          /* origin (50,75) */
@@ -1061,6 +1072,52 @@ static void t6_45_a_drag_shows_the_pan_cursor(Window* win)
     test_frame_free(f);
 }
 
+/* ------------------ T6.47 the three pan-beyond-edges modes */
+
+static void t6_47_pan_edges_modes(void)
+{
+    Config* cfg = app_config(test_app());
+    Transform view;                       /* an 800x200 media in a 600x300 pane */
+    transform_init(&view, cfg);
+    transform_note_media(&view, 800, 200, DISPLAY_LIMIT);
+    transform_note_area(&view, 600, 300);
+
+    MediaRect r;
+    long long n, d;
+
+    config_set(cfg, "pan-beyond-edges", "always");
+    transform_set_mode(&view, ZOOM_HUNDRED);
+    transform_pan(&view, 2000, 0);
+    transform_rect(&view, &r);
+    expect(r.x0 >= 600, "`always`: the media is panned clean out of the pane, x0 = %d", r.x0);
+
+    config_set(cfg, "pan-beyond-edges", "bounded");
+    transform_set_mode(&view, ZOOM_HUNDRED);
+    transform_pan(&view, 2000, 2000);
+    transform_rect(&view, &r);
+    expect(r.x0 <= 0 && r.x1 >= 600, "`bounded`: the wide axis keeps covering the pane, (%d,%d)", r.x0, r.x1);
+    expect(r.y0 == 100 && r.y1 == 300, "`bounded`: the short axis stops at the bottom edge, (%d,%d)", r.y0, r.y1);
+
+    config_set(cfg, "pan-beyond-edges", "never");
+    transform_set_mode(&view, ZOOM_HUNDRED);
+    transform_pan(&view, 2000, 2000);
+    transform_rect(&view, &r);
+    expect(r.x0 <= 0 && r.x1 >= 600, "`never`: the wide axis behaves like `bounded`, (%d,%d)", r.x0, r.x1);
+    expect(r.y0 == 50 && r.y1 == 250, "`never`: the short axis is centred, (%d,%d)", r.y0, r.y1);
+
+    transform_pan(&view, -2000, -2000);
+    transform_rect(&view, &r);
+    expect(r.x0 <= 0 && r.x1 >= 600 && r.y0 == 50 && r.y1 == 250,
+           "`never`: panning the other way still leaves the short axis centred, (%d,%d)", r.y0, r.y1);
+
+    /* The zoom floor is Fit whenever the media may not leave the pane. */
+    config_set(cfg, "zoom-step", "1");
+    config_set(cfg, "pan-beyond-edges", "never");
+    for (int i = 0; i < 20; ++i) transform_zoom_out(&view);
+    transform_zoom_rational(&view, &n, &d);
+    expect(n == 3 && d == 4, "zooming out with `never` stops at Fit: got %lld/%lld", n, d);
+}
+
 const Test phase6_tests[] = {
     INTEGRATION_TEST("T6.1", "fit vs fill zoom are exact rationals", t6_1_fit_vs_fill),
     INTEGRATION_TEST("T6.2", "100% zoom displays the media pixel for pixel", t6_2_zoom_100),
@@ -1068,7 +1125,7 @@ const Test phase6_tests[] = {
     INTEGRATION_TEST("T6.4", "wheel zoom is anchored at the cursor", t6_4_wheel_anchor),
     INTEGRATION_TEST("T6.5", "resizing recomputes Fit and Fill", t6_5_resize_fit),
     INTEGRATION_TEST("T6.6", "resizing at 100% keeps the relative centre", t6_6_resize_100pct),
-    INTEGRATION_TEST("T6.7", "pan clamping with and without pan-beyond-edges", t6_7_pan_clamp),
+    INTEGRATION_TEST("T6.7", "pan clamping in each pan-beyond-edges mode", t6_7_pan_clamp),
     INTEGRATION_TEST("T6.12", "the checkerboard is anchored to the client origin", t6_12_checkerboard_invariant),
     INTEGRATION_TEST("T6.13", "Fit leaves display-background bars", t6_13_fit_bars_visible),
     INTEGRATION_TEST("T6.14", "zooming out stops at Fit when clamped", t6_14_zoom_out_clamped_at_fit),
@@ -1088,5 +1145,6 @@ const Test phase6_tests[] = {
     INTEGRATION_TEST("T6.40", "auto-fit shows the whole media without upscaling", t6_40_auto_fit),
     INTEGRATION_TEST("T6.44", "the default zoom is the one of the media's class", t6_44_default_zoom_per_class),
     INTEGRATION_TEST("T6.45", "a media drag shows the four-way pan cursor", t6_45_a_drag_shows_the_pan_cursor),
+    UNIT_TEST("T6.47", "the three pan-beyond-edges modes", t6_47_pan_edges_modes),
     TEST_TABLE_END,
 };
