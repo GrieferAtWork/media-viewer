@@ -176,6 +176,27 @@ static void menu_sync(LayerMenu* m)
     if (item && media_layer_count(item) > 0) menu_show(m, m->_anchor_x, m->_anchor_y);
 }
 
+/* Tear the list down; `give_back_focus` hands the focus to the owner window. */
+static void menu_close(LayerMenu* menu, bool give_back_focus)
+{
+    if (menu->_hwnd) {
+        HWND hwnd = menu->_hwnd;
+        menu->_hwnd = NULL;                 /* the proc must not see events of a closing list */
+        gle_warnif(!app_DestroyWindow(window_app(menu->_owner_window), hwnd));
+    }
+    menu_layout_free(menu->_entries, menu->_count);
+    menu->_entries = NULL;
+    menu->_count   = 0;
+    menu->_item_h  = 0;
+    menu->_hot     = -1;
+    menu->_media   = NULL;
+
+    if (!give_back_focus) return;
+    HWND parent = window_handle(menu->_owner_window);
+    if (parent && app_GetFocus(window_app(menu->_owner_window)) != parent)
+        gle_warnif(!app_SetFocus(window_app(menu->_owner_window), parent));
+}
+
 void layer_menu_init(LayerMenu* menu, Window* owner_window)
 {
     app_assert(menu != NULL);
@@ -188,7 +209,7 @@ void layer_menu_init(LayerMenu* menu, Window* owner_window)
 void layer_menu_fini(LayerMenu* menu)
 {
     app_assert(menu != NULL);
-    layer_menu_close(menu);
+    menu_close(menu, false);
     DBG_memset(menu, sizeof(LayerMenu));
 }
 
@@ -207,21 +228,7 @@ void layer_menu_open(LayerMenu* menu, int press_x, int press_y)
 void layer_menu_close(LayerMenu* menu)
 {
     app_assert(menu != NULL);
-
-    if (menu->_hwnd) {
-        HWND hwnd = menu->_hwnd;
-        menu->_hwnd = NULL;                 /* the proc must not see events of a closing list */
-        gle_warnif(!app_DestroyWindow(window_app(menu->_owner_window), hwnd));
-    }
-    menu_layout_free(menu->_entries, menu->_count);
-    menu->_entries = NULL;
-    menu->_count   = 0;
-    menu->_item_h  = 0;
-    menu->_hot     = -1;
-    menu->_media   = NULL;
-
-    HWND parent = window_handle(menu->_owner_window);
-    if (parent && app_GetFocus(window_app(menu->_owner_window)) != parent) gle_warnif(!app_SetFocus(window_app(menu->_owner_window), parent));
+    menu_close(menu, true);
 }
 
 bool layer_menu_pointer_down(LayerMenu* menu, int x, int y)
