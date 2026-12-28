@@ -404,7 +404,7 @@ static void t10_11_seed_file_verbatim(Window* win)
            util_last_error());
     free(text);
 
-    expect(vo_seed_from_file(window_view_order(win), seed, b), "the seed file was not read: %s",
+    expect(test_vo_seed_from_file(window_view_order(win), seed, b), "the seed file was not read: %s",
            util_last_error());
 
     expect(vo_count(window_view_order(win)) == 3, "the seed file produced %d entries, expected 3", vo_count(window_view_order(win)));
@@ -417,14 +417,14 @@ static void t10_11_seed_file_verbatim(Window* win)
 
     /* With an initial file that is not in the file, the cursor starts at the
      * first entry. */
-    expect(vo_seed_from_file(window_view_order(win), seed, "C:\\nowhere.png"), "the seed file was not read again");
+    expect(test_vo_seed_from_file(window_view_order(win), seed, "C:\\nowhere.png"), "the seed file was not read again");
     expect(vo_index(window_view_order(win)) == 0, "the cursor is not at the start of the order");
-    expect(vo_seed_from_file(window_view_order(win), seed, a) && vo_index(window_view_order(win)) == 0, "the cursor did not land on the launched file");
+    expect(test_vo_seed_from_file(window_view_order(win), seed, a) && vo_index(window_view_order(win)) == 0, "the cursor did not land on the launched file");
 
     /* A file that is not there is not read. */
     char* missing = test_private_path("no-such-seed.txt");
-    expect(!vo_seed_from_file(window_view_order(win), missing, a), "a missing seed file reported success");
-    expect(!vo_seed_from_file(window_view_order(win), NULL, a), "no seed file reported success");
+    expect(!test_vo_seed_from_file(window_view_order(win), missing, a), "a missing seed file reported success");
+    expect(!test_vo_seed_from_file(window_view_order(win), NULL, a), "no seed file reported success");
 
     vo_shutdown(window_view_order(win));
     free(a); free(b); free(seed); free(missing);
@@ -443,14 +443,14 @@ static void t10_12_seed_file_crlf(Window* win)
     expect(heap_write_file(seed, text, strlen(text)), "could not write the seed file");
     free(text);
 
-    expect(vo_seed_from_file(window_view_order(win), seed, a), "the seed file was not read");
+    expect(test_vo_seed_from_file(window_view_order(win), seed, a), "the seed file was not read");
     expect(vo_count(window_view_order(win)) == 2, "the seed file produced %d entries, expected 2", vo_count(window_view_order(win)));
     expect(strcmp(vo_current_path(window_view_order(win)), a) == 0, "the carriage return is part of the first entry");
     expect(vo_find(window_view_order(win), "D:\\gone.png") == 1, "the last line was not read");
 
     /* Reading a file that is not there reports failure. */
     char* gone = test_private_path("no-such-seed2.txt");
-    expect(!vo_seed_from_file(window_view_order(win), gone, a), "a missing seed file reported success");
+    expect(!test_vo_seed_from_file(window_view_order(win), gone, a), "a missing seed file reported success");
 
     vo_shutdown(window_view_order(win));
     free(a); free(seed); free(gone);

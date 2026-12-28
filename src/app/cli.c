@@ -13,6 +13,7 @@
 
 /* Append every ',' or blank separated value in `text` to `out`, growing the
  * array. false when a value is not a non-negative number. */
+#ifndef WITHOUT_TESTS
 static bool add_ints(int** out, int* count, const char* text)
 {
     char* copy = heap_strdup(text);
@@ -32,8 +33,10 @@ static bool add_ints(int** out, int* count, const char* text)
     free(copy);
     return ok;
 }
+#endif // !WITHOUT_TESTS
 
 /* The same for text values (test ids). */
+#ifndef WITHOUT_TESTS
 static bool add_strings(char*** out, int* count, const char* text)
 {
     char* copy = heap_strdup(text);
@@ -49,6 +52,7 @@ static bool add_strings(char*** out, int* count, const char* text)
     free(copy);
     return ok;
 }
+#endif // !WITHOUT_TESTS
 
 void cli_print_usage(void)
 {

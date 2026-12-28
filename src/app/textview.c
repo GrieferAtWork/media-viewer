@@ -345,11 +345,13 @@ int textview_caret_line(const TextView* tv)
     return (int)sci(tv, SCI_LINEFROMPOSITION, (uptr_t)sci(tv, SCI_GETSELECTIONSTART, 0, 0), 0) + 1;
 }
 
-HWND textview_handle(const TextView* tv)
+#ifndef WITHOUT_TESTS
+HWND test_textview_handle(const TextView* tv)
 {
     app_assert(tv != NULL);
     return tv->_hwnd;
 }
+#endif // !WITHOUT_TESTS
 
 int textview_top_line(const TextView* tv)
 {

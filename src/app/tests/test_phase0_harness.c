@@ -245,7 +245,7 @@ static void t0_3_config_seam(Window* win)
     }
 
     /* A thicker band moves the boundary; the window is not recreated. */
-    config_set_int(cfg, "bar-thickness", 80);
+    test_config_set_int(cfg, "bar-thickness", 80);
     ui_invalidate(window_render(win));
     f = test_frame_capture(win, window_render(win));
     if (f) {
@@ -262,27 +262,27 @@ static void t0_3_config_seam(Window* win)
     }
 
     /* A band thinner than a padded row of buttons is kept as configured. */
-    config_set_int(cfg, "bar-thickness", 1);
+    test_config_set_int(cfg, "bar-thickness", 1);
     expect(cfg->bar_thickness == 1, "a bar thickness of 1 logical px became %d",
            cfg->bar_thickness);
 
     /* Invalid values are ignored, not applied. */
-    config_set_int(cfg, "bar-thickness", -5);
-    config_set_int(cfg, "window-width", 0);
-    config_set_int(cfg, "window-height", 0);
-    config_set_int(cfg, "font-size", 0);
+    test_config_set_int(cfg, "bar-thickness", -5);
+    test_config_set_int(cfg, "window-width", 0);
+    test_config_set_int(cfg, "window-height", 0);
+    test_config_set_int(cfg, "font-size", 0);
     expect(cfg->logical_w == 800 && cfg->logical_h == 600,
            "rejecting window-width=0 still changed the size to %dx%d",
            cfg->logical_w, cfg->logical_h);
 
     /* Fullscreen follows its own visibility rule. */
-    config_reset(cfg);
+    test_config_reset(cfg);
     test_config_gpu_off(cfg); /* the pane is d3d11 by default */
     expect(cfg->display_bg == color_bgr_of(0, 0, 0) &&
            cfg->bar_bg == color_bgr_of(0x33, 0x33, 0x33) &&
            cfg->bar_thickness == 40 &&
            cfg->fullscreen_bar_visibility == BAR_NEVER,
-           "config_reset() did not restore the defaults");
+           "test_config_reset() did not restore the defaults");
 
     config_set(cfg, "fullscreen-bar-visibility", "always");
     window_set_fullscreen(win, true);

@@ -803,8 +803,8 @@ static void t15_48_warnings_sit_in_the_status_band(void)
 static void t15_66_apply_marks_the_config_dirty(void)
 {
     Config* cfg = app_config(test_app());
-    config_reset(cfg);
-    expect(!test_config_dirty(cfg), "config_reset() left the config dirty");
+    test_config_reset(cfg);
+    expect(!test_config_dirty(cfg), "test_config_reset() left the config dirty");
 
     test_config_here("settings-phase15-dirty.ini");
 

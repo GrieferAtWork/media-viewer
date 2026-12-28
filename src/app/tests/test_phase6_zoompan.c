@@ -1014,7 +1014,7 @@ static void t6_44_default_zoom_per_class(Window* win)
 
     /* The documented defaults: auto-fit for a still image and an animation,
      * Fit for a video. */
-    config_reset(cfg);
+    test_config_reset(cfg);
     expect(config_default_zoom(cfg, KIND_IMAGE, 1) == ZOOM_AUTO_FIT,
            "a still image defaults to %d", (int)config_default_zoom(cfg, KIND_IMAGE, 1));
     expect(config_default_zoom(cfg, KIND_IMAGE, 4) == ZOOM_AUTO_FIT,

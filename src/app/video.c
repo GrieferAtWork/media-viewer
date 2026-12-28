@@ -114,7 +114,7 @@ void video_tick(Video* video, int delta_ms)   // [lock]
 #ifndef WITHOUT_TESTS
     /* The stub sink plays nothing, so it has no voice to count samples: its clock
      * follows the playback time the UI feeds. */
-    if (v->_audio_up) audio_sink_stub_advance(&v->_audio, delta_ms);
+    if (v->_audio_up) test_audio_sink_stub_advance(&v->_audio, delta_ms);
 #endif // !WITHOUT_TESTS
     ReleaseSRWLockExclusive(&v->_lock);
 
@@ -504,16 +504,6 @@ int video_position_ms(const Video* video)   // [lock]
     return ms;
 }
 
-bool video_eof(const Video* video)   // [lock]
-{
-    Video* v = (Video*)video;
-    app_assert(v != NULL);
-    AcquireSRWLockShared(&v->_lock);
-    bool eof = v->_eof;
-    ReleaseSRWLockShared(&v->_lock);
-    return eof;
-}
-
 void video_set_playing(Video* video, bool playing)   // [lock]
 {
     Video* v = video;
@@ -594,7 +584,18 @@ void video_set_volume(Video* video, int percent)   // [lock]
     ReleaseSRWLockExclusive(&v->_lock);
 }
 
-int video_volume(const Video* video)   // [lock]
+#ifndef WITHOUT_TESTS
+bool test_video_eof(const Video* video)   // [lock]
+{
+    Video* v = (Video*)video;
+    app_assert(v != NULL);
+    AcquireSRWLockShared(&v->_lock);
+    bool eof = v->_eof;
+    ReleaseSRWLockShared(&v->_lock);
+    return eof;
+}
+
+int test_video_volume(const Video* video)   // [lock]
 {
     Video* v = (Video*)video;
     app_assert(v != NULL);
@@ -604,13 +605,12 @@ int video_volume(const Video* video)   // [lock]
     return percent;
 }
 
-#ifndef WITHOUT_TESTS
 /* Blocks until the decode came to rest (ready or failed); false on timeout. */
 bool test_video_wait_terminal(Video* video, int timeout_ms)   // [lock]
 {
     Video* v = video;
     app_assert(v != NULL);
-    return loader_wait_idle(v->_loader, timeout_ms);
+    return test_loader_wait_idle(v->_loader, timeout_ms);
 }
 
 /* Blocks until the decoder has filled the lookahead around the current position
@@ -648,7 +648,7 @@ bool test_video_wait_frames(Video* video, int count, int timeout_ms)   // [lock]
 
     unsigned long long start = GetTickCount64();
     while (test_video_frames_ready(v) < count) {
-        if (video_eof(v)) break;
+        if (test_video_eof(v)) break;
         gle_warnif(!ResetEvent(v->_frames_ready));
         wake_decoder(v);
         if (WaitForSingleObject(v->_frames_ready, (DWORD)timeout_ms) == WAIT_TIMEOUT) break;
@@ -751,7 +751,7 @@ void test_video_audio_clock_ms(Video* video, int ms)   // [lock]
     app_assert(v != NULL);
     app_assert(ms >= 0);
     AcquireSRWLockExclusive(&v->_lock);
-    audio_sink_stub_clock_ms(&v->_audio, ms);
+    test_audio_sink_stub_clock_ms(&v->_audio, ms);
     ReleaseSRWLockExclusive(&v->_lock);
 }
 #endif // !WITHOUT_TESTS

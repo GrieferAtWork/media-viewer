@@ -34,7 +34,7 @@ the solid disc tangent to the top and right edges of the 16-unit grid - centre a
 units 11.3, 4.7, radius 4.68 - drawn over the glyph of a
 layer entry or of the band's layer button when the visibility shown differs from the
 visibility the file itself gives. `icon_layer_mark_ink()` is its blue
-(`0xD0,0x6F,0x2F` BGR), `icon_layer_mark_centre(x, y, size, &cx, &cy)` gives the centre
+(`0xD0,0x6F,0x2F` BGR), `test_icon_layer_mark_centre(x, y, size, &cx, &cy)` gives the centre
 of the disc at that glyph's box.
 
 `CMD_ICON_PLAY` = **40** and `CMD_ICON_PAUSE` = **41** are the two playback glyphs: a

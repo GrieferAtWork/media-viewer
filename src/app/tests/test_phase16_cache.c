@@ -104,7 +104,7 @@ static void t16_32_cached_text_side_gets_its_pane(Window* win)
      * cached item, with no pane around it. */
     render_poll(rd(win));
     expect(test_media_text_length(cached_text) > 0, "the cached description holds no document");
-    expect(textview_handle(media_textview(cached_text)) == NULL, "the cached text opened a pane");
+    expect(test_textview_handle(media_textview(cached_text)) == NULL, "the cached text opened a pane");
 
     render_go_prev(rd(win));
 
@@ -214,7 +214,7 @@ static void t16_35_cached_picture_keeps_decoding(Window* win)
     expect(test_split_cached_side(un(win), 1) == held, "the leaving picture is not in its slot");
 
     expect(test_media_wait_loaded(held, 8000), "the decode of the cached picture never ended");
-    expect(loader_status(media_loader(held)) == LOADER_LOADED,
+    expect(test_loader_status(media_loader(held)) == LOADER_LOADED,
            "the cached picture's decode was stopped: %s", media_error_text(held));
 
     int w = 0, h = 0;
@@ -254,7 +254,7 @@ static void t16_36_cached_video_survives_a_round_trip(Window* win)
     expect(test_render_wait_idle(rd(win), 4000), "the neighbour never came up");
     Media* held = test_split_cached_side(un(win), 1);
     expect(held != NULL, "the leaving video is not in its slot");
-    expect(loader_status(media_loader(held)) != LOADER_FAILED,
+    expect(test_loader_status(media_loader(held)) != LOADER_FAILED,
            "the step away stopped the video: %s", media_error_text(held));
 
     render_go_next(rd(win));

@@ -134,7 +134,7 @@ current epoch only. `audio_sink_samples_played()` reads it - how much PCM the de
 taken in since the sink opened or since the last `audio_sink_flush()` - and returns -1
 while there is no sink. `audio_sink_flush()` raises the epoch, so the buffers it removes
 are not counted. In self-test mode the clock is a number of milliseconds the sink is
-started with and stepped by each `video_tick`; `audio_sink_stub_clock_ms` sets it outright.
+started with and stepped by each `video_tick`; `test_audio_sink_stub_clock_ms` sets it outright.
 
 ## The audio clock
 

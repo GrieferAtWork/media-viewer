@@ -44,7 +44,7 @@ unloads the pane.
 
 `textview_has_document(tv)` is true while the pane holds text;
 `test_textview_is_showing(tv)` additionally requires it to be visible.
-`textview_handle(tv)` is the pane window, or NULL while it is hidden.
+`test_textview_handle(tv)` is the pane window, or NULL while it is hidden.
 
 ## The document: `textview_set_text(tv, const TextDoc* doc)`
 
@@ -161,7 +161,7 @@ Every one of them takes the pane it is asking about.
 
 | function | proves |
 |---|---|
-| `textview_handle(tv)` | the pane window exists |
+| `test_textview_handle(tv)` | the pane window exists |
 | `test_textview_line_count(tv)` | the document Scintilla holds |
 | `test_textview_number_margin(tv)` | the number margin is sized |
 | `test_textview_text(tv)` | a `TextDoc` copy of the document (caller frees `data`) |

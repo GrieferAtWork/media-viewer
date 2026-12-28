@@ -91,7 +91,7 @@ static void t12_1_written_file_reloads(Window* win)
                      "the file as it was first read");
 
     expect(fixture_write_png(name, 16, 16, seed_after), "the fixture could not be rewritten");
-    expect(watch_manager_wait_reload(mgr, path, 2000), "the watch never saw the rewrite");
+    expect(test_watch_manager_wait_reload(mgr, path, 2000), "the watch never saw the rewrite");
     test_input_pump(win);
     expect(test_input_command_exec_count(win, CMD_RELOAD) > reloads,
            "the change ran no Reload command");
@@ -132,8 +132,8 @@ static void t12_2_one_watch_per_window(Window* win)
     char* parent = heap_parent_dir(path);
 
     expect(test_watch_count(mgr) == 1, "%d watches are live, expected 1", test_watch_count(mgr));
-    expect(test_watch_registration_count(mgr) == 1, "%d files are registered, expected 1",
-           test_watch_registration_count(mgr));
+    expect(test_watch_manager_registration_count(mgr) == 1, "%d files are registered, expected 1",
+           test_watch_manager_registration_count(mgr));
 
     ChangeWatch* watch = test_watch_of_directory(mgr, parent);
     expect(watch != NULL, "no watch reads \"%s\"", parent ? parent : "(none)");
@@ -186,7 +186,7 @@ static void t12_3_split_unit_watches_both_directories(Window* win)
 
     int reloads = test_input_command_exec_count(win, CMD_RELOAD);
     expect(fixture_write_png(media_name, 12, 12, 5), "the media fixture could not be rewritten");
-    expect(watch_manager_wait_reload(mgr, media, 2000), "the watch never saw the media rewrite");
+    expect(test_watch_manager_wait_reload(mgr, media, 2000), "the watch never saw the media rewrite");
     test_input_pump(win);
     test_render_wait_idle(window_render(win), 2000);
     ui_invalidate(window_render(win));
@@ -204,7 +204,7 @@ static void t12_3_split_unit_watches_both_directories(Window* win)
     reloads = test_input_command_exec_count(win, CMD_RELOAD);
     expect(fixture_write_txt(text_name, "the description, rewritten"),
            "the description fixture could not be rewritten");
-    expect(watch_manager_wait_reload(mgr, text, 2000), "the watch never saw the description rewrite");
+    expect(test_watch_manager_wait_reload(mgr, text, 2000), "the watch never saw the description rewrite");
     test_input_pump(win);
     expect(test_input_command_exec_count(win, CMD_RELOAD) > reloads,
            "the description rewrite ran no Reload command");
@@ -241,7 +241,7 @@ static void t12_4_monitoring_off(Window* win)
 
     int reloads = test_input_command_exec_count(win, CMD_RELOAD);
     expect(fixture_write_png(name, 8, 8, seed_after), "the fixture could not be rewritten");
-    expect(!watch_manager_wait_reload(mgr, path, 300), "a watch reported a change with monitoring off");
+    expect(!test_watch_manager_wait_reload(mgr, path, 300), "a watch reported a change with monitoring off");
     expect(test_input_command_exec_count(win, CMD_RELOAD) == reloads,
            "the rewrite ran %d Reload commands", test_input_command_exec_count(win, CMD_RELOAD) - reloads);
 
@@ -284,7 +284,7 @@ static void t12_5_delete_moves_to_next(Window* win)
     char* why = win_error_text(GetLastError());
     expect(deleted, "the fixture could not be deleted (error %s)", why);
     free(why);
-    expect(watch_manager_wait_reload(mgr, gone, 2000), "the watch never saw the file go away");
+    expect(test_watch_manager_wait_reload(mgr, gone, 2000), "the watch never saw the file go away");
     test_input_pump(win);
 
     /* The stepped-to unit decodes asynchronously: its pane keeps the backdrop of
@@ -342,7 +342,7 @@ static void t12_6_reload_keeps_zoom_and_pan(Window* win)
     int reloads = test_input_command_exec_count(win, CMD_RELOAD);
 
     expect(fixture_write_png(name, 64, 64, 19), "the fixture could not be rewritten");
-    expect(watch_manager_wait_reload(window_change_manager(win), path, 2000),
+    expect(test_watch_manager_wait_reload(window_change_manager(win), path, 2000),
            "the watch never saw the rewrite");
     test_input_pump(win);
     test_split_wait_loaded(render_split(window_render(win)));
@@ -395,7 +395,7 @@ static void t12_7_named_pipe_arms_nothing(void)
     expect(handle == NULL, "a watch was armed on the pipe \"%s\"", path);
     expect(test_watch_count(&mgr) == 0, "%d watches are live for a pipe, expected 0",
            test_watch_count(&mgr));
-    expect(!watch_manager_wait_reload(&mgr, path, 200), "the pipe reported a change");
+    expect(!test_watch_manager_wait_reload(&mgr, path, 200), "the pipe reported a change");
 
     watch_manager_fini(&mgr);
     free(path);
@@ -449,8 +449,8 @@ static void t12_8_same_directory_reuses_the_watch(Window* win)
     expect(same_dir && same_dir->_thread == thread_before, "the watch thread was restarted");
     expect(test_watch_count(mgr) == 1, "%d watches are live for one directory, expected 1",
            test_watch_count(mgr));
-    expect(watch_registration_count(same_dir) == 2, "%d files are registered in one directory, "
-                                                "expected 2", watch_registration_count(same_dir));
+    expect(test_watch_registration_count(same_dir) == 2, "%d files are registered in one directory, "
+                                                "expected 2", test_watch_registration_count(same_dir));
 
     /* A directory the pipeline has nothing in yet gets its own watch. */
     render_show(window_render(win), sub_file);
@@ -496,12 +496,12 @@ static void t12_9_watch_ends_with_its_last_registration(Window* win)
 
     WatchHandle* extra = watch_manager_add(mgr, path, ignored_notice, NULL);
     expect(extra != NULL, "the same file could not be registered twice");
-    expect(watch_registration_count(watch) == 2, "%d registrations for one file, expected 2",
-           watch_registration_count(watch));
+    expect(test_watch_registration_count(watch) == 2, "%d registrations for one file, expected 2",
+           test_watch_registration_count(watch));
     expect(test_watch_count(mgr) == 1, "a second registration of one file built a second watch");
     watch_manager_remove(mgr, extra);
-    expect(watch_registration_count(watch) == 1, "%d registrations are left, expected 1",
-           watch_registration_count(watch));
+    expect(test_watch_registration_count(watch) == 1, "%d registrations are left, expected 1",
+           test_watch_registration_count(watch));
 
     render_clear_display(window_render(win));
     ui_invalidate(window_render(win));
@@ -514,10 +514,10 @@ static void t12_9_watch_ends_with_its_last_registration(Window* win)
     show_one(win, path);
     ChangeWatch* rebuilt = test_watch_of_directory(mgr, priv_dir);
     expect(rebuilt != NULL, "showing the file again armed no watch");
-    expect(watch_registration_count(rebuilt) == 1, "%d registrations after re-arming, expected 1",
-           watch_registration_count(rebuilt));
+    expect(test_watch_registration_count(rebuilt) == 1, "%d registrations after re-arming, expected 1",
+           test_watch_registration_count(rebuilt));
     expect(fixture_write_png(name, 8, 8, 52), "the fixture could not be rewritten");
-    expect(watch_manager_wait_reload(mgr, path, 2000), "the rebuilt watch saw nothing");
+    expect(test_watch_manager_wait_reload(mgr, path, 2000), "the rebuilt watch saw nothing");
 
     free(path);
     free(name);

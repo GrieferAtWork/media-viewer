@@ -78,11 +78,11 @@ void audio_sink_set_volume(AudioSink* sink, float volume);
 
 #ifndef WITHOUT_TESTS
 /* Self-test: the null sink plays nothing, so it runs no device clock of its own.
- * `audio_sink_stub_clock_ms` sets how much PCM it has taken in since its clock was
- * reset; `audio_sink_stub_advance` keeps that clock in step with playback. Both do
+ * `test_audio_sink_stub_clock_ms` sets how much PCM it has taken in since its clock was
+ * reset; `test_audio_sink_stub_advance` keeps that clock in step with playback. Both do
  * nothing on a real sink, whose clock the voice reports. */
-void audio_sink_stub_clock_ms(AudioSink* sink, int ms);
-void audio_sink_stub_advance(AudioSink* sink, int ms);
+void test_audio_sink_stub_clock_ms(AudioSink* sink, int ms);
+void test_audio_sink_stub_advance(AudioSink* sink, int ms);
 #endif // !WITHOUT_TESTS
 
 #endif /* APP_VIDEO_AUDIO_H */

@@ -109,7 +109,7 @@ static void print_entry_points(const Loader* l)
     printf("\n");
 }
 
-int decode_test_run(const char* path)
+int test_decode_test_run(const char* path)
 {
     app_assert(path != NULL);
     app_assert(path[0] != '\0');

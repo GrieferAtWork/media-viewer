@@ -322,7 +322,7 @@ void audio_sink_set_volume(AudioSink* sink, float volume)
 }
 
 #ifndef WITHOUT_TESTS
-void audio_sink_stub_clock_ms(AudioSink* sink, int ms)
+void test_audio_sink_stub_clock_ms(AudioSink* sink, int ms)
 {
     app_assert(sink != NULL);
     app_assert(ms >= 0);
@@ -330,7 +330,7 @@ void audio_sink_stub_clock_ms(AudioSink* sink, int ms)
     sink->_stub_clock = ms;
 }
 
-void audio_sink_stub_advance(AudioSink* sink, int ms)
+void test_audio_sink_stub_advance(AudioSink* sink, int ms)
 {
     app_assert(sink != NULL);
     app_assert(ms >= 0);

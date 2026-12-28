@@ -477,6 +477,7 @@ static MenuEntry* menu_node_by_id(UIMenu* m, UINT_PTR id)
     return NULL;
 }
 
+#ifndef WITHOUT_TESTS
 static MenuEntry* menu_node_at(UIMenu* m, HMENU menu, int index)
 {
     for (int i = 0; i < m->_node_count; ++i)
@@ -484,6 +485,7 @@ static MenuEntry* menu_node_at(UIMenu* m, HMENU menu, int index)
             return m->_nodes[i];
     return NULL;
 }
+#endif // !WITHOUT_TESTS
 
 /* The entries follow the media on screen: the held menu is rebuilt whenever it
  * is looked at or shown. */

@@ -28,7 +28,7 @@
  * -------------------------------------------------------------------------- */
 static const char* loader_state(LoaderThread* loader)
 {
-    switch (loader_status(loader)) {
+    switch (test_loader_status(loader)) {
         case LOADER_RUNNING: return "running";
         case LOADER_LOADED:  return "loaded";
         case LOADER_FAILED:  return "failed";
@@ -183,7 +183,7 @@ static void t5_11_overlay_comes_and_goes_by_nudge(Window* win)
 
     expect(test_loader_wait_overlay(loader, 2000),
            "the held decode never armed the overlay");
-    expect(loader_status(loader) == LOADER_RUNNING,
+    expect(test_loader_status(loader) == LOADER_RUNNING,
            "the decode is %s, so nothing is in flight to overlay",
            loader_state(loader));
 
@@ -230,7 +230,7 @@ static void t5_11_overlay_comes_and_goes_by_nudge(Window* win)
     /* The media arrives: the same nudge takes the overlay off. */
     test_loader_release(loader);
     expect(test_loader_wait_terminal(loader, 4000), "the held decode never finished");
-    expect(loader_idle(loader), "the loader never came to rest");
+    expect(test_loader_idle(loader), "the loader never came to rest");
     expect(!loader_overlay_armed(loader), "the overlay is still armed once the media is loaded");
 
     test_input_pump(win);
@@ -489,7 +489,7 @@ static void t5_15_title_names_the_item(Window* win)
     expect(test_loader_wait_running(loader, 2000),
            "the incoming decode never reached its first unit of work");
     expect(test_loader_held(loader), "the held decode never stopped at a unit of work");
-    expect(loader_status(loader) == LOADER_RUNNING,
+    expect(test_loader_status(loader) == LOADER_RUNNING,
            "%s is %s when the title is checked", path_basename(coming), loader_state(loader));
 
     title = test_window_title(win);
@@ -554,9 +554,9 @@ static void t5_16_two_loader_objects_are_independent(Window* win)
     expect(id_first != GetCurrentThreadId(), "the first item decodes on the UI thread");
     expect(id_second != GetCurrentThreadId(), "the second item decodes on the UI thread");
 
-    expect(loader_status(l1) == LOADER_LOADED, "seed64.png ended %s on the first item",
+    expect(test_loader_status(l1) == LOADER_LOADED, "seed64.png ended %s on the first item",
            loader_state(l1));
-    expect(loader_status(l2) == LOADER_LOADED, "seed8.png ended %s on the second item",
+    expect(test_loader_status(l2) == LOADER_LOADED, "seed8.png ended %s on the second item",
            loader_state(l2));
 
     /* Each item holds the pixels its own decode published, and nothing else. */
@@ -569,11 +569,11 @@ static void t5_16_two_loader_objects_are_independent(Window* win)
            test_loader_pending_stages(l1));
     expect(test_loader_pending_stages(l2) == 0, "the second item queued %d stages",
            test_loader_pending_stages(l2));
-    expect(loader_idle(l1) && loader_idle(l2), "an item is still busy after its decode finished");
+    expect(test_loader_idle(l1) && test_loader_idle(l2), "an item is still busy after its decode finished");
 
     /* Destroying one item leaves the other's decode and pixels untouched. */
     media_destroy(first);
-    expect(loader_status(l2) == LOADER_LOADED, "the second item became %s", loader_state(l2));
+    expect(test_loader_status(l2) == LOADER_LOADED, "the second item became %s", loader_state(l2));
     expect(media_has_pixels(second), "the second item lost its pixels");
 
     media_destroy(second);

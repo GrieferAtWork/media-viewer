@@ -529,8 +529,8 @@ static void t35_10_the_recompose_reuses_the_open_context(Window* win)
 
     expect(render_media(r) == item, "the flip put a new item on the pipeline");
     expect(test_loader_layer_ctx(loader) == before, "the recompose opened a new context");
-    expect(loader_status(loader) == LOADER_LOADED, "the recompose left the loader at %d",
-           (int)loader_status(loader));
+    expect(test_loader_status(loader) == LOADER_LOADED, "the recompose left the loader at %d",
+           (int)test_loader_status(loader));
 
     const bool down[3] = { true, true, false };
     const Image* shown = test_media_image(item);

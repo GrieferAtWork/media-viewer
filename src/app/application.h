@@ -109,8 +109,8 @@ void app_fini(Application* app);
 /* The session file a session end of this app writes: the path set here, or the
  * process temp file when nothing was set. Setting it replaces the previous one;
  * NULL clears it. */
-void        app_set_session_file(Application* app, const char* path);
-const char* app_session_file(Application* app);
+void        test_app_set_session_file(Application* app, const char* path);
+const char* test_app_session_file(Application* app);
 #endif // !WITHOUT_TESTS
 
 /* The handle of the settings dialog / About window this app has open: NULL while

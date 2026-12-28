@@ -59,7 +59,7 @@ char* session_file_for(Application* app)
 {
     app_assert(app != NULL);
 #ifndef WITHOUT_TESTS
-    if (stubs_active() && app_session_file(app)) return heap_strdup(app_session_file(app));
+    if (stubs_active() && test_app_session_file(app)) return heap_strdup(test_app_session_file(app));
 #endif // !WITHOUT_TESTS
     return heap_session_filename();
 }

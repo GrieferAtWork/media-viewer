@@ -221,9 +221,11 @@ bool loader_recompose(LoaderThread* loader, const LayerState* want, int count); 
  * playback. */
 void loader_abandon(LoaderThread* loader);                      // [lock]
 
-LoaderStatus loader_status(LoaderThread* loader);               // [lock]
-bool loader_running(LoaderThread* loader);                      // [lock] the decode is in flight
-bool loader_idle(LoaderThread* loader);                         // [lock] the decode is terminal
+#ifndef WITHOUT_TESTS
+LoaderStatus test_loader_status(LoaderThread* loader);          // [lock] the decode's state
+bool test_loader_running(LoaderThread* loader);                 // [lock] the decode is in flight
+bool test_loader_idle(LoaderThread* loader);                    // [lock] the decode is terminal
+#endif // !WITHOUT_TESTS
 
 /* One unit of work of the decode: true when it is no longer wanted - the item was
  * abandoned or the loader is shutting down. Every pass of it that the decode is
@@ -237,7 +239,9 @@ Video* loader_video(LoaderThread* loader);                      // [lock]
 
 /* Explicit waits on the loader's state. false means "not reached within
  * timeout_ms". */
-bool loader_wait_idle(LoaderThread* loader, int timeout_ms);               // [lock]
+#ifndef WITHOUT_TESTS
+bool test_loader_wait_idle(LoaderThread* loader, int timeout_ms);               // [lock]
+#endif // !WITHOUT_TESTS
 
 /* Harvest: true when a stage was waiting, and *out takes ownership of it. */
 bool loader_take_stage(LoaderThread* loader, MediaStage* out);  // [lock]

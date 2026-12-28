@@ -116,7 +116,7 @@ static Frame* band_mark_spot(Window* win, int* x, int* y)
     if (!f) return NULL;
 
     int cx = 0, cy = 0;
-    icon_layer_mark_centre(gx, gy, gs, &cx, &cy);
+    test_icon_layer_mark_centre(gx, gy, gs, &cx, &cy);
     *x = bx + cx;
     *y = by + cy;
     return f;
@@ -218,7 +218,7 @@ static void t39_3_the_mark_covers_the_top_right_of_its_box(void)
     expect(filled > 40, "the mark glyph carries only %d covered cells", filled);
 
     int cx = 0, cy = 0;
-    icon_layer_mark_centre(0, 0, size, &cx, &cy);
+    test_icon_layer_mark_centre(0, 0, size, &cx, &cy);
     expect(cx == 11 && cy == 4, "the mark centre is %d,%d", cx, cy);
     expect(mask[cy * size + cx] > 127, "no ink at the centre of the mark");
     expect(mask[1 * size + 13] > 127, "the disc does not reach the corner of the box");

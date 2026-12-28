@@ -700,7 +700,7 @@ bool test_split_wait_idle(const MediaSplit* split, int timeout_ms)
     Media* sides[4] = { split->_a, split->_b, split->_prev_a, split->_prev_b };
     for (int i = 0; i < 4; ++i) {
         LoaderThread* loader = sides[i] ? media_loader(sides[i]) : NULL;
-        if (loader && !loader_wait_idle(loader, timeout_ms)) return false;
+        if (loader && !test_loader_wait_idle(loader, timeout_ms)) return false;
     }
     return true;
 }

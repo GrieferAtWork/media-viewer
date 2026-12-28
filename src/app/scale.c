@@ -186,13 +186,15 @@ static color_bgr tile_colour(const MediaBg* bg, int tx, int ty)
     return ((tx + ty) & 1) ? partner_colour(bg->rgb) : bg->rgb;
 }
 
-color_bgr media_bg_colour(const MediaBg* bg, int screen_x, int screen_y)
+#ifndef WITHOUT_TESTS
+color_bgr test_media_bg_colour(const MediaBg* bg, int screen_x, int screen_y)
 {
     if (!bg) return 0;
 
     if (bg->mode == MEDIA_BG_SOLID || bg->tile <= 0) return bg->rgb;
     return tile_colour(bg, screen_x / bg->tile, screen_y / bg->tile);
 }
+#endif // !WITHOUT_TESTS
 
 /* --------------------------------------------------------------------------
  * BGRA runs: a run of screen pixels is composited in one pass, nothing painted

@@ -12,7 +12,7 @@
 
 /* 0 when every step succeeded, 1 when one failed (the failing step and
  * util_last_error() are printed). */
-int decode_test_run(const char* path);
+int test_decode_test_run(const char* path);
 #endif // !WITHOUT_TESTS
 
 #endif

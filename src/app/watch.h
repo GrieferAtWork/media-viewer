@@ -55,7 +55,9 @@ WatchHandle* watch_add(ChangeWatch* watch, const char* file_name,
 /* End one registration of this watch. */
 void watch_remove(ChangeWatch* watch, WatchHandle* handle);     // [lock]
 /* How many registrations this watch holds. */
-int watch_registration_count(ChangeWatch* watch);               // [lock]
+#ifndef WITHOUT_TESTS
+int test_watch_registration_count(ChangeWatch* watch);               // [lock]
+#endif // !WITHOUT_TESTS
 
 /* Clear the manager, ready to hold watches. */
 void watch_manager_init(ChangeWatchManager* manager);
@@ -73,12 +75,14 @@ WatchHandle* watch_manager_add(ChangeWatchManager* manager, const char* path,
 void watch_manager_remove(ChangeWatchManager* manager, WatchHandle* handle);
 
 /* true when the file `path` changed within `timeout_ms`. */
-bool watch_manager_wait_reload(ChangeWatchManager* manager, const char* path, int timeout_ms);
+#ifndef WITHOUT_TESTS
+bool test_watch_manager_wait_reload(ChangeWatchManager* manager, const char* path, int timeout_ms);
+#endif // !WITHOUT_TESTS
 
 #ifndef WITHOUT_TESTS
 /* How many directory watches this manager holds, and how many registrations. */
 int test_watch_count(const ChangeWatchManager* manager);
-int test_watch_registration_count(const ChangeWatchManager* manager);
+int test_watch_manager_registration_count(const ChangeWatchManager* manager);
 
 /* The watch of `dirname`, NULL when there is none. The same pointer before and
  * after a navigation means the watch and its thread were kept. */

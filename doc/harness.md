@@ -346,7 +346,7 @@ exits when the order is complete (`doc/vieworder.md`). Tests run on half the log
 processor count by default (`--threads`, see the report section above); every thread that runs a test
 carries its own `TestContext`. Nothing polls: every wait is a
 blocked `WaitForSingleObject` on an event the producer sets, so an idle app uses no CPU.
-Tests state an async expectation as a wait (`test_media_wait_loaded`, `loader_wait_idle`,
+Tests state an async expectation as a wait (`test_media_wait_loaded`, `test_loader_wait_idle`,
 `test_loader_wait_terminal`, `test_loader_wait_thumbnail`, `test_loader_wait_overlay`,
 `test_loader_wait_sitting`) —
 the timeout is a safety net, not a delay. A decode that must still be in flight while the

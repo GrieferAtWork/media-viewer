@@ -70,8 +70,8 @@ back.
 | `loader_set_displayed(loader, displayed)` / `loader_displayed(loader)` | put the loader's item on or off the screen; going on wakes the pump and, when the worker is down, claims one again |
 | `loader_holds_worker(loader)` | the worker is claimed by this loader: a cached decode that ended and has nothing to pump parked it |
 | `loader_video(loader)` | the `Video` this loader plays, NULL for every other kind |
-| `loader_status(loader)` | `LOADER_PENDING` / `LOADER_RUNNING` / `LOADER_LOADED` / `LOADER_FAILED` |
-| `loader_running(loader)` / `loader_idle(loader)` | decode in flight / terminal |
+| `test_loader_status(loader)` | `LOADER_PENDING` / `LOADER_RUNNING` / `LOADER_LOADED` / `LOADER_FAILED` |
+| `test_loader_running(loader)` / `test_loader_idle(loader)` | decode in flight / terminal |
 | `loader_overlay_armed(loader)` | the decode ran at least `loading-overlay-ms` (10 by default) |
 | `loader_recompose(loader, want, count)` | recompose the layered picture this loader decoded with the visibility `want` names (NULL: the visibility the file gives); false when no context is kept |
 | `test_loader_thread_id(loader)` | the loader's thread id, 0 while it is down |
@@ -228,7 +228,7 @@ Every wait evaluates its predicate first, then blocks on the auto-reset `_state_
 that the worker sets at each state change:
 
 ```c
-loader_wait_idle(loader, ms);            test_loader_wait_running(loader, ms);
+test_loader_wait_idle(loader, ms);            test_loader_wait_running(loader, ms);
 test_loader_wait_terminal(loader, ms);   test_loader_wait_thumbnail(loader, ms);
 test_loader_wait_overlay(loader, ms);    test_loader_wait_first_frame(loader, ms);
 test_loader_wait_recomposed(loader, ms);

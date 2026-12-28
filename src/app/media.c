@@ -902,7 +902,7 @@ bool test_media_wait_loaded(Media* m, int timeout_ms)
 bool test_media_loading(Media* m)
 {
     app_assert(m != NULL);
-    return !loader_idle(&m->_loader);
+    return !test_loader_idle(&m->_loader);
 }
 
 bool test_media_displayed_is_preview(Media* m) { app_assert(m != NULL); return m->_preview; }

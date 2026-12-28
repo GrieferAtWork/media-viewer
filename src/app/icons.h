@@ -54,7 +54,9 @@ bool icon_draw_layer_mark(HDC dc, int x, int y, int size);
 
 /* The ink of that mark, and the centre of its disc inside the box. */
 color_bgr icon_layer_mark_ink(void);
-void      icon_layer_mark_centre(int x, int y, int size, int* cx, int* cy);
+#ifndef WITHOUT_TESTS
+void      test_icon_layer_mark_centre(int x, int y, int size, int* cx, int* cy);
+#endif // !WITHOUT_TESTS
 
 /* Same, with the ink chosen so it contrasts with the pixels already in the
  * rectangle: dark ink on a light face, light ink on a dark one. `dim` mixes

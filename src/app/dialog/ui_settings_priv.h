@@ -181,7 +181,9 @@ LRESULT settings_command(SettingsWindow* s, WPARAM wp, LPARAM lp);
 void  settings_layout(SettingsWindow* s);
 void  settings_set_scroll(SettingsWindow* s, int pos);
 int   settings_wheel_notches(WPARAM wp);
-bool  settings_key_on_page(const SettingsWindow* s, int key_index);
+#ifndef WITHOUT_TESTS
+bool  test_settings_key_on_page(const SettingsWindow* s, int key_index);
+#endif // !WITHOUT_TESTS
 
 bool  settings_panel_register(void);
 LRESULT CALLBACK settings_panel_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);

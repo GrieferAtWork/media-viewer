@@ -84,6 +84,7 @@ static int run_gesture_bindings(Window* win, int gesture, int x, int y)
 
 /* -------------------------------------------------------------- modifiers */
 
+#ifndef WITHOUT_TESTS
 static unsigned modifier_of(int vk)
 {
     if (vk == VK_CONTROL || vk == VK_LCONTROL || vk == VK_RCONTROL) return KEY_MOD_CTRL;
@@ -91,6 +92,7 @@ static unsigned modifier_of(int vk)
     if (vk == VK_MENU    || vk == VK_LMENU    || vk == VK_RMENU)    return KEY_MOD_ALT;
     return 0;
 }
+#endif // !WITHOUT_TESTS
 
 /* The modifier mask in effect for a key press. In self-test mode nothing is
  * really pressed, so the state tracked per key message is the only source. */

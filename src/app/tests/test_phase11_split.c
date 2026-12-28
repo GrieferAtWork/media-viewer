@@ -41,7 +41,7 @@ static void display_area(Window* win, BarAreas* areas, int* w, int* bottom)
 /* The text pane's rect in client coordinates. false when there is no pane. */
 static bool pane_rect(Window* win, int* x, int* y, int* w, int* h)
 {
-    HWND pane = textview_handle(render_textview(window_render(win)));
+    HWND pane = test_textview_handle(render_textview(window_render(win)));
     HWND main = window_handle(win);
     if (!pane || !main) return false;
 
@@ -203,7 +203,7 @@ static void t11_14_names_that_do_not_pair(Window* win)
     pane = render_textview(window_render(win));
     expect(!pane || !test_textview_is_showing(pane), "the pane survived a layout of none");
     test_frame_free(f);
-    config_reset(cfg);
+    test_config_reset(cfg);
     test_config_gpu_off(cfg); /* the pane is d3d11 by default */
 
     /* The stem match is case-insensitive. */
@@ -766,14 +766,14 @@ static void t11_28_the_description_is_read_first(Window* win)
      * still held at its first unit of work. */
     test_loader_release(media_loader(text_item));
     expect(test_loader_wait_terminal(media_loader(text_item), 4000), "the description never finished");
-    expect(loader_status(media_loader(text_item)) == LOADER_LOADED, "the description ended with status %d",
-           (int)loader_status(media_loader(text_item)));
-    expect(loader_running(media_loader(media_item)), "the media finished before its description was read");
+    expect(test_loader_status(media_loader(text_item)) == LOADER_LOADED, "the description ended with status %d",
+           (int)test_loader_status(media_loader(text_item)));
+    expect(test_loader_running(media_loader(media_item)), "the media finished before its description was read");
 
     test_loader_release(media_loader(media_item));
     expect(test_loader_wait_terminal(media_loader(media_item), 6000), "the media never finished");
-    expect(loader_status(media_loader(media_item)) == LOADER_LOADED, "the media ended with status %d",
-           (int)loader_status(media_loader(media_item)));
+    expect(test_loader_status(media_loader(media_item)) == LOADER_LOADED, "the media ended with status %d",
+           (int)test_loader_status(media_loader(media_item)));
 
     for (int i = 0; i < 4; ++i) ui_invalidate(window_render(win));
     Frame* f = test_frame_capture(win, window_render(win));

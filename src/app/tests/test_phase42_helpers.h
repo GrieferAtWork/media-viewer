@@ -209,7 +209,7 @@ static void expect_backdrop_is_the_checker(Window* win, const pixel_bgra* dev,
     for (int y = 0; y < rh; ++y)
         for (int x = 0; x < rw; ++x)
             want[(size_t)y * (size_t)rw + (size_t)x] =
-                color_bgr_aspixel(media_bg_colour(&bg, x0 + x, y0 + y), 255);
+                color_bgr_aspixel(test_media_bg_colour(&bg, x0 + x, y0 + y), 255);
 
     Frame d = frame_view(dev, dev_w, dev_h);
     Frame e = { rw, rh, want };
@@ -242,7 +242,7 @@ static void expect_no_backdrop_texels(Window* win, const pixel_bgra* dev, int de
     for (int y = y0; y < y1; ++y) {
         for (int x = x0; x < x1; ++x) {
             pixel_bgra p    = dev_pixel(dev, dev_w, ax0, ay0, x, y);
-            pixel_bgra tile = color_bgr_aspixel(media_bg_colour(bg, x, y), 255);
+            pixel_bgra tile = color_bgr_aspixel(test_media_bg_colour(bg, x, y), 255);
             pixel_bgra body = pixel_bgra_of(pixel_bgra_getb(p), pixel_bgra_getg(p),
                                            pixel_bgra_getr(p), 0);
             if (pixel_bgra_geta(p) >= 255 && body != tile) continue;

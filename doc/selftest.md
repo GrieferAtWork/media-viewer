@@ -59,7 +59,7 @@ tests the optimized build).
 ## Waiting for asynchronous work
 
 A test that looks at what a loader produced waits for the loader to come to rest on
-its state event (`loader_wait_idle`, `test_render_wait_idle`, `test_split_wait_cached`)
+its state event (`test_loader_wait_idle`, `test_render_wait_idle`, `test_split_wait_cached`)
 and then harvests the published stages on the UI thread (`render_apply_stages` or
 `render_poll`) before asserting: a stage sitting in the loader's ring is not yet on
 the pipeline. `settle_unit(win, ms)` (`src/app/tests/test_phase16_helpers.h`) does

@@ -989,7 +989,8 @@ void loader_abandon(LoaderThread* loader)                                     //
     gle_warnif(!SetEvent(loader->_state_event));
 }
 
-LoaderStatus loader_status(LoaderThread* loader)                          // [lock]
+#ifndef WITHOUT_TESTS
+LoaderStatus test_loader_status(LoaderThread* loader)                          // [lock]
 {
     app_assert(loader != NULL);
     AcquireSRWLockExclusive(&loader->_lock);
@@ -998,16 +999,17 @@ LoaderStatus loader_status(LoaderThread* loader)                          // [lo
     return st;
 }
 
-bool loader_running(LoaderThread* loader)                                      // [lock]
+bool test_loader_running(LoaderThread* loader)                                      // [lock]
 {
-    return loader_status(loader) == LOADER_RUNNING;
+    return test_loader_status(loader) == LOADER_RUNNING;
 }
 
-bool loader_idle(LoaderThread* loader)                                         // [lock]
+bool test_loader_idle(LoaderThread* loader)                                         // [lock]
 {
-    LoaderStatus st = loader_status(loader);
+    LoaderStatus st = test_loader_status(loader);
     return st == LOADER_LOADED || st == LOADER_FAILED;
 }
+#endif // !WITHOUT_TESTS
 
 bool loader_overlay_armed(LoaderThread* loader)                                // [lock]
 {
@@ -1027,6 +1029,7 @@ Video* loader_video(LoaderThread* loader)                                      /
     return video;
 }
 
+#ifndef WITHOUT_TESTS
 static bool loader_flag(LoaderThread* loader, bool* field)
 {
     app_assert(loader != NULL);
@@ -1035,7 +1038,9 @@ static bool loader_flag(LoaderThread* loader, bool* field)
     ReleaseSRWLockExclusive(&loader->_lock);
     return v;
 }
+#endif // !WITHOUT_TESTS
 
+#ifndef WITHOUT_TESTS
 /* Block until the loader's state satisfies the predicate. Each SetEvent of
  * _state_event wakes exactly one waiter, so the wait is repeated whenever a
  * wake-up did not satisfy the predicate. */
@@ -1062,12 +1067,13 @@ static bool loader_wait(LoaderThread* loader, LoaderPredicate pred, int timeout_
     return pred(loader);
 }
 
-static bool pred_terminal(LoaderThread* l)  { return loader_idle(l); }
+static bool pred_terminal(LoaderThread* l)  { return test_loader_idle(l); }
 
-bool loader_wait_idle(LoaderThread* loader, int timeout_ms)                    // [lock]
+bool test_loader_wait_idle(LoaderThread* loader, int timeout_ms)                    // [lock]
 {
     return loader_wait(loader, pred_terminal, timeout_ms);
 }
+#endif // !WITHOUT_TESTS
 
 #ifndef WITHOUT_TESTS
 /* Decodes created from now on start held at their first unit of work. */
@@ -1207,7 +1213,7 @@ bool test_loader_first_frame(LoaderThread* loader)                             /
     return v;
 }
 
-static bool test_pred_running(LoaderThread* l)   { return loader_status(l) == LOADER_RUNNING; }
+static bool test_pred_running(LoaderThread* l)   { return test_loader_status(l) == LOADER_RUNNING; }
 
 static bool test_pred_thumbnail(LoaderThread* l) { return loader_flag(l, &l->_preview_published); }
 

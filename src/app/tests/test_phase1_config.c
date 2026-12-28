@@ -208,7 +208,7 @@ static const struct { const char* key; const char* def; } g_documented[] = {
 static void t1_1_defaults(void)
 {
     Config* cfg = app_config(test_app());
-    config_reset(cfg);   /* undo the harness pins: this test checks the built-in defaults */
+    test_config_reset(cfg);   /* undo the harness pins: this test checks the built-in defaults */
 
     int documented = (int)countof(g_documented);
     expect(test_config_key_count() == documented,
@@ -230,7 +230,7 @@ static void t1_1_defaults(void)
            cfg->bar_thickness, cfg->button_h, cfg->bar_pad);
 
     /* Nothing was changed, so nothing needs writing. */
-    expect(!test_config_dirty(cfg), "config_reset() left the config dirty");
+    expect(!test_config_dirty(cfg), "test_config_reset() left the config dirty");
     expect(!config_save(cfg), "config_save() wrote a file although nothing changed");
 }
 
@@ -413,13 +413,13 @@ static void t1_4_unknown_keys(void)
 static void t1_5_dirty_only_writes(void)
 {
     Config* cfg = app_config(test_app());
-    config_reset(cfg);   /* the harness pins make the config dirty; this test needs a clean one */
+    test_config_reset(cfg);   /* the harness pins make the config dirty; this test needs a clean one */
     test_config_here("t1-5.ini");
 
     expect(!test_config_dirty(cfg), "a fresh config is dirty before anything changes");
     expect(!config_save(cfg), "config_save() wrote a file although nothing changed");
 
-    config_set_int(cfg, "bar-thickness", 64);
+    test_config_set_int(cfg, "bar-thickness", 64);
     expect(test_config_dirty(cfg), "changing bar-thickness did not mark the config dirty");
 
     expect(config_save(cfg), "the first real change was not written");
@@ -428,11 +428,11 @@ static void t1_5_dirty_only_writes(void)
     expect(!config_save(cfg), "a second save with no change wrote again");
 
     /* Setting a key to the value it already has is not a change. */
-    config_set_int(cfg, "bar-thickness", 64);
+    test_config_set_int(cfg, "bar-thickness", 64);
     expect(!test_config_dirty(cfg), "setting a key to its current value marked it dirty");
     expect(!config_save(cfg), "a no-op change still wrote the file");
 
-    config_set_int(cfg, "bar-thickness", 72);
+    test_config_set_int(cfg, "bar-thickness", 72);
     expect(config_save(cfg), "the second real change was not written");
 
     /* What landed on disk is exactly the canonical text. */
@@ -440,7 +440,7 @@ static void t1_5_dirty_only_writes(void)
     char* on_disk = heap_read_file(config_path(cfg), &len);
     expect(on_disk != NULL, "could not read back %s", config_path(cfg));
     if (on_disk) {
-        char* canonical = config_serialize(cfg);
+        char* canonical = test_config_serialize(cfg);
         expect(len == strlen(canonical) && memcmp(on_disk, canonical, len) == 0,
                "the file on disk (%zu bytes) differs from the canonical text (%zu bytes)",
                len, strlen(canonical));
@@ -461,7 +461,7 @@ static void t1_6_round_trip(void)
     test_config_set_colour(cfg, "bar-background",     color_bgr_of(0x55, 0x44, 0x33));
     config_set(cfg, "media-background", "display-background");
     config_set(cfg, "media-background-mode", "solid");
-    config_set_int(cfg, "checker-tile", 40);
+    test_config_set_int(cfg, "checker-tile", 40);
     test_config_set_double(cfg, "split-separator", 0.125);
     test_config_set_double(cfg, "zoom-step", 0.05);
     config_set(cfg, "font", "Cascadia Mono");
@@ -469,10 +469,10 @@ static void t1_6_round_trip(void)
     config_set(cfg, "bind-pan-up", "w, up, mouse_forward_on_display");
     test_config_set_int(cfg, "preload-prev-count", 3);
     config_set(cfg, "view-order-pattern", "*.jpg;*.png;holiday*.txt");   /* ';' inside a value */
-    config_set_int(cfg, "window-x", 25);
-    config_set_int(cfg, "window-y", 30);
+    test_config_set_int(cfg, "window-x", 25);
+    test_config_set_int(cfg, "window-y", 30);
 
-    char* canonical = config_serialize(cfg);
+    char* canonical = test_config_serialize(cfg);
     size_t text_len = strlen(canonical);
     free(canonical);
 
@@ -482,7 +482,7 @@ static void t1_6_round_trip(void)
 
     size_t disk_len = 0;
     char* disk = heap_read_file(config_path(cfg), &disk_len);
-    char* again = config_serialize(cfg);
+    char* again = test_config_serialize(cfg);
     expect(disk != NULL && disk_len == text_len && memcmp(disk, again, disk_len) == 0,
            "re-serialising the loaded config produced different text");
     free(again);
@@ -535,17 +535,17 @@ static void t1_7_clamps(void)
     expect(cfg->zoom_step == 10.0, "zoom-step 99 became %g, expected 10",
            cfg->zoom_step);
 
-    config_set_int(cfg, "checker-tile", 0);
+    test_config_set_int(cfg, "checker-tile", 0);
     expect(cfg->checker_tile == 1, "checker-tile 0 became %d", cfg->checker_tile);
 
-    config_set_int(cfg, "bar-pad", -5);
+    test_config_set_int(cfg, "bar-pad", -5);
     expect(cfg->bar_pad == 0, "bar-pad -5 became %d", cfg->bar_pad);
 
     expect(test_config_warning_count(cfg) == 7, "7 clamps produced %d warnings",
            test_config_warning_count(cfg));
 
     /* A band shorter than a padded row of buttons is kept as written. */
-    config_set_int(cfg, "bar-thickness", 1);
+    test_config_set_int(cfg, "bar-thickness", 1);
     expect(cfg->bar_thickness == 1,
            "bar-thickness 1 became %d (button %d + 2 x pad %d)",
            cfg->bar_thickness, cfg->button_h, cfg->bar_pad);
@@ -673,15 +673,15 @@ static void t1_9_bindings_remap(Window* win)
 static void t1_11_invalid_input_changes_nothing(void)
 {
     Config* cfg = app_config(test_app());
-    config_reset(cfg);   /* the harness pins leave the config dirty; this test needs a clean one */
+    test_config_reset(cfg);   /* the harness pins leave the config dirty; this test needs a clean one */
     test_config_here("t1-9.ini");
 
-    char* before = config_serialize(cfg);
+    char* before = test_config_serialize(cfg);
 
-    expect(!config_set_int(cfg, "window-width", -100), "window-width -100 was accepted");
-    expect(!config_set_int(cfg, "button-height", 0), "button-height 0 was accepted");
-    expect(!config_set_int(cfg, "bar-thickness", -5), "bar-thickness -5 was accepted");
-    expect(!config_set_int(cfg, "font-size", -3), "font-size -3 was accepted");
+    expect(!test_config_set_int(cfg, "window-width", -100), "window-width -100 was accepted");
+    expect(!test_config_set_int(cfg, "button-height", 0), "button-height 0 was accepted");
+    expect(!test_config_set_int(cfg, "bar-thickness", -5), "bar-thickness -5 was accepted");
+    expect(!test_config_set_int(cfg, "font-size", -3), "font-size -3 was accepted");
     expect(!config_set(cfg, "text-color", "12g456"),
            "the colour '12g456' was accepted");
     expect(!config_set(cfg, "display-background", "zzzzzz"),
@@ -702,7 +702,7 @@ static void t1_11_invalid_input_changes_nothing(void)
     expect(cfg->zoom_step == 0.1, "zoom-step became %g", cfg->zoom_step);
     expect(cfg->autoplay, "autoplay is off");
 
-    char* now = config_serialize(cfg);
+    char* now = test_config_serialize(cfg);
     expect(strcmp(now, before) == 0, "invalid input changed the config");
     free(now);
     free(before);
@@ -753,11 +753,11 @@ static void t1_15_values_that_do_not_fit(void)
     test_config_here("t1-15.ini");
 
     /* A number outside the int range must be rejected, not silently wrapped. */
-    expect(!config_set_int(cfg, "window-x", 9999999999LL),
+    expect(!test_config_set_int(cfg, "window-x", 9999999999LL),
            "window-x = 9999999999 was accepted");
     expect(cfg->window_x == -1, "window-x became %d after an overflow",
            cfg->window_x);
-    expect(!config_set_int(cfg, "window-width", 2147483648LL),
+    expect(!test_config_set_int(cfg, "window-width", 2147483648LL),
            "window-width = 2147483648 was accepted");
     expect(cfg->logical_w == 800, "window-width became %d", cfg->logical_w);
 
@@ -914,8 +914,8 @@ static void t1_17_lock_serializes_reads_and_writes(void)
     /* Opposite geometry values force normalize() to grow and shrink the bar;
      * the alias toggle makes the media colour follow the display colour. */
     for (int i = 0; i < 600; ++i) {
-        config_set_int(cfg, "bar-pad", (i % 2) ? 40 : 1);
-        config_set_int(cfg, "button-height", (i % 2) ? 2 : 60);
+        test_config_set_int(cfg, "bar-pad", (i % 2) ? 40 : 1);
+        test_config_set_int(cfg, "button-height", (i % 2) ? 2 : 60);
         if (i % 2) config_set(cfg, "media-background", "display-background");
         else       test_config_set_colour(cfg, "media-background", color_bgr_of(0x33, 0x22, 0x11));
         config_set(cfg, "font", (i % 2) ? "Consolas" : "Segoe UI");
@@ -988,7 +988,7 @@ static void t1_18_key_order_and_short_bar_thickness(void)
 static void t1_19_default_ini_is_named_after_the_exe(void)
 {
     Config* cfg = app_config(test_app());
-    config_set_path(cfg, NULL);                     /* back to the exe-derived default */
+    test_config_set_path(cfg, NULL);                     /* back to the exe-derived default */
     const char* path = config_path(cfg);
     char* exe_name = heap_module_name();
 
@@ -1014,12 +1014,12 @@ static void t1_19_default_ini_is_named_after_the_exe(void)
 
     /* An explicit path still wins over the default. */
     char* custom = test_private_path("t1-19.ini");
-    config_set_path(cfg, custom);
+    test_config_set_path(cfg, custom);
     expect(strcmp(config_path(cfg), custom) == 0, "the explicit path was ignored");
     free(custom);
 
     /* ... and NULL restores the default again. */
-    config_set_path(cfg, NULL);
+    test_config_set_path(cfg, NULL);
     char* default_path = heap_module_sidecar("ini");
     expect(config_path(cfg) && default_path && strcmp(config_path(cfg), default_path) == 0,
            "the default was not restored");

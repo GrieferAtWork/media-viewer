@@ -138,7 +138,9 @@ void ui_bar_fini(UIBar* bar);
 bool  ui_bar_is_visible(UIBar* bar);
 
 /* true when the bar runs along a side edge (left/right) rather than top/bottom. */
-bool  ui_bar_is_vertical(UIBar* bar);
+#ifndef WITHOUT_TESTS
+bool  test_ui_bar_is_vertical(UIBar* bar);
+#endif // !WITHOUT_TESTS
 
 /* Device px across the bar - the height of a top/bottom bar, the width of a
  * side bar; 0 when the bar is hidden. */

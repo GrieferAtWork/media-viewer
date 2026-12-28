@@ -336,8 +336,8 @@ static void t8_6_first_frame_early(Window* win)
     expect(test_loader_first_frame(loader), "the loader does not report its first frame");
 
     expect(test_loader_wait_terminal(loader, 1000), "the decode never reached a terminal state");
-    expect(loader_status(loader) == LOADER_LOADED,
-           "a file whose second frame is broken ended as %d", (int)loader_status(loader));
+    expect(test_loader_status(loader) == LOADER_LOADED,
+           "a file whose second frame is broken ended as %d", (int)test_loader_status(loader));
     /* The stage is harvested by the nudge the loader posts, so the wait for the
      * pipeline to come to rest is what proves the stage was handed over. */
     expect(test_render_wait_idle(window_render(win), 2000), "the pipeline never came to rest");
@@ -454,7 +454,7 @@ static void t8_8_gif_transparency(Window* win)
 
     /* The default checkerboard: every transparent pixel takes the colour of the
      * tile its screen position falls in. */
-    config_set_int(cfg, "checker-tile", 4);
+    test_config_set_int(cfg, "checker-tile", 4);
     Frame* g = test_scene(win, "transparent.gif", 400, 300);
     r = test_display_rect(win);
     for (int y = 0; y < 6; ++y) {
@@ -503,7 +503,7 @@ static void t8_10_autoplay_config(Window* win)
     play_settle(win);
     expect(test_anim_frame_index(media_anim(render_media(window_render(win)))) == 1, "the restarted run started at frame %d", test_anim_frame_index(media_anim(render_media(window_render(win)))));
     test_frame_free(f);
-    config_reset(cfg);
+    test_config_reset(cfg);
     test_config_gpu_off(cfg); /* the pane is d3d11 by default */
 
     /* The default: autoplay on. */

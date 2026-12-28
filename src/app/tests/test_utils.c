@@ -805,7 +805,7 @@ void test_config_here(const char* name)
 {
     Config* cfg = app_config(test_app());
     char* path = test_private_path(name);
-    config_set_path(cfg, path);
+    test_config_set_path(cfg, path);
     free(path);
 }
 

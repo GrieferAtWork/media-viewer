@@ -124,7 +124,7 @@ static void t2_29_thickness_is_measured_across_the_bar(Window* win)
     bar_on(win);
 
     config_set(cfg, "bar-position", "left");
-    config_set_int(cfg, "bar-thickness", 80);
+    test_config_set_int(cfg, "bar-thickness", 80);
     window_set_size(win, 600, 400);
     ui_invalidate(window_render(win));
     test_input_pump(win);
@@ -143,7 +143,7 @@ static void t2_29_thickness_is_measured_across_the_bar(Window* win)
            areas.display.left, thick);
 
     /* Thicker than the client: the band fills the window, there is no display area. */
-    config_set_int(cfg, "bar-thickness", 100000);
+    test_config_set_int(cfg, "bar-thickness", 100000);
     ui_invalidate(window_render(win));
     test_input_pump(win);
     window_get_client_size(win, &cw, &ch);
@@ -220,7 +220,7 @@ static void t2_31_a_side_bar_seeks_vertically(Window* win)
     ui_invalidate(window_render(win));
     test_input_pump(win);
 
-    expect(ui_bar_is_vertical(window_bar(win)), "a left bar is not reported as vertical");
+    expect(test_ui_bar_is_vertical(window_bar(win)), "a left bar is not reported as vertical");
 
     int x, y, w, h;
     expect(test_ui_bar_control_geometry(window_bar(win), SLOT_SEEK, &x, &y, &w, &h),

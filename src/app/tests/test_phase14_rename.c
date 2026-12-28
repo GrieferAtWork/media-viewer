@@ -148,7 +148,7 @@ static void t14_2_confirm_renames(Window* win)
 
     /* The watch follows the new name: writing the renamed file is seen. */
     test_write_png("mv_dst.png", 8, 8, 25);
-    expect(watch_manager_wait_reload(window_change_manager(win), n, 2000),
+    expect(test_watch_manager_wait_reload(window_change_manager(win), n, 2000),
            "the watch is not armed on the renamed file");
 
     vo_shutdown(vo);

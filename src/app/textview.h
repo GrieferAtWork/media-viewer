@@ -89,7 +89,9 @@ bool textview_selection_range(const TextView* tv, int* lno1, int* col1,
 int  textview_caret_line(const TextView* tv);
 
 /* The pane window, or NULL while it is hidden. */
-HWND textview_handle(const TextView* tv);
+#ifndef WITHOUT_TESTS
+HWND test_textview_handle(const TextView* tv);
+#endif // !WITHOUT_TESTS
 
 /* The 0-based document line at the top of the pane; 0 when the pane holds no
  * document. */

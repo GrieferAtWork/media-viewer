@@ -68,7 +68,6 @@ int          video_frame_delay_ms(const Video* video); // [lock] frame interval,
 bool         video_has_audio(const Video* video);  // [lock] an audio stream is being played
 bool         video_playing(const Video* video);    // [lock] frames advance with time
 int          video_position_ms(const Video* video); // [lock] playback time inside the file
-bool         video_eof(const Video* video);        // [lock] the container is exhausted
 
 /* The UI thread's frame step: feed `delta_ms` of elapsed time to the playback,
  * which moves the position and wakes the decoder. */
@@ -81,9 +80,10 @@ void         video_step_frame(Video* video, int direction);  // [lock] one frame
 
 /* Volume in percent (0..100). */
 void         video_set_volume(Video* video, int percent);    // [lock]
-int          video_volume(const Video* video);               // [lock]
 
 #ifndef WITHOUT_TESTS
+bool         test_video_eof(const Video* video);             // [lock] the container is exhausted
+int          test_video_volume(const Video* video);          // [lock] volume in percent (0..100)
 /* Blocks until the decode came to rest (ready or failed); false on timeout. */
 bool test_video_wait_terminal(Video* video, int timeout_ms);             // [lock]
 bool test_video_wait_lookahead(Video* video, int timeout_ms);           // [lock] the lookahead is full

@@ -27,12 +27,14 @@ static int compare_names(const void* a, const void* b)
     return _stricmp(table[*(const int*)a].name, table[*(const int*)b].name);
 }
 
-bool settings_key_on_page(const SettingsWindow* s, int key_index)
+#ifndef WITHOUT_TESTS
+bool test_settings_key_on_page(const SettingsWindow* s, int key_index)
 {
     app_assert(s != NULL);
     if (key_index < 0 || key_index >= config_key_count()) return false;
     return s->_ctl[key_index].on_page;
 }
+#endif // !WITHOUT_TESTS
 
 /* Height of a control: a dropdown is one row per option plus the selection
  * field, so its dropped list holds every value without a scroll bar. */

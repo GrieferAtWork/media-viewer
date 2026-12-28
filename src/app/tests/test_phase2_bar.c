@@ -102,7 +102,7 @@ static void t2_13_hidden_controls_are_not_clickable(Window* win)
 
     /* A band shorter than the controls keeps them: they are held to the bottom
      * edge of the client area and hang above the band. */
-    config_reset(cfg);
+    test_config_reset(cfg);
     test_config_gpu_off(cfg); /* the pane is d3d11 by default */
     window_set_size(win, 600, 20);
     ui_invalidate(window_render(win));
@@ -140,7 +140,7 @@ static void t2_14_status_text_clipped_at_the_band(Window* win)
     test_config_set_colour(cfg, "display-background", color_bgr_of(0x30, 0x20, 0x10));
     test_config_set_colour(cfg, "bar-background", color_bgr_of(0x11, 0xAB, 0xF0));
     test_config_set_colour(cfg, "text-color", color_bgr_of(0xFF, 0xFF, 0xFF));
-    config_set_int(cfg, "font-size", 28);
+    test_config_set_int(cfg, "font-size", 28);
 
     UINT dpi = window_dpi(win);
     int band_px  = dpi_scale(cfg->bar_thickness, dpi);

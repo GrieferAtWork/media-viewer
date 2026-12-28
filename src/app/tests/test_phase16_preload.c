@@ -55,8 +55,8 @@ static void t16_1_next_slot_is_filled_and_decoded(Window* win)
 
     Media* ahead = test_split_cached_side(un(win), 1);
     expect(ahead != NULL, "the slot ahead of the cursor is empty");
-    expect(loader_status(media_loader(ahead)) == LOADER_LOADED,
-           "the cached decode is %d, expected loaded", (int)loader_status(media_loader(ahead)));
+    expect(test_loader_status(media_loader(ahead)) == LOADER_LOADED,
+           "the cached decode is %d, expected loaded", (int)test_loader_status(media_loader(ahead)));
     expect(!loader_displayed(media_loader(ahead)), "the cached item is marked displayed");
     expect(test_split_cached_path(un(win), 1) && strcmp(test_split_cached_path(un(win), 1), b) == 0,
            "slot +1 does not name the second file");
@@ -141,7 +141,7 @@ static void t16_4_deeper_cache_fills_every_slot(Window* win)
         expect(test_split_cached_path(un(win), i + 1) &&
                strcmp(test_split_cached_path(un(win), i + 1), want[i]) == 0,
                "slot +%d names a different entry", i + 1);
-        expect(loader_status(media_loader(m)) == LOADER_LOADED, "slot +%d is still decoding", i + 1);
+        expect(test_loader_status(media_loader(m)) == LOADER_LOADED, "slot +%d is still decoding", i + 1);
     }
     expect(test_image_live_buffers() == baseline + 4,
            "%lld buffers are live; four items are decoded", (int)(test_image_live_buffers() - baseline));
@@ -405,7 +405,7 @@ static void t16_12_an_animation_claim_ends_and_the_next_starts(Window* win)
     expect(test_split_cached_side(un(win), 2) != NULL, "the slot after the animation never started");
     expect(test_split_cached_running(un(win)) <= 1, "%d workers are held after the animation ended",
            test_split_cached_running(un(win)));
-    expect(loader_status(media_loader(test_split_cached_side(un(win), 2))) == LOADER_LOADED,
+    expect(test_loader_status(media_loader(test_split_cached_side(un(win), 2))) == LOADER_LOADED,
            "the still after the animation is still decoding");
 
     free(shown); free(anim); free(after);
@@ -496,7 +496,7 @@ static void t16_15_text_neighbour_cached_without_pane(Window* win)
     size_t doc_len = test_media_text_length(cached);
     expect(doc_len >= file_len - 1, "the cached document holds %zu of the file's %zu bytes",
            doc_len, file_len);
-    expect(textview_handle(media_textview(cached)) == NULL, "a cached text item opened a pane");
+    expect(test_textview_handle(media_textview(cached)) == NULL, "a cached text item opened a pane");
     expect(test_render_composite_count(rd(win)) == composites, "a cached text item composed a pane");
 
     free(image); free(text);
@@ -546,8 +546,8 @@ static void t16_17_video_neighbour_cached_silently(Window* win)
 
     Media* cached = test_split_cached_side(un(win), 1);
     expect(cached != NULL, "the video is not cached");
-    expect(loader_status(media_loader(cached)) == LOADER_LOADED,
-           "the cached video's loader is %d", (int)loader_status(media_loader(cached)));
+    expect(test_loader_status(media_loader(cached)) == LOADER_LOADED,
+           "the cached video's loader is %d", (int)test_loader_status(media_loader(cached)));
     expect(media_video(cached) != NULL, "the cached video has no decoder");
     expect(test_image_live_buffers() == baseline_buffers + 1,
            "%lld buffers beyond the shown item came from a cached video",
@@ -576,7 +576,7 @@ static void t16_18_video_shown_without_a_wait(Window* win)
 
     render_go_next(rd(win));
     Media* shown = split_side_a(un(win));
-    expect(loader_status(media_loader(shown)) == LOADER_LOADED,
+    expect(test_loader_status(media_loader(shown)) == LOADER_LOADED,
            "the adopted video's loader is not terminal");
     expect(media_video(shown) != NULL, "the shown video has no decoder");
 
@@ -600,7 +600,7 @@ static void t16_19_vector_cached_without_raster(Window* win)
 
     Media* cached = test_split_cached_side(un(win), 1);
     expect(cached != NULL, "the svg is not cached");
-    expect(loader_status(media_loader(cached)) == LOADER_LOADED, "the svg decode is not finished");
+    expect(test_loader_status(media_loader(cached)) == LOADER_LOADED, "the svg decode is not finished");
     expect(media_is_vector(cached), "the cached svg is not a vector");
     expect(test_image_live_buffers() == baseline + 1,
            "%lld buffers beyond the shown item belong to a cached vector",
@@ -640,7 +640,7 @@ static void t16_20_cached_error_shown_only_on_navigation(Window* win)
 
     Media* cached = test_split_cached_side(un(win), 1);
     expect(cached != NULL, "the broken file is not cached");
-    expect(loader_status(media_loader(cached)) == LOADER_FAILED, "its decode did not end");
+    expect(test_loader_status(media_loader(cached)) == LOADER_FAILED, "its decode did not end");
     expect(media_error_text(cached)[0] != '\0', "the cached item carries no error text");
     expect(media_error_text(render_media(rd(win)))[0] == '\0', "the shown item reports an error");
     expect(test_render_status_text(rd(win)) != NULL, "the status text for the shown item is gone");
@@ -732,7 +732,7 @@ static void t16_22_cached_item_arms_no_overlay(Window* win)
     Media* shown_item = render_media(rd(win));
     expect(media_item_present(shown_item), "the shown item is not whole on screen");
     expect(!media_overlay_wanted(shown_item), "the shown item's overlay state changed");
-    expect(loader_running(media_loader(cached)), "the cached decode finished without being released");
+    expect(test_loader_running(media_loader(cached)), "the cached decode finished without being released");
     expect(!media_overlay_wanted(cached), "a held cached decode armed the loading overlay");
     test_loader_release(media_loader(cached));
 
@@ -755,7 +755,7 @@ static void t16_23_promotion_shows_the_full_media(Window* win)
 
     LoaderThread* cached = media_loader(test_split_cached_side(un(win), 1));
     expect(cached != NULL, "nothing is cached ahead of the cursor");
-    expect(loader_status(cached) == LOADER_LOADED, "the cached decode was not terminal at the step");
+    expect(test_loader_status(cached) == LOADER_LOADED, "the cached decode was not terminal at the step");
 
     render_go_next(rd(win));
     render_stage(rd(win));
@@ -792,7 +792,7 @@ static void t16_24_cached_file_change_rebuilds_the_slot(Window* win)
     expect(test_watch_count(window_change_manager(win)) >= 1, "showing the unit armed no watch");
 
     rewrite_still("p16_watch.png", 32, 32, 203);
-    expect(watch_manager_wait_reload(window_change_manager(win), cached, 2000),
+    expect(test_watch_manager_wait_reload(window_change_manager(win), cached, 2000),
            "the watch never saw the rewrite");
     test_input_pump(win);
 
@@ -980,7 +980,7 @@ static void t16_29_preload_does_not_block_the_ui(Window* win)
 
     LoaderThread* cached = media_loader(test_split_cached_side(un(win), 1));
     expect(cached != NULL, "the next file is not cached");
-    expect(loader_status(cached) != LOADER_LOADED, "the cached decode ended before render_show returned");
+    expect(test_loader_status(cached) != LOADER_LOADED, "the cached decode ended before render_show returned");
 
     int composites = test_render_composite_count(rd(win));
     render_stage(rd(win));
@@ -1182,7 +1182,7 @@ static void t16_47_a_split_unit_leaves_the_slots_full(Window* win)
     expect(test_split_cached_path(un(win), 2) && strcmp(test_split_cached_path(un(win), 2), files[3]) == 0,
            "slot +2 holds \"%s\", not the second pair's text file",
            test_split_cached_path(un(win), 2) ? path_basename(test_split_cached_path(un(win), 2)) : "");
-    expect(loader_status(media_loader(next_a)) == LOADER_LOADED, "the cached media file is still decoding");
+    expect(test_loader_status(media_loader(next_a)) == LOADER_LOADED, "the cached media file is still decoding");
 
     render_go_next(rd(win));
     expect(test_render_wait_idle(rd(win), 2000), "the second unit never came up");
@@ -1197,8 +1197,8 @@ static void t16_47_a_split_unit_leaves_the_slots_full(Window* win)
            "slot +1 is not the third pair's media file");
     expect(test_split_cached_path(un(win), 2) && strcmp(test_split_cached_path(un(win), 2), files[5]) == 0,
            "slot +2 is not the third pair's text file");
-    expect(loader_status(media_loader(third_a)) == LOADER_LOADED, "the preloaded media file is still decoding");
-    expect(loader_status(media_loader(third_b)) == LOADER_LOADED, "the preloaded text file is still decoding");
+    expect(test_loader_status(media_loader(third_a)) == LOADER_LOADED, "the preloaded media file is still decoding");
+    expect(test_loader_status(media_loader(third_b)) == LOADER_LOADED, "the preloaded text file is still decoding");
 
     render_go_next(rd(win));
     expect(test_render_wait_idle(rd(win), 2000), "the third unit never came up");

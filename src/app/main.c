@@ -99,7 +99,7 @@ int main(void)
         char* file = opt.test_decode_file;
         opt.test_decode_file = NULL;
         cli_fini(&opt);
-        int result = decode_test_run(file);
+        int result = test_decode_test_run(file);
         shutdown_globals();
         return result;
     }
@@ -161,7 +161,7 @@ int main(void)
         bool seeded = false;
 #ifndef WITHOUT_TESTS
         seeded = opt.vo_seed_file &&
-                 vo_seed_from_file(window_view_order(win), opt.vo_seed_file, file);
+                 test_vo_seed_from_file(window_view_order(win), opt.vo_seed_file, file);
 #endif // !WITHOUT_TESTS
 
         if (!seeded) {

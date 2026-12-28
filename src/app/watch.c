@@ -97,7 +97,8 @@ void watch_remove(ChangeWatch* watch, WatchHandle* handle)   // [lock]
     ReleaseSRWLockExclusive(&watch->_lock);
 }
 
-int watch_registration_count(ChangeWatch* watch)   // [lock]
+#ifndef WITHOUT_TESTS
+int test_watch_registration_count(ChangeWatch* watch)   // [lock]
 {
     app_assert(watch != NULL);
     AcquireSRWLockShared(&watch->_lock);
@@ -106,6 +107,7 @@ int watch_registration_count(ChangeWatch* watch)   // [lock]
     ReleaseSRWLockShared(&watch->_lock);
     return count;
 }
+#endif // !WITHOUT_TESTS
 
 /* ------------------------------------------------------------- the watch thread */
 
@@ -356,7 +358,8 @@ void watch_manager_remove(ChangeWatchManager* manager, WatchHandle* handle)
     free(watch);
 }
 
-bool watch_manager_wait_reload(ChangeWatchManager* manager, const char* path, int timeout_ms)
+#ifndef WITHOUT_TESTS
+bool test_watch_manager_wait_reload(ChangeWatchManager* manager, const char* path, int timeout_ms)
 {
     app_assert(manager != NULL);
     if (!path || !path[0]) return false;
@@ -370,6 +373,7 @@ bool watch_manager_wait_reload(ChangeWatchManager* manager, const char* path, in
     return watch != NULL &&
            WaitForSingleObject(watch->_change_event, (DWORD)timeout_ms) == WAIT_OBJECT_0;
 }
+#endif // !WITHOUT_TESTS
 
 #ifndef WITHOUT_TESTS
 int test_watch_count(const ChangeWatchManager* manager)
@@ -378,12 +382,12 @@ int test_watch_count(const ChangeWatchManager* manager)
     return manager->_watch_count;
 }
 
-int test_watch_registration_count(const ChangeWatchManager* manager)
+int test_watch_manager_registration_count(const ChangeWatchManager* manager)
 {
     app_assert(manager != NULL);
     int count = 0;
     for (const ChangeWatch* w = manager->_watches; w; w = w->_next)
-        count += watch_registration_count((ChangeWatch*)w);
+        count += test_watch_registration_count((ChangeWatch*)w);
     return count;
 }
 

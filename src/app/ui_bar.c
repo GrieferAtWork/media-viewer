@@ -140,12 +140,14 @@ int ui_bar_thickness(UIBar* bar)
                      window_dpi(bar->_owner_window));
 }
 
-bool ui_bar_is_vertical(UIBar* bar)
+#ifndef WITHOUT_TESTS
+bool test_ui_bar_is_vertical(UIBar* bar)
 {
     app_assert(bar != NULL);
     BarPosition p = window_config(bar->_owner_window)->bar_position;
     return p == BAR_POS_LEFT || p == BAR_POS_RIGHT;
 }
+#endif // !WITHOUT_TESTS
 
 /* The band clamped to the client area, and the display area left over for media. */
 void ui_bar_band_rect(UIBar* bar, int client_w, int client_h, RECT* band, RECT* display)

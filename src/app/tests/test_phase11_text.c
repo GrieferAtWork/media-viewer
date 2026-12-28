@@ -74,7 +74,7 @@ static void t11_1_pane_shown(Window* win)
     require_fixture_notes_txt();
     Frame* f = test_scene(win, "notes.txt", 640, 400);
 
-    HWND pane = textview_handle(render_textview(window_render(win)));
+    HWND pane = test_textview_handle(render_textview(window_render(win)));
     expect(pane != NULL, "a .txt media produced no text pane");
     expect(test_control_shown(pane), "the text pane is not visible");
     expect(test_textview_is_showing(render_textview(window_render(win))), "the pane is hidden while a text media is current");
@@ -99,7 +99,7 @@ static void t11_2_pane_covers_the_display_area(Window* win)
     RECT client, pane;
     POINT origin = { 0, 0 };
     gle_warnif(!app_GetClientRect(test_app(), hwnd, &client));
-    gle_warnif(!app_GetWindowRect(test_app(), textview_handle(render_textview(window_render(win))), &pane));
+    gle_warnif(!app_GetWindowRect(test_app(), test_textview_handle(render_textview(window_render(win))), &pane));
     gle_warnif(!app_ClientToScreen(test_app(), hwnd, &origin));
 
     int left = pane.left - origin.x, top = pane.top - origin.y;
@@ -317,7 +317,7 @@ static void t11_11_keys_the_pane_does_not_consume(Window* win)
     require_fixture_notes_txt();
     Frame* f = test_scene(win, "notes.txt", 640, 400);
 
-    HWND pane = textview_handle(render_textview(window_render(win)));
+    HWND pane = test_textview_handle(render_textview(window_render(win)));
     if (!pane) { test_frame_free(f); return; }
 
     test_textview_focus(render_textview(window_render(win)));
@@ -349,7 +349,7 @@ static void t11_12_x_buttons_on_the_pane(Window* win)
     require_fixture_notes_txt();
     Frame* f = test_scene(win, "notes.txt", 640, 400);
 
-    HWND pane = textview_handle(render_textview(window_render(win)));
+    HWND pane = test_textview_handle(render_textview(window_render(win)));
     if (!pane) { test_frame_free(f); return; }
 
     int prev_before = test_input_command_exec_count(win, CMD_PREV);
@@ -398,7 +398,7 @@ static void t11_31_two_panes_coexist(Window* win)
     expect(a_ok && b_ok, "a second pane could not be made: %s", util_last_error());
     if (!a_ok || !b_ok) { textview_fini(&a); textview_fini(&b); return; }
 
-    HWND ha = textview_handle(&a), hb = textview_handle(&b);
+    HWND ha = test_textview_handle(&a), hb = test_textview_handle(&b);
     expect(ha != NULL && hb != NULL && ha != hb, "the two panes share one window");
     expect(test_textview_instance_count() == 2, "%d panes are alive with two initialized",
            test_textview_instance_count());

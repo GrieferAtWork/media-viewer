@@ -330,11 +330,13 @@ static const color_bgr k_layer_mark_ink = color_bgr_of(0xD0, 0x6F, 0x2F);
 
 color_bgr icon_layer_mark_ink(void) { return k_layer_mark_ink; }
 
-void icon_layer_mark_centre(int x, int y, int size, int* cx, int* cy)
+#ifndef WITHOUT_TESTS
+void test_icon_layer_mark_centre(int x, int y, int size, int* cx, int* cy)
 {
     if (cx) *cx = x + (113 * size) / 160;
     if (cy) *cy = y + (47 * size) / 160;
 }
+#endif // !WITHOUT_TESTS
 
 bool icon_draw_layer_mark(HDC dc, int x, int y, int size)
 {

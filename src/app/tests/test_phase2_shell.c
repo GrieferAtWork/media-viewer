@@ -276,12 +276,12 @@ static void t2_5_dpi_scaling(Window* win)
 
     /* Doubling the logical value doubles the device geometry exactly. */
     int doubled = cfg->bar_thickness * 2;
-    config_set_int(cfg, "bar-thickness", doubled);
+    test_config_set_int(cfg, "bar-thickness", doubled);
     ui_invalidate(window_render(win));
     expect(ui_bar_thickness(window_bar(win)) == dpi_scale(doubled, dpi),
            "bar-thickness %d gives %d device px at DPI %u",
            doubled, ui_bar_thickness(window_bar(win)), (unsigned)dpi);
-    config_reset(cfg);
+    test_config_reset(cfg);
     test_config_gpu_off(cfg); /* the pane is d3d11 by default */
 
     /* The leftmost control of the band carries the geometry: it sits at the
@@ -635,7 +635,7 @@ static void t2_9_status_text_in_display_area(Window* win)
     }
 
     /* Fullscreen: the bar is gone, so the text fills the whole client area. */
-    config_reset(cfg);
+    test_config_reset(cfg);
     test_config_gpu_off(cfg); /* the pane is d3d11 by default */
     test_config_set_colour(cfg, "display-background", display);
     window_set_fullscreen(win, true);

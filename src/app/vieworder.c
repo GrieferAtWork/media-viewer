@@ -207,7 +207,7 @@ int vo_seed(ViewOrder* order, const char** paths, int count, const char* initial
 
 #ifndef WITHOUT_TESTS
 /* Read a seed file and make its lines the order. */
-bool vo_seed_from_file(ViewOrder* order, const char* path, const char* initial)   // [lock]
+bool test_vo_seed_from_file(ViewOrder* order, const char* path, const char* initial)   // [lock]
 {
     app_assert(order != NULL);
     if (!path) return false;
@@ -326,6 +326,7 @@ bool vo_set_index(ViewOrder* order, int i)   // [lock]
 
 /* ---------------------------------------------------------- waits on the order */
 
+#ifndef WITHOUT_TESTS
 typedef struct VoWait { ViewOrder* order; int index; } VoWait;
 
 static bool entry_is_resolved(const VoWait* w)   /* caller holds _lock */
@@ -350,6 +351,7 @@ static bool wait_until(bool (*holds)(const VoWait*), const VoWait* wait, int tim
     }
     return false;
 }
+#endif // !WITHOUT_TESTS
 
 /* --------------------------------------------------------------- the origin view */
 

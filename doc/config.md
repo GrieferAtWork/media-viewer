@@ -10,7 +10,7 @@ the next `ui_invalidate()`; the window is not recreated.
 
 One SRW lock guards the config: `config_wlock()`/`config_wunlock()` take it
 exclusively, `config_rlock()`/`config_runlock()` in shared mode. Every write
-path (`config_set*()`, `config_note_*()`, `config_reset()`, `config_load*()`,
+path (`config_set*()`, `config_note_*()`, `test_config_reset()`, `config_load*()`,
 `config_save()`) takes it exclusively, so writes are atomic and `normalize()`
 is never observed half-applied; readers may overlap each other but are blocked
 while a writer holds it. Entry points marked `[lock]` take it themselves; the
@@ -26,7 +26,7 @@ defaults) needs no lock.
 ## File
 
 The file beside the exe named after it (`heap_module_sidecar("ini")`: the exe's
-own stem plus `.ini`), unless `config_set_path()` overrides it — passing `NULL`
+own stem plus `.ini`), unless `test_config_set_path()` overrides it — passing `NULL`
 restores the exe-derived default. Self-tests use `build\selftest\config.ini`.
 Written only when dirty: `config_save()` writes once and clears the flag. The GUI
 saves at exit.
@@ -155,7 +155,7 @@ second inside it; `video+animation` shows the bar only for animated media, but a
 before any media is loaded — `doc/rendering.md`; `bar-position` puts the band on a
 client edge and `bar-thickness` measures it across that edge, `bar-align` decides which
 end of the band the controls fill from and, for sliders, which end reads as zero —
-`ui_bar_band_rect`, `ui_bar_is_vertical`; `window-title` picks the title-bar
+`ui_bar_band_rect`, `test_ui_bar_is_vertical`; `window-title` picks the title-bar
 text in `render.c`: the basename of the item on the pipeline (`basename`, the default),
 its whole path (`full-path`), or the app name `Media Viewer` whatever is on screen
 (`fixed`); with no item the first two show the message the empty display area carries —
@@ -348,6 +348,6 @@ geometry. The live geometry of a session goes to the session file (`doc/session.
 
 ## Serialisation
 
-`config_serialize()` emits the canonical text (keys in table order, canonical value
+`test_config_serialize()` emits the canonical text (keys in table order, canonical value
 spelling) as a heap string the caller frees. `test_config_value_text()` returns the
 canonical text of one key, also heap-allocated and caller-freed.

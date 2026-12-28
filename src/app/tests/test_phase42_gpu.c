@@ -903,7 +903,7 @@ static void t42_19_a_text_media_hides_the_pane(Window* win)
     expect(test_textview_is_showing(pane), "the text media produced no text pane");
     expect(!test_gpu_is_visible(gpu), "the media pane still covers the text pane of a text media");
 
-    HWND tv = pane ? textview_handle(pane) : NULL;
+    HWND tv = pane ? test_textview_handle(pane) : NULL;
     expect(tv != NULL, "the text pane has no window");
     if (tv) {
         RECT r;

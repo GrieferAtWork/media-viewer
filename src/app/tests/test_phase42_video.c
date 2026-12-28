@@ -96,7 +96,7 @@ static void t42_39_a_video_frame_covers_the_backdrop(Window* win)
     media_rect(win, &x0, &y0, &x1, &y1);
     for (int y = 0; y < h; ++y) {
         for (int x = 0; x < w; ++x) {
-            pixel_bgra want = color_bgr_aspixel(media_bg_colour(&bg, x0 + x, y0 + y), 255);
+            pixel_bgra want = color_bgr_aspixel(test_media_bg_colour(&bg, x0 + x, y0 + y), 255);
             expect(dev[y * w + x] != want,
                    "the video showed the media background at pane pixel (%d,%d)", x, y);
         }

@@ -388,13 +388,17 @@ void config_init(Config* cfg);
 void config_fini(Config* cfg);
 
 /* Restore the built-in defaults (clears warnings and the dirty flag). */
-void config_reset(Config* cfg); // [lock]
+#ifndef WITHOUT_TESTS
+void test_config_reset(Config* cfg); // [lock]
+#endif // !WITHOUT_TESTS
 
 /* The .ini sits next to the exe, named after it. A path supplied here overrides
  * that; NULL restores the exe-derived default. Neither call touches the model,
  * so neither takes the lock. */
 const char* config_path(Config* cfg);
-void        config_set_path(Config* cfg, const char* path);
+#ifndef WITHOUT_TESTS
+void        test_config_set_path(Config* cfg, const char* path);
+#endif // !WITHOUT_TESTS
 
 /* true when a file was read; a missing file is not an error - defaults stay in
  * effect. */
@@ -411,7 +415,6 @@ bool config_save_at_session_end(Config* cfg); // [lock]
 /* Set a key from text exactly as the .ini parser would: invalid text is rejected
  * (previous value kept) and warned about. true on success. */
 bool config_set(Config* cfg, const char* key, const char* value);   // [lock]
-bool config_set_int(Config* cfg, const char* key, long long value); // [lock]
 
 /* The zoom rule a media item's view starts with: a video takes its own key, a
  * media whose frames advance the animation key, everything else the image one. */
@@ -423,9 +426,13 @@ ZoomMode config_default_zoom(Config* cfg, MediaKind kind, bool animated); // [lo
 GpuRenderMode config_gpu_rendering(Config* cfg, MediaKind kind, bool animated); // [lock]
 
 /* Canonical .ini text of the current config (heap string, caller frees). */
-char* config_serialize(Config* cfg); // [lock]
+#ifndef WITHOUT_TESTS
+char* test_config_serialize(Config* cfg); // [lock]
+#endif // !WITHOUT_TESTS
 
-void config_clear_warnings(Config* cfg); // [lock]
+#ifndef WITHOUT_TESTS
+void test_config_clear_warnings(Config* cfg); // [lock]
+#endif // !WITHOUT_TESTS
 
 /* Called by window.c on move/resize so the geometry can be remembered (sizes are
  * logical px; disabled by remember-position = false). `x`/`y` are the outer origin
@@ -445,7 +452,7 @@ bool test_config_dirty(Config* cfg); // [lock]
 bool test_config_dirty_window_only(Config* cfg); // [lock]
 
 bool test_config_set_bool(Config* cfg, const char* key, bool value);        // [lock]
-bool test_config_set_int(Config* cfg, const char* key, int value);          // [lock]
+bool test_config_set_int(Config* cfg, const char* key, long long value);    // [lock]
 bool test_config_set_double(Config* cfg, const char* key, double value);    // [lock]
 bool test_config_set_colour(Config* cfg, const char* key, color_bgr value); // [lock]
 

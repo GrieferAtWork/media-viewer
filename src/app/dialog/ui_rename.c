@@ -104,6 +104,7 @@ static char* window_text_utf8(Application* app, HWND h)
     return utf8;
 }
 
+#ifndef WITHOUT_TESTS
 static void rename_set_text(RenameDialog* r, HWND h, const char* utf8)
 {
     wchar_t* wide = wide_of(utf8);
@@ -111,6 +112,7 @@ static void rename_set_text(RenameDialog* r, HWND h, const char* utf8)
     gle_warnif(!app_SetWindowTextW(window_app(r->_owner), h, wide));
     free(wide);
 }
+#endif // !WITHOUT_TESTS
 
 /* ------------------------------------------------------------ fonts, brushes */
 

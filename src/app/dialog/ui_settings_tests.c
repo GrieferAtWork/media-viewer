@@ -109,7 +109,7 @@ HWND test_settings_control(const SettingsWindow* s, const char* key)
     app_assert(s != NULL);
     int ki = test_key_index(s, key);
     if (ki < 0) return NULL;
-    return settings_key_on_page(s, ki) ? s->_ctl[ki].value : NULL;
+    return test_settings_key_on_page(s, ki) ? s->_ctl[ki].value : NULL;
 }
 
 bool test_settings_set_text(SettingsWindow* s, const char* key, const char* text)

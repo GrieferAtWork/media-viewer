@@ -15,7 +15,7 @@ watches of its directories, one per directory name.
 |---|---|
 | `watch_manager_add(manager, path, callback, cookie)` | splits `path` into directory and file name, creates the watch of that directory when there is none, registers the file name there, returns the handle |
 | `watch_manager_remove(manager, handle)` | ends that registration; the watch is finalized when its last one goes |
-| `watch_manager_wait_reload(manager, path, timeout_ms)` | true when a file `path` was noticed within the timeout |
+| `test_watch_manager_wait_reload(manager, path, timeout_ms)` | true when a file `path` was noticed within the timeout |
 
 The list is touched by the thread that arms and disarms - the UI thread - never by
 a watch thread. Only the registration list of a watch is guarded, by its own lock.
@@ -93,7 +93,8 @@ Pending `WM_CHANGE_WATCH` messages are drained before `DestroyWindow()`.
 ## Test hooks
 
 `test_watch_count()` (watches alive for a window),
-`test_watch_registration_count()` (registrations across them) and
+`test_watch_manager_registration_count()` (registrations across them),
+`test_watch_registration_count(watch)` (registrations of one watch) and
 `test_watch_of_directory()` (the watch of a directory, or NULL). The same pointer
 before and after a navigation means the watch and its thread were kept.
 

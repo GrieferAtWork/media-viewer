@@ -42,22 +42,26 @@ static void remember_loaded_geometry_locked(Config* cfg)   /* caller holds the c
     cfg->_loaded_known    = cfg->window_placement_known;
 }
 
-void config_clear_warnings(Config* cfg)   // [lock]
+#ifndef WITHOUT_TESTS
+void test_config_clear_warnings(Config* cfg)   // [lock]
 {
     config_wlock(cfg);
     clear_warnings_locked(cfg);
     config_wunlock(cfg);
 }
+#endif // !WITHOUT_TESTS
 
 /* ------------------------------------------------------------ file i/o */
 
 /* The .ini path is part of the model, not a separate global: no lock. With no
  * path set, the .ini is the one named after the exe, next to it. */
-void config_set_path(Config* cfg, const char* path)
+#ifndef WITHOUT_TESTS
+void test_config_set_path(Config* cfg, const char* path)
 {
     free(cfg->_path);
     cfg->_path = path ? heap_strdup(path) : NULL;
 }
+#endif // !WITHOUT_TESTS
 
 const char* config_path(Config* cfg)
 {
@@ -149,13 +153,15 @@ bool config_save_at_session_end(Config* cfg)   // [lock]
     return wrote;
 }
 
-char* config_serialize(Config* cfg)   // [lock]
+#ifndef WITHOUT_TESTS
+char* test_config_serialize(Config* cfg)   // [lock]
 {
     config_rlock(cfg);
     char* out = serialize_locked(cfg);
     config_runlock(cfg);
     return out;
 }
+#endif // !WITHOUT_TESTS
 
 
 static void config_reset_locked(Config* cfg);
@@ -281,12 +287,14 @@ static void config_reset_locked(Config* cfg)   /* caller holds the config write 
     remember_loaded_geometry_locked(cfg);
 }
 
-void config_reset(Config* cfg)   // [lock]
+#ifndef WITHOUT_TESTS
+void test_config_reset(Config* cfg)   // [lock]
 {
     config_wlock(cfg);
     config_reset_locked(cfg);
     config_wunlock(cfg);
 }
+#endif // !WITHOUT_TESTS
 
 void config_init(Config* cfg)
 {
@@ -330,14 +338,7 @@ bool config_set(Config* cfg, const char* key, const char* value)   // [lock]
     return ok;
 }
 
-bool config_set_int(Config* cfg, const char* key, long long value)   // [lock]
-{
-    config_wlock(cfg);
-    bool ok = set_int_locked(cfg, key, value);
-    config_wunlock(cfg);
-    return ok;
-}
-
+#ifndef WITHOUT_TESTS
 /* Text is the only input path: a typed setter formats to canonical text and
  * goes through the same validation as the .ini parser. */
 static bool set_from_formatted(Config* cfg, const char* key, char* text)
@@ -349,8 +350,8 @@ static bool set_from_formatted(Config* cfg, const char* key, char* text)
 
 bool test_config_set_bool(Config* cfg, const char* key, bool v)    // [lock]
     { return set_from_formatted(cfg, key, heap_format("%s", v ? "true" : "false")); }
-bool test_config_set_int(Config* cfg, const char* key, int v)      // [lock]
-    { return set_from_formatted(cfg, key, heap_format("%d", v)); }
+bool test_config_set_int(Config* cfg, const char* key, long long v) // [lock]
+    { return set_from_formatted(cfg, key, heap_format("%lld", v)); }
 bool test_config_set_double(Config* cfg, const char* key, double v) // [lock]
     { return set_from_formatted(cfg, key, heap_format("%g", v)); }
 bool test_config_set_colour(Config* cfg, const char* key, color_bgr cl) // [lock]
@@ -368,6 +369,7 @@ void test_config_gpu_off(Config* cfg)   // [lock]
     config_set(cfg, "animation-gpu-rendering", "none");
     config_set(cfg, "video-gpu-rendering",     "none");
 }
+#endif // !WITHOUT_TESTS
 
 /* The zoom rule a media item's view starts with. */
 ZoomMode config_default_zoom(Config* cfg, MediaKind kind, bool animated)   // [lock]

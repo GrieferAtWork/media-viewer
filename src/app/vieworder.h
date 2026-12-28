@@ -70,7 +70,7 @@ int vo_seed(ViewOrder* order, const char** paths, int count, const char* initial
 /* Read a seed file and make its lines the order (closed, as with vo_seed).
  * `initial` is where the cursor lands; it need not be one of the lines. false
  * when the file cannot be read or holds no path. */
-bool vo_seed_from_file(ViewOrder* order, const char* path, const char* initial); // [lock]
+bool test_vo_seed_from_file(ViewOrder* order, const char* path, const char* initial); // [lock]
 #endif // !WITHOUT_TESTS
 
 /* true when a file name passes the view-order filter: the ';' separated

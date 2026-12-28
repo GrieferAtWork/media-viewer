@@ -168,7 +168,7 @@ the self-test builds read one.
 | entry point | behaviour |
 |---|---|
 | `heap_temp_path()` (`util.c`) | `GetTempPathW` as a heap UTF-8 string, ending in `\` |
-| `vo_seed_from_file(path, initial)` (self-test builds) | replaces the order with the file's lines, verbatim: no filtering, no path resolution, no existence check. The line terminator (`\n`, with an optional preceding `\r`) is the only thing removed; an empty line is skipped. The order is closed and the cursor lands on `initial` (index 0 when it is absent). false when the file cannot be read or holds no path |
+| `test_vo_seed_from_file(path, initial)` (self-test builds) | replaces the order with the file's lines, verbatim: no filtering, no path resolution, no existence check. The line terminator (`\n`, with an optional preceding `\r`) is the only thing removed; an empty line is skipped. The order is closed and the cursor lands on `initial` (index 0 when it is absent). false when the file cannot be read or holds no path |
 
 `--vo-seed=<file>` (`src/app/cli.c`, self-test builds) makes the viewer take its
 order from such a file instead of enumerating Explorer; when the file cannot be

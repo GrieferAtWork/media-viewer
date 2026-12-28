@@ -212,7 +212,7 @@ static void t13_4_audio_samples(Window* win)
     video = test_video_scene_dry(win, "video_av.mkv");
     if (!video) return;
     video_set_volume(video, 50);
-    expect(video_volume(video) == 50, "the volume is %d", video_volume(video));
+    expect(test_video_volume(video) == 50, "the volume is %d", test_video_volume(video));
     video_seek(video, 0);
     expect(test_video_wait_seek(video, 0, 900), "the restart after the seek decoded nothing: %s",
            video_error(video));
@@ -314,7 +314,7 @@ static void t13_6_streaming_bound(Window* win)
 
     expect(video_position_ms(video) == 12000, "playback only reached %d ms of the 60 s file",
            video_position_ms(video));
-    expect(!video_eof(video), "the whole 60 second fixture was read into memory");
+    expect(!test_video_eof(video), "the whole 60 second fixture was read into memory");
     expect(test_video_decoded_ms(video) <= 12000 + ahead + delay,
            "the decoder ran ahead to %d ms at position %d ms",
            test_video_decoded_ms(video), video_position_ms(video));
@@ -369,7 +369,7 @@ static void t13_8_video_without_audio(Window* win)
            test_audio_sample_count() - before);
     expect(test_video_pcm_samples(video) == 0, "the silent fixture buffered %d audio samples",
            test_video_pcm_samples(video));
-    expect(video_eof(video), "the silent fixture never reached the end");
+    expect(test_video_eof(video), "the silent fixture never reached the end");
     expect(!video_playing(video), "the silent fixture is still playing");
     expect(video_frame_delay_ms(video) == kFrameMs, "the silent fixture runs at %d ms per frame",
            video_frame_delay_ms(video));
@@ -800,7 +800,7 @@ static void t13_26_soft_loop(Window* win)
            test_video_decoded_ms(video), video_duration_ms(video));
     expect(test_video_run_ms(video) == kVideoMs, "the decoder rewound by %d ms",
            test_video_run_ms(video));
-    expect(!video_eof(video), "the loop left the container exhausted");
+    expect(!test_video_eof(video), "the loop left the container exhausted");
 
     /* The wrap: the clock and the sink start over, the decoded frames stay put. */
     advance_one_frame(video, win);

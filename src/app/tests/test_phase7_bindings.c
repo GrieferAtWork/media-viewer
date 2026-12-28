@@ -548,7 +548,7 @@ static void t7_87_separator_gesture_area(void)
            test_config_warning_count(cfg));
 
     config_set(cfg, "bind-auto-separator", "double_click_on_split_divider");
-    config_clear_warnings(cfg);
+    test_config_clear_warnings(cfg);
 }
 
 const Test phase7_binding_tests[] = {

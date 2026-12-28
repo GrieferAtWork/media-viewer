@@ -31,7 +31,7 @@ static void t1_10_window_position(void)
 
     expect(!config_window_placement_known(cfg),
            "a fresh config claims a remembered position");
-    char* ini = config_serialize(cfg);
+    char* ini = test_config_serialize(cfg);
     expect(strstr(ini, "window-x") == NULL,
            "the default file carries window-x/window-y although no placement is known");
     expect(strstr(ini, "window-maximized") == NULL,
@@ -64,10 +64,10 @@ static void t1_10_window_position(void)
     expect(config_save(cfg), "the remembered position was not written");
 
     /* Reload: the stored position is back. */
-    config_reset(cfg);
+    test_config_reset(cfg);
     test_config_gpu_off(cfg); /* the pane is d3d11 by default */
     expect(cfg->window_x == -1 && cfg->window_y == -1,
-           "config_reset() did not clear the remembered position");
+           "test_config_reset() did not clear the remembered position");
     expect(config_load_file(cfg, config_path(cfg)), "the position file did not reload");
     expect(cfg->window_x == nx && cfg->window_y == ny,
            "the remembered position came back as %d,%d",
@@ -89,7 +89,7 @@ static void t1_10_window_position(void)
            cfg->window_x, cfg->window_y);
     expect(!config_window_placement_known(cfg),
            "remember-position=false still claims a remembered position");
-    ini = config_serialize(cfg);
+    ini = test_config_serialize(cfg);
     expect(strstr(ini, "window-x") == NULL,
            "the serialised config still carries a position after forgetting it");
     free(ini);
@@ -199,7 +199,7 @@ static void t1_13_negative_position(void)
            "the origin was stored as %d,%d", cfg->window_x, cfg->window_y);
     expect(test_config_dirty(cfg), "a new position did not mark the config dirty");
 
-    char* text = config_serialize(cfg);
+    char* text = test_config_serialize(cfg);
     expect(strstr(text, "window-x=-300") != NULL, "the position serialised as '%s'", text);
     free(text);
 
@@ -347,7 +347,7 @@ static void t1_21_maximized_restore(void)
     /* Turning remembering off drops the show state along with the origin. */
     test_config_set_bool(cfg, "remember-position", false);
     expect(!cfg->window_maximized, "remember-position=false kept the show state");
-    char* ini = config_serialize(cfg);
+    char* ini = test_config_serialize(cfg);
     expect(strstr(ini, "window-maximized") == NULL,
            "the serialised config still carries a show state after forgetting it");
     free(ini);

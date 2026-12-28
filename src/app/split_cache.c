@@ -438,7 +438,7 @@ bool test_split_wait_cached(const MediaSplit* split, int timeout_ms)
             const PreloadCache* cache = cache_of(split, dir);
             for (int i = 0; i < cache->_count; ++i) {
                 Media* m = cache->_slots[i]._media;
-                if (m && !loader_wait_idle(media_loader(m), 100)) { at_rest = false; break; }
+                if (m && !test_loader_wait_idle(media_loader(m), 100)) { at_rest = false; break; }
             }
         }
 

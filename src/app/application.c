@@ -69,14 +69,14 @@ void app_fini(Application* app)
 }
 
 #ifndef WITHOUT_TESTS
-void app_set_session_file(Application* app, const char* path)
+void test_app_set_session_file(Application* app, const char* path)
 {
     app_assert(app != NULL);
     free(app->session_file);
     app->session_file = path ? heap_strdup(path) : NULL;
 }
 
-const char* app_session_file(Application* app)
+const char* test_app_session_file(Application* app)
 {
     app_assert(app != NULL);
     return app->session_file;

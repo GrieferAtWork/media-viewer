@@ -200,7 +200,7 @@ static void t40_5_session_end_writes_the_session(Window* win)
 {
     test_config_here("t40-5.ini");
     char* path = test_private_path("end-session.bin");
-    app_set_session_file(window_app(win), path);
+    test_app_set_session_file(window_app(win), path);
 
     char* a = test_private_path("end-a.png");
     char* b = test_private_path("end-b.png");
@@ -243,7 +243,7 @@ static void t40_6_no_session_when_off(Window* win)
 {
     test_config_here("t40-6.ini");
     char* path = test_private_path("off-session.bin");
-    app_set_session_file(window_app(win), path);
+    test_app_set_session_file(window_app(win), path);
 
     Config* cfg = window_config(win);
     config_set(cfg, "reopen-after-restart", "false");
@@ -313,13 +313,13 @@ static void t40_8_geometry_only_is_not_saved(Window* win)
     expect(test_config_dirty(cfg), "the geometry notes left the config clean");
     expect(test_config_dirty_window_only(cfg), "the geometry notes are not window-only");
 
-    char* text = config_serialize(cfg);
+    char* text = test_config_serialize(cfg);
     expect(text && strstr(text, "window-x=120") != NULL, "the placement is not in the text");
     free(text);
 
     expect(!config_save_at_session_end(cfg), "a geometry-only change was written at the session end");
 
-    text = config_serialize(cfg);
+    text = test_config_serialize(cfg);
     expect(text && strstr(text, "window-x=120") != NULL,
            "the session end changed the model it did not write");
     free(text);

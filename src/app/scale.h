@@ -21,7 +21,9 @@ typedef struct MediaBg {
 
 /* The colour of the media background at one screen pixel. Tiles are anchored
  * at the origin of the display area, so zooming and panning never move them. */
-color_bgr media_bg_colour(const MediaBg* bg, int screen_x, int screen_y);
+#ifndef WITHOUT_TESTS
+color_bgr test_media_bg_colour(const MediaBg* bg, int screen_x, int screen_y);
+#endif // !WITHOUT_TESTS
 
 /* Write `count` BGRA pixels with one pixel, using SSE2. Used by the stage fills
  * and by runs of media that need no blending. */
