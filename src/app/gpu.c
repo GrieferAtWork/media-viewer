@@ -902,5 +902,5 @@ void gpu_destroy(GpuRenderer* gpu)
     free(gpu);
 }
 
-HWND gpu_window(GpuRenderer* gpu)          { return gpu ? gpu->_pane : NULL; }
-ID3D11Device* gpu_device(GpuRenderer* gpu) { return gpu ? gpu->_device : NULL; }
+HWND gpu_window(GpuRenderer* gpu)          { app_assert(gpu); return gpu->_pane; }
+ID3D11Device* gpu_device(GpuRenderer* gpu) { app_assert(gpu); return gpu->_device; }
