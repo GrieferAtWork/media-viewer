@@ -41,10 +41,10 @@
 
 static void t42_1_off_by_default(Window* win)
 {
-    expect(strcmp(test_config_default_text("image-gpu-rendering"), "d3d11") == 0,
+    expect(strcmp(test_config_default_text("image-gpu-rendering"), "none") == 0,
            "the built-in default of image-gpu-rendering is \"%s\"",
            test_config_default_text("image-gpu-rendering"));
-    expect(strcmp(test_config_default_text("animation-gpu-rendering"), "d3d11") == 0,
+    expect(strcmp(test_config_default_text("animation-gpu-rendering"), "none") == 0,
            "the built-in default of animation-gpu-rendering is \"%s\"",
            test_config_default_text("animation-gpu-rendering"));
     expect(strcmp(test_config_default_text("video-gpu-rendering"), "d3d11") == 0,

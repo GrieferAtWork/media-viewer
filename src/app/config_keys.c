@@ -84,8 +84,8 @@ static const ConfigKey g_keys[] = {
     {"remember-text-position","Remember the caret line of a text file", CFG_BOOL, "true", OFF(remember_text_position), 0, 0, false, false, {NULL}, 0, 0, "general", "Behaviour", NULL},
     {"remember-layer-visibility","Remember which layers of a layered file were shown", CFG_BOOL, "true", OFF(remember_layer_visibility), 0, 0, false, false, {NULL}, 0, 0, "general", "Behaviour", NULL},
     {"loading-overlay-ms",    "Loading overlay delay",     CFG_INT,     "10",      OFF(loading_overlay_ms),      0,      60000, true,  true,  {NULL}, 0, 0, "general", "Behaviour", NULL},
-    {"image-gpu-rendering",     "Still-image media pane drawn by the GPU",   CFG_ENUM, "d3d11", OFF(gpu_rendering_image),    0,      1,     true,  false, {"none", "d3d11"}, 2, 0, "general", "Rendering", "Images"},
-    {"animation-gpu-rendering", "Animation media pane drawn by the GPU",     CFG_ENUM, "d3d11", OFF(gpu_rendering_animation), 0,      1,     true,  false, {"none", "d3d11"}, 2, 0, "general", "Rendering", "Animations"},
+    {"image-gpu-rendering",     "Still-image media pane drawn by the GPU",   CFG_ENUM, "none",  OFF(gpu_rendering_image),    0,      1,     true,  false, {"none", "d3d11"}, 2, 0, "general", "Rendering", "Images"},
+    {"animation-gpu-rendering", "Animation media pane drawn by the GPU",     CFG_ENUM, "none",  OFF(gpu_rendering_animation), 0,      1,     true,  false, {"none", "d3d11"}, 2, 0, "general", "Rendering", "Animations"},
     {"video-gpu-rendering",     "Video media pane drawn by the GPU",         CFG_ENUM, "d3d11", OFF(gpu_rendering_video),     0,      1,     true,  false, {"none", "d3d11"}, 2, 0, "general", "Rendering", "Videos"},
 
     {"bar-position",          "Control bar position",      CFG_ENUM,    "bottom",  OFF(bar_position),          0,      3,     true, false,

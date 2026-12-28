@@ -14,10 +14,10 @@ the main window's composite buffer as before.
 
 ## Coming up and being put aside
 
-`image-gpu-rendering`, `animation-gpu-rendering` and `video-gpu-rendering` (each
-default `d3d11`) decide per window whether the pane draws the media rect of a
-still image, a media whose frames advance, or a video; `none` keeps the CPU
-composite for that type. Only the media object on the pane settles which type
+`image-gpu-rendering` and `animation-gpu-rendering` (default `none`) and
+`video-gpu-rendering` (default `d3d11`) decide per window whether the pane draws the
+media rect of a still image, a media whose frames advance, or a video; `none` keeps
+the CPU composite for that type. Only the media object on the pane settles which type
 applies: its kind, and whether its frames advance. A pane holding no media has no
 type of its own and stays with the CPU. `render_gpu_visible(render)` returns the
 renderer only while that media's key is `d3d11`, `NULL` when Direct3D cannot be

@@ -204,7 +204,7 @@ static void t11_14_names_that_do_not_pair(Window* win)
     expect(!pane || !test_textview_is_showing(pane), "the pane survived a layout of none");
     test_frame_free(f);
     test_config_reset(cfg);
-    test_config_gpu_off(cfg); /* the pane is d3d11 by default */
+    test_config_gpu_off(cfg); /* the video pane is d3d11 by default */
 
     /* The stem match is case-insensitive. */
     f = load_unit(win, "PairCaps.PNG", "paircaps.txt");

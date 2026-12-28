@@ -231,7 +231,7 @@ static bool test_attempt(const Test *test, long long *elapsed_out, bool force_re
     config_set(cfg, "video-hardware-decode",  "none");
     /* The media pane is composed by the CPU in every test but the ones that turn
      * the GPU path on themselves. */
-    test_config_gpu_off(cfg);
+    config_set(cfg, "video-gpu-rendering",    "none");
     /* The bar takes client area from the media: tests that measure the display area
      * from the client size set the visibility themselves. */
     config_set(cfg, "control-bar-visibility", "never");

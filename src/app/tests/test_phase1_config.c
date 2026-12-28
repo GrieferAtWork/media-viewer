@@ -69,8 +69,8 @@ static const struct { const char* key; const char* def; } g_documented[] = {
     {"media-background-mode", "checkerboard"},
     {"media-background",      "display-background"},
     {"checker-tile",          "16"},
-    {"image-gpu-rendering",     "d3d11"},
-    {"animation-gpu-rendering", "d3d11"},
+    {"image-gpu-rendering",     "none"},
+    {"animation-gpu-rendering", "none"},
     {"video-gpu-rendering",     "d3d11"},
 
     {"window-width",          "800"},
