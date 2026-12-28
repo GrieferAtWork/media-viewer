@@ -66,6 +66,23 @@ runs only when the queue holds no further `WM_INPUT` or `WM_POINTERUPDATE` …
 There is no `touchscreen`-specific config key: the messages only arrive when a
 digitizer exists.
 
+## Taps
+
+`_downs` keeps, per contact, the point it came down on. When a contact lifts and
+it is the only one down, it is a **tap** if it never moved more than
+`TAP_SLACK_PIXELS` (4) from that point; a contact that travelled is a drag and
+taps nothing. The lift calls `input_handle_touch_tap(window, x, y, paired)`,
+which runs the `tap` gesture (`GEST_TAP`) at that client point.
+
+A tap is the second of a pair when the previous tap landed within
+`DOUBLE_TAP_RADIUS_PIXELS` (10) of it and no more than `GetDoubleClickTime()`
+milliseconds have passed; then the `double_tap` gesture (`GEST_DOUBLE_TAP`) runs
+on top of the tap gesture, the way a mouse double-click runs its click gesture
+too. `_tap_x`, `_tap_y` and `_tap_tick` hold the last tap.
+
+Tap bindings are written like mouse ones: `tap_on_display`,
+`double_tap_on_split_divider`, `tap_anywhere` (doc/config.md).
+
 ## Self-tests
 
 Pointer messages are posted to a mock window with
@@ -73,5 +90,6 @@ Pointer messages are posted to a mock window with
 and a screen position obtained with `app_ClientToScreen`; `test_input_pump`
 dispatches them. `test_touch_contact_count` reads the contacts down,
 `test_touchscreen_reset` clears the screen. T43.1 - T43.9 fold posted contacts
-directly; T43.10 sends them to the media pane's own window and checks the
+directly, T43.12 - T43.17 the tap and double-tap gestures through the binding
+table, T43.10 sends messages to the media pane's own window and checks the
 forwarding (`doc/gpu.md`).

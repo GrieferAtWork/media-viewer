@@ -9,10 +9,14 @@
 #include "test_phase42_helpers.h"
 
 #include "../config.h"
+#include "../input.h"
 #include "../media.h"
 #include "../render.h"
+#include "../split.h"
 #include "../touchscreen.h"
 #include "../transform.h"
+#include "../ui_bar.h"
+#include "../vieworder.h"
 #include "../window.h"
 
 #include <string.h>
@@ -393,6 +397,204 @@ static void t43_11_lifted_fingers_do_not_stay_down(Window* win)
     test_frame_free(f);
 }
 
+/* A finger pressed and lifted at the same point: a tap. */
+static void touch_tap(Window* win, ULONG id, int x, int y)
+{
+    touch_down(win, id, x, y);
+    touch_up(win, id, x, y);
+}
+
+/* The middle of the display area, in client pixels. */
+static void display_middle(Window* win, int* x, int* y)
+{
+    BarAreas areas;
+    test_client_areas(win, &areas);
+    *x = (areas.display.left + areas.display.right) / 2;
+    *y = (areas.display.top + areas.display.bottom) / 2;
+}
+
+/* -------------------------------------------------------------- T43.12 */
+
+/* A finger that comes down and up on the media without moving is a tap, so
+ * whatever the config binds to `tap_on_display` runs. */
+static void t43_12_a_tap_on_the_display_runs_its_binding(Window* win)
+{
+    Frame* f = touch_scene(win, 800, 600);
+    config_set(window_config(win), "bind-fullscreen", "tap_on_display");
+
+    int x, y;
+    display_middle(win, &x, &y);
+    touch_tap(win, 1, x, y);
+
+    expect(test_input_command_exec_count(win, CMD_TOGGLE_FULLSCREEN) == 1,
+           "the tap ran the fullscreen command %d times",
+           test_input_command_exec_count(win, CMD_TOGGLE_FULLSCREEN));
+
+    test_frame_free(f);
+}
+
+/* -------------------------------------------------------------- T43.13 */
+
+/* The second tap at the same spot is a tap and a double tap, the way a mouse
+ * double-click is a click of its second press too. */
+static void t43_13_two_taps_at_one_spot_pair(Window* win)
+{
+    Frame* f = touch_scene(win, 800, 600);
+    Config* cfg = window_config(win);
+    config_set(cfg, "bind-zoom-cycle", "tap_on_display");
+    config_set(cfg, "bind-fullscreen", "double_tap_on_display");
+
+    int x, y;
+    display_middle(win, &x, &y);
+
+    touch_tap(win, 1, x, y);
+    expect(test_input_command_exec_count(win, CMD_ZOOM_CYCLE) == 1, "the first tap was no tap");
+    expect(test_input_command_exec_count(win, CMD_TOGGLE_FULLSCREEN) == 0,
+           "one tap alone counted as a double tap");
+
+    touch_tap(win, 2, x, y);
+    expect(test_input_command_exec_count(win, CMD_ZOOM_CYCLE) == 2, "the second tap was no tap");
+    expect(test_input_command_exec_count(win, CMD_TOGGLE_FULLSCREEN) == 1,
+           "the pair of taps was no double tap");
+
+    test_frame_free(f);
+}
+
+/* -------------------------------------------------------------- T43.14 */
+
+/* Two taps far apart are two taps, not a pair. */
+static void t43_14_taps_far_apart_are_not_a_pair(Window* win)
+{
+    Frame* f = touch_scene(win, 800, 600);
+    Config* cfg = window_config(win);
+    config_set(cfg, "bind-zoom-cycle", "tap_on_display");
+    config_set(cfg, "bind-fullscreen", "double_tap_on_display");
+
+    int x, y;
+    display_middle(win, &x, &y);
+
+    touch_tap(win, 1, x - 300, y);
+    touch_tap(win, 2, x + 300, y);
+
+    expect(test_input_command_exec_count(win, CMD_ZOOM_CYCLE) == 2,
+           "only %d of the two distant taps ran as a tap",
+           test_input_command_exec_count(win, CMD_ZOOM_CYCLE));
+    expect(test_input_command_exec_count(win, CMD_TOGGLE_FULLSCREEN) == 0,
+           "two taps 600 pixels apart counted as a double tap");
+
+    test_frame_free(f);
+}
+
+/* -------------------------------------------------------------- T43.15 */
+
+/* A finger that travelled is a drag: it pans, it does not tap. */
+static void t43_15_a_dragged_finger_is_no_tap(Window* win)
+{
+    Frame* f = touch_scene(win, 800, 600);
+    config_set(window_config(win), "bind-fullscreen", "tap_on_display");
+
+    int x, y;
+    display_middle(win, &x, &y);
+    MediaRect before = test_display_rect(win);
+
+    touch_down(win, 1, x, y);
+    touch_move(win, 1, x + 100, y);
+    touch_up(win, 1, x + 100, y);
+
+    expect(test_input_command_exec_count(win, CMD_TOGGLE_FULLSCREEN) == 0,
+           "the finger that moved 100 pixels tapped");
+    expect(test_display_rect(win).x0 == before.x0 + 100,
+           "the drag moved the media by %d pixels", test_display_rect(win).x0 - before.x0);
+
+    test_frame_free(f);
+}
+
+/* -------------------------------------------------------------- T43.16 */
+
+/* A tap in the control-bar band is a tap, but not one on the display: the band
+ * is UI, not media. */
+static void t43_16_a_tap_in_the_band_is_not_on_the_display(Window* win)
+{
+    Frame* f = touch_scene(win, 800, 600);
+    Config* cfg = window_config(win);
+    config_set(cfg, "control-bar-visibility", "always");
+    config_set(cfg, "bind-fullscreen", "tap_on_display");
+    config_set(cfg, "bind-zoom-cycle", "tap");
+    ui_invalidate(window_render(win));
+
+    BarAreas areas;
+    test_client_areas(win, &areas);
+    expect(areas.band.right > areas.band.left, "the control bar has no band");
+
+    touch_tap(win, 1, (areas.band.left + areas.band.right) / 2,
+                      (areas.band.top + areas.band.bottom) / 2);
+
+    expect(test_input_command_exec_count(win, CMD_TOGGLE_FULLSCREEN) == 0,
+           "a tap in the band counted as a tap on the display");
+    expect(test_input_command_exec_count(win, CMD_ZOOM_CYCLE) == 1,
+           "the tap in the band was no tap at all");
+
+    test_frame_free(f);
+}
+
+/* -------------------------------------------------------------- T43.17 */
+
+/* A media file and its description beside it are one unit: two taps on the
+ * separator between them are the double tap of the split divider. */
+static void t43_17_a_double_tap_on_the_split_divider(Window* win)
+{
+    require_fixture_pair_png();
+    require_fixture_pair_txt();
+
+    char* media = fixture_path("pair.png");
+    char* text  = fixture_path("pair.txt");
+    const char* order[2] = { media, text };
+
+    window_set_size(win, 800, 600);
+    vo_seed(window_view_order(win), order, 2, media);
+    render_show(window_render(win), media);
+    test_split_wait_loaded(render_split(window_render(win)));
+    for (int i = 0; i < 4; ++i) ui_invalidate(window_render(win));
+    free(media);
+    free(text);
+
+    expect(split_active(render_split(window_render(win))), "the pair is not a unit: %s",
+           test_split_side_b_error(render_split(window_render(win))));
+    test_touchscreen_reset(window_touchscreen(win));
+    config_set(window_config(win), "bind-auto-separator", "double_tap_on_split_divider");
+
+    BarAreas areas;
+    test_client_areas(win, &areas);
+
+    int divider_y = (areas.display.top + areas.display.bottom) / 2;
+    int divider_x = 0;
+    bool found = false;
+    for (int x = areas.display.left; x < areas.display.right; ++x)
+        if (split_separator_grab(render_split(window_render(win)), x, divider_y)) {
+            divider_x = x;
+            found = true;
+            break;
+        }
+    expect(found, "the separator holds no finger");
+
+    touch_send_on(win, window_handle(win), WM_POINTERDOWN, 1,
+                  POINTER_MESSAGE_FLAG_INCONTACT | POINTER_MESSAGE_FLAG_FIRSTBUTTON,
+                  divider_x, divider_y);
+    touch_send_on(win, window_handle(win), WM_POINTERUP, 1, POINTER_MESSAGE_FLAG_INRANGE,
+                  divider_x, divider_y);
+    expect(test_input_command_exec_count(win, CMD_AUTO_SEPARATOR) == 0,
+           "a single tap on the divider placed the separator");
+
+    touch_send_on(win, window_handle(win), WM_POINTERDOWN, 2,
+                  POINTER_MESSAGE_FLAG_INCONTACT | POINTER_MESSAGE_FLAG_FIRSTBUTTON,
+                  divider_x, divider_y);
+    touch_send_on(win, window_handle(win), WM_POINTERUP, 2, POINTER_MESSAGE_FLAG_INRANGE,
+                  divider_x, divider_y);
+    expect(test_input_command_exec_count(win, CMD_AUTO_SEPARATOR) == 1,
+           "the double tap on the divider ran the command %d times",
+           test_input_command_exec_count(win, CMD_AUTO_SEPARATOR));
+}
+
 const Test phase43_touch_tests[] = {
     INTEGRATION_TEST("T43.1", "touch contacts are tracked",                         t43_1_contacts_are_tracked),
     INTEGRATION_TEST("T43.2", "one finger pans the view with its motion",           t43_2_one_finger_pans),
@@ -405,5 +607,11 @@ const Test phase43_touch_tests[] = {
     INTEGRATION_TEST("T43.9", "a burst of contacts repaints once",                  t43_9_repaint_waits_for_the_last_contact),
     REAL_INTEGRATION_TEST("T43.10", "a finger on the media pane pans the media",   t43_10_a_finger_on_the_pane_pans_the_media),
     INTEGRATION_TEST("T43.11", "a lifted finger stops being a contact",            t43_11_lifted_fingers_do_not_stay_down),
+    INTEGRATION_TEST("T43.12", "a tap on the display runs its binding",            t43_12_a_tap_on_the_display_runs_its_binding),
+    INTEGRATION_TEST("T43.13", "two taps at one spot pair into a double tap",      t43_13_two_taps_at_one_spot_pair),
+    INTEGRATION_TEST("T43.14", "taps far apart are not a pair",                    t43_14_taps_far_apart_are_not_a_pair),
+    INTEGRATION_TEST("T43.15", "a dragged finger is no tap",                       t43_15_a_dragged_finger_is_no_tap),
+    INTEGRATION_TEST("T43.16", "a tap in the band is not on the display",          t43_16_a_tap_in_the_band_is_not_on_the_display),
+    REAL_INTEGRATION_TEST("T43.17", "a double tap on the split divider",           t43_17_a_double_tap_on_the_split_divider),
     TEST_TABLE_END
 };

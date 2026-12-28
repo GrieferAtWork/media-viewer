@@ -389,9 +389,10 @@ self-test suite is (`WITHOUT_TESTS` drops them). `WM_KEYDOWN` walks the config
 binding table and runs every command whose trigger matches (`doc/config.md`); `WM_KEYUP`
 clears the modifier bits tracked from `VK_CONTROL`/`VK_SHIFT`/`VK_MENU` (the GUI uses
 `GetAsyncKeyState`). Neither reaches `input_handle_key*` while the text pane has focus,
-so the caret keeps the arrow keys (`doc/textview.md`). Mouse gestures go through the same
-table: a left release, a double-click, and the press or double-click of the right, middle
-or X button (`XBUTTON1` = back, `XBUTTON2` = forward). `gesture_area()` classifies the
+so the caret keeps the arrow keys (`doc/textview.md`). Pointer gestures go through the same
+table: a left release, a double-click, the press or double-click of the right, middle
+or X button (`XBUTTON1` = back, `XBUTTON2` = forward), and a finger lift that never
+moved (tap, and double tap for a second tap of a pair - `doc/touchscreen.md`). `gesture_area()` classifies the
 pointer as `AREA_SEPARATOR` (within grab distance of a split separator), `AREA_DISPLAY`
 (above `ui_bar_band_top` and not on the separator) or `AREA_ANY` (the band), and a
 binding's area suffix decides which of them it matches. Bar buttons

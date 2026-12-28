@@ -3,6 +3,7 @@
 
 #include "touchscreen.h"
 
+#include "input.h"
 #include "stubs.h"
 #include "util.h"
 #include "window.h"
@@ -18,45 +19,73 @@
  * the window's gesture after every message. doc/touchscreen.md.
  * -------------------------------------------------------------------------- */
 
-static GestureContact* contact_of(TouchScreen* t, ULONG id)
+/* A finger that lifted having moved no further than this from the point it came
+ * down on is a tap; further than it is a drag. */
+#define TAP_SLACK_PIXELS 4
+
+/* A second tap within this many pixels of the previous one is its pair. */
+#define DOUBLE_TAP_RADIUS_PIXELS 10
+
+static int contact_index(const TouchScreen* t, ULONG id)
 {
     for (int i = 0; i < t->_contact_count; ++i)
-        if (t->_contacts[i].id == id) return &t->_contacts[i];
-    return NULL;
+        if (t->_contacts[i].id == id) return i;
+    return -1;
 }
 
-/* The contact `id` holds, adding it when it is not down yet. NULL when the list
- * could not grow. */
-static GestureContact* contact_down(TouchScreen* t, ULONG id)
+/* Room for `cap` contacts in both lists. false when the heap refused it. */
+static bool contacts_reserve(TouchScreen* t, int cap)
 {
-    GestureContact* found = contact_of(t, id);
-    if (found) return found;
+    if (t->_contact_count < t->_contact_cap) return true;
 
-    if (t->_contact_count >= t->_contact_cap) {
-        int cap = t->_contact_cap ? t->_contact_cap * 2 : 4;
-        GestureContact* grown = malloc(sizeof(GestureContact) * (size_t)cap);
-        if (!grown) return NULL;
-        if (t->_contact_count)
-            memcpy(grown, t->_contacts, sizeof(GestureContact) * (size_t)t->_contact_count);
-        free(t->_contacts);
-        t->_contacts = grown;
-        t->_contact_cap = cap;
+    GestureContact* contacts = malloc(sizeof(GestureContact) * (size_t)cap);
+    GestureContact* downs = malloc(sizeof(GestureContact) * (size_t)cap);
+    if (!contacts || !downs) {
+        free(contacts);
+        free(downs);
+        return false;
     }
+
+    if (t->_contact_count) {
+        memcpy(contacts, t->_contacts, sizeof(GestureContact) * (size_t)t->_contact_count);
+        memcpy(downs, t->_downs, sizeof(GestureContact) * (size_t)t->_contact_count);
+    }
+
+    free(t->_contacts);
+    free(t->_downs);
+    t->_contacts = contacts;
+    t->_downs = downs;
+    t->_contact_cap = cap;
+    return true;
+}
+
+/* The contact `id` at the point `where`, adding it when it is not down yet. NULL
+ * when the list could not grow. */
+static GestureContact* contact_down(TouchScreen* t, ULONG id, long long x_mp, long long y_mp)
+{
+    int i = contact_index(t, id);
+    if (i >= 0) return &t->_contacts[i];
+
+    if (!contacts_reserve(t, t->_contact_cap ? t->_contact_cap * 2 : 4)) return NULL;
 
     GestureContact* added = &t->_contacts[t->_contact_count++];
     added->id = id;
-    added->x_mp = 0;
-    added->y_mp = 0;
+    added->x_mp = x_mp;
+    added->y_mp = y_mp;
+    t->_downs[t->_contact_count - 1] = *added;
     return added;
 }
 
 static void contact_up(TouchScreen* t, ULONG id)
 {
-    GestureContact* found = contact_of(t, id);
-    if (!found) return;
+    int i = contact_index(t, id);
+    if (i < 0) return;
 
     int last = --t->_contact_count;
-    if (found != &t->_contacts[last]) *found = t->_contacts[last];
+    if (i != last) {
+        t->_contacts[i] = t->_contacts[last];
+        t->_downs[i] = t->_downs[last];
+    }
 }
 
 /* Is this pointer a finger? A mouse or a pen pointer is not. In the self-test
@@ -92,6 +121,28 @@ static void fold_contacts(TouchScreen* t)
     gesture_apply(&t->_gesture, t->_contacts, t->_contact_count, anchored, anchor_x, anchor_y);
 }
 
+/* The finger at `i` stayed where it came down: its lift is a tap. */
+static bool contact_is_tap(const TouchScreen* t, int i)
+{
+    long long slack = (long long)TAP_SLACK_PIXELS * MP_PER_PIXEL;
+    return llabs(t->_contacts[i].x_mp - t->_downs[i].x_mp) <= slack &&
+           llabs(t->_contacts[i].y_mp - t->_downs[i].y_mp) <= slack;
+}
+
+/* Is the tap at (`x`, `y`) the second of a pair? The pairing window is the
+ * system's double-click time. */
+static bool tap_pairs_with(const TouchScreen* t, int x, int y)
+{
+    if (!t->_tap_pending) return false;
+
+    long long dx = (long long)t->_tap_x - x;
+    long long dy = (long long)t->_tap_y - y;
+    if (dx * dx + dy * dy > (long long)DOUBLE_TAP_RADIUS_PIXELS * DOUBLE_TAP_RADIUS_PIXELS)
+        return false;
+
+    return GetTickCount64() - t->_tap_tick <= (unsigned long long)GetDoubleClickTime();
+}
+
 void touchscreen_init(TouchScreen* t, Window* owner_window)
 {
     app_assert(t != NULL);
@@ -108,6 +159,7 @@ void touchscreen_fini(TouchScreen* t)
 
     gesture_fini(&t->_gesture);
     free(t->_contacts);
+    free(t->_downs);
     DBG_memset(t, sizeof(TouchScreen));
 }
 
@@ -122,8 +174,22 @@ void touchscreen_handle_pointer(TouchScreen* t, UINT message, WPARAM wp, LPARAM 
     /* A pointer that broke contact or left range no longer carries the in-contact
      * flag, so these are checked before it. */
     if (message == WM_POINTERUP || message == WM_POINTERLEAVE) {
+        int i = contact_index(t, id);
+        bool tap = i >= 0 && t->_contact_count == 1 && contact_is_tap(t, i);
+        int x = i >= 0 ? (int)llround((double)t->_contacts[i].x_mp / (double)MP_PER_PIXEL) : 0;
+        int y = i >= 0 ? (int)llround((double)t->_contacts[i].y_mp / (double)MP_PER_PIXEL) : 0;
+
         contact_up(t, id);
         fold_contacts(t);
+
+        if (!tap) return;
+
+        bool paired = tap_pairs_with(t, x, y);
+        t->_tap_x = x;
+        t->_tap_y = y;
+        t->_tap_tick = GetTickCount64();
+        t->_tap_pending = true;
+        input_handle_touch_tap(t->_owner_window, x, y, paired);
         return;
     }
 
@@ -135,7 +201,8 @@ void touchscreen_handle_pointer(TouchScreen* t, UINT message, WPARAM wp, LPARAM 
     if (!app_ScreenToClient(window_app(t->_owner_window), window_handle(t->_owner_window), &p))
         return;
 
-    GestureContact* contact = contact_down(t, id);
+    GestureContact* contact = contact_down(t, id, (long long)p.x * MP_PER_PIXEL,
+                                          (long long)p.y * MP_PER_PIXEL);
     if (!contact) return;
 
     contact->x_mp = (long long)p.x * MP_PER_PIXEL;
@@ -155,5 +222,6 @@ void test_touchscreen_reset(TouchScreen* t)
     app_assert(t != NULL);
     gesture_reset(&t->_gesture);
     t->_contact_count = 0;
+    t->_tap_pending = false;
 }
 #endif // !WITHOUT_TESTS

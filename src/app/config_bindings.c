@@ -101,7 +101,7 @@ static const char* vk_to_name(int vk, char* letter)
     return "none";
 }
 
-/* Mouse gestures a binding can name. The area suffix is separate: "_anywhere"
+/* Pointer gestures a binding can name. The area suffix is separate: "_anywhere"
  * (the default), "_on_display" and "_on_split_divider". */
 static const struct { const char* name; int gesture; } g_gesture_names[] = {
     {"left_click",    GEST_LEFT_CLICK},
@@ -110,6 +110,8 @@ static const struct { const char* name; int gesture; } g_gesture_names[] = {
     {"double_click",  GEST_DOUBLE_CLICK},
     {"mouse_back",    GEST_BACK_BUTTON},
     {"mouse_forward", GEST_FORWARD_BUTTON},
+    {"tap",           GEST_TAP},
+    {"double_tap",    GEST_DOUBLE_TAP},
 };
 
 static const char* gesture_name(int gesture)

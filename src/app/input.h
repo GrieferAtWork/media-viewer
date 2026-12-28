@@ -107,7 +107,7 @@ typedef enum TriggerKind {
     TRIG_MOUSE
 } TriggerKind;
 
-/* A mouse gesture: a completed press of one of the buttons. */
+/* A pointer gesture: a completed press of a mouse button, or a finger tap. */
 typedef enum MouseGesture {
     GEST_LEFT_CLICK = 0,
     GEST_RIGHT_CLICK,
@@ -115,6 +115,8 @@ typedef enum MouseGesture {
     GEST_DOUBLE_CLICK,
     GEST_BACK_BUTTON,      /* the mouse "back" button   (XBUTTON1) */
     GEST_FORWARD_BUTTON,   /* the mouse "forward" button (XBUTTON2) */
+    GEST_TAP,              /* a finger down and up without leaving a mark */
+    GEST_DOUBLE_TAP,       /* the second tap of a pair of taps */
     GEST_COUNT
 } MouseGesture;
 
@@ -190,6 +192,9 @@ void input_handle_mouse_up(Window* win, int x, int y);
  * arrow everywhere else. */
 HCURSOR input_cursor_at(Window* win, int x, int y);
 void input_handle_double_click(Window* win, int x, int y);
+void input_handle_touch_tap(Window* win, int x, int y, bool paired);
+/* the tap gesture at the client point, plus the double-tap gesture when this tap
+ * is the second of a pair (doc/touchscreen.md) */
 void input_handle_right_click(Window* win, int x, int y);          /* the menu, unless it is bound */
 void input_handle_middle_click(Window* win, int x, int y);         /* the gesture, and the zoom mode */
 void input_handle_middle_release(Window* win, int x, int y);       /* ends the zoom mode */

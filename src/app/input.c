@@ -565,6 +565,19 @@ void input_handle_double_click(Window* win, int x, int y)
     run_gesture_bindings(win, GEST_DOUBLE_CLICK, x, y);
 }
 
+/* A finger that came down and up on the window without moving: the tap gesture
+ * runs at that client point. A tap that pairs with the one before it runs the
+ * double-tap gesture on top of it, the way a mouse double-click runs the click
+ * gesture of its second press too. */
+void input_handle_touch_tap(Window* win, int x, int y, bool paired)
+{
+    TextView* pane = render_textview(window_render(win));
+    if (pane) textview_clear_focus(pane);
+
+    run_gesture_bindings(win, GEST_TAP, x, y);
+    if (paired) run_gesture_bindings(win, GEST_DOUBLE_TAP, x, y);
+}
+
 /* Right-click: bound to a command it runs that command, otherwise it opens the
  * context menu at the pointer. */
 void input_handle_right_click(Window* win, int x, int y)

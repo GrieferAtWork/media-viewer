@@ -19,13 +19,17 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
  * doc/touchscreen.md.
  * -------------------------------------------------------------------------- */
 
-/* The gesture state and the contacts currently down. Members belong to
- * touchscreen.c. */
+/* The gesture state, the contacts currently down and the tap pairing. Members
+ * belong to touchscreen.c. */
 typedef struct TouchScreen {
     Gesture         _gesture;         /* the view the contacts fold into */
     GestureContact* _contacts;        /* [0.._contact_count] [owned] the pointers held down */
+    GestureContact* _downs;           /* [0.._contact_count] [owned] where each came down */
     int             _contact_count;
     int             _contact_cap;
+    int             _tap_x, _tap_y;   /* [valid_if(_tap_pending)] the last tap, client pixels */
+    bool            _tap_pending;     /* that tap can still be the second of a pair */
+    unsigned long long _tap_tick;     /* [valid_if(_tap_pending)] the tick it landed at */
     Window*         _owner_window;    /* [1..1] [const] the window whose messages these are */
 } TouchScreen;
 

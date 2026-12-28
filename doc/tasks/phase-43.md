@@ -37,5 +37,15 @@ drags it, two fingers drag and pinch it, continuously and without steps.
   window reach the owning window unmapped, so the contact moves the media by its screen delta.
 - `T43.11 a lifted finger stops being a contact` — three down/move/up cycles in a row each
   pan by that finger's own motion, each lift leaves no contact and no zoom.
+- `T43.12 a tap on the display runs its binding` — a finger down and up in the display area
+  runs what `bind-*` lists as `tap_on_display`.
+- `T43.13 two taps at one spot pair into a double tap` — the first tap is only a tap, the
+  second at the same point runs the tap command again and the double-tap command once.
+- `T43.14 taps far apart are not a pair` — two taps 600 px apart are two taps, no double tap.
+- `T43.15 a dragged finger is no tap` — a finger that travels 100 px pans and taps nothing.
+- `T43.16 a tap in the band is not on the display` — a tap on the control-bar band matches
+  `tap` but not `tap_on_display`.
+- `T43.17 a double tap on the split divider` — two taps on the separator between a media file
+  and its description run the auto-position command once; a single tap runs nothing.
 
 **Commit.**

@@ -248,7 +248,7 @@ and warns.
 | Trigger | Written as |
 |---|---|
 | key | modifiers `ctrl`/`control`, `shift`, `alt`/`menu` joined by `+`, then exactly one key: a name (`left`, `f11`, `plus`, `media_next`), a single letter/digit, or a character (`,`, `.`, `+`) |
-| mouse gesture | `left_click`, `right_click`, `middle_click`, `double_click`, `mouse_back`, `mouse_forward`, with optional suffix `_anywhere` (default), `_on_display` or `_on_split_divider` |
+| mouse or touch gesture | `left_click`, `right_click`, `middle_click`, `double_click`, `mouse_back`, `mouse_forward`, `tap`, `double_tap`, with optional suffix `_anywhere` (default), `_on_display` or `_on_split_divider` |
 | none | `none` or empty |
 
 Key names: arrows, `home`, `end`, `pageup`, `pagedown`, `esc`/`escape`, `space`,
@@ -272,14 +272,14 @@ wheel is not a binding: it always zooms about the cursor.
 | Key | Default triggers | Command |
 |---|---|---|
 | `bind-prev` / `bind-next` | `mouse_back, left, media_prev` / `mouse_forward, right, media_next` | prev / next media |
-| `bind-play-pause` | `space, k, left_click_on_display, media_play_pause` | play/pause |
+| `bind-play-pause` | `space, k, left_click_on_display, tap_on_display, media_play_pause` | play/pause |
 | `bind-prev-frame` / `bind-next-frame` | `comma` / `period` | step one frame, pausing playback |
 | `bind-seek-back` / `bind-seek-forward` | `j` / `l` | jump `seek-step-seconds` along the run |
-| `bind-fullscreen` | `f11, f, double_click_on_display` | toggle fullscreen |
+| `bind-fullscreen` | `f11, f, double_click_on_display, double_tap_on_display` | toggle fullscreen |
 | `bind-exit-fullscreen` | `esc` | leave fullscreen |
 | `bind-zoom-cycle` / `bind-zoom-in` / `bind-zoom-out` | `o` / `plus` / `minus` | zoom |
 | `bind-pan-up` / `bind-pan-down` / `bind-pan-left` / `bind-pan-right` | `w` / `s` / `a` / `d` | pan |
-| `bind-auto-separator` | `double_click_on_split_divider` | place the split separator at the media's aspect ratio |
+| `bind-auto-separator` | `double_click_on_split_divider, double_tap_on_split_divider` | place the split separator at the media's aspect ratio |
 | `bind-reset-layers` | `none` | put every layer of a layered picture back to the visibility the file gives |
 | `bind-volume-up` / `bind-volume-down` / `bind-mute` | `volume_up` / `volume_down` / `m, volume_mute` | volume |
 | `bind-rename` / `bind-explorer` / `bind-copy-filename` / `bind-copy-reference` / `bind-move-to-trash` | `f2` / `u` / `ctrl+c` / `ctrl+shift+c` / `delete` | file actions |
