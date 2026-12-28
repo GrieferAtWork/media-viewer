@@ -79,8 +79,7 @@ static void touch_move(Window* win, ULONG id, int x, int y)
 
 static void touch_up(Window* win, ULONG id, int x, int y)
 {
-    touch_post(win, WM_POINTERUP, id,
-               POINTER_MESSAGE_FLAG_INCONTACT | POINTER_MESSAGE_FLAG_FIRSTBUTTON, x, y);
+    touch_post(win, WM_POINTERUP, id, POINTER_MESSAGE_FLAG_INRANGE, x, y);
 }
 
 /* -------------------------------------------------------------- T43.1 */
@@ -364,6 +363,36 @@ static void t43_10_a_finger_on_the_pane_pans_the_media(Window* win)
     test_frame_free(f);
 }
 
+/* -------------------------------------------------------------- T43.11 */
+
+/* A finger that lifted is gone: the next finger to touch pans by its own motion,
+ * and so does every finger after it. */
+static void t43_11_lifted_fingers_do_not_stay_down(Window* win)
+{
+    Frame* f = touch_scene(win, 800, 600);
+
+    for (ULONG id = 1; id <= 3; ++id) {
+        touch_down(win, id, 200, 200);
+        MediaRect before = test_display_rect(win);
+
+        touch_move(win, id, 260, 240);              /* one finger: +60, +40 */
+        MediaRect after = test_display_rect(win);
+        expect(after.x0 == before.x0 + 60 && after.y0 == before.y0 + 40,
+               "finger %lu moved the media to (%d,%d)",
+               id, after.x0 - before.x0, after.y0 - before.y0);
+
+        long long zn, zd;
+        transform_zoom_rational(media_view(render_media(window_render(win))), &zn, &zd);
+        expect(zn == 1 && zd == 1, "finger %lu alone zoomed to %lld/%lld", id, zn, zd);
+
+        touch_up(win, id, 260, 240);
+        expect(test_touch_contact_count(window_touchscreen(win)) == 0,
+               "finger %lu lifted but is still a contact", id);
+    }
+
+    test_frame_free(f);
+}
+
 const Test phase43_touch_tests[] = {
     INTEGRATION_TEST("T43.1", "touch contacts are tracked",                         t43_1_contacts_are_tracked),
     INTEGRATION_TEST("T43.2", "one finger pans the view with its motion",           t43_2_one_finger_pans),
@@ -375,5 +404,6 @@ const Test phase43_touch_tests[] = {
     INTEGRATION_TEST("T43.8", "a hover is no finger, a lifted one ends the pinch",  t43_8_hovering_and_lifted_pointers),
     INTEGRATION_TEST("T43.9", "a burst of contacts repaints once",                  t43_9_repaint_waits_for_the_last_contact),
     REAL_INTEGRATION_TEST("T43.10", "a finger on the media pane pans the media",   t43_10_a_finger_on_the_pane_pans_the_media),
+    INTEGRATION_TEST("T43.11", "a lifted finger stops being a contact",            t43_11_lifted_fingers_do_not_stay_down),
     TEST_TABLE_END
 };

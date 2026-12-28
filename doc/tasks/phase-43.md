@@ -35,5 +35,7 @@ drags it, two fingers drag and pinch it, continuously and without steps.
   240 px and compose the scene exactly once.
 - `T43.10 a finger on the media pane pans the media` — pointer messages posted to the pane
   window reach the owning window unmapped, so the contact moves the media by its screen delta.
+- `T43.11 a lifted finger stops being a contact` — three down/move/up cycles in a row each
+  pan by that finger's own motion, each lift leaves no contact and no zoom.
 
 **Commit.**

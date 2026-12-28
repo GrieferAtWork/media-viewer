@@ -17,12 +17,14 @@ wp, lp)`; nothing else handles them, so the system's mouse emulation of a touch
 never happens. No registration is needed: the pointer messages of a digitizer
 reach the window the contact sits on.
 
-A message is a finger when
+A message comes from a finger when
 
-- `IS_POINTER_INCONTACT_WPARAM(wp)` - a hovering pointer is not a finger;
 - `GetPointerType(GET_POINTERID_WPARAM(wp), &type)` reports `PT_TOUCH`. A mouse or
   a pen that also sends pointer messages is skipped; in self-test mode the posted
   messages have no device behind them and stand for touch.
+- `WM_POINTERDOWN`/`WM_POINTERUPDATE` carry `IS_POINTER_INCONTACT_WPARAM(wp)`: a
+  hovering pointer is not a finger. `WM_POINTERUP` and `WM_POINTERLEAVE` do not
+  carry that flag - they are the message that ends the contact.
 
 The message's `lParam` is the contact's physical screen position: `GET_X_LPARAM`
 and `GET_Y_LPARAM` give the point, `app_ScreenToClient` turns it into client

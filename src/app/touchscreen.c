@@ -115,16 +115,19 @@ void touchscreen_handle_pointer(TouchScreen* t, UINT message, WPARAM wp, LPARAM 
 {
     app_assert(t != NULL);
 
-    if (!IS_POINTER_INCONTACT_WPARAM(wp)) return;   /* a hovering pointer is not a finger */
     if (!pointer_is_touch(wp)) return;
 
     ULONG id = GET_POINTERID_WPARAM(wp);
 
+    /* A pointer that broke contact or left range no longer carries the in-contact
+     * flag, so these are checked before it. */
     if (message == WM_POINTERUP || message == WM_POINTERLEAVE) {
         contact_up(t, id);
         fold_contacts(t);
         return;
     }
+
+    if (!IS_POINTER_INCONTACT_WPARAM(wp)) return;   /* a hovering pointer is not a finger */
 
     POINT p;
     p.x = GET_X_LPARAM(lp);        /* the point's physical screen coordinates */
