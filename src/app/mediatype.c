@@ -9,7 +9,6 @@
 #include "mediatype.h"
 #include "config.h"
 #include "util.h"
-#include "../external/libraw/raw_probe.h"   /* is_raw_image_header(): LibRaw's identify() */
 #ifndef WITHOUT_TESTS
 #include "test_context.h"   /* test_app(): the app the suite runs on */
 #endif // !WITHOUT_TESTS
@@ -323,6 +322,29 @@ static void head_need_bytes(MediaProbe* p, FILE* stream, size_t want)
     p->head_len += fread(p->head + p->head_len, 1, want - p->head_len, stream);
 }
 
+/* Camera raw formats LibRaw decodes that carry their own magic. Raw formats
+ * built on a TIFF container are not listed: the TIFF rule settles those. */
+static bool looks_like_camera_raw(const unsigned char* h, size_t len)
+{
+    if (head_has(h, len, 0, "FUJIFILM"))                                        /* RAF */
+        return true;
+    if (head_has_n(h, len, 0, (const unsigned char*)"\0MRM", 4))                /* MRW */
+        return true;
+    if (head_has(h, len, 0, "FOVb"))                                            /* X3F */
+        return true;
+    if (head_has_n(h, len, 0, (const unsigned char*)"IIU\0", 4))                /* RW2 */
+        return true;
+    if (head_has(h, len, 0, "IIRO") || head_has(h, len, 0, "IIRS") ||
+        head_has(h, len, 0, "MMOR") || head_has(h, len, 0, "MMSR"))             /* ORF */
+        return true;
+    if (len >= 14 && head_has_n(h, len, 0, (const unsigned char*)"II\x1A", 3) &&
+        head_has(h, len, 6, "HEAPCCDR"))                                        /* CRW */
+        return true;
+    if (head_has(h, len, 4, "ftypcrx"))                                         /* CR3 */
+        return true;
+    return false;
+}
+
 static HeaderProbe mediatype_probe_header(MediaProbe* p, FILE* stream)
 {
     const unsigned char* head = p->head;
@@ -472,19 +494,11 @@ static HeaderProbe mediatype_probe_header(MediaProbe* p, FILE* stream)
         if (looks_like_tga(head, head_len))
             return probe_result(FMT_TGA, "structurally valid TGA header");
 
-        /* LibRaw's own identify(): it picks a decoder for the header it was
-         * handed, so a picked decoder means the head is a raw format LibRaw
-         * understands. identify() walks the tables after the magic, so the head
-         * is extended to the sniff's probe size first. Raw formats are TIFF
-         * containers, so the verdict counts only when the name does not already
-         * name TIFF or text: a plain `.tif` is a TIFF. */
-        head_need_bytes(p, stream, MEDIATYPE_HEAD_PROBE_BYTES);
-        head     = p->head;
-        head_len = p->head_len;
-        MediaFormat ext_format = mediatype_format_from_extension(p->path);
-        if (is_raw_image_header(head, head_len) &&
-            ext_format != FMT_TIFF && ext_format != FMT_TXT)
-            return probe_result(FMT_RAW, "header identified by LibRaw as camera raw");
+        /* Camera raw whose own magic names it: every one of them is decoded by
+         * LibRaw. A raw carried by a TIFF container is settled by the TIFF rule
+         * and reaches LibRaw through the TIFF decoder. */
+        if (looks_like_camera_raw(head, head_len))
+            return probe_result(FMT_RAW, "camera raw header magic LibRaw decodes");
 
         /* JPEG XR: the HD Photo container starts with its little-endian byte
          * order mark 'II' and the compression marker BC. */

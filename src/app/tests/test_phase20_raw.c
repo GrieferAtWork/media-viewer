@@ -116,12 +116,14 @@ static void t20_1_camera_raw_is_routed_to_libraw(void)
     expect(mediatype_format_from_extension("shot.nef") == FMT_RAW,
            "the extension table does not know 'nef'");
 
+    /* A DNG is a TIFF container: the header settles it as TIFF and the TIFF
+     * decoder hands the pages LibRaw decodes to the raw handler. */
     MediaProbe probe;
     char* path = fixture_path("raw_bands.dng");
     expect(test_mediatype_probe_file(path, &probe),
-           "the raw fixture is not identified as raw");
+           "the raw fixture is not identified");
     free(path);
-    expect(probe.format == FMT_RAW, "raw_bands.dng is read as %s",
+    expect(probe.format == FMT_TIFF, "raw_bands.dng is read as %s",
            mediatype_format_name(probe.format));
     expect(probe.kind == KIND_IMAGE, "raw_bands.dng is kind %s",
            mediatype_kind_name(probe.kind));

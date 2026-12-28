@@ -50,7 +50,7 @@ it under the terms of the one of two licenses as you choose:
 	static libraw_static_table_t Sony_SRF_wb_list;
 	static libraw_static_table_t Sony_SR2_wb_list;
 	static libraw_static_table_t Sony_SR2_wb_list1;
-/* */
+/*  */
 	int	find_ifd_by_offset(INT64 );
 	void 	libraw_swab(void *arr, int len);
 	ushort	sget2 (uchar *s);

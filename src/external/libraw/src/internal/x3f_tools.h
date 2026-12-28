@@ -433,7 +433,7 @@ typedef struct x3f_camf_s
 typedef struct x3f_directory_entry_header_s
 {
   uint32_t identifier; /* Should be ´SECp´, "SECi", ... */
-  uint32_t version;    /* 0x00020001 is version 2.1 */
+  uint32_t version;    /* 0x00020001 is version 2.1  */
   union {
     x3f_property_list_t property_list;
     x3f_image_data_t image_data;
@@ -457,7 +457,7 @@ typedef struct x3f_directory_entry_s
 typedef struct x3f_directory_section_s
 {
   uint32_t identifier; /* Should be ´SECd´ */
-  uint32_t version;    /* 0x00020001 is version 2.1 */
+  uint32_t version;    /* 0x00020001 is version 2.1  */
 
   /* 2.0 Fields */
   uint32_t num_directory_entries;
@@ -510,14 +510,14 @@ typedef enum x3f_return_e
 
 x3f_return_t x3f_delete(x3f_t *x3f);
 
-/* Hacky external flags */
+/* Hacky external flags                                                 */
 /* --------------------------------------------------------------------- */
 
 extern int legacy_offset;
 extern bool_t auto_legacy_offset;
 
 /* --------------------------------------------------------------------- */
-/* Huffman Decode Macros */
+/* Huffman Decode Macros                                                 */
 /* --------------------------------------------------------------------- */
 
 #define HUF_TREE_MAX_LENGTH 27

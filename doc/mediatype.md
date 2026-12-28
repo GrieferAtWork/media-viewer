@@ -2,8 +2,7 @@
 
 Answers "what is this file?" before any decoder is touched, from the first 64
 bytes (`MEDIATYPE_HEAD_BYTES`) and the path. Only rules with no magic extend the
-head through the probe's open handle: camera raw to `MEDIATYPE_HEAD_PROBE_BYTES`
-(2048) before LibRaw's `identify()` runs, PCX to 66 bytes (the plane count sits at
+head through the probe's open handle: PCX to 66 bytes (the plane count sits at
 offset 65). A format settled by a signature never extends the head.
 
 ## Kinds and formats
@@ -74,9 +73,9 @@ exempt — an SVG file is text.
 | `P3`/`P6` | ppm | |
 | `P1`/`P4` | — | PBM: unsupported, decisive header |
 | structural 18-byte TGA header | tga | as `stbi__tga_info` accepts: colour-map flag 0/1; paletted ⇒ type 1/9, palette bits 8/15/16/24/32, non-empty palette, bpp 8/16; unpaletted ⇒ type 2/3/10/11, bpp 8/15/16/24/32; non-zero w/h |
-| LibRaw's `identify()` picks a decoder for the head | raw | camera raw: before the check the head is extended to 2048 bytes through the probe's handle. The head is handed to `is_raw_image_header()` (`src/external/libraw/src/src/utils/raw_header_probe.cpp`), which runs it through a buffer datastream; a set decoder means the head is a raw format LibRaw knows. The extension table maps every extension a known raw format uses (`.3fr`, `.arw`, `.dng`, `.nef`, `.raw`, ...) to `raw`; without a matching header the extension alone identifies it (`from_header` false) |
+| `FUJIFILM`, `\0MRM`, `FOVb`, `IIU\0`, `IIRO`/`IIRS`/`MMOR`/`MMSR`, `II 1A` + `HEAPCCDR` at offset 6, `ftypcrx` at offset 4 | raw | camera raw formats LibRaw decodes that carry their own magic (RAF, MRW, X3F, RW2, ORF, CRW, CR3). The extension table maps every extension a known raw format uses (`.3fr`, `.arw`, `.dng`, `.nef`, `.raw`, ...) to `raw`; without a matching header the extension alone identifies it (`from_header` false) |
 | `II` + `BC` at offset 2 | jxr | the HD Photo container marker; libjxr rejects a big-endian head |
-| `II`/`MM` + version 42 (classic) or 43 (BigTIFF), version read in the file's own byte order | tiff | raw formats are TIFF containers too, so LibRaw's verdict wins only when the extension does not already say `tif`/`tiff` or `txt` |
+| `II`/`MM` + version 42 (classic) or 43 (BigTIFF), version read in the file's own byte order | tiff | raw formats carried by a TIFF container (`.dng`, `.nef`, `.arw`, ...) land here |
 | BIH: `DL <= D`, non-zero planes, reserved 0, non-zero xd/yd/L0, `MX <= 127`, legal SDE order, options below 0x80 | jbig | a JBIG picture header; needs 20 bytes, which the head always holds by then |
 | type byte `0`, extended header `00`, then non-zero width and height septets inside the head | wbmp | WBMP has no magic; septets carry 7 bits per byte (bit 7 = "another follows"), so the header is checked byte by byte instead of matched. Width and height take at most five septets each and have no leading zero septet. Tried after every rule whose head starts with a zero byte, so ico, cur, mpeg, jbig and tga win |
 | `Lerc2 ` at offset 0 | lerc | a Lerc 2.x blob key |

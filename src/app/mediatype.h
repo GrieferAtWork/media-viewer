@@ -15,8 +15,6 @@
  * -------------------------------------------------------------------------- */
 
 #define MEDIATYPE_HEAD_BYTES 64           /* read before the sniff starts */
-#define MEDIATYPE_HEAD_PROBE_BYTES 2048   /* the most the head grows to when a
-                                           * sniff needs more bytes (the raw rule) */
 
 typedef enum MediaKind {
     KIND_UNKNOWN = 0,

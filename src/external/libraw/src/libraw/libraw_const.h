@@ -194,7 +194,7 @@ enum LibRaw_whitebalance_code
       14 = FL-W; Cool white fluorescent (W 3900K – 4500K) (F2,F6, office, store, warehouse)
       15 = FL-WW; White fluorescent (WW 3200K – 3700K) (F3, residential)
       16 = FL-L; Soft/Warm white fluorescent (L 2600K - 3250K) (F4, kitchen, bath)
- */
+  */
 //clang-format on
   LIBRAW_WBI_Unknown = 0,
   LIBRAW_WBI_Daylight = 1,

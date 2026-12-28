@@ -2,7 +2,8 @@
 
 `src/app/decoder/dec_raw.c`, `src/app/decoder/dec_raw.h`
 
-Any file LibRaw identifies (`FMT_RAW`) goes through `libraw_init` →
+Files whose header carries one of the camera raw magics (`FMT_RAW`, see
+`doc/mediatype.md`) go through `libraw_init` →
 `libraw_open_buffer` → `libraw_unpack` → `libraw_dcraw_process` →
 `libraw_dcraw_make_mem_image`, the C API of the statically linked
 `src\external\libraw\lib\libraw-d.lib` / `libraw-r.lib` (`LIBRAW_NODLL` is defined before
@@ -46,5 +47,5 @@ RGB, uncompressed — carrying `fixture_expected_pixel(preview_seed, x, y)`.
 
 ## Tests
 
-T20.1–T20.9 (routing by LibRaw's `identify()`, geometry, band values, the IFD1
+T20.1–T20.9 (routing by the raw header magic, geometry, band values, the IFD1
 preview, cancellation, a short strip). Full catalogue: `doc/selftest.md`.

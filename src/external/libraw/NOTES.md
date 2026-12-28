@@ -34,9 +34,3 @@ or older than its source or the newest header in the library are recompiled.
 - `src/libraw/libraw_datastream.h`: under `LIBRAW_NO_WINSOCK2` includes
   `<windows.h>` instead of `<winsock2.h>` (`HANDLE`/`TCHAR` for
   `LibRaw_windows_datastream`).
-- `src/src/utils/raw_header_probe.cpp`: adds the C-callable
-  `is_raw_image_header(head, head_len)`, declared in `raw_probe.h`. The head bytes
-  are zero-padded to 2048 and run through `identify()` through a buffer
-  datastream; the result is true when `identify()` picked a decoder for a raw
-  format. A NULL or empty head returns false. `libraw.h` is the unmodified
-  upstream copy.

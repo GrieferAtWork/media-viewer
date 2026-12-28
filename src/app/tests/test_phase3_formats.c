@@ -111,7 +111,7 @@ static void t3_1_magic_table(void)
                                                0x40,0,0,0, 0x16,0,0,0 };
     static const unsigned char cursor_head[] = { 0,0, 2,0, 1,0, 0x10,0x10 };
     static const char         txt_head[]   = "The quick brown fox jumps\n";
-    /* Fuji RAF: the magic alone is enough for LibRaw's identify(). */
+    /* Fuji RAF: the magic alone identifies it as camera raw. */
     static const unsigned char raf_head[]  = { 'F','U','J','I','F','I','L','M',
                                                0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0,
                                                0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0,
@@ -213,7 +213,7 @@ static void t3_1_magic_table(void)
         mediatype_probe_fini(&p);
     }
 
-    /* Camera raw: LibRaw's identify() decides. A magic it recognises is
+    /* Camera raw: the own-magic rule decides. A magic it matches is
      * conclusive; plain binary filler is not a raw format. */
     {
         unsigned char head[MEDIATYPE_HEAD_BYTES];
@@ -1108,17 +1108,19 @@ static void t3_12_non_ascii_file_name(void)
     free(name); free(path); free(absent_name); free(absent);
 }
 
-/* ---------------- T3.13 the raw rule pre-reads the head beyond 64 bytes */
+/* ---------------- T3.13 the PCX rule pre-reads the head beyond 64 bytes */
 
 static void t3_13_head_preload(void)
 {
     require_fixture_seed8_png();
-    /* Binary filler: no magic, so LibRaw's identify() is the rule that gets
-     * a chance, and the head grows to its probe size first. */
+    /* Binary filler that starts with the PCX magic 0A: the PCX rule is the one
+     * that reads past the 64-byte head (the plane count sits at offset 65), so
+     * the head grows to 66 bytes and nothing else settles the format. */
     static const size_t BIG = 3000;
     unsigned char* filler = (unsigned char*)malloc(BIG);
     expect(filler != NULL, "could not allocate the filler");
-    for (size_t i = 0; i < BIG; ++i) filler[i] = (unsigned char)((i % 3) ? 0x00 : 0x01);
+    for (size_t i = 0; i < BIG; ++i)
+        filler[i] = (i == 0) ? 0x0A : (unsigned char)((i % 3) ? 0x00 : 0x01);
 
     char* tiny = heap_format("preload_tiny.bin");
     char* mid  = heap_format("preload_mid.bin");
@@ -1134,9 +1136,9 @@ static void t3_13_head_preload(void)
            "the text fixture could not be written");
 
     struct { const char* name; size_t want; } cases[] = {
-        { tiny, 40   },   /* the file ends before the pre-read reaches 2048 */
-        { mid,  300  },
-        { big,  MEDIATYPE_HEAD_PROBE_BYTES }
+        { tiny, 40   },   /* the file ends before the pre-read reaches 66 */
+        { mid,  66   },
+        { big,  66   }
     };
 
     for (size_t i = 0; i < countof(cases); ++i) {
@@ -1225,6 +1227,6 @@ const Test phase3_tests[] = {
     UNIT_TEST("T3.10", "an unreadable file is reported, not crashed on", t3_10_unreadable_file),
     UNIT_TEST("T3.11", "a binary magic needs a non-text byte in the head", t3_11_binary_signature_gate),
     UNIT_TEST("T3.12", "a file name with non-ASCII characters", t3_12_non_ascii_file_name),
-    UNIT_TEST("T3.13", "the raw rule pre-reads the head beyond 64 bytes", t3_13_head_preload),
+    UNIT_TEST("T3.13", "the PCX rule pre-reads the head beyond 64 bytes", t3_13_head_preload),
     TEST_TABLE_END,
 };

@@ -196,6 +196,7 @@ __pycache__/
 /src/external/libraw/include/*.h
 /src/external/libraw/lib/*.lib
 /src/external/libraw/src/.clang-format
+/src/external/libraw/src/autom4te.cache
 /src/external/libraw/src/aclocal.m4
 /src/external/libraw/src/bin
 /src/external/libraw/src/buildfiles

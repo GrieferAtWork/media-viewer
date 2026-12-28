@@ -25,9 +25,9 @@ rem LIBRAW_NO_WINSOCK2: winsock2.h is not included; the htonl/ntohl/htons/ntohs
 rem byte-order helpers come from internal/defines.h as inline functions, so no
 rem ws2_32.lib is referenced.
 rem
-rem Project patches: src\src\utils\raw_header_probe.cpp adds the C-callable
-rem is_raw_image_header(head, head_len), which runs identify() over the head
-rem bytes and reports whether LibRaw recognised a raw format it can decode.
+rem Project patches: internal\defines.h and libraw\libraw_datastream.h replace
+rem the winsock2.h include with inline byte-order helpers and windows.h when
+rem LIBRAW_NO_WINSOCK2 is defined.
 rem
 rem Linking libraw-d.lib / libraw-r.lib needs: kernel32.lib (plus the C++ CRT).
 rem ---------------------------------------------------------------------------
@@ -179,7 +179,6 @@ set SRCLIST=%OBJ%\sources.txt
     echo "%UTILS%\thumb_utils.cpp"
     echo "%UTILS%\utils_dcraw.cpp"
     echo "%UTILS%\utils_libraw.cpp"
-    echo "%UTILS%\raw_header_probe.cpp"
     echo "%WRITE%\apply_profile.cpp"
     echo "%WRITE%\file_write.cpp"
     echo "%WRITE%\tiff_writer.cpp"

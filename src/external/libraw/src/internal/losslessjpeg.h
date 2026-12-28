@@ -285,3 +285,4 @@ struct LibRaw_LjpegDecompressor
 	};
 	enum State::States state;
 };
+

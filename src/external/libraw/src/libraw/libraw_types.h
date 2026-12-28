@@ -395,7 +395,7 @@ typedef unsigned long long UINT64;
     tag 0x9200, converted to BrightnessCompensation
     F700, S3Pro, S5Pro, S20Pro, S200EXR
     E550, E900, F810, S5600, S6500fd, S9000, S9500, S100FS
- */
+    */
     float BrightnessCompensation; /* in EV, if =4, raw data * 2^4 */
 
     ushort FocusMode;
@@ -414,7 +414,7 @@ typedef unsigned long long UINT64;
        1 = electronic
        2 = electronic, long shutter speed
        3 = electronic, front curtain
- */
+    */
     ushort ShutterType;
     ushort ExrMode;
     ushort Macro;
@@ -424,7 +424,7 @@ typedef unsigned long long UINT64;
        1 - FF on GFX,
        2 - sports finder (mechanical shutter),
        4 - 1.25x crop (electronic shutter, continuous high)
- */
+    */
     ushort CropMode;
     char   SerialSignature[0x0c + 1];
     char   SensorID[4 + 1];
@@ -437,7 +437,7 @@ typedef unsigned long long UINT64;
        0 - single frame
        1 - continuous low
        2 - continuous high
- */
+    */
     short DriveMode;
 
     /*
@@ -448,7 +448,7 @@ typedef unsigned long long UINT64;
     F810, F700,
     E900, E550,
     DBP, and aliases for all of the above
- */
+    */
     ushort BlackLevel[9];
     unsigned RAFData_ImageSizeTable[32];
     int AutoBracketing;
@@ -588,7 +588,7 @@ typedef unsigned long long UINT64;
      Panasonic DMC-LX2; Panasonic DMC-FZ30; Panasonic DMC-FZ50; 34830 (not in
      exiftool): LEICA DIGILUX 3; Panasonic DMC-L1; 34316 (Panasonic RAW 1):
      others (LEICA, Panasonic, YUNEEC);
- */
+    */
     ushort   Compression;
     ushort   BlackLevelDim;
     float    BlackLevel[8];
@@ -745,18 +745,18 @@ typedef unsigned long long UINT64;
                                2  for compressed raw (lossy)
                                3  for lossless compressed raw
                                4  for lossless compressed raw v.2 (ILCE-1)
- */
+                            */
     ushort RAWFileType;     /* init in 0xffff
                                takes precedence over Quality
                                0 for compressed raw,
                                1 for uncompressed;
                                2 lossless compressed raw v.2
- */
+                            */
     ushort RawSizeType;     /* init in 0xffff
                                1 - large,
                                2 - small,
                                3 - medium
- */
+                            */
     unsigned Quality;       /* init in 0xffffffff
                                0 or 6 for raw, 7 or 8 for compressed raw */
     ushort FileFormat;      /*  1000 SR2
@@ -772,7 +772,7 @@ typedef unsigned long long UINT64;
                                 4000 ARW 4.0
                                 4010 ARW 4.0.1
                                 5000 ARW 5.0
- */
+                             */
     char MetaVersion [16];
     float AspectRatio;
   } libraw_sony_info_t;
@@ -839,7 +839,7 @@ typedef unsigned long long UINT64;
                       6    "IIQ Sv2" (S14 / S14+)
                       7    Never seen
                       8    "IIQ L16" (IIQ L16EX / IIQ L16)
- */
+                      */
 	int ExifColorSpace;
   } libraw_colordata_t;
 
