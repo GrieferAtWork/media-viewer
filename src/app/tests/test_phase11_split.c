@@ -1096,6 +1096,52 @@ static void t11_40_panes_follow_the_bar_position(Window* win)
     }
 }
 
+/* -------------------------------------------------------------- T11.41 */
+
+/* The double click's second press grabs the separator; positioning ends that
+ * grab, so a pointer move between the press and its release does not drag the
+ * separator back to the point the click landed on. */
+static void t11_41_positioning_ends_the_grab(Window* win)
+{
+    require_fixture_tallpair_png();
+    require_fixture_tallpair_txt();
+    Config* cfg = window_config(win);
+    window_set_size(win, 800, 600);
+    config_set(cfg, "split-layout", "left-right");
+    config_set(cfg, "split-separator", "0.5");
+
+    Frame* f = load_unit(win, "tallpair.png", "tallpair.txt");
+
+    BarAreas areas;
+    int w, bottom;
+    display_area(win, &areas, &w, &bottom);
+    int b = areas.display.left + (int)(0.5 * w + 0.5);
+    int cy = bottom / 2;
+    HWND hwnd = window_handle(win);
+
+    /* One real double click: the second press arrives as WM_LBUTTONDBLCLK, and
+     * the pointer reports a move before the release. */
+    gle_warnif(!app_PostMessageW(test_app(), hwnd, WM_LBUTTONDOWN,   MK_LBUTTON, MAKELONG(b, cy)));
+    gle_warnif(!app_PostMessageW(test_app(), hwnd, WM_LBUTTONUP,     0,          MAKELONG(b, cy)));
+    gle_warnif(!app_PostMessageW(test_app(), hwnd, WM_LBUTTONDBLCLK, MK_LBUTTON, MAKELONG(b, cy)));
+    gle_warnif(!app_PostMessageW(test_app(), hwnd, WM_MOUSEMOVE,     MK_LBUTTON, MAKELONG(b, cy)));
+    gle_warnif(!app_PostMessageW(test_app(), hwnd, WM_LBUTTONUP,     0,          MAKELONG(b, cy)));
+    test_input_pump(win);
+
+    int want = (int)((double)bottom * 900 / 1200 + 0.5);
+    expect(dabs(cfg->split_separator - (double)want / w) < 1e-4,
+           "the move after the double click left the separator at %g, not %g",
+           cfg->split_separator, (double)want / w);
+    PaneRect pane, tp;
+    expect(split_rects(render_split(window_render(win)), &areas, &pane, &tp),
+           "the unit produced no panes");
+    expect(pane.w == want, "the media pane is %d px wide, not %d", pane.w, want);
+
+    expect(!test_input_separator_drag(win), "the separator is still held after the release");
+
+    test_frame_free(f);
+}
+
 const Test phase11_split_tests[] = {
     REAL_INTEGRATION_TEST("T11.13", "a media and its .txt are one unit", t11_13_a_pair_is_one_unit),
     REAL_INTEGRATION_TEST("T11.14", "names that do not pair",            t11_14_names_that_do_not_pair),
@@ -1118,5 +1164,6 @@ const Test phase11_split_tests[] = {
     REAL_INTEGRATION_TEST("T11.38", "auto positioning follows the layout",  t11_38_auto_positioning_follows_the_layout),
     REAL_INTEGRATION_TEST("T11.39", "the separator limits hold it back",    t11_39_the_limits_hold_the_separator_back),
     REAL_INTEGRATION_TEST("T11.40", "the panes follow the bar's edge",       t11_40_panes_follow_the_bar_position),
+    REAL_INTEGRATION_TEST("T11.41", "positioning ends the separator grab",   t11_41_positioning_ends_the_grab),
     TEST_TABLE_END
 };

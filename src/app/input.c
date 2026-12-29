@@ -323,6 +323,10 @@ void input_execute_command(Window* win, Command cmd)
             break;
         }
         case CMD_AUTO_SEPARATOR:
+            /* The press that triggered the command holds the separator: the
+             * drag ends here, so a later move does not drag the separator back
+             * to the pointer. */
+            window_input(win)->_separator_down = false;
             split_separator_auto(render_split(window_render(win)));
             ui_invalidate(window_render(win));
             break;

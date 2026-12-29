@@ -24,7 +24,7 @@ tests the optimized build).
 | 8 | T8.1 – T8.80 | animation decoding, streaming, on-screen playback |
 | 9 | T9.1 – T9.9 | SVG |
 | 10 | T10.1 – T10.16 | view-order loading, Explorer integration, seed files |
-| 11 | T11.1 – T11.39 | text pane, split unit, panes, backdrops |
+| 11 | T11.1 – T11.41 | text pane, split unit, panes, backdrops |
 | 12 | T12.1 – T12.30 | change watch, clipboard reference, trash, reload |
 | 13 | T13.1 – T13.26, T13.30 – T13.37 | FFmpeg video, position store |
 | 14 | T14.1 – T14.13 | rename popup, pair rename, Explorer stub |

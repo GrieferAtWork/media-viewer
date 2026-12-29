@@ -220,7 +220,9 @@ as above - into the `split-separator` config key. `input_handle_mouse_up` and
 `input_handle_capture_lost` end the drag.
 
 `split_separator_auto(render_split())` - the `CMD_AUTO_SEPARATOR` command,
-default-bound to `double_click_on_split_divider` - puts the separator where the
+default-bound to `double_click_on_split_divider` - ends any separator drag in
+progress (the press of the double click that triggered it holds the separator)
+and puts the separator where the
 media pane's shape equals the aspect ratio of the media painting it
 (`media_natural_size()`), so the bars around that media are as small as the range
 allows. The matching pane is the display area's height times `mw / mh` wide for the horizontal
@@ -277,5 +279,5 @@ points; the path the step landed on, or NULL, is what `render_step` returns.
 | `pair.png` / `pair.txt`, `PairCaps.PNG` / `paircaps.txt`, `lonely.png` / `other.txt` | 120x90 seed 31, 60x40 seed 32, 24x20 seed 33 with the `.txt` descriptions beside them - the pairs, the case-insensitive pair and the mismatched names | T11.13-T11.18, T11.20-T11.22, T11.24, T11.33, T11.34 |
 | `wrappair.png` / `wrappair.txt`, `scrollpair.png` / `scrollpair.txt` | 48x32 seed 34 with one 690-character line, and 60x40 seed 35 with 200 lines | T11.19, T11.20, T11.21 |
 | `mdpair.png` / `mdpair.md` | 40x30 seed 36 beside a 15-byte `# heading\nbody\n` | T11.29, T11.30 |
-| `tallpair.png` / `tallpair.txt`, `widepair.png` / `widepair.txt` | 900x1200 seed 37 and 1200x300 seed 38, each with its description: media whose shape pulls the separator away from the centre | T11.37, T11.38 |
+| `tallpair.png` / `tallpair.txt`, `widepair.png` / `widepair.txt` | 900x1200 seed 37 and 1200x300 seed 38, each with its description: media whose shape pulls the separator away from the centre | T11.37, T11.38, T11.41 |
 | `media1200x600.ppm` / `media1200x600.txt` | 1200x600 seed 9 beside `the description beside the picture\n` | T11.28, T11.33, T11.34 |
