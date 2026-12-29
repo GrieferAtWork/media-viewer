@@ -93,24 +93,45 @@ static double end_speed(const PanNav* nav)
     return pan_speed(nav) * (double)(-nav->_side);
 }
 
-/* Let go of the preview: an object borrowed from a cache stays in its slot, one
- * this state made goes to a cache slot when one is free and is destroyed when none
- * is. */
-static void drop_preview(PanNav* nav)
+/* A preview borrowed from a preload slot lives as long as the pipeline keeps that
+ * slot: a pass that emptied it, or handed the entry to the unit on screen, leaves
+ * the pointer on an object that is no longer shown. An owned one is released only
+ * by this object. */
+static bool preview_alive(const PanNav* nav, const MediaSplit* split)
 {
-    if (!nav->_preview) return;
+    if (!nav->_preview) return false;
+    if (nav->_preview_owned) return true;
+    return split_cache_find(split, nav->_preview_path) == nav->_preview;
+}
 
-    if (nav->_preview_owned) {
+/* The pan stops holding the preview object: its pointer and path go with it. */
+static void forget_preview(PanNav* nav)
+{
+    nav->_preview = NULL;
+    nav->_preview_owned = false;
+    free(nav->_preview_path);
+    nav->_preview_path = NULL;
+}
+
+/* Let go of the preview object: an object borrowed from a cache stays in its slot,
+ * one this state made goes to a cache slot when one is free and is destroyed when
+ * none is. */
+static void release_preview(PanNav* nav)
+{
+    if (nav->_preview && nav->_preview_owned) {
         if (!nav->_preview_path ||
             !split_cache_put(render_split(window_render(nav->_owner_window)),
                              nav->_preview_path, nav->_preview))
             media_destroy(nav->_preview);
     }
 
-    nav->_preview = NULL;
-    nav->_preview_owned = false;
-    free(nav->_preview_path);
-    nav->_preview_path = NULL;
+    forget_preview(nav);
+}
+
+/* The preview object and everything measured against it are gone. */
+static void drop_preview(PanNav* nav)
+{
+    release_preview(nav);
     nav->_side = 0;
     clear_rect(&nav->_rect);
     clear_rect(&nav->_shown);
@@ -197,28 +218,29 @@ void pannav_end_pan(PanNav* nav, PanDevice device)
     nav->_active = false;
 
     Render* render = window_render(nav->_owner_window);
+    MediaSplit* split = render_split(render);
     Media* item = render_media(render);
     bool snapped = item ? transform_pan_free_end(media_view(item)) : false;
     bool preview_painted = nav->_shown_area > 0;
+
+    if (!preview_alive(nav, split)) forget_preview(nav);
 
     /* The pan steps onto the neighbour when the position it ended at, counted
      * together with the speed it ended with in the direction it leaned, carries the
      * gap's centre past the middle of the display area. */
     if (nav->_preview && nav->_preview_path &&
         nav->_crossing + end_speed(nav) > 0.0 && nav->_shown_area > 0) {
+        int side = nav->_side;
+
         /* An object the pan created joins the pipeline before the cursor moves, so
          * the navigation takes it over instead of decoding the entry again. One the
          * cache already holds is there already. */
-        if (nav->_preview_owned)
-            split_cache_stage(render_split(render), nav->_preview_path, nav->_preview);
-        nav->_preview = NULL;
-        nav->_preview_owned = false;
-        free(nav->_preview_path);
-        nav->_preview_path = NULL;
+        if (nav->_preview_owned) split_cache_stage(split, nav->_preview_path, nav->_preview);
+        forget_preview(nav);
 
         render_gpu_resume(render);
-        if (nav->_side < 0) render_go_prev(render);
-        else                render_go_next(render);
+        if (side < 0) render_go_prev(render);
+        else          render_go_next(render);
     } else {
         render_gpu_resume(render);
         drop_preview(nav);
@@ -267,7 +289,8 @@ bool pannav_preview(PanNav* nav, const BarAreas* areas, const PaneRect* pane,
     const char* path = split_cache_neighbour(split, side);
     if (!path) { drop_preview(nav); return false; }
 
-    if (!nav->_preview || !nav->_preview_path || strcmp(nav->_preview_path, path) != 0) {
+    if (!nav->_preview || !nav->_preview_path || strcmp(nav->_preview_path, path) != 0 ||
+        !preview_alive(nav, split)) {
         drop_preview(nav);
 
         Media* pm = split_cache_find(split, path);

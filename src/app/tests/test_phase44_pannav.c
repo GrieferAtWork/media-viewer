@@ -1463,6 +1463,67 @@ static void t44_29_the_history_length_caps_the_pan_speed(Window* win)
     free(a); free(b); free(c);
 }
 
+/* -------------------------------------------------------------- T44.30 */
+
+/* The preload cache gives the neighbour up while the pan is held: the preview is
+ * taken from the cache again, or built by the pan, instead of painted from an
+ * object the pipeline has released. */
+static void t44_30_a_preview_the_cache_gives_up(Window* win)
+{
+    Config* cfg = window_config(win);
+    counts(1, 1, 2);
+    test_config_set_bool(cfg, "pan-navigate-mouse", true);
+    config_set(cfg, "pan-beyond-edges", "always");
+
+    char *a, *b, *c;
+    expect(three_stills(win, &a, &b, &c), "the first unit never came up");
+
+    drag_left_button(win, -250);
+    Media* preview = test_pannav_preview_media(window_pannav(win));
+    expect(preview == test_split_cached_side(un(win), 1),
+           "the preview is not the neighbour the cache holds");
+
+    /* The cache shrinks: its slots, and the preview object in one of them, go. */
+    counts(0, 0, 2);
+    ui_invalidate(rd(win));
+    test_input_pump(win);
+
+    /* The pan is still held: the next pass stands a live neighbour again, one it
+     * decoded for itself. */
+    test_ui_mouse_move(win, test_input_cursor_x(win) - 20, test_input_cursor_y(win));
+    test_input_pump(win);
+
+    Media* again = test_pannav_preview_media(window_pannav(win));
+    expect(again != NULL, "the pan lost its neighbour when the cache gave it up");
+    expect(test_media_wait_loaded(again, 2000), "the neighbour the pan built never decoded");
+
+    /* Its stages reach the preview only through a pass that paints it. */
+    ui_invalidate(rd(win));
+    test_input_pump(win);
+
+    expect(media_has_pixels(again), "the neighbour the pan built has no picture: %s",
+           media_error_text(again));
+
+    RECT shown;
+    expect(preview_rect(win, &shown, NULL, NULL, NULL), "the rebuilt neighbour is not shown");
+    Frame* f = test_frame_capture(win, rd(win));
+    expect(f != NULL, "the screen could not be captured: %s", util_last_error());
+    if (f) {
+        int plain = 0;
+        for (int y = shown.top; y < shown.bottom; ++y)
+            for (int x = shown.left; x < shown.right; ++x)
+                if (test_frame_px(f, x, y) == cfg->display_bg) ++plain;
+        expect(plain == 0, "the rebuilt neighbour paints %d background pixels where its "
+                           "picture should be", plain);
+        test_frame_free(f);
+    }
+
+    release_left_button(win);
+    expect(test_render_wait_idle(rd(win), 2000), "the pan never came to rest");
+
+    free(a); free(b); free(c);
+}
+
 const Test phase44_pannav_tests[] = {
     UNIT_TEST("T44.1",  "the three device gates decide who may pan-navigate",          t44_1_the_three_device_gates),
     INTEGRATION_TEST("T44.2", "a disabled device pans without a preview or a step",    t44_2_a_disabled_device_only_pans),
@@ -1493,5 +1554,6 @@ const Test phase44_pannav_tests[] = {
     INTEGRATION_TEST("T44.27", "the speed a pan ends with carries it onto the neighbour",           t44_27_the_speed_of_a_pan_carries_it_onto_the_neighbour),
     INTEGRATION_TEST("T44.28", "a pan that slides back before it ends steps nowhere",               t44_28_turning_back_takes_the_pan_speed_away),
     INTEGRATION_TEST("T44.29", "the history length caps which steps count as the pan speed",        t44_29_the_history_length_caps_the_pan_speed),
+    INTEGRATION_TEST("T44.30", "a neighbour the cache gives up mid-pan is decoded again",           t44_30_a_preview_the_cache_gives_up),
     TEST_TABLE_END,
 };

@@ -97,6 +97,9 @@ pass while a pan is active; it returns true when there is something to paint, an
   one with `media_create(..., displayed = false)`. Every pass that shows a preview
   applies the stages that decode has published: nothing else does, the preview is
   neither a side of the unit on screen nor a cache slot.
+- A borrowed preview is only used while the slot it came from still holds it: a pass
+  that emptied that slot, or handed the entry to the unit on screen, drops the object
+  and takes or builds one again. `pannav_end_pan` checks the same before the step.
 - Its view is reset to the default zoom for its kind (`config_default_zoom`) and
   vertically centred. A decode with no size yet stands for the whole pane.
 - The rect's far edge sits against the gap: `left = media_x0 - gap - preview_w` for the
