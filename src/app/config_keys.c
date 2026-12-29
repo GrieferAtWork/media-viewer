@@ -209,9 +209,7 @@ static const ConfigKey g_keys[] = {
     {"pan-navigate-mouse",    "Mouse drag shows the neighbour", CFG_BOOL, "false",   OFF(pan_navigate_mouse),      0, 0, false, false, {NULL}, 0, 0, "devices", "Pan navigation", NULL},
     {"pan-navigate-touchpad", "Touchpad pan shows the neighbour", CFG_BOOL, "true",  OFF(pan_navigate_touchpad),   0, 0, false, false, {NULL}, 0, 0, "devices", "Pan navigation", NULL},
     {"pan-navigate-speed-weight","Weight of the speed a pan ends with", CFG_FLOAT, "1",   OFF(pan_speed_weight),   0.0,   100.0, true, true, {NULL}, 0, 0, "devices", "Pan navigation", NULL},
-    {"pan-navigate-speed-decay","Speed weight per step back in the pan", CFG_FLOAT, "2",   OFF(pan_speed_decay),    0.0,   100.0, true, true, {NULL}, 0, 0, "devices", "Pan navigation", NULL},
-    {"pan-navigate-speed-half-life-ms","Pan speed half-life",             CFG_INT, "100", OFF(pan_speed_half_life_ms), 1, 100000, true, true, {NULL}, 0, 0, "devices", "Pan navigation", NULL},
-    {"pan-navigate-speed-history","Pan steps kept for the ending speed", CFG_INT, "128", OFF(pan_speed_history),   1,     100000, true, true, {NULL}, 0, 0, "devices", "Pan navigation", NULL},
+    {"pan-navigate-speed-window-ms","How far back the pan's steps count", CFG_INT, "500", OFF(pan_speed_window_ms), 1,   10000, true, true, {NULL}, 0, 0, "devices", "Pan navigation", NULL},
     {"pan-inertia-divisor",       "Speed division per coasting tick",    CFG_FLOAT, "2", OFF(pan_inertia_divisor), 1.0,   100.0, true, true, {NULL}, 0, 0, "devices", "Pan navigation", NULL},
 
     {"shell-thumbnail-cache", "Use the shell thumbnail cache", CFG_BOOL, "true",     OFF(shell_thumbnail_cache), 0,      0,     false, false, {NULL}, 0, 0, "integration", "Thumbnails", NULL},

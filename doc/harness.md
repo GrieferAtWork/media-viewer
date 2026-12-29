@@ -184,6 +184,10 @@ unwinds to `main.c`'s `__try/__except`, which prints the code and stops the run.
 - A test that measures a timer paced by the screen names the rate itself with
   `test_app_set_refresh_rate(app, hz)`: while the stubs are on that is the refresh rate
   the app reports (`Application.refresh_rate_hz`; `0` asks DWM). doc/pannav.md.
+- A test that measures time reads the app's own clock: while the stubs are on
+  `app_GetTickCount64(app)` answers with `Application.tick_count`, which
+  `test_app_set_tick_count(app, tick)` sets and `test_app_advance_tick(app, ms)` moves
+  forward by `ms`. doc/win-wrappers.md.
 
 Before every test attempt `test_attempt()` rebuilds the app (`test_context_reset()`),
 which starts from a fresh config holding

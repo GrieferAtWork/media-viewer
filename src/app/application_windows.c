@@ -2,6 +2,7 @@
 
 #include "application_windows.h"
 #include "mock_windows.h"
+#include "stubs.h"    /* stubs_active() */
 
 #ifndef WITHOUT_TESTS
 
@@ -420,6 +421,15 @@ int app_MessageBoxW(Application* _app, HWND hWnd, LPCWSTR lpText, LPCWSTR lpCapt
     app_assert(_app != NULL);
     if (MOCK()) return mock_MessageBoxW(_app, hWnd, lpText, lpCaption, uType);
     return MessageBoxW(hWnd, lpText, lpCaption, uType);
+}
+
+/* The clock the app reads: while the self-test runs it is the tick the test set on
+ * the app, so a measurement made in a test is reproducible. */
+unsigned long long app_GetTickCount64(Application* _app)
+{
+    app_assert(_app != NULL);
+    if (stubs_active()) return _app->tick_count;
+    return GetTickCount64();
 }
 
 #endif // !WITHOUT_TESTS

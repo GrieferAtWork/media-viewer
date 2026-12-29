@@ -252,9 +252,9 @@ typedef struct Config {
     bool pan_navigate_touchpad;       /* a two-finger pad pan does the same */
     double pan_speed_weight;          /* how much the speed a pan ends with counts toward
                                        * the step onto the neighbour */
-    double pan_speed_decay;           /* a pan step one half-life older weighs 1/this much */
-    long long pan_speed_half_life_ms; /* milliseconds after which a pan step's weight halves */
-    int    pan_speed_history;         /* pan steps kept in that motion history */
+    int    pan_speed_window_ms;       /* milliseconds of pan motion that count toward that
+                                       * speed: a step this many ms older than the newest one
+                                       * counts nothing */
     double pan_inertia_divisor;       /* the speed a pan leaves the media coasting with is
                                        * divided by this much on every coasting tick */
     int preload_prev_count;           /* view-order entries decoded behind the cursor */

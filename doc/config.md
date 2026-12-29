@@ -136,9 +136,7 @@ An enum whose first value is `none` also accepts `false/0/no/off` for `none` and
 | `pan-navigate-touchscreen` / `pan-navigate-touchpad` | true | bool | reject |
 | `pan-navigate-mouse` | false | bool | reject |
 | `pan-navigate-speed-weight` | 1 | 0.0..100.0 | clamp |
-| `pan-navigate-speed-decay` | 2 | 1.0..100.0 | clamp |
-| `pan-navigate-speed-half-life-ms` | 100 | 1..100000 (ms) | clamp |
-| `pan-navigate-speed-history` | 128 | 1..100000 | clamp |
+| `pan-navigate-speed-window-ms` | 500 | 1..10000 (ms) | clamp |
 | `pan-inertia-divisor` | 2 | 1.0..100.0 | clamp |
 | `preload-prev-count` / `preload-next-count` | 0 / 1 | 0..64 | clamp |
 | `preload-threads` | 2 | 0 or more | clamp |
@@ -180,10 +178,9 @@ applies it (`auto-fit` = Fit capped at 1/1, unreachable by the zoom cycle —
 instead of steering the view; drags and pad gestures unaffected); `pan-navigate-touchscreen` /
 `pan-navigate-mouse` / `pan-navigate-touchpad` in `pannav.c` (which devices preview a
 neighbour while panning and step onto it when the pan ends — `doc/pannav.md`);
-`pan-navigate-speed-weight`, `pan-navigate-speed-decay`, `pan-navigate-speed-half-life-ms`
-and `pan-navigate-speed-history` in `pannav.c` (how much the speed a pan ends with counts
-toward the step onto the neighbour, how fast the recorded steps of the pan lose weight and
-how many of them are kept); `pan-inertia-divisor` in `pannav.c` (how much of the speed a
+`pan-navigate-speed-weight` and `pan-navigate-speed-window-ms` in `pannav.c` (how much the
+speed a pan ends with counts toward the step onto the neighbour, and how far back in time
+the pan's steps count for it); `pan-inertia-divisor` in `pannav.c` (how much of the speed a
 pan that stepped nowhere is left with each tick of its coast — `doc/pannav.md`); `middle-zoom-step`
 in `input.c` (the fraction of the zoom each screen pixel of pointer travel adds while
 the middle button is held on the media — `doc/rendering.md`);

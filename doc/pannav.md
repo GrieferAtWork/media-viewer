@@ -22,8 +22,8 @@ It is initialized with the window and finished with it.
 | `_gap` | the display-background strip between the media's edge and `_rect`, clipped to the display area |
 | `_shown_area` | pixels of `_shown` the media (and a description pane) do not cover |
 | `_crossing` | pixels: `_gap`'s centre past the display area's centre on the neighbour's side, negative while it falls short |
-| `_speed_ring` | `[0..1] [owned] [valid_if(_speed_cap > 0)]` the steps of the held pan (`PanStep`: the x and y the view moved, the `GetTickCount64()` of it), newest at `_speed_head` |
-| `_speed_cap` | slots in `_speed_ring`: the history length `pan-navigate-speed-history` asks for |
+| `_speed_ring` | `[0..1] [owned] [valid_if(_speed_cap > 0)]` the steps of the held pan (`PanStep`: the x and y the view moved, the `app_GetTickCount64()` of it), newest at `_speed_head`, one entry per millisecond |
+| `_speed_cap` | slots in `_speed_ring`: as many as the milliseconds of `pan-navigate-speed-window-ms` |
 | `_speed_count` | `[0.._speed_cap]` slots filled |
 | `_speed_head` | `[valid_if(_speed_cap > 0)]` slot of the newest step |
 | `_coasting` | the media is carrying on with the speed a pan that stepped nowhere ended with |
@@ -31,7 +31,7 @@ It is initialized with the window and finished with it.
 | `_coast_media` | `[0..1]` the media the coast belongs to |
 | `_coast_vx`, `_coast_vy` | pixels per tick of the motion left to carry |
 | `_coast_period_ms` | the tick period: one screen refresh, at least `USER_TIMER_MINIMUM` |
-| `_coast_last_tick` | the `GetTickCount64()` of the tick that last ran |
+| `_coast_last_tick` | the `app_GetTickCount64()` of the tick that last ran |
 | `_coast_pan_x`, `_coast_pan_y` | the pan the coast expects the media's view to hold |
 
 ## Gates
@@ -44,12 +44,15 @@ It is initialized with the window and finished with it.
 
 Every step a held pan takes is recorded by `pannav_note_pan_delta(nav, dx, dy)` — what
 `transform_pan` moved the view by, in client pixels, on both axes — with the moment it
-happened. A step of zero moves nothing and is not recorded.
+happened. A step that moved the view nothing is recorded as well: it marks the moment the
+pan held still, and the release of the device is such a step whenever the pointer did not
+travel with it. Steps taken in the same millisecond are one step: their x and y add up.
 
-At the end of the pan the recorded steps add up to the speed the pan ended with: a
-step weighs `1/decay` for every half-life of age it has relative to the newest one
-(`pan-navigate-speed-decay`, `pan-navigate-speed-half-life-ms`), and only the newest
-`pan-navigate-speed-history` steps are kept. The x sum is divided by the window's dpi
+At the end of the pan the recorded steps add up to the speed the pan ended with: a step
+weighs `1 - age/window`, where `age` is the milliseconds between it and the newest step,
+and nothing once its age reaches `pan-navigate-speed-window-ms` (default 500) — the
+newest step weighs 1, one half a window old weighs 0. The ring holds one entry per
+millisecond of that window. The x sum is divided by the window's dpi
 (`* 96 / dpi`, so a high-dpi screen whose gestures cover more pixels for the same
 finger travel carries less weight) and multiplied by `pan-navigate-speed-weight`. Its
 sign is the direction the pan leaned: steps of a pan leaning left count as their
@@ -68,7 +71,7 @@ ended with, on both axes. `start_coast` takes the raw x/y sums of the last steps
 divides each by `pan-inertia-divisor` and arms a `SetTimer` on the window whose period
 is one screen refresh (`DwmGetCompositionTimingInfo`, floored at `USER_TIMER_MINIMUM`,
 16 ms when DWM has no answer). The timer's id is the `PanNav` pointer; its `TIMERPROC`
-calls `pannav_coast_tick(nav, GetTickCount64())`. Nothing else is needed in the window:
+calls `pannav_coast_tick(nav, app_GetTickCount64())`. Nothing else is needed in the window:
 no `WM_TIMER` handling.
 
 Each tick:

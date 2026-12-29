@@ -7,7 +7,8 @@ declares them, `src/app/application_windows.c` implements them.
 ## Which calls are wrapped
 
 Only calls that take an `HWND` (plus `MessageBoxW`, which takes the window it is
-shown against). Calls without a window - `RegisterClassW`, `AppendMenuW`,
+shown against, and `GetTickCount64`, whose clock a self-test run replaces with the
+tick set on the app). Calls without a window - `RegisterClassW`, `AppendMenuW`,
 `TrackMouseEvent`, `GetCursorPos`, `GetSystemMetrics`, COM interface calls such as
 `IContextMenu::GetWindow` - are left as-is.
 

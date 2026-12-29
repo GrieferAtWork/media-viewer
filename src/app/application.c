@@ -87,6 +87,19 @@ void test_app_set_refresh_rate(Application* app, unsigned int hz)
     app_assert(app != NULL);
     app->refresh_rate_hz = hz;
 }
+
+void test_app_set_tick_count(Application* app, unsigned long long tick)
+{
+    app_assert(app != NULL);
+    app->tick_count = tick;
+}
+
+unsigned long long test_app_advance_tick(Application* app, unsigned long long ms)
+{
+    app_assert(app != NULL);
+    app->tick_count += ms;
+    return app->tick_count;
+}
 #endif // !WITHOUT_TESTS
 
 /* A handle this app kept: valid as long as its window is. A dialog closed by

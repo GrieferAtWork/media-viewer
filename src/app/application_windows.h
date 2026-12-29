@@ -72,6 +72,7 @@
 #define app_DispatchMessageW(app, ...)       DispatchMessageW(__VA_ARGS__)
 #define app_GetClassNameW(app, ...)          GetClassNameW(__VA_ARGS__)
 #define app_MessageBoxW(app, ...)            MessageBoxW(__VA_ARGS__)
+#define app_GetTickCount64(app)              GetTickCount64()
 #else // WITHOUT_TESTS
 /* Returns the same as `test_app()` in selftest mode.
  * Outside of selftest mode, returns a dummy application with `fake_windows=false`.
@@ -160,6 +161,10 @@ LRESULT   app_DispatchMessageW(Application* _app, CONST MSG* lpMsg);
 int       app_GetClassNameW(Application* _app, HWND hWnd, LPWSTR lpClassName, int nMaxCount);
 int       app_MessageBoxW(Application* _app, HWND hWnd, LPCWSTR lpText, LPCWSTR lpCaption,
                           UINT uType);
+
+/* The clock the app reads: the system's `GetTickCount64()`, or the tick a self-test
+ * run set on the app (doc/win-wrappers.md). */
+unsigned long long app_GetTickCount64(Application* _app);
 #endif // !WITHOUT_TESTS
 
 #endif

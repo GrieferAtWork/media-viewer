@@ -81,6 +81,8 @@ typedef struct Application {
     bool    gpu_test_enabled; /* this app may build a media pane: set by the tests that draw through it */
     char*   session_file;     /* [0..1] [owned] where this app's session end writes its
                                * session: this app's own file instead of the process temp one */
+    unsigned long long tick_count;  /* the clock app_GetTickCount64() answers with: the
+                                     * tick a self-test run set, 0 before the first one */
     unsigned int refresh_rate_hz;  /* [0..1] the monitor refresh rate, in Hz, the app is
                                     * told to run at: 0 leaves it to DWM. Set by the
                                     * self-test only. */
@@ -118,6 +120,12 @@ const char* test_app_session_file(Application* app);
 /* The refresh rate, in Hz, the app's screen-paced timers run at: 0 leaves it to
  * DWM. A self-test sets it where no monitor stands behind the window. */
 void test_app_set_refresh_rate(Application* app, unsigned int hz);
+
+/* The clock a self-test run reads: app_GetTickCount64() answers with this instead of
+ * the system's tick. Setting it fixes the reading; advancing it moves it forward by
+ * `ms` and returns the new value. */
+void test_app_set_tick_count(Application* app, unsigned long long tick);
+unsigned long long test_app_advance_tick(Application* app, unsigned long long ms);
 #endif // !WITHOUT_TESTS
 
 /* The handle of the settings dialog / About window this app has open: NULL while

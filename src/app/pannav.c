@@ -26,7 +26,8 @@
  * carried past the middle of the display area. doc/pannav.md.
  * -------------------------------------------------------------------------- */
 
-/* Room for `cap` steps of the pan's motion. false when the heap refused it. */
+/* Room for one millisecond of the pan's motion per slot. false when the heap
+ * refused it. */
 static bool speed_ring_reserve(PanNav* nav, int cap)
 {
     if (cap <= 0) return false;
@@ -62,24 +63,24 @@ static void rect_intersect(RECT* out, const RECT* a, const RECT* b)
 
 static void clear_rect(RECT* r) { r->left = r->right = r->top = r->bottom = 0; }
 
-/* The decay-weighted motion of the pan on both axes, in client pixels: a step
- * weighs 1/decay for every half-life of age it has relative to the newest one. */
+/* The motion of the pan on both axes, in client pixels: every step kept in the
+ * speed window weighed by how far back in it it happened. */
 static void pan_motion(const PanNav* nav, double* vx, double* vy)
 {
     *vx = 0.0;
     *vy = 0.0;
 
     const Config* cfg = window_config(nav->_owner_window);
-    double decay = cfg->pan_speed_decay;
-    long long half = cfg->pan_speed_half_life_ms;
-    if (nav->_speed_count <= 0 || decay <= 0.0 || half <= 0) return;
+    long long window_ms = cfg->pan_speed_window_ms;
+    if (nav->_speed_count <= 0 || window_ms <= 0) return;
 
-    unsigned long long newest = nav->_speed_ring[nav->_speed_head].tick;
+    const unsigned long long newest = nav->_speed_ring[nav->_speed_head].tick;
 
     int at = nav->_speed_head;
     for (int i = 0; i < nav->_speed_count; ++i) {
-        double age    = (double)(newest - nav->_speed_ring[at].tick);
-        double weight = pow(decay, -age / (double)half);
+        long long age_ms = (long long)(newest - nav->_speed_ring[at].tick);
+        if (age_ms >= window_ms) break;
+        double weight = 1.0 - (double)age_ms / (double)window_ms;
 
         *vx += (double)nav->_speed_ring[at].dx * weight;
         *vy += (double)nav->_speed_ring[at].dy * weight;
@@ -148,7 +149,7 @@ static UINT refresh_period_ms(Window* win)
 static void CALLBACK coast_timer_proc(HWND hwnd, UINT msg, UINT_PTR id, DWORD dw_time)
 {
     (void)hwnd; (void)msg; (void)dw_time;
-    pannav_coast_tick((PanNav*)id, GetTickCount64());
+    pannav_coast_tick((PanNav*)id, app_GetTickCount64(mainthread_try_getapp()));
 }
 
 /* Arm the timer that carries the media on with the speed the pan ended with. */
@@ -175,7 +176,7 @@ static void start_coast(PanNav* nav)
     nav->_coast_vx        = vx;
     nav->_coast_vy        = vy;
     nav->_coast_period_ms = period;
-    nav->_coast_last_tick = GetTickCount64();
+    nav->_coast_last_tick = app_GetTickCount64(window_app(nav->_owner_window));
     transform_pan_get(media_view(item), &nav->_coast_pan_x, &nav->_coast_pan_y);
 
     /* The self-test's stand-in windows have no system timers: there the ticks come
@@ -347,7 +348,7 @@ void pannav_note_pan(PanNav* nav, PanDevice device)
     nav->_side   = 0;
     nav->_speed_count = 0;
     nav->_speed_head  = 0;
-    speed_ring_reserve(nav, window_config(nav->_owner_window)->pan_speed_history);
+    speed_ring_reserve(nav, window_config(nav->_owner_window)->pan_speed_window_ms);
 
     /* The neighbour is composed by the CPU: the pane's device is put aside until
      * the pan is over. */
@@ -359,15 +360,25 @@ void pannav_note_pan_delta(PanNav* nav, long long dx, long long dy)
 {
     app_assert(nav != NULL);
 
-    /* A step that moves the view nothing is not motion. */
-    if (!nav->_active || (dx == 0 && dy == 0)) return;
+    if (!nav->_active) return;
 
-    if (!speed_ring_reserve(nav, window_config(nav->_owner_window)->pan_speed_history)) return;
+    /* One slot per millisecond of the window the config asks for. */
+    if (!speed_ring_reserve(nav, window_config(nav->_owner_window)->pan_speed_window_ms)) return;
+
+    unsigned long long now = app_GetTickCount64(window_app(nav->_owner_window));
+
+    /* Steps of the same millisecond are one step: a step that moved nothing still
+     * marks the moment the pan last held still. */
+    if (nav->_speed_count > 0 && nav->_speed_ring[nav->_speed_head].tick == now) {
+        nav->_speed_ring[nav->_speed_head].dx += dx;
+        nav->_speed_ring[nav->_speed_head].dy += dy;
+        return;
+    }
 
     nav->_speed_head = (nav->_speed_head + 1) % nav->_speed_cap;
     nav->_speed_ring[nav->_speed_head].dx   = dx;
     nav->_speed_ring[nav->_speed_head].dy   = dy;
-    nav->_speed_ring[nav->_speed_head].tick = GetTickCount64();
+    nav->_speed_ring[nav->_speed_head].tick = now;
     if (nav->_speed_count < nav->_speed_cap) ++nav->_speed_count;
 }
 
