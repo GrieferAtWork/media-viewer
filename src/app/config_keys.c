@@ -183,6 +183,7 @@ static const ConfigKey g_keys[] = {
     {"bind-pan-right",        "Pan right",                 CFG_BINDING, "d",                                           OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_PAN_RIGHT, "bindings", "View", NULL},
     {"bind-auto-separator",   "Auto-place separator",      CFG_BINDING, "double_click_on_split_divider, double_tap_on_split_divider", OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_AUTO_SEPARATOR, "bindings", "View", NULL},
     {"bind-reset-layers",     "Reset layer visibility",    CFG_BINDING, "none",                                        OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_RESET_LAYERS, "bindings", "Layers", NULL},
+    {"bind-close-layer-menu", "Close the layer list",      CFG_BINDING, "esc",                                         OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_CLOSE_LAYER_MENU, "bindings", "Layers", NULL},
     {"bind-volume-up",        "Volume up",                 CFG_BINDING, "volume_up",                                   OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_VOLUME_UP, "bindings", "Audio", NULL},
     {"bind-volume-down",      "Volume down",               CFG_BINDING, "volume_down",                                 OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_VOLUME_DOWN, "bindings", "Audio", NULL},
     {"bind-mute",             "Mute",                      CFG_BINDING, "m, volume_mute",                          OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_VOLUME_MUTE, "bindings", "Audio", NULL},

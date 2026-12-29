@@ -213,6 +213,7 @@ static const struct { const char* key; const char* def; } g_documented[] = {
     {"bind-about",            "f1"},
     {"bind-open-menu",        "apps"},
     {"bind-reset-layers",     "none"},
+    {"bind-close-layer-menu", "esc"},
 };
 
 static void t1_1_defaults(void)

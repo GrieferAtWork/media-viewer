@@ -121,6 +121,7 @@ bool input_command_is_possible(Window* win, Command cmd)
         case CMD_VOLUME_MUTE:       return ui_bar_has_audio(window_bar(win));
         case CMD_LAYERS:
         case CMD_RESET_LAYERS:      return item && media_layer_count(item) > 0;
+        case CMD_CLOSE_LAYER_MENU:  return layer_menu_is_open(window_layer_menu(win));
         case CMD_RENAME_CONFIRM:    return rename_dialog_can_confirm(rename_dialog_of(win));
         case CMD_RENAME_CANCEL:     return rename_dialog_of(win) != NULL;
         case CMD_SETTINGS_CLOSE:    return app_settings_window(window_app(win)) != NULL;
@@ -403,6 +404,9 @@ void input_execute_command(Window* win, Command cmd)
                 layer_menu_toggle(window_layer_menu(win), bx + bw / 2, by + bh / 2);
             break;
         }
+        case CMD_CLOSE_LAYER_MENU:
+            layer_menu_close(window_layer_menu(win));
+            break;
         case CMD_RESET_LAYERS: {
             Media* item = render_media(window_render(win));
             if (item && media_layers_put_back(item)) {

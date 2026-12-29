@@ -56,6 +56,7 @@ const char* ui_menu_label(Command cmd)
         case CMD_PAN_DOWN:          return "Pan down";
         case CMD_LAYERS:            return "Layers";
         case CMD_RESET_LAYERS:      return "Reset layers";
+        case CMD_CLOSE_LAYER_MENU:  return "Close the layer list";
         case CMD_AUTO_SEPARATOR:    return "Position the separator";
         case CMD_PLAY_PAUSE:        return "Play / pause";
         case CMD_PLAY:              return "Play";

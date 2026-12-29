@@ -12,6 +12,7 @@
 #include "../image.h"
 #include "../icon_ids.h"
 #include "../icons.h"
+#include "../input.h"
 #include "../loader.h"
 #include "../media.h"
 #include "../render.h"
@@ -747,6 +748,50 @@ static void t36_17_a_flip_keeps_the_focus_on_the_list(Window* win)
     test_frame_free(f);
 }
 
+/* ----------------- T36.17 the window's Escape binding brings the list down */
+
+static void t36_18_the_window_binding_closes_the_list(Window* win)
+{
+    require_fixture_pdn_names();
+    bar_on(win);
+
+    Frame* f = test_scene(win, "pdn_names.pdn", 700, 500);
+    LayerMenu* list = window_layer_menu(win);
+    Config* cfg = window_config(win);
+
+    int px = 0, py = 0;
+    press_layer_button(win, &px, &py);
+    expect(layer_menu_is_open(list), "the press did not open the layer list");
+
+    /* The key goes to the window, not to the popup: the binding closes the list. */
+    test_ui_send_key(win, VK_ESCAPE);
+    expect(!layer_menu_is_open(list), "Escape sent to the window left the list standing");
+
+    /* The binding is a key like any other: moved, the old key stops working. */
+    config_set(cfg, "bind-close-layer-menu", "x");
+    press_layer_button(win, &px, &py);
+    expect(layer_menu_is_open(list), "the press did not open the layer list again");
+
+    test_ui_send_key(win, VK_ESCAPE);
+    expect(layer_menu_is_open(list), "Escape with the binding moved closed the list anyway");
+    test_ui_send_key(win, 'X');
+    expect(!layer_menu_is_open(list), "the moved binding did not close the list");
+
+    /* A closed list keeps the command from running. */
+    expect(!input_command_is_possible(win, CMD_CLOSE_LAYER_MENU),
+           "the command is possible with no list on screen");
+    test_ui_send_key(win, 'X');
+    expect(!layer_menu_is_open(list), "the command opened a list from nowhere");
+
+    config_set(cfg, "bind-close-layer-menu", "none");
+    press_layer_button(win, &px, &py);
+    expect(layer_menu_is_open(list), "the press did not open the layer list again");
+    test_ui_send_key(win, VK_ESCAPE);
+    expect(layer_menu_is_open(list), "an unbound command closed the list");
+
+    test_frame_free(f);
+}
+
 const Test phase36_layer_list_tests[] = {
     INTEGRATION_TEST("T36.1",  "the layer button comes with layered media",        t36_1_the_layer_button_comes_with_layered_media),
     INTEGRATION_TEST("T36.2",  "the layer button stands apart at the end of the band", t36_2_the_layer_button_stands_apart_at_the_end),
@@ -764,5 +809,6 @@ const Test phase36_layer_list_tests[] = {
     INTEGRATION_TEST("T36.14", "the list answers the keyboard without closing",      t36_15_the_list_answers_the_keyboard),
     INTEGRATION_TEST("T36.15", "the highlight clears when the pointer leaves the list", t36_16_the_highlight_clears_when_the_pointer_leaves),
     INTEGRATION_TEST("T36.16", "a layer flip keeps the focus on the list",             t36_17_a_flip_keeps_the_focus_on_the_list),
+    INTEGRATION_TEST("T36.17", "the window's Escape binding brings the list down",     t36_18_the_window_binding_closes_the_list),
     TEST_TABLE_END,
 };

@@ -149,7 +149,7 @@ An enum whose first value is `none` also accepts `false/0/no/off` for `none` and
 | `reopen-after-restart` | true | bool | reject |
 | `touchpad-enabled` | true | bool | reject |
 | `touchpad-scale-x` / `touchpad-scale-y` | 1500 / 1500 | 0.0..100000.0 | clamp |
-| `bind-*` (34 keys) | see "Bindings" | trigger lists | reject |
+| `bind-*` (35 keys) | see "Bindings" | trigger lists | reject |
 
 Sizes are logical (96 dpi) pixels; `dpi_scale()` converts them at use time.
 The text pane's number pad and caret width are the exception: Scintilla takes
@@ -301,6 +301,7 @@ wheel is not a binding: it always zooms about the cursor.
 | `bind-seek-back` / `bind-seek-forward` | `j` / `l` | jump `seek-step-seconds` along the run |
 | `bind-fullscreen` | `f11, f, double_click_on_display, double_tap_on_display` | toggle fullscreen |
 | `bind-exit-fullscreen` | `esc` | leave fullscreen |
+| `bind-close-layer-menu` | `esc` | bring the layer list down |
 | `bind-zoom-cycle` / `bind-zoom-in` / `bind-zoom-out` | `o` / `plus` / `minus` | zoom |
 | `bind-pan-up` / `bind-pan-down` / `bind-pan-left` / `bind-pan-right` | `w` / `s` / `a` / `d` | pan |
 | `bind-auto-separator` | `double_click_on_split_divider, double_tap_on_split_divider` | place the split separator at the media's aspect ratio |

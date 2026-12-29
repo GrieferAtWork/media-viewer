@@ -45,6 +45,7 @@ static const char* g_cmd_names[CMD_COUNT] = {
     "pan_down",            /* CMD_PAN_DOWN */
     "layers",              /* CMD_LAYERS */
     "reset_layers",        /* CMD_RESET_LAYERS */
+    "close_layer_menu",    /* CMD_CLOSE_LAYER_MENU */
     "auto_separator",      /* CMD_AUTO_SEPARATOR */
     "play_pause",          /* CMD_PLAY_PAUSE */
     "play",                /* CMD_PLAY */

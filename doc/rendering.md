@@ -374,8 +374,10 @@ its `WM_LBUTTONUP` arrives wherever the cursor is. Over an entry it flips that l
 the same `MENU_LAYER_ID_BASE + index` dispatch the menu uses — and the list closes only
 when that release is the one that opened it; a release anywhere else does nothing. The
 release hands the capture back, so afterwards the list only hears the pointer while it
-sits on the list, and it comes down on a press of the layer button, on `ESC`, on
-`WM_CLOSE`, or when the media on screen has no layers. A pointer message on the
+sits on the list, and it comes down on a press of the layer button, on `ESC`
+handled by the popup itself, on `CMD_CLOSE_LAYER_MENU` (`bind-close-layer-menu`,
+default `esc`) reaching the main window, on `WM_CLOSE`, or when the media on screen
+has no layers. The popup's `ESC` handling is not configurable. A pointer message on the
 popup arms leave tracking (`TrackMouseEvent`, `TME_LEAVE`); `WM_MOUSELEAVE` clears
 the highlighted entry and cancels the request, so the next move arms it again.
 A flip leaves the focus where it is — on the list, so its keys keep working; the
