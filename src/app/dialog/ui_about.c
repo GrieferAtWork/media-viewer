@@ -277,9 +277,9 @@ static bool create_content(HWND hwnd, AboutWindow* a)
         return false;
     }
 
-    gle_warnif(!app_SetWindowLongPtrW(a->_app, a->_notices, GWLP_USERDATA, (LONG_PTR)a));
+    (void)app_SetWindowLongPtrW(a->_app, a->_notices, GWLP_USERDATA, (LONG_PTR)a);
     a->_notices_proc = (WNDPROC)app_GetWindowLongPtrW(a->_app, a->_notices, GWLP_WNDPROC);
-    gle_warnif(!app_SetWindowLongPtrW(a->_app, a->_notices, GWLP_WNDPROC, (LONG_PTR)notice_proc));
+    (void)app_SetWindowLongPtrW(a->_app, a->_notices, GWLP_WNDPROC, (LONG_PTR)notice_proc);
 
     if (!make_fonts(a)) return false;
 
@@ -329,7 +329,7 @@ static LRESULT CALLBACK about_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         me->_hwnd = hwnd;
         me->_app  = (Application*)cs->lpCreateParams;
         if (!me->_app) { util_set_error("the About window has no app"); about_object_free(me); return -1; }
-        gle_warnif(!app_SetWindowLongPtrW(me->_app, hwnd, GWLP_USERDATA, (LONG_PTR)me));
+        (void)app_SetWindowLongPtrW(me->_app, hwnd, GWLP_USERDATA, (LONG_PTR)me);
         if (!create_content(hwnd, me)) { about_object_free(me); return -1; }
         return 0;
     }
@@ -401,10 +401,10 @@ static LRESULT CALLBACK about_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
              * loses its handle first, so its own WM_DESTROY cannot use a freed
              * object. The message loop belongs to the main window. */
             if (a) {
-                gle_warnif(!app_SetWindowLongPtrW(mainthread_try_getapp(), a->_notices, GWLP_USERDATA, 0));
+                (void)app_SetWindowLongPtrW(mainthread_try_getapp(), a->_notices, GWLP_USERDATA, 0);
                 about_object_free(a);
             }
-            gle_warnif(!app_SetWindowLongPtrW(mainthread_try_getapp(), hwnd, GWLP_USERDATA, 0));
+            (void)app_SetWindowLongPtrW(mainthread_try_getapp(), hwnd, GWLP_USERDATA, 0);
             return 0;
     }
     return app_DefWindowProcW(mainthread_try_getapp(), hwnd, msg, wp, lp);

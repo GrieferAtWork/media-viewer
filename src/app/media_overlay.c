@@ -91,9 +91,8 @@ static HWND ensure_button(MediaOverlay* overlay, HWND* slot, Window* window,
     if (!overlay->_stock_button_proc)
         overlay->_stock_button_proc = (WNDPROC)app_GetWindowLongPtrW(window_app(window), *slot, GWLP_WNDPROC);
     if (overlay->_stock_button_proc) {
-        gle_warnif(!app_SetWindowLongPtrW(window_app(window), *slot, GWLP_USERDATA, (LONG_PTR)overlay));
-        gle_warnif(!app_SetWindowLongPtrW(window_app(window), *slot, GWLP_WNDPROC,
-                                     (LONG_PTR)overlay_button_proc));
+        (void)app_SetWindowLongPtrW(window_app(window), *slot, GWLP_USERDATA, (LONG_PTR)overlay);
+        (void)app_SetWindowLongPtrW(window_app(window), *slot, GWLP_WNDPROC, (LONG_PTR)overlay_button_proc);
     }
 
     return *slot;

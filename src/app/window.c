@@ -477,19 +477,19 @@ void window_set_fullscreen(Window* w, bool on)
         /* True fullscreen means no caption, no borders: swap the style so the
          * client area really is the whole monitor. */
         LONG popup = (w->_restore_style & ~WS_OVERLAPPEDWINDOW) | WS_POPUP;
-        gle_warnif(!app_SetWindowLongPtrW(w->_app, w->_hwnd, GWL_STYLE, popup));
+        (void)app_SetWindowLongPtrW(w->_app, w->_hwnd, GWL_STYLE, popup);
         gle_warnif(!app_SetWindowPos(w->_app, w->_hwnd, NULL, 0, 0, mw, mh,
-                                 SWP_NOZORDER | SWP_FRAMECHANGED));
+                                     SWP_NOZORDER | SWP_FRAMECHANGED));
 
         w->_sizing = false;
     } else {
         /* _fullscreen stays true while the restore runs, so the intermediate
          * WM_SIZE does not overwrite the remembered geometry. */
         w->_sizing = true;
-        gle_warnif(!app_SetWindowLongPtrW(w->_app, w->_hwnd, GWL_STYLE, w->_restore_style));
+        (void)app_SetWindowLongPtrW(w->_app, w->_hwnd, GWL_STYLE, w->_restore_style);
         gle_warnif(!app_SetWindowPos(w->_app, w->_hwnd, NULL, w->_restore_x, w->_restore_y,
-                                 w->_restore_w, w->_restore_h,
-                                 SWP_NOZORDER | SWP_FRAMECHANGED));
+                                     w->_restore_w, w->_restore_h,
+                                     SWP_NOZORDER | SWP_FRAMECHANGED));
         w->_sizing = false;
         w->_fullscreen = false;   /* the restored geometry is the window's again */
     }
@@ -927,7 +927,7 @@ Window* window_create(Application* app, const char* title)
         free(w);
         return NULL;
     }
-    gle_warnif(!app_SetWindowLongPtrW(app, w->_hwnd, GWLP_USERDATA, (LONG_PTR)w));
+    (void)app_SetWindowLongPtrW(app, w->_hwnd, GWLP_USERDATA, (LONG_PTR)w);
 
     /* The file the window remembers positions in: its database is opened the
      * first time one is written. */
@@ -1000,7 +1000,7 @@ void window_destroy(Window* w)
     app_assert(w != NULL);
     /* Prevent further window messages from talking to our `Window*` while its in a half-destroyed state */
     if (w->_hwnd)
-        gle_warnif(!app_SetWindowLongPtrW(w->_app, w->_hwnd, GWLP_USERDATA, (LONG_PTR)NULL));
+        (void)app_SetWindowLongPtrW(w->_app, w->_hwnd, GWLP_USERDATA, (LONG_PTR)NULL);
 
     touchpad_motion_fini(window_touchpad(w));      /* the pad goes with the window */
     touchscreen_fini(window_touchscreen(w));       /* the fingers on it go with it too */

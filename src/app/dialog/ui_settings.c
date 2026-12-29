@@ -656,13 +656,13 @@ static bool create_content(HWND hwnd, SettingsWindow* s)
                                 WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN | WS_VSCROLL,
                                 0, 0, 1, 1, hwnd, NULL, NULL, s);
     if (!s->_panel) { util_set_error("could not create the settings page"); return false; }
-    gle_warnif(!app_SetWindowLongPtrW(s->_app, s->_panel, GWLP_USERDATA, (LONG_PTR)s));
+    (void)app_SetWindowLongPtrW(s->_app, s->_panel, GWLP_USERDATA, (LONG_PTR)s);
 
     s->_foot = app_CreateWindowExW(s->_app, 0, SETTINGS_FOOT_CLASS, L"",
                                WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN,
                                0, 0, 1, 1, hwnd, NULL, NULL, s);
     if (!s->_foot) { util_set_error("could not create the status band"); return false; }
-    gle_warnif(!app_SetWindowLongPtrW(s->_app, s->_foot, GWLP_USERDATA, (LONG_PTR)s));
+    (void)app_SetWindowLongPtrW(s->_app, s->_foot, GWLP_USERDATA, (LONG_PTR)s);
 
     s->_filter = app_CreateWindowExW(s->_app, 0, L"EDIT", L"",
                                  WS_CHILD | WS_TABSTOP | ES_AUTOHSCROLL,
@@ -733,7 +733,7 @@ static LRESULT CALLBACK settings_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         me->_tab  = 0;
         me->_app  = (Application*)cs->lpCreateParams;
         if (!me->_app) { util_set_error("the settings window has no app"); settings_object_free(me); return -1; }
-        gle_warnif(!app_SetWindowLongPtrW(me->_app, hwnd, GWLP_USERDATA, (LONG_PTR)me));
+        (void)app_SetWindowLongPtrW(me->_app, hwnd, GWLP_USERDATA, (LONG_PTR)me);
         if (!create_content(hwnd, me)) { settings_object_free(me); return -1; }
         app_SendMessageW(me->_app, hwnd, WM_SETICON, ICON_SMALL, (WPARAM)app_icon_handle(16));
         app_SendMessageW(me->_app, hwnd, WM_SETICON, ICON_BIG,   (WPARAM)app_icon_handle(32));
@@ -796,9 +796,9 @@ static LRESULT CALLBACK settings_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             /* The object the window was built from goes with it; the page gets
              * its handle first, so its WM_DESTROY cannot use a freed object. The
              * app forgets the handle through the validity check on its getter. */
-            gle_warnif(!app_SetWindowLongPtrW(s->_app, s->_panel, GWLP_USERDATA, 0));
-            gle_warnif(!app_SetWindowLongPtrW(s->_app, s->_foot,  GWLP_USERDATA, 0));
-            gle_warnif(!app_SetWindowLongPtrW(s->_app, hwnd, GWLP_USERDATA, 0));
+            (void)app_SetWindowLongPtrW(s->_app, s->_panel, GWLP_USERDATA, 0);
+            (void)app_SetWindowLongPtrW(s->_app, s->_foot,  GWLP_USERDATA, 0);
+            (void)app_SetWindowLongPtrW(s->_app, hwnd, GWLP_USERDATA, 0);
             settings_object_free(s);
             return 0;
     }

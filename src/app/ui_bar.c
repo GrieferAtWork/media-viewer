@@ -94,12 +94,13 @@ static bool config_allows_bar(const UIBar* bar)
     switch (mode) {
         case BAR_NEVER:            return false;
         case BAR_ALWAYS:           return true;
-        default:                   /* BAR_VIDEO_ANIMATION */
+        default: {                 /* BAR_VIDEO_ANIMATION */
             /* Nothing on screen yet: the bar is the shell of the window. */
             Render* r = window_render(bar->_owner_window);
             Media* item = render_media(r);
             if (!item || !media_item_present(item)) return true;
             return media_is_animated(item);
+        }
     }
 }
 
@@ -511,9 +512,9 @@ static void create_band_slider(UIBar* bar, UIBarControl* c, HWND parent,
      * slider_start_drag); everything else stays with the stock proc. */
     if (!bar->_stock_slider_proc)
         bar->_stock_slider_proc = (WNDPROC)app_GetWindowLongPtrW(window_app(bar->_owner_window), c->_hwnd, GWLP_WNDPROC);
-    gle_warnif(!app_SetWindowLongPtrW(window_app(bar->_owner_window), c->_hwnd, GWLP_USERDATA, (LONG_PTR)bar));
+    (void)app_SetWindowLongPtrW(window_app(bar->_owner_window), c->_hwnd, GWLP_USERDATA, (LONG_PTR)bar);
     if (bar->_stock_slider_proc)
-        gle_warnif(!app_SetWindowLongPtrW(window_app(bar->_owner_window), c->_hwnd, GWLP_WNDPROC, (LONG_PTR)bar_slider_proc));
+        (void)app_SetWindowLongPtrW(window_app(bar->_owner_window), c->_hwnd, GWLP_WNDPROC, (LONG_PTR)bar_slider_proc);
 
     c->_vertical = vertical;
     c->_configured = false;
@@ -603,10 +604,9 @@ void ui_bar_init(UIBar* bar, Window* owner_window)
              * state comes from a subclass of the stock BUTTON window proc. */
             if (!bar->_stock_button_proc)
                 bar->_stock_button_proc = (WNDPROC)app_GetWindowLongPtrW(window_app(bar->_owner_window), c->_hwnd, GWLP_WNDPROC);
-            gle_warnif(!app_SetWindowLongPtrW(window_app(bar->_owner_window), c->_hwnd, GWLP_USERDATA, (LONG_PTR)bar));
+            (void)app_SetWindowLongPtrW(window_app(bar->_owner_window), c->_hwnd, GWLP_USERDATA, (LONG_PTR)bar);
             if (bar->_stock_button_proc)
-                gle_warnif(!app_SetWindowLongPtrW(window_app(bar->_owner_window), c->_hwnd, GWLP_WNDPROC,
-                                             (LONG_PTR)bar_button_proc));
+                (void)app_SetWindowLongPtrW(window_app(bar->_owner_window), c->_hwnd, GWLP_WNDPROC, (LONG_PTR)bar_button_proc);
         }
     }
 
@@ -1169,7 +1169,7 @@ void test_ui_bar_press(UIBar* bar, BarSlot slot, int client_x, int client_y)
     int ly = client_y - c->_y;
     if (lx < 0) lx = 0;
     if (ly < 0) ly = 0;
-    gle_warnif(!app_PostMessageW(window_app(bar->_owner_window), c->_hwnd, WM_LBUTTONDOWN, MK_LBUTTON, MAKELONG(lx, ly)));
+    test_ui_post_pointer(bar->_owner_window, c->_hwnd, WM_LBUTTONDOWN, MK_LBUTTON, MAKELONG(lx, ly));
 }
 
 void test_ui_bar_middle_press(UIBar* bar, BarSlot slot, int client_x, int client_y)
@@ -1184,6 +1184,6 @@ void test_ui_bar_middle_press(UIBar* bar, BarSlot slot, int client_x, int client
     int ly = client_y - c->_y;
     if (lx < 0) lx = 0;
     if (ly < 0) ly = 0;
-    gle_warnif(!app_PostMessageW(window_app(bar->_owner_window), c->_hwnd, WM_MBUTTONDOWN, 0, MAKELONG(lx, ly)));
+    test_ui_post_pointer(bar->_owner_window, c->_hwnd, WM_MBUTTONDOWN, MK_MBUTTON, MAKELONG(lx, ly));
 }
 #endif // !WITHOUT_TESTS

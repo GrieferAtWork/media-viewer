@@ -458,7 +458,7 @@ static RenameDialog* rename_build(HWND hwnd, Window* owner)
 
     r->_hwnd  = hwnd;
     r->_owner = owner;
-    gle_warnif(!app_SetWindowLongPtrW(window_app(owner), hwnd, GWLP_USERDATA, (LONG_PTR)r));
+    (void)app_SetWindowLongPtrW(window_app(owner), hwnd, GWLP_USERDATA, (LONG_PTR)r);
 
     MediaSplit* unit = render_split(window_render(owner));
     r->_a    = heap_strdup(split_side_a_path(unit));
@@ -487,7 +487,7 @@ static RenameDialog* rename_build(HWND hwnd, Window* owner)
     }
 
     r->_field_proc = (WNDPROC)app_GetWindowLongPtrW(window_app(owner), r->_field, GWLP_WNDPROC);
-    gle_warnif(!app_SetWindowLongPtrW(window_app(owner), r->_field, GWLP_WNDPROC, (LONG_PTR)field_proc));
+    (void)app_SetWindowLongPtrW(window_app(owner), r->_field, GWLP_WNDPROC, (LONG_PTR)field_proc);
 
     rename_make_fonts(r);
     rename_make_brushes(r);
@@ -543,7 +543,7 @@ static LRESULT CALLBACK rename_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             if (wp == VK_ESCAPE) { rename_dialog_close(r);   return 0; }
             break;
 
-        case WM_CTLCOLOREDIT:
+        case WM_CTLCOLOREDIT: {
             const Config* c = window_config(r->_owner);
             gle_warnif(SetTextColor((HDC)wp, RGB(color_bgr_getr(c->text_fg),
                                                  color_bgr_getg(c->text_fg),
@@ -552,6 +552,7 @@ static LRESULT CALLBACK rename_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                                                color_bgr_getg(c->bar_bg),
                                                color_bgr_getb(c->bar_bg))) == CLR_INVALID);
             return (LRESULT)r->_control_brush;
+        }
 
         case WM_DRAWITEM:
             rename_draw_item(r, (const DRAWITEMSTRUCT*)lp);
@@ -579,7 +580,7 @@ static LRESULT CALLBACK rename_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
         case WM_DESTROY:
             if (window_rename_popup(r->_owner) == hwnd) window_set_rename_popup(r->_owner, NULL);
-            gle_warnif(!app_SetWindowLongPtrW(window_app(r->_owner), hwnd, GWLP_USERDATA, 0));
+            (void)app_SetWindowLongPtrW(window_app(r->_owner), hwnd, GWLP_USERDATA, 0);
             rename_dialog_free(r);
             return 0;
     }

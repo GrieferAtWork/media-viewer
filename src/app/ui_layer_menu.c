@@ -193,7 +193,7 @@ static void menu_show(LayerMenu* m, int press_x, int press_y)
             free(why);
             return;
         }
-        gle_warnif(!app_SetWindowLongPtrW(window_app(m->_owner_window), m->_hwnd, GWLP_USERDATA, (LONG_PTR)m));
+        (void)app_SetWindowLongPtrW(window_app(m->_owner_window), m->_hwnd, GWLP_USERDATA, (LONG_PTR)m);
     }
 
     gle_warnif(!app_SetFocus(window_app(m->_owner_window), m->_hwnd));

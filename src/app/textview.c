@@ -180,8 +180,8 @@ static bool pane_open(TextView* tv)
     }
 
     tv->_base_proc = (WNDPROC)(intptr_t)app_GetWindowLongPtrW(window_app(tv->_owner_window), tv->_hwnd, GWLP_WNDPROC);
-    gle_warnif(!app_SetWindowLongPtrW(window_app(tv->_owner_window), tv->_hwnd, GWLP_USERDATA, (LONG_PTR)(intptr_t)tv));
-    gle_warnif(!app_SetWindowLongPtrW(window_app(tv->_owner_window), tv->_hwnd, GWLP_WNDPROC, (LONG_PTR)(intptr_t)pane_window_proc));
+    (void)app_SetWindowLongPtrW(window_app(tv->_owner_window), tv->_hwnd, GWLP_USERDATA, (LONG_PTR)(intptr_t)tv);
+    (void)app_SetWindowLongPtrW(window_app(tv->_owner_window), tv->_hwnd, GWLP_WNDPROC, (LONG_PTR)(intptr_t)pane_window_proc);
 
     tv->_fn  = (SciFnDirect)(intptr_t)app_SendMessageW(window_app(tv->_owner_window), tv->_hwnd, SCI_GETDIRECTFUNCTION, 0, 0);
     tv->_ptr = (sptr_t)(intptr_t)app_SendMessageW(window_app(tv->_owner_window), tv->_hwnd, SCI_GETDIRECTPOINTER, 0, 0);
