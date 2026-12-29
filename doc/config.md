@@ -139,6 +139,7 @@ An enum whose first value is `none` also accepts `false/0/no/off` for `none` and
 | `pan-navigate-speed-decay` | 2 | 1.0..100.0 | clamp |
 | `pan-navigate-speed-half-life-ms` | 100 | 1..100000 (ms) | clamp |
 | `pan-navigate-speed-history` | 128 | 1..100000 | clamp |
+| `pan-inertia-divisor` | 2 | 1.0..100.0 | clamp |
 | `preload-prev-count` / `preload-next-count` | 0 / 1 | 0..64 | clamp |
 | `preload-threads` | 2 | 0 or more | clamp |
 | `stream-animations` | true | bool | reject |
@@ -182,7 +183,8 @@ neighbour while panning and step onto it when the pan ends — `doc/pannav.md`);
 `pan-navigate-speed-weight`, `pan-navigate-speed-decay`, `pan-navigate-speed-half-life-ms`
 and `pan-navigate-speed-history` in `pannav.c` (how much the speed a pan ends with counts
 toward the step onto the neighbour, how fast the recorded steps of the pan lose weight and
-how many of them are kept); `middle-zoom-step`
+how many of them are kept); `pan-inertia-divisor` in `pannav.c` (how much of the speed a
+pan that stepped nowhere is left with each tick of its coast — `doc/pannav.md`); `middle-zoom-step`
 in `input.c` (the fraction of the zoom each screen pixel of pointer travel adds while
 the middle button is held on the media — `doc/rendering.md`);
 `seek-step-seconds` in `input.c` (the size of a seek jump: a video is seeked by

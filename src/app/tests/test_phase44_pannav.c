@@ -12,6 +12,7 @@
 #include <string.h>
 
 #include "../config.h"
+#include "../application.h"
 #include "../image.h"
 #include "../input.h"
 #include "../media.h"
@@ -79,9 +80,9 @@ static int media_displayed_w(Window* win)
     return mr.dw;
 }
 
-/* Hold the left button on the middle of the media and slide it `dx` device pixels
- * in ten steps. The press starts on the media, never on the separator. */
-static void drag_left_button(Window* win, int dx)
+/* Hold the left button on the middle of the media and slide it (dx,dy) device
+ * pixels in ten steps. The press starts on the media, never on the separator. */
+static void drag_left_button_xy(Window* win, int dx, int dy)
 {
     int mx0, my0, mx1, my1;
     media_on_screen(win, &mx0, &my0, &mx1, &my1);
@@ -90,10 +91,12 @@ static void drag_left_button(Window* win, int dx)
 
     test_ui_mouse_down(win, cx, cy);
     for (int step = 1; step <= 10; ++step) {
-        test_ui_mouse_move(win, cx + dx * step / 10, cy);
+        test_ui_mouse_move(win, cx + dx * step / 10, cy + dy * step / 10);
         test_input_pump(win);
     }
 }
+
+static void drag_left_button(Window* win, int dx) { drag_left_button_xy(win, dx, 0); }
 
 /* Let go of the held button where the pointer stands. */
 static void release_left_button(Window* win)
@@ -111,6 +114,17 @@ static bool three_stills(Window* win, char** a, char** b, char** c)
     *c = still_size("p44_c.png", 200, 200, 403);
     const char* order[3] = { *a, *b, *c };
     return show_order(win, order, 3, *b);
+}
+
+/* Put the media back in the middle of its pane: the pan a coast left behind is
+ * out of the way. */
+static void centre_media(Window* win)
+{
+    Media* item = render_media(window_render(win));
+    expect(item != NULL, "there is no media on screen to centre");
+    transform_reset(media_view(item), ZOOM_HUNDRED);
+    ui_invalidate(window_render(win));
+    test_input_pump(win);
 }
 
 /* -------------------------------------------------------------- T44.1 */
@@ -1451,6 +1465,7 @@ static void t44_29_the_history_length_caps_the_pan_speed(Window* win)
     expect(render_media(window_render(win)) == before,
            "a history of one step let the older steps of the pan count");
 
+    free(a); free(b); free(c);
     expect(three_stills(win, &a, &b, &c), "the order could not be shown again");
     config_set(cfg, "pan-navigate-speed-history", "2");
     drag_left_button(win, -250);
@@ -1524,6 +1539,449 @@ static void t44_30_a_preview_the_cache_gives_up(Window* win)
     free(a); free(b); free(c);
 }
 
+/* -------------------------------------------------------------- T44.31 */
+
+/* The pan the media's view holds, in device pixels off the pane centre. */
+static void pan_of(Window* win, long long* x, long long* y)
+{
+    transform_pan_get(media_view(render_media(window_render(win))), x, y);
+}
+
+/* One tick of the coasting timer, one period after the tick before it. A clock of
+ * 0 starts from the coast's own last tick, so the timing is exact. */
+static bool coast_tick(Window* win, unsigned long long* clock)
+{
+    PanNav* nav = window_pannav(win);
+    if (*clock == 0) *clock = nav->_coast_last_tick;
+    *clock += nav->_coast_period_ms;
+    return pannav_coast_tick(nav, *clock);
+}
+
+/* A pan that ends short of the neighbour leaves the media coasting in the direction
+ * the pan went. */
+static void t44_31_a_pan_that_steps_nowhere_leaves_the_media_coasting(Window* win)
+{
+    Config* cfg = window_config(win);
+    char *a, *b, *c;
+    expect(three_stills(win, &a, &b, &c), "the first unit never came up");
+    test_config_set_bool(cfg, "pan-navigate-mouse", true);
+    config_set(cfg, "pan-beyond-edges", "always");
+    config_set(cfg, "pan-navigate-speed-history", "1");
+
+    drag_left_button(win, -250);
+    Media* before = render_media(window_render(win));
+    release_left_button(win);
+
+    PanNav* nav = window_pannav(win);
+    expect(render_media(window_render(win)) == before, "the pan stepped onto a neighbour and coasted");
+    expect(test_pannav_coasting(nav), "a pan that stepped nowhere left nothing coasting");
+
+    long long x0, y0;
+    pan_of(win, &x0, &y0);
+    expect(x0 == -250 && y0 == 0, "the coast starts from the pan %d,%d instead of -250,0", x0, y0);
+
+    unsigned long long clock = 0;   /* seeded from the coast's own last tick */
+    expect(coast_tick(win, &clock), "the first coasting tick stopped the coast");
+
+    long long x1, y1;
+    pan_of(win, &x1, &y1);
+    expect(x1 < x0, "the coast did not carry the media left: pan went from %d to %d", x0, x1);
+    expect(y1 == y0, "a pan with no vertical motion coasted %d pixels up or down", y1 - y0);
+
+    free(a); free(b); free(c);
+}
+
+/* -------------------------------------------------------------- T44.32 */
+
+/* The speed the coast carries is the pan's motion divided by `pan-inertia-divisor`
+ * every tick, so every tick moves the media less than the one before it and the
+ * coast comes to a halt on its own. */
+static void t44_32_the_coast_divides_its_speed_every_tick(Window* win)
+{
+    Config* cfg = window_config(win);
+    char *a, *b, *c;
+    expect(three_stills(win, &a, &b, &c), "the first unit never came up");
+    test_config_set_bool(cfg, "pan-navigate-mouse", true);
+    config_set(cfg, "pan-beyond-edges", "always");
+    config_set(cfg, "pan-navigate-speed-history", "1");
+    config_set(cfg, "pan-inertia-divisor", "2");
+
+    drag_left_button(win, -250);
+    release_left_button(win);
+
+    PanNav* nav = window_pannav(win);
+    expect(test_pannav_coasting(nav), "the coast never started");
+
+    unsigned long long clock = 0;   /* seeded from the coast's own last tick */
+    long long x_prev, y_prev;
+    pan_of(win, &x_prev, &y_prev);
+
+    long long total = 0, last_step = 0;
+    int ticks = 0;
+
+    while (coast_tick(win, &clock)) {
+        long long x, y;
+        (void)y;
+        pan_of(win, &x, &y);
+
+        long long step = x_prev - x;   /* pixels the tick carried the media further left */
+        expect(step > 0, "tick %d of the coast moved the media nowhere", ticks + 1);
+        if (ticks) expect(step < last_step, "tick %d of the coast moved %d pixels, tick %d moved %d",
+                          ticks, step, ticks + 1, last_step);
+
+        last_step = step;
+        x_prev = x;
+        total += step;
+        ++ticks;
+        expect(ticks < 100, "the coast never stopped");
+    }
+
+    /* A newest step of -25: 12.5, 6.25, 3.125, 1.5625 pixels of motion before the
+     * speed falls to one pixel per tick. */
+    expect(ticks == 4, "the coast lasted %d ticks instead of 4", ticks);
+    expect(total >= 20 && total <= 30, "the coast carried the media %d pixels instead of about 24", total);
+    expect(!test_pannav_coasting(nav), "the coast kept its state after it ended");
+
+    free(a); free(b); free(c);
+}
+
+/* -------------------------------------------------------------- T44.33 */
+
+/* The divisor is the coast's only decay: a bigger one ends it sooner. */
+static void t44_33_the_divisor_decides_when_the_coast_ends(Window* win)
+{
+    Config* cfg = window_config(win);
+    char *a, *b, *c;
+    expect(three_stills(win, &a, &b, &c), "the first unit never came up");
+    test_config_set_bool(cfg, "pan-navigate-mouse", true);
+    config_set(cfg, "pan-beyond-edges", "always");
+    config_set(cfg, "pan-navigate-speed-history", "1");
+
+    /* 25 pixels of motion per tick: it lasts until the speed falls to one. */
+    int ticks_by_divisor[3] = { 2, 4, 7 };
+    const char* divisors[3] = { "4", "2", "1.5" };
+
+    for (int i = 0; i < 3; ++i) {
+        centre_media(win);
+        config_set(cfg, "pan-inertia-divisor", divisors[i]);
+
+        drag_left_button(win, -250);
+        release_left_button(win);
+
+        PanNav* nav = window_pannav(win);
+        expect(test_pannav_coasting(nav), "no coast with divisor %s", divisors[i]);
+
+        unsigned long long clock = 0;   /* seeded from the coast's own last tick */
+        int ticks = 0;
+        while (coast_tick(win, &clock)) {
+            ++ticks;
+            expect(ticks < 100, "the coast with divisor %s never stopped", divisors[i]);
+        }
+        expect(ticks == ticks_by_divisor[i], "divisor %s coasted %d ticks instead of %d",
+               divisors[i], ticks, ticks_by_divisor[i]);
+    }
+
+    free(a); free(b); free(c);
+}
+
+/* -------------------------------------------------------------- T44.34 */
+
+/* A pan with no vertical motion never counts vertically toward the step onto the
+ * neighbour, but a pan that moves vertically coasts vertically. */
+static void t44_34_vertical_pan_motion_coasts_without_navigating(Window* win)
+{
+    Config* cfg = window_config(win);
+    char *a, *b, *c;
+    expect(three_stills(win, &a, &b, &c), "the first unit never came up");
+    test_config_set_bool(cfg, "pan-navigate-mouse", true);
+    config_set(cfg, "pan-beyond-edges", "always");
+    config_set(cfg, "pan-navigate-speed-history", "1");
+    config_set(cfg, "pan-navigate-speed-weight", "100");
+
+    /* Straight down: the media leans to no side, so the pan steps nowhere. */
+    drag_left_button_xy(win, 0, -200);
+    Media* before = render_media(window_render(win));
+    release_left_button(win);
+
+    expect(render_media(window_render(win)) == before, "vertical pan motion navigated");
+
+    PanNav* nav = window_pannav(win);
+    expect(test_pannav_coasting(nav), "a pan that only moved vertically left nothing coasting");
+
+    long long x0, y0;
+    pan_of(win, &x0, &y0);
+    expect(x0 == 0, "the pan that moved nothing sideways ended at x %d", x0);
+
+    unsigned long long clock = 0;   /* seeded from the coast's own last tick */
+    expect(coast_tick(win, &clock), "the first coasting tick stopped the coast");
+
+    long long x1, y1;
+    pan_of(win, &x1, &y1);
+    expect(y1 < y0, "the coast did not carry the media up: pan went from %d to %d", y0, y1);
+    expect(x1 == x0, "a coast with no horizontal motion moved the media sideways to %d", x1);
+
+    free(a); free(b); free(c);
+}
+
+/* -------------------------------------------------------------- T44.35 */
+
+/* The speed-weight of the navigation decision does not touch the speed the coast
+ * carries. */
+static void t44_35_the_speed_weight_leaves_the_coast_alone(Window* win)
+{
+    Config* cfg = window_config(win);
+    char *a, *b, *c;
+    expect(three_stills(win, &a, &b, &c), "the first unit never came up");
+    test_config_set_bool(cfg, "pan-navigate-mouse", true);
+    config_set(cfg, "pan-beyond-edges", "always");
+    config_set(cfg, "pan-navigate-speed-history", "1");
+    config_set(cfg, "pan-navigate-speed-weight", "0");
+    config_set(cfg, "pan-inertia-divisor", "2");
+
+    drag_left_button(win, -250);
+    release_left_button(win);
+
+    PanNav* nav = window_pannav(win);
+    expect(test_pannav_coasting(nav), "a pan whose speed counts nothing for navigation coasted nowhere");
+
+    long long x0, y0;
+    pan_of(win, &x0, &y0);
+    expect(x0 == -250, "the pan ended at %d instead of -250", x0);
+
+    unsigned long long clock = 0;   /* seeded from the coast's own last tick */
+    expect(coast_tick(win, &clock), "the coast stopped before it moved the media");
+
+    long long x1, y1;
+    pan_of(win, &x1, &y1);
+    expect(x0 - x1 >= 10 && x0 - x1 <= 15, "the coast carried %d pixels, not the pan's own 12.5", x0 - x1);
+
+    free(a); free(b); free(c);
+}
+
+/* -------------------------------------------------------------- T44.36 */
+
+/* A coast against rails that do not let the pan go any further ends at the first
+ * tick: the media stays where the rails left it. */
+static void t44_36_a_clamped_pan_ends_the_coast(Window* win)
+{
+    Config* cfg = window_config(win);
+    char *a, *b, *c;
+    expect(three_stills(win, &a, &b, &c), "the first unit never came up");
+    test_config_set_bool(cfg, "pan-navigate-mouse", true);
+    config_set(cfg, "pan-beyond-edges", "never");
+    config_set(cfg, "pan-navigate-speed-history", "1");
+
+    /* Straight down: the media is shorter than its pane, so the vertical rails
+     * hold the pan at its centre and the pan steps nowhere. */
+    drag_left_button_xy(win, 0, -200);
+    release_left_button(win);
+
+    PanNav* nav = window_pannav(win);
+    expect(test_pannav_coasting(nav), "the pan the rails held left nothing coasting");
+
+    long long x0, y0;
+    pan_of(win, &x0, &y0);
+    expect(x0 == 0 && y0 == 0, "the rails left the pan at %d,%d", x0, y0);
+
+    unsigned long long clock = 0;   /* seeded from the coast's own last tick */
+    expect(!coast_tick(win, &clock), "a pan the rails pin kept coasting");
+    expect(!test_pannav_coasting(nav), "the coast stayed armed after the rails refused its pan");
+
+    long long x1, y1;
+    pan_of(win, &x1, &y1);
+    expect(x1 == 0 && y1 == 0, "the coast pushed the pinned pan to %d,%d", x1, y1);
+
+    free(a); free(b); free(c);
+}
+
+/* -------------------------------------------------------------- T44.37 */
+
+/* A pan somebody else takes in hand - a new press, a key, a finger - ends the coast
+ * of the gesture before it. */
+static void t44_37_another_pan_ends_the_coast(Window* win)
+{
+    Config* cfg = window_config(win);
+    char *a, *b, *c;
+    expect(three_stills(win, &a, &b, &c), "the first unit never came up");
+    test_config_set_bool(cfg, "pan-navigate-mouse", true);
+    config_set(cfg, "pan-beyond-edges", "always");
+    config_set(cfg, "pan-navigate-speed-history", "1");
+
+    PanNav* nav = window_pannav(win);
+
+    drag_left_button(win, -250);
+    release_left_button(win);
+    expect(test_pannav_coasting(nav), "the first pan left nothing coasting");
+    test_ui_mouse_down(win, test_input_cursor_x(win), test_input_cursor_y(win));
+    test_input_pump(win);
+    expect(!test_pannav_coasting(nav), "a new press left the media coasting");
+    test_ui_mouse_up(win, test_input_cursor_x(win), test_input_cursor_y(win));
+    test_input_pump(win);
+
+    /* A pan by key: the coast finds the pan where it does not expect it. */
+    centre_media(win);
+    drag_left_button(win, -250);
+    release_left_button(win);
+    expect(test_pannav_coasting(nav), "the second pan left nothing coasting");
+    test_ui_send_key(win, 'A');
+    test_input_pump(win);
+
+    unsigned long long clock = 0;   /* seeded from the coast's own last tick */
+    expect(!coast_tick(win, &clock), "a key pan left the media coasting from the gesture before it");
+    expect(!test_pannav_coasting(nav), "the coast kept its timer after a key took the pan");
+
+    free(a); free(b); free(c);
+}
+
+/* -------------------------------------------------------------- T44.38 */
+
+/* The coast belongs to the media it started on: navigating away ends it. */
+static void t44_38_a_new_media_ends_the_coast(Window* win)
+{
+    Config* cfg = window_config(win);
+    char *a, *b, *c;
+    expect(three_stills(win, &a, &b, &c), "the first unit never came up");
+    test_config_set_bool(cfg, "pan-navigate-mouse", true);
+    config_set(cfg, "pan-beyond-edges", "always");
+    config_set(cfg, "pan-navigate-speed-history", "1");
+
+    drag_left_button(win, -250);
+    release_left_button(win);
+
+    PanNav* nav = window_pannav(win);
+    expect(test_pannav_coasting(nav), "the pan left nothing coasting");
+
+    test_ui_send_key(win, VK_RIGHT);
+    test_input_pump(win);
+    expect(test_render_wait_idle(window_render(win), 2000), "the navigation never settled");
+
+    unsigned long long clock = 0;   /* seeded from the coast's own last tick */
+    expect(!coast_tick(win, &clock), "the coast carried on over the media the pan never belonged to");
+    expect(!test_pannav_coasting(nav), "the coast kept its state through a navigation");
+
+    free(a); free(b); free(c);
+}
+
+/* -------------------------------------------------------------- T44.39 */
+
+/* A finger down on the screen takes the pan back, ending a coast from the mouse. */
+static void t44_39_a_finger_down_ends_the_coast(Window* win)
+{
+    Config* cfg = window_config(win);
+    char *a, *b, *c;
+    expect(three_stills(win, &a, &b, &c), "the first unit never came up");
+    test_config_set_bool(cfg, "pan-navigate-mouse", true);
+    config_set(cfg, "pan-beyond-edges", "always");
+    config_set(cfg, "pan-navigate-speed-history", "1");
+    test_touchscreen_reset(window_touchscreen(win));
+
+    drag_left_button(win, -250);
+    release_left_button(win);
+
+    PanNav* nav = window_pannav(win);
+    expect(test_pannav_coasting(nav), "the pan left nothing coasting");
+
+    BarAreas areas;
+    test_client_areas(win, &areas);
+    POINT pt = { (areas.display.left + areas.display.right) / 2,
+                 (areas.display.top  + areas.display.bottom) / 2 };
+    HWND hwnd = window_handle(win);
+    expect(app_ClientToScreen(test_app(), hwnd, &pt) != FALSE, "the touch point is not on screen");
+    expect(app_PostMessageW(test_app(), hwnd, WM_POINTERDOWN,
+                            MAKEWPARAM(1u, POINTER_MESSAGE_FLAG_INCONTACT | POINTER_MESSAGE_FLAG_FIRSTBUTTON),
+                            MAKELPARAM(pt.x, pt.y)) != FALSE,
+           "the pointer message never reached the window");
+    test_input_pump(win);
+
+    expect(!test_pannav_coasting(nav), "a finger on the screen left the media coasting");
+
+    expect(app_PostMessageW(test_app(), hwnd, WM_POINTERUP,
+                            MAKEWPARAM(1u, POINTER_MESSAGE_FLAG_INRANGE),
+                            MAKELPARAM(pt.x, pt.y)) != FALSE,
+           "the release never reached the window");
+    test_input_pump(win);
+
+    free(a); free(b); free(c);
+}
+
+/* -------------------------------------------------------------- T44.40 */
+
+/* The coast ticks once per screen refresh: the rate the app is told the screen
+ * runs at, never faster than the shortest timer the system allows. A tick covers
+ * as much time as the timer's period says, so the motion it applies follows the
+ * rate. */
+static void t44_40_the_coast_ticks_at_the_refresh_rate(Window* win)
+{
+    Config* cfg = window_config(win);
+    char *a, *b, *c;
+    expect(three_stills(win, &a, &b, &c), "the first unit never came up");
+    test_config_set_bool(cfg, "pan-navigate-mouse", true);
+    config_set(cfg, "pan-beyond-edges", "always");
+    config_set(cfg, "pan-navigate-speed-history", "1");
+    config_set(cfg, "pan-inertia-divisor", "2");
+
+    PanNav* nav = window_pannav(win);
+
+    static const struct { unsigned int hz; UINT period_ms; } rates[] = {
+        { 50,  20 },
+        { 60,  16 },
+        { 144, USER_TIMER_MINIMUM },   /* 6 ms: no timer runs faster than this */
+    };
+
+    for (size_t i = 0; i < countof(rates); ++i) {
+        test_app_set_refresh_rate(test_app(), rates[i].hz);
+        centre_media(win);
+
+        drag_left_button(win, -250);
+        release_left_button(win);
+
+        expect(test_pannav_coasting(nav), "the pan at %u Hz left nothing coasting", rates[i].hz);
+        expect(nav->_coast_period_ms == rates[i].period_ms,
+               "the coast ticks every %u ms at %u Hz instead of %u ms",
+               nav->_coast_period_ms, rates[i].hz, rates[i].period_ms);
+
+        pannav_stop_coast(nav);
+        expect(!test_pannav_coasting(nav), "the coast stayed armed after it was stopped");
+    }
+
+    /* At 50 Hz a tick covers 20 ms: 12.5 pixels of motion, halved by the divisor
+     * on the tick after it. */
+    test_app_set_refresh_rate(test_app(), 50);
+    centre_media(win);
+    drag_left_button(win, -250);
+    release_left_button(win);
+
+    unsigned long long clock = 0;
+    long long x0, y0, x1, y1, x2, y2;
+    pan_of(win, &x0, &y0);
+
+    expect(coast_tick(win, &clock), "the coast never ticked");
+    pan_of(win, &x1, &y1);
+    expect(x0 - x1 == 13, "a tick of one 20 ms period carried %d pixels instead of 13", x0 - x1);
+
+    expect(coast_tick(win, &clock), "the coast stopped at its second tick");
+    pan_of(win, &x2, &y2);
+    expect(x1 - x2 == 6, "the second tick carried %d pixels instead of 6", x1 - x2);
+
+    /* A tick that covers two periods carries twice the motion of one that covers
+     * a single period. */
+    pannav_stop_coast(nav);
+    centre_media(win);
+    drag_left_button(win, -250);
+    release_left_button(win);
+
+    pan_of(win, &x0, &y0);
+    clock = nav->_coast_last_tick + 2ULL * nav->_coast_period_ms;
+    expect(pannav_coast_tick(nav, clock), "a coast of two periods never ticked");
+    pan_of(win, &x1, &y1);
+    expect(x0 - x1 == 25, "two periods carried %d pixels instead of 25", x0 - x1);
+    expect(y1 == 0, "a coast with no vertical motion moved the pan to %d", y1);
+    (void)y2;
+
+    test_app_set_refresh_rate(test_app(), 0);
+    free(a); free(b); free(c);
+}
+
 const Test phase44_pannav_tests[] = {
     UNIT_TEST("T44.1",  "the three device gates decide who may pan-navigate",          t44_1_the_three_device_gates),
     INTEGRATION_TEST("T44.2", "a disabled device pans without a preview or a step",    t44_2_a_disabled_device_only_pans),
@@ -1555,5 +2013,15 @@ const Test phase44_pannav_tests[] = {
     INTEGRATION_TEST("T44.28", "a pan that slides back before it ends steps nowhere",               t44_28_turning_back_takes_the_pan_speed_away),
     INTEGRATION_TEST("T44.29", "the history length caps which steps count as the pan speed",        t44_29_the_history_length_caps_the_pan_speed),
     INTEGRATION_TEST("T44.30", "a neighbour the cache gives up mid-pan is decoded again",           t44_30_a_preview_the_cache_gives_up),
+    INTEGRATION_TEST("T44.31", "a pan that steps nowhere leaves the media coasting",                t44_31_a_pan_that_steps_nowhere_leaves_the_media_coasting),
+    INTEGRATION_TEST("T44.32", "the coast divides its speed every tick and ends by itself",         t44_32_the_coast_divides_its_speed_every_tick),
+    INTEGRATION_TEST("T44.33", "the inertia divisor decides how long the coast lasts",              t44_33_the_divisor_decides_when_the_coast_ends),
+    INTEGRATION_TEST("T44.34", "vertical pan motion coasts without navigating",                     t44_34_vertical_pan_motion_coasts_without_navigating),
+    INTEGRATION_TEST("T44.35", "the navigation speed weight leaves the coast alone",                t44_35_the_speed_weight_leaves_the_coast_alone),
+    INTEGRATION_TEST("T44.36", "rails that pin the pan end the coast at its first tick",            t44_36_a_clamped_pan_ends_the_coast),
+    INTEGRATION_TEST("T44.37", "another pan ends the coast of the one before it",                   t44_37_another_pan_ends_the_coast),
+    INTEGRATION_TEST("T44.38", "the coast ends with the media it started on",                       t44_38_a_new_media_ends_the_coast),
+    INTEGRATION_TEST("T44.39", "a finger down on the screen ends the coast",                        t44_39_a_finger_down_ends_the_coast),
+    INTEGRATION_TEST("T44.40", "the coast ticks at the rate the screen refreshes",                   t44_40_the_coast_ticks_at_the_refresh_rate),
     TEST_TABLE_END,
 };

@@ -112,7 +112,8 @@ formed.
 x pan is skipped while they are lifted, the y pan stays clamped, so a neighbour can be
 composed beside the media.
 `transform_pan_free_end(view)` puts them back, which leaves the media at the closest
-horizontal position the mode allows. doc/pannav.md.
+horizontal position the mode allows. `transform_pan_get(view, &x, &y)` reads the pan the
+rails left in place. doc/pannav.md.
 
 ## Steps
 

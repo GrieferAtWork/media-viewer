@@ -48,20 +48,24 @@ static void forget_pan(Gesture* g)
 }
 
 /* The motion the contacts of the frame that ends a pan still make: the average of
- * the x each of them travelled since the previous frame, in whole client pixels -
- * the pan the frame would have made had the device still held it. */
-static int end_pan_delta(const Gesture* g, const GestureContact contacts[], int count)
+ * the x and y each of them travelled since the previous frame, in whole client
+ * pixels - the pan the frame would have made had the device still held it. */
+static void end_pan_delta(const Gesture* g, const GestureContact contacts[], int count,
+                          int* dx, int* dy)
 {
-    long long sum = 0;
+    long long sum_x = 0, sum_y = 0;
     int known = 0;
     for (int i = 0; i < count && i < 2; ++i) {
         const GestureContact* old = history_find(g, contacts[i].id);
         if (!old) continue;
-        sum += contacts[i].x_mp - old->x_mp;
+        sum_x += contacts[i].x_mp - old->x_mp;
+        sum_y += contacts[i].y_mp - old->y_mp;
         ++known;
     }
-    if (!known) return 0;
-    return (int)llround((double)sum / (double)(known * MP_PER_PIXEL));
+    if (!known) { *dx = 0; *dy = 0; return; }
+
+    *dx = (int)llround((double)sum_x / (double)(known * MP_PER_PIXEL));
+    *dy = (int)llround((double)sum_y / (double)(known * MP_PER_PIXEL));
 }
 
 /* Is another packet of pointer input already sitting in the queue? */
@@ -143,9 +147,13 @@ bool gesture_apply(Gesture* g, const GestureContact contacts[], int count,
     PanNav* nav = window_pannav(g->_owner_window);
     bool holding = (g->_device == PAN_DEVICE_TOUCHPAD) ? (count == 2) : (count > 0);
     if (holding) {
+        /* A finger down on the device takes the pan back: a coasting media stops. */
+        pannav_stop_coast(nav);
         pannav_note_pan(nav, g->_device);
     } else {
-        pannav_note_pan_delta(nav, end_pan_delta(g, contacts, count));
+        int end_dx = 0, end_dy = 0;
+        end_pan_delta(g, contacts, count, &end_dx, &end_dy);
+        pannav_note_pan_delta(nav, end_dx, end_dy);
         pannav_end_pan(nav, g->_device);
     }
 
@@ -186,7 +194,7 @@ bool gesture_apply(Gesture* g, const GestureContact contacts[], int count,
 
             if (view && (pan_x || pan_y)) {
                 transform_pan(view, (int)pan_x, (int)pan_y);
-                pannav_note_pan_delta(nav, pan_x);
+                pannav_note_pan_delta(nav, pan_x, pan_y);
                 applied = true;
             }
 

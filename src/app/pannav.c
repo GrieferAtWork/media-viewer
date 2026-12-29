@@ -8,13 +8,16 @@
 #include "render.h"
 #include "split.h"
 #include "split_cache.h"
+#include "stubs.h"
 #include "transform.h"
 #include "util.h"
 #include "window.h"
 
 #include <math.h>
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
+#include <dwmapi.h>
 
 /* --------------------------------------------------------------------------
  * A pan that takes the media out of its pane puts the view-order neighbour beside it:
@@ -59,29 +62,44 @@ static void rect_intersect(RECT* out, const RECT* a, const RECT* b)
 
 static void clear_rect(RECT* r) { r->left = r->right = r->top = r->bottom = 0; }
 
-/* The weighted sum of the pan's recorded steps: a step weighs 1/decay for every
- * half-life that has passed since the newest one. Returned in client pixels. */
-static double pan_speed(const PanNav* nav)
+/* The decay-weighted motion of the pan on both axes, in client pixels: a step
+ * weighs 1/decay for every half-life of age it has relative to the newest one. */
+static void pan_motion(const PanNav* nav, double* vx, double* vy)
 {
+    *vx = 0.0;
+    *vy = 0.0;
+
     const Config* cfg = window_config(nav->_owner_window);
     double decay = cfg->pan_speed_decay;
     long long half = cfg->pan_speed_half_life_ms;
-    if (decay <= 0.0 || half <= 0) return 0.0;
+    if (nav->_speed_count <= 0 || decay <= 0.0 || half <= 0) return;
 
     unsigned long long newest = nav->_speed_ring[nav->_speed_head].tick;
 
-    double total = 0.0;
     int at = nav->_speed_head;
     for (int i = 0; i < nav->_speed_count; ++i) {
-        double age = (double)(newest - nav->_speed_ring[at].tick);
-        total += (double)nav->_speed_ring[at].dx * pow(decay, -age / (double)half);
+        double age    = (double)(newest - nav->_speed_ring[at].tick);
+        double weight = pow(decay, -age / (double)half);
+
+        *vx += (double)nav->_speed_ring[at].dx * weight;
+        *vy += (double)nav->_speed_ring[at].dy * weight;
+
         if (--at < 0) at = nav->_speed_cap - 1;
     }
+}
+
+/* The weight the pan's horizontal motion carries toward the step onto the
+ * neighbour: the x sum, normalised to 96 dpi and multiplied by the configured
+ * weight. The vertical motion counts toward nothing there. */
+static double pan_speed(const PanNav* nav)
+{
+    double vx, vy;
+    pan_motion(nav, &vx, &vy);
 
     UINT dpi = window_dpi(nav->_owner_window);
     if (dpi == 0) dpi = 96;
 
-    return total * 96.0 / (double)dpi * cfg->pan_speed_weight;
+    return vx * 96.0 / (double)dpi * window_config(nav->_owner_window)->pan_speed_weight;
 }
 
 /* The speed the pan ends with, in the direction it leans: steps of a pan that
@@ -91,6 +109,149 @@ static double end_speed(const PanNav* nav)
 {
     if (nav->_speed_count <= 0) return 0.0;
     return pan_speed(nav) * (double)(-nav->_side);
+}
+
+/* ------------------------------------------------------------- the coasting pan */
+
+/* Milliseconds of one screen refresh: the period the coasting timer runs at. 0
+ * when nothing says what the rate is, in which case the timer falls back to 16 ms. */
+static UINT refresh_period_ms(Window* win)
+{
+    unsigned long long num, den;
+
+#ifndef WITHOUT_TESTS
+    /* A self-test run has no monitor behind its stand-in windows: it names the
+     * rate the coast has to follow. */
+    if (stubs_active() && window_app(win)->refresh_rate_hz) {
+        num = window_app(win)->refresh_rate_hz;
+        den = 1;
+    } else
+#endif
+    {
+        DWM_TIMING_INFO timing;
+        timing.cbSize = sizeof timing;
+        if (FAILED(DwmGetCompositionTimingInfo(NULL, &timing))) return 0;
+
+        num = timing.rateRefresh.uiNumerator;
+        den = timing.rateRefresh.uiDenominator;
+    }
+
+    if (num == 0 || den == 0) return 0;
+
+    unsigned long long ms = 1000ULL * den / num;
+    if (ms < USER_TIMER_MINIMUM) ms = USER_TIMER_MINIMUM;
+    return (UINT)ms;
+}
+
+/* The coasting timer's id is the PanNav pointer itself: the callback has no other
+ * way to reach the state it belongs to. */
+static void CALLBACK coast_timer_proc(HWND hwnd, UINT msg, UINT_PTR id, DWORD dw_time)
+{
+    (void)hwnd; (void)msg; (void)dw_time;
+    pannav_coast_tick((PanNav*)id, GetTickCount64());
+}
+
+/* Arm the timer that carries the media on with the speed the pan ended with. */
+static void start_coast(PanNav* nav)
+{
+    const Config* cfg = window_config(nav->_owner_window);
+    if (cfg->pan_inertia_divisor <= 1.0) return;   /* nothing decays: it would never end */
+
+    double vx, vy;
+    pan_motion(nav, &vx, &vy);
+    vx /= cfg->pan_inertia_divisor;
+    vy /= cfg->pan_inertia_divisor;
+    if (hypot(vx, vy) <= 1.0) return;
+
+    Render* render = window_render(nav->_owner_window);
+    Media* item = render_media(render);
+    if (!item) return;
+
+    UINT period = refresh_period_ms(nav->_owner_window);
+    if (period == 0) period = 16;
+
+    nav->_coasting        = true;
+    nav->_coast_media     = item;
+    nav->_coast_vx        = vx;
+    nav->_coast_vy        = vy;
+    nav->_coast_period_ms = period;
+    nav->_coast_last_tick = GetTickCount64();
+    transform_pan_get(media_view(item), &nav->_coast_pan_x, &nav->_coast_pan_y);
+
+    /* The self-test's stand-in windows have no system timers: there the ticks come
+     * from the test itself. */
+    if (!app_fake_windows(window_app(nav->_owner_window))) {
+        if (SetTimer(window_handle(nav->_owner_window), (UINT_PTR)nav, period, coast_timer_proc))
+            nav->_coast_timer = (UINT_PTR)nav;
+    }
+}
+
+void pannav_stop_coast(PanNav* nav)
+{
+    app_assert(nav != NULL);
+    if (!nav->_coasting) return;
+
+    if (nav->_coast_timer) {
+        gle_warnif(!KillTimer(window_handle(nav->_owner_window), nav->_coast_timer));
+        nav->_coast_timer = 0;
+    }
+
+    nav->_coasting        = false;
+    nav->_coast_media     = NULL;
+    nav->_coast_vx        = 0.0;
+    nav->_coast_vy        = 0.0;
+    nav->_coast_period_ms = 0;
+    nav->_coast_last_tick = 0;
+    nav->_coast_pan_x     = 0;
+    nav->_coast_pan_y     = 0;
+}
+
+bool pannav_coast_tick(PanNav* nav, unsigned long long now)
+{
+    app_assert(nav != NULL);
+    if (!nav->_coasting) return false;
+
+    Render* render = window_render(nav->_owner_window);
+    Media* item = render_media(render);
+    if (!item || item != nav->_coast_media) { pannav_stop_coast(nav); return false; }
+
+    Transform* view = media_view(item);
+
+    /* A speed of a pixel or less per tick is no motion at all: the coast is over. */
+    if (hypot(nav->_coast_vx, nav->_coast_vy) <= 1.0) { pannav_stop_coast(nav); return false; }
+
+    /* The velocity is measured per tick, so a tick that came late carries as much
+     * motion as the time that passed in front of it. */
+    unsigned long long elapsed = now > nav->_coast_last_tick ? now - nav->_coast_last_tick : 0;
+    double scale = (double)elapsed / (double)nav->_coast_period_ms;
+
+    long long dx = (long long)llround(nav->_coast_vx * scale);
+    long long dy = (long long)llround(nav->_coast_vy * scale);
+    if (dx > INT_MAX) dx = INT_MAX;
+    if (dx < INT_MIN) dx = INT_MIN;
+    if (dy > INT_MAX) dy = INT_MAX;
+    if (dy < INT_MIN) dy = INT_MIN;
+
+    nav->_coast_pan_x += dx;
+    nav->_coast_pan_y += dy;
+    nav->_coast_last_tick = now;
+
+    if (dx || dy) transform_pan(view, (int)dx, (int)dy);
+
+    /* A pan the rails refused, or one somebody else moved, ends the coast. */
+    long long pan_x, pan_y;
+    transform_pan_get(view, &pan_x, &pan_y);
+    if (pan_x != nav->_coast_pan_x || pan_y != nav->_coast_pan_y) {
+        pannav_stop_coast(nav);
+        return false;
+    }
+
+    double divisor = window_config(nav->_owner_window)->pan_inertia_divisor;
+    nav->_coast_vx /= divisor;
+    nav->_coast_vy /= divisor;
+
+    ui_invalidate(render);
+    return true;
 }
 
 /* A preview borrowed from a preload slot lives as long as the pipeline keeps that
@@ -164,6 +325,7 @@ void pannav_init(PanNav* nav, Window* owner_window)
 void pannav_fini(PanNav* nav)
 {
     app_assert(nav != NULL);
+    pannav_stop_coast(nav);
     drop_preview(nav);
     free(nav->_speed_ring);
     render_gpu_resume(window_render(nav->_owner_window));
@@ -193,17 +355,18 @@ void pannav_note_pan(PanNav* nav, PanDevice device)
     render_gpu_suspend(render);
 }
 
-void pannav_note_pan_delta(PanNav* nav, long long dx)
+void pannav_note_pan_delta(PanNav* nav, long long dx, long long dy)
 {
     app_assert(nav != NULL);
 
     /* A step that moves the view nothing is not motion. */
-    if (!nav->_active || dx == 0) return;
+    if (!nav->_active || (dx == 0 && dy == 0)) return;
 
     if (!speed_ring_reserve(nav, window_config(nav->_owner_window)->pan_speed_history)) return;
 
     nav->_speed_head = (nav->_speed_head + 1) % nav->_speed_cap;
     nav->_speed_ring[nav->_speed_head].dx   = dx;
+    nav->_speed_ring[nav->_speed_head].dy   = dy;
     nav->_speed_ring[nav->_speed_head].tick = GetTickCount64();
     if (nav->_speed_count < nav->_speed_cap) ++nav->_speed_count;
 }
@@ -248,6 +411,10 @@ void pannav_end_pan(PanNav* nav, PanDevice device)
         /* Nothing else repaints a pan that stepped nowhere: the media's snap back
          * and the preview that goes with it need a fresh composite. */
         if (snapped || preview_painted) ui_invalidate(render);
+
+        /* The pan ended short of the neighbour: the speed it ended with carries the
+         * media on for a while. */
+        start_coast(nav);
     }
 }
 
@@ -495,6 +662,12 @@ bool test_pannav_active(const PanNav* nav)
 {
     app_assert(nav != NULL);
     return nav->_active;
+}
+
+bool test_pannav_coasting(const PanNav* nav)
+{
+    app_assert(nav != NULL);
+    return nav->_coasting;
 }
 
 int test_pannav_side(const PanNav* nav)

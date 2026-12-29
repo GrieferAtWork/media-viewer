@@ -81,6 +81,12 @@ const char* test_app_session_file(Application* app)
     app_assert(app != NULL);
     return app->session_file;
 }
+
+void test_app_set_refresh_rate(Application* app, unsigned int hz)
+{
+    app_assert(app != NULL);
+    app->refresh_rate_hz = hz;
+}
 #endif // !WITHOUT_TESTS
 
 /* A handle this app kept: valid as long as its window is. A dialog closed by

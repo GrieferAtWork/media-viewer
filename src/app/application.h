@@ -81,6 +81,9 @@ typedef struct Application {
     bool    gpu_test_enabled; /* this app may build a media pane: set by the tests that draw through it */
     char*   session_file;     /* [0..1] [owned] where this app's session end writes its
                                * session: this app's own file instead of the process temp one */
+    unsigned int refresh_rate_hz;  /* [0..1] the monitor refresh rate, in Hz, the app is
+                                    * told to run at: 0 leaves it to DWM. Set by the
+                                    * self-test only. */
 
     /* Pixel buffers this app's Images hold. Both counters move atomically, so a
      * decoder thread and the UI thread each read a consistent number. */
@@ -111,6 +114,10 @@ void app_fini(Application* app);
  * NULL clears it. */
 void        test_app_set_session_file(Application* app, const char* path);
 const char* test_app_session_file(Application* app);
+
+/* The refresh rate, in Hz, the app's screen-paced timers run at: 0 leaves it to
+ * DWM. A self-test sets it where no monitor stands behind the window. */
+void test_app_set_refresh_rate(Application* app, unsigned int hz);
 #endif // !WITHOUT_TESTS
 
 /* The handle of the settings dialog / About window this app has open: NULL while

@@ -29,10 +29,12 @@ typedef enum PanDevice {
     PAN_DEVICE_TOUCHPAD    = 2
 } PanDevice;
 
-/* One step of a held pan: the x the view moved in client pixels and the moment it
- * moved, so the steps of a pan can be weighed against how long ago they happened. */
+/* One step of a held pan: the x and y the view moved in client pixels and the
+ * moment it moved, so the steps of a pan can be weighed against how long ago they
+ * happened. */
 typedef struct PanStep {
     long long          dx;    /* the x the pan stepped by */
+    long long          dy;    /* the y the pan stepped by */
     unsigned long long tick;  /* GetTickCount64() of that step */
 } PanStep;
 
@@ -55,6 +57,16 @@ typedef struct PanNav {
     int       _speed_cap;      /* slots in _speed_ring: the history length the config asks for */
     int       _speed_count;    /* [0.._speed_cap] filled slots */
     int       _speed_head;     /* [valid_if(_speed_cap > 0)] slot of the newest step */
+    bool      _coasting;       /* the end of a pan left the media coasting on a timer */
+    UINT_PTR  _coast_timer;    /* [0..1] the id of the armed coasting timer: the PanNav
+                                * pointer itself, 0 while no timer is running */
+    Media*    _coast_media;    /* [0..1] the item the coasting pan belongs to */
+    double    _coast_vx;       /* device pixels the coast adds to the pan per tick */
+    double    _coast_vy;
+    UINT      _coast_period_ms;/* the timer's tick period: one screen refresh */
+    unsigned long long _coast_last_tick;  /* GetTickCount64() of the last tick */
+    long long _coast_pan_x;    /* the pan the timer expects the view to hold after its last tick */
+    long long _coast_pan_y;
 } PanNav;
 
 /* Prepare the state of a window's pan navigation; the storage belongs to the caller. */
@@ -68,15 +80,24 @@ bool pannav_enabled(const Config* cfg, PanDevice device);
  * its pane, and the neighbour beside it is painted. */
 void pannav_note_pan(PanNav* nav, PanDevice device);
 
-/* One step of the held pan: `dx` is the pixels the view was panned by. The steps
- * of a pan are kept so the speed it ends with can weigh against the position it
+/* One step of the held pan: `dx`/`dy` are the pixels the view was panned by. The
+ * steps of a pan are kept so the speed it ends with can weigh against the position it
  * ended at. A step of a device whose gate is closed is not recorded. */
-void pannav_note_pan_delta(PanNav* nav, long long dx);
+void pannav_note_pan_delta(PanNav* nav, long long dx, long long dy);
 
 /* The pan of `device` ended: the pan is brought back inside the pane limits, and the
  * neighbour is navigated to when the pan carried the gap between the media and the
- * preview past the middle of the display area. */
+ * preview past the middle of the display area. A pan that steps nowhere leaves the
+ * media coasting with the speed it ended with. */
 void pannav_end_pan(PanNav* nav, PanDevice device);
+
+/* End the coasting a pan left behind: its timer is killed and its velocity cleared. */
+void pannav_stop_coast(PanNav* nav);
+
+/* One tick of the coasting timer: the velocity is added to the pan scaled by the time
+ * since the last tick, then divided by `pan-inertia-divisor`. `now` is the
+ * GetTickCount64() reading of the tick. false when the coast ended. */
+bool pannav_coast_tick(PanNav* nav, unsigned long long now);
 
 /* Work out the neighbour beside the media of `pane`, with `text` - the unit's
  * description pane, NULL when there is none - on top of it: true when one shows. */
@@ -96,6 +117,9 @@ void pannav_paint(const PanNav* nav, HDC dc, pixel_bgra* dst, int world_w,
 #ifndef WITHOUT_TESTS
 /* Is a pan-navigate gesture held? */
 bool test_pannav_active(const PanNav* nav);
+
+/* Is the media coasting after a pan that stepped nowhere? */
+bool test_pannav_coasting(const PanNav* nav);
 
 /* Which side the preview is on: -1 behind the cursor, +1 ahead of it, 0 when none is shown. */
 int test_pannav_side(const PanNav* nav);

@@ -394,7 +394,7 @@ void input_handle_mouse_move(Window* win, int x, int y)
             Media* item = render_media(window_render(win));
             if (item) {
                 transform_pan(media_view(item), dx, dy);
-                pannav_note_pan_delta(nav, dx);
+                pannav_note_pan_delta(nav, dx, dy);
                 ui_invalidate(window_render(win));
             }
         }
@@ -505,6 +505,9 @@ void input_handle_mouse_down(Window* win, int x, int y)
         return;
     }
 
+    /* A press takes the pan in hand: media coasting from the gesture before it stops. */
+    pannav_stop_coast(window_pannav(win));
+
     in->_button_down  = true;
     in->_drag_active  = false;
     in->_drag_x0 = in->_drag_x1 = x;
@@ -530,7 +533,7 @@ void input_handle_mouse_up(Window* win, int x, int y)
 #endif // !WITHOUT_TESTS
         /* The release itself is the pan's last step: the pointer's jump from where
          * the drag left it to where the button came up counts. */
-        pannav_note_pan_delta(window_pannav(win), x - in->_drag_x1);
+        pannav_note_pan_delta(window_pannav(win), x - in->_drag_x1, y - in->_drag_y1);
         in->_drag_x1 = x;
         in->_drag_y1 = y;
         pannav_end_pan(window_pannav(win), PAN_DEVICE_MOUSE);

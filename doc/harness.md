@@ -181,6 +181,9 @@ unwinds to `main.c`'s `__try/__except`, which prints the code and stops the run.
   mock window table does not imitate. `Test.real_windows` is set, so `test_attempt()`
   clears `Application.fake_windows` before the window is created (unless the run
   already forces real windows with `--real-windows`). doc/win-wrappers.md.
+- A test that measures a timer paced by the screen names the rate itself with
+  `test_app_set_refresh_rate(app, hz)`: while the stubs are on that is the refresh rate
+  the app reports (`Application.refresh_rate_hz`; `0` asks DWM). doc/pannav.md.
 
 Before every test attempt `test_attempt()` rebuilds the app (`test_context_reset()`),
 which starts from a fresh config holding

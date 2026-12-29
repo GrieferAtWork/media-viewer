@@ -22,10 +22,17 @@ It is initialized with the window and finished with it.
 | `_gap` | the display-background strip between the media's edge and `_rect`, clipped to the display area |
 | `_shown_area` | pixels of `_shown` the media (and a description pane) do not cover |
 | `_crossing` | pixels: `_gap`'s centre past the display area's centre on the neighbour's side, negative while it falls short |
-| `_speed_ring` | `[0..1] [owned] [valid_if(_speed_cap > 0)]` the steps of the held pan (`PanStep`: the x the view moved, the `GetTickCount64()` of it), newest at `_speed_head` |
+| `_speed_ring` | `[0..1] [owned] [valid_if(_speed_cap > 0)]` the steps of the held pan (`PanStep`: the x and y the view moved, the `GetTickCount64()` of it), newest at `_speed_head` |
 | `_speed_cap` | slots in `_speed_ring`: the history length `pan-navigate-speed-history` asks for |
 | `_speed_count` | `[0.._speed_cap]` slots filled |
 | `_speed_head` | `[valid_if(_speed_cap > 0)]` slot of the newest step |
+| `_coasting` | the media is carrying on with the speed a pan that stepped nowhere ended with |
+| `_coast_timer` | `[0..1]` the `SetTimer` id that drives the coast: the `PanNav` pointer itself, `0` while no coast runs |
+| `_coast_media` | `[0..1]` the media the coast belongs to |
+| `_coast_vx`, `_coast_vy` | pixels per tick of the motion left to carry |
+| `_coast_period_ms` | the tick period: one screen refresh, at least `USER_TIMER_MINIMUM` |
+| `_coast_last_tick` | the `GetTickCount64()` of the tick that last ran |
+| `_coast_pan_x`, `_coast_pan_y` | the pan the coast expects the media's view to hold |
 
 ## Gates
 
@@ -35,21 +42,47 @@ It is initialized with the window and finished with it.
 
 ## The speed a pan ends with
 
-Every step a held pan takes is recorded by `pannav_note_pan_delta(nav, dx)` — the
-x `transform_pan` moved the view by, in client pixels — with the moment it happened.
-A step of zero moves nothing and is not recorded.
+Every step a held pan takes is recorded by `pannav_note_pan_delta(nav, dx, dy)` — what
+`transform_pan` moved the view by, in client pixels, on both axes — with the moment it
+happened. A step of zero moves nothing and is not recorded.
 
-At the end of the pan the recorded steps add up to the speed the pan ends with: a
+At the end of the pan the recorded steps add up to the speed the pan ended with: a
 step weighs `1/decay` for every half-life of age it has relative to the newest one
 (`pan-navigate-speed-decay`, `pan-navigate-speed-half-life-ms`), and only the newest
-`pan-navigate-speed-history` steps are kept. The sum is divided by the window's dpi
+`pan-navigate-speed-history` steps are kept. The x sum is divided by the window's dpi
 (`* 96 / dpi`, so a high-dpi screen whose gestures cover more pixels for the same
-finger travel carries less weight) and multiplied by `pan-navigate-speed-weight`.
-Its sign is the direction the pan leaned: steps of a pan leaning left count as their
+finger travel carries less weight) and multiplied by `pan-navigate-speed-weight`. Its
+sign is the direction the pan leaned: steps of a pan leaning left count as their
 opposite, so a pan that slides back before it ends loses the speed it built up.
+
+Only the x sum decides navigation; the y sum coasting motion carries along untouched
+by `pan-navigate-speed-weight`.
 
 The pan steps onto the neighbour when `_crossing` plus that speed is greater than
 zero.
+
+## Coasting: a pan that steps nowhere
+
+A pan that ends short of the neighbour leaves the media moving on with the motion it
+ended with, on both axes. `start_coast` takes the raw x/y sums of the last steps,
+divides each by `pan-inertia-divisor` and arms a `SetTimer` on the window whose period
+is one screen refresh (`DwmGetCompositionTimingInfo`, floored at `USER_TIMER_MINIMUM`,
+16 ms when DWM has no answer). The timer's id is the `PanNav` pointer; its `TIMERPROC`
+calls `pannav_coast_tick(nav, GetTickCount64())`. Nothing else is needed in the window:
+no `WM_TIMER` handling.
+
+Each tick:
+
+- applies `velocity * elapsed / _coast_period_ms` pixels of pan, so a late tick carries
+  the motion of the time that passed;
+- divides the velocity by `pan-inertia-divisor` again, so every tick moves less;
+- ends the coast when the media on screen is not the one the coast started on, when the
+  pan the view holds is not the one the coast expected (the rails refused it, or
+  somebody else moved it), or when the speed is a pixel or less per tick.
+
+`pannav_stop_coast(nav)` clears the timer and the state; it is called when a new pan
+begins (mouse down, a finger down, a key pan) and when the `PanNav` is finished. A
+`pan-inertia-divisor` of 1 or less never coasts: nothing would slow it down.
 
 ## Lifetime of a pan
 
@@ -129,4 +162,4 @@ destroyed.
 ## Test hooks
 
 `test_pannav_active`, `test_pannav_side`, `test_pannav_preview_path`,
-`test_pannav_preview_media`, `test_pannav_rects`.
+`test_pannav_preview_media`, `test_pannav_rects`, `test_pannav_coasting`.

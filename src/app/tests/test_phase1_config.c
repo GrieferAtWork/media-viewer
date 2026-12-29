@@ -163,6 +163,7 @@ static const struct { const char* key; const char* def; } g_documented[] = {
     {"pan-navigate-speed-decay",  "2"},
     {"pan-navigate-speed-half-life-ms", "100"},
     {"pan-navigate-speed-history", "128"},
+    {"pan-inertia-divisor",     "2"},
     {"preload-prev-count",    "0"},
     {"preload-next-count",    "1"},
     {"preload-threads",       "2"},

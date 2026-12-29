@@ -72,6 +72,9 @@ void transform_zoom_ratio_about(Transform* t, int anchor_x, int anchor_y,
 void transform_zoom_about_pointer_dy(Transform* t, int anchor_x, int anchor_y, int dy);
 
 void transform_pan(Transform* t, int dx, int dy);    /* screen pixels */
+/* The pan the view holds after every rail has been applied, in device pixels off
+ * the pane centre. */
+void transform_pan_get(const Transform* t, long long* pan_x, long long* pan_y);
 
 /* Lift the horizontal pan rails: with `pan-beyond-edges` bounded or never the media
  * may still leave its pane sideways while a pan-navigate gesture is held, and

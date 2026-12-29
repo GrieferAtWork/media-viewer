@@ -399,6 +399,12 @@ void transform_pan(Transform* t, int dx, int dy)
     clamp_pan(t);
 }
 
+void transform_pan_get(const Transform* t, long long* pan_x, long long* pan_y)
+{
+    if (pan_x) *pan_x = t->_pan_x;
+    if (pan_y) *pan_y = t->_pan_y;
+}
+
 /* A pan-navigate gesture takes the media out of its pane even when the config
  * forbids it: the rails are lifted for the length of the gesture and the pan is
  * brought back to the nearest allowed position when it ends. */

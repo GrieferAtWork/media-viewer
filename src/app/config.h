@@ -255,6 +255,8 @@ typedef struct Config {
     double pan_speed_decay;           /* a pan step one half-life older weighs 1/this much */
     long long pan_speed_half_life_ms; /* milliseconds after which a pan step's weight halves */
     int    pan_speed_history;         /* pan steps kept in that motion history */
+    double pan_inertia_divisor;       /* the speed a pan leaves the media coasting with is
+                                       * divided by this much on every coasting tick */
     int preload_prev_count;           /* view-order entries decoded behind the cursor */
     int preload_next_count;           /* view-order entries decoded ahead of it */
     int preload_thread_limit;         /* cached decodes running at the same time */
