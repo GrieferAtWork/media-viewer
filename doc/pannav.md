@@ -52,7 +52,8 @@ At the end of the pan the recorded steps add up to the speed the pan ended with:
 weighs `1 - age/window`, where `age` is the milliseconds between it and the newest step,
 and nothing once its age reaches `pan-navigate-speed-window-ms` (default 500) — the
 newest step weighs 1, one half a window old weighs 0. The ring holds one entry per
-millisecond of that window. The x sum is divided by the window's dpi
+millisecond of that window. The matching sum of the steps' milliseconds gives the span
+those sums cover. The x sum is divided by the window's dpi
 (`* 96 / dpi`, so a high-dpi screen whose gestures cover more pixels for the same
 finger travel carries less weight) and multiplied by `pan-navigate-speed-weight`. Its
 sign is the direction the pan leaned: steps of a pan leaning left count as their
@@ -67,12 +68,14 @@ zero.
 ## Coasting: a pan that steps nowhere
 
 A pan that ends short of the neighbour leaves the media moving on with the motion it
-ended with, on both axes. `start_coast` takes the raw x/y sums of the last steps,
-divides each by `pan-inertia-divisor` and arms a `SetTimer` on the window whose period
-is one screen refresh (`DwmGetCompositionTimingInfo`, floored at `USER_TIMER_MINIMUM`,
-16 ms when DWM has no answer). The timer's id is the `PanNav` pointer; its `TIMERPROC`
-calls `pannav_coast_tick(nav, app_GetTickCount64())`. Nothing else is needed in the window:
-no `WM_TIMER` handling.
+ended with, on both axes. `start_coast` divides the x/y sums of the last steps by the
+milliseconds those steps span, weighted the same way, scales that pixels-per-ms figure
+to one tick, divides each axis by `pan-inertia-divisor` and arms a `SetTimer` on the
+window whose period is one screen refresh (`DwmGetCompositionTimingInfo`, floored at
+`USER_TIMER_MINIMUM`, 16 ms when DWM has no answer). Steps inside one millisecond span
+no time at all: their sums stand for one tick's motion. The timer's id is the `PanNav`
+pointer; its `TIMERPROC` calls `pannav_coast_tick(nav, app_GetTickCount64())`. Nothing
+else is needed in the window: no `WM_TIMER` handling.
 
 Each tick:
 

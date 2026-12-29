@@ -172,6 +172,17 @@ static void start_coast(PanNav* nav)
 
     double vx, vy, vt;
     pan_motion(nav, &vx, &vy, &vt);
+
+    UINT period = refresh_period_ms(nav->_owner_window);
+    if (period == 0) period = 16;
+
+    /* The x/y sums add up over the `vt` milliseconds those steps spanned: the speed
+     * is pixels per millisecond, carried one tick at a time. Steps taken in the same
+     * millisecond span no time at all, so their motion covers one tick. */
+    double ms = vt > 0.0 ? vt : (double)period;
+    vx *= (double)period / ms;
+    vy *= (double)period / ms;
+
     vx /= cfg->pan_inertia_divisor;
     vy /= cfg->pan_inertia_divisor;
     if (coast_spent(vx, vy)) return;
@@ -179,9 +190,6 @@ static void start_coast(PanNav* nav)
     Render* render = window_render(nav->_owner_window);
     Media* item = render_media(render);
     if (!item) return;
-
-    UINT period = refresh_period_ms(nav->_owner_window);
-    if (period == 0) period = 16;
 
     nav->_coasting        = true;
     nav->_coast_media     = item;

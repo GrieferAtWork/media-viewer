@@ -2098,6 +2098,52 @@ static void t44_42_a_pinned_axis_stops_only_that_axis(Window* win)
     free(a); free(b); free(c);
 }
 
+/* -------------------------------------------------------------- T44.43 */
+
+/* The coast's speed is the pan's motion per millisecond, carried one tick at a
+ * time: the same drag starts twice as fast on a tick twice as long. */
+static void t44_43_the_coast_speed_is_the_pan_motion_per_millisecond(Window* win)
+{
+    Config* cfg = window_config(win);
+    char *a, *b, *c;
+    expect(three_stills(win, &a, &b, &c), "the first unit never came up");
+    test_config_set_bool(cfg, "pan-navigate-mouse", true);
+    config_set(cfg, "pan-beyond-edges", "always");
+    config_set(cfg, "pan-navigate-speed-weight", "0");   /* the pan never steps onto a neighbour */
+    config_set(cfg, "pan-navigate-speed-window-ms", "500");
+    config_set(cfg, "pan-inertia-divisor", "2");
+
+    PanNav* nav = window_pannav(win);
+
+    /* Ten steps of 25 pixels, spanning 90 ms: 227.5 weighted pixels over 81
+     * weighted milliseconds, 2.81 per millisecond - 44.9 per 16 ms tick, halved by
+     * the divisor. */
+    test_app_set_refresh_rate(test_app(), 60);
+    centre_media(win);
+    drag_left_button(win, -250);
+    release_left_button(win);
+
+    expect(test_pannav_coasting(nav), "the pan left nothing coasting");
+    expect(nav->_coast_vx > -22.7 && nav->_coast_vx < -22.2,
+           "the coast carries %g pixels per 16 ms tick instead of 22.5", nav->_coast_vx);
+    double per_16 = nav->_coast_vx;
+    pannav_stop_coast(nav);
+
+    /* Same drag, 20 ms tick: twice the motion. */
+    test_app_set_refresh_rate(test_app(), 50);
+    centre_media(win);
+    drag_left_button(win, -250);
+    release_left_button(win);
+
+    expect(test_pannav_coasting(nav), "the pan at 50 Hz left nothing coasting");
+    double per_20 = per_16 * 20.0 / 16.0;
+    expect(nav->_coast_vx > per_20 - 0.2 && nav->_coast_vx < per_20 + 0.2,
+           "a 20 ms tick starts at %g pixels per tick instead of %g", nav->_coast_vx, per_20);
+
+    test_app_set_refresh_rate(test_app(), 0);
+    free(a); free(b); free(c);
+}
+
 const Test phase44_pannav_tests[] = {
     UNIT_TEST("T44.1",  "the three device gates decide who may pan-navigate",          t44_1_the_three_device_gates),
     INTEGRATION_TEST("T44.2", "a disabled device pans without a preview or a step",    t44_2_a_disabled_device_only_pans),
@@ -2141,5 +2187,6 @@ const Test phase44_pannav_tests[] = {
     INTEGRATION_TEST("T44.40", "the coast ticks at the rate the screen refreshes",                   t44_40_the_coast_ticks_at_the_refresh_rate),
     INTEGRATION_TEST("T44.41", "a pan that holds still before it ends has no speed left",             t44_41_a_pan_that_holds_still_before_it_ends_has_no_speed),
     INTEGRATION_TEST("T44.42", "a coast whose axis the rails pin keeps the other axis going",         t44_42_a_pinned_axis_stops_only_that_axis),
+    INTEGRATION_TEST("T44.43", "the coast speed is the pan's motion per millisecond",                 t44_43_the_coast_speed_is_the_pan_motion_per_millisecond),
     TEST_TABLE_END,
 };

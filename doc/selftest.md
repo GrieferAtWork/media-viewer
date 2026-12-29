@@ -233,6 +233,17 @@ pane is put aside without a wait.
 Seen once in a release run of the whole suite (`--phase 28` alone passes): another
 worker's `require_fixture` is still writing that fixture while the probe opens it.
 
+### T17.21
+
+```
+  FAIL  T17.21   a full load of three steps holds 2 pixel buffers
+  FAIL  T17.21   a second pass holds 2 pixel buffers
+```
+
+Seen once in a release run of the whole suite (`--only T17.21` and the run right after
+it pass): the frame the loader hands the unit keeps a buffer alive while the count is
+read.
+
 ## Budget issues
 
 These tests are often seen with the `budget exceeded on all 3 attempts` failure. Report here and move on.
