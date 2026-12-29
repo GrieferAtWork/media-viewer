@@ -315,12 +315,14 @@ void test_run_one(const Test* test, bool force_real_windows)
         char* why = heap_format("budget exceeded on all %d attempts: "
                                 "%lld ms, %lld ms, %lld ms (limit %d ms)",
                                 attempts, ms[0], ms[1], ms[2], TEST_BUDGET_MS);
-        test_record_failure(why);
+        test_context_printf("  TIME  %-8s %s\n", test->id, why);
         free(why);
+        fflush(stdout);
+        test_track_increment_timefailures();
     }
 
     test_track_increment_run();
-    if (ctx->failure_count == 0) {
+    if (inside_budget && ctx->failure_count == 0) {
         if (attempts > 1) {
             test_track_increment_rerun();
             long long slowest = 0;
@@ -340,7 +342,7 @@ void test_run_one(const Test* test, bool force_real_windows)
             test_context_printf("PASS %-8s %-42s (%lld ms)\n",
                                 test->id, test->name, ms[attempts - 1]);
         test_track_increment_pass();
-    } else {
+    } else if (ctx->failure_count > 0) {
         test_track_increment_failures(ctx->failure_count);
     }
     test_context_flush(ctx);
@@ -356,6 +358,7 @@ void test_run_one(const Test* test, bool force_real_windows)
 
 #define TEST_JOIN_TIMEOUT_MS  15000  /* no test handed out for this long: stalled */
 #define TEST_STALL_EXIT_CODE  7
+#define TEST_BUDGET_EXIT_CODE 8      /* every test passed, but some ran past the budget on every attempt */
 
 typedef struct TestPool {
     const Test** tests;          /* [owned] [1..1] [0..count] the filtered tests */
@@ -632,8 +635,9 @@ void test_run_all_impl(const int* phases, int phase_count,
 }
 
 /* The report: the header line and the closing summary are always printed, a
- * `FAIL` line always accompanies an assertion failure, a `WARN` line marks a test
- * that needed a re-run, and a `PASS` line per test only when `verbose` is set. */
+ * `FAIL` line always accompanies an assertion failure, a `TIME` line marks a test
+ * whose every attempt ran past the budget, a `WARN` line marks a test that needed a
+ * re-run, and a `PASS` line per test only when `verbose` is set. */
 int test_run_all(const int* phases, int phase_count,
                  const char** only_ids, int only_count, int times, int threads,
                  bool real_windows)
@@ -652,7 +656,8 @@ int test_run_all(const int* phases, int phase_count,
         fflush(stdout);
 
         /* A failing run, or one where the filter matched nothing, ends the loop. */
-        if (test_track_get_failures() > 0 || test_track_get_run() == 0) break;
+        if (test_track_get_failures() > 0 || test_track_get_timefailures() > 0
+            || test_track_get_run() == 0) break;
     }
 
     printf("\n");
@@ -670,10 +675,20 @@ int test_run_all(const int* phases, int phase_count,
     if (test_track_get_rerun())
         printf("%d test(s) needed a re-run to stay inside the budget\n", test_track_get_rerun());
 
+    int timefailures = test_track_get_timefailures();
+    if (timefailures)
+        printf("%d test(s) failed to stay inside the budget on all %d attempts\n",
+               timefailures, TEST_BUDGET_ATTEMPTS);
+
     int failures = test_track_get_failures();
     if (failures == 0) {
-        printf("ALL TESTS PASSED (%d)\n", test_track_get_run());
-        return 0;
+        if (timefailures == 0) {
+            printf("ALL TESTS PASSED (%d)\n", test_track_get_run());
+            return 0;
+        }
+        printf("All tests passed (%d), but THERE ARE BUDGET ISSUES (%d)\n",
+               test_track_get_run(), timefailures);
+        return TEST_BUDGET_EXIT_CODE;
     }
 
     printf("%d assertion(s) failed, %d test(s) passed\n", failures, test_track_get_pass());

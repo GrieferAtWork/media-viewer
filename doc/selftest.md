@@ -274,7 +274,7 @@ preload decode is still running when the test looks at the slot.
 
 ## Budget issues
 
-These tests are often seen with the `budget exceeded on all 3 attempts` failure. Report here and move on.
+These tests are often seen with the `TIME ... budget exceeded on all 3 attempts` line. Report here and move on.
 
 The pump waits in T8.4, T8.5 and T8.79 (`the playback pump did not settle`, and the frame
 counts read right after it) expire only inside an attempt that already ran past the

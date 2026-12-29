@@ -58,24 +58,31 @@ come from the wide command line
 self-test suite: 350 test(s)
   FAIL  T2.3   the status text is clipped to the band
 PASS T2.4     the bar is hidden in fullscreen       (3 ms)
+  TIME  T5.8   budget exceeded on all 3 attempts: 1180 ms, 1043 ms, 1210 ms (limit 1000 ms)
 
 4 assertion(s) failed, 348 test(s) passed
+1 test(s) failed to stay inside the budget on all 3 attempts
 ```
 
 The header and closing summary (`ALL TESTS PASSED (N)`, or `<M> assertion(s) failed,
-<N> test(s) passed`) always print. `PASS` lines need `--verbose`; `--only ...` and
+<N> test(s) passed`) always print. A `TIME` test is not an assertion failure: it is
+counted in its own line and never in the `<M>`/`<N>` figures. `PASS` lines need
+`--verbose`; `--only ...` and
 `--phase ...` imply it, so a partial run always names its tests. They also imply
 `--selftest`: a filter never opens the GUI. Several values are allowed, separated by
 `,` or blanks inside one argument (`--phase "1 2"`, `--only T10.1,T10.2`) or as
 several arguments (`--phase 1 2`); the `=` form keeps every value in the argument it
 is attached to. A repeated flag adds to the values already collected (`--phase 1
---phase 2` = phases 1 and 2). Otherwise only `FAIL` and `WARN` lines appear. A `WARN` line marks a
+--phase 2` = phases 1 and 2). Otherwise only `FAIL`, `TIME` and `WARN` lines appear. A `WARN` line marks a
 test that ran past its budget and only passed on a later attempt; the closing summary
-also counts those tests. A filter matching nothing prints `no test matched the filter`.
+also counts those tests. A `TIME` line marks a test that ran past the budget on every
+attempt: it is not an assertion failure, it is counted on its own line after the
+re-run line. A filter matching nothing prints `no test matched the filter`.
 
 `--times <N>` (`--times=N`) repeats the filtered set N times, 1 by default: the header
 prints once and every run is preceded by a `run <n> of <N>` line, the closing summary
-totals the runs that took place, and the first run with a failure ends the loop.
+totals the runs that took place, and the first run with a failure - an assertion
+failure or a `TIME` test - ends the loop.
 
 `--threads <N>` (`--threads=N`) hands the filtered tests to a pool of N worker
 threads: half the logical processor count when the flag is absent, 2 with
@@ -367,7 +374,8 @@ test attempt). The held decode is in `LOADER_RUNNING` and its overlay arms exact
 `test_budget_would_trip(ms)` report a test past `TEST_BUDGET_MS` (1000 ms). A test
 that runs past the budget is re-run with a fresh state, up to `TEST_BUDGET_ATTEMPTS`
 (3) attempts in total; the assertions of a discarded attempt are rolled back. Only
-when every attempt is slow is the test failed. A test that passed on a later attempt
+when every attempt is slow the test gets a `TIME` line and is counted separately, not
+as an assertion failure. A test that passed on a later attempt
 prints a `WARN` line. `test_budget_pause()` / `test_budget_resume()` freeze the clock
 for the running test: wall-clock time between the two calls is not charged to it.
 `fixture_once()` — the body of every `DEFINE_REQUIRE_FIXTURE` — wraps its

@@ -57,10 +57,12 @@ void test_track_increment_run(void);
 void test_track_increment_rerun(void);
 void test_track_increment_pass(void);
 void test_track_increment_failures(int amount);
+void test_track_increment_timefailures(void);
 int test_track_get_run(void);
 int test_track_get_rerun(void);
 int test_track_get_pass(void);
 int test_track_get_failures(void);
+int test_track_get_timefailures(void);
 
 /* Test context for calling test worker. Triggers an assertion
  * failure if the caller doesn't have a test-context. */

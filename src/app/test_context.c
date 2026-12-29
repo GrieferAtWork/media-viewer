@@ -19,6 +19,7 @@ LONG _g_test_ran = 0;
 LONG _g_test_re_ran = 0;
 LONG _g_test_passed = 0;
 LONG _g_test_failures = 0;
+LONG _g_test_timefailures = 0;
 
 void test_track_increment_run(void)
 {
@@ -38,6 +39,11 @@ void test_track_increment_pass(void)
 void test_track_increment_failures(int amount)
 {
 	(void)InterlockedAdd(&_g_test_failures, (LONG)amount);
+}
+
+void test_track_increment_timefailures(void)
+{
+	(void)InterlockedIncrement(&_g_test_timefailures);
 }
 
 int test_track_get_run(void)
@@ -60,6 +66,11 @@ int test_track_get_failures(void)
 	return (int)InterlockedAdd(&_g_test_failures, 0);
 }
 
+int test_track_get_timefailures(void)
+{
+	return (int)InterlockedAdd(&_g_test_timefailures, 0);
+}
+
 
 bool _g_selftest = false; /* [const] */
 bool _g_test_verbose_logging = false; /* [const] */
@@ -77,6 +88,7 @@ void test_subsystem_init(bool verbose)
     _g_test_re_ran = 0;
     _g_test_passed = 0;
     _g_test_failures = 0;
+    _g_test_timefailures = 0;
 
     /* Paths are initialised lazily so fixtures can be prepared before the
      * first test runs; without this fixture_path() returns a bare relative
