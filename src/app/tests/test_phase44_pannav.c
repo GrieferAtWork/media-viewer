@@ -1343,12 +1343,17 @@ static double pan_crossing(Window* win)
     return (side < 0) ? (centre - mid) / 2.0 : (mid - centre) / 2.0;
 }
 
-/* A speed weight that makes a step of `step_px` pixels worth `worth_px`. */
+/* A speed weight that makes the coast a pan's speed predicts worth `worth_px` for a
+ * pan whose steps fall inside one millisecond: with no measured span its newest step
+ * of `step_px` pixels stands for one tick, and a coast carries it over
+ * `divisor / (divisor - 1)` ticks. */
 static void speed_weight(Window* win, double worth_px, double step_px)
 {
+    double divisor = window_config(win)->pan_inertia_divisor;
+    double reach   = divisor > 1.0 ? divisor / (divisor - 1.0) : 1.0;
     char text[40];
     double dpi = (double)window_dpi(win);
-    sprintf(text, "%.6f", worth_px * dpi / (step_px * 96.0));
+    sprintf(text, "%.6f", worth_px * dpi / (step_px * reach * 96.0));
     config_set(window_config(win), "pan-navigate-speed-weight", text);
 }
 
@@ -1446,22 +1451,24 @@ static void t44_28_turning_back_takes_the_pan_speed_away(Window* win)
 
 /* -------------------------------------------------------------- T44.29 */
 
-/* The window decides how far back the pan's motion counts: with one of 10 ms only
- * the newest of ten steps of 25 pixels carries the pan, with one of 100 ms every
- * step does - 5.5 steps of motion instead of one. */
+/* The window decides how far back the pan's motion counts: with one of 10 ms only the
+ * newest of ten steps of 25 pixels stands in the history - 25 pixels over no measured
+ * span - while a window of 100 ms weighs all of them: 137.5 pixels over the 45
+ * milliseconds they span, 1.96 times the motion per millisecond. */
 static void t44_29_the_speed_window_reaches_back_only_so_far(Window* win)
 {
     Config* cfg = window_config(win);
     test_config_set_bool(cfg, "pan-navigate-mouse", true);
     config_set(cfg, "pan-beyond-edges", "always");
+    test_app_set_refresh_rate(test_app(), 60);   /* a coast's reach is one tick long */
 
     char *a, *b, *c;
     expect(three_stills(win, &a, &b, &c), "the first unit never came up");
 
     PanNav* nav = window_pannav(win);
 
-    /* A weight that makes a single step worth nine tenths of the distance the pan
-     * falls short: the 5.5 steps of a 100 ms window carry it past it. */
+    /* A weight that makes that single step worth nine tenths of the distance the pan
+     * falls short: the steps a 100 ms window reaches carry it past it. */
     config_set(cfg, "pan-navigate-speed-window-ms", "10");
     drag_left_button(win, -250);
 
@@ -1489,6 +1496,7 @@ static void t44_29_the_speed_window_reaches_back_only_so_far(Window* win)
     const char* now = media_current_path(render_media(window_render(win)));
     expect(now && strcmp(now, c) == 0, "the steps inside a 100 ms window did not carry the pan onto \"%s\"", c);
 
+    test_app_set_refresh_rate(test_app(), 0);
     free(a); free(b); free(c);
 }
 
@@ -1581,6 +1589,7 @@ static void t44_31_a_pan_that_steps_nowhere_leaves_the_media_coasting(Window* wi
     test_config_set_bool(cfg, "pan-navigate-mouse", true);
     config_set(cfg, "pan-beyond-edges", "always");
     config_set(cfg, "pan-navigate-speed-window-ms", "1");
+    config_set(cfg, "pan-navigate-speed-weight", "0");   /* coasting only: no step onto a neighbour */
 
     drag_left_button(win, -250);
     Media* before = render_media(window_render(win));
@@ -1618,6 +1627,7 @@ static void t44_32_the_coast_divides_its_speed_every_tick(Window* win)
     test_config_set_bool(cfg, "pan-navigate-mouse", true);
     config_set(cfg, "pan-beyond-edges", "always");
     config_set(cfg, "pan-navigate-speed-window-ms", "1");
+    config_set(cfg, "pan-navigate-speed-weight", "0");
     config_set(cfg, "pan-inertia-divisor", "2");
 
     drag_left_button(win, -250);
@@ -1670,6 +1680,7 @@ static void t44_33_the_divisor_decides_when_the_coast_ends(Window* win)
     test_config_set_bool(cfg, "pan-navigate-mouse", true);
     config_set(cfg, "pan-beyond-edges", "always");
     config_set(cfg, "pan-navigate-speed-window-ms", "1");
+    config_set(cfg, "pan-navigate-speed-weight", "0");
 
     /* 25 pixels of motion per tick: it lasts until the speed falls to one. */
     int ticks_by_divisor[3] = { 2, 4, 7 };
@@ -1784,6 +1795,7 @@ static void t44_36_a_clamped_pan_ends_the_coast(Window* win)
     test_config_set_bool(cfg, "pan-navigate-mouse", true);
     config_set(cfg, "pan-beyond-edges", "never");
     config_set(cfg, "pan-navigate-speed-window-ms", "1");
+    config_set(cfg, "pan-navigate-speed-weight", "0");
 
     /* Straight down: the media is shorter than its pane, so the vertical rails
      * hold the pan at its centre and the pan steps nowhere. */
@@ -1820,6 +1832,7 @@ static void t44_37_another_pan_ends_the_coast(Window* win)
     test_config_set_bool(cfg, "pan-navigate-mouse", true);
     config_set(cfg, "pan-beyond-edges", "always");
     config_set(cfg, "pan-navigate-speed-window-ms", "1");
+    config_set(cfg, "pan-navigate-speed-weight", "0");
 
     PanNav* nav = window_pannav(win);
 
@@ -1858,6 +1871,7 @@ static void t44_38_a_new_media_ends_the_coast(Window* win)
     test_config_set_bool(cfg, "pan-navigate-mouse", true);
     config_set(cfg, "pan-beyond-edges", "always");
     config_set(cfg, "pan-navigate-speed-window-ms", "1");
+    config_set(cfg, "pan-navigate-speed-weight", "0");
 
     drag_left_button(win, -250);
     release_left_button(win);
@@ -1887,6 +1901,7 @@ static void t44_39_a_finger_down_ends_the_coast(Window* win)
     test_config_set_bool(cfg, "pan-navigate-mouse", true);
     config_set(cfg, "pan-beyond-edges", "always");
     config_set(cfg, "pan-navigate-speed-window-ms", "1");
+    config_set(cfg, "pan-navigate-speed-weight", "0");
     test_touchscreen_reset(window_touchscreen(win));
 
     drag_left_button(win, -250);
@@ -1932,6 +1947,7 @@ static void t44_40_the_coast_ticks_at_the_refresh_rate(Window* win)
     test_config_set_bool(cfg, "pan-navigate-mouse", true);
     config_set(cfg, "pan-beyond-edges", "always");
     config_set(cfg, "pan-navigate-speed-window-ms", "1");
+    config_set(cfg, "pan-navigate-speed-weight", "0");
     config_set(cfg, "pan-inertia-divisor", "2");
 
     PanNav* nav = window_pannav(win);

@@ -135,9 +135,9 @@ An enum whose first value is `none` also accepts `false/0/no/off` for `none` and
 | `pan-invert` | false | bool | reject |
 | `pan-navigate-touchscreen` / `pan-navigate-touchpad` | true | bool | reject |
 | `pan-navigate-mouse` | false | bool | reject |
-| `pan-navigate-speed-weight` | 1 | 0.0..100.0 | clamp |
+| `pan-navigate-speed-weight` | 8 | 0.0..100.0 | clamp |
 | `pan-navigate-speed-window-ms` | 500 | 1..10000 (ms) | clamp |
-| `pan-inertia-divisor` | 2 | 1.0..100.0 | clamp |
+| `pan-inertia-divisor` | 1.5 | 1.0..100.0 | clamp |
 | `preload-prev-count` / `preload-next-count` | 0 / 1 | 0..64 | clamp |
 | `preload-threads` | 2 | 0 or more | clamp |
 | `stream-animations` | true | bool | reject |

@@ -250,8 +250,8 @@ typedef struct Config {
     bool pan_navigate_touchscreen;    /* a touchscreen pan shows the neighbour beside the media */
     bool pan_navigate_mouse;          /* a left-button drag does the same */
     bool pan_navigate_touchpad;       /* a two-finger pad pan does the same */
-    double pan_speed_weight;          /* how much the speed a pan ends with counts toward
-                                       * the step onto the neighbour */
+    double pan_speed_weight;          /* how much of the coast a pan's speed predicts counts
+                                       * toward the step onto the neighbour */
     int    pan_speed_window_ms;       /* milliseconds of pan motion that count toward that
                                        * speed: a step this many ms older than the newest one
                                        * counts nothing */

@@ -244,6 +244,24 @@ Seen once in a release run of the whole suite (`--only T17.21` and the run right
 it pass): the frame the loader hands the unit keeps a buffer alive while the count is
 read.
 
+### T4.2, T4.16, T4.17, T4.28
+
+```
+  FAIL  T4.2     blocks32.jpg did not decode: could not read "blocks32.jpg": 0x20 (32): The process cannot access the file because it is being used by another process.
+```
+
+Seen once in a release run of the whole suite (`--phase 4` alone passes): a worker is
+still writing the shared `blocks32.jpg` fixture while these tests open it.
+
+### T16.47
+
+```
+  FAIL  T16.47   the preloaded media file is still decoding
+```
+
+Seen once in a release run of the whole suite (the run right after it passes): the
+preload decode is still running when the test looks at the slot.
+
 ## Budget issues
 
 These tests are often seen with the `budget exceeded on all 3 attempts` failure. Report here and move on.

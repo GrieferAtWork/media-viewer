@@ -95,9 +95,12 @@ static void pan_motion(const PanNav* nav, double* vx, double* vy, double *vt)
     }
 }
 
+static UINT refresh_period_ms(Window* win);
+
 /* The weight the pan's horizontal motion carries toward the step onto the
- * neighbour: the x sum, normalised to 96 dpi and multiplied by the configured
- * weight. The vertical motion counts toward nothing there. */
+ * neighbour: how far a coast starting at the pan's ending speed would carry the
+ * media, normalised to 96 dpi and multiplied by the configured weight. The
+ * vertical motion counts toward nothing there. */
 static double pan_speed(const PanNav* nav)
 {
     double vx, vy, vt;
@@ -106,7 +109,20 @@ static double pan_speed(const PanNav* nav)
     UINT dpi = window_dpi(nav->_owner_window);
     if (dpi == 0) dpi = 96;
 
-    return vx * 96.0 / (double)dpi * window_config(nav->_owner_window)->pan_speed_weight;
+    const Config* cfg = window_config(nav->_owner_window);
+    double divisor = cfg->pan_inertia_divisor;
+
+    /* The pan's pixels per millisecond, carried over every tick of a coast until
+     * the decay runs out: v * period * divisor / (divisor - 1). Steps inside one
+     * millisecond span no time, so their sums stand for one tick's motion. */
+    UINT period = refresh_period_ms(nav->_owner_window);
+    if (period == 0) period = 16;
+
+    double ms    = vt > 0.0 ? vt : (double)period;
+    double reach = divisor > 1.0 ? (double)period * divisor / (divisor - 1.0)
+                                 : (double)period;
+
+    return vx / ms * reach * 96.0 / (double)dpi * cfg->pan_speed_weight;
 }
 
 /* The speed the pan ends with, in the direction it leans: steps of a pan that

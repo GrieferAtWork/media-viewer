@@ -48,22 +48,26 @@ happened. A step that moved the view nothing is recorded as well: it marks the m
 pan held still, and the release of the device is such a step whenever the pointer did not
 travel with it. Steps taken in the same millisecond are one step: their x and y add up.
 
-At the end of the pan the recorded steps add up to the speed the pan ended with: a step
-weighs `1 - age/window`, where `age` is the milliseconds between it and the newest step,
-and nothing once its age reaches `pan-navigate-speed-window-ms` (default 500) — the
-newest step weighs 1, one half a window old weighs 0. The ring holds one entry per
-millisecond of that window. The matching sum of the steps' milliseconds gives the span
-those sums cover. The x sum is divided by the window's dpi
-(`* 96 / dpi`, so a high-dpi screen whose gestures cover more pixels for the same
-finger travel carries less weight) and multiplied by `pan-navigate-speed-weight`. Its
-sign is the direction the pan leaned: steps of a pan leaning left count as their
-opposite, so a pan that slides back before it ends loses the speed it built up.
+At the end of the pan the recorded steps give its speed: a step weighs
+`1 - age/window`, where `age` is the milliseconds between it and the newest step, and
+nothing once its age reaches `pan-navigate-speed-window-ms` (default 500) — the newest
+step weighs 1, one half a window old weighs 0. The ring holds one entry per
+millisecond of that window. The steps' milliseconds add up weighted the same way and
+give the span those sums cover. The x sum divided by that span is the pan's pixels per
+millisecond; multiplied by the reach of a coast (`tick period * divisor / (divisor - 1)`
+milliseconds of motion, the distance a coast starting at that speed travels before it
+falls under a pixel per tick), by the window's dpi (`* 96 / dpi`, so a high-dpi screen
+whose gestures cover more pixels for the same finger travel carries less weight) and by
+`pan-navigate-speed-weight` (default 8). Steps inside a single millisecond span no time:
+their sums stand for one tick's motion. Its sign is the direction the pan leaned: steps
+of a pan leaning left count as their opposite, so a pan that slides back before it ends
+loses the speed it built up.
 
-Only the x sum decides navigation; the y sum coasting motion carries along untouched
+Only the x motion decides navigation; the y sum coasting motion carries along untouched
 by `pan-navigate-speed-weight`.
 
-The pan steps onto the neighbour when `_crossing` plus that speed is greater than
-zero.
+The pan steps onto the neighbour when `_crossing` plus that distance is greater than
+zero: the pan's own motion plus what its speed would carry it.
 
 ## Coasting: a pan that steps nowhere
 
