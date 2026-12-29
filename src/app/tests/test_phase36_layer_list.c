@@ -666,6 +666,45 @@ static void t36_15_the_list_answers_the_keyboard(Window* win)
     test_frame_free(f);
 }
 
+/* --------------------- T36.15 the highlight clears when the pointer leaves the list */
+
+static void t36_16_the_highlight_clears_when_the_pointer_leaves(Window* win)
+{
+    require_fixture_pdn_names();
+    bar_on(win);
+
+    Frame* f = test_scene(win, "pdn_names.pdn", 700, 500);
+    LayerMenu* list = window_layer_menu(win);
+
+    int px = 0, py = 0;
+    press_layer_button(win, &px, &py);
+    expect(layer_menu_is_open(list), "the press did not open the layer list");
+    HWND popup = test_layer_menu_handle(list);
+    expect(popup != NULL, "the list has no window");
+
+    int ex = 0, ey = 0;
+    entry_point(list, 1, &ex, &ey);
+    test_layer_menu_pointer(list, WM_MOUSEMOVE, ex, ey);
+    test_input_pump(win);
+    expect(test_layer_menu_hot_entry(list) == 1,
+           "the pointer on entry 1 highlights %d", test_layer_menu_hot_entry(list));
+
+    app_PostMessageW(test_app(), popup, WM_MOUSELEAVE, 0, 0);
+    test_input_pump(win);
+    expect(layer_menu_is_open(list), "the pointer leaving closed the list");
+    expect(test_layer_menu_hot_entry(list) == -1,
+           "the leave left entry %d highlighted", test_layer_menu_hot_entry(list));
+
+    /* The leave cancels the tracking: moving back in highlights again. */
+    entry_point(list, 2, &ex, &ey);
+    test_layer_menu_pointer(list, WM_MOUSEMOVE, ex, ey);
+    test_input_pump(win);
+    expect(test_layer_menu_hot_entry(list) == 2,
+           "the pointer back on entry 2 highlights %d", test_layer_menu_hot_entry(list));
+
+    test_frame_free(f);
+}
+
 const Test phase36_layer_list_tests[] = {
     INTEGRATION_TEST("T36.1",  "the layer button comes with layered media",        t36_1_the_layer_button_comes_with_layered_media),
     INTEGRATION_TEST("T36.2",  "the layer button stands apart at the end of the band", t36_2_the_layer_button_stands_apart_at_the_end),
@@ -681,5 +720,6 @@ const Test phase36_layer_list_tests[] = {
     INTEGRATION_TEST("T36.12", "a standing list survives a press-move-release inside it", t36_13_a_standing_list_survives_a_drag),
     INTEGRATION_TEST("T36.13", "a media without layers closes the list",             t36_14_a_media_without_layers_closes_the_list),
     INTEGRATION_TEST("T36.14", "the list answers the keyboard without closing",      t36_15_the_list_answers_the_keyboard),
+    INTEGRATION_TEST("T36.15", "the highlight clears when the pointer leaves the list", t36_16_the_highlight_clears_when_the_pointer_leaves),
     TEST_TABLE_END,
 };

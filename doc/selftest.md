@@ -48,7 +48,7 @@ tests the optimized build).
 | 33 | T33.1 – T33.18 | DDS |
 | 34 | T34.1 – T34.20 | Paint.NET |
 | 35 | T35.1 – T35.15 | Layer visibility |
-| 36 | T36.1 – T36.11 | The layer list on the band |
+| 36 | T36.1 – T36.15 | The layer list on the band |
 | 37 | T37.1 – T37.10 | Layers in JPEG XL |
 | 38 | T38.1 – T38.16 | PSD/PSB |
 | 39 | T39.1 – T39.14 | Remembered layer visibility |

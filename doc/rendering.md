@@ -375,7 +375,10 @@ the same `MENU_LAYER_ID_BASE + index` dispatch the menu uses — and the list cl
 when that release is the one that opened it; a release anywhere else does nothing. The
 release hands the capture back, so afterwards the list only hears the pointer while it
 sits on the list, and it comes down on a press of the layer button, on `ESC`, on
-`WM_CLOSE`, or when the media on screen has no layers. While the list has the focus
+`WM_CLOSE`, or when the media on screen has no layers. A pointer message on the
+popup arms leave tracking (`TrackMouseEvent`, `TME_LEAVE`); `WM_MOUSELEAVE` clears
+the highlighted entry and cancels the request, so the next move arms it again.
+While the list has the focus
 `Up`/`Down` walk the entries, `Enter`/`Space` flip the one the cursor stands on and leave
 the list open. When the media on screen changes the entries are rebuilt; a media with no
 layers closes the list (`layer_menu_sync()`, run from `ui_invalidate()` and every stage

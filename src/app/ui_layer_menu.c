@@ -224,9 +224,10 @@ static void menu_close(LayerMenu* menu, bool give_back_focus)
     menu->_entries    = NULL;
     menu->_count      = 0;
     menu->_item_h     = 0;
-    menu->_hot        = -1;
-    menu->_press_open = false;
-    menu->_media      = NULL;
+    menu->_hot           = -1;
+    menu->_press_open    = false;
+    menu->_leave_tracked = false;
+    menu->_media         = NULL;
 
     if (!give_back_focus) return;
     HWND parent = window_handle(menu->_owner_window);
@@ -320,6 +321,21 @@ void layer_menu_pointer_move(LayerMenu* menu, int px, int py)
     menu_repaint(menu);
 }
 
+/* WM_MOUSELEAVE is only posted when leave tracking is armed on the popup, and
+ * the leave itself cancels the request: every pointer move arms it again. The
+ * harness has no pointer, so tests post the leave themselves. */
+static void track_pointer_exit(LayerMenu* menu, HWND hwnd)
+{
+    if (menu->_leave_tracked) return;
+
+    TRACKMOUSEEVENT tme;
+    tme.cbSize      = sizeof(tme);
+    tme.dwFlags     = TME_LEAVE;
+    tme.hwndTrack   = hwnd;
+    tme.dwHoverTime = HOVER_DEFAULT;
+    if (TrackMouseEvent(&tme)) menu->_leave_tracked = true;
+}
+
 /* WM_PAINT and the pointer events of the popup window: their coordinates are
  * points of the popup's own client area. */
 static LRESULT CALLBACK layer_menu_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
@@ -387,15 +403,26 @@ static LRESULT CALLBACK layer_menu_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
 
         case WM_LBUTTONDOWN:
         case WM_LBUTTONDBLCLK:
+            track_pointer_exit(menu, hwnd);
             layer_menu_pointer_move(menu, (int)(short)LOWORD(lp), (int)(short)HIWORD(lp));
             return 0;
 
         case WM_LBUTTONUP:
+            track_pointer_exit(menu, hwnd);
             layer_menu_pointer_up(menu, (int)(short)LOWORD(lp), (int)(short)HIWORD(lp));
             return 0;
 
         case WM_MOUSEMOVE:
+            track_pointer_exit(menu, hwnd);
             layer_menu_pointer_move(menu, (int)(short)LOWORD(lp), (int)(short)HIWORD(lp));
+            return 0;
+
+        case WM_MOUSELEAVE:
+            /* The pointer is off the list: nothing on it is highlighted any more. */
+            menu->_leave_tracked = false;
+            if (menu->_hot < 0) return 0;
+            menu->_hot = -1;
+            menu_repaint(menu);
             return 0;
 
         case WM_KEYDOWN:
