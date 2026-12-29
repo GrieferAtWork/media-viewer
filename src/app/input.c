@@ -837,6 +837,26 @@ void test_input_pump(Window* win)
     }
 }
 
+/* A pointer message aimed at `hwnd` (client point of that window). While another
+ * window holds the mouse capture, the pointer belongs to it: the message goes
+ * there instead, its point carried into that window's client frame. The mock
+ * window table does the same inside `mock_PostMessageW`. */
+void test_ui_post_pointer(Window* win, HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
+{
+    app_assert(win != NULL);
+    app_assert(hwnd != NULL);
+
+    Application* app = window_app(win);
+    HWND capt = app_GetCapture(app);
+    if (capt && capt != hwnd) {
+        POINT p = { (int)(short)LOWORD(lp), (int)(short)HIWORD(lp) };
+        if (app_ClientToScreen(app, hwnd, &p) && app_ScreenToClient(app, capt, &p))
+            lp = MAKELONG((short)p.x, (short)p.y);
+        hwnd = capt;
+    }
+    gle_warnif(!app_PostMessageW(app, hwnd, msg, wp, lp));
+}
+
 void test_ui_send_key(Window* win, int vk)
 {
     HWND hwnd = window_handle(win);
@@ -890,7 +910,7 @@ void test_ui_mouse_move(Window* win, int x, int y)
 {
     HWND hwnd = window_handle(win);
     if (!hwnd) return;
-    gle_warnif(!app_PostMessageW(window_app(win), hwnd, WM_MOUSEMOVE, 0, MAKELONG(x, y)));
+    test_ui_post_pointer(win, hwnd, WM_MOUSEMOVE, 0, MAKELONG(x, y));
     test_input_pump(win);
 }
 
@@ -913,8 +933,8 @@ void test_ui_mouse_drag(Window* win, int x0, int y0, int x1, int y1)
     HWND hwnd = window_handle(win);
     if (!hwnd) return;
     test_ui_mouse_down(win, x0, y0);
-    gle_warnif(!app_PostMessageW(window_app(win), hwnd, WM_MOUSEMOVE, 0, MAKELONG((x0 + x1) / 2, (y0 + y1) / 2)));
-    gle_warnif(!app_PostMessageW(window_app(win), hwnd, WM_MOUSEMOVE, 0, MAKELONG(x1, y1)));
+    test_ui_post_pointer(win, hwnd, WM_MOUSEMOVE, 0, MAKELONG((x0 + x1) / 2, (y0 + y1) / 2));
+    test_ui_post_pointer(win, hwnd, WM_MOUSEMOVE, 0, MAKELONG(x1, y1));
     test_ui_mouse_up(win, x1, y1);
 }
 
@@ -923,7 +943,7 @@ void test_ui_mouse_down(Window* win, int x, int y)
 {
     HWND hwnd = window_handle(win);
     if (!hwnd) return;
-    gle_warnif(!app_PostMessageW(window_app(win), hwnd, WM_LBUTTONDOWN, 0, MAKELONG(x, y)));
+    test_ui_post_pointer(win, hwnd, WM_LBUTTONDOWN, MK_LBUTTON, MAKELONG(x, y));
     test_input_pump(win);
 }
 
@@ -931,7 +951,7 @@ void test_ui_mouse_up(Window* win, int x, int y)
 {
     HWND hwnd = window_handle(win);
     if (!hwnd) return;
-    gle_warnif(!app_PostMessageW(window_app(win), hwnd, WM_LBUTTONUP, 0, MAKELONG(x, y)));
+    test_ui_post_pointer(win, hwnd, WM_LBUTTONUP, 0, MAKELONG(x, y));
     test_input_pump(win);
 }
 
@@ -940,8 +960,8 @@ void test_ui_mouse_click(Window* win, int x, int y)
 {
     HWND hwnd = window_handle(win);
     if (!hwnd) return;
-    gle_warnif(!app_PostMessageW(window_app(win), hwnd, WM_LBUTTONDOWN, 0, MAKELONG(x, y)));
-    gle_warnif(!app_PostMessageW(window_app(win), hwnd, WM_LBUTTONUP,   0, MAKELONG(x, y)));
+    test_ui_post_pointer(win, hwnd, WM_LBUTTONDOWN, MK_LBUTTON, MAKELONG(x, y));
+    test_ui_post_pointer(win, hwnd, WM_LBUTTONUP,   0, MAKELONG(x, y));
     test_input_pump(win);
 }
 
@@ -951,10 +971,10 @@ void test_ui_mouse_double_click(Window* win, int x, int y)
     if (!hwnd) return;
     /* The messages the system really sends for one double-click: the second press
      * of the pair arrives as WM_LBUTTONDBLCLK. */
-    gle_warnif(!app_PostMessageW(window_app(win), hwnd, WM_LBUTTONDOWN,   0, MAKELONG(x, y)));
-    gle_warnif(!app_PostMessageW(window_app(win), hwnd, WM_LBUTTONUP,     0, MAKELONG(x, y)));
-    gle_warnif(!app_PostMessageW(window_app(win), hwnd, WM_LBUTTONDBLCLK, 0, MAKELONG(x, y)));
-    gle_warnif(!app_PostMessageW(window_app(win), hwnd, WM_LBUTTONUP,     0, MAKELONG(x, y)));
+    test_ui_post_pointer(win, hwnd, WM_LBUTTONDOWN,   MK_LBUTTON, MAKELONG(x, y));
+    test_ui_post_pointer(win, hwnd, WM_LBUTTONUP,     0,          MAKELONG(x, y));
+    test_ui_post_pointer(win, hwnd, WM_LBUTTONDBLCLK, MK_LBUTTON, MAKELONG(x, y));
+    test_ui_post_pointer(win, hwnd, WM_LBUTTONUP,     0,          MAKELONG(x, y));
     test_input_pump(win);
 }
 
@@ -962,7 +982,7 @@ void test_ui_mouse_right_click(Window* win, int x, int y)
 {
     HWND hwnd = window_handle(win);
     if (!hwnd) return;
-    gle_warnif(!app_PostMessageW(window_app(win), hwnd, WM_RBUTTONDOWN, 0, MAKELONG(x, y)));
+    test_ui_post_pointer(win, hwnd, WM_RBUTTONDOWN, MK_RBUTTON, MAKELONG(x, y));
     test_input_pump(win);
 }
 
@@ -970,7 +990,7 @@ void test_ui_mouse_middle_down(Window* win, int x, int y)
 {
     HWND hwnd = window_handle(win);
     if (!hwnd) return;
-    gle_warnif(!app_PostMessageW(window_app(win), hwnd, WM_MBUTTONDOWN, 0, MAKELONG(x, y)));
+    test_ui_post_pointer(win, hwnd, WM_MBUTTONDOWN, MK_MBUTTON, MAKELONG(x, y));
     test_input_pump(win);
 }
 
@@ -978,7 +998,7 @@ void test_ui_mouse_middle_up(Window* win, int x, int y)
 {
     HWND hwnd = window_handle(win);
     if (!hwnd) return;
-    gle_warnif(!app_PostMessageW(window_app(win), hwnd, WM_MBUTTONUP, 0, MAKELONG(x, y)));
+    test_ui_post_pointer(win, hwnd, WM_MBUTTONUP, 0, MAKELONG(x, y));
     test_input_pump(win);
 }
 
@@ -998,8 +1018,8 @@ static void test_ui_mouse_x_button(Window* win, int x, int y, int button)
     /* Windows sends the button number in the high word and the vk code in the
      * low word (WM_XBUTTONUP: HIWORD is 1 for back, 2 for forward). */
     WPARAM wp = (WPARAM)(((unsigned)button << 16) | (unsigned)vk);
-    gle_warnif(!app_PostMessageW(window_app(win), hwnd, WM_XBUTTONDOWN, wp, MAKELONG(x, y)));
-    gle_warnif(!app_PostMessageW(window_app(win), hwnd, WM_XBUTTONUP,   wp, MAKELONG(x, y)));
+    test_ui_post_pointer(win, hwnd, WM_XBUTTONDOWN, wp, MAKELONG(x, y));
+    test_ui_post_pointer(win, hwnd, WM_XBUTTONUP,   wp, MAKELONG(x, y));
     test_input_pump(win);
 }
 

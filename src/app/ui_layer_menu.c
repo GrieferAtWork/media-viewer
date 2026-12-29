@@ -327,6 +327,10 @@ static void track_pointer_exit(LayerMenu* menu, HWND hwnd)
 {
     if (menu->_leave_tracked) return;
 
+    /* A list that is not on screen has no pointer on it: the system reports a
+     * leave for it the instant tracking is armed. */
+    if (!app_IsWindowVisible(window_app(menu->_owner_window), hwnd)) return;
+
     TRACKMOUSEEVENT tme;
     tme.cbSize      = sizeof(tme);
     tme.dwFlags     = TME_LEAVE;

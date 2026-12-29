@@ -232,6 +232,9 @@ bool input_command_is_possible(Window* win, Command cmd);
 #ifndef WITHOUT_TESTS
 /* --- programmatic input injection (used by the self-test harness) --- */
 void test_input_pump(Window* win);
+/* A pointer message aimed at `hwnd`, in that window's client frame: while a
+ * different window holds the mouse capture, the message goes to that one. */
+void test_ui_post_pointer(Window* win, HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
 void test_ui_send_key(Window* win, int vk);
 void test_ui_send_key_combo(Window* win, int vk, int mods);  /* KEY_MOD_CTRL | KEY_MOD_SHIFT | KEY_MOD_ALT */
 bool test_ui_click_button(Window* win, HWND hwnd);           /* false when the control is gone, hidden or disabled */
