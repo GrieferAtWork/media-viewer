@@ -645,6 +645,7 @@ int test_run_all(const int* phases, int phase_count,
     app_assert(times >= 1);
     app_assert(threads >= 1);
 
+    unsigned long long start = GetTickCount64();
     printf("self-test suite: %d test(s). Running %d times on %d thread(s)\n",
            test_total(), times, threads);
     fflush(stdout);
@@ -670,6 +671,15 @@ int test_run_all(const int* phases, int phase_count,
         if (only_count == 0) printf("any");
         printf(")\n");
         return 2;
+    }
+    if (test_verbose_logging()) {
+        unsigned long long took = GetTickCount64() - start;
+        unsigned long long took_m = took / (60 * 1000);
+        unsigned int took_s = (took / 1000) % 60;
+        unsigned int took_ms = took % 1000;
+        printf("Test suite finished after ");
+        if (took_m) printf("%llum ", took_m);
+        printf("%u.%04us\n", took_s, took_ms);
     }
 
     if (test_track_get_rerun())
