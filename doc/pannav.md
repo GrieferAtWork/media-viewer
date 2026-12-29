@@ -93,7 +93,9 @@ screen refresh (`GetCompositionTimingInfo` through the lazy `dwmapi.dll` binding
 answer). Steps inside one millisecond span no time at all: their sums stand for one
 coast interval's motion. The timer's id is the `PanNav`
 pointer; its `TIMERPROC` calls `pannav_coast_tick(nav, app_GetTickCount64())`. Nothing
-else is needed in the window: no `WM_TIMER` handling.
+else is needed in the window: no `WM_TIMER` handling. A self-test run arms no timer:
+its tick clock is the app's own, so the ticks a test wants it calls
+`pannav_coast_tick` itself.
 
 Each tick:
 

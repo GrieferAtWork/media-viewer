@@ -98,11 +98,13 @@ above it.
 
 ## Self-tests
 
-Pointer messages are posted to a mock window with
+Pointer messages are **sent** to a window with
 `MAKEWPARAM(id, POINTER_MESSAGE_FLAG_INCONTACT | POINTER_MESSAGE_FLAG_FIRSTBUTTON)`
 and a screen position obtained with `app_ClientToScreen`; `test_input_pump`
-dispatches them. `test_touch_contact_count` reads the contacts down,
-`test_touchscreen_reset` clears the screen. T43.1 - T43.9 fold posted contacts
+dispatches them. `test_gesture_hold_packets(gesture, n)` names `n` packets of a
+burst as still owed, which is how a test keeps a repaint from flushing when it
+cannot leave a message in a queue. `test_touch_contact_count` reads the contacts down,
+`test_touchscreen_reset` clears the screen. T43.1 - T43.9 fold sent contacts
 directly, T43.12 - T43.17 the tap and double-tap gestures through the binding
 table, T43.10 sends messages to the media pane's own window and checks the
 forwarding (`doc/gpu.md`).

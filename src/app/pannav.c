@@ -215,9 +215,9 @@ static void start_coast(PanNav* nav, PanDevice device)
     nav->_coast_last_tick = app_GetTickCount64(window_app(nav->_owner_window));
     transform_pan_get(media_view(item), &nav->_coast_pan_x, &nav->_coast_pan_y);
 
-    /* The self-test's stand-in windows have no system timers: there the ticks come
-     * from the test itself. */
-    if (!app_fake_windows(window_app(nav->_owner_window))) {
+    /* A self-test run has no system timers behind its windows: there the coast is
+     * ticked by the test itself. */
+    if (!stubs_active()) {
         if (SetTimer(window_handle(nav->_owner_window), (UINT_PTR)nav, period, coast_timer_proc))
             nav->_coast_timer = (UINT_PTR)nav;
     }

@@ -84,6 +84,10 @@ area as an in-memory BGRA buffer. There is no compositor: nothing is displayed.
   middle or X button) posted or sent to a window while another window holds the
   capture is delivered to the capturing window instead, its coordinates converted to
   that window's client frame.
+- The pointer messages of a digitizer (`WM_POINTERDOWN`, `WM_POINTERUP`,
+  `WM_POINTERUPDATE`, `WM_POINTERENTER`, `WM_POINTERLEAVE`) come from the system:
+  posting one is refused (`FALSE`, `GetLastError()` = `ERROR_INVALID_MESSAGE`), so
+  tests reach a window procedure with `SendMessageW`.
 - The table is built on first use by the first mock call of that app
   (`InterlockedCompareExchangePointer`; a thread whose table loses is freed).
   `mock_release(app)` empties it, called by `app_fini`.

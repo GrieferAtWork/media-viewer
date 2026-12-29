@@ -586,6 +586,12 @@ static void t44_12_the_step_reuses_the_preview_object(Window* win)
     Media* preview = test_pannav_preview_media(window_pannav(win));
     expect(preview != NULL, "the pan built no preview");
 
+    /* The neighbour's decode may end after the last drag step: a composite is what
+     * lets the pan take the stages it published. */
+    expect(test_media_wait_loaded(preview, 2000), "the neighbour's decode never finished");
+    ui_invalidate(window_render(win));
+    test_input_pump(win);
+
     release_left_button(win);
     expect(test_render_wait_idle(window_render(win), 2000), "the step never settled");
 
@@ -1312,7 +1318,13 @@ static void t44_25_a_preview_decodes_with_no_cache_room(Window* win)
 
     Media* preview = test_pannav_preview_media(window_pannav(win));
     expect(preview != NULL, "the pan built no preview");
+
+    /* The neighbour's decode may end after the last drag step: a composite is what
+     * lets the pan take the stages it published. */
     expect(test_media_wait_loaded(preview, 2000), "the neighbour's decode never finished");
+    ui_invalidate(window_render(win));
+    test_input_pump(win);
+
     expect(media_has_pixels(preview), "the neighbour's picture never reached the preview: %s",
            media_error_text(preview));
 
@@ -1501,6 +1513,15 @@ static void t44_29_the_speed_window_reaches_back_only_so_far(Window* win)
 
     config_set(cfg, "pan-navigate-speed-window-ms", "100");
     drag_left_button(win, -250);
+
+    /* The neighbour the pan leans onto may still be decoding: a composite is what
+     * lets the pan take the stages that decode publishes. */
+    Media* preview = test_pannav_preview_media(nav);
+    expect(preview != NULL, "the pan built no preview");
+    expect(test_media_wait_loaded(preview, 2000), "the neighbour's decode never finished");
+    ui_invalidate(window_render(win));
+    test_input_pump(win);
+
     release_left_button(win);
     expect(test_render_wait_idle(window_render(win), 2000), "the step never settled");
 
