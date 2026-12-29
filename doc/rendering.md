@@ -477,10 +477,12 @@ Command`; the Play / pause header is the exception - its sub-menu lists `play`
 and `pause` (`CMD_ICON_PLAY`/`CMD_ICON_PAUSE`), and the play state keeps only the
 one of them an action is possible for. A command entry carries
 `ui_menu_label(cmd)` and `icon_id_for_command(cmd)`; a quoted label carries no command
-and clicking it does nothing. An entry is `MF_GRAYED` when the current state cannot run
-it: no view-order neighbour, already in (or not in) fullscreen, nothing on screen to pan
-or zoom (`media_can_display()`, false for a failed load), pure text where zooming means
-nothing, no file for "Open in default program"/"Reload"/"Show in Explorer"/"Rename
+and clicking it does nothing. An entry is `MF_GRAYED` when `input_command_is_possible()`
+(`input.c`, the one place that decides whether an action is available) says the state
+cannot run it: no view-order neighbour, already in (or not in) fullscreen, nothing on
+screen to pan or zoom (`media_can_display()`, false for a failed load), pure text where
+zooming means nothing, nothing playable for Play / pause, no open rename popup or
+settings window for their own commands, no file for "Open in default program"/"Reload"/"Show in Explorer"/"Rename
 file"/"Copy filename"/"Copy reference"/"Move to trash". An item written with a trailing
 `?` is left out entirely instead of greyed, together with its sub-menu. A greyed entry
 gets no click from the system, is painted with ink dimmed towards the menu background,

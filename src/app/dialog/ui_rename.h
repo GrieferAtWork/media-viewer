@@ -31,6 +31,9 @@ RenameDialog* rename_dialog_open(Window* owner);
 /* The popup of `owner`, NULL while it has none open. */
 RenameDialog* rename_dialog_of(Window* owner);
 
+/* true when this popup is open and its Confirm button can be clicked. */
+bool rename_dialog_can_confirm(const RenameDialog* dialog);
+
 /* Confirm: rename the unit's files, update the view order and show the unit again.
  * false when the name was refused (the popup stays open and carries the reason).
  * Cancel and closing the popup throw the typed name away. */

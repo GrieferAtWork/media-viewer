@@ -35,8 +35,8 @@
 
 /* -------------------------------------------------------------- T7.15 */
 
-/* A single click on the media plays or pauses it - and is a no-op for a still
- * image. A right click opens the menu. */
+/* A single click on the media plays or pauses it; on a still image the command is
+ * not possible, so the click runs nothing. A right click opens the menu. */
 static void t7_15_click_and_right_click(Window* win)
 {
     require_fixture_anim4_gif();
@@ -54,8 +54,8 @@ static void t7_15_click_and_right_click(Window* win)
     ui_invalidate(window_render(win));
     expect(test_input_click_count(win) == clicks_before + 1, "the click was not counted");
     expect(test_input_drag_count(win) == drags_before, "a click without movement counted as a drag");
-    expect(test_input_command_exec_count(win, CMD_PLAY_PAUSE) == play_before + 1,
-           "a single click did not dispatch play/pause");
+    expect(test_input_command_exec_count(win, CMD_PLAY_PAUSE) == play_before,
+           "a click on a still image dispatched play/pause");
     expect(ui_bar_playing(window_bar(win)) == playing_before,
            "clicking a still image changed its playing state from %s to %s",
            playing_before ? "playing" : "paused", ui_bar_playing(window_bar(win)) ? "playing" : "paused");

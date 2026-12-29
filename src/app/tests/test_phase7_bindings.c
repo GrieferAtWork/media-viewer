@@ -573,9 +573,9 @@ static void t7_87_separator_gesture_area(void)
  * band - which is neither display area - reaches the "anywhere" trigger. */
 static void t7_109_specific_area_wins(Window* win)
 {
-    require_fixture_seed8_png();
+    require_fixture_anim4_gif();
     bar_always(win);
-    Frame* f = test_scene(win, "seed8.png", 800, 600);
+    Frame* f = test_scene(win, "anim4.gif", 800, 600);
     ui_invalidate(window_render(win));
 
     Config* cfg = window_config(win);

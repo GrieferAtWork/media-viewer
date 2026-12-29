@@ -82,8 +82,8 @@ static int gesture_region(Window* win, int x, int y)
     return AREA_DISPLAY;
 }
 
-/* Whether the state on screen can carry a command right now. The same rules the
- * control bar and the context menu use to grey a control out. */
+/* Whether the state on screen can carry a command right now: the one source of
+ * single source of that answer, for menu greying and gesture coalescing alike. */
 bool input_command_is_possible(Window* win, Command cmd)
 {
     Render* r = window_render(win);
@@ -91,6 +91,7 @@ bool input_command_is_possible(Window* win, Command cmd)
     bool viewable = item && media_can_display(item);
 
     switch (cmd) {
+        case CMD_NONE:              return false;
         case CMD_PREV:              return vo_has_prev(window_view_order(win));
         case CMD_NEXT:              return vo_has_next(window_view_order(win));
         case CMD_ENTER_FULLSCREEN:  return !window_is_fullscreen(win);
@@ -107,8 +108,7 @@ bool input_command_is_possible(Window* win, Command cmd)
         case CMD_PAN_UP:
         case CMD_PAN_DOWN:          return viewable;
         case CMD_AUTO_SEPARATOR:    return split_active(render_split(r));
-        /* The play/pause toggle is dispatched whatever is on screen: a still has
-         * nothing to run, the command simply does nothing. */
+        case CMD_PLAY_PAUSE:        return ui_bar_playable(window_bar(win));
         case CMD_PLAY:              return ui_bar_playable(window_bar(win)) &&
                                           !ui_bar_playing(window_bar(win));
         case CMD_PAUSE:             return ui_bar_playing(window_bar(win));
@@ -121,6 +121,9 @@ bool input_command_is_possible(Window* win, Command cmd)
         case CMD_VOLUME_MUTE:       return ui_bar_has_audio(window_bar(win));
         case CMD_LAYERS:
         case CMD_RESET_LAYERS:      return item && media_layer_count(item) > 0;
+        case CMD_RENAME_CONFIRM:    return rename_dialog_can_confirm(rename_dialog_of(win));
+        case CMD_RENAME_CANCEL:     return rename_dialog_of(win) != NULL;
+        case CMD_SETTINGS_CLOSE:    return app_settings_window(window_app(win)) != NULL;
         case CMD_OPEN_EXTERNALLY:
         case CMD_RELOAD:
         case CMD_SHOW_IN_EXPLORER:

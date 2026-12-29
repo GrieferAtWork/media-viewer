@@ -284,6 +284,11 @@ static void rename_refresh_state(RenameDialog* r)
     }
 }
 
+bool rename_dialog_can_confirm(const RenameDialog* r)
+{
+    return r != NULL && app_IsWindowEnabled(window_app(r->_owner), r->_confirm) != FALSE;
+}
+
 /* ---------------------------------------------------------------- renaming */
 
 /* `path` moved to `to`; false with the reason in util_last_error(). */

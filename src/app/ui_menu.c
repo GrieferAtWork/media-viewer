@@ -84,50 +84,13 @@ const char* ui_menu_label(Command cmd)
     }
 }
 
-/* An entry is on the menu only when the media on screen can carry the action. */
-static bool menu_action_shown(const UIMenu* m, Command cmd)
+/* true when the current state can run the entry's action. A header carries no
+ * command of its own: it is usable as long as it has something to open or a layer
+ * to flip. */
+static bool menu_action_usable(const UIMenu* m, const MenuEntry* e)
 {
-    switch (cmd) {
-        case CMD_PLAY_PAUSE:        return ui_bar_playable(window_bar(m->_owner_window));
-        case CMD_PLAY:
-        case CMD_PAUSE:             return ui_bar_playable(window_bar(m->_owner_window));
-        case CMD_PREV_FRAME:
-        case CMD_NEXT_FRAME:
-        case CMD_SEEK_BACK:
-        case CMD_SEEK_FORWARD: {
-            Media* item = render_media(window_render(m->_owner_window));
-            return item && media_is_animated(item);
-        }
-        case CMD_VOLUME_UP:
-        case CMD_VOLUME_DOWN:
-        case CMD_VOLUME_MUTE:  return ui_bar_has_audio(window_bar(m->_owner_window));
-        case CMD_LAYERS:
-        case CMD_RESET_LAYERS: {
-            Media* item = render_media(window_render(m->_owner_window));
-            return item && media_layer_count(item) > 0;
-        }
-        default:               return true;
-    }
-}
-
-/* An entry is clickable only when the current state carries it (input.c): no
- * neighbour, no fullscreen to enter or leave, nothing on screen to pan or zoom.
- * The dialog commands have no menu entry of their own. */
-static bool menu_action_clickable(const UIMenu* m, Command cmd)
-{
-    switch (cmd) {
-        case CMD_RENAME_CONFIRM:
-        case CMD_RENAME_CANCEL:
-        case CMD_SETTINGS_CLOSE:  return false;
-        default:                  return input_command_is_possible(m->_owner_window, cmd);
-    }
-}
-
-/* true when the current state can run the entry's action. */
-static bool menu_action_usable(const UIMenu* m, Command cmd)
-{
-    if (cmd == CMD_NONE) return true;
-    return menu_action_shown(m, cmd) && menu_action_clickable(m, cmd);
+    if (e->cmd == CMD_NONE) return e->child_count > 0 || e->layer_index >= 0;
+    return input_command_is_possible(m->_owner_window, e->cmd);
 }
 
 static int menu_dpi(const UIMenu* m)
@@ -367,9 +330,9 @@ static HMENU menu_build_level(UIMenu* m, MenuEntry* entries, int count)
             continue;
         }
 
-        if (e->optional && !menu_action_usable(m, e->cmd)) continue;
+        if (e->optional && !menu_action_usable(m, e)) continue;
 
-        bool usable = menu_action_usable(m, e->cmd);
+        bool usable = menu_action_usable(m, e);
 
         HMENU sub = NULL;
         if (e->cmd == CMD_LAYERS && e->child_count == 0) {
@@ -783,7 +746,7 @@ bool test_ui_menu_item_enabled_at(UIMenu* m, int parent, int index)
 {
     MenuEntry* e = menu_entry_at(m, parent, index);
     if (!e || e->spacer) return false;
-    return menu_action_usable(m, e->cmd);
+    return menu_action_usable(m, e);
 }
 
 bool test_ui_menu_item_enabled(UIMenu* m, int index)
@@ -840,7 +803,7 @@ bool test_ui_menu_invoke_at(UIMenu* m, int parent, int index)
     MenuEntry* e = menu_entry_at(m, parent, index);
     if (!e || e->spacer) return false;
     if (e->submenu) return false;               /* a header: its id is the sub-menu handle */
-    if (!menu_action_usable(m, e->cmd)) return false;
+    if (!menu_action_usable(m, e)) return false;
 
     if (e->layer_index >= 0) {
         gle_warnif(!app_PostMessageW(window_app(m->_owner_window), window_handle(m->_owner_window), WM_COMMAND,
