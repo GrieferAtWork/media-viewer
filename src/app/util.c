@@ -583,6 +583,10 @@ const char* error_get(const char* slot)
     return slot ? slot : "";
 }
 
+#ifndef WITHOUT_TESTS
+const char* test_winerror_name(DWORD dwError);
+#endif // !WITHOUT_TESTS
+
 /* "0x<hex> (<decimal>): <FormatMessageW message>" for a Win32 error code.
  * FormatMessageW allocates the message itself (no size limit here); its trailing
  * CR/LF is dropped. Codes with no system message read as "(no message)". The
@@ -593,8 +597,15 @@ char* win_error_text_dbg(DWORD code LEAK_DBG__PARAMS)
     DWORD n = FormatMessageW(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_ALLOCATE_BUFFER |
                              FORMAT_MESSAGE_IGNORE_INSERTS,
                              NULL, code, 0, (LPWSTR)&wide, 0, NULL);
+#ifndef WITHOUT_TESTS
+    const char* name = test_winerror_name(code);
+#endif // !WITHOUT_TESTS
 
     if (n == 0 || !wide) {
+#ifndef WITHOUT_TESTS
+        if (name) return heap_format_dbg(LEAK_DBG_ARGS_ "0x%x (%u): %s: (no message)",
+                                         (unsigned)code, (unsigned)code, name);
+#endif // !WITHOUT_TESTS
         return heap_format_dbg(LEAK_DBG_ARGS_ "0x%x (%u): (no message)",
                                (unsigned)code, (unsigned)code);
     }
@@ -605,8 +616,17 @@ char* win_error_text_dbg(DWORD code LEAK_DBG__PARAMS)
     LocalFree(wide);
     if (!text) return NULL;
 
-    char* out = heap_format_dbg(LEAK_DBG_ARGS_ "0x%x (%u): %s",
-                                (unsigned)code, (unsigned)code, text);
+    char* out;
+#ifndef WITHOUT_TESTS
+    if (name) {
+        out = heap_format_dbg(LEAK_DBG_ARGS_ "0x%x (%u): %s: %s",
+                              (unsigned)code, (unsigned)code, name, text);
+    } else
+#endif // !WITHOUT_TESTS
+    {
+        out = heap_format_dbg(LEAK_DBG_ARGS_ "0x%x (%u): %s",
+                              (unsigned)code, (unsigned)code, text);
+    }
     free(text);
     return out;
 }
