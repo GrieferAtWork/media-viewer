@@ -28,6 +28,11 @@
 #define GIF_DICT_SIZE (1 << GIF_CODE_BITS)
 #define GIF_PALETTE   256
 
+/* A Graphic Control delay below GIF_MIN_DELAY_CS - and a frame with no graphic
+ * control at all - carries no timing; the frame is held GIF_DEFAULT_DELAY_MS. */
+#define GIF_MIN_DELAY_CS    2
+#define GIF_DEFAULT_DELAY_MS 100
+
 enum {
     GIF_DISPOSE_UNSPECIFIED = 0,
     GIF_DISPOSE_LEAVE       = 1,
@@ -56,7 +61,7 @@ typedef struct GifCtx {
     int             loops;           /* 0 = forever, 1 = once */
     bool            streaming;
     int             cursor;          /* canvas holds this frame, -1 when rewound */
-    int             pending_delay;   /* control values before a frame */
+    int             pending_delay;   /* the delay in centiseconds before a frame, 0 when unset */
     int             pending_dispose;
     int             pending_transparent;
     int             global_entries;
@@ -77,6 +82,12 @@ typedef struct GifCtx {
 
 static const int g_pass_start[4] = { 0, 4, 2, 1 };
 static const int g_pass_step[4]  = { 8, 8, 4, 2 };
+
+/* Centiseconds from a graphic control block; too small a value says nothing. */
+static int gif_delay_ms(int delay_cs)
+{
+    return delay_cs >= GIF_MIN_DELAY_CS ? delay_cs * 10 : GIF_DEFAULT_DELAY_MS;
+}
 
 static const GifFrame* gif_frame(const GifCtx* c, int index)
 {
@@ -152,7 +163,7 @@ static bool gif_read_extension(GifCtx* c)
 
     if (label == 0xF9 && data.len >= 4) {              /* graphic control */
         c->pending_dispose     = (data.data[0] >> 2) & 7;
-        c->pending_delay       = (int)(data.data[1] | (data.data[2] << 8)) * 10;
+        c->pending_delay       = data.data[1] | (data.data[2] << 8);   /* centiseconds */
         c->pending_transparent = (data.data[0] & 1) ? (unsigned char)data.data[3] : -1;
     } else if (label == 0xFF && data.len >= 14 &&
                memcmp(data.data, "NETSCAPE2.0", 11) == 0 &&
@@ -230,7 +241,7 @@ static bool gif_index_frames(GifCtx* c)
 
         if (!gif_read_descriptor(c, &f, pal)) return false;
         f.offset      = pos;
-        f.delay_ms    = c->pending_delay;
+        f.delay_ms    = gif_delay_ms(c->pending_delay);
         f.dispose     = c->pending_dispose;
         f.transparent = c->pending_transparent;
 
@@ -687,7 +698,7 @@ static LoadStatus gif_paint(GifCtx* c, int index)
             if (!gif_read_descriptor(c, &fresh, pal))
                 return c->cancelled ? LOAD_CANCELLED : LOAD_ERROR;
             fresh.offset      = -1;
-            fresh.delay_ms    = c->pending_delay;
+            fresh.delay_ms    = gif_delay_ms(c->pending_delay);
             fresh.dispose     = c->pending_dispose;
             fresh.transparent = c->pending_transparent;
 

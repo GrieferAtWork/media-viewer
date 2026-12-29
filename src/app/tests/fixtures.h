@@ -198,6 +198,7 @@ void require_fixture_raw_short_dng(void);
 
 /* gif (fixtures_gif.c) */
 void require_fixture_anim4_gif(void);
+void require_fixture_zero_delay_gif(void);
 void require_fixture_slow75_gif(void);
 void require_fixture_anim_once_gif(void);
 void require_fixture_delta_gif(void);

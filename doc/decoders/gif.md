@@ -13,7 +13,8 @@ delivered.
   local palette size, interlace flag — `frames` is the descriptor count, `can_seek`
   is true. A non-windable handle stops at the first descriptor: `frames` is 0,
   `can_seek` false, and that descriptor's data is held in the context. A Graphic
-  Control Extension applies to the descriptor that follows it; `NETSCAPE2.0` sets
+  Control Extension applies to the descriptor that follows it; a graphic control delay under 2 centiseconds, or no graphic control at all,
+  holds the frame 100 ms. `NETSCAPE2.0` sets
   `loops` (0 = forever), otherwise 1. Errors: missing trailer, zero-sized frame,
   frame with no colour table, LZW min code size above 12, a block byte that is
   neither extension nor image.
@@ -61,6 +62,7 @@ gives the expected colour.
 | name | shape | writer | used by |
 |---|---|---|---|
 | `anim4.gif` | 8x8, four flat frames (indices 17/33/51/67), 100/200/300/400 ms, loops forever | gifcap | T8.20, T8.21, T8.22, T8.23, T13.16 |
+| `zero_delay.gif` | 8x8, three flat frames (indices 17/33/51), graphic control delays 0, 1 and 2 centiseconds, loops forever | gifcap | T8.39, T8.81 |
 | `slow75.gif` | 8x8, 75 flat frames (index `17 + f`), one second each, loops forever | gifcap | T12.11 |
 | `anim_once.gif` | 8x8, two frames, no Netscape extension | gifcap | T8.20 |
 | `delta.gif` | 16x16, frame 1 redraws only its left half | gifcap | T8.25 |
@@ -80,7 +82,7 @@ gives the expected colour.
 
 ## Tests
 
-T8.20–T8.38 (frame counts, delays, loops, disposal, transparency, interlacing, local
+T8.20–T8.39 (frame counts, delays, loops, disposal, transparency, interlacing, local
 palettes, GIF87a, cut frames, missing palettes), T12.11 (a long GIF under the change
 watch), T13.16 (playback through the preload cache). Full catalogue:
 `doc/selftest.md`.

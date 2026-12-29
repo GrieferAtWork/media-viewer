@@ -499,8 +499,8 @@ static void t8_31_gif87a_has_no_delays(void)
 
     LoadStatus st = l->first(ctx, &out, true, &fi, NULL, NULL);
     expect(st == LOAD_OK, "gif87a.gif's frame failed: %s", util_last_error());
-    expect(fi.delay_ms == 0, "a GIF87a frame without a graphic control extension has a %d ms delay",
-           fi.delay_ms);
+    expect(fi.delay_ms == 100,
+           "a GIF87a frame without a graphic control extension is held %d ms", fi.delay_ms);
     expect_flat(&out, 17, "gif87a.gif frame 0");
     expect(l->next(ctx, &out, &fi, NULL, NULL) == LOAD_END, "gif87a.gif has more frames than the file holds");
 
@@ -713,6 +713,39 @@ static void t8_37_non_streaming_hands_over_frame_zero(void)
     expect(test_image_live_buffers() == baseline, "the test leaked a pixel buffer");
 }
 
+/* -------------------------------- T8.39 delays too small to time anything */
+
+static void t8_39_a_useless_delay_is_the_default_hold(void)
+{
+    require_fixture_zero_delay_gif();
+    const Loader* l = gif_handler();
+    LoaderCtx* ctx;
+    LoaderInfo info;
+    if (gif_open("zero_delay.gif", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
+
+    /* Declared delays: 0, 1 and 2 centiseconds. Only the last one is usable. */
+    static const int want_delay[3] = { 100, 100, 20 };
+    static const int want_color[3] = { 17, 33, 51 };
+
+    Image out;
+    image_init(&out, test_app());
+    FrameInfo fi;
+
+    LoadStatus st = l->first(ctx, &out, true, &fi, NULL, NULL);
+    expect(st == LOAD_OK, "the first frame failed: %s", util_last_error());
+
+    for (int i = 0; i < 3 && st == LOAD_OK; ++i) {
+        expect(fi.index == i, "frame %d is reported as index %d", i, fi.index);
+        expect(fi.delay_ms == want_delay[i], "the frame declared %d centiseconds and is held %d ms",
+               i, fi.delay_ms);
+        expect_color_at(&out, 0, 0, want_color[i], "zero_delay.gif frame");
+        if (i + 1 < 3) st = l->next(ctx, &out, &fi, NULL, NULL);
+    }
+
+    image_fini(&out);
+    l->close(ctx);
+}
+
 const Test phase8_gif_tests[] = {
     UNIT_TEST("T8.20", "the header gives geometry, frames and loops",   t8_20_geometry_frames_and_loops),
     UNIT_TEST("T8.21", "frames come in file order with their delays",   t8_21_frame_order_and_delays),
@@ -725,7 +758,7 @@ const Test phase8_gif_tests[] = {
     UNIT_TEST("T8.28", "a transparent index paints nothing",            t8_28_transparency_leaves_the_canvas),
     UNIT_TEST("T8.29", "interlaced frames are painted pass by pass",    t8_29_interlaced_pass_order),
     UNIT_TEST("T8.30", "a frame's own palette overrides the global one",t8_30_a_frame_palette_overrides_the_global_one),
-    UNIT_TEST("T8.31", "GIF87a frames have no delay",                   t8_31_gif87a_has_no_delays),
+    UNIT_TEST("T8.31", "a GIF87a frame without a delay is held by default",   t8_31_gif87a_has_no_delays),
     UNIT_TEST("T8.32", "truncated gifs fail to open",                   t8_32_truncated_files_fail_to_open),
     UNIT_TEST("T8.33", "frame data short of its pixels is an error",    t8_33_frame_data_short_of_its_pixels),
     UNIT_TEST("T8.34", "a zero-sized frame is an error",                t8_34_a_zero_sized_frame_is_an_error),
@@ -733,5 +766,6 @@ const Test phase8_gif_tests[] = {
     UNIT_TEST("T8.36", "streaming reuses one pixel buffer",             t8_36_streaming_reuses_one_buffer),
     UNIT_TEST("T8.37", "non-streaming hands frame 0 to the caller",     t8_37_non_streaming_hands_over_frame_zero),
     UNIT_TEST("T8.38", "a frame with no color table is an error",       t8_38_a_frame_without_a_color_table_is_an_error),
+    UNIT_TEST("T8.39", "a delay too small to time anything is the default hold", t8_39_a_useless_delay_is_the_default_hold),
     TEST_TABLE_END
 };

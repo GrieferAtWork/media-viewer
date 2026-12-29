@@ -296,6 +296,20 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_anim4_gif)
     free(px);
 }
 
+DEFINE_REQUIRE_FIXTURE(require_fixture_zero_delay_gif)
+{
+    /* Graphic control blocks whose delay carries no timing: 0 and 1 centisecond,
+     * against 2 centiseconds, which does. */
+    static const int idx[3]   = { 17, 33, 51 };
+    static const int delay[3] = { 0, 1, 2 };
+    int* px = (int*)malloc((size_t)8 * 8 * 3 * sizeof(int));
+    if (!px) return;
+    for (int f = 0; f < 3; ++f)
+        for (int i = 0; i < 8 * 8; ++i) px[(size_t)f * 8 * 8 + i] = idx[f];
+    fixture_write_gif_pixels("zero_delay.gif", 8, 8, 0, px, delay, 3);
+    free(px);
+}
+
 DEFINE_REQUIRE_FIXTURE(require_fixture_slow75_gif)
 {
     /* Seventy-five frames held one second each: long enough for a frame

@@ -1118,6 +1118,34 @@ static void t8_17_step_pauses_playing(Window* win)
     test_frame_free(f);
 }
 
+/* ---------------- T8.81 a GIF whose delays say nothing holds its frames */
+
+static void t8_81_a_useless_delay_holds_frames_on_screen(Window* win)
+{
+    require_fixture_zero_delay_gif();
+    Frame* f = test_scene(win, "zero_delay.gif", 400, 300);
+    Anim* anim = media_anim(render_media(window_render(win)));
+
+    expect(anim_playing(anim), "autoplay did not start playback");
+    expect(test_anim_frame_delay(anim) == 100, "the frame declared 0 centiseconds and is held %d ms",
+           test_anim_frame_delay(anim));
+
+    anim_tick(anim, 99);
+    play_settle(win);
+    expect(test_anim_frame_index(anim) == 0, "99 ms of dwell moved the frame to %d",
+           test_anim_frame_index(anim));
+
+    anim_tick(anim, 1);
+    play_settle(win);
+    Frame* g = play_capture(win);
+    expect(test_anim_frame_index(anim) == 1, "the 100 ms boundary landed on frame %d",
+           test_anim_frame_index(anim));
+    expect_flat_on_screen(win, g, 33, "the frame the boundary reached");
+    test_frame_free(g);
+
+    test_frame_free(f);
+}
+
 const Test phase8_play_tests[] = {
     INTEGRATION_TEST("T8.1",  "the frame count reaches playback",                t8_1_frame_count),
     INTEGRATION_TEST("T8.2",  "a frame boundary moves the frame and the pixels follow", t8_2_frame_boundaries),
@@ -1140,5 +1168,6 @@ const Test phase8_play_tests[] = {
     INTEGRATION_TEST("T8.17", "a frame step pauses a playing animation",                t8_17_step_pauses_playing),
     INTEGRATION_TEST("T8.78", "a repaint takes no frame, the boundary does",      t8_78_repaint_takes_no_frame),
     INTEGRATION_TEST("T8.79", "a frame composite paints nothing beside the media rect", t8_79_a_frame_leaves_the_backdrop),
+    INTEGRATION_TEST("T8.81", "a GIF with a delay too small to time anything holds its frames", t8_81_a_useless_delay_holds_frames_on_screen),
     TEST_TABLE_END
 };

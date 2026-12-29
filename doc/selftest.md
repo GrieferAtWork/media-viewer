@@ -21,7 +21,7 @@ tests the optimized build).
 | 5 | T5.1 – T5.20 | async loading, loader threads |
 | 6 | T6.1 – T6.47 | zoom/pan, resampling |
 | 7 | T7.1 – T7.109 | control bar, input dispatch, menu, zoom rules, glyphs/labels |
-| 8 | T8.1 – T8.80 | animation decoding, streaming, on-screen playback |
+| 8 | T8.1 – T8.81 | animation decoding, streaming, on-screen playback |
 | 9 | T9.1 – T9.9 | SVG |
 | 10 | T10.1 – T10.16 | view-order loading, Explorer integration, seed files |
 | 11 | T11.1 – T11.41 | text pane, split unit, panes, backdrops |
