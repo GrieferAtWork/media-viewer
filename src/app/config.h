@@ -256,7 +256,9 @@ typedef struct Config {
                                        * speed: a step this many ms older than the newest one
                                        * counts nothing */
     double pan_inertia_divisor;       /* the speed a pan leaves the media coasting with is
-                                       * divided by this much on every coasting tick */
+                                       * divided by this much every `pan-inertia-ms` */
+    int    pan_inertia_ms;            /* the interval the coast's decay is measured in: the
+                                       * screen refresh only decides how finely it is sampled */
     int preload_prev_count;           /* view-order entries decoded behind the cursor */
     int preload_next_count;           /* view-order entries decoded ahead of it */
     int preload_thread_limit;         /* cached decodes running at the same time */

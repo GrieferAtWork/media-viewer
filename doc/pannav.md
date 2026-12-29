@@ -54,12 +54,12 @@ nothing once its age reaches `pan-navigate-speed-window-ms` (default 500) — th
 step weighs 1, one half a window old weighs 0. The ring holds one entry per
 millisecond of that window. The steps' milliseconds add up weighted the same way and
 give the span those sums cover. The x sum divided by that span is the pan's pixels per
-millisecond; multiplied by the reach of a coast (`tick period * divisor / (divisor - 1)`
+millisecond; multiplied by the reach of a coast (`inertia interval * divisor / (divisor - 1)`
 milliseconds of motion, the distance a coast starting at that speed travels before it
 falls under a pixel per tick), by the window's dpi (`* 96 / dpi`, so a high-dpi screen
 whose gestures cover more pixels for the same finger travel carries less weight) and by
 `pan-navigate-speed-weight` (default 8). Steps inside a single millisecond span no time:
-their sums stand for one tick's motion. Its sign is the direction the pan leaned: steps
+their sums stand for one inertia interval's motion. Its sign is the direction the pan leaned: steps
 of a pan leaning left count as their opposite, so a pan that slides back before it ends
 loses the speed it built up.
 
@@ -77,7 +77,7 @@ milliseconds those steps span, weighted the same way, scales that pixels-per-ms 
 to one tick, divides each axis by `pan-inertia-divisor` and arms a `SetTimer` on the
 window whose period is one screen refresh (`DwmGetCompositionTimingInfo`, floored at
 `USER_TIMER_MINIMUM`, 16 ms when DWM has no answer). Steps inside one millisecond span
-no time at all: their sums stand for one tick's motion. The timer's id is the `PanNav`
+no time at all: their sums stand for one inertia interval's motion. The timer's id is the `PanNav`
 pointer; its `TIMERPROC` calls `pannav_coast_tick(nav, app_GetTickCount64())`. Nothing
 else is needed in the window: no `WM_TIMER` handling.
 
@@ -85,7 +85,9 @@ Each tick:
 
 - applies `velocity * elapsed / _coast_period_ms` pixels of pan, so a late tick carries
   the motion of the time that passed;
-- divides the velocity by `pan-inertia-divisor` again, so every tick moves less;
+- divides the velocity by `pan-inertia-divisor` to the power `elapsed / pan-inertia-ms`,
+  so the decay follows elapsed time and the refresh rate only decides how finely it is
+  sampled;
 - ends the coast when the media on screen is not the one the coast started on, or when
   both axes hold a pixel or less per tick;
 - zeroes one axis's velocity when the pan the view holds is not the one the coast

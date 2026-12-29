@@ -95,8 +95,6 @@ static void pan_motion(const PanNav* nav, double* vx, double* vy, double *vt)
     }
 }
 
-static UINT refresh_period_ms(Window* win);
-
 /* The weight the pan's horizontal motion carries toward the step onto the
  * neighbour: how far a coast starting at the pan's ending speed would carry the
  * media, normalised to 96 dpi and multiplied by the configured weight. The
@@ -110,17 +108,15 @@ static double pan_speed(const PanNav* nav)
     if (dpi == 0) dpi = 96;
 
     const Config* cfg = window_config(nav->_owner_window);
-    double divisor = cfg->pan_inertia_divisor;
+    double divisor  = cfg->pan_inertia_divisor;
+    double interval = (double)cfg->pan_inertia_ms;
 
-    /* The pan's pixels per millisecond, carried over every tick of a coast until
-     * the decay runs out: v * period * divisor / (divisor - 1). Steps inside one
-     * millisecond span no time, so their sums stand for one tick's motion. */
-    UINT period = refresh_period_ms(nav->_owner_window);
-    if (period == 0) period = 16;
-
-    double ms    = vt > 0.0 ? vt : (double)period;
-    double reach = divisor > 1.0 ? (double)period * divisor / (divisor - 1.0)
-                                 : (double)period;
+    /* The pan's pixels per millisecond, carried over every inertia interval of a
+     * coast until the decay runs out: v * interval * divisor / (divisor - 1). Steps
+     * inside one millisecond span no time, so their sums stand for one interval's
+     * motion. The screen refresh decides only how finely the coast is sampled. */
+    double ms    = vt > 0.0 ? vt : interval;
+    double reach = divisor > 1.0 ? interval * divisor / (divisor - 1.0) : interval;
 
     return vx / ms * reach * 96.0 / (double)dpi * cfg->pan_speed_weight;
 }
@@ -194,8 +190,8 @@ static void start_coast(PanNav* nav)
 
     /* The x/y sums add up over the `vt` milliseconds those steps spanned: the speed
      * is pixels per millisecond, carried one tick at a time. Steps taken in the same
-     * millisecond span no time at all, so their motion covers one tick. */
-    double ms = vt > 0.0 ? vt : (double)period;
+     * millisecond span no time at all, so their motion covers one inertia interval. */
+    double ms = vt > 0.0 ? vt : (double)cfg->pan_inertia_ms;
     vx *= (double)period / ms;
     vy *= (double)period / ms;
 
@@ -284,9 +280,13 @@ bool pannav_coast_tick(PanNav* nav, unsigned long long now)
 
     if (coast_spent(nav->_coast_vx, nav->_coast_vy)) { pannav_stop_coast(nav); return false; }
 
-    double divisor = window_config(nav->_owner_window)->pan_inertia_divisor;
-    nav->_coast_vx /= divisor;
-    nav->_coast_vy /= divisor;
+    /* The decay runs on elapsed time, not on ticks: a tick that came late decays as
+     * much as the intervals that passed in front of it. */
+    const Config* cfg = window_config(nav->_owner_window);
+    double decay = pow(cfg->pan_inertia_divisor,
+                       (double)elapsed / (double)cfg->pan_inertia_ms);
+    nav->_coast_vx /= decay;
+    nav->_coast_vy /= decay;
 
     ui_invalidate(render);
     return true;

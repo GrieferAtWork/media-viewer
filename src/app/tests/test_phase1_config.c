@@ -162,6 +162,7 @@ static const struct { const char* key; const char* def; } g_documented[] = {
     {"pan-navigate-speed-weight", "8"},
     {"pan-navigate-speed-window-ms", "500"},
     {"pan-inertia-divisor",     "1.5"},
+    {"pan-inertia-ms",          "16"},
     {"preload-prev-count",    "0"},
     {"preload-next-count",    "1"},
     {"preload-threads",       "2"},

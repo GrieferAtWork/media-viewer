@@ -1629,6 +1629,7 @@ static void t44_32_the_coast_divides_its_speed_every_tick(Window* win)
     config_set(cfg, "pan-navigate-speed-window-ms", "1");
     config_set(cfg, "pan-navigate-speed-weight", "0");
     config_set(cfg, "pan-inertia-divisor", "2");
+    test_app_set_refresh_rate(test_app(), 60);   /* a tick is one inertia interval */
 
     drag_left_button(win, -250);
     release_left_button(win);
@@ -1666,6 +1667,7 @@ static void t44_32_the_coast_divides_its_speed_every_tick(Window* win)
     expect(total >= 20 && total <= 30, "the coast carried the media %d pixels instead of about 24", total);
     expect(!test_pannav_coasting(nav), "the coast kept its state after it ended");
 
+    test_app_set_refresh_rate(test_app(), 0);
     free(a); free(b); free(c);
 }
 
@@ -1681,6 +1683,7 @@ static void t44_33_the_divisor_decides_when_the_coast_ends(Window* win)
     config_set(cfg, "pan-beyond-edges", "always");
     config_set(cfg, "pan-navigate-speed-window-ms", "1");
     config_set(cfg, "pan-navigate-speed-weight", "0");
+    test_app_set_refresh_rate(test_app(), 60);   /* a tick is one inertia interval */
 
     /* 25 pixels of motion per tick: it lasts until the speed falls to one. */
     int ticks_by_divisor[3] = { 2, 4, 7 };
@@ -1706,6 +1709,7 @@ static void t44_33_the_divisor_decides_when_the_coast_ends(Window* win)
                divisors[i], ticks, ticks_by_divisor[i]);
     }
 
+    test_app_set_refresh_rate(test_app(), 0);
     free(a); free(b); free(c);
 }
 
@@ -1762,6 +1766,7 @@ static void t44_35_the_speed_weight_leaves_the_coast_alone(Window* win)
     config_set(cfg, "pan-navigate-speed-window-ms", "1");
     config_set(cfg, "pan-navigate-speed-weight", "0");
     config_set(cfg, "pan-inertia-divisor", "2");
+    test_app_set_refresh_rate(test_app(), 60);   /* a tick is one inertia interval */
 
     drag_left_button(win, -250);
     release_left_button(win);
@@ -1780,6 +1785,7 @@ static void t44_35_the_speed_weight_leaves_the_coast_alone(Window* win)
     pan_of(win, &x1, &y1);
     expect(x0 - x1 >= 10 && x0 - x1 <= 15, "the coast carried %d pixels, not the pan's own 12.5", x0 - x1);
 
+    test_app_set_refresh_rate(test_app(), 0);
     free(a); free(b); free(c);
 }
 
@@ -1974,8 +1980,8 @@ static void t44_40_the_coast_ticks_at_the_refresh_rate(Window* win)
         expect(!test_pannav_coasting(nav), "the coast stayed armed after it was stopped");
     }
 
-    /* At 50 Hz a tick covers 20 ms: 12.5 pixels of motion, halved by the divisor
-     * on the tick after it. */
+    /* At 50 Hz a tick covers 20 ms: the coast starts at 25 pixels per 16 ms interval
+     * scaled to that tick (31.25) and halved by the divisor. */
     test_app_set_refresh_rate(test_app(), 50);
     centre_media(win);
     drag_left_button(win, -250);
@@ -1987,11 +1993,12 @@ static void t44_40_the_coast_ticks_at_the_refresh_rate(Window* win)
 
     expect(coast_tick(win, &clock), "the coast never ticked");
     pan_of(win, &x1, &y1);
-    expect(x0 - x1 == 13, "a tick of one 20 ms period carried %d pixels instead of 13", x0 - x1);
+    expect(x0 - x1 == 16, "a tick of one 20 ms period carried %d pixels instead of 16", x0 - x1);
 
     expect(coast_tick(win, &clock), "the coast stopped at its second tick");
     pan_of(win, &x2, &y2);
-    expect(x1 - x2 == 6, "the second tick carried %d pixels instead of 6", x1 - x2);
+    /* 20 ms of decay is 1.25 inertia intervals: 15.625 / 2^1.25. */
+    expect(x1 - x2 == 7, "the second tick carried %d pixels instead of 7", x1 - x2);
 
     /* A tick that covers two periods carries twice the motion of one that covers
      * a single period. */
@@ -2004,7 +2011,7 @@ static void t44_40_the_coast_ticks_at_the_refresh_rate(Window* win)
     clock = nav->_coast_last_tick + 2ULL * nav->_coast_period_ms;
     expect(pannav_coast_tick(nav, clock), "a coast of two periods never ticked");
     pan_of(win, &x1, &y1);
-    expect(x0 - x1 == 25, "two periods carried %d pixels instead of 25", x0 - x1);
+    expect(x0 - x1 == 31, "two periods carried %d pixels instead of 31", x0 - x1);
     expect(y1 == 0, "a coast with no vertical motion moved the pan to %d", y1);
     (void)y2;
 
@@ -2067,6 +2074,8 @@ static void t44_42_a_pinned_axis_stops_only_that_axis(Window* win)
     config_set(cfg, "pan-beyond-edges", "never");
     config_set(cfg, "pan-navigate-speed-window-ms", "1");
     config_set(cfg, "pan-inertia-divisor", "2");
+    config_set(cfg, "pan-navigate-speed-weight", "0");
+    test_app_set_refresh_rate(test_app(), 60);
 
     centre_media(win);
 
@@ -2111,6 +2120,7 @@ static void t44_42_a_pinned_axis_stops_only_that_axis(Window* win)
     expect(total >= 8 && total <= 40, "the coast carried the media %d pixels instead of about 10", total);
     expect(!test_pannav_coasting(nav), "the coast kept its state after it ended");
 
+    test_app_set_refresh_rate(test_app(), 0);
     free(a); free(b); free(c);
 }
 
@@ -2160,6 +2170,62 @@ static void t44_43_the_coast_speed_is_the_pan_motion_per_millisecond(Window* win
     free(a); free(b); free(c);
 }
 
+/* -------------------------------------------------------------- T44.44 */
+
+/* The decay runs on elapsed time, so the refresh rate only decides how finely the
+ * coast is sampled: the same drag carries the media about the same distance at 50,
+ * 60 or 144 Hz, and the coast just lasts more ticks at the higher rate. */
+static void t44_44_the_coast_reach_is_independent_of_the_refresh_rate(Window* win)
+{
+    Config* cfg = window_config(win);
+    char *a, *b, *c;
+    expect(three_stills(win, &a, &b, &c), "the first unit never came up");
+    test_config_set_bool(cfg, "pan-navigate-mouse", true);
+    config_set(cfg, "pan-beyond-edges", "always");
+    config_set(cfg, "pan-navigate-speed-window-ms", "1");
+    config_set(cfg, "pan-navigate-speed-weight", "0");
+    config_set(cfg, "pan-inertia-divisor", "2");
+
+    PanNav* nav = window_pannav(win);
+
+    static const unsigned int rates[] = { 50, 60, 144 };
+    int last_ticks = 0;
+
+    for (size_t i = 0; i < countof(rates); ++i) {
+        test_app_set_refresh_rate(test_app(), rates[i]);
+        centre_media(win);
+
+        drag_left_button(win, -250);
+        release_left_button(win);
+        expect(test_pannav_coasting(nav), "the pan at %u Hz left nothing coasting", rates[i]);
+
+        unsigned long long clock = 0;
+        long long total = 0;
+        int ticks = 0;
+        long long x_prev, y_prev;
+        pan_of(win, &x_prev, &y_prev);
+        while (coast_tick(win, &clock)) {
+            long long x, y;
+            (void)y;
+            pan_of(win, &x, &y);
+            total += x_prev - x;
+            x_prev = x;
+            ++ticks;
+            expect(ticks < 100, "the coast at %u Hz never stopped", rates[i]);
+        }
+
+        expect(total >= 18 && total <= 30, "the coast at %u Hz carried %d pixels instead of about 20",
+               rates[i], total);
+        expect(i == 0 || ticks >= last_ticks,
+               "the coast at %u Hz lasted %d ticks, fewer than the previous rate's %d",
+               rates[i], ticks, last_ticks);
+        last_ticks = ticks;
+    }
+
+    test_app_set_refresh_rate(test_app(), 0);
+    free(a); free(b); free(c);
+}
+
 const Test phase44_pannav_tests[] = {
     UNIT_TEST("T44.1",  "the three device gates decide who may pan-navigate",          t44_1_the_three_device_gates),
     INTEGRATION_TEST("T44.2", "a disabled device pans without a preview or a step",    t44_2_a_disabled_device_only_pans),
@@ -2204,5 +2270,6 @@ const Test phase44_pannav_tests[] = {
     INTEGRATION_TEST("T44.41", "a pan that holds still before it ends has no speed left",             t44_41_a_pan_that_holds_still_before_it_ends_has_no_speed),
     INTEGRATION_TEST("T44.42", "a coast whose axis the rails pin keeps the other axis going",         t44_42_a_pinned_axis_stops_only_that_axis),
     INTEGRATION_TEST("T44.43", "the coast speed is the pan's motion per millisecond",                 t44_43_the_coast_speed_is_the_pan_motion_per_millisecond),
+    INTEGRATION_TEST("T44.44", "the coast's reach does not follow the refresh rate",                  t44_44_the_coast_reach_is_independent_of_the_refresh_rate),
     TEST_TABLE_END,
 };
