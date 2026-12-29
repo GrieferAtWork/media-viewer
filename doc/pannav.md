@@ -12,7 +12,9 @@ It is initialized with the window and finished with it.
 
 | Field | Meaning |
 |---|---|
-| `_active` | a pan of an enabled device is in progress |
+| `_active` | a pan of a device with either gate open is in progress |
+| `_navigate` | that pan's device has its navigation gate open, so it may show a neighbour |
+| `_device` | the device holding the pan |
 | `_side` | `-1` = the neighbour before the current entry, `+1` = the one after, `0` = none |
 | `_preview` | the neighbour's `Media`, borrowed from a preload slot or created by the pan |
 | `_preview_owned` | the preview was created here and is released by this object |
@@ -38,7 +40,17 @@ It is initialized with the window and finished with it.
 
 `pannav_enabled(cfg, device)` reads one key per device: `pan-navigate-touchscreen`
 (default true), `pan-navigate-mouse` (default false), `pan-navigate-touchpad`
-(default true). A disabled device pans as it always did: no preview, no navigation.
+(default true). A disabled device shows no preview and never navigates.
+
+`pannav_coast_enabled(cfg, device)` reads `pan-coast-touchscreen`, `pan-coast-mouse`
+and `pan-coast-touchpad`, all default true. The two gates are independent: a device
+whose navigation gate is closed still pans, records its steps and coasts when its
+coast gate is open. A device with both gates closed pans as it always did: nothing is
+recorded, nothing coasts.
+
+`PanNav._navigate` is true while the held pan belongs to a device whose navigation
+gate is open; only then are the horizontal pan rails lifted and the media pane's GPU
+device suspended.
 
 ## The speed a pan ends with
 
@@ -54,12 +66,12 @@ nothing once its age reaches `pan-navigate-speed-window-ms` (default 500) — th
 step weighs 1, one half a window old weighs 0. The ring holds one entry per
 millisecond of that window. The steps' milliseconds add up weighted the same way and
 give the span those sums cover. The x sum divided by that span is the pan's pixels per
-millisecond; multiplied by the reach of a coast (`inertia interval * divisor / (divisor - 1)`
+millisecond; multiplied by the reach of a coast (`coast interval * divisor / (divisor - 1)`
 milliseconds of motion, the distance a coast starting at that speed travels before it
 falls under a pixel per tick), by the window's dpi (`* 96 / dpi`, so a high-dpi screen
 whose gestures cover more pixels for the same finger travel carries less weight) and by
 `pan-navigate-speed-weight` (default 8). Steps inside a single millisecond span no time:
-their sums stand for one inertia interval's motion. Its sign is the direction the pan leaned: steps
+their sums stand for one coast interval's motion. Its sign is the direction the pan leaned: steps
 of a pan leaning left count as their opposite, so a pan that slides back before it ends
 loses the speed it built up.
 
@@ -71,14 +83,15 @@ zero: the pan's own motion plus what its speed would carry it.
 
 ## Coasting: a pan that steps nowhere
 
-A pan that ends short of the neighbour leaves the media moving on with the motion it
-ended with, on both axes. `start_coast` divides the x/y sums of the last steps by the
-milliseconds those steps span, weighted the same way, scales that pixels-per-ms figure
-to one tick, divides each axis by `pan-inertia-divisor` and arms a `SetTimer` on the
-window whose period is one screen refresh (`GetCompositionTimingInfo` through the
-lazy `dwmapi.dll` binding in `src/app/dynlib/dwmapi.c`, floored at
-`USER_TIMER_MINIMUM`, 16 ms when DWM has no answer). Steps inside one millisecond span
-no time at all: their sums stand for one inertia interval's motion. The timer's id is the `PanNav`
+A pan that ends short of the neighbour, and whose device has its coast gate open,
+leaves the media moving on with the motion it ended with, on both axes. `start_coast`
+divides the x/y sums of the last steps by the milliseconds those steps span, weighted
+the same way, scales that pixels-per-ms figure to one tick, divides each axis by
+`pan-coast-inertia-divisor` and arms a `SetTimer` on the window whose period is one
+screen refresh (`GetCompositionTimingInfo` through the lazy `dwmapi.dll` binding in
+`src/app/dynlib/dwmapi.c`, floored at `USER_TIMER_MINIMUM`, 16 ms when DWM has no
+answer). Steps inside one millisecond span no time at all: their sums stand for one
+coast interval's motion. The timer's id is the `PanNav`
 pointer; its `TIMERPROC` calls `pannav_coast_tick(nav, app_GetTickCount64())`. Nothing
 else is needed in the window: no `WM_TIMER` handling.
 
@@ -86,7 +99,7 @@ Each tick:
 
 - applies `velocity * elapsed / _coast_period_ms` pixels of pan, so a late tick carries
   the motion of the time that passed;
-- divides the velocity by `pan-inertia-divisor` to the power `elapsed / pan-inertia-ms`,
+- divides the velocity by `pan-coast-inertia-divisor` to the power `elapsed / pan-coast-inertia-ms`,
   so the decay follows elapsed time and the refresh rate only decides how finely it is
   sampled;
 - ends the coast when the media on screen is not the one the coast started on, or when
@@ -97,16 +110,17 @@ Each tick:
 
 `pannav_stop_coast(nav)` clears the timer and the state; it is called when a new pan
 begins (mouse down, a finger down, a key pan) and when the `PanNav` is finished. A
-`pan-inertia-divisor` of 1 or less never coasts: nothing would slow it down.
+`pan-coast-inertia-divisor` of 1 or less never coasts: nothing would slow it down.
 
 ## Lifetime of a pan
 
-- `pannav_note_pan` is called when a pan of an enabled device starts — the left mouse
-  button held over the media, the first finger down on a touchscreen, the second finger
-  down on the pad. It is a no-op when already active. It opens the horizontal pan
-  rails (`transform_pan_free_begin`) — the vertical ones stay closed, a pan
-  navigation only leans sideways — and puts the media pane's device aside
-  (`render_gpu_suspend`), because previews are composited on the CPU.
+- `pannav_note_pan` is called when a pan of a device with either gate open starts — the
+  left mouse button held over the media, the first finger down on a touchscreen, the
+  second finger down on the pad. It is a no-op when already active. When the device
+  navigates it opens the horizontal pan rails (`transform_pan_free_begin`) — the
+  vertical ones stay closed, a pan navigation only leans sideways — and puts the media
+  pane's device aside (`render_gpu_suspend`), because previews are composited on the
+  CPU. A coasting-only pan leaves both alone.
 - `pannav_end_pan` runs when the gesture ends: the button released, the last touchscreen
   pointer up, fewer than two fingers on the pad. It closes the rails
   (`transform_pan_free_end`), which snaps the media back to the closest horizontal

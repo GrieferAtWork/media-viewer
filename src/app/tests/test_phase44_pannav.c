@@ -143,26 +143,49 @@ static void t44_1_the_three_device_gates(void)
     expect(!cfg->pan_navigate_mouse,      "pan-navigate-mouse is on by default");
     expect(cfg->pan_navigate_touchpad,    "pan-navigate-touchpad is off by default");
 
+    expect(cfg->pan_coast_touchscreen, "pan-coast-touchscreen is off by default");
+    expect(cfg->pan_coast_mouse,       "pan-coast-mouse is off by default");
+    expect(cfg->pan_coast_touchpad,    "pan-coast-touchpad is off by default");
+
     expect(pannav_enabled(cfg, PAN_DEVICE_TOUCHSCREEN), "the touchscreen gate does not follow its config");
     expect(!pannav_enabled(cfg, PAN_DEVICE_MOUSE),      "the mouse gate does not follow its config");
     expect(pannav_enabled(cfg, PAN_DEVICE_TOUCHPAD),    "the touchpad gate does not follow its config");
+
+    expect(pannav_coast_enabled(cfg, PAN_DEVICE_TOUCHSCREEN), "the touchscreen coast gate does not follow its config");
+    expect(pannav_coast_enabled(cfg, PAN_DEVICE_MOUSE),       "the mouse coast gate does not follow its config");
+    expect(pannav_coast_enabled(cfg, PAN_DEVICE_TOUCHPAD),    "the touchpad coast gate does not follow its config");
 
     test_config_set_bool(cfg, "pan-navigate-mouse", true);
     expect(pannav_enabled(cfg, PAN_DEVICE_MOUSE), "turning the mouse gate on left the mouse out");
 
     test_config_set_bool(cfg, "pan-navigate-touchscreen", false);
     expect(!pannav_enabled(cfg, PAN_DEVICE_TOUCHSCREEN), "turning the touchscreen gate off left it in");
+
+    test_config_set_bool(cfg, "pan-coast-mouse", false);
+    expect(!pannav_coast_enabled(cfg, PAN_DEVICE_MOUSE), "turning the mouse coast gate off left it in");
+
+    /* The two gates stand on their own: a device can coast while it does not navigate. */
+    test_config_set_bool(cfg, "pan-navigate-touchscreen", false);
+    test_config_set_bool(cfg, "pan-coast-touchscreen", true);
+    expect(!pannav_enabled(cfg, PAN_DEVICE_TOUCHSCREEN),      "the touchscreen navigated with its gate closed");
+    expect(pannav_coast_enabled(cfg, PAN_DEVICE_TOUCHSCREEN), "the touchscreen stopped coasting when only its navigation gate closed");
+
+    test_config_set_bool(cfg, "pan-navigate-touchpad", true);
+    test_config_set_bool(cfg, "pan-coast-touchpad", false);
+    expect(pannav_enabled(cfg, PAN_DEVICE_TOUCHPAD),          "the pad stopped navigating when its coast gate closed");
+    expect(!pannav_coast_enabled(cfg, PAN_DEVICE_TOUCHPAD),   "the pad coasted with its coast gate closed");
 }
 
 /* -------------------------------------------------------------- T44.2 */
 
-/* With the mouse gate closed a drag pans the media, shows no preview, and the
+/* With both mouse gates closed a drag pans the media, shows no preview, and the
  * release steps nowhere. */
 static void t44_2_a_disabled_device_only_pans(Window* win)
 {
     char *a, *b, *c;
     expect(three_stills(win, &a, &b, &c), "the first unit never came up");
     config_set(window_config(win), "pan-beyond-edges", "always");
+    test_config_set_bool(window_config(win), "pan-coast-mouse", false);
 
     int bx0, by0, bx1, by1;
     media_on_screen(win, &bx0, &by0, &bx1, &by1);
@@ -1349,7 +1372,7 @@ static double pan_crossing(Window* win)
  * `divisor / (divisor - 1)` ticks. */
 static void speed_weight(Window* win, double worth_px, double step_px)
 {
-    double divisor = window_config(win)->pan_inertia_divisor;
+    double divisor = window_config(win)->pan_coast_inertia_divisor;
     double reach   = divisor > 1.0 ? divisor / (divisor - 1.0) : 1.0;
     char text[40];
     double dpi = (double)window_dpi(win);
@@ -1616,7 +1639,7 @@ static void t44_31_a_pan_that_steps_nowhere_leaves_the_media_coasting(Window* wi
 
 /* -------------------------------------------------------------- T44.32 */
 
-/* The speed the coast carries is the pan's motion divided by `pan-inertia-divisor`
+/* The speed the coast carries is the pan's motion divided by `pan-coast-inertia-divisor`
  * every tick, so every tick moves the media less than the one before it and the
  * coast comes to a halt on its own. */
 static void t44_32_the_coast_divides_its_speed_every_tick(Window* win)
@@ -1628,7 +1651,7 @@ static void t44_32_the_coast_divides_its_speed_every_tick(Window* win)
     config_set(cfg, "pan-beyond-edges", "always");
     config_set(cfg, "pan-navigate-speed-window-ms", "1");
     config_set(cfg, "pan-navigate-speed-weight", "0");
-    config_set(cfg, "pan-inertia-divisor", "2");
+    config_set(cfg, "pan-coast-inertia-divisor", "2");
     test_app_set_refresh_rate(test_app(), 60);   /* a tick is one inertia interval */
 
     drag_left_button(win, -250);
@@ -1691,7 +1714,7 @@ static void t44_33_the_divisor_decides_when_the_coast_ends(Window* win)
 
     for (int i = 0; i < 3; ++i) {
         centre_media(win);
-        config_set(cfg, "pan-inertia-divisor", divisors[i]);
+        config_set(cfg, "pan-coast-inertia-divisor", divisors[i]);
 
         drag_left_button(win, -250);
         release_left_button(win);
@@ -1765,7 +1788,7 @@ static void t44_35_the_speed_weight_leaves_the_coast_alone(Window* win)
     config_set(cfg, "pan-beyond-edges", "always");
     config_set(cfg, "pan-navigate-speed-window-ms", "1");
     config_set(cfg, "pan-navigate-speed-weight", "0");
-    config_set(cfg, "pan-inertia-divisor", "2");
+    config_set(cfg, "pan-coast-inertia-divisor", "2");
     test_app_set_refresh_rate(test_app(), 60);   /* a tick is one inertia interval */
 
     drag_left_button(win, -250);
@@ -1954,7 +1977,7 @@ static void t44_40_the_coast_ticks_at_the_refresh_rate(Window* win)
     config_set(cfg, "pan-beyond-edges", "always");
     config_set(cfg, "pan-navigate-speed-window-ms", "1");
     config_set(cfg, "pan-navigate-speed-weight", "0");
-    config_set(cfg, "pan-inertia-divisor", "2");
+    config_set(cfg, "pan-coast-inertia-divisor", "2");
 
     PanNav* nav = window_pannav(win);
 
@@ -2073,7 +2096,7 @@ static void t44_42_a_pinned_axis_stops_only_that_axis(Window* win)
     test_config_set_bool(cfg, "pan-navigate-mouse", true);
     config_set(cfg, "pan-beyond-edges", "never");
     config_set(cfg, "pan-navigate-speed-window-ms", "1");
-    config_set(cfg, "pan-inertia-divisor", "2");
+    config_set(cfg, "pan-coast-inertia-divisor", "2");
     config_set(cfg, "pan-navigate-speed-weight", "0");
     test_app_set_refresh_rate(test_app(), 60);
 
@@ -2137,7 +2160,7 @@ static void t44_43_the_coast_speed_is_the_pan_motion_per_millisecond(Window* win
     config_set(cfg, "pan-beyond-edges", "always");
     config_set(cfg, "pan-navigate-speed-weight", "0");   /* the pan never steps onto a neighbour */
     config_set(cfg, "pan-navigate-speed-window-ms", "500");
-    config_set(cfg, "pan-inertia-divisor", "2");
+    config_set(cfg, "pan-coast-inertia-divisor", "2");
 
     PanNav* nav = window_pannav(win);
 
@@ -2184,7 +2207,7 @@ static void t44_44_the_coast_reach_is_independent_of_the_refresh_rate(Window* wi
     config_set(cfg, "pan-beyond-edges", "always");
     config_set(cfg, "pan-navigate-speed-window-ms", "1");
     config_set(cfg, "pan-navigate-speed-weight", "0");
-    config_set(cfg, "pan-inertia-divisor", "2");
+    config_set(cfg, "pan-coast-inertia-divisor", "2");
 
     PanNav* nav = window_pannav(win);
 
@@ -2226,6 +2249,75 @@ static void t44_44_the_coast_reach_is_independent_of_the_refresh_rate(Window* wi
     free(a); free(b); free(c);
 }
 
+/* -------------------------------------------------------------- T44.45 */
+
+/* A device with its navigation gate closed and its coast gate open pans with no
+ * preview, steps nowhere, and still leaves the media coasting when it lets go. */
+static void t44_45_a_pan_that_does_not_navigate_still_coasts(Window* win)
+{
+    Config* cfg = window_config(win);
+    char *a, *b, *c;
+    expect(three_stills(win, &a, &b, &c), "the first unit never came up");
+    test_config_set_bool(cfg, "pan-navigate-mouse", false);
+    test_config_set_bool(cfg, "pan-coast-mouse", true);
+    config_set(cfg, "pan-beyond-edges", "always");
+    config_set(cfg, "pan-navigate-speed-window-ms", "1");
+
+    drag_left_button(win, -250);
+    expect(test_pannav_preview_media(window_pannav(win)) == NULL,
+           "a pan whose navigation gate is closed painted a neighbour");
+
+    Media* before = render_media(window_render(win));
+    release_left_button(win);
+
+    PanNav* nav = window_pannav(win);
+    expect(render_media(window_render(win)) == before,
+           "a pan with its navigation gate closed stepped onto a neighbour");
+    expect(test_pannav_coasting(nav), "a pan whose coast gate is open left nothing coasting");
+
+    long long x0, y0;
+    pan_of(win, &x0, &y0);
+    expect(x0 == -250 && y0 == 0, "the coast starts from the pan %d,%d instead of -250,0", x0, y0);
+
+    unsigned long long clock = 0;
+    expect(coast_tick(win, &clock), "the coast of a non-navigating pan never ticked");
+
+    long long x1, y1;
+    pan_of(win, &x1, &y1);
+    expect(x1 < x0, "the coast did not carry the media left: pan went from %d to %d", x0, x1);
+    expect(!test_pannav_preview_media(nav), "a coasting pan that does not navigate kept a preview");
+
+    free(a); free(b); free(c);
+}
+
+/* -------------------------------------------------------------- T44.46 */
+
+/* With the coast gate closed a pan that steps nowhere leaves the media exactly where
+ * the pan left it, even when its navigation gate is open. */
+static void t44_46_a_closed_coast_gate_leaves_nothing_coasting(Window* win)
+{
+    Config* cfg = window_config(win);
+    char *a, *b, *c;
+    expect(three_stills(win, &a, &b, &c), "the first unit never came up");
+    test_config_set_bool(cfg, "pan-navigate-mouse", true);
+    test_config_set_bool(cfg, "pan-coast-mouse", false);
+    config_set(cfg, "pan-beyond-edges", "always");
+    config_set(cfg, "pan-navigate-speed-window-ms", "1");
+    config_set(cfg, "pan-navigate-speed-weight", "0");
+
+    drag_left_button(win, -250);
+    release_left_button(win);
+
+    PanNav* nav = window_pannav(win);
+    expect(!test_pannav_coasting(nav), "a pan coasted with its coast gate closed");
+
+    long long x, y;
+    pan_of(win, &x, &y);
+    expect(x == -250 && y == 0, "a coastless release moved the media pan to %d,%d instead of -250,0", x, y);
+
+    free(a); free(b); free(c);
+}
+
 const Test phase44_pannav_tests[] = {
     UNIT_TEST("T44.1",  "the three device gates decide who may pan-navigate",          t44_1_the_three_device_gates),
     INTEGRATION_TEST("T44.2", "a disabled device pans without a preview or a step",    t44_2_a_disabled_device_only_pans),
@@ -2259,7 +2351,7 @@ const Test phase44_pannav_tests[] = {
     INTEGRATION_TEST("T44.30", "a neighbour the cache gives up mid-pan is decoded again",           t44_30_a_preview_the_cache_gives_up),
     INTEGRATION_TEST("T44.31", "a pan that steps nowhere leaves the media coasting",                t44_31_a_pan_that_steps_nowhere_leaves_the_media_coasting),
     INTEGRATION_TEST("T44.32", "the coast divides its speed every tick and ends by itself",         t44_32_the_coast_divides_its_speed_every_tick),
-    INTEGRATION_TEST("T44.33", "the inertia divisor decides how long the coast lasts",              t44_33_the_divisor_decides_when_the_coast_ends),
+    INTEGRATION_TEST("T44.33", "the coast inertia divisor decides how long the coast lasts",          t44_33_the_divisor_decides_when_the_coast_ends),
     INTEGRATION_TEST("T44.34", "vertical pan motion coasts without navigating",                     t44_34_vertical_pan_motion_coasts_without_navigating),
     INTEGRATION_TEST("T44.35", "the navigation speed weight leaves the coast alone",                t44_35_the_speed_weight_leaves_the_coast_alone),
     INTEGRATION_TEST("T44.36", "rails that pin the pan end the coast at its first tick",            t44_36_a_clamped_pan_ends_the_coast),
@@ -2271,5 +2363,7 @@ const Test phase44_pannav_tests[] = {
     INTEGRATION_TEST("T44.42", "a coast whose axis the rails pin keeps the other axis going",         t44_42_a_pinned_axis_stops_only_that_axis),
     INTEGRATION_TEST("T44.43", "the coast speed is the pan's motion per millisecond",                 t44_43_the_coast_speed_is_the_pan_motion_per_millisecond),
     INTEGRATION_TEST("T44.44", "the coast's reach does not follow the refresh rate",                  t44_44_the_coast_reach_is_independent_of_the_refresh_rate),
+    INTEGRATION_TEST("T44.45", "a pan that does not navigate still coasts",                           t44_45_a_pan_that_does_not_navigate_still_coasts),
+    INTEGRATION_TEST("T44.46", "a closed coast gate leaves the media where the pan left it",          t44_46_a_closed_coast_gate_leaves_nothing_coasting),
     TEST_TABLE_END,
 };

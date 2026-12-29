@@ -135,10 +135,11 @@ An enum whose first value is `none` also accepts `false/0/no/off` for `none` and
 | `pan-invert` | false | bool | reject |
 | `pan-navigate-touchscreen` / `pan-navigate-touchpad` | true | bool | reject |
 | `pan-navigate-mouse` | false | bool | reject |
+| `pan-coast-touchscreen` / `pan-coast-mouse` / `pan-coast-touchpad` | true | bool | reject |
 | `pan-navigate-speed-weight` | 8 | 0.0..100.0 | clamp |
 | `pan-navigate-speed-window-ms` | 500 | 1..10000 (ms) | clamp |
-| `pan-inertia-divisor` | 1.5 | 1.0..100.0 | clamp |
-| `pan-inertia-ms` | 16 | 1..10000 (ms) | clamp |
+| `pan-coast-inertia-divisor` | 1.5 | 1.0..100.0 | clamp |
+| `pan-coast-inertia-ms` | 16 | 1..10000 (ms) | clamp |
 | `preload-prev-count` / `preload-next-count` | 0 / 1 | 0..64 | clamp |
 | `preload-threads` | 2 | 0 or more | clamp |
 | `stream-animations` | true | bool | reject |
@@ -179,9 +180,11 @@ applies it (`auto-fit` = Fit capped at 1/1, unreachable by the zoom cycle —
 instead of steering the view; drags and pad gestures unaffected); `pan-navigate-touchscreen` /
 `pan-navigate-mouse` / `pan-navigate-touchpad` in `pannav.c` (which devices preview a
 neighbour while panning and step onto it when the pan ends — `doc/pannav.md`);
+`pan-coast-touchscreen` / `pan-coast-mouse` / `pan-coast-touchpad` in `pannav.c` (which
+devices let a pan leave the media coasting, whatever their navigation gate says);
 `pan-navigate-speed-weight` and `pan-navigate-speed-window-ms` in `pannav.c` (how much the
 speed a pan ends with counts toward the step onto the neighbour, and how far back in time
-the pan's steps count for it); `pan-inertia-divisor` and `pan-inertia-ms` in `pannav.c` (how much
+the pan's steps count for it); `pan-coast-inertia-divisor` and `pan-coast-inertia-ms` in `pannav.c` (how much
 the speed a pan that stepped nowhere is left with is divided by, and over how many
 milliseconds that division is measured — `doc/pannav.md`); `middle-zoom-step`
 in `input.c` (the fraction of the zoom each screen pixel of pointer travel adds while

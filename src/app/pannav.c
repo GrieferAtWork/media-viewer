@@ -108,8 +108,8 @@ static double pan_speed(const PanNav* nav)
     if (dpi == 0) dpi = 96;
 
     const Config* cfg = window_config(nav->_owner_window);
-    double divisor  = cfg->pan_inertia_divisor;
-    double interval = (double)cfg->pan_inertia_ms;
+    double divisor  = cfg->pan_coast_inertia_divisor;
+    double interval = (double)cfg->pan_coast_inertia_ms;
 
     /* The pan's pixels per millisecond, carried over every inertia interval of a
      * coast until the decay runs out: v * interval * divisor / (divisor - 1). Steps
@@ -180,10 +180,11 @@ static bool coast_spent(double vx, double vy)
 }
 
 /* Arm the timer that carries the media on with the speed the pan ended with. */
-static void start_coast(PanNav* nav)
+static void start_coast(PanNav* nav, PanDevice device)
 {
     const Config* cfg = window_config(nav->_owner_window);
-    if (cfg->pan_inertia_divisor <= 1.0) return;   /* nothing decays: it would never end */
+    if (!pannav_coast_enabled(cfg, device)) return;
+    if (cfg->pan_coast_inertia_divisor <= 1.0) return;   /* nothing decays: it would never end */
 
     double vx, vy, vt;
     pan_motion(nav, &vx, &vy, &vt);
@@ -194,12 +195,12 @@ static void start_coast(PanNav* nav)
     /* The x/y sums add up over the `vt` milliseconds those steps spanned: the speed
      * is pixels per millisecond, carried one tick at a time. Steps taken in the same
      * millisecond span no time at all, so their motion covers one inertia interval. */
-    double ms = vt > 0.0 ? vt : (double)cfg->pan_inertia_ms;
+    double ms = vt > 0.0 ? vt : (double)cfg->pan_coast_inertia_ms;
     vx *= (double)period / ms;
     vy *= (double)period / ms;
 
-    vx /= cfg->pan_inertia_divisor;
-    vy /= cfg->pan_inertia_divisor;
+    vx /= cfg->pan_coast_inertia_divisor;
+    vy /= cfg->pan_coast_inertia_divisor;
     if (coast_spent(vx, vy)) return;
 
     Render* render = window_render(nav->_owner_window);
@@ -286,8 +287,8 @@ bool pannav_coast_tick(PanNav* nav, unsigned long long now)
     /* The decay runs on elapsed time, not on ticks: a tick that came late decays as
      * much as the intervals that passed in front of it. */
     const Config* cfg = window_config(nav->_owner_window);
-    double decay = pow(cfg->pan_inertia_divisor,
-                       (double)elapsed / (double)cfg->pan_inertia_ms);
+    double decay = pow(cfg->pan_coast_inertia_divisor,
+                       (double)elapsed / (double)cfg->pan_coast_inertia_ms);
     nav->_coast_vx /= decay;
     nav->_coast_vy /= decay;
 
@@ -354,6 +355,18 @@ bool pannav_enabled(const Config* cfg, PanDevice device)
     return false;
 }
 
+bool pannav_coast_enabled(const Config* cfg, PanDevice device)
+{
+    app_assert(cfg != NULL);
+
+    switch (device) {
+        case PAN_DEVICE_TOUCHSCREEN: return cfg->pan_coast_touchscreen;
+        case PAN_DEVICE_MOUSE:       return cfg->pan_coast_mouse;
+        case PAN_DEVICE_TOUCHPAD:    return cfg->pan_coast_touchpad;
+    }
+    return false;
+}
+
 void pannav_init(PanNav* nav, Window* owner_window)
 {
     app_assert(nav != NULL);
@@ -377,23 +390,29 @@ void pannav_note_pan(PanNav* nav, PanDevice device)
 {
     app_assert(nav != NULL);
 
-    if (!pannav_enabled(window_config(nav->_owner_window), device)) return;
+    const Config* cfg = window_config(nav->_owner_window);
+    bool navigate = pannav_enabled(cfg, device);
+    if (!navigate && !pannav_coast_enabled(cfg, device)) return;
     if (nav->_active) return;
 
     Render* render = window_render(nav->_owner_window);
     Media* item = render_media(render);
     if (!item) return;
 
-    nav->_active = true;
-    nav->_side   = 0;
+    nav->_active   = true;
+    nav->_navigate = navigate;
+    nav->_device   = device;
+    nav->_side     = 0;
     nav->_speed_count = 0;
     nav->_speed_head  = 0;
-    speed_ring_reserve(nav, window_config(nav->_owner_window)->pan_speed_window_ms);
+    speed_ring_reserve(nav, cfg->pan_speed_window_ms);
 
     /* The neighbour is composed by the CPU: the pane's device is put aside until
-     * the pan is over. */
-    transform_pan_free_begin(media_view(item));
-    render_gpu_suspend(render);
+     * the pan is over. A pan that only coasts never shows one. */
+    if (navigate) {
+        transform_pan_free_begin(media_view(item));
+        render_gpu_suspend(render);
+    }
 }
 
 void pannav_note_pan_delta(PanNav* nav, long long dx, long long dy)
@@ -425,7 +444,6 @@ void pannav_note_pan_delta(PanNav* nav, long long dx, long long dy)
 void pannav_end_pan(PanNav* nav, PanDevice device)
 {
     app_assert(nav != NULL);
-    (void)device;
 
     if (!nav->_active) return;
 
@@ -465,7 +483,7 @@ void pannav_end_pan(PanNav* nav, PanDevice device)
 
         /* The pan ended short of the neighbour: the speed it ended with carries the
          * media on for a while. */
-        start_coast(nav);
+        start_coast(nav, device);
     }
 }
 
@@ -482,7 +500,7 @@ bool pannav_preview(PanNav* nav, const BarAreas* areas, const PaneRect* pane,
     nav->_shown_area = 0;
     nav->_crossing = 0.0;
 
-    if (!nav->_active) return false;
+    if (!nav->_active || !nav->_navigate) return false;
 
     Render* render = window_render(nav->_owner_window);
     MediaSplit* split = render_split(render);

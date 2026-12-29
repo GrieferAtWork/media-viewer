@@ -250,14 +250,18 @@ typedef struct Config {
     bool pan_navigate_touchscreen;    /* a touchscreen pan shows the neighbour beside the media */
     bool pan_navigate_mouse;          /* a left-button drag does the same */
     bool pan_navigate_touchpad;       /* a two-finger pad pan does the same */
+    bool pan_coast_touchscreen;       /* a touchscreen pan leaves the media coasting when it
+                                       * ends short of the neighbour */
+    bool pan_coast_mouse;             /* a left-button drag does the same */
+    bool pan_coast_touchpad;          /* a two-finger pad pan does the same */
     double pan_speed_weight;          /* how much of the coast a pan's speed predicts counts
                                        * toward the step onto the neighbour */
     int    pan_speed_window_ms;       /* milliseconds of pan motion that count toward that
                                        * speed: a step this many ms older than the newest one
                                        * counts nothing */
-    double pan_inertia_divisor;       /* the speed a pan leaves the media coasting with is
-                                       * divided by this much every `pan-inertia-ms` */
-    int    pan_inertia_ms;            /* the interval the coast's decay is measured in: the
+    double pan_coast_inertia_divisor; /* the speed a pan leaves the media coasting with is
+                                       * divided by this much every `pan-coast-inertia-ms` */
+    int    pan_coast_inertia_ms;      /* the interval the coast's decay is measured in: the
                                        * screen refresh only decides how finely it is sampled */
     int preload_prev_count;           /* view-order entries decoded behind the cursor */
     int preload_next_count;           /* view-order entries decoded ahead of it */

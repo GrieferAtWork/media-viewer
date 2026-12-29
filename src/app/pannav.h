@@ -41,7 +41,9 @@ typedef struct PanStep {
 /* The pan-navigate state of one window. Its members belong to pannav.c. */
 typedef struct PanNav {
     Window*   _owner_window;   /* [1..1] [const] the window whose view is panned */
-    bool      _active;         /* a device is holding a pan that may navigate */
+    bool      _active;         /* a device whose pan or coast gate is open is holding a pan */
+    bool      _navigate;       /* the pan that opened this state may show the neighbour */
+    PanDevice _device;         /* [valid_if(_active)] the device holding the pan */
     int       _side;           /* -1: the entry behind the cursor shows, +1: the one ahead, 0: nothing */
     Media*    _preview;        /* [0..1] the neighbour painted beside the media; owned while _preview_owned */
     bool      _preview_owned;  /* [valid_if(_preview)] this object created the preview */
@@ -77,6 +79,11 @@ void pannav_fini(PanNav* nav);
 /* Does a pan of `device` navigate for this config? */
 bool pannav_enabled(const Config* cfg, PanDevice device);
 
+/* Does a pan of `device` leave the media coasting when it ends short of the
+ * neighbour? Independent of `pannav_enabled`: a device may coast without
+ * navigating. */
+bool pannav_coast_enabled(const Config* cfg, PanDevice device);
+
 /* A pan of `device` is about to move the view: while it is held the media may leave
  * its pane, and the neighbour beside it is painted. */
 void pannav_note_pan(PanNav* nav, PanDevice device);
@@ -97,7 +104,7 @@ void pannav_end_pan(PanNav* nav, PanDevice device);
 void pannav_stop_coast(PanNav* nav);
 
 /* One tick of the coasting timer: the velocity is added to the pan scaled by the time
- * since the last tick, then divided by `pan-inertia-divisor`. An axis the view did not
+ * since the last tick, then divided by `pan-coast-inertia-divisor`. An axis the view did not
  * end up on - the rails refused it, or somebody else moved it - is left with no coast
  * speed of its own. `now` is the app_GetTickCount64() reading of the tick. false when
  * the coast ended: both axes then carry a pixel or less per tick. */
