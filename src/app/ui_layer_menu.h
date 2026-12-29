@@ -27,7 +27,8 @@ struct Media;
 typedef struct LayerMenu {
     Window*    _owner_window;   /* [1..1] [const] the window the popup sits in */
     HWND       _hwnd;           /* [0..1] [owned] the popup window; NULL while closed */
-    int        _x, _y, _w, _h;  /* [valid_if(_hwnd != NULL)] the popup box, client px */
+    int        _x, _y;          /* [valid_if(_hwnd != NULL)] the popup's top left, in the owner window's client px */
+    int        _w, _h;          /* [valid_if(_hwnd != NULL)] the popup's size, device px */
     MenuEntry* _entries;        /* [0..1] [owned] [0.._count] one entry per layer */
     int        _count;          /* entries in _entries */
     int        _item_h;         /* [valid_if(_count > 0)] entry height, device px */
@@ -57,9 +58,9 @@ void layer_menu_close(LayerMenu* menu);
  * the list. Does nothing while the list is closed. */
 void layer_menu_sync(LayerMenu* menu);
 
-/* Pointer events of the popup, given as the client point they stand for. */
-void layer_menu_pointer_move(LayerMenu* menu, int x, int y);
-void layer_menu_pointer_up  (LayerMenu* menu, int x, int y);
+/* Pointer events of the popup, given as points of the popup's own client area. */
+void layer_menu_pointer_move(LayerMenu* menu, int px, int py);
+void layer_menu_pointer_up  (LayerMenu* menu, int px, int py);
 
 #ifndef WITHOUT_TESTS
 HWND      test_layer_menu_handle(LayerMenu* menu);

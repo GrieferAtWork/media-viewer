@@ -50,22 +50,16 @@ static bool layer_menu_register_class(void)
     return true;
 }
 
-/* The point of the client area a message aimed at the popup stands for. */
-static void popup_point(const LayerMenu* m, LPARAM lp, int* x, int* y)
-{
-    *x = m->_x + (int)(short)LOWORD(lp);
-    *y = m->_y + (int)(short)HIWORD(lp);
-}
-
-/* The entry the client point (x, y) falls on, -1 when it falls outside the list. */
-static int menu_hit(const LayerMenu* m, int x, int y)
+/* The entry the popup's client point (px, py) falls on, -1 when it falls outside
+ * the list. Pointer messages aim at the popup, so they are already in its client
+ * coordinates: nothing is offset by the popup's position. */
+static int menu_hit(const LayerMenu* m, int px, int py)
 {
     if (!m->_hwnd || m->_count <= 0) return -1;
-    if (x < m->_x || x >= m->_x + m->_w) return -1;
-    if (y < m->_y || y >= m->_y + m->_h) return -1;
+    if (px < 0 || px >= m->_w) return -1;
+    if (py < 0 || py >= m->_h) return -1;
 
-    int index = (y - m->_y) / m->_item_h;
-    if (index < 0) index = 0;
+    int index = py / m->_item_h;
     if (index >= m->_count) index = m->_count - 1;
     return index;
 }
@@ -279,7 +273,7 @@ void layer_menu_close(LayerMenu* menu)
  * flips that layer and takes the list down, anywhere else it is ignored. The
  * release hands the pointer back to the window, so from then on the list only
  * hears the pointer while it sits on the list itself. */
-void layer_menu_pointer_up(LayerMenu* menu, int x, int y)
+void layer_menu_pointer_up(LayerMenu* menu, int px, int py)
 {
     app_assert(menu != NULL);
     if (!menu->_hwnd) return;
@@ -290,7 +284,7 @@ void layer_menu_pointer_up(LayerMenu* menu, int x, int y)
     layer_menu_sync(menu);
     if (!menu->_hwnd) return;
 
-    int hit = menu_hit(menu, x, y);
+    int hit = menu_hit(menu, px, py);
 
     /* Whatever it lands on, the press that opened the list is over. */
     bool opening_press = menu->_press_open;
@@ -311,7 +305,7 @@ void layer_menu_pointer_up(LayerMenu* menu, int x, int y)
     }
 }
 
-void layer_menu_pointer_move(LayerMenu* menu, int x, int y)
+void layer_menu_pointer_move(LayerMenu* menu, int px, int py)
 {
     app_assert(menu != NULL);
     if (!menu->_hwnd) return;
@@ -319,21 +313,19 @@ void layer_menu_pointer_move(LayerMenu* menu, int x, int y)
     layer_menu_sync(menu);
     if (!menu->_hwnd) return;
 
-    int hit = menu_hit(menu, x, y);
+    int hit = menu_hit(menu, px, py);
     if (hit == menu->_hot) return;
 
     menu->_hot = hit;
     menu_repaint(menu);
 }
 
-/* WM_PAINT and the pointer events of the popup window: its coordinates are
- * relative to itself, the client point is the list's box plus them. */
+/* WM_PAINT and the pointer events of the popup window: their coordinates are
+ * points of the popup's own client area. */
 static LRESULT CALLBACK layer_menu_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
     LayerMenu* menu = (LayerMenu*)app_GetWindowLongPtrW(mainthread_try_getapp(), hwnd, GWLP_USERDATA);
     if (!menu) return app_DefWindowProcW(mainthread_try_getapp(), hwnd, msg, wp, lp);
-
-    int px = 0, py = 0;
 
     switch (msg) {
         case WM_ERASEBKGND:
@@ -395,18 +387,15 @@ static LRESULT CALLBACK layer_menu_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
 
         case WM_LBUTTONDOWN:
         case WM_LBUTTONDBLCLK:
-            popup_point(menu, lp, &px, &py);
-            layer_menu_pointer_move(menu, px, py);
+            layer_menu_pointer_move(menu, (int)(short)LOWORD(lp), (int)(short)HIWORD(lp));
             return 0;
 
         case WM_LBUTTONUP:
-            popup_point(menu, lp, &px, &py);
-            layer_menu_pointer_up(menu, px, py);
+            layer_menu_pointer_up(menu, (int)(short)LOWORD(lp), (int)(short)HIWORD(lp));
             return 0;
 
         case WM_MOUSEMOVE:
-            popup_point(menu, lp, &px, &py);
-            layer_menu_pointer_move(menu, px, py);
+            layer_menu_pointer_move(menu, (int)(short)LOWORD(lp), (int)(short)HIWORD(lp));
             return 0;
 
         case WM_KEYDOWN:
