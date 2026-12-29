@@ -204,6 +204,11 @@ bool pannav_preview(PanNav* nav, const BarAreas* areas, const PaneRect* pane,
     Media* preview = nav->_preview;
     nav->_side = side;
 
+    /* A preview is neither a side of the unit on screen nor a cache slot, so
+     * nobody else takes the stages its decode publishes: the pan applies them
+     * before it stands the neighbour. */
+    while (media_poll(preview)) { }
+
     /* The neighbour stands at the zoom its kind starts with. A decode with no size
      * of its own yet stands for the whole area. */
     Transform* pv = media_view(preview);

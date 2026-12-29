@@ -557,6 +557,8 @@ static void t44_12_the_step_reuses_the_preview_object(Window* win)
 
     expect(render_media(window_render(win)) == preview,
            "the navigation decoded the neighbour again instead of taking the preview's object");
+    expect(media_has_pixels(preview), "the taken-over preview holds no picture: %s",
+           media_error_text(preview));
 
     free(a); free(b);
 }
@@ -1219,6 +1221,53 @@ static void t44_24_a_preview_is_sampled_nearest(Window* win)
     free(here); free(big); free(tail);
 }
 
+/* -------------------------------------------------------------- T44.25 */
+
+/* A neighbour the cache has no room for is decoded by the pan itself: its picture
+ * reaches the screen, not just its name. */
+static void t44_25_a_preview_decodes_with_no_cache_room(Window* win)
+{
+    Config* cfg = window_config(win);
+    counts(0, 0, 2);
+    test_config_set_bool(cfg, "pan-navigate-mouse", true);
+    config_set(cfg, "pan-beyond-edges", "always");
+
+    char* back  = still_size("p44_noc_back.png", 200, 200, 5011);
+    char* here  = still_size("p44_noc_here.png", 200, 200, 5012);
+    char* ahead = still_size("p44_noc_ahead.png", 200, 200, 5013);
+    const char* order[3] = { back, here, ahead };
+    expect(show_order(win, order, 3, here), "the first unit never came up");
+
+    drag_left_button(win, 250);
+
+    Media* preview = test_pannav_preview_media(window_pannav(win));
+    expect(preview != NULL, "the pan built no preview");
+    expect(test_media_wait_loaded(preview, 2000), "the neighbour's decode never finished");
+    expect(media_has_pixels(preview), "the neighbour's picture never reached the preview: %s",
+           media_error_text(preview));
+
+    ui_invalidate(window_render(win));
+    test_input_pump(win);
+
+    RECT shown;
+    expect(preview_rect(win, &shown, NULL, NULL, NULL), "the pan showed no preview");
+
+    Frame* f = test_frame_capture(win, window_render(win));
+    expect(f != NULL, "the screen could not be captured: %s", util_last_error());
+    if (f) {
+        int plain = 0;
+        for (int y = shown.top; y < shown.bottom; ++y)
+            for (int x = shown.left; x < shown.right; ++x)
+                if (test_frame_px(f, x, y) == cfg->display_bg) ++plain;
+        expect(plain == 0, "the preview paints %d background pixels where its picture should be",
+               plain);
+        test_frame_free(f);
+    }
+
+    release_left_button(win);
+    free(back); free(here); free(ahead);
+}
+
 const Test phase44_pannav_tests[] = {
     UNIT_TEST("T44.1",  "the three device gates decide who may pan-navigate",          t44_1_the_three_device_gates),
     INTEGRATION_TEST("T44.2", "a disabled device pans without a preview or a step",    t44_2_a_disabled_device_only_pans),
@@ -1244,5 +1293,6 @@ const Test phase44_pannav_tests[] = {
     INTEGRATION_TEST("T44.22", "a neighbour the pan lets go of is painted over",                 t44_22_a_let_go_neighbour_is_painted_over),
     INTEGRATION_TEST("T44.23", "a lifted finger leaves no neighbour behind",                     t44_23_a_lifted_finger_leaves_no_neighbour),
     INTEGRATION_TEST("T44.24", "a preview is sampled nearest whatever the downscale setting is",    t44_24_a_preview_is_sampled_nearest),
+    INTEGRATION_TEST("T44.25", "a preview decodes even when the cache has no room for it",          t44_25_a_preview_decodes_with_no_cache_room),
     TEST_TABLE_END,
 };

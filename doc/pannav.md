@@ -70,7 +70,9 @@ pass while a pan is active; it returns true when there is something to paint, an
   gone.
 - The neighbour is the entry `split_cache_neighbour(split, side)` would land on. Its
   media object is taken from a preload slot if one holds it; otherwise the pan creates
-  one with `media_create(..., displayed = false)`.
+  one with `media_create(..., displayed = false)`. Every pass that shows a preview
+  applies the stages that decode has published: nothing else does, the preview is
+  neither a side of the unit on screen nor a cache slot.
 - Its view is reset to the default zoom for its kind (`config_default_zoom`) and
   vertically centred. A decode with no size yet stands for the whole pane.
 - The rect's far edge sits against the gap: `left = media_x0 - gap - preview_w` for the
