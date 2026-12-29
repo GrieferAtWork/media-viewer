@@ -224,6 +224,15 @@ Seen once in a release run of the whole suite (a run of the test alone passes): 
 `hold_upcoming` decode reaches its boundary before the window is destroyed, so the
 pane is put aside without a wait.
 
+### T28.2
+
+```
+  FAIL  T28.2    jxr_cmyk.jxr could not be probed: could not read "jxr_cmyk.jxr": 0x20 (32): The process cannot access the file because it is being used by another process.
+```
+
+Seen once in a release run of the whole suite (`--phase 28` alone passes): another
+worker's `require_fixture` is still writing that fixture while the probe opens it.
+
 ## Budget issues
 
 These tests are often seen with the `budget exceeded on all 3 attempts` failure. Report here and move on.

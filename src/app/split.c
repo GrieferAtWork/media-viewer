@@ -697,7 +697,7 @@ bool split_composite(MediaSplit* s, HDC dc, pixel_bgra* dst, int world_w, int wo
          * so that cached background no longer describes the area: the pass that
          * stops painting a preview has to repaint it. */
         if (a) media_background_reset(a);
-        pannav_paint(nav, dc, dst, world_w, *view_x, *view_y, &media);
+        pannav_paint(nav, dc, dst, world_w, *view_x, *view_y, &media, areas);
     }
 
     return true;

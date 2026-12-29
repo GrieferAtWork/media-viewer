@@ -70,9 +70,10 @@ bool pannav_shown_rect(const PanNav* nav, RECT* out);
 
 /* Paint the preview into the world buffer `dst` (world_w wide): its picture, its
  * text pane, or the flat plane carrying its name. `view_x`/`view_y` are the
- * viewport's origin inside the buffer, `pane` the media pane on screen. */
+ * viewport's origin inside the buffer, `pane` the media pane on screen, `areas` the
+ * client areas the preview is measured against. */
 void pannav_paint(const PanNav* nav, HDC dc, pixel_bgra* dst, int world_w,
-                  int view_x, int view_y, const PaneRect* pane);
+                  int view_x, int view_y, const PaneRect* pane, const BarAreas* areas);
 
 #ifndef WITHOUT_TESTS
 /* Is a pan-navigate gesture held? */

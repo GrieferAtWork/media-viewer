@@ -624,6 +624,20 @@ static void t44_13_a_pictureless_neighbour_shows_its_name(Window* win)
     free(here); free(ahead); free(broken);
 }
 
+/* A child window's rect in client coordinates; false when it has none. */
+static bool child_client_rect(Window* win, HWND child, RECT* out)
+{
+    HWND main = window_handle(win);
+    if (!main || child == NULL) return false;
+    if (app_GetWindowRect(test_app(), child, out) == FALSE) return false;
+
+    POINT origin = { 0, 0 };
+    gle_warnif(!app_ClientToScreen(test_app(), main, &origin));
+    out->left   -= origin.x; out->top    -= origin.y;
+    out->right  -= origin.x; out->bottom -= origin.y;
+    return true;
+}
+
 static int child_place(Window* win, HWND pane)
 {
     HWND main = window_handle(win);
@@ -639,7 +653,9 @@ static int child_place(Window* win, HWND pane)
 /* -------------------------------------------------------------- T44.14 */
 
 /* A text neighbour is previewed as its pane, and that pane sits at the bottom of
- * the z order, under the pane already on screen. */
+ * the z order, under the pane already on screen. The pane keeps the display area's
+ * size whatever the strip it stands on is: it hangs past the display area instead of
+ * being fitted to it. */
 static void t44_14_a_text_neighbour_is_a_pane_at_the_bottom(Window* win)
 {
     Config* cfg = window_config(win);
@@ -680,8 +696,34 @@ static void t44_14_a_text_neighbour_is_a_pane_at_the_bottom(Window* win)
 
     RECT shown;
     expect(preview_rect(win, &shown, NULL, NULL, NULL), "the text preview has no rect");
+
+    BarAreas areas;
+    test_client_areas(win, &areas);
+    int dw = areas.display.right - areas.display.left;
+    int dh = areas.display.bottom - areas.display.top;
+
     RECT pane_rect = { 0, 0, 0, 0 };
-    expect(app_GetWindowRect(test_app(), pane, &pane_rect) != FALSE, "the pane has no position");
+    expect(child_client_rect(win, pane, &pane_rect), "the pane has no position");
+    expect(pane_rect.right - pane_rect.left == dw,
+           "the pane is %d wide, the display area is %d", pane_rect.right - pane_rect.left, dw);
+    expect(pane_rect.bottom - pane_rect.top == dh,
+           "the pane is %d tall, the display area is %d", pane_rect.bottom - pane_rect.top, dh);
+    expect(pane_rect.left <= shown.left && pane_rect.right >= shown.right &&
+           pane_rect.top  <= shown.top  && pane_rect.bottom >= shown.bottom,
+           "the pane %d..%d / %d..%d does not cover the strip %d..%d / %d..%d it stands on",
+           pane_rect.left, pane_rect.right, pane_rect.top, pane_rect.bottom,
+           shown.left, shown.right, shown.top, shown.bottom);
+    expect(pane_rect.left < areas.display.left,
+           "the pane hangs nowhere: %d..%d inside %d..%d", pane_rect.left, pane_rect.right,
+           areas.display.left, areas.display.right);
+
+    /* Moving the pan further never changes the pane's size, only where it hangs. */
+    RECT moved = { 0, 0, 0, 0 };
+    drag_left_button(win, 60);
+    expect(child_client_rect(win, pane, &moved), "the pane lost its position");
+    expect(moved.right - moved.left == dw && moved.bottom - moved.top == dh,
+           "the pane shrank to %dx%d while the pan moved", moved.right - moved.left,
+           moved.bottom - moved.top);
 
     release_left_button(win);
     free(image); free(other); free(neighbour); free(own_text);

@@ -79,8 +79,11 @@ pass while a pan is active; it returns true when there is something to paint, an
   previous neighbour, `left = media_x1 + gap` for the next one. Both are clipped to the
   display area, and the area counts exclude whatever the media and the unit's description
   pane cover. A unit that is only text fills its pane, and that is what "1" counts.
-- Painting: a text neighbour places its pane over `_shown` and sends it to the bottom
-  of the z order (`media_preview_place` → `textview_send_to_back`). Anything else is
+- Painting: a text neighbour places its pane over `_shown` at the **display area's
+  size**: never fitted to the strip, since the wrap depends on the width. Its edge
+  facing the media sits at the strip's edge, so the pane hangs past the display area on
+  the far side. It goes to the bottom of the z order
+  (`media_preview_place` → `textview_send_to_back`). Anything else is
   composited with `media_paint_preview` into the strips of `_shown` the media does not
   cover, against the media background, so checkerboard alpha keeps the phase the
   display area's top-left gives it. The neighbour's picture is sampled nearest, so a

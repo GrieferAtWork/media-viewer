@@ -327,20 +327,28 @@ static void paint_name_plane(HDC dc, Render* render, const RECT* strip,
 }
 
 void pannav_paint(const PanNav* nav, HDC dc, pixel_bgra* dst, int world_w,
-                  int view_x, int view_y, const PaneRect* pane)
+                  int view_x, int view_y, const PaneRect* pane, const BarAreas* areas)
 {
     app_assert(nav != NULL);
     app_assert(dst != NULL);
     app_assert(pane != NULL);
+    app_assert(areas != NULL);
 
     if (!nav->_preview || nav->_shown_area <= 0) return;
 
     Render* render = window_render(nav->_owner_window);
     const Config* cfg = window_config(nav->_owner_window);
 
-    PaneRect place = { nav->_shown.left, nav->_shown.top,
-                       nav->_shown.right - nav->_shown.left,
-                       nav->_shown.bottom - nav->_shown.top };
+    /* A text pane keeps the display area's size: its wrap comes from its width, so a
+     * pane fitted to the strip is re-laid out on every pass. It stands with the edge
+     * facing the media at the edge of the strip and hangs past the display area on
+     * the far side. */
+    PaneRect place;
+    place.w = areas->display.right - areas->display.left;
+    place.h = areas->display.bottom - areas->display.top;
+    place.y = areas->display.top;
+    place.x = (nav->_side < 0) ? nav->_shown.right - place.w : nav->_shown.left;
+
     if (media_preview_place(nav->_preview, &place)) return;
 
     /* The media on screen covers the preview wherever the two meet. */
