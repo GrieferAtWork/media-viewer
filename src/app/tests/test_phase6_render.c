@@ -238,6 +238,15 @@ static color_bgr ref_bg(const MediaBg* bg, int x, int y)
     return color_bgr_of(b, g, r);
 }
 
+static pixel_bgra ref_blended(pixel_bgra px, const MediaBg* bg, int x, int y)
+{
+    color_bgr back = ref_bg(bg, x, y);
+    int r = blend_ref(pixel_bgra_getr(px), pixel_bgra_geta(px), color_bgr_getr(back));
+    int g = blend_ref(pixel_bgra_getg(px), pixel_bgra_geta(px), color_bgr_getg(back));
+    int b = blend_ref(pixel_bgra_getb(px), pixel_bgra_geta(px), color_bgr_getb(back));
+    return pixel_bgra_of(b, g, r, 255);
+}
+
 static void t6_35_composite_blend_matches_the_formula(void)
 {
     int w = 17;                                  /* 8-pixel chunks plus a tail */
@@ -266,15 +275,8 @@ static void t6_35_composite_blend_matches_the_formula(void)
     pixel_bgra* want = (pixel_bgra*)calloc((size_t)w, sizeof(pixel_bgra));
     expect(want != NULL, "could not allocate the expected row");
     want[0] = dst[0];
-    for (int x = 1; x < w; ++x) {
-        color_bgr back = ref_bg(&bg, x, 0);
-
-        int r = blend_ref(pixel_bgra_getr(src[x]), pixel_bgra_geta(src[x]), color_bgr_getr(back));
-        int g = blend_ref(pixel_bgra_getg(src[x]), pixel_bgra_geta(src[x]), color_bgr_getg(back));
-        int b = blend_ref(pixel_bgra_getb(src[x]), pixel_bgra_geta(src[x]), color_bgr_getb(back));
-
-        want[x] = pixel_bgra_of(b, g, r, 255);
-    }
+    for (int x = 1; x < w; ++x)
+        want[x] = ref_blended(src[x], &bg, x, 0);
     expect_pixels_like(dst, want, w, 1, 0, "the composite row over the checkerboard");
     free(want);
 
@@ -302,16 +304,8 @@ static void t6_35_composite_blend_matches_the_formula(void)
 
     pixel_bgra* want_twice = (pixel_bgra*)calloc((size_t)doubled, sizeof(pixel_bgra));
     expect(want_twice != NULL, "could not allocate the expected doubled row");
-    for (int x = 0; x < doubled; ++x) {
-        pixel_bgra p = src[x / 2];
-        color_bgr back = ref_bg(&bg, x, 0);
-
-        int r = blend_ref(pixel_bgra_getr(p), pixel_bgra_geta(p), color_bgr_getr(back));
-        int g = blend_ref(pixel_bgra_getg(p), pixel_bgra_geta(p), color_bgr_getg(back));
-        int b = blend_ref(pixel_bgra_getb(p), pixel_bgra_geta(p), color_bgr_getb(back));
-
-        want_twice[x] = pixel_bgra_of(b, g, r, 255);
-    }
+    for (int x = 0; x < doubled; ++x)
+        want_twice[x] = ref_blended(src[x / 2], &bg, x, 0);
     expect_pixels_like(twice, want_twice, doubled, 1, 0,
                        "the doubled composite row over the checkerboard");
     free(want_twice);
@@ -327,16 +321,8 @@ static void t6_35_composite_blend_matches_the_formula(void)
 
     pixel_bgra* want_near = (pixel_bgra*)calloc((size_t)over, sizeof(pixel_bgra));
     expect(want_near != NULL, "could not allocate the expected row");
-    for (int x = 0; x < over; ++x) {
-        pixel_bgra p = src[(size_t)(((2LL * x + 1) * w) / (2 * over))];
-        color_bgr back = ref_bg(&bg, x, 0);
-
-        int r = blend_ref(pixel_bgra_getr(p), pixel_bgra_geta(p), color_bgr_getr(back));
-        int g = blend_ref(pixel_bgra_getg(p), pixel_bgra_geta(p), color_bgr_getg(back));
-        int b = blend_ref(pixel_bgra_getb(p), pixel_bgra_geta(p), color_bgr_getb(back));
-
-        want_near[x] = pixel_bgra_of(b, g, r, 255);
-    }
+    for (int x = 0; x < over; ++x)
+        want_near[x] = ref_blended(src[(size_t)(((2LL * x + 1) * w) / (2 * over))], &bg, x, 0);
     expect_pixels_like(near_dst, want_near, over, 1, 0,
                        "the near-one-to-one composite row");
     free(want_near);
@@ -348,19 +334,24 @@ static void t6_35_composite_blend_matches_the_formula(void)
 
     pixel_bgra* want_less = (pixel_bgra*)calloc((size_t)less, sizeof(pixel_bgra));
     expect(want_less != NULL, "could not allocate the expected reduced row");
-    for (int x = 0; x < less; ++x) {
-        pixel_bgra p = src[(size_t)(((2LL * x + 1) * w) / (2 * less))];
-        color_bgr back = ref_bg(&bg, x, 0);
-
-        int r = blend_ref(pixel_bgra_getr(p), pixel_bgra_geta(p), color_bgr_getr(back));
-        int g = blend_ref(pixel_bgra_getg(p), pixel_bgra_geta(p), color_bgr_getg(back));
-        int b = blend_ref(pixel_bgra_getb(p), pixel_bgra_geta(p), color_bgr_getb(back));
-
-        want_less[x] = pixel_bgra_of(b, g, r, 255);
-    }
+    for (int x = 0; x < less; ++x)
+        want_less[x] = ref_blended(src[(size_t)(((2LL * x + 1) * w) / (2 * less))], &bg, x, 0);
     expect_pixels_like(near_dst, want_less, less, 1, 0,
                        "the reduced composite row drops source pixels without duplicating");
     free(want_less);
+
+    /* Far below one-to-one: each column lands on a source pixel far from the
+     * previous one, so every run is a single column. */
+    int few = 4;
+    scale_composite_row(&im, few, 1, KERNEL_NEAREST, near_dst, few, 0, 0, 0, 0, few, &bg);
+
+    pixel_bgra* want_few = (pixel_bgra*)calloc((size_t)few, sizeof(pixel_bgra));
+    expect(want_few != NULL, "could not allocate the expected shrunk row");
+    for (int x = 0; x < few; ++x)
+        want_few[x] = ref_blended(src[(size_t)(((2LL * x + 1) * w) / (2 * few))], &bg, x, 0);
+    expect_pixels_like(near_dst, want_few, few, 1, 0,
+                       "the strongly shrunken composite row");
+    free(want_few);
     free(near_dst);
 
     /* Linear upscale: the blend runs over interpolated pixels, so the runs are

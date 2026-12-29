@@ -525,54 +525,44 @@ void scale_composite_row(const Image* src, int dw, int dh, ScaleKernel kernel,
             return;
         }
 
-        /* Columns mapping to the same source pixel form a run; an accumulator counting
-         * half cells (2*column*S over 2*D) yields the pixel containing a cell's
-         * centre without a division. Four consecutive source pixels are written
-         * as one vector. Rows carrying alpha are blended against the background
-         * afterwards. */
+        /* Columns mapping to the same source pixel form a run. The accumulator
+         * counts half cells (2*column*S over 2*D), so the source pixel of column
+         * `i` is `acc / den` and the run it belongs to is the number of steps
+         * needed to reach the next cell boundary: `ceil((den - rem) / step)`.
+         * Consecutive columns advance by `step`, so their source indices differ
+         * by at most one; four columns that reach four consecutive source pixels
+         * are copied as one vector. Rows carrying alpha are blended against the
+         * background afterwards. */
         const long long step = 2LL * sw;
         const long long den  = 2LL * dw;
-        long long first = (2LL * (x0 - origin_x) + 1) * sw;
-        int sx  = (int)(first / den);
-        long long rem = first % den;
+        long long acc = (2LL * (x0 - origin_x) + 1) * sw;   /* half-cell of column x0 */
         int i = 0;
         bool opaque = !image_has_alpha(src);
         const __m128i all_ff = _mm_set1_epi8((char)0xFF);
 
         while (i < count) {
-            if (i + 4 <= count) {
-                long long r = rem;
-                int s = sx;
-                for (int k = 0; k < 4; ++k) {
-                    r += step;
-                    while (r >= den) { r -= den; ++s; }
-                }
-                if (s == sx + 4) {              /* four different source pixels */
-                    __m128i p = _mm_loadu_si128((const __m128i*)(srow + (size_t)sx));
-                    _mm_storeu_si128((__m128i*)(out + i), p);
-                    if (!opaque &&
-                        (_mm_movemask_epi8(_mm_cmpeq_epi8(p, all_ff)) & 0x8888) != 0x8888)
-                        opaque = false;
-                    rem = r;
-                    sx = s;
-                    i += 4;
-                    continue;
-                }
+            long long cur = acc / den;
+            long long rem = acc - cur * den;
+
+            if (i + 4 <= count && (acc + 3 * step) / den == cur + 3) {
+                __m128i p = _mm_loadu_si128((const __m128i*)(srow + (size_t)cur));
+                _mm_storeu_si128((__m128i*)(out + i), p);
+                if (!opaque &&
+                    (_mm_movemask_epi8(_mm_cmpeq_epi8(p, all_ff)) & 0x8888) != 0x8888)
+                    opaque = false;
+                acc += 4 * step;
+                i += 4;
+                continue;
             }
 
-            int cur = sx;
-            int len = 0;
+            long long run = (den - rem + step - 1) / step;   /* columns still on `cur` */
+            if (run > count - i) run = count - i;
 
-            do {
-                ++len;
-                rem += step;
-                while (rem >= den) { rem -= den; ++sx; }
-            } while (sx == cur && i + len < count);
-
-            pixel_bgra p = srow[cur];
-            write_pixels_bgra(out + i, len, p);
+            pixel_bgra p = srow[(int)cur];
+            write_pixels_bgra(out + i, (int)run, p);
             if (pixel_bgra_geta(p) < 255) opaque = false;
-            i += len;
+            acc += run * step;
+            i += (int)run;
         }
 
         if (!opaque) blend_span(out, out, count, x0, y, bg);

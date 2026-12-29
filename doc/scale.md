@@ -51,11 +51,11 @@ mapping `nearest` to `SWS_POINT` and `linear` to `SWS_BILINEAR` when the media g
 and `SWS_AREA` when it shrinks (`doc/media.md`).
 
 - Nearest sampling walks **runs**: consecutive screen pixels that map to the same
-  source pixel. The mapping is stepped with a remainder accumulator over half
-  cells (`sx = (2d+1)*S / (2D)`, no division per column), so a run is found by
-  comparing adjacent source indices. Four consecutive columns that take four
-  different source pixels are copied as one SSE2 vector; a run of one or two
-  pixels is written with a broadcast store (`write_pixels_bgra`).
+  source pixel. A running half-cell accumulator (`(2d+1)*S` over `2D`) gives the
+  source pixel of a column as `acc / (2D)` and the length of its run as
+  `ceil((2D - acc % 2D) / 2S)`. Four consecutive columns that take four different
+  source pixels are copied as one SSE2 vector; any other run is written with
+  `write_pixels_bgra`.
 - A linear or area row is sampled **separately on each axis**. The contributing
   source rows are folded once into a scratch row of 64-bit column sums
   (`cell[c][k]`), so each destination pixel weights its source columns only once.
