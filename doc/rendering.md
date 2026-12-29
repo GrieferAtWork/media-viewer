@@ -351,7 +351,8 @@ so `test_ui_click_button()` on a control of a closed window returns false.
 
 `ui_layer_menu.c` builds the list the layer button opens: a `LayerMenu` inlined in the
 window, reached through `window_layer_menu(win)`, shown as a pop-up window owned by the
-main window. Its entries are the `layers` sub-menu of the right-click menu
+main window. It is created from its own class, `MediaViewerLayerMenu`, registered the
+first time the list opens. Its entries are the `layers` sub-menu of the right-click menu
 (`ui_menu_layer_entries()`), painted like menu items: a `COLOR_MENU` face, the entry
 the pointer stands on tinted 40% towards `COLOR_HIGHLIGHT` (`ui_menu_mix()`), the layer
 glyph in `COLOR_MENUTEXT` and its name lettered in `ui_menu_entry_font()`. An entry

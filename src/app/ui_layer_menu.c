@@ -24,7 +24,31 @@
  * list wherever the cursor is, and hands the pointer back when it comes.
  * -------------------------------------------------------------------------- */
 
+#define LAYER_MENU_CLASS L"MediaViewerLayerMenu"
+
 static LRESULT CALLBACK layer_menu_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
+
+/* Register the popup's own class. Done when the list is first opened. */
+static bool layer_menu_register_class(void)
+{
+    WNDCLASSEXW wc;
+    memset(&wc, 0, sizeof(wc));
+    wc.cbSize        = sizeof(wc);
+    wc.lpfnWndProc   = layer_menu_proc;
+    wc.hInstance     = GetModuleHandleW(NULL);
+    wc.hCursor       = LoadCursor(NULL, IDC_ARROW);
+    gle_warnif(!wc.hCursor);
+    wc.hbrBackground = NULL;          /* painted by the proc, never by the system */
+    wc.lpszClassName = LAYER_MENU_CLASS;
+
+    if (!RegisterClassExW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
+        char* why = win_error_text(GetLastError());
+        util_set_error("could not register the layer list window class (%s)", why);
+        free(why);
+        return false;
+    }
+    return true;
+}
 
 /* The point of the client area a message aimed at the popup stands for. */
 static void popup_point(const LayerMenu* m, LPARAM lp, int* x, int* y)
@@ -157,9 +181,7 @@ static void menu_show(LayerMenu* m, int press_x, int press_y)
     if (m->_hwnd) {
         menu_window_pos(m);
     } else {
-        wchar_t class_name[64];
-        if (!app_GetClassNameW(window_app(m->_owner_window), window_handle(m->_owner_window), class_name, countof(class_name)))
-            return;
+        if (!layer_menu_register_class()) return;
 
         POINT origin = { m->_x, m->_y };
         gle_warnif(!app_ClientToScreen(window_app(m->_owner_window), window_handle(m->_owner_window), &origin));
@@ -168,7 +190,7 @@ static void menu_show(LayerMenu* m, int press_x, int press_y)
          * are shown at all: the self-test keeps it off the screen. */
         DWORD style = WS_POPUP | (stubs_active() ? 0 : WS_VISIBLE);
 
-        m->_hwnd = app_CreateWindowExW(window_app(m->_owner_window), 0, class_name, L"Layers", style,
+        m->_hwnd = app_CreateWindowExW(window_app(m->_owner_window), 0, LAYER_MENU_CLASS, L"Layers", style,
                                    origin.x, origin.y, m->_w, m->_h,
                                    window_handle(m->_owner_window), NULL, NULL, NULL);
         if (!m->_hwnd) {
@@ -177,7 +199,6 @@ static void menu_show(LayerMenu* m, int press_x, int press_y)
             free(why);
             return;
         }
-        gle_warnif(!app_SetWindowLongPtrW(window_app(m->_owner_window), m->_hwnd, GWLP_WNDPROC, (LONG_PTR)layer_menu_proc));
         gle_warnif(!app_SetWindowLongPtrW(window_app(m->_owner_window), m->_hwnd, GWLP_USERDATA, (LONG_PTR)m));
     }
 
