@@ -172,7 +172,7 @@ static const ConfigKey g_keys[] = {
     {"bind-next-frame",       "Next frame",                CFG_BINDING, "period",                                      OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_NEXT_FRAME, "bindings", "Playback", NULL},
     {"bind-seek-back",        "Seek back",                 CFG_BINDING, "j",                                           OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_SEEK_BACK, "bindings", "Playback", NULL},
     {"bind-seek-forward",     "Seek forward",              CFG_BINDING, "l",                                           OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_SEEK_FORWARD, "bindings", "Playback", NULL},
-    {"bind-fullscreen",       "Toggle fullscreen",         CFG_BINDING, "f11, f, double_click_on_display, double_tap_on_display", OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_TOGGLE_FULLSCREEN, "bindings", "View", NULL},
+    {"bind-fullscreen",       "Toggle fullscreen",         CFG_BINDING, "f11, f, double_click_on_display, double_tap_on_display_center_half", OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_TOGGLE_FULLSCREEN, "bindings", "View", NULL},
     {"bind-exit-fullscreen",  "Leave fullscreen",          CFG_BINDING, "esc",                                         OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_EXIT_FULLSCREEN, "bindings", "View", NULL},
     {"bind-zoom-cycle",       "Cycle zoom",                CFG_BINDING, "o",                                           OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_ZOOM_CYCLE, "bindings", "View", NULL},
     {"bind-zoom-in",          "Zoom in",                   CFG_BINDING, "plus",                                        OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_ZOOM_IN, "bindings", "View", NULL},

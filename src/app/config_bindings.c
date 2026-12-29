@@ -102,7 +102,8 @@ static const char* vk_to_name(int vk, char* letter)
 }
 
 /* Pointer gestures a binding can name. The area suffix is separate: "_anywhere"
- * (the default), "_on_display", "_on_split_divider", or a quarter of the display. */
+ * (the default), "_on_display", "_on_split_divider", a quarter of the display, or
+ * the middle half of it. */
 static const struct { const char* name; int gesture; } g_gesture_names[] = {
     {"left_click",    GEST_LEFT_CLICK},
     {"right_click",   GEST_RIGHT_CLICK},
@@ -116,8 +117,9 @@ static const struct { const char* name; int gesture; } g_gesture_names[] = {
 
 /* Longest suffix first: the tail of the trigger decides the area. */
 static const struct { const char* suffix; int area; } g_area_suffixes[] = {
-    {"_on_display_left_quarter",  AREA_DISPLAY_LEFT_QUARTER},
     {"_on_display_right_quarter", AREA_DISPLAY_RIGHT_QUARTER},
+    {"_on_display_left_quarter",  AREA_DISPLAY_LEFT_QUARTER},
+    {"_on_display_center_half",   AREA_DISPLAY_CENTER_HALF},
     {"_on_split_divider",         AREA_SEPARATOR},
     {"_on_display",               AREA_DISPLAY},
     {"_anywhere",                 AREA_ANY},
@@ -126,11 +128,12 @@ static const struct { const char* suffix; int area; } g_area_suffixes[] = {
 static const char* area_suffix(int area)
 {
     switch (area) {
-        case AREA_DISPLAY_LEFT_QUARTER:  return "_on_display_left_quarter";
-        case AREA_DISPLAY_RIGHT_QUARTER: return "_on_display_right_quarter";
-        case AREA_SEPARATOR:             return "_on_split_divider";
-        case AREA_DISPLAY:               return "_on_display";
-        default:                        return "";   /* AREA_ANY: no suffix */
+        case AREA_DISPLAY_LEFT_QUARTER:   return "_on_display_left_quarter";
+        case AREA_DISPLAY_RIGHT_QUARTER:  return "_on_display_right_quarter";
+        case AREA_DISPLAY_CENTER_HALF:    return "_on_display_center_half";
+        case AREA_SEPARATOR:              return "_on_split_divider";
+        case AREA_DISPLAY:                return "_on_display";
+        default:                         return "";   /* AREA_ANY: no suffix */
     }
 }
 

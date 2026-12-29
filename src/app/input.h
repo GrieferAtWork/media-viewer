@@ -123,17 +123,18 @@ typedef enum MouseGesture {
 
 /* Where a gesture counts: anywhere in the window, on the media (never on the
  * control-bar band, never on the split separator), on the split separator, or on
- * the first or last quarter of the display area. A point in a specific area also
- * sits in the areas above it in the ladder (the left quarter is on the display,
- * the display is anywhere), so a gesture runs the bindings of the most specific
- * area whose commands can run right now, and the area above it only when none of
- * them can. */
+ * the first or last quarter of the display area, or the middle half of it (the
+ * area the two quarters leave over). A point in a specific area also sits in the
+ * areas above it in the ladder (the left quarter is on the display, the display is
+ * anywhere), so a gesture runs the bindings of the most specific area whose
+ * commands can run right now, and the area above it only when none of them can. */
 typedef enum TriggerArea {
     AREA_ANY = 0,
     AREA_DISPLAY = 1,
     AREA_SEPARATOR = 2,
     AREA_DISPLAY_LEFT_QUARTER,
     AREA_DISPLAY_RIGHT_QUARTER,
+    AREA_DISPLAY_CENTER_HALF,
     AREA_COUNT
 } TriggerArea;
 

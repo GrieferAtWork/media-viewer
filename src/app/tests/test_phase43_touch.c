@@ -721,6 +721,51 @@ static void t43_21_a_quarter_tap_whose_command_cannot_run_falls_back(Window* win
     test_frame_free(f);
 }
 
+/* -------------------------------------------------------------- T43.22 */
+
+/* The middle half of the display - what the two quarters leave over - is an area
+ * of its own: a double tap there runs the center-half binding and nothing above
+ * it; one in a quarter stays in that quarter. */
+static void t43_22_the_center_half_is_its_own_area(Window* win)
+{
+    Frame* f = touch_scene(win, 800, 600);
+    Config* cfg = window_config(win);
+    config_set(cfg, "bind-fullscreen", "none");
+    config_set(cfg, "bind-zoom-in",    "double_tap_on_display_left_quarter");
+    config_set(cfg, "bind-zoom-out",   "double_tap_on_display_right_quarter");
+    config_set(cfg, "bind-zoom-cycle", "double_tap_on_display_center_half");
+    config_set(cfg, "bind-explorer",   "double_tap_anywhere");
+
+    BarAreas areas;
+    test_client_areas(win, &areas);
+    int w = areas.display.right - areas.display.left;
+    int y = (areas.display.top + areas.display.bottom) / 2;
+    expect(w >= 16, "the display area is only %d pixels wide", w);
+
+    touch_tap(win, 1, areas.display.left + w / 2, y);
+    touch_tap(win, 2, areas.display.left + w / 2, y);
+    expect(test_input_command_exec_count(win, CMD_ZOOM_CYCLE) == 1,
+           "the double tap in the middle half ran no center-half binding");
+    expect(test_input_command_exec_count(win, CMD_SHOW_IN_EXPLORER) == 0,
+           "the center-half double tap fell back to the anywhere binding");
+
+    touch_tap(win, 3, areas.display.left, y);
+    touch_tap(win, 4, areas.display.left, y);
+    expect(test_input_command_exec_count(win, CMD_ZOOM_IN) == 1,
+           "the double tap in the first quarter ran no quarter binding");
+    expect(test_input_command_exec_count(win, CMD_ZOOM_CYCLE) == 1,
+           "the first-quarter double tap ran the center-half binding");
+
+    touch_tap(win, 5, areas.display.right - 1, y);
+    touch_tap(win, 6, areas.display.right - 1, y);
+    expect(test_input_command_exec_count(win, CMD_ZOOM_OUT) == 1,
+           "the double tap in the last quarter ran no quarter binding");
+    expect(test_input_command_exec_count(win, CMD_SHOW_IN_EXPLORER) == 0,
+           "the quarter double tap ran the anywhere binding");
+
+    test_frame_free(f);
+}
+
 const Test phase43_touch_tests[] = {
     INTEGRATION_TEST("T43.1", "touch contacts are tracked",                         t43_1_contacts_are_tracked),
     INTEGRATION_TEST("T43.2", "one finger pans the view with its motion",           t43_2_one_finger_pans),
@@ -743,5 +788,6 @@ const Test phase43_touch_tests[] = {
     INTEGRATION_TEST("T43.19", "quarter taps run their own bindings",                t43_19_quarter_taps_run_their_own_bindings),
     INTEGRATION_TEST("T43.20", "an unbound quarter is a plain display tap",          t43_20_an_unbound_quarter_is_a_plain_display_tap),
     INTEGRATION_TEST("T43.21", "a quarter tap whose command cannot run falls back",  t43_21_a_quarter_tap_whose_command_cannot_run_falls_back),
+    INTEGRATION_TEST("T43.22", "the middle half of the display is its own area",     t43_22_the_center_half_is_its_own_area),
     TEST_TABLE_END
 };

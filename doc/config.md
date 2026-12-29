@@ -264,7 +264,7 @@ and warns.
 | Trigger | Written as |
 |---|---|
 | key | modifiers `ctrl`/`control`, `shift`, `alt`/`menu` joined by `+`, then exactly one key: a name (`left`, `f11`, `plus`, `media_next`), a single letter/digit, or a character (`,`, `.`, `+`) |
-| mouse or touch gesture | `left_click`, `right_click`, `middle_click`, `double_click`, `mouse_back`, `mouse_forward`, `tap`, `double_tap`, with optional suffix `_anywhere` (default), `_on_display`, `_on_display_left_quarter`, `_on_display_right_quarter` or `_on_split_divider` |
+| mouse or touch gesture | `left_click`, `right_click`, `middle_click`, `double_click`, `mouse_back`, `mouse_forward`, `tap`, `double_tap`, with optional suffix `_anywhere` (default), `_on_display`, `_on_display_left_quarter`, `_on_display_right_quarter`, `_on_display_center_half` or `_on_split_divider` |
 | none | `none` or empty |
 
 Key names: arrows, `home`, `end`, `pageup`, `pagedown`, `esc`/`escape`, `space`,
@@ -279,8 +279,9 @@ A key trigger matches only with exactly its modifiers (`w` doesn't fire while Ct
 is held). `_on_display` limits a gesture to clicks above the control-bar band
 (`ui_bar_band_top`) and not on the split separator; `_on_display_left_quarter` /
 `_on_display_right_quarter` limit it to the first or last quarter of that display
-area; `_on_split_divider` limits it to the pointer being within grab distance of
-that separator (`doc/split.md`).
+area; `_on_display_center_half` limits it to the middle half, the part the two
+quarters leave over; `_on_split_divider` limits it to the pointer being within grab
+distance of that separator (`doc/split.md`).
 
 Areas form a ladder, specific to general (`_on_display_left_quarter` → `_on_display`
 → no suffix). A gesture runs every command bound to the most specific area it lands
@@ -299,7 +300,7 @@ wheel is not a binding: it always zooms about the cursor.
 | `bind-play-pause` | `space, k, left_click_on_display, tap_on_display, media_play_pause` | play/pause |
 | `bind-prev-frame` / `bind-next-frame` | `comma` / `period` | step one frame, pausing playback |
 | `bind-seek-back` / `bind-seek-forward` | `j` / `l` | jump `seek-step-seconds` along the run |
-| `bind-fullscreen` | `f11, f, double_click_on_display, double_tap_on_display` | toggle fullscreen |
+| `bind-fullscreen` | `f11, f, double_click_on_display, double_tap_on_display_center_half` | toggle fullscreen |
 | `bind-exit-fullscreen` | `esc` | leave fullscreen |
 | `bind-close-layer-menu` | `esc` | bring the layer list down |
 | `bind-zoom-cycle` / `bind-zoom-in` / `bind-zoom-out` | `o` / `plus` / `minus` | zoom |

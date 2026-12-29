@@ -185,7 +185,7 @@ static const struct { const char* key; const char* def; } g_documented[] = {
     {"bind-next-frame",       "period"},
     {"bind-seek-back",        "j"},
     {"bind-seek-forward",     "l"},
-    {"bind-fullscreen",       "f11, f, double_click_on_display, double_tap_on_display"},
+    {"bind-fullscreen",       "f11, f, double_click_on_display, double_tap_on_display_center_half"},
     {"bind-exit-fullscreen",  "esc"},
     {"bind-zoom-cycle",       "o"},
     {"bind-zoom-in",          "plus"},
@@ -678,23 +678,28 @@ static void t1_9_bindings_remap(Window* win)
            "the reloaded list lost the mouse-back trigger");
     expect_value_text("bind-prev", "left, shift+right, mouse_back_on_display");
 
-    /* A quarter of the display is an area of its own, and its suffix round-trips. */
+    /* A quarter or the middle half of the display is an area of its own, and its
+     * suffix round-trips. */
     config_set(cfg, "bind-prev",
-               "tap_on_display_left_quarter, tap_on_display_right_quarter, tap");
+               "tap_on_display_left_quarter, tap_on_display_right_quarter, "
+               "double_tap_on_display_center_half, tap");
     config_save(cfg);
     config_load_file(cfg, config_path(cfg));
 
-    expect(test_config_binding_count(cfg, CMD_PREV) == 3,
+    expect(test_config_binding_count(cfg, CMD_PREV) == 4,
            "the reloaded quarter list carries %d triggers",
            test_config_binding_count(cfg, CMD_PREV));
     expect(gesture_is_bound_to(CMD_PREV, GEST_TAP, AREA_DISPLAY_LEFT_QUARTER),
            "the reloaded list lost the left-quarter tap");
     expect(gesture_is_bound_to(CMD_PREV, GEST_TAP, AREA_DISPLAY_RIGHT_QUARTER),
            "the reloaded list lost the right-quarter tap");
+    expect(gesture_is_bound_to(CMD_PREV, GEST_DOUBLE_TAP, AREA_DISPLAY_CENTER_HALF),
+           "the reloaded list lost the center-half double tap");
     expect(gesture_is_bound_to(CMD_PREV, GEST_TAP, AREA_ANY),
            "the reloaded list lost the plain tap");
     expect_value_text("bind-prev",
-                      "tap_on_display_left_quarter, tap_on_display_right_quarter, tap");
+                      "tap_on_display_left_quarter, tap_on_display_right_quarter, "
+                      "double_tap_on_display_center_half, tap");
 
     /* The suffix belongs to a gesture, not to a bare name. */
     expect(!config_set(cfg, "bind-prev", "tap_left_quarter"),

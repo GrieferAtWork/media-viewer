@@ -39,12 +39,13 @@ static bool gesture_binding_matches(const Binding* b, int gesture, int area)
     return b->area == area;
 }
 
-/* Any part of the display area: the whole of it or one of its quarters. */
+/* Any part of the display area: the whole of it, a quarter, or the middle half. */
 static bool area_is_display(int area)
 {
     return area == AREA_DISPLAY ||
            area == AREA_DISPLAY_LEFT_QUARTER ||
-           area == AREA_DISPLAY_RIGHT_QUARTER;
+           area == AREA_DISPLAY_RIGHT_QUARTER ||
+           area == AREA_DISPLAY_CENTER_HALF;
 }
 
 /* The area above one in the ladder, -1 at the top of it. */
@@ -53,15 +54,16 @@ static int area_above(int area)
     switch (area) {
         case AREA_DISPLAY_LEFT_QUARTER:  return AREA_DISPLAY;
         case AREA_DISPLAY_RIGHT_QUARTER: return AREA_DISPLAY;
+        case AREA_DISPLAY_CENTER_HALF:   return AREA_DISPLAY;
         case AREA_DISPLAY:               return AREA_ANY;
         case AREA_SEPARATOR:             return AREA_ANY;
-        default:                        return -1;
+        default:                         return -1;
     }
 }
 
 /* Where a pointer's gesture lands: the split separator, the control-bar band
  * (which is UI, not media), the first or last quarter of the display area, or the
- * rest of the display area. */
+ * middle half left over between the two quarters. */
 static int gesture_region(Window* win, int x, int y)
 {
     if (split_separator_grab(render_split(window_render(win)), x, y)) return AREA_SEPARATOR;
@@ -78,6 +80,7 @@ static int gesture_region(Window* win, int x, int y)
     if (quarter > 0) {
         if (x < display.left + quarter) return AREA_DISPLAY_LEFT_QUARTER;
         if (x >= display.right - quarter) return AREA_DISPLAY_RIGHT_QUARTER;
+        return AREA_DISPLAY_CENTER_HALF;
     }
     return AREA_DISPLAY;
 }
