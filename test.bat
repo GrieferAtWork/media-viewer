@@ -10,12 +10,19 @@ set ROOT=%~dp0
 set BUILD_ARGS=
 set RUN_ARGS=
 set DIST=0
+set RELEASE=0
 
-for %%A in (%*) do (
-    set BUILD_ARGS=!BUILD_ARGS! %%A
-    if "%%A"=="--dist" set DIST=1
-    if not "%%A"=="--debug" if not "%%A"=="--release" if not "%%A"=="--dist" set RUN_ARGS=!RUN_ARGS! %%A
-)
+rem  A shift loop, not `for %%A in (%*)`: FOR glob-expands a token like `T1.*`.
+:argloop
+if "%~1"=="" goto argdone
+set A=%~1
+set BUILD_ARGS=!BUILD_ARGS! !A!
+if "!A!"=="--dist" set DIST=1
+if "!A!"=="--release" set RELEASE=1
+if not "!A!"=="--debug" if not "!A!"=="--release" if not "!A!"=="--dist" set RUN_ARGS=!RUN_ARGS! !A!
+shift
+goto argloop
+:argdone
 
 if %DIST% equ 1 (
     echo test.bat: --dist builds out\media-viewer.exe without the self-test suite,
@@ -30,7 +37,7 @@ if errorlevel 1 (
 )
 
 set EXE=%ROOT%out\media-viewer-d.exe
-for %%A in (%*) do if "%%A"=="--release" set EXE=%ROOT%out\media-viewer-r.exe
+if %RELEASE% equ 1 set EXE=%ROOT%out\media-viewer-r.exe
 
 if not exist "%EXE%" (
     echo test.bat: %EXE% does not exist - build failed

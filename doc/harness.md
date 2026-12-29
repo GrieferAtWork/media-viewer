@@ -10,7 +10,7 @@ build.bat                 debug   -> out\media-viewer-d.exe  (/MTd, _DEBUG) - th
 build.bat --release       release -> out\media-viewer-r.exe
 test.bat                  build + run whole suite (debug binary)
 test.bat --release        same, against the release binary
-media-viewer.exe --selftest [--list | --only <ID>[,<ID>...] | --phase <N>[,<N>...]] [--verbose] [--times <N>] [--threads <N>]
+media-viewer.exe --selftest [--list | --only <ID|wildcard>[,<ID|wildcard>...] | --phase <N>[,<N>...]] [--verbose] [--times <N>] [--threads <N>]
 media-viewer.exe --settings-shot=<tab>   save build\selftest\settings-<tab>.png and exit (`all` captures every tab)
 media-viewer.exe --test-decode <file>    decode <file> headlessly, print every step, exit (`doc/decodetest.md`)
 media-viewer.exe [file] [--perf-log] [--vo-seed=<file>]
@@ -73,7 +73,10 @@ counted in its own line and never in the `<M>`/`<N>` figures. `PASS` lines need
 `,` or blanks inside one argument (`--phase "1 2"`, `--only T10.1,T10.2`) or as
 several arguments (`--phase 1 2`); the `=` form keeps every value in the argument it
 is attached to. A repeated flag adds to the values already collected (`--phase 1
---phase 2` = phases 1 and 2). Otherwise only `FAIL`, `TIME` and `WARN` lines appear. A `WARN` line marks a
+--phase 2` = phases 1 and 2). An `--only` value is a wildcard pattern (`*` any run of
+characters, `?` exactly one, case-insensitive), so `--only T1.*` selects the same tests
+as `--phase 1`; a plain id is a pattern that matches itself. Otherwise only `FAIL`,
+`TIME` and `WARN` lines appear. A `WARN` line marks a
 test that ran past its budget and only passed on a later attempt; the closing summary
 also counts those tests. A `TIME` line marks a test that ran past the budget on every
 attempt: it is not an assertion failure, it is counted on its own line after the

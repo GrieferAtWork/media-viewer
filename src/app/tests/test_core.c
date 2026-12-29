@@ -275,9 +275,11 @@ static bool int_in_list(const int* list, int count, int value)
     return false;
 }
 
+/* Each entry is a wildcard pattern ('*' any run of characters, '?' exactly one),
+ * case-insensitive: `T1.*` matches every id of phase 1. */
 static bool string_in_list(const char** list, int count, const char* value)
 {
-    for (int i = 0; i < count; ++i) if (strcmp(list[i], value) == 0) return true;
+    for (int i = 0; i < count; ++i) if (name_matches_patterns(list[i], value)) return true;
     return false;
 }
 

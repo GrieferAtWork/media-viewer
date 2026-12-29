@@ -62,6 +62,8 @@ void cli_print_usage(void)
     printf("  --list                     print the registered tests and exit\n");
     printf("  --only <ID>                run only the named tests; several ids separated by ',' or blanks\n");
     printf("                             (`--only T0.3,T1.1`, `--only \"T0.3 T1.1\"`, `--only T0.3 T1.1`);\n");
+    printf("                             an id may be a wildcard: '*' any run of characters, '?' one\n");
+    printf("                             (`--only T1.*` = every id starting with T1.)\n");
     printf("                             a repeated flag adds to the values already given;\n");
     printf("                             implies --selftest and --verbose\n");
     printf("  --phase <N>                run only tests of the named phases (`--phase 1 2`, `--phase=1,2`);\n");

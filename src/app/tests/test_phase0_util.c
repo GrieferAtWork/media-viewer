@@ -922,6 +922,28 @@ static void t0_29_repeated_filters_accumulate(void)
     cli_fini(&o);
 }
 
+/* -------------------------------------------------------------- T0.37 */
+
+/* An --only value is a wildcard pattern: it is stored exactly as written, '*'
+ * and '?' included, and only ',' and blanks separate the values. */
+static void t0_37_wildcard_only_ids(void)
+{
+    CliOptions o;
+
+    char* w1[] = { "media-viewer.exe", "--only", "T1.*" };
+    expect(cli_init((int)countof(w1), w1, &o, true), "--only T1.* was rejected");
+    expect(o.only_count == 1 && strcmp(o.only_ids[0], "T1.*") == 0,
+           "--only T1.* kept '%s'", o.only_ids ? o.only_ids[0] : "");
+    cli_fini(&o);
+
+    char* w2[] = { "media-viewer.exe", "--only=T1.*,T2.?" };
+    expect(cli_init((int)countof(w2), w2, &o, true), "--only=T1.*,T2.? was rejected");
+    expect(o.only_count == 2 && strcmp(o.only_ids[0], "T1.*") == 0 &&
+                           strcmp(o.only_ids[1], "T2.?") == 0,
+           "--only=T1.*,T2.? gave a different list");
+    cli_fini(&o);
+}
+
 /* -------------------------------------------------------------- T0.30 */
 
 /* --times takes one positive number, in either form; anything else is refused. */
@@ -1115,5 +1137,6 @@ const Test phase0_util_tests[] = {
     UNIT_TEST("T0.30", "--times takes one positive number",       t0_30_times_flag),
     UNIT_TEST("T0.31", "--threads takes one positive number",     t0_31_threads_flag),
     UNIT_TEST("T0.32", "ascii_version_cmp reads digits as numbers", t0_32_ascii_version_cmp),
+    UNIT_TEST("T0.37", "wildcards in --only are kept verbatim",     t0_37_wildcard_only_ids),
     TEST_TABLE_END,
 };

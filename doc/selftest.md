@@ -241,7 +241,10 @@ pane is put aside without a wait.
 ```
 
 Seen once in a release run of the whole suite (`--phase 28` alone passes): another
-worker's `require_fixture` is still writing that fixture while the probe opens it.
+worker's `require_fixture` is still writing that fixture while the probe opens it. The
+same flake can end in an access violation instead: the probe's `head` buffer is NULL
+when the file could not be read, and the following `p.head[0]` assertion is reached
+because `expect()` records a failure and keeps going.
 
 ### T17.21
 
