@@ -194,6 +194,6 @@ All files are formatted UTF-8/no-BOM/LF (auto-fixed by a pre-commit hook).
 
 - Windows headers are found in `D:\Windows Kits\10\Include\10.0.22621.0`
 - CYGWIN is installed at `D:\cyg\root` and its `/bin` is part of `%PATH%`
-- Win32 MSDN SDK docs can be searched with `"E:\c\_vibe\sdk-docs\search.cmd" SYMBOL_NAME`
+- Win32 MSDN SDK docs can be grepped with `sdk-egrep [FLAGS] PATTERN`
 	- Do NOT rely on memory regarding windows APIs. ALWAYS re-read their documentation before using them, or verifying their use.
 - Python is installed at `D:\Python39\python.exe`
