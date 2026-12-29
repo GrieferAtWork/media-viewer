@@ -19,8 +19,7 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
 /* --------------------------------------------------------------------------
  * pannav.c - the pan of a finger, a pad or the left mouse button that takes the
  * media out of its pane shows the view-order neighbour beside it, and a pan that
- * ends with the neighbour taking more of the display area than the media does
- * navigates to it. doc/pannav.md.
+ * leans far enough across the display area navigates to it. doc/pannav.md.
  * -------------------------------------------------------------------------- */
 
 /* The device a pan comes from. */
@@ -40,8 +39,9 @@ typedef struct PanNav {
     char*     _preview_path;   /* [0..1] [owned] the view-order entry _preview decodes */
     RECT      _rect;           /* [valid_if(_preview)] the preview's rect, client coordinates */
     RECT      _shown;          /* [valid_if(_preview)] the part of _rect on screen beside the media */
+    RECT      _gap;            /* [valid_if(_preview)] the display background between the media and _rect */
     long long _shown_area;     /* [valid_if(_preview)] display-area pixels the preview takes */
-    long long _media_area;     /* [valid_if(_preview)] display-area pixels the media takes */
+    bool      _crossed;        /* [valid_if(_preview)] _gap's centre lies on the media's far side of the display area */
 } PanNav;
 
 /* Prepare the state of a window's pan navigation; the storage belongs to the caller. */
@@ -56,7 +56,8 @@ bool pannav_enabled(const Config* cfg, PanDevice device);
 void pannav_note_pan(PanNav* nav, PanDevice device);
 
 /* The pan of `device` ended: the pan is brought back inside the pane limits, and the
- * neighbour is navigated to when it took more of the display area than the media. */
+ * neighbour is navigated to when the pan carried the gap between the media and the
+ * preview past the middle of the display area. */
 void pannav_end_pan(PanNav* nav, PanDevice device);
 
 /* Work out the neighbour beside the media of `pane`, with `text` - the unit's
@@ -86,8 +87,10 @@ const char* test_pannav_preview_path(const PanNav* nav);
 /* The media object the preview paints, NULL without a preview. */
 Media* test_pannav_preview_media(const PanNav* nav);
 
-/* The preview's whole rect and the part of it that counts, in client coordinates. */
-bool test_pannav_rects(const PanNav* nav, RECT* rect, RECT* shown,
-                       long long* shown_area, long long* media_area);
+/* The preview's whole rect, the part of it that shows, the display-background strip
+ * between it and the media, and whether the pan has leaned past the middle of the
+ * display area - all in client coordinates. */
+bool test_pannav_rects(const PanNav* nav, RECT* rect, RECT* shown, RECT* gap,
+                       long long* shown_area, bool* crossed);
 #endif // !WITHOUT_TESTS
 #endif

@@ -692,8 +692,13 @@ bool split_composite(MediaSplit* s, HDC dc, pixel_bgra* dst, int world_w, int wo
     /* A pan that took the media out of its pane shows the view-order neighbour next
      * to it, in the strips the media does not cover. */
     PanNav* nav = window_pannav(s->_owner_window);
-    if (pannav_preview(nav, areas, &media, b ? &text : NULL))
+    if (pannav_preview(nav, areas, &media, b ? &text : NULL)) {
+        /* The neighbour is painted on the display background beside the media rect,
+         * so that cached background no longer describes the area: the pass that
+         * stops painting a preview has to repaint it. */
+        if (a) media_background_reset(a);
         pannav_paint(nav, dc, dst, world_w, *view_x, *view_y, &media);
+    }
 
     return true;
 }

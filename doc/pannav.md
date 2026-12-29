@@ -1,8 +1,8 @@
 # Pan navigation (`pannav.c`, `pannav.h`)
 
 A pan that lifts the media out of its pane puts the view-order neighbour beside it.
-When the pan ends with more of the neighbour on screen than of the media, the window
-steps onto that neighbour.
+The pan steps onto that neighbour when the strip of display background between the
+media and the neighbour is carried past the middle of the display area.
 
 ## The object
 
@@ -18,8 +18,9 @@ It is initialized with the window and finished with it.
 | `_preview_path` | `[0..1] [owned]` the path of that neighbour, while owned |
 | `_rect` | the neighbour's full rect in client coordinates |
 | `_shown` | `_rect` clipped to the display area |
+| `_gap` | the display-background strip between the media's edge and `_rect`, clipped to the display area |
 | `_shown_area` | pixels of `_shown` the media (and a description pane) do not cover |
-| `_media_area` | pixels of the current media inside the display area |
+| `_crossed` | `_gap`'s centre is past the display area's centre on the neighbour's side |
 
 ## Gates
 
@@ -31,15 +32,19 @@ It is initialized with the window and finished with it.
 
 - `pannav_note_pan` is called when a pan of an enabled device starts — the left mouse
   button held over the media, the first finger down on a touchscreen, the second finger
-  down on the pad. It is a no-op when already active. It opens the pan rails
-  (`transform_pan_free_begin`) and puts the media pane's device aside
+  down on the pad. It is a no-op when already active. It opens the horizontal pan
+  rails (`transform_pan_free_begin`) — the vertical ones stay closed, a pan
+  navigation only leans sideways — and puts the media pane's device aside
   (`render_gpu_suspend`), because previews are composited on the CPU.
 - `pannav_end_pan` runs when the gesture ends: the button released, the last touchscreen
   pointer up, fewer than two fingers on the pad. It closes the rails
-  (`transform_pan_free_end`), which snaps the media back to the closest position
-  `pan-beyond-edges` allows unless that mode is `always`.
-- If `_shown_area > _media_area`, the preview is handed to the pipeline and the
+  (`transform_pan_free_end`), which snaps the media back to the closest horizontal
+  position `pan-beyond-edges` allows unless that mode is `always`.
+- If `_crossed` and `_shown_area > 0`, the preview is handed to the pipeline and the
   window navigates in `_side`; otherwise the preview is dropped and the device resumes.
+  A pan that steps nowhere repaints whenever the snap back moved the media or a
+  preview was on screen: nothing else repaints it, so without it the media keeps
+  showing the position the pan left it and the neighbour stays painted.
 
 ## The preview
 
@@ -50,20 +55,34 @@ pass while a pan is active; it returns true when there is something to paint, an
 - The side comes from the pan position alone: the media's origin past its centred
   position means the neighbour before it, short of it the neighbour after. A media
   exactly centred shows nothing.
+- The distance between the media's edge and the neighbour is the display background the
+  zoomed media leaves in its pane: `pane.w - media.dw` with `pan-beyond-edges`
+  `always`/`bounded`, half of it with `never`, and `0` when the media is at least as
+  wide as the pane. The neighbour stands beyond that strip, so with `never` it appears
+  at the pane edge as soon as the media moves at all, and with the other modes only once
+  the media has started leaving the pane on the far side.
+- `_crossed` compares twice the centre of `_gap` with twice the middle of the display
+  area: for the neighbour ahead of the cursor the gap's centre is left of the middle,
+  for the one behind it right of it.
+- Painting a neighbour writes over the display background beside the media rect, so
+  `split_composite` clears that item's background record (`media_background_reset`) in
+  every pass that paints one: the pass after it repaints the area and the neighbour is
+  gone.
 - The neighbour is the entry `split_cache_neighbour(split, side)` would land on. Its
   media object is taken from a preload slot if one holds it; otherwise the pan creates
   one with `media_create(..., displayed = false)`.
 - Its view is reset to the default zoom for its kind (`config_default_zoom`) and
   vertically centred. A decode with no size yet stands for the whole pane.
-- The rect touches the media's edge: `left = media_x0 - preview_w` for the previous
-  neighbour, `left = media_x1` for the next one. Both are clipped to the display area,
-  and the area counts exclude whatever the media and the unit's description pane cover.
-  A unit that is only text fills its pane, and that is what "1" counts.
+- The rect's far edge sits against the gap: `left = media_x0 - gap - preview_w` for the
+  previous neighbour, `left = media_x1 + gap` for the next one. Both are clipped to the
+  display area, and the area counts exclude whatever the media and the unit's description
+  pane cover. A unit that is only text fills its pane, and that is what "1" counts.
 - Painting: a text neighbour places its pane over `_shown` and sends it to the bottom
   of the z order (`media_preview_place` → `textview_send_to_back`). Anything else is
   composited with `media_paint_preview` into the strips of `_shown` the media does not
   cover, against the media background, so checkerboard alpha keeps the phase the
-  display area's top-left gives it. A neighbour with no picture of its own yet gets a
+  display area's top-left gives it. The neighbour's picture is sampled nearest, so a
+  preview never runs a refinement pass. A neighbour with no picture of its own yet gets a
   flat plane with its filename centred in it (`paint_name_plane`). Videos and
   animations contribute only the frame already resident.
 

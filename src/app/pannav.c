@@ -15,9 +15,10 @@
 #include <string.h>
 
 /* --------------------------------------------------------------------------
- * A pan that takes the media out of its pane puts the view-order neighbour next to
- * it: the neighbour stands at the media's edge, the display area clips it, and the
- * part still visible decides whether the pan ends on that neighbour. doc/pannav.md.
+ * A pan that takes the media out of its pane puts the view-order neighbour beside it:
+ * the neighbour stands at the distance the pan rails leave between the media and the
+ * edge of the display area, and the pan ends on it once the gap between the two is
+ * carried past the middle of the display area. doc/pannav.md.
  * -------------------------------------------------------------------------- */
 
 static long long rect_area(const RECT* r)
@@ -60,8 +61,9 @@ static void drop_preview(PanNav* nav)
     nav->_side = 0;
     clear_rect(&nav->_rect);
     clear_rect(&nav->_shown);
+    clear_rect(&nav->_gap);
     nav->_shown_area = 0;
-    nav->_media_area = 0;
+    nav->_crossed = false;
 }
 
 bool pannav_enabled(const Config* cfg, PanDevice device)
@@ -124,9 +126,10 @@ void pannav_end_pan(PanNav* nav, PanDevice device)
 
     Render* render = window_render(nav->_owner_window);
     Media* item = render_media(render);
-    if (item) transform_pan_free_end(media_view(item));   /* the snap back */
+    bool snapped = item ? transform_pan_free_end(media_view(item)) : false;
+    bool preview_painted = nav->_shown_area > 0;
 
-    if (nav->_preview && nav->_preview_path && nav->_shown_area > nav->_media_area) {
+    if (nav->_preview && nav->_preview_path && nav->_crossed && nav->_shown_area > 0) {
         /* An object the pan created joins the pipeline before the cursor moves, so
          * the navigation takes it over instead of decoding the entry again. One the
          * cache already holds is there already. */
@@ -143,6 +146,10 @@ void pannav_end_pan(PanNav* nav, PanDevice device)
     } else {
         render_gpu_resume(render);
         drop_preview(nav);
+
+        /* Nothing else repaints a pan that stepped nowhere: the media's snap back
+         * and the preview that goes with it need a fresh composite. */
+        if (snapped || preview_painted) ui_invalidate(render);
     }
 }
 
@@ -155,8 +162,9 @@ bool pannav_preview(PanNav* nav, const BarAreas* areas, const PaneRect* pane,
 
     clear_rect(&nav->_rect);
     clear_rect(&nav->_shown);
+    clear_rect(&nav->_gap);
     nav->_shown_area = 0;
-    nav->_media_area = 0;
+    nav->_crossed = false;
 
     if (!nav->_active) return false;
 
@@ -219,16 +227,39 @@ bool pannav_preview(PanNav* nav, const BarAreas* areas, const PaneRect* pane,
         media_x1 = pane->x + pane->w; media_y1 = pane->y + pane->h;
     }
 
-    /* The neighbour touches the media's edge and stands on the media's side of the
-     * unit: the description pane of a pair is never panned or replaced. */
-    nav->_rect.left   = (side < 0) ? media_x0 - pv_view.dw : media_x1;
+    RECT display = { areas->display.left, areas->display.top,
+                     areas->display.right, areas->display.bottom };
+    RECT media_rect = { media_x0, media_y0, media_x1, media_y1 };
+
+    /* A media narrower than its pane leaves display background beside it: the
+     * neighbour stands where the media's edge would touch the pane's edge were the
+     * rails still holding it centred (`never`) or at the far edge (`bounded`). */
+    int gap = 0;
+    if (media.dw < pane->w) {
+        gap = pane->w - media.dw;
+        if (window_config(nav->_owner_window)->pan_edges_mode == PAN_EDGES_NEVER) gap /= 2;
+    }
+
+    /* The neighbour stands on the media's side of the unit: the description pane of
+     * a pair is never panned or replaced. */
+    nav->_rect.left   = (side < 0) ? media_x0 - gap - pv_view.dw : media_x1 + gap;
     nav->_rect.right  = nav->_rect.left + pv_view.dw;
     nav->_rect.top    = pane->y + pv_view.y0;
     nav->_rect.bottom = nav->_rect.top + pv_view.dh;
 
-    RECT display = { areas->display.left, areas->display.top,
-                     areas->display.right, areas->display.bottom };
-    RECT media_rect = { media_x0, media_y0, media_x1, media_y1 };
+    long long lo = (side < 0) ? nav->_rect.right : media_x1;
+    long long hi = (side < 0) ? media_x0 : nav->_rect.left;
+    if (lo < display.left)  lo = display.left;
+    if (lo > display.right) lo = display.right;
+    if (hi < lo)            hi = lo;
+    if (hi > display.right) hi = display.right;
+    RECT gap_rect = { (int)lo, display.top, (int)hi, display.bottom };
+    nav->_gap = gap_rect;
+
+    /* Twice the centres, to keep them whole numbers. */
+    long long gap_centre  = (long long)nav->_gap.left + nav->_gap.right;
+    long long display_mid = (long long)display.left + display.right;
+    nav->_crossed = (side < 0) ? gap_centre > display_mid : gap_centre < display_mid;
 
     rect_intersect(&nav->_shown, &nav->_rect, &display);
 
@@ -243,10 +274,6 @@ bool pannav_preview(PanNav* nav, const BarAreas* areas, const PaneRect* pane,
         rect_intersect(&hidden, &nav->_shown, &text_rect);
         nav->_shown_area -= rect_area(&hidden);
     }
-
-    RECT media_on_screen;
-    rect_intersect(&media_on_screen, &media_rect, &display);
-    nav->_media_area = rect_area(&media_on_screen);
 
     return nav->_shown_area > 0;
 }
@@ -373,15 +400,16 @@ Media* test_pannav_preview_media(const PanNav* nav)
     return nav->_preview;
 }
 
-bool test_pannav_rects(const PanNav* nav, RECT* rect, RECT* shown,
-                       long long* shown_area, long long* media_area)
+bool test_pannav_rects(const PanNav* nav, RECT* rect, RECT* shown, RECT* gap,
+                       long long* shown_area, bool* crossed)
 {
     app_assert(nav != NULL);
     if (!nav->_preview) return false;
     if (rect)       *rect       = nav->_rect;
     if (shown)      *shown      = nav->_shown;
+    if (gap)        *gap        = nav->_gap;
     if (shown_area) *shown_area = nav->_shown_area;
-    if (media_area) *media_area = nav->_media_area;
+    if (crossed)    *crossed    = nav->_crossed;
     return true;
 }
 #endif // !WITHOUT_TESTS

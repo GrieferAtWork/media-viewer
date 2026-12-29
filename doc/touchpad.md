@@ -97,8 +97,10 @@ into `GestureContact` positions in thousandths of a pixel and handed to
 
 Each frame is compared with the previous one, per contact id. The history is the
 pressed contacts of the previous frame - at most two, since a gesture needs
-exactly two fingers. With exactly two pressed contacts, both of them known from
-the previous frame:
+exactly two fingers. Only a frame with exactly two pressed contacts moves the
+view; a frame with any other number of pressed contacts clears the pan accumulator
+and does nothing, and the contacts still go into the history (the first two of
+them). With both fingers known from the previous frame:
 
 - **Pan**: the average of the two finger deltas. Their sum accumulates in
   thousandths of a pixel; whole pixels go to `transform_pan(media_view(render_media()), dx, dy)` and the
@@ -110,8 +112,6 @@ the previous frame:
   pad spans the monitor the window is on, so pad units `(mid_x, mid_y)` become
   screen pixels `monitor.left + mid_x / max_x * monitor_width` (likewise for y),
   which `ScreenToClient` turns into client coordinates.
-
-Any other finger count clears the pan accumulator and does nothing.
 
 **Pointer**: a frame is folded into the view only while the mouse pointer is on
 the window and nothing is stacked above it (`GetCursorPos` + `WindowFromPoint`,

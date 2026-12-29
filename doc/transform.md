@@ -108,10 +108,11 @@ may be dragged entirely out of view, and then nothing is drawn; the origin is pi
 the range an `int` can hold (`[INT_MIN, INT_MAX - dw]`), so the reported rect stays well
 formed.
 
-`transform_pan_free_begin(view)` lifts those rails for one pan: clamping is skipped
-while they are lifted, so a neighbour can be composed beside the media.
+`transform_pan_free_begin(view)` lifts those rails on the horizontal axis only: the
+x pan is skipped while they are lifted, the y pan stays clamped, so a neighbour can be
+composed beside the media.
 `transform_pan_free_end(view)` puts them back, which leaves the media at the closest
-position the mode allows. doc/pannav.md.
+horizontal position the mode allows. doc/pannav.md.
 
 ## Steps
 

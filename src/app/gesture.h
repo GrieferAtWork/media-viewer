@@ -50,9 +50,11 @@ void gesture_fini(Gesture* g);
 /* Drop the frame history and any pan held back. */
 void gesture_reset(Gesture* g);
 
-/* Fold one frame of contacts. `count` contacts are down; `anchored` names the
- * client-area point a pinch zoom is held about, otherwise the zoom keeps the
- * media centre. Returns true when the view moved. */
+/* Fold one frame of contacts. `count` contacts are down; only the first two are
+ * tracked, and a fold happens only for the finger count this device acts on:
+ * exactly two on a pad, one or two on a screen. `anchored` names the client-area
+ * point a pinch zoom is held about, otherwise the zoom keeps the media centre.
+ * Returns true when the view moved. */
 bool gesture_apply(Gesture* g, const GestureContact contacts[], int count,
                    bool anchored, int anchor_x, int anchor_y);
 

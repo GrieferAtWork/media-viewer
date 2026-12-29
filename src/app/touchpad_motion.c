@@ -124,7 +124,7 @@ bool touchpad_motion_apply(TouchpadMotion* m, size_t count,
         }
         ++pressed;
     }
-    int tracked = pressed < 2 ? pressed : 2;
+    /* Every pressed contact is counted; only the first two are tracked. */
 
     /* Pad reports are registered with RIDEV_INPUTSINK and reach this window
      * whatever has focus, so a frame counts only where a mouse would act: pointer
@@ -132,14 +132,14 @@ bool touchpad_motion_apply(TouchpadMotion* m, size_t count,
      * the pointer is away, so the gesture resumes with the next frame's delta
      * instead of a jump. */
     if (!window_pointer_is_over(m->_owner_window)) {
-        gesture_note_contacts(&m->_gesture, frame, tracked);
+        gesture_note_contacts(&m->_gesture, frame, pressed);
         return false;
     }
 
     int anchor_x = 0, anchor_y = 0;
     bool anchored = finger_midpoint_client(m, sum_x, sum_y, max_x, max_y, &anchor_x, &anchor_y);
 
-    return gesture_apply(&m->_gesture, frame, tracked, anchored, anchor_x, anchor_y);
+    return gesture_apply(&m->_gesture, frame, pressed, anchored, anchor_x, anchor_y);
 }
 
 #ifndef WITHOUT_TESTS

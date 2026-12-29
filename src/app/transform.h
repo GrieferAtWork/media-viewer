@@ -32,7 +32,7 @@ typedef struct Transform {
     int _pane_w, _pane_h;       /* the pane the media is fitted to */
     int _paint_limit;           /* largest displayed side the handler can draw */
     const Config* _config;      /* [1..1] [const] the app's settings */
-    bool _pan_free;             /* the pan rails are lifted while a pan-navigate gesture holds them */
+    bool _pan_free_x;           /* the horizontal pan rails are lifted while a pan-navigate gesture holds them */
 } Transform;
 
 /* A fresh view: the configured default zoom of a media that is not known yet
@@ -73,11 +73,13 @@ void transform_zoom_about_pointer_dy(Transform* t, int anchor_x, int anchor_y, i
 
 void transform_pan(Transform* t, int dx, int dy);    /* screen pixels */
 
-/* Lift the pan rails: with `pan-beyond-edges` bounded or never the media may
- * still leave its pane while a pan-navigate gesture is held, and `transform_pan_free_end`
- * brings it back to the closest position the rails allow. */
+/* Lift the horizontal pan rails: with `pan-beyond-edges` bounded or never the media
+ * may still leave its pane sideways while a pan-navigate gesture is held, and
+ * `transform_pan_free_end` brings it back to the closest position the rails allow.
+ * The vertical rails stay closed throughout. The end returns true when that brought
+ * the media back. */
 void transform_pan_free_begin(Transform* t);
-void transform_pan_free_end(Transform* t);
+bool transform_pan_free_end(Transform* t);
 
 /* How far one pan key press moves the media at the current zoom. */
 void transform_pan_delta(const Transform* t, int* dx, int* dy);

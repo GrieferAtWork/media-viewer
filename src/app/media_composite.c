@@ -566,6 +566,15 @@ bool media_composite(Media* m, HDC dc, pixel_bgra* dst, int world_w, int world_h
             int ax = areas->display.left, ay = areas->display.top;
             view.x0 -= ax; view.y0 -= ay;
 
+            /* paint_exposed only covers the strips the slid viewport newly exposes:
+             * everything else keeps the pixels of the last composite. A pan preview
+             * painted into the area beside the media rect makes that record wrong, so
+             * when it no longer describes the area the background is laid down whole. */
+            if (!media_background_matches(m, vx, vy, areas, x0, y0, x1, y1, c))
+                paint_display_background(rect_bits(vb, world_w, &areas->display), world_w,
+                                         rect_w(&areas->display), rect_h(&areas->display),
+                                         x0 - ax, y0 - ay, x1 - ax, y1 - ay, c);
+
             paint_exposed(rect_bits(vb, world_w, &areas->display), world_w,
                           rect_w(&areas->display), rect_h(&areas->display), shx, shy,
                           c, im, &view, kernel, &bg,
@@ -642,15 +651,12 @@ bool media_paint_preview(Media* m, pixel_bgra* vb, int world_w, const RECT* view
 
     int dw = view->right - view->left, dh = view->bottom - view->top;
 
-    ScaleSource source = SCALE_IMAGE;
-    if (media_kind(m) == KIND_VIDEO) source = SCALE_VIDEO;
-    else if (media_is_animated(m))   source = SCALE_ANIMATION;
-
+    /* A preview is painted nearest: it carries no refinement pass, whatever the
+     * configured downscale or upscale method says. */
     MediaBg bg;
     pane_background(c, m->_owner_window, &bg);
 
-    ScaleKernel kernel = scale_method_for(c, source, im->w, im->h, dw, dh);
-    scale_composite(im, dw, dh, kernel, vb, world_w, view->left, view->top,
+    scale_composite(im, dw, dh, KERNEL_NEAREST, vb, world_w, view->left, view->top,
                     x0, y0, x1, y1, &bg);
     return true;
 }

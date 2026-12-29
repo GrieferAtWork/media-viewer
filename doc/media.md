@@ -245,7 +245,9 @@ half the row and column offset. The
   `dw x dh`, same scaling kernel, same client size and band, same media background,
   nothing queued for refinement — and the new viewport still fits in the world, only the
   part of the display area the old viewport doesn't already hold is painted: the rows or
-  columns it never covered. The band is painted whole, separately from that area. An
+  columns it never covered. A background record that no longer matches the viewport, the
+  rect or the display colour is laid down whole first. The band is painted whole,
+  separately from that area. An
   item with alpha over a checkerboard never slides: the tiles are anchored to the client
   origin, so the media background would move with the media.
 
@@ -268,8 +270,9 @@ part of a preview rect the media on screen does not already cover: `view` is the
 own rect in client coordinates, `clip` the strip to fill inside it, `vb` the viewport pointer
 of the composite buffer. The view's origin is passed to `scale_composite` as `view->left` /
 `view->top`, so a checkerboard behind the preview keeps the phase of the display area.
-Nothing is painted for an empty rect or an item with no picture; a video or animation
-contributes only the pixels already resident. `doc/pannav.md`.
+The sample is always nearest, whatever `upscale-image`/`downscale-image` say: a preview
+never opens a refinement pass. Nothing is painted for an empty rect or an item with no
+picture; a video or animation contributes only the pixels already resident. `doc/pannav.md`.
 
 `media_preview_place(media, &pane)` is the text case: it opens the deferred document,
 places the pane on `pane` and sends it to the bottom of the window's z order

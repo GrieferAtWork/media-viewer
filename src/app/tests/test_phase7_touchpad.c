@@ -153,29 +153,32 @@ static void t7_39_spread_and_pinch_zoom(Window* win)
 /* -------------------------------------------------------------- T7.40 */
 
 /* Motion needs exactly two pressed contacts: one finger, three fingers and a
- * lifted contact all do nothing. */
+ * lifted contact all do nothing, while the same motion with two fingers moves
+ * the view. */
 static void t7_40_motion_needs_exactly_two_contacts(Window* win)
 {
     require_fixture_seed8_png();
     Config* cfg = window_config(win);
     Frame* f = test_scene(win, "seed8.png", 800, 600);
-    config_set(cfg, "touchpad-scale-x", "1000");
-    config_set(cfg, "touchpad-scale-y", "1000");
+    config_set(cfg, "touchpad-scale-x", "900");
+    config_set(cfg, "touchpad-scale-y", "900");
     transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     ui_invalidate(window_render(win));
     test_touchpad_motion_reset(window_touchpad(win));
 
     const ULONG pad = 1000;
-    TouchPointerValue one[1]      = { { 1, 100, 100, true } };
-    TouchPointerValue three[3]    = { { 1, 100, 100, true }, { 2, 400, 100, true },
-                                      { 3, 700, 100, true } };
-    TouchPointerValue lifted[2]   = { { 1, 300, 100, true }, { 2, 600, 100, false } };
+    TouchPointerValue seed[2]   = { { 1, 100, 100, true }, { 2, 400, 100, true } };
+    TouchPointerValue one[1]    = { { 1, 400, 100, true } };
+    TouchPointerValue three[3]  = { { 1, 400, 100, true }, { 2, 700, 100, true },
+                                    { 3, 900, 100, true } };
+    TouchPointerValue lifted[2] = { { 1, 400, 100, true }, { 2, 700, 100, false } };
+
+    touchpad_motion_apply(window_touchpad(win), 2, seed, pad, pad);   /* seeds the history */
 
     MediaRect before = test_display_rect(win);
     touchpad_motion_apply(window_touchpad(win), 1, one, pad, pad);
     touchpad_motion_apply(window_touchpad(win), 3, three, pad, pad);
     touchpad_motion_apply(window_touchpad(win), 2, lifted, pad, pad);
-    touchpad_motion_apply(window_touchpad(win), 1, one, pad, pad);
 
     MediaRect after = test_display_rect(win);
     expect(after.x0 == before.x0 && after.y0 == before.y0,
@@ -183,6 +186,16 @@ static void t7_40_motion_needs_exactly_two_contacts(Window* win)
     long long zn, zd;
     transform_zoom_rational(media_view(render_media(window_render(win))), &zn, &zd);
     expect(zn == 1 && zd == 1, "motion without exactly two fingers zoomed to %lld/%lld", zn, zd);
+    expect(!touchpad_motion_gesture_active(window_touchpad(win)),
+           "three fingers on the pad still count as a gesture");
+
+    TouchPointerValue two[2] = { { 1, 400, 100, true }, { 2, 700, 100, true } };
+    touchpad_motion_apply(window_touchpad(win), 2, two, pad, pad);   /* both fingers known again */
+    two[0].x = 500; two[1].x = 800;
+    expect(touchpad_motion_apply(window_touchpad(win), 2, two, pad, pad),
+           "two fingers did not fold their motion into the view");
+    MediaRect moved = test_display_rect(win);
+    expect(moved.x0 > after.x0, "two fingers slid the media %d pixels", moved.x0 - after.x0);
 
     test_frame_free(f);
 }

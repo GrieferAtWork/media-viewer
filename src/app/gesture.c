@@ -99,6 +99,14 @@ bool gesture_active(const Gesture* g)
     return g->_pressed == 2;
 }
 
+/* The finger count a device folds into the view: a pad acts on exactly two
+ * fingers, a screen on one or two. */
+static bool folds_fingers(const Gesture* g, int count)
+{
+    if (count <= 0) return false;
+    return g->_device == PAN_DEVICE_TOUCHPAD ? count == 2 : count == 1 || count == 2;
+}
+
 void gesture_note_contacts(Gesture* g, const GestureContact contacts[], int count)
 {
     app_assert(g != NULL);
@@ -123,9 +131,8 @@ bool gesture_apply(Gesture* g, const GestureContact contacts[], int count,
     bool applied = false;
     bool folded  = false;
 
-    /* One finger pans, two pan and pinch. Any other number of fingers moves
-     * nothing. */
-    if (count == 1 || count == 2) {
+    /* The view moves only for the finger count this device acts on. */
+    if (folds_fingers(g, count)) {
         long long sum_dx = 0, sum_dy = 0;
         const GestureContact* old[2] = { NULL, NULL };
         bool known = true;
