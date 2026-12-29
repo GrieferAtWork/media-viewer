@@ -154,7 +154,7 @@ static const struct { const char* key; const char* def; } g_documented[] = {
     {"loop-vieworder",        "true"},
     {"loop-videos",           "true"},
     {"loop-animations",       "true"},
-    {"pan-beyond-edges",      "always"},
+    {"pan-beyond-edges",      "never"},
     {"pan-invert",            "false"},
     {"pan-navigate-touchscreen", "true"},
     {"pan-navigate-mouse",     "false"},

@@ -233,6 +233,8 @@ static bool test_attempt(const Test *test, long long *elapsed_out, bool force_re
     config_set(cfg, "default-zoom-animation", "100");
     config_set(cfg, "default-zoom-video",     "100");
     config_set(cfg, "video-hardware-decode",  "none");
+    /* Panning is unclamped in every test but the ones that name a mode. */
+    config_set(cfg, "pan-beyond-edges",       "always");
     /* The media pane is composed by the CPU in every test but the ones that turn
      * the GPU path on themselves. */
     config_set(cfg, "video-gpu-rendering",    "none");

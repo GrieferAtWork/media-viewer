@@ -131,7 +131,7 @@ An enum whose first value is `none` also accepts `false/0/no/off` for `none` and
 | `image-gpu-rendering` / `animation-gpu-rendering` | `none` | none, d3d11 | reject |
 | `video-gpu-rendering` | `d3d11` | none, d3d11 | reject |
 | `loop-vieworder` / `loop-videos` / `loop-animations` | true | bool | reject |
-| `pan-beyond-edges` | `always` | always, bounded, never | reject |
+| `pan-beyond-edges` | `never` | always, bounded, never | reject |
 | `pan-invert` | false | bool | reject |
 | `pan-navigate-touchscreen` / `pan-navigate-touchpad` | true | bool | reject |
 | `pan-navigate-mouse` | false | bool | reject |

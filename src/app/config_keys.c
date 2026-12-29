@@ -130,7 +130,7 @@ static const ConfigKey g_keys[] = {
         {"fit", "fill", "100", "auto-fit"}, 4, 0, "zoom", "Zoom", "Defaults"},
     {"zoom-step",             "Zoom step per +/-",         CFG_FLOAT,   "0.1",     OFF(zoom_step),             0.01,   10.0,  true,  true,  {NULL}, 0, 0, "zoom", "Zoom", "Steps"},
     {"middle-zoom-step",      "Zoom per pixel of middle-button travel", CFG_FLOAT, "0.004", OFF(middle_zoom_step), 0.0001, 10.0, true, true, {NULL}, 0, 0, "zoom", "Zoom", "Steps"},
-    {"pan-beyond-edges",      "Panning past the media edges", CFG_ENUM, "always", OFF(pan_edges_mode),     0,      2,     true,  false,
+    {"pan-beyond-edges",      "Panning past the media edges", CFG_ENUM, "never",  OFF(pan_edges_mode),     0,      2,     true,  false,
         {"always", "bounded", "never"}, 3, 0, "zoom", "Panning", NULL},
     {"pan-invert",            "Pan keys move the media, not the view", CFG_BOOL, "false", OFF(pan_invert),      0,      0,     false, false, {NULL}, 0, 0, "zoom", "Panning", NULL},
     {"upscale-image",         "Image upscaling",           CFG_ENUM,    "nearest", OFF(upscale_image),         0,      1,     true,  false, {"nearest", "linear"}, 2, 0, "zoom", "Resampling", "Images"},
