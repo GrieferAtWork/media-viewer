@@ -152,6 +152,12 @@ static void CALLBACK coast_timer_proc(HWND hwnd, UINT msg, UINT_PTR id, DWORD dw
     pannav_coast_tick((PanNav*)id, app_GetTickCount64(mainthread_try_getapp()));
 }
 
+/* Both axes at a pixel or less per tick: the coast has nothing left to carry. */
+static bool coast_spent(double vx, double vy)
+{
+    return fabs(vx) <= 1.0 && fabs(vy) <= 1.0;
+}
+
 /* Arm the timer that carries the media on with the speed the pan ended with. */
 static void start_coast(PanNav* nav)
 {
@@ -162,7 +168,7 @@ static void start_coast(PanNav* nav)
     pan_motion(nav, &vx, &vy);
     vx /= cfg->pan_inertia_divisor;
     vy /= cfg->pan_inertia_divisor;
-    if (hypot(vx, vy) <= 1.0) return;
+    if (coast_spent(vx, vy)) return;
 
     Render* render = window_render(nav->_owner_window);
     Media* item = render_media(render);
@@ -218,8 +224,8 @@ bool pannav_coast_tick(PanNav* nav, unsigned long long now)
 
     Transform* view = media_view(item);
 
-    /* A speed of a pixel or less per tick is no motion at all: the coast is over. */
-    if (hypot(nav->_coast_vx, nav->_coast_vy) <= 1.0) { pannav_stop_coast(nav); return false; }
+    /* Both axes at a pixel or less per tick is no motion at all: the coast is over. */
+    if (coast_spent(nav->_coast_vx, nav->_coast_vy)) { pannav_stop_coast(nav); return false; }
 
     /* The velocity is measured per tick, so a tick that came late carries as much
      * motion as the time that passed in front of it. */
@@ -239,13 +245,14 @@ bool pannav_coast_tick(PanNav* nav, unsigned long long now)
 
     if (dx || dy) transform_pan(view, (int)dx, (int)dy);
 
-    /* A pan the rails refused, or one somebody else moved, ends the coast. */
+    /* A pan the rails refused, or one somebody else moved, takes that axis out of
+     * the coast; the other axis carries on. */
     long long pan_x, pan_y;
     transform_pan_get(view, &pan_x, &pan_y);
-    if (pan_x != nav->_coast_pan_x || pan_y != nav->_coast_pan_y) {
-        pannav_stop_coast(nav);
-        return false;
-    }
+    if (pan_x != nav->_coast_pan_x) nav->_coast_vx = 0.0;
+    if (pan_y != nav->_coast_pan_y) nav->_coast_vy = 0.0;
+
+    if (coast_spent(nav->_coast_vx, nav->_coast_vy)) { pannav_stop_coast(nav); return false; }
 
     double divisor = window_config(nav->_owner_window)->pan_inertia_divisor;
     nav->_coast_vx /= divisor;

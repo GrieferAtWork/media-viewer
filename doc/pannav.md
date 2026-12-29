@@ -79,9 +79,11 @@ Each tick:
 - applies `velocity * elapsed / _coast_period_ms` pixels of pan, so a late tick carries
   the motion of the time that passed;
 - divides the velocity by `pan-inertia-divisor` again, so every tick moves less;
-- ends the coast when the media on screen is not the one the coast started on, when the
-  pan the view holds is not the one the coast expected (the rails refused it, or
-  somebody else moved it), or when the speed is a pixel or less per tick.
+- ends the coast when the media on screen is not the one the coast started on, or when
+  both axes hold a pixel or less per tick;
+- zeroes one axis's velocity when the pan the view holds is not the one the coast
+  expected on that axis (the rails refused it, or somebody else moved it); the other
+  axis keeps coasting.
 
 `pannav_stop_coast(nav)` clears the timer and the state; it is called when a new pan
 begins (mouse down, a finger down, a key pan) and when the `PanNav` is finished. A

@@ -2033,6 +2033,71 @@ static void t44_41_a_pan_that_holds_still_before_it_ends_has_no_speed(Window* wi
     free(a); free(b); free(c);
 }
 
+/* -------------------------------------------------------------- T44.42 */
+
+/* Rails pin the vertical pan: the coast loses that axis and keeps carrying the media
+ * sideways until its own speed runs out. */
+static void t44_42_a_pinned_axis_stops_only_that_axis(Window* win)
+{
+    Config* cfg = window_config(win);
+    counts(1, 1, 2);
+    char *a = still_size("p44_pin_a.png", 2000, 200, 441);
+    char *b = still_size("p44_pin_b.png", 2000, 200, 442);
+    char *c = still_size("p44_pin_c.png", 2000, 200, 443);
+    const char* order[3] = { a, b, c };
+    expect(show_order(win, order, 3, b), "the first unit never came up");
+
+    test_config_set_bool(cfg, "pan-navigate-mouse", true);
+    config_set(cfg, "pan-beyond-edges", "never");
+    config_set(cfg, "pan-navigate-speed-window-ms", "1");
+    config_set(cfg, "pan-inertia-divisor", "2");
+
+    centre_media(win);
+
+    Media* before = render_media(window_render(win));
+    drag_left_button_xy(win, -200, -200);
+    release_left_button(win);
+
+    PanNav* nav = window_pannav(win);
+    expect(render_media(window_render(win)) == before, "the pan stepped onto a neighbour");
+    expect(test_pannav_coasting(nav), "the pan that stepped nowhere left nothing coasting");
+
+    long long x0, y0;
+    pan_of(win, &x0, &y0);
+    expect(y0 == 0, "the rails did not pin the vertical pan at %d", y0);
+
+    unsigned long long clock = 0;
+    expect(coast_tick(win, &clock), "the first coasting tick stopped the coast");
+    expect(nav->_coast_vy == 0.0, "the pinned vertical axis kept a coast speed of %g", nav->_coast_vy);
+    expect(nav->_coast_vx != 0.0, "the horizontal axis lost its coast speed to the pinned vertical one");
+    expect(test_pannav_coasting(nav), "the coast ended with the axis its rails pinned");
+
+    long long x_prev, y_prev;
+    pan_of(win, &x_prev, &y_prev);
+    expect(y_prev == 0, "the coast carried the pinned axis to %d", y_prev);
+
+    long long total = 0;
+    int ticks = 0;
+    while (coast_tick(win, &clock)) {
+        long long x, y;
+        pan_of(win, &x, &y);
+        expect(y == 0, "tick %d of the coast panned the pinned axis to %d", ticks + 1, y);
+
+        long long step = x_prev - x;
+        expect(step > 0, "tick %d of the coast carried the media nowhere", ticks + 1);
+        total += step;
+        x_prev = x;
+        ++ticks;
+        expect(ticks < 100, "the coast never stopped");
+    }
+
+    expect(ticks >= 3, "the coast outliving the pinned axis lasted only %d ticks", ticks);
+    expect(total >= 8 && total <= 40, "the coast carried the media %d pixels instead of about 10", total);
+    expect(!test_pannav_coasting(nav), "the coast kept its state after it ended");
+
+    free(a); free(b); free(c);
+}
+
 const Test phase44_pannav_tests[] = {
     UNIT_TEST("T44.1",  "the three device gates decide who may pan-navigate",          t44_1_the_three_device_gates),
     INTEGRATION_TEST("T44.2", "a disabled device pans without a preview or a step",    t44_2_a_disabled_device_only_pans),
@@ -2075,5 +2140,6 @@ const Test phase44_pannav_tests[] = {
     INTEGRATION_TEST("T44.39", "a finger down on the screen ends the coast",                        t44_39_a_finger_down_ends_the_coast),
     INTEGRATION_TEST("T44.40", "the coast ticks at the rate the screen refreshes",                   t44_40_the_coast_ticks_at_the_refresh_rate),
     INTEGRATION_TEST("T44.41", "a pan that holds still before it ends has no speed left",             t44_41_a_pan_that_holds_still_before_it_ends_has_no_speed),
+    INTEGRATION_TEST("T44.42", "a coast whose axis the rails pin keeps the other axis going",         t44_42_a_pinned_axis_stops_only_that_axis),
     TEST_TABLE_END,
 };

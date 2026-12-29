@@ -97,8 +97,10 @@ void pannav_end_pan(PanNav* nav, PanDevice device);
 void pannav_stop_coast(PanNav* nav);
 
 /* One tick of the coasting timer: the velocity is added to the pan scaled by the time
- * since the last tick, then divided by `pan-inertia-divisor`. `now` is the
- * app_GetTickCount64() reading of the tick. false when the coast ended. */
+ * since the last tick, then divided by `pan-inertia-divisor`. An axis the view did not
+ * end up on - the rails refused it, or somebody else moved it - is left with no coast
+ * speed of its own. `now` is the app_GetTickCount64() reading of the tick. false when
+ * the coast ended: both axes then carry a pixel or less per tick. */
 bool pannav_coast_tick(PanNav* nav, unsigned long long now);
 
 /* Work out the neighbour beside the media of `pane`, with `text` - the unit's
