@@ -736,7 +736,8 @@ void input_handle_x_button(Window* win, int x, int y, int button)
     run_gesture_bindings(win, gesture, x, y);
 }
 
-/* Hands keyboard focus back to the window after a control is clicked. */
+/* Hands keyboard focus back to the window after a control is clicked. A layer
+ * flip does not: the layer list keeps the focus so its keys keep working. */
 static void input_return_focus_to_window(Window* window)
 {
     HWND hwnd = window_handle(window);
@@ -754,7 +755,6 @@ bool input_handle_command(Window* win, int control_id, int notification)
         Media* item = render_media(window_render(win));
         if (!item) return false;
         if (!media_toggle_layer(item, control_id - MENU_LAYER_ID_BASE)) return false;
-        input_return_focus_to_window(win);
         render_recompose(window_render(win));
         return true;
     }

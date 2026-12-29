@@ -705,6 +705,48 @@ static void t36_16_the_highlight_clears_when_the_pointer_leaves(Window* win)
     test_frame_free(f);
 }
 
+/* ---------------------------- T36.16 a flip keeps the focus on the list */
+
+static void t36_17_a_flip_keeps_the_focus_on_the_list(Window* win)
+{
+    require_fixture_pdn_names();
+    bar_on(win);
+
+    Frame* f = test_scene(win, "pdn_names.pdn", 700, 500);
+    Render* r = window_render(win);
+    LayerMenu* list = window_layer_menu(win);
+
+    int px = 0, py = 0;
+    press_layer_button(win, &px, &py);
+    HWND popup = test_layer_menu_handle(list);
+    expect(popup != NULL, "the list has no window");
+    expect(app_GetFocus(test_app()) == popup, "opening the list did not give it the focus");
+
+    bool before = media_layer_visible(render_media(r), 0);
+    app_PostMessageW(test_app(), popup, WM_KEYDOWN, VK_DOWN, 0);
+    app_PostMessageW(test_app(), popup, WM_KEYDOWN, VK_RETURN, 0);
+    test_input_pump(win);
+
+    expect(media_layer_visible(render_media(r), 0) != before,
+           "Enter on entry 0 did not flip layer 0");
+    expect(layer_menu_is_open(list), "the flip closed the list");
+    expect(app_GetFocus(test_app()) == popup, "the flip took the focus off the list");
+
+    /* The list still holds the focus, so its keys still steer it. */
+    app_PostMessageW(test_app(), popup, WM_KEYDOWN, VK_DOWN, 0);
+    test_input_pump(win);
+    expect(test_layer_menu_hot_entry(list) == 1,
+           "Down after a flip put the cursor on entry %d", test_layer_menu_hot_entry(list));
+
+    app_PostMessageW(test_app(), popup, WM_KEYDOWN, VK_ESCAPE, 0);
+    test_input_pump(win);
+    expect(!layer_menu_is_open(list), "Escape left the list standing");
+    expect(app_GetFocus(test_app()) == window_handle(win),
+           "closing left the focus with the list");
+
+    test_frame_free(f);
+}
+
 const Test phase36_layer_list_tests[] = {
     INTEGRATION_TEST("T36.1",  "the layer button comes with layered media",        t36_1_the_layer_button_comes_with_layered_media),
     INTEGRATION_TEST("T36.2",  "the layer button stands apart at the end of the band", t36_2_the_layer_button_stands_apart_at_the_end),
@@ -721,5 +763,6 @@ const Test phase36_layer_list_tests[] = {
     INTEGRATION_TEST("T36.13", "a media without layers closes the list",             t36_14_a_media_without_layers_closes_the_list),
     INTEGRATION_TEST("T36.14", "the list answers the keyboard without closing",      t36_15_the_list_answers_the_keyboard),
     INTEGRATION_TEST("T36.15", "the highlight clears when the pointer leaves the list", t36_16_the_highlight_clears_when_the_pointer_leaves),
+    INTEGRATION_TEST("T36.16", "a layer flip keeps the focus on the list",             t36_17_a_flip_keeps_the_focus_on_the_list),
     TEST_TABLE_END,
 };

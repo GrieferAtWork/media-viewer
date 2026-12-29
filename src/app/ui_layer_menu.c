@@ -300,7 +300,6 @@ void layer_menu_pointer_up(LayerMenu* menu, int px, int py)
 
     if (menu_entries(menu)) {
         menu_repaint(menu);
-        gle_warnif(!app_SetFocus(window_app(menu->_owner_window), menu->_hwnd));
     } else {
         layer_menu_close(menu);
     }
