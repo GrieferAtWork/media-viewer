@@ -65,10 +65,11 @@ static void clear_rect(RECT* r) { r->left = r->right = r->top = r->bottom = 0; }
 
 /* The motion of the pan on both axes, in client pixels: every step kept in the
  * speed window weighed by how far back in it it happened. */
-static void pan_motion(const PanNav* nav, double* vx, double* vy)
+static void pan_motion(const PanNav* nav, double* vx, double* vy, double *vt)
 {
     *vx = 0.0;
     *vy = 0.0;
+    *vt = 0.0;
 
     const Config* cfg = window_config(nav->_owner_window);
     long long window_ms = cfg->pan_speed_window_ms;
@@ -77,11 +78,16 @@ static void pan_motion(const PanNav* nav, double* vx, double* vy)
     const unsigned long long newest = nav->_speed_ring[nav->_speed_head].tick;
 
     int at = nav->_speed_head;
+    unsigned long long prev_ms = newest;
     for (int i = 0; i < nav->_speed_count; ++i) {
-        long long age_ms = (long long)(newest - nav->_speed_ring[at].tick);
+        long long this_ms = nav->_speed_ring[at].tick;
+        long long delta_ms = prev_ms - this_ms;
+        long long age_ms = (long long)(newest - this_ms);
         if (age_ms >= window_ms) break;
+        prev_ms = this_ms;
         double weight = 1.0 - (double)age_ms / (double)window_ms;
 
+        *vt += (double)delta_ms * weight;
         *vx += (double)nav->_speed_ring[at].dx * weight;
         *vy += (double)nav->_speed_ring[at].dy * weight;
 
@@ -94,8 +100,8 @@ static void pan_motion(const PanNav* nav, double* vx, double* vy)
  * weight. The vertical motion counts toward nothing there. */
 static double pan_speed(const PanNav* nav)
 {
-    double vx, vy;
-    pan_motion(nav, &vx, &vy);
+    double vx, vy, vt;
+    pan_motion(nav, &vx, &vy, &vt);
 
     UINT dpi = window_dpi(nav->_owner_window);
     if (dpi == 0) dpi = 96;
@@ -164,8 +170,8 @@ static void start_coast(PanNav* nav)
     const Config* cfg = window_config(nav->_owner_window);
     if (cfg->pan_inertia_divisor <= 1.0) return;   /* nothing decays: it would never end */
 
-    double vx, vy;
-    pan_motion(nav, &vx, &vy);
+    double vx, vy, vt;
+    pan_motion(nav, &vx, &vy, &vt);
     vx /= cfg->pan_inertia_divisor;
     vy /= cfg->pan_inertia_divisor;
     if (coast_spent(vx, vy)) return;
