@@ -624,7 +624,7 @@ void render_refine(Render* r)
 #endif // !WITHOUT_TESTS
 
         if (sampled) {
-            gpu_refresh(render_gpu_visible(r));
+            if (gpu) gpu_refresh(gpu);
 #ifndef WITHOUT_TESTS
             r->_commit_count++;
 #endif // !WITHOUT_TESTS
