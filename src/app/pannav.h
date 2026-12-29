@@ -29,6 +29,13 @@ typedef enum PanDevice {
     PAN_DEVICE_TOUCHPAD    = 2
 } PanDevice;
 
+/* One step of a held pan: the x the view moved in client pixels and the moment it
+ * moved, so the steps of a pan can be weighed against how long ago they happened. */
+typedef struct PanStep {
+    long long          dx;    /* the x the pan stepped by */
+    unsigned long long tick;  /* GetTickCount64() of that step */
+} PanStep;
+
 /* The pan-navigate state of one window. Its members belong to pannav.c. */
 typedef struct PanNav {
     Window*   _owner_window;   /* [1..1] [const] the window whose view is panned */
@@ -41,7 +48,13 @@ typedef struct PanNav {
     RECT      _shown;          /* [valid_if(_preview)] the part of _rect on screen beside the media */
     RECT      _gap;            /* [valid_if(_preview)] the display background between the media and _rect */
     long long _shown_area;     /* [valid_if(_preview)] display-area pixels the preview takes */
-    bool      _crossed;        /* [valid_if(_preview)] _gap's centre lies on the media's far side of the display area */
+    double    _crossing;       /* [valid_if(_preview)] pixels: how far _gap's centre is past the middle of
+                                * the display area on the neighbour's side, negative while it falls short */
+    PanStep*  _speed_ring;     /* [0..1] [owned] [valid_if(_speed_cap > 0)] the steps of the held pan,
+                                * newest at _speed_head */
+    int       _speed_cap;      /* slots in _speed_ring: the history length the config asks for */
+    int       _speed_count;    /* [0.._speed_cap] filled slots */
+    int       _speed_head;     /* [valid_if(_speed_cap > 0)] slot of the newest step */
 } PanNav;
 
 /* Prepare the state of a window's pan navigation; the storage belongs to the caller. */
@@ -54,6 +67,11 @@ bool pannav_enabled(const Config* cfg, PanDevice device);
 /* A pan of `device` is about to move the view: while it is held the media may leave
  * its pane, and the neighbour beside it is painted. */
 void pannav_note_pan(PanNav* nav, PanDevice device);
+
+/* One step of the held pan: `dx` is the pixels the view was panned by. The steps
+ * of a pan are kept so the speed it ends with can weigh against the position it
+ * ended at. A step of a device whose gate is closed is not recorded. */
+void pannav_note_pan_delta(PanNav* nav, long long dx);
 
 /* The pan of `device` ended: the pan is brought back inside the pane limits, and the
  * neighbour is navigated to when the pan carried the gap between the media and the

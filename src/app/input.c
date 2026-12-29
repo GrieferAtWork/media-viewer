@@ -383,7 +383,8 @@ void input_handle_mouse_move(Window* win, int x, int y)
     if (x != in->_drag_x0 || y != in->_drag_y0) in->_drag_active = true;
     if (in->_drag_active) {
         /* The drag is a pan: it may navigate when the button comes up. */
-        pannav_note_pan(window_pannav(win), PAN_DEVICE_MOUSE);
+        PanNav* nav = window_pannav(win);
+        pannav_note_pan(nav, PAN_DEVICE_MOUSE);
 
         /* The media follows the pointer: every move shifts it by the distance
          * the pointer travelled. */
@@ -393,6 +394,7 @@ void input_handle_mouse_move(Window* win, int x, int y)
             Media* item = render_media(window_render(win));
             if (item) {
                 transform_pan(media_view(item), dx, dy);
+                pannav_note_pan_delta(nav, dx);
                 ui_invalidate(window_render(win));
             }
         }
@@ -526,6 +528,9 @@ void input_handle_mouse_up(Window* win, int x, int y)
 #ifndef WITHOUT_TESTS
         in->_drag_count++;
 #endif // !WITHOUT_TESTS
+        /* The release itself is the pan's last step: the pointer's jump from where
+         * the drag left it to where the button came up counts. */
+        pannav_note_pan_delta(window_pannav(win), x - in->_drag_x1);
         in->_drag_x1 = x;
         in->_drag_y1 = y;
         pannav_end_pan(window_pannav(win), PAN_DEVICE_MOUSE);

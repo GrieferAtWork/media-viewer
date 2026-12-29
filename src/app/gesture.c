@@ -47,6 +47,23 @@ static void forget_pan(Gesture* g)
     g->_pan_accum_y = 0;
 }
 
+/* The motion the contacts of the frame that ends a pan still make: the average of
+ * the x each of them travelled since the previous frame, in whole client pixels -
+ * the pan the frame would have made had the device still held it. */
+static int end_pan_delta(const Gesture* g, const GestureContact contacts[], int count)
+{
+    long long sum = 0;
+    int known = 0;
+    for (int i = 0; i < count && i < 2; ++i) {
+        const GestureContact* old = history_find(g, contacts[i].id);
+        if (!old) continue;
+        sum += contacts[i].x_mp - old->x_mp;
+        ++known;
+    }
+    if (!known) return 0;
+    return (int)llround((double)sum / (double)(known * MP_PER_PIXEL));
+}
+
 /* Is another packet of pointer input already sitting in the queue? */
 static bool more_pointer_packets(void)
 {
@@ -125,8 +142,12 @@ bool gesture_apply(Gesture* g, const GestureContact contacts[], int count,
      * screen, exactly two on the pad. */
     PanNav* nav = window_pannav(g->_owner_window);
     bool holding = (g->_device == PAN_DEVICE_TOUCHPAD) ? (count == 2) : (count > 0);
-    if (holding) pannav_note_pan(nav, g->_device);
-    else         pannav_end_pan(nav, g->_device);
+    if (holding) {
+        pannav_note_pan(nav, g->_device);
+    } else {
+        pannav_note_pan_delta(nav, end_pan_delta(g, contacts, count));
+        pannav_end_pan(nav, g->_device);
+    }
 
     bool applied = false;
     bool folded  = false;
@@ -165,6 +186,7 @@ bool gesture_apply(Gesture* g, const GestureContact contacts[], int count,
 
             if (view && (pan_x || pan_y)) {
                 transform_pan(view, (int)pan_x, (int)pan_y);
+                pannav_note_pan_delta(nav, pan_x);
                 applied = true;
             }
 

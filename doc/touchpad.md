@@ -134,5 +134,7 @@ as soon as a finger lifts or the pointer leaves the window.
 
 **Pan navigation**: the pad's gesture is tagged `PAN_DEVICE_TOUCHPAD`. While exactly
 two fingers are down `pannav_note_pan` opens the pan; a frame with fewer than two
-calls `pannav_end_pan`, which may step onto the previewed neighbour. The gate is
+calls `pannav_end_pan`, which may step onto the previewed neighbour. The frame that
+ends it still reports the motion its fingers made: it is the pan's last step. The
+x the view moved is handed to `pannav_note_pan_delta`. The gate is
 `pan-navigate-touchpad`. doc/pannav.md.

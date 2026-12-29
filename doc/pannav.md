@@ -2,7 +2,8 @@
 
 A pan that lifts the media out of its pane puts the view-order neighbour beside it.
 The pan steps onto that neighbour when the strip of display background between the
-media and the neighbour is carried past the middle of the display area.
+media and the neighbour is carried past the middle of the display area — the speed
+the pan ends with counts toward that as much as the position it ends at.
 
 ## The object
 
@@ -20,13 +21,35 @@ It is initialized with the window and finished with it.
 | `_shown` | `_rect` clipped to the display area |
 | `_gap` | the display-background strip between the media's edge and `_rect`, clipped to the display area |
 | `_shown_area` | pixels of `_shown` the media (and a description pane) do not cover |
-| `_crossed` | `_gap`'s centre is past the display area's centre on the neighbour's side |
+| `_crossing` | pixels: `_gap`'s centre past the display area's centre on the neighbour's side, negative while it falls short |
+| `_speed_ring` | `[0..1] [owned] [valid_if(_speed_cap > 0)]` the steps of the held pan (`PanStep`: the x the view moved, the `GetTickCount64()` of it), newest at `_speed_head` |
+| `_speed_cap` | slots in `_speed_ring`: the history length `pan-navigate-speed-history` asks for |
+| `_speed_count` | `[0.._speed_cap]` slots filled |
+| `_speed_head` | `[valid_if(_speed_cap > 0)]` slot of the newest step |
 
 ## Gates
 
 `pannav_enabled(cfg, device)` reads one key per device: `pan-navigate-touchscreen`
 (default true), `pan-navigate-mouse` (default false), `pan-navigate-touchpad`
 (default true). A disabled device pans as it always did: no preview, no navigation.
+
+## The speed a pan ends with
+
+Every step a held pan takes is recorded by `pannav_note_pan_delta(nav, dx)` — the
+x `transform_pan` moved the view by, in client pixels — with the moment it happened.
+A step of zero moves nothing and is not recorded.
+
+At the end of the pan the recorded steps add up to the speed the pan ends with: a
+step weighs `1/decay` for every half-life of age it has relative to the newest one
+(`pan-navigate-speed-decay`, `pan-navigate-speed-half-life-ms`), and only the newest
+`pan-navigate-speed-history` steps are kept. The sum is divided by the window's dpi
+(`* 96 / dpi`, so a high-dpi screen whose gestures cover more pixels for the same
+finger travel carries less weight) and multiplied by `pan-navigate-speed-weight`.
+Its sign is the direction the pan leaned: steps of a pan leaning left count as their
+opposite, so a pan that slides back before it ends loses the speed it built up.
+
+The pan steps onto the neighbour when `_crossing` plus that speed is greater than
+zero.
 
 ## Lifetime of a pan
 
@@ -40,11 +63,12 @@ It is initialized with the window and finished with it.
   pointer up, fewer than two fingers on the pad. It closes the rails
   (`transform_pan_free_end`), which snaps the media back to the closest horizontal
   position `pan-beyond-edges` allows unless that mode is `always`.
-- If `_crossed` and `_shown_area > 0`, the preview is handed to the pipeline and the
-  window navigates in `_side`; otherwise the preview is dropped and the device resumes.
-  A pan that steps nowhere repaints whenever the snap back moved the media or a
-  preview was on screen: nothing else repaints it, so without it the media keeps
-  showing the position the pan left it and the neighbour stays painted.
+- If `_crossing` plus the pan's ending speed is above zero and `_shown_area > 0`, the
+  preview is handed to the pipeline and the window navigates in `_side`; otherwise the
+  preview is dropped and the device resumes. A pan that steps nowhere repaints whenever
+  the snap back moved the media or a preview was on screen: nothing else repaints it, so
+  without it the media keeps showing the position the pan left it and the neighbour
+  stays painted.
 
 ## The preview
 
@@ -61,7 +85,7 @@ pass while a pan is active; it returns true when there is something to paint, an
   wide as the pane. The neighbour stands beyond that strip, so with `never` it appears
   at the pane edge as soon as the media moves at all, and with the other modes only once
   the media has started leaving the pane on the far side.
-- `_crossed` compares twice the centre of `_gap` with twice the middle of the display
+- `_crossing` compares twice the centre of `_gap` with twice the middle of the display
   area: for the neighbour ahead of the cursor the gap's centre is left of the middle,
   for the one behind it right of it.
 - Painting a neighbour writes over the display background beside the media rect, so

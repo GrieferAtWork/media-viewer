@@ -95,12 +95,10 @@ static void drag_left_button(Window* win, int dx)
     }
 }
 
-/* Let go of the held button where it was pressed. */
+/* Let go of the held button where the pointer stands. */
 static void release_left_button(Window* win)
 {
-    int mx0, my0, mx1, my1;
-    media_on_screen(win, &mx0, &my0, &mx1, &my1);
-    test_ui_mouse_up(win, (mx0 + mx1) / 2, (my0 + my1) / 2);
+    test_ui_mouse_up(win, test_input_cursor_x(win), test_input_cursor_y(win));
     test_input_pump(win);
 }
 
@@ -409,7 +407,7 @@ static void t44_8_the_pad_holds_two_fingers_and_steps_with_one(Window* win)
     expect(path && strcmp(path, a) == 0, "the pad preview shows \"%s\", not \"%s\"",
            path ? path : "(nothing)", a);
 
-    TouchPointerValue one[1] = { { 1, 400, 300, true } };
+    TouchPointerValue one[1] = { { 1, 700, 300, true } };
     touchpad_motion_apply(window_touchpad(win), 1, one, pad_w, pad_h);
     test_input_pump(win);
     expect(test_render_wait_idle(window_render(win), 2000), "the step never settled");
@@ -458,7 +456,7 @@ static void t44_9_a_finger_lift_off_steps_to_the_neighbour(Window* win)
     expect(path && strcmp(path, a) == 0, "the touch preview shows \"%s\", not \"%s\"",
            path ? path : "(nothing)", a);
 
-    POINT up = { cx + 250, cy };
+    POINT up = { cx + 400, cy };
     expect(app_ClientToScreen(test_app(), hwnd, &up) != FALSE, "the release point is not on screen");
     expect(app_PostMessageW(test_app(), hwnd, WM_POINTERUP,
                             MAKEWPARAM(1u, POINTER_MESSAGE_FLAG_INRANGE),
@@ -1310,6 +1308,161 @@ static void t44_25_a_preview_decodes_with_no_cache_room(Window* win)
     free(back); free(here); free(ahead);
 }
 
+/* How far the pan's gap centre is past the middle of the display area: negative
+ * while it falls short of it. */
+static double pan_crossing(Window* win)
+{
+    RECT gap;
+    BarAreas areas;
+    if (!preview_rect(win, NULL, NULL, &gap, NULL)) return 0.0;
+    test_client_areas(win, &areas);
+
+    int side = test_pannav_side(window_pannav(win));
+    double centre = (double)gap.left + gap.right;      /* twice the gap's centre */
+    double mid    = (double)areas.display.left + areas.display.right;
+
+    return (side < 0) ? (centre - mid) / 2.0 : (mid - centre) / 2.0;
+}
+
+/* A speed weight that makes a step of `step_px` pixels worth `worth_px`. */
+static void speed_weight(Window* win, double worth_px, double step_px)
+{
+    char text[40];
+    double dpi = (double)window_dpi(win);
+    sprintf(text, "%.6f", worth_px * dpi / (step_px * 96.0));
+    config_set(window_config(win), "pan-navigate-speed-weight", text);
+}
+
+/* -------------------------------------------------------------- T44.26 */
+
+/* With the ending speed worth nothing, a pan that stops short of the middle of the
+ * display area steps nowhere. */
+static void t44_26_a_pan_whose_speed_counts_nothing_stops_short(Window* win)
+{
+    Config* cfg = window_config(win);
+    char *a, *b, *c;
+    expect(three_stills(win, &a, &b, &c), "the first unit never came up");
+    test_config_set_bool(cfg, "pan-navigate-mouse", true);
+    config_set(cfg, "pan-beyond-edges", "always");
+    config_set(cfg, "pan-navigate-speed-weight", "0");
+
+    drag_left_button(win, -250);
+
+    long long shown_area;
+    bool crossed;
+    expect(preview_rect(win, NULL, &shown_area, NULL, &crossed), "the pan showed no preview");
+    expect(shown_area > 0 && !crossed, "this pan stands beside the media past the middle already");
+
+    Media* before = render_media(window_render(win));
+    release_left_button(win);
+    expect(render_media(window_render(win)) == before,
+           "a pan whose speed weighs nothing stepped onto a neighbour");
+
+    free(a); free(b); free(c);
+}
+
+/* -------------------------------------------------------------- T44.27 */
+
+/* The same pan, ending at the same place: the speed its last step carries is enough
+ * to push it onto the neighbour. */
+static void t44_27_the_speed_of_a_pan_carries_it_onto_the_neighbour(Window* win)
+{
+    Config* cfg = window_config(win);
+    char *a, *b, *c;
+    expect(three_stills(win, &a, &b, &c), "the first unit never came up");
+    test_config_set_bool(cfg, "pan-navigate-mouse", true);
+    config_set(cfg, "pan-beyond-edges", "always");
+    config_set(cfg, "pan-navigate-speed-history", "1");
+
+    drag_left_button(win, -250);
+
+    double short_by = -pan_crossing(win);
+    expect(short_by > 0.0, "the pan ends %f pixels past the middle of the display area", short_by);
+
+    /* Ten steps of 25 pixels: the newest one stands alone in the history. */
+    speed_weight(win, 2.0 * short_by, 25.0);
+
+    release_left_button(win);
+    expect(test_render_wait_idle(window_render(win), 2000), "the step never settled");
+
+    const char* now = media_current_path(render_media(window_render(win)));
+    expect(now && strcmp(now, c) == 0, "the speed of the pan left it on \"%s\" instead of \"%s\"",
+           now ? now : "(nothing)", c);
+
+    free(a); free(b); free(c);
+}
+
+/* -------------------------------------------------------------- T44.28 */
+
+/* A pan that slides back before it comes up: the step back is the newest one in the
+ * history and takes the forward speed away, so the pan steps nowhere. */
+static void t44_28_turning_back_takes_the_pan_speed_away(Window* win)
+{
+    Config* cfg = window_config(win);
+    char *a, *b, *c;
+    expect(three_stills(win, &a, &b, &c), "the first unit never came up");
+    test_config_set_bool(cfg, "pan-navigate-mouse", true);
+    config_set(cfg, "pan-beyond-edges", "always");
+    config_set(cfg, "pan-navigate-speed-history", "1");
+
+    drag_left_button(win, -250);
+
+    /* One step back: the pointer stands where the drag left it. */
+    test_ui_mouse_move(win, test_input_cursor_x(win) + 30, test_input_cursor_y(win));
+    test_input_pump(win);
+
+    double short_by = -pan_crossing(win);
+    expect(short_by > 0.0, "the turned-back pan ends %f pixels past the middle", short_by);
+
+    speed_weight(win, 2.0 * short_by, 30.0);
+
+    Media* before = render_media(window_render(win));
+    release_left_button(win);
+
+    expect(render_media(window_render(win)) == before,
+           "the pan stepped onto a neighbour although its newest step went back");
+    free(a); free(b); free(c);
+}
+
+/* -------------------------------------------------------------- T44.29 */
+
+/* The history length decides how far back the pan's motion counts: one step of 25
+ * pixels is worth three quarters of the distance the pan falls short, two of them
+ * carry it onto the neighbour. */
+static void t44_29_the_history_length_caps_the_pan_speed(Window* win)
+{
+    Config* cfg = window_config(win);
+    test_config_set_bool(cfg, "pan-navigate-mouse", true);
+    config_set(cfg, "pan-beyond-edges", "always");
+    config_set(cfg, "pan-navigate-speed-half-life-ms", "100000");
+
+    char *a, *b, *c;
+    expect(three_stills(win, &a, &b, &c), "the first unit never came up");
+
+    config_set(cfg, "pan-navigate-speed-history", "1");
+    drag_left_button(win, -250);
+
+    double short_by = -pan_crossing(win);
+    expect(short_by > 0.0, "the pan ends %f pixels past the middle of the display area", short_by);
+    speed_weight(win, 0.75 * short_by, 25.0);
+
+    Media* before = render_media(window_render(win));
+    release_left_button(win);
+    expect(render_media(window_render(win)) == before,
+           "a history of one step let the older steps of the pan count");
+
+    expect(three_stills(win, &a, &b, &c), "the order could not be shown again");
+    config_set(cfg, "pan-navigate-speed-history", "2");
+    drag_left_button(win, -250);
+    release_left_button(win);
+    expect(test_render_wait_idle(window_render(win), 2000), "the step never settled");
+
+    const char* now = media_current_path(render_media(window_render(win)));
+    expect(now && strcmp(now, c) == 0, "two steps of the pan did not carry it onto \"%s\"", c);
+
+    free(a); free(b); free(c);
+}
+
 const Test phase44_pannav_tests[] = {
     UNIT_TEST("T44.1",  "the three device gates decide who may pan-navigate",          t44_1_the_three_device_gates),
     INTEGRATION_TEST("T44.2", "a disabled device pans without a preview or a step",    t44_2_a_disabled_device_only_pans),
@@ -1336,5 +1489,9 @@ const Test phase44_pannav_tests[] = {
     INTEGRATION_TEST("T44.23", "a lifted finger leaves no neighbour behind",                     t44_23_a_lifted_finger_leaves_no_neighbour),
     INTEGRATION_TEST("T44.24", "a preview is sampled nearest whatever the downscale setting is",    t44_24_a_preview_is_sampled_nearest),
     INTEGRATION_TEST("T44.25", "a preview decodes even when the cache has no room for it",          t44_25_a_preview_decodes_with_no_cache_room),
+    INTEGRATION_TEST("T44.26", "a pan whose speed weighs nothing stops short of the middle",        t44_26_a_pan_whose_speed_counts_nothing_stops_short),
+    INTEGRATION_TEST("T44.27", "the speed a pan ends with carries it onto the neighbour",           t44_27_the_speed_of_a_pan_carries_it_onto_the_neighbour),
+    INTEGRATION_TEST("T44.28", "a pan that slides back before it ends steps nowhere",               t44_28_turning_back_takes_the_pan_speed_away),
+    INTEGRATION_TEST("T44.29", "the history length caps which steps count as the pan speed",        t44_29_the_history_length_caps_the_pan_speed),
     TEST_TABLE_END,
 };

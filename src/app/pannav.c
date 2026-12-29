@@ -12,6 +12,8 @@
 #include "util.h"
 #include "window.h"
 
+#include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 /* --------------------------------------------------------------------------
@@ -20,6 +22,23 @@
  * edge of the display area, and the pan ends on it once the gap between the two is
  * carried past the middle of the display area. doc/pannav.md.
  * -------------------------------------------------------------------------- */
+
+/* Room for `cap` steps of the pan's motion. false when the heap refused it. */
+static bool speed_ring_reserve(PanNav* nav, int cap)
+{
+    if (cap <= 0) return false;
+    if (nav->_speed_ring && nav->_speed_cap == cap) return true;
+
+    PanStep* ring = malloc(sizeof(PanStep) * (size_t)cap);
+    if (!ring) return false;
+
+    free(nav->_speed_ring);
+    nav->_speed_ring  = ring;
+    nav->_speed_cap   = cap;
+    nav->_speed_count = 0;
+    nav->_speed_head  = 0;
+    return true;
+}
 
 static long long rect_area(const RECT* r)
 {
@@ -39,6 +58,40 @@ static void rect_intersect(RECT* out, const RECT* a, const RECT* b)
 }
 
 static void clear_rect(RECT* r) { r->left = r->right = r->top = r->bottom = 0; }
+
+/* The weighted sum of the pan's recorded steps: a step weighs 1/decay for every
+ * half-life that has passed since the newest one. Returned in client pixels. */
+static double pan_speed(const PanNav* nav)
+{
+    const Config* cfg = window_config(nav->_owner_window);
+    double decay = cfg->pan_speed_decay;
+    long long half = cfg->pan_speed_half_life_ms;
+    if (decay <= 0.0 || half <= 0) return 0.0;
+
+    unsigned long long newest = nav->_speed_ring[nav->_speed_head].tick;
+
+    double total = 0.0;
+    int at = nav->_speed_head;
+    for (int i = 0; i < nav->_speed_count; ++i) {
+        double age = (double)(newest - nav->_speed_ring[at].tick);
+        total += (double)nav->_speed_ring[at].dx * pow(decay, -age / (double)half);
+        if (--at < 0) at = nav->_speed_cap - 1;
+    }
+
+    UINT dpi = window_dpi(nav->_owner_window);
+    if (dpi == 0) dpi = 96;
+
+    return total * 96.0 / (double)dpi * cfg->pan_speed_weight;
+}
+
+/* The speed the pan ends with, in the direction it leans: steps of a pan that
+ * leaned right (side -1) count as they are, steps of one that leaned left as their
+ * opposite. */
+static double end_speed(const PanNav* nav)
+{
+    if (nav->_speed_count <= 0) return 0.0;
+    return pan_speed(nav) * (double)(-nav->_side);
+}
 
 /* Let go of the preview: an object borrowed from a cache stays in its slot, one
  * this state made goes to a cache slot when one is free and is destroyed when none
@@ -63,7 +116,7 @@ static void drop_preview(PanNav* nav)
     clear_rect(&nav->_shown);
     clear_rect(&nav->_gap);
     nav->_shown_area = 0;
-    nav->_crossed = false;
+    nav->_crossing = 0.0;
 }
 
 bool pannav_enabled(const Config* cfg, PanDevice device)
@@ -91,6 +144,7 @@ void pannav_fini(PanNav* nav)
 {
     app_assert(nav != NULL);
     drop_preview(nav);
+    free(nav->_speed_ring);
     render_gpu_resume(window_render(nav->_owner_window));
     DBG_memset(nav, sizeof(PanNav));
 }
@@ -108,11 +162,29 @@ void pannav_note_pan(PanNav* nav, PanDevice device)
 
     nav->_active = true;
     nav->_side   = 0;
+    nav->_speed_count = 0;
+    nav->_speed_head  = 0;
+    speed_ring_reserve(nav, window_config(nav->_owner_window)->pan_speed_history);
 
     /* The neighbour is composed by the CPU: the pane's device is put aside until
      * the pan is over. */
     transform_pan_free_begin(media_view(item));
     render_gpu_suspend(render);
+}
+
+void pannav_note_pan_delta(PanNav* nav, long long dx)
+{
+    app_assert(nav != NULL);
+
+    /* A step that moves the view nothing is not motion. */
+    if (!nav->_active || dx == 0) return;
+
+    if (!speed_ring_reserve(nav, window_config(nav->_owner_window)->pan_speed_history)) return;
+
+    nav->_speed_head = (nav->_speed_head + 1) % nav->_speed_cap;
+    nav->_speed_ring[nav->_speed_head].dx   = dx;
+    nav->_speed_ring[nav->_speed_head].tick = GetTickCount64();
+    if (nav->_speed_count < nav->_speed_cap) ++nav->_speed_count;
 }
 
 void pannav_end_pan(PanNav* nav, PanDevice device)
@@ -129,7 +201,11 @@ void pannav_end_pan(PanNav* nav, PanDevice device)
     bool snapped = item ? transform_pan_free_end(media_view(item)) : false;
     bool preview_painted = nav->_shown_area > 0;
 
-    if (nav->_preview && nav->_preview_path && nav->_crossed && nav->_shown_area > 0) {
+    /* The pan steps onto the neighbour when the position it ended at, counted
+     * together with the speed it ended with in the direction it leaned, carries the
+     * gap's centre past the middle of the display area. */
+    if (nav->_preview && nav->_preview_path &&
+        nav->_crossing + end_speed(nav) > 0.0 && nav->_shown_area > 0) {
         /* An object the pan created joins the pipeline before the cursor moves, so
          * the navigation takes it over instead of decoding the entry again. One the
          * cache already holds is there already. */
@@ -164,7 +240,7 @@ bool pannav_preview(PanNav* nav, const BarAreas* areas, const PaneRect* pane,
     clear_rect(&nav->_shown);
     clear_rect(&nav->_gap);
     nav->_shown_area = 0;
-    nav->_crossed = false;
+    nav->_crossing = 0.0;
 
     if (!nav->_active) return false;
 
@@ -261,10 +337,13 @@ bool pannav_preview(PanNav* nav, const BarAreas* areas, const PaneRect* pane,
     RECT gap_rect = { (int)lo, display.top, (int)hi, display.bottom };
     nav->_gap = gap_rect;
 
-    /* Twice the centres, to keep them whole numbers. */
+    /* Twice the centres, to keep them whole numbers: half of the difference is how
+     * far the gap's centre is past the middle of the display area, on the neighbour's
+     * side of it. */
     long long gap_centre  = (long long)nav->_gap.left + nav->_gap.right;
     long long display_mid = (long long)display.left + display.right;
-    nav->_crossed = (side < 0) ? gap_centre > display_mid : gap_centre < display_mid;
+    nav->_crossing = (side < 0) ? (double)(gap_centre - display_mid) / 2.0
+                                : (double)(display_mid - gap_centre) / 2.0;
 
     rect_intersect(&nav->_shown, &nav->_rect, &display);
 
@@ -422,7 +501,7 @@ bool test_pannav_rects(const PanNav* nav, RECT* rect, RECT* shown, RECT* gap,
     if (shown)      *shown      = nav->_shown;
     if (gap)        *gap        = nav->_gap;
     if (shown_area) *shown_area = nav->_shown_area;
-    if (crossed)    *crossed    = nav->_crossed;
+    if (crossed)    *crossed    = nav->_crossing > 0.0;
     return true;
 }
 #endif // !WITHOUT_TESTS

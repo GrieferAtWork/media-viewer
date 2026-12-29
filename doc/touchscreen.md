@@ -65,7 +65,9 @@ the state that suppresses the wheel (`input_handle_mouse_wheel`).
 **Pan navigation**: a gesture carries the device it came from (`Gesture._device`,
 set by `gesture_init`). When contacts are down and that device's gate is on
 (`pan-navigate-touchscreen` here), `pannav_note_pan` opens the pan; when the last
-contact lifts, `pannav_end_pan` closes it and may navigate. doc/pannav.md.
+contact lifts, `pannav_end_pan` closes it and may navigate. The x the view moved by
+goes to `pannav_note_pan_delta`, and the frame that ends the pan carries the motion
+the contacts still made. doc/pannav.md.
 
 **Repaint**: a frame that changed the view marks it dirty, and `ui_invalidate()`
 runs only when the queue holds no further `WM_INPUT` or `WM_POINTERUPDATE` …
