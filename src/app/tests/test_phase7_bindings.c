@@ -14,6 +14,7 @@
 #include "../input.h"
 #include "../config.h"
 #include "../util.h"
+#include "../vieworder.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -101,9 +102,22 @@ static void t7_105_multimedia_keys(Window* win)
 static void t7_55_mouse_back_and_forward(Window* win)
 {
     require_fixture_seed8_png();
+    require_fixture_seed64_png();
+    require_fixture_seed16_png();
     bar_always(win);
     Frame* f = test_scene(win, "seed8.png", 600, 400);
     ui_invalidate(window_render(win));
+
+    /* Back/forward navigate: the order has to hold a neighbour on each side of
+     * the cursor for those commands to run at all. */
+    char* a = fixture_path("seed8.png");
+    char* b = fixture_path("seed64.png");
+    char* c = fixture_path("seed16.png");
+    const char* order[3] = { a, b, c };
+    vo_seed(window_view_order(win), order, 3, b);
+    free(a);
+    free(b);
+    free(c);
 
     int cw = 0, ch = 0;
     window_get_client_size(win, &cw, &ch);
@@ -551,6 +565,62 @@ static void t7_87_separator_gesture_area(void)
     test_config_clear_warnings(cfg);
 }
 
+/* -------------------------------------------------------------- T7.109 */
+
+/* The most specific area whose command can run takes the gesture: a click in the
+ * first quarter of the display runs the quarter binding and nothing above it, a
+ * click elsewhere on the display runs the display binding, and only a click in the
+ * band - which is neither display area - reaches the "anywhere" trigger. */
+static void t7_109_specific_area_wins(Window* win)
+{
+    require_fixture_seed8_png();
+    bar_always(win);
+    Frame* f = test_scene(win, "seed8.png", 800, 600);
+    ui_invalidate(window_render(win));
+
+    Config* cfg = window_config(win);
+    config_set(cfg, "bind-zoom-cycle", "left_click_on_display_left_quarter");
+    config_set(cfg, "bind-explorer",   "left_click");
+
+    int cw = 0, ch = 0;
+    window_get_client_size(win, &cw, &ch);
+    int band_top = test_band_top(win);
+    int y = band_top / 2;
+
+    int zoom_before = test_input_command_exec_count(win, CMD_ZOOM_CYCLE);
+    int pause_before = test_input_command_exec_count(win, CMD_PLAY_PAUSE);
+    int explorer_before = test_input_command_exec_count(win, CMD_SHOW_IN_EXPLORER);
+
+    test_ui_mouse_click(win, 1, y);
+    expect(test_input_command_exec_count(win, CMD_ZOOM_CYCLE) == zoom_before + 1,
+           "the click in the first quarter ran no quarter binding");
+    expect(test_input_command_exec_count(win, CMD_SHOW_IN_EXPLORER) == explorer_before,
+           "the quarter click also ran the anywhere binding");
+
+    /* The display area has its own binding (the default play/pause click), so the
+     * general "anywhere" one is skipped. */
+    test_ui_mouse_click(win, cw / 2, y);
+    expect(test_input_command_exec_count(win, CMD_ZOOM_CYCLE) == zoom_before + 1,
+           "the click in the middle ran the quarter binding");
+    expect(test_input_command_exec_count(win, CMD_PLAY_PAUSE) == pause_before + 1,
+           "the click in the middle ran no display binding");
+    expect(test_input_command_exec_count(win, CMD_SHOW_IN_EXPLORER) == explorer_before,
+           "the click in the middle also ran the anywhere binding");
+
+    /* The band is neither of the display areas: only the general trigger answers it. */
+    explorer_before = test_input_command_exec_count(win, CMD_SHOW_IN_EXPLORER);
+    pause_before = test_input_command_exec_count(win, CMD_PLAY_PAUSE);
+    test_ui_mouse_click(win, cw / 2, band_top + 2);
+    expect(test_input_command_exec_count(win, CMD_SHOW_IN_EXPLORER) == explorer_before + 1,
+           "the click inside the band ran no binding");
+    expect(test_input_command_exec_count(win, CMD_PLAY_PAUSE) == pause_before,
+           "the click inside the band ran the display binding");
+
+    config_set(cfg, "bind-explorer", "u");
+    config_set(cfg, "bind-zoom-cycle", "o");
+    test_frame_free(f);
+}
+
 const Test phase7_binding_tests[] = {
     INTEGRATION_TEST("T7.105", "the multimedia keys run their commands",                t7_105_multimedia_keys),
     INTEGRATION_TEST("T7.55", "the mouse back and forward buttons navigate",           t7_55_mouse_back_and_forward),
@@ -564,5 +634,6 @@ const Test phase7_binding_tests[] = {
     INTEGRATION_TEST("T7.85", "Explorer answers 'u' and the seek keys are bound", t7_85_explorer_and_seek_keys),
     INTEGRATION_TEST("T7.86", "the seek keys step an animation by the configured seconds", t7_86_seek_keys_step_an_animation),
     UNIT_TEST("T7.87", "the split-divider gesture area",                          t7_87_separator_gesture_area),
+    INTEGRATION_TEST("T7.109", "the most specific area that can run takes the gesture", t7_109_specific_area_wins),
     TEST_TABLE_END
 };

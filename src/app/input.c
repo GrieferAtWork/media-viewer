@@ -36,19 +36,100 @@ static bool key_binding_matches(const Binding* b, int vk, int mods)
 static bool gesture_binding_matches(const Binding* b, int gesture, int area)
 {
     if (b->kind != TRIG_MOUSE || b->code != gesture) return false;
-    return b->area == AREA_ANY || b->area == area;
+    return b->area == area;
 }
 
-/* Where a pointer's gesture lands: the split separator, the display area above the
- * control-bar band, or neither. The band is UI and the separator belongs to the
- * split, so neither counts as the media. */
-static int gesture_area(Window* win, int x, int y)
+/* Any part of the display area: the whole of it or one of its quarters. */
+static bool area_is_display(int area)
+{
+    return area == AREA_DISPLAY ||
+           area == AREA_DISPLAY_LEFT_QUARTER ||
+           area == AREA_DISPLAY_RIGHT_QUARTER;
+}
+
+/* The area above one in the ladder, -1 at the top of it. */
+static int area_above(int area)
+{
+    switch (area) {
+        case AREA_DISPLAY_LEFT_QUARTER:  return AREA_DISPLAY;
+        case AREA_DISPLAY_RIGHT_QUARTER: return AREA_DISPLAY;
+        case AREA_DISPLAY:               return AREA_ANY;
+        case AREA_SEPARATOR:             return AREA_ANY;
+        default:                        return -1;
+    }
+}
+
+/* Where a pointer's gesture lands: the split separator, the control-bar band
+ * (which is UI, not media), the first or last quarter of the display area, or the
+ * rest of the display area. */
+static int gesture_region(Window* win, int x, int y)
 {
     if (split_separator_grab(render_split(window_render(win)), x, y)) return AREA_SEPARATOR;
 
     int w = 0, h = 0;
     window_get_client_size(win, &w, &h);
-    return ui_bar_band_contains(window_bar(win), x, y, w, h) ? AREA_ANY : AREA_DISPLAY;
+
+    RECT band, display;
+    ui_bar_band_rect(window_bar(win), w, h, &band, &display);
+    if (band.right > band.left && band.bottom > band.top &&
+        x >= band.left && x < band.right && y >= band.top && y < band.bottom) return AREA_ANY;
+
+    int quarter = (display.right - display.left) / 4;
+    if (quarter > 0) {
+        if (x < display.left + quarter) return AREA_DISPLAY_LEFT_QUARTER;
+        if (x >= display.right - quarter) return AREA_DISPLAY_RIGHT_QUARTER;
+    }
+    return AREA_DISPLAY;
+}
+
+/* Whether the state on screen can carry a command right now. The same rules the
+ * control bar and the context menu use to grey a control out. */
+bool input_command_is_possible(Window* win, Command cmd)
+{
+    Render* r = window_render(win);
+    Media* item = render_media(r);
+    bool viewable = item && media_can_display(item);
+
+    switch (cmd) {
+        case CMD_PREV:              return vo_has_prev(window_view_order(win));
+        case CMD_NEXT:              return vo_has_next(window_view_order(win));
+        case CMD_ENTER_FULLSCREEN:  return !window_is_fullscreen(win);
+        case CMD_EXIT_FULLSCREEN:   return window_is_fullscreen(win);
+        case CMD_ZOOM_CYCLE:
+        case CMD_ZOOM_AUTO:
+        case CMD_ZOOM_FIT:
+        case CMD_ZOOM_FILL:
+        case CMD_ZOOM_HUNDRED:
+        case CMD_ZOOM_IN:
+        case CMD_ZOOM_OUT:          return viewable && media_kind(item) != KIND_TEXT;
+        case CMD_PAN_LEFT:
+        case CMD_PAN_RIGHT:
+        case CMD_PAN_UP:
+        case CMD_PAN_DOWN:          return viewable;
+        case CMD_AUTO_SEPARATOR:    return split_active(render_split(r));
+        /* The play/pause toggle is dispatched whatever is on screen: a still has
+         * nothing to run, the command simply does nothing. */
+        case CMD_PLAY:              return ui_bar_playable(window_bar(win)) &&
+                                          !ui_bar_playing(window_bar(win));
+        case CMD_PAUSE:             return ui_bar_playing(window_bar(win));
+        case CMD_PREV_FRAME:
+        case CMD_NEXT_FRAME:
+        case CMD_SEEK_BACK:
+        case CMD_SEEK_FORWARD:      return item && media_is_animated(item);
+        case CMD_VOLUME_UP:
+        case CMD_VOLUME_DOWN:
+        case CMD_VOLUME_MUTE:       return ui_bar_has_audio(window_bar(win));
+        case CMD_LAYERS:
+        case CMD_RESET_LAYERS:      return item && media_layer_count(item) > 0;
+        case CMD_OPEN_EXTERNALLY:
+        case CMD_RELOAD:
+        case CMD_SHOW_IN_EXPLORER:
+        case CMD_RENAME:
+        case CMD_COPY_FILENAME:
+        case CMD_COPY_REFERENCE:
+        case CMD_MOVE_TO_TRASH:     return item && media_current_path(item) != NULL;
+        default:                    return true;
+    }
 }
 
 static int run_key_bindings(Window* win, int vk, int mods)
@@ -66,20 +147,27 @@ static int run_key_bindings(Window* win, int vk, int mods)
     return ran;
 }
 
+/* A gesture runs every command bound to the most specific area it lands in whose
+ * command can run; when none of them can, the area above it is tried, and so on. */
 static int run_gesture_bindings(Window* win, int gesture, int x, int y)
 {
-    int area = gesture_area(win, x, y);
     const Config* c = window_config(win);
-    int ran = 0;
 
-    for (int cmd = 1; cmd < CMD_COUNT; ++cmd)
-        for (int i = 0; i < c->binding_count[cmd]; ++i)
-            if (gesture_binding_matches(&c->bindings[cmd][i], gesture, area)) {
-                input_execute_command(win, (Command)cmd);
-                ++ran;
-            }
+    for (int area = gesture_region(win, x, y); area >= 0; area = area_above(area)) {
+        int ran = 0;
 
-    return ran;
+        for (int cmd = 1; cmd < CMD_COUNT; ++cmd)
+            for (int i = 0; i < c->binding_count[cmd]; ++i)
+                if (gesture_binding_matches(&c->bindings[cmd][i], gesture, area) &&
+                    input_command_is_possible(win, (Command)cmd)) {
+                    input_execute_command(win, (Command)cmd);
+                    ++ran;
+                }
+
+        if (ran) return ran;
+    }
+
+    return 0;
 }
 
 /* -------------------------------------------------------------- modifiers */
@@ -608,7 +696,7 @@ void input_handle_middle_click(Window* win, int x, int y)
 {
     run_gesture_bindings(win, GEST_MIDDLE_CLICK, x, y);
 
-    if (gesture_area(win, x, y) != AREA_DISPLAY) return;
+    if (!area_is_display(gesture_region(win, x, y))) return;
 
     Input* in = window_input(win);
     in->_middle_zoom     = true;

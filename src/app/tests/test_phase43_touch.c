@@ -628,6 +628,112 @@ static void t43_18_the_double_tap_distance_is_the_double_click_rectangle(Window*
     test_frame_free(f);
 }
 
+/* -------------------------------------------------------------- T43.19 */
+
+/* The display area splits into quarters: a tap in the first quarter runs the
+ * binding for that quarter, one in the last the binding for that one, and a tap
+ * anywhere else the plain display binding. */
+static void t43_19_quarter_taps_run_their_own_bindings(Window* win)
+{
+    Frame* f = touch_scene(win, 800, 600);
+    Config* cfg = window_config(win);
+    config_set(cfg, "bind-zoom-in",   "tap_on_display_left_quarter");
+    config_set(cfg, "bind-zoom-out",  "tap_on_display_right_quarter");
+    config_set(cfg, "bind-explorer",  "tap_on_display");
+
+    BarAreas areas;
+    test_client_areas(win, &areas);
+    int w = areas.display.right - areas.display.left;
+    int y = (areas.display.top + areas.display.bottom) / 2;
+    expect(w >= 16, "the display area is only %d pixels wide", w);
+
+    touch_tap(win, 1, areas.display.left, y);
+    expect(test_input_command_exec_count(win, CMD_ZOOM_IN) == 1,
+           "the tap in the first quarter ran no quarter binding");
+    expect(test_input_command_exec_count(win, CMD_SHOW_IN_EXPLORER) == 0,
+           "the first-quarter tap fell back to the display binding");
+
+    touch_tap(win, 2, areas.display.left + w / 2, y);
+    expect(test_input_command_exec_count(win, CMD_ZOOM_IN) == 1,
+           "the tap in the middle ran the first-quarter binding");
+    expect(test_input_command_exec_count(win, CMD_SHOW_IN_EXPLORER) == 1,
+           "the tap in the middle ran no display binding");
+
+    touch_tap(win, 3, areas.display.right - 1, y);
+    expect(test_input_command_exec_count(win, CMD_ZOOM_OUT) == 1,
+           "the tap in the last quarter ran no quarter binding");
+    expect(test_input_command_exec_count(win, CMD_SHOW_IN_EXPLORER) == 1,
+           "the last-quarter tap fell back to the display binding");
+
+    test_frame_free(f);
+}
+
+/* -------------------------------------------------------------- T43.20 */
+
+/* A quarter with nothing bound to it is a display tap like any other. */
+static void t43_20_an_unbound_quarter_is_a_plain_display_tap(Window* win)
+{
+    Frame* f = touch_scene(win, 800, 600);
+    Config* cfg = window_config(win);
+    config_set(cfg, "bind-prev", "left");               /* the quarter trigger is gone */
+    config_set(cfg, "bind-zoom-cycle", "tap_on_display");
+
+    BarAreas areas;
+    test_client_areas(win, &areas);
+    int prev_before = test_input_command_exec_count(win, CMD_PREV);
+
+    touch_tap(win, 1, areas.display.left, (areas.display.top + areas.display.bottom) / 2);
+    expect(test_input_command_exec_count(win, CMD_PREV) == prev_before,
+           "the unbound quarter still ran a binding");
+    expect(test_input_command_exec_count(win, CMD_ZOOM_CYCLE) == 1,
+           "the quarter tap did not coalesce into the display tap");
+
+    test_frame_free(f);
+}
+
+/* -------------------------------------------------------------- T43.21 */
+
+/* A quarter binding whose command cannot run right now leaves the gesture to the
+ * area above it: Prev with no neighbour gives way to the display tap. */
+static void t43_21_a_quarter_tap_whose_command_cannot_run_falls_back(Window* win)
+{
+    require_fixture_seed64_png();
+    Frame* f = touch_scene(win, 800, 600);
+    Config* cfg = window_config(win);
+    config_set(cfg, "bind-zoom-cycle", "tap_on_display");   /* bind-prev keeps its quarter tap */
+
+    char* only  = fixture_path("seed8.png");
+    char* other = fixture_path("seed64.png");
+
+    BarAreas areas;
+    test_client_areas(win, &areas);
+    int x = areas.display.left;
+    int y = (areas.display.top + areas.display.bottom) / 2;
+
+    const char* one[1] = { only };
+    vo_seed(window_view_order(win), one, 1, only);          /* nothing before it */
+
+    int prev_before = test_input_command_exec_count(win, CMD_PREV);
+    touch_tap(win, 1, x, y);
+    expect(test_input_command_exec_count(win, CMD_PREV) == prev_before,
+           "Prev ran with no predecessor");
+    expect(test_input_command_exec_count(win, CMD_ZOOM_CYCLE) == 1,
+           "the quarter tap did not coalesce into the display tap");
+
+    const char* two[2] = { other, only };
+    vo_seed(window_view_order(win), two, 2, only);          /* a predecessor now */
+
+    touch_tap(win, 2, x, y);
+    expect(test_input_command_exec_count(win, CMD_PREV) == prev_before + 1,
+           "Prev did not run once a predecessor existed");
+    expect(test_input_command_exec_count(win, CMD_ZOOM_CYCLE) == 1,
+           "the display tap ran again after the quarter took over");
+
+    free(only);
+    free(other);
+    test_frame_free(f);
+}
+
 const Test phase43_touch_tests[] = {
     INTEGRATION_TEST("T43.1", "touch contacts are tracked",                         t43_1_contacts_are_tracked),
     INTEGRATION_TEST("T43.2", "one finger pans the view with its motion",           t43_2_one_finger_pans),
@@ -647,5 +753,8 @@ const Test phase43_touch_tests[] = {
     INTEGRATION_TEST("T43.16", "a tap in the band is not on the display",          t43_16_a_tap_in_the_band_is_not_on_the_display),
     REAL_INTEGRATION_TEST("T43.17", "a double tap on the split divider",           t43_17_a_double_tap_on_the_split_divider),
     INTEGRATION_TEST("T43.18", "the double-tap distance is the double-click rect",  t43_18_the_double_tap_distance_is_the_double_click_rectangle),
+    INTEGRATION_TEST("T43.19", "quarter taps run their own bindings",                t43_19_quarter_taps_run_their_own_bindings),
+    INTEGRATION_TEST("T43.20", "an unbound quarter is a plain display tap",          t43_20_an_unbound_quarter_is_a_plain_display_tap),
+    INTEGRATION_TEST("T43.21", "a quarter tap whose command cannot run falls back",  t43_21_a_quarter_tap_whose_command_cannot_run_falls_back),
     TEST_TABLE_END
 };

@@ -347,10 +347,22 @@ static void t11_11_keys_the_pane_does_not_consume(Window* win)
 static void t11_12_x_buttons_on_the_pane(Window* win)
 {
     require_fixture_notes_txt();
+    require_fixture_other_txt();
     Frame* f = test_scene(win, "notes.txt", 640, 400);
 
+    /* Back/forward navigate, so the order needs a neighbour on each side of the
+     * cursor (an open order does not wrap). */
+    require_fixture_seed8_png();
+    char* here   = fixture_path("notes.txt");
+    char* before = fixture_path("other.txt");
+    char* after  = fixture_path("seed8.png");
+    const char* order[3] = { before, here, after };
+    vo_seed(window_view_order(win), order, 3, here);
+    free(before);
+    free(after);
+
     HWND pane = test_textview_handle(render_textview(window_render(win)));
-    if (!pane) { test_frame_free(f); return; }
+    if (!pane) { free(here); test_frame_free(f); return; }
 
     int prev_before = test_input_command_exec_count(win, CMD_PREV);
     int next_before = test_input_command_exec_count(win, CMD_NEXT);
@@ -365,10 +377,16 @@ static void t11_12_x_buttons_on_the_pane(Window* win)
     expect(test_input_command_exec_count(win, CMD_NEXT) == next_before,
            "the button release ran a gesture too");
 
+    /* Navigating replaced the media, so the pane is fetched again: the loader may
+     * still be at work, and either way the window that answers is the current one. */
+    pane = test_textview_handle(render_textview(window_render(win)));
+    expect(pane != NULL, "the neighbour produced no pane to send to");
+
     app_SendMessageW(test_app(), pane, WM_XBUTTONDOWN, fwd, MAKELONG(120, 120));
     expect(test_input_command_exec_count(win, CMD_NEXT) == next_before + 1,
            "the forward button over the pane did not navigate");
 
+    free(here);
     test_frame_free(f);
 }
 

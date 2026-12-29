@@ -392,10 +392,15 @@ clears the modifier bits tracked from `VK_CONTROL`/`VK_SHIFT`/`VK_MENU` (the GUI
 so the caret keeps the arrow keys (`doc/textview.md`). Pointer gestures go through the same
 table: a left release, a double-click, the press or double-click of the right, middle
 or X button (`XBUTTON1` = back, `XBUTTON2` = forward), and a finger lift that never
-moved (tap, and double tap for a second tap of a pair - `doc/touchscreen.md`). `gesture_area()` classifies the
-pointer as `AREA_SEPARATOR` (within grab distance of a split separator), `AREA_DISPLAY`
-(above `ui_bar_band_top` and not on the separator) or `AREA_ANY` (the band), and a
-binding's area suffix decides which of them it matches. Bar buttons
+moved (tap, and double tap for a second tap of a pair - `doc/touchscreen.md`). `gesture_region()` classifies the
+pointer as `AREA_SEPARATOR` (within grab distance of a split separator), one of the
+two display quarters (`AREA_DISPLAY_LEFT_QUARTER`/`AREA_DISPLAY_RIGHT_QUARTER`), the
+rest of the display area (`AREA_DISPLAY`, above `ui_bar_band_top` and not on the
+separator) or `AREA_ANY` (the band). A binding's area suffix decides which of them it
+matches; the areas are a ladder from specific to general, and a gesture runs the
+bindings of the most specific area whose commands `input_command_is_possible()`
+accepts - Prev needs a neighbour, zoom needs media that shows something - falling to
+the area above it when none of them can run (`doc/config.md`). Bar buttons
 and menu items arrive as `WM_COMMAND` and resolve by control id; every path ends in
 `input_execute_command()`. The seek commands (`CMD_SEEK_BACK`/`CMD_SEEK_FORWARD`) move
 along the run by `seek-step-seconds` - `video_seek` for a video, `anim_seek_ms` for an

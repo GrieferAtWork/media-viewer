@@ -92,7 +92,9 @@ on top of the tap gesture, the way a mouse double-click runs its click gesture
 too. `_tap_x`, `_tap_y` and `_tap_tick` hold the last tap.
 
 Tap bindings are written like mouse ones: `tap_on_display`,
-`double_tap_on_split_divider`, `tap_anywhere` (doc/config.md).
+`double_tap_on_split_divider`, `tap_on_display_left_quarter`, `tap_anywhere`
+(doc/config.md). A tap whose area has no runnable binding coalesces to the area
+above it.
 
 ## Self-tests
 

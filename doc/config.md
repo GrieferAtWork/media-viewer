@@ -264,7 +264,7 @@ and warns.
 | Trigger | Written as |
 |---|---|
 | key | modifiers `ctrl`/`control`, `shift`, `alt`/`menu` joined by `+`, then exactly one key: a name (`left`, `f11`, `plus`, `media_next`), a single letter/digit, or a character (`,`, `.`, `+`) |
-| mouse or touch gesture | `left_click`, `right_click`, `middle_click`, `double_click`, `mouse_back`, `mouse_forward`, `tap`, `double_tap`, with optional suffix `_anywhere` (default), `_on_display` or `_on_split_divider` |
+| mouse or touch gesture | `left_click`, `right_click`, `middle_click`, `double_click`, `mouse_back`, `mouse_forward`, `tap`, `double_tap`, with optional suffix `_anywhere` (default), `_on_display`, `_on_display_left_quarter`, `_on_display_right_quarter` or `_on_split_divider` |
 | none | `none` or empty |
 
 Key names: arrows, `home`, `end`, `pageup`, `pagedown`, `esc`/`escape`, `space`,
@@ -277,8 +277,16 @@ the numpad operators, `media_play_pause`/`media_next`/`media_prev`/`media_stop`,
 
 A key trigger matches only with exactly its modifiers (`w` doesn't fire while Ctrl
 is held). `_on_display` limits a gesture to clicks above the control-bar band
-(`ui_bar_band_top`) and not on the split separator; `_on_split_divider` limits it
-to the pointer being within grab distance of that separator (`doc/split.md`).
+(`ui_bar_band_top`) and not on the split separator; `_on_display_left_quarter` /
+`_on_display_right_quarter` limit it to the first or last quarter of that display
+area; `_on_split_divider` limits it to the pointer being within grab distance of
+that separator (`doc/split.md`).
+
+Areas form a ladder, specific to general (`_on_display_left_quarter` → `_on_display`
+→ no suffix). A gesture runs every command bound to the most specific area it lands
+in **whose command can run right now**; when none of them can (unbound, or a state
+that makes it impossible — Prev with no neighbour, zoom with nothing on screen), the
+gesture coalesces to the area above it, and so on up to `_anywhere`.
 Binding a gesture takes over its default behaviour — a bound
 `right_click` no longer opens the context menu. The `apps` key opens the context
 menu as well, at the pointer when it is inside the client area and at its centre
@@ -287,7 +295,7 @@ wheel is not a binding: it always zooms about the cursor.
 
 | Key | Default triggers | Command |
 |---|---|---|
-| `bind-prev` / `bind-next` | `mouse_back, left, media_prev` / `mouse_forward, right, media_next` | prev / next media |
+| `bind-prev` / `bind-next` | `mouse_back, left, media_prev, tap_on_display_left_quarter` / `mouse_forward, right, media_next, tap_on_display_right_quarter` | prev / next media |
 | `bind-play-pause` | `space, k, left_click_on_display, tap_on_display, media_play_pause` | play/pause |
 | `bind-prev-frame` / `bind-next-frame` | `comma` / `period` | step one frame, pausing playback |
 | `bind-seek-back` / `bind-seek-forward` | `j` / `l` | jump `seek-step-seconds` along the run |

@@ -102,7 +102,7 @@ static const char* vk_to_name(int vk, char* letter)
 }
 
 /* Pointer gestures a binding can name. The area suffix is separate: "_anywhere"
- * (the default), "_on_display" and "_on_split_divider". */
+ * (the default), "_on_display", "_on_split_divider", or a quarter of the display. */
 static const struct { const char* name; int gesture; } g_gesture_names[] = {
     {"left_click",    GEST_LEFT_CLICK},
     {"right_click",   GEST_RIGHT_CLICK},
@@ -113,6 +113,26 @@ static const struct { const char* name; int gesture; } g_gesture_names[] = {
     {"tap",           GEST_TAP},
     {"double_tap",    GEST_DOUBLE_TAP},
 };
+
+/* Longest suffix first: the tail of the trigger decides the area. */
+static const struct { const char* suffix; int area; } g_area_suffixes[] = {
+    {"_on_display_left_quarter",  AREA_DISPLAY_LEFT_QUARTER},
+    {"_on_display_right_quarter", AREA_DISPLAY_RIGHT_QUARTER},
+    {"_on_split_divider",         AREA_SEPARATOR},
+    {"_on_display",               AREA_DISPLAY},
+    {"_anywhere",                 AREA_ANY},
+};
+
+static const char* area_suffix(int area)
+{
+    switch (area) {
+        case AREA_DISPLAY_LEFT_QUARTER:  return "_on_display_left_quarter";
+        case AREA_DISPLAY_RIGHT_QUARTER: return "_on_display_right_quarter";
+        case AREA_SEPARATOR:             return "_on_split_divider";
+        case AREA_DISPLAY:               return "_on_display";
+        default:                        return "";   /* AREA_ANY: no suffix */
+    }
+}
 
 static const char* gesture_name(int gesture)
 {
@@ -136,16 +156,15 @@ static bool parse_gesture(const char* text, Binding* out)
     size_t n = strlen(text);
     int area = AREA_ANY;
 
-    /* "mouse_back" and "mouse_back_anywhere" are the same trigger; the suffix
-     * limits the gesture to the display area or to the split separator. */
-    if (n > 17 && _stricmp(text + n - 17, "_on_split_divider") == 0) {
-        area = AREA_SEPARATOR;
-        n -= 17;
-    } else if (n > 11 && _stricmp(text + n - 11, "_on_display") == 0) {
-        area = AREA_DISPLAY;
-        n -= 11;
-    } else if (n > 9 && _stricmp(text + n - 9, "_anywhere") == 0) {
-        n -= 9;
+    /* "mouse_back" and "mouse_back_anywhere" are the same trigger; a suffix limits
+     * the gesture to the display area, one of its quarters, or the split separator. */
+    for (size_t i = 0; i != countof(g_area_suffixes); ++i) {
+        size_t len = strlen(g_area_suffixes[i].suffix);
+        if (n > len && _stricmp(text + n - len, g_area_suffixes[i].suffix) == 0) {
+            area = g_area_suffixes[i].area;
+            n -= len;
+            break;
+        }
     }
 
     char base[32];
@@ -247,9 +266,9 @@ bool binding_parse(const char* text, Binding* out, int* out_count)
 char* binding_trigger_text(const Binding* b)
 {
     if (b->kind == TRIG_MOUSE) {
-        if (b->area == AREA_DISPLAY)   return heap_format("%s_on_display", gesture_name(b->code));
-        if (b->area == AREA_SEPARATOR) return heap_format("%s_on_split_divider", gesture_name(b->code));
-        return heap_strdup(gesture_name(b->code));
+        const char* suffix = area_suffix(b->area);
+        if (!suffix[0]) return heap_strdup(gesture_name(b->code));
+        return heap_format("%s%s", gesture_name(b->code), suffix);
     }
 
     Buf mods;

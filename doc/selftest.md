@@ -20,7 +20,7 @@ tests the optimized build).
 | 4.5 | T4.16 – T4.28 | loader interface |
 | 5 | T5.1 – T5.20 | async loading, loader threads |
 | 6 | T6.1 – T6.47 | zoom/pan, resampling |
-| 7 | T7.1 – T7.107 | control bar, input dispatch, menu, zoom rules, glyphs/labels |
+| 7 | T7.1 – T7.109 | control bar, input dispatch, menu, zoom rules, glyphs/labels |
 | 8 | T8.1 – T8.80 | animation decoding, streaming, on-screen playback |
 | 9 | T9.1 – T9.9 | SVG |
 | 10 | T10.1 – T10.16 | view-order loading, Explorer integration, seed files |
@@ -55,7 +55,7 @@ tests the optimized build).
 | 40 | T40.1 – T40.10 | Session restore after a reboot |
 | 41 | T41.1 – T41.18 | PSD/PSB layer kinds |
 | 42 | T42.1 – T42.51 | GPU media rendering |
-| 43 | T43.1 – T43.18 | Touchscreen contacts, pan, pinch and taps |
+| 43 | T43.1 – T43.21 | Touchscreen contacts, pan, pinch and taps |
 | 44 | T44.1 – T44.46 | Pan navigation: neighbour previews, device gates, snap-back, the area comparison, the speed a pan ends with and the coast a pan that steps nowhere leaves |
 
 ## Waiting for asynchronous work

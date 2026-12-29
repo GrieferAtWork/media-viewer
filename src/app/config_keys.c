@@ -165,8 +165,8 @@ static const ConfigKey g_keys[] = {
 
     {"menu-items",            "Right-click menu",          CFG_LONG_STRING, MENU_LAYOUT_DEFAULT, OFF(menu_items),    0,      0,     false, false, {NULL}, 0, 0, "menu", "Menu", NULL},
 
-    {"bind-prev",             "Previous media",            CFG_BINDING, "mouse_back, left, media_prev",                  OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_PREV, "bindings", "Navigation", NULL},
-    {"bind-next",             "Next media",                CFG_BINDING, "mouse_forward, right, media_next",              OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_NEXT, "bindings", "Navigation", NULL},
+    {"bind-prev",             "Previous media",            CFG_BINDING, "mouse_back, left, media_prev, tap_on_display_left_quarter",  OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_PREV, "bindings", "Navigation", NULL},
+    {"bind-next",             "Next media",                CFG_BINDING, "mouse_forward, right, media_next, tap_on_display_right_quarter", OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_NEXT, "bindings", "Navigation", NULL},
     {"bind-play-pause",       "Play / pause",              CFG_BINDING, "space, k, left_click_on_display, tap_on_display, media_play_pause", OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_PLAY_PAUSE, "bindings", "Playback", NULL},
     {"bind-prev-frame",       "Previous frame",            CFG_BINDING, "comma",                                       OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_PREV_FRAME, "bindings", "Playback", NULL},
     {"bind-next-frame",       "Next frame",                CFG_BINDING, "period",                                      OFF(bindings), 0, 0, false, false, {NULL}, 0, CMD_NEXT_FRAME, "bindings", "Playback", NULL},

@@ -110,50 +110,16 @@ static bool menu_action_shown(const UIMenu* m, Command cmd)
     }
 }
 
-/* An entry is clickable only when the current state carries it: no neighbour, no
- * fullscreen to enter or leave, nothing on screen to pan or zoom. Reloading,
- * opening a file externally, revealing it in Explorer, renaming it and copying its
- * name need only the file. */
+/* An entry is clickable only when the current state carries it (input.c): no
+ * neighbour, no fullscreen to enter or leave, nothing on screen to pan or zoom.
+ * The dialog commands have no menu entry of their own. */
 static bool menu_action_clickable(const UIMenu* m, Command cmd)
 {
-    Render* r = window_render(m->_owner_window);
-    Media* item = render_media(r);
-    bool viewable = item && media_can_display(item);
-
     switch (cmd) {
-        case CMD_PREV:            return vo_has_prev(window_view_order(m->_owner_window));
-        case CMD_NEXT:            return vo_has_next(window_view_order(m->_owner_window));
-        case CMD_TOGGLE_FULLSCREEN: return true;
-        case CMD_ENTER_FULLSCREEN:  return !window_is_fullscreen(m->_owner_window);
-        case CMD_EXIT_FULLSCREEN:   return window_is_fullscreen(m->_owner_window);
-        case CMD_ZOOM_CYCLE:
-        case CMD_ZOOM_AUTO:
-        case CMD_ZOOM_FIT:
-        case CMD_ZOOM_FILL:
-        case CMD_ZOOM_HUNDRED:
-        case CMD_ZOOM_IN:
-        case CMD_ZOOM_OUT:        return viewable && media_kind(item) != KIND_TEXT;
-        case CMD_PAN_LEFT:
-        case CMD_PAN_RIGHT:
-        case CMD_PAN_UP:
-        case CMD_PAN_DOWN:        return viewable;
-        case CMD_AUTO_SEPARATOR:  return split_active(render_split(window_render(m->_owner_window)));
-        /* Of the two playback entries, only the one the state calls for runs:
-         * a running media has nothing to play, a stopped one nothing to pause. */
-        case CMD_PLAY:            return ui_bar_playable(window_bar(m->_owner_window)) &&
-                                     !ui_bar_playing(window_bar(m->_owner_window));
-        case CMD_PAUSE:           return ui_bar_playing(window_bar(m->_owner_window));
-        case CMD_OPEN_EXTERNALLY:
-        case CMD_RELOAD:
-        case CMD_SHOW_IN_EXPLORER:
-        case CMD_RENAME:
-        case CMD_COPY_FILENAME:
-        case CMD_COPY_REFERENCE:
-        case CMD_MOVE_TO_TRASH:   return item && media_current_path(item) != NULL;
         case CMD_RENAME_CONFIRM:
-        case CMD_RENAME_CANCEL:   return false;
+        case CMD_RENAME_CANCEL:
         case CMD_SETTINGS_CLOSE:  return false;
-        default:                  return true;
+        default:                  return input_command_is_possible(m->_owner_window, cmd);
     }
 }
 

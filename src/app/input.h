@@ -121,11 +121,19 @@ typedef enum MouseGesture {
 } MouseGesture;
 
 /* Where a gesture counts: anywhere in the window, on the media (never on the
- * control-bar band, never on the split separator), or on the split separator. */
+ * control-bar band, never on the split separator), on the split separator, or on
+ * the first or last quarter of the display area. A point in a specific area also
+ * sits in the areas above it in the ladder (the left quarter is on the display,
+ * the display is anywhere), so a gesture runs the bindings of the most specific
+ * area whose commands can run right now, and the area above it only when none of
+ * them can. */
 typedef enum TriggerArea {
     AREA_ANY = 0,
     AREA_DISPLAY = 1,
-    AREA_SEPARATOR = 2
+    AREA_SEPARATOR = 2,
+    AREA_DISPLAY_LEFT_QUARTER,
+    AREA_DISPLAY_RIGHT_QUARTER,
+    AREA_COUNT
 } TriggerArea;
 
 /* Modifier masks for a key binding. (winuser.h already uses MOD_* for menu
@@ -212,6 +220,12 @@ void input_reanchor_press(Window* win, int dx, int dy);
 bool input_middle_zoom_active(Window* win);
 
 void input_execute_command(Window* win, Command cmd);
+
+/* Whether the state on screen can carry a command right now: Prev needs a
+ * neighbour, zoom needs media that shows something. A gesture whose bound
+ * commands cannot run leaves the gesture unrun, so the binding of the area above
+ * it takes over. */
+bool input_command_is_possible(Window* win, Command cmd);
 
 
 #ifndef WITHOUT_TESTS

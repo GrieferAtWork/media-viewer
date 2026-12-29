@@ -178,8 +178,8 @@ static const struct { const char* key; const char* def; } g_documented[] = {
     {"touchpad-scale-x",      "1500"},
     {"touchpad-scale-y",      "1500"},
 
-    {"bind-prev",             "mouse_back, left, media_prev"},
-    {"bind-next",             "mouse_forward, right, media_next"},
+    {"bind-prev",             "mouse_back, left, media_prev, tap_on_display_left_quarter"},
+    {"bind-next",             "mouse_forward, right, media_next, tap_on_display_right_quarter"},
     {"bind-play-pause",       "space, k, left_click_on_display, tap_on_display, media_play_pause"},
     {"bind-prev-frame",       "comma"},
     {"bind-next-frame",       "period"},
@@ -371,8 +371,8 @@ static void t1_3_garbage_values(void)
            cfg->split_layout);
     expect(cfg->bar_thickness == 40, "bar-thickness became %d", cfg->bar_thickness);
     expect(key_is_bound_to(CMD_PREV, VK_LEFT, 0), "the rejected bind-prev changed the default");
-    expect(test_config_binding_count(cfg, CMD_PREV) == 3,
-           "the rejected bind-prev left %d triggers, expected the 3 defaults",
+    expect(test_config_binding_count(cfg, CMD_PREV) == 4,
+           "the rejected bind-prev left %d triggers, expected the 4 defaults",
            test_config_binding_count(cfg, CMD_PREV));
     expect(cfg->checker_tile == 16, "checker-tile became %d", cfg->checker_tile);
 
@@ -622,8 +622,8 @@ static void t1_9_bindings_remap(Window* win)
     int prev_before = test_input_command_exec_count(win, CMD_PREV);
 
     /* The documented default is a list: a key and a mouse gesture both run it. */
-    expect(test_config_binding_count(cfg, CMD_PREV) == 3,
-           "bind-prev carries %d triggers, expected 3", test_config_binding_count(cfg, CMD_PREV));
+    expect(test_config_binding_count(cfg, CMD_PREV) == 4,
+           "bind-prev carries %d triggers, expected 4", test_config_binding_count(cfg, CMD_PREV));
     test_ui_send_key(win, VK_LEFT);
     expect(test_input_command_exec_count(win, CMD_PREV) == prev_before + 1,
            "the default left-arrow trigger did not run prev");
@@ -676,6 +676,29 @@ static void t1_9_bindings_remap(Window* win)
     expect(gesture_is_bound_to(CMD_PREV, GEST_BACK_BUTTON, AREA_DISPLAY),
            "the reloaded list lost the mouse-back trigger");
     expect_value_text("bind-prev", "left, shift+right, mouse_back_on_display");
+
+    /* A quarter of the display is an area of its own, and its suffix round-trips. */
+    config_set(cfg, "bind-prev",
+               "tap_on_display_left_quarter, tap_on_display_right_quarter, tap");
+    config_save(cfg);
+    config_load_file(cfg, config_path(cfg));
+
+    expect(test_config_binding_count(cfg, CMD_PREV) == 3,
+           "the reloaded quarter list carries %d triggers",
+           test_config_binding_count(cfg, CMD_PREV));
+    expect(gesture_is_bound_to(CMD_PREV, GEST_TAP, AREA_DISPLAY_LEFT_QUARTER),
+           "the reloaded list lost the left-quarter tap");
+    expect(gesture_is_bound_to(CMD_PREV, GEST_TAP, AREA_DISPLAY_RIGHT_QUARTER),
+           "the reloaded list lost the right-quarter tap");
+    expect(gesture_is_bound_to(CMD_PREV, GEST_TAP, AREA_ANY),
+           "the reloaded list lost the plain tap");
+    expect_value_text("bind-prev",
+                      "tap_on_display_left_quarter, tap_on_display_right_quarter, tap");
+
+    /* The suffix belongs to a gesture, not to a bare name. */
+    expect(!config_set(cfg, "bind-prev", "tap_left_quarter"),
+           "a quarter suffix without a gesture was accepted");
+    config_set(cfg, "bind-prev", "left");
 }
 
 /* --------------------------------------------------------------- T1.11 */
