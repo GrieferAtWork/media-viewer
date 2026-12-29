@@ -11,13 +11,13 @@
 #include "stubs.h"
 #include "transform.h"
 #include "util.h"
+#include "dynlib/dwmapi.h"
 #include "window.h"
 
 #include <math.h>
 #include <limits.h>
 #include <stdlib.h>
 #include <string.h>
-#include <dwmapi.h>
 
 /* --------------------------------------------------------------------------
  * A pan that takes the media out of its pane puts the view-order neighbour beside it:
@@ -147,9 +147,12 @@ static UINT refresh_period_ms(Window* win)
     } else
 #endif
     {
+        const LibDwm* dwm = dwm_require();
+        if (!dwm) return 0;
+
         DWM_TIMING_INFO timing;
         timing.cbSize = sizeof timing;
-        if (FAILED(DwmGetCompositionTimingInfo(NULL, &timing))) return 0;
+        if (FAILED(dwm->GetCompositionTimingInfo(NULL, &timing))) return 0;
 
         num = timing.rateRefresh.uiNumerator;
         den = timing.rateRefresh.uiDenominator;

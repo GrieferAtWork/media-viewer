@@ -76,7 +76,7 @@
     <AvifLib>$(ProjectRoot)src\external\libavif\lib\libavif$(LibSuffix).lib</AvifLib>
     <Dav1dLib>$(ProjectRoot)src\external\libdav1d\lib\libdav1d$(LibSuffix).lib</Dav1dLib>
     <PsdLib>$(ProjectRoot)src\external\libopenpsd\lib\libopenpsd$(LibSuffix).lib</PsdLib>
-    <SystemLibs>user32.lib;gdi32.lib;kernel32.lib;shell32.lib;ole32.lib;comdlg32.lib;comctl32.lib;imm32.lib;oleaut32.lib;advapi32.lib;uuid.lib;dwmapi.lib</SystemLibs>
+    <SystemLibs>user32.lib;gdi32.lib;kernel32.lib;shell32.lib;ole32.lib;comdlg32.lib;comctl32.lib;imm32.lib;oleaut32.lib;advapi32.lib;uuid.lib</SystemLibs>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)'=='Debug'">

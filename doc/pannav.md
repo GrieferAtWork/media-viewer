@@ -75,7 +75,8 @@ A pan that ends short of the neighbour leaves the media moving on with the motio
 ended with, on both axes. `start_coast` divides the x/y sums of the last steps by the
 milliseconds those steps span, weighted the same way, scales that pixels-per-ms figure
 to one tick, divides each axis by `pan-inertia-divisor` and arms a `SetTimer` on the
-window whose period is one screen refresh (`DwmGetCompositionTimingInfo`, floored at
+window whose period is one screen refresh (`GetCompositionTimingInfo` through the
+lazy `dwmapi.dll` binding in `src/app/dynlib/dwmapi.c`, floored at
 `USER_TIMER_MINIMUM`, 16 ms when DWM has no answer). Steps inside one millisecond span
 no time at all: their sums stand for one inertia interval's motion. The timer's id is the `PanNav`
 pointer; its `TIMERPROC` calls `pannav_coast_tick(nav, app_GetTickCount64())`. Nothing
