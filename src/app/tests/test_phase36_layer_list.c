@@ -367,16 +367,33 @@ static void t36_6_a_release_on_the_button_keeps_the_list_open(Window* win)
     test_input_pump(win);
     expect(layer_menu_is_open(list), "the release on the button closed the list");
 
-    /* The list is standing: a click on an entry flips it and ends the list. */
+    /* The list is standing: a click on an entry flips it and stays up. */
     int ex = 0, ey = 0;
     entry_point(list, 2, &ex, &ey);
     bool before = media_layer_visible(render_media(r), 2);
+    int icon_before = test_layer_menu_entry_icon(list, 2);
     test_ui_mouse_click(win, ex, ey);
     test_input_pump(win);
 
-    expect(!layer_menu_is_open(list), "the click on entry 2 left the list standing");
+    expect(layer_menu_is_open(list), "the click on entry 2 closed the list");
     expect(media_layer_visible(render_media(r), 2) != before,
            "the click on entry 2 left layer 2 as it was");
+    expect(test_layer_menu_entry_icon(list, 2) != icon_before,
+           "entry 2 still carries glyph %d after the flip", icon_before);
+    expect(test_layer_menu_hot_entry(list) == 2,
+           "the entry the pointer clicked is highlighted %d", test_layer_menu_hot_entry(list));
+
+    /* A press on the button while the list stands takes it down. */
+    press_layer_button(win, &px, &py);
+    test_input_pump(win);
+    expect(!layer_menu_is_open(list), "the press on the standing list left it open");
+
+    /* The same press reaching the window rather than the control does the same. */
+    test_ui_bar_press(window_bar(win), SLOT_LAYERS, px, py);
+    test_input_pump(win);
+    expect(layer_menu_is_open(list), "the press did not open the layer list again");
+    test_ui_mouse_down(win, px, py);
+    expect(!layer_menu_is_open(list), "the press on the window left the standing list open");
 
     test_frame_free(f);
 }
@@ -533,6 +550,111 @@ static void t36_12_a_list_too_big_for_the_window_still_opens(Window* win)
     test_frame_free(f);
 }
 
+/* ----------------------------------------- T36.12 a standing list keeps a drag */
+
+static void t36_13_a_standing_list_survives_a_drag(Window* win)
+{
+    require_fixture_pdn_names();
+    bar_on(win);
+
+    Frame* f = test_scene(win, "pdn_names.pdn", 700, 500);
+    Render* r = window_render(win);
+    LayerMenu* list = window_layer_menu(win);
+
+    int px = 0, py = 0;
+    press_layer_button(win, &px, &py);
+    test_ui_mouse_up(win, px, py);
+    test_input_pump(win);
+    expect(layer_menu_is_open(list), "the click on the button closed the list");
+
+    /* The pointer is already in the list: a press there, a move to the entry next
+     * to it, a release there. Only the entry it comes up on flips. */
+    int ax = 0, ay = 0, bx = 0, by = 0;
+    entry_point(list, 0, &ax, &ay);
+    entry_point(list, 1, &bx, &by);
+
+    bool before0 = media_layer_visible(render_media(r), 0);
+    bool before1 = media_layer_visible(render_media(r), 1);
+
+    test_ui_mouse_down(win, ax, ay);
+    test_input_pump(win);
+    test_ui_mouse_move(win, bx, by);
+    test_ui_mouse_up(win, bx, by);
+
+    expect(layer_menu_is_open(list), "the drag over a standing list closed it");
+    expect(media_layer_visible(render_media(r), 1) != before1,
+           "the release over entry 1 left layer 1 as it was");
+    expect(media_layer_visible(render_media(r), 0) == before0,
+           "the press over entry 0 flipped layer 0");
+
+    test_frame_free(f);
+}
+
+/* --------------------------------------- T36.13 a media without layers closes it */
+
+static void t36_14_a_media_without_layers_closes_the_list(Window* win)
+{
+    require_fixture_pdn_names();
+    require_fixture_seed64_png();
+    bar_on(win);
+
+    Frame* f = test_scene(win, "pdn_names.pdn", 700, 500);
+    LayerMenu* list = window_layer_menu(win);
+
+    int px = 0, py = 0;
+    press_layer_button(win, &px, &py);
+    expect(layer_menu_is_open(list), "the press did not open the layer list");
+
+    char* path = fixture_path("seed64.png");
+    expect(test_render_load(window_render(win), path), "seed64.png could not be loaded");
+    free(path);
+    test_input_pump(win);
+
+    Frame* shot = test_frame_capture(win, window_render(win));
+    if (shot) test_frame_free(shot);
+
+    expect(!layer_menu_is_open(list), "the list stood over a media with no layers");
+
+    test_frame_free(f);
+}
+
+/* ------------------------------------------ T36.14 the list answers the keyboard */
+
+static void t36_15_the_list_answers_the_keyboard(Window* win)
+{
+    require_fixture_pdn_names();
+    bar_on(win);
+
+    Frame* f = test_scene(win, "pdn_names.pdn", 700, 500);
+    Render* r = window_render(win);
+    LayerMenu* list = window_layer_menu(win);
+
+    int px = 0, py = 0;
+    press_layer_button(win, &px, &py);
+    HWND popup = test_layer_menu_handle(list);
+    expect(popup != NULL, "the list has no window");
+
+    app_PostMessageW(test_app(), popup, WM_KEYDOWN, VK_DOWN, 0);
+    app_PostMessageW(test_app(), popup, WM_KEYDOWN, VK_DOWN, 0);
+    test_input_pump(win);
+    expect(test_layer_menu_hot_entry(list) == 1,
+           "two Down keys put the cursor on entry %d", test_layer_menu_hot_entry(list));
+
+    bool before = media_layer_visible(render_media(r), 1);
+    app_PostMessageW(test_app(), popup, WM_KEYDOWN, VK_RETURN, 0);
+    test_input_pump(win);
+
+    expect(layer_menu_is_open(list), "Enter closed the list");
+    expect(media_layer_visible(render_media(r), 1) != before,
+           "Enter on entry 1 left layer 1 as it was");
+
+    app_PostMessageW(test_app(), popup, WM_KEYDOWN, VK_ESCAPE, 0);
+    test_input_pump(win);
+    expect(!layer_menu_is_open(list), "Escape left the list standing");
+
+    test_frame_free(f);
+}
+
 const Test phase36_layer_list_tests[] = {
     INTEGRATION_TEST("T36.1",  "the layer button comes with layered media",        t36_1_the_layer_button_comes_with_layered_media),
     INTEGRATION_TEST("T36.2",  "the layer button stands apart at the end of the band", t36_2_the_layer_button_stands_apart_at_the_end),
@@ -545,5 +667,8 @@ const Test phase36_layer_list_tests[] = {
     INTEGRATION_TEST("T36.9",  "the list follows the media on screen",             t36_10_the_list_follows_the_media),
     INTEGRATION_TEST("T36.10", "a narrow band drops the layer button",             t36_11_a_narrow_band_drops_the_layer_button),
     INTEGRATION_TEST("T36.11", "a list too big for the window still opens",          t36_12_a_list_too_big_for_the_window_still_opens),
+    INTEGRATION_TEST("T36.12", "a standing list survives a press-move-release inside it", t36_13_a_standing_list_survives_a_drag),
+    INTEGRATION_TEST("T36.13", "a media without layers closes the list",             t36_14_a_media_without_layers_closes_the_list),
+    INTEGRATION_TEST("T36.14", "the list answers the keyboard without closing",      t36_15_the_list_answers_the_keyboard),
     TEST_TABLE_END,
 };

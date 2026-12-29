@@ -683,12 +683,15 @@ static LRESULT CALLBACK bar_button_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
 
         if (c && c->_command == CMD_LAYERS &&
             control_is_shown(c->_hwnd) && app_IsWindowEnabled(window_app(bar->_owner_window), c->_hwnd)) {
-            /* The press is handed to the list: the pointer carries it onto an
-             * entry and releases there. The window takes the capture, so the
-             * pointer keeps reporting moves over the list. */
-            layer_menu_open(list, c->_x + LOWORD(lp), c->_y + HIWORD(lp));
-            HWND parent = window_handle(bar->_owner_window);
-            if (parent) gle_warnif(!app_SetCapture(window_app(bar->_owner_window), parent));
+            /* The press toggles the list. Opening it hands the press to the list:
+             * the pointer carries it onto an entry and releases there. The window
+             * takes the capture, so the pointer keeps reporting moves over the list. */
+            bool held = !layer_menu_is_open(list);
+            layer_menu_toggle(list, c->_x + LOWORD(lp), c->_y + HIWORD(lp), held);
+            if (held) {
+                HWND parent = window_handle(bar->_owner_window);
+                if (parent) gle_warnif(!app_SetCapture(window_app(bar->_owner_window), parent));
+            }
             return 0;
         }
 

@@ -101,13 +101,19 @@ bool render_poll(Render* r)
 {
     bool stages = split_poll(&r->_pipeline);
     bool frames = split_harvest_frames(&r->_pipeline);
+    layer_menu_sync(window_layer_menu(r->_owner_window));
     return stages || frames;
 }
 
 /* Only the published stages: a media finished decoding, or the "Loading..."
  * overlay appeared or went away. A repaint for one of those reasons never takes
  * a frame out of the playback queue. */
-bool render_apply_stages(Render* r) { return split_poll(&r->_pipeline); }
+bool render_apply_stages(Render* r)
+{
+    bool stages = split_poll(&r->_pipeline);
+    layer_menu_sync(window_layer_menu(r->_owner_window));
+    return stages;
+}
 
 /* The pane renderer follows the media painting the pane: the key of that media's
  * type decides whether its rect is drawn by the device, and a type set to `none`
@@ -678,6 +684,7 @@ void ui_invalidate(Render* r)
     render_stage(r);
     render_commit(r);
     render_refine(r);
+    layer_menu_sync(window_layer_menu(r->_owner_window));
     ui_bar_repaint(window_bar(r->_owner_window));
 }
 

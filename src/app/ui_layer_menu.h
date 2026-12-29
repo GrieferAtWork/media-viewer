@@ -17,9 +17,9 @@ struct Media;
 /* --------------------------------------------------------------------------
  * ui_layer_menu.c - the layer list the control bar's Layers button opens: a
  * popup window inside the client area holding one entry per layer of the media
- * on screen, lettered like an entry of the right-click menu. A press on the
- * button hands that press to the list, so the pointer can be carried onto an
- * entry and released there. doc/rendering.md.
+ * on screen, lettered like an entry of the right-click menu. The button's press
+ * toggles it; the press that opened it can be carried onto an entry and
+ * released there. doc/rendering.md.
  * -------------------------------------------------------------------------- */
 
 /* A layer list instance: the popup, its entries and the entry the pointer is on. */
@@ -31,6 +31,7 @@ typedef struct LayerMenu {
     int        _count;          /* entries in _entries */
     int        _item_h;         /* [valid_if(_count > 0)] entry height, device px */
     int        _hot;            /* entry the pointer or the keyboard cursor is on; -1 for none */
+    bool       _press_open;     /* the pointer press that opened the list is still held */
     int        _anchor_x;       /* [valid_if(_hwnd != NULL)] the press point the list opened at */
     int        _anchor_y;       /* likewise */
     struct Media* _media;       /* [0..1] the item the entries were built from */
@@ -44,11 +45,17 @@ void layer_menu_fini(LayerMenu* menu);
 
 bool layer_menu_is_open(const LayerMenu* menu);
 
-/* Show the list for the media on screen, anchored at the press point (client px). */
-void layer_menu_open(LayerMenu* menu, int press_x, int press_y);
+/* Close the list when it stands, show it when it does not, anchored at the press
+ * point (client px). `press_held` marks the press that opened it as still down:
+ * a release inside the list then ends the list. */
+void layer_menu_toggle(LayerMenu* menu, int press_x, int press_y, bool press_held);
 
 /* Hide the list and release the popup. Safe when it is already closed. */
 void layer_menu_close(LayerMenu* menu);
+
+/* Re-read the entries from the media on screen; a media without layers closes
+ * the list. Does nothing while the list is closed. */
+void layer_menu_sync(LayerMenu* menu);
 
 /* Pointer events in client coordinates. True when the list took the event. */
 bool layer_menu_pointer_down(LayerMenu* menu, int x, int y);

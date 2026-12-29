@@ -184,6 +184,16 @@ Seen once in a release run of the whole suite (the debug run and a solo release 
 of the test pass); the audio pump's decoded sample reaches the sink after the test
 looks at it.
 
+### T16.9
+
+```
+  FAIL  T16.9    the freed worker did not start the next slot
+```
+
+Seen once in a full debug run of the suite; a solo run and a run of the phase pass.
+The slot whose worker was freed is handed to the next decode on the loader thread,
+which the test reads before that hand-over lands.
+
 ### T35.9
 
 ```

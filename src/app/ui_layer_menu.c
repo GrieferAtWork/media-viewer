@@ -106,23 +106,32 @@ static void menu_window_pos(LayerMenu* m)
     gle_warnif(!app_SetWindowPos(window_app(m->_owner_window), m->_hwnd, HWND_TOP, origin.x, origin.y, m->_w, m->_h, 0));
 }
 
+/* Re-read the entries of the media on screen. False when it has no layers. */
+static bool menu_entries(LayerMenu* m)
+{
+    app_assert(m != NULL);
+
+    Media* item = render_media(window_render(m->_owner_window));
+    if (!item || media_layer_count(item) <= 0) return false;
+
+    int count = 0;
+    MenuEntry* entries = ui_menu_layer_entries(window_menu(m->_owner_window), &count);
+    if (count <= 0) { menu_layout_free(entries, count); return false; }
+
+    menu_layout_free(m->_entries, m->_count);
+    m->_entries = entries;
+    m->_count   = count;
+    m->_media   = item;
+    return true;
+}
+
 /* Rebuild the entries and the popup for the media on screen. */
 static void menu_show(LayerMenu* m, int press_x, int press_y)
 {
     app_assert(m != NULL);
 
-    Media* item = render_media(window_render(m->_owner_window));
-    if (!item || media_layer_count(item) <= 0) return;
+    if (!menu_entries(m)) return;
 
-    UIMenu* menu = window_menu(m->_owner_window);
-    int count = 0;
-    MenuEntry* entries = ui_menu_layer_entries(menu, &count);
-    if (count <= 0) { menu_layout_free(entries, count); return; }
-
-    menu_layout_free(m->_entries, m->_count);
-    m->_entries    = entries;
-    m->_count      = count;
-    m->_media      = item;
     m->_hot        = -1;
     m->_anchor_x   = press_x;
     m->_anchor_y   = press_y;
@@ -166,14 +175,14 @@ static void menu_show(LayerMenu* m, int press_x, int press_y)
 }
 
 /* The entries follow the media: a different item on screen rebuilds the list. */
-static void menu_sync(LayerMenu* m)
+void layer_menu_sync(LayerMenu* m)
 {
+    app_assert(m != NULL);
     if (!m->_hwnd) return;
     if (render_media(window_render(m->_owner_window)) == m->_media) return;
 
     layer_menu_close(m);
-    Media* item = render_media(window_render(m->_owner_window));
-    if (item && media_layer_count(item) > 0) menu_show(m, m->_anchor_x, m->_anchor_y);
+    if (render_media(window_render(m->_owner_window))) menu_show(m, m->_anchor_x, m->_anchor_y);
 }
 
 /* Tear the list down; `give_back_focus` hands the focus to the owner window. */
@@ -185,11 +194,12 @@ static void menu_close(LayerMenu* menu, bool give_back_focus)
         gle_warnif(!app_DestroyWindow(window_app(menu->_owner_window), hwnd));
     }
     menu_layout_free(menu->_entries, menu->_count);
-    menu->_entries = NULL;
-    menu->_count   = 0;
-    menu->_item_h  = 0;
-    menu->_hot     = -1;
-    menu->_media   = NULL;
+    menu->_entries    = NULL;
+    menu->_count      = 0;
+    menu->_item_h     = 0;
+    menu->_hot        = -1;
+    menu->_press_open = false;
+    menu->_media      = NULL;
 
     if (!give_back_focus) return;
     HWND parent = window_handle(menu->_owner_window);
@@ -219,10 +229,13 @@ bool layer_menu_is_open(const LayerMenu* menu)
     return menu->_hwnd != NULL;
 }
 
-void layer_menu_open(LayerMenu* menu, int press_x, int press_y)
+void layer_menu_toggle(LayerMenu* menu, int press_x, int press_y, bool press_held)
 {
     app_assert(menu != NULL);
+    if (menu->_hwnd) { layer_menu_close(menu); return; }
+
     menu_show(menu, press_x, press_y);
+    menu->_press_open = (menu->_hwnd != NULL) && press_held;
 }
 
 void layer_menu_close(LayerMenu* menu)
@@ -236,7 +249,7 @@ bool layer_menu_pointer_down(LayerMenu* menu, int x, int y)
     app_assert(menu != NULL);
     if (!menu->_hwnd) return false;
 
-    menu_sync(menu);
+    layer_menu_sync(menu);
     if (!menu->_hwnd) return false;
 
     int hit = menu_hit(menu, x, y);
@@ -252,7 +265,7 @@ bool layer_menu_pointer_up(LayerMenu* menu, int x, int y)
     app_assert(menu != NULL);
     if (!menu->_hwnd) return false;
 
-    menu_sync(menu);
+    layer_menu_sync(menu);
     if (!menu->_hwnd) return false;
 
     int hit = menu_hit(menu, x, y);
@@ -261,15 +274,33 @@ bool layer_menu_pointer_up(LayerMenu* menu, int x, int y)
          * anywhere else is a click outside it. */
         int bx = 0, by = 0, bw = 0, bh = 0;
         if (ui_bar_control_box(window_bar(menu->_owner_window), SLOT_LAYERS, &bx, &by, &bw, &bh) &&
-            x >= bx && x < bx + bw && y >= by && y < by + bh)
+            x >= bx && x < bx + bw && y >= by && y < by + bh) {
+            menu->_press_open = false;
             return false;
+        }
 
         layer_menu_close(menu);
         return false;
     }
 
+    /* The release of the press that opened the list ends it; a press started
+     * while the list already stood only flips the entry it landed on. */
+    bool opened_by_press = menu->_press_open;
+    menu->_press_open = false;
+
     menu->_hot = hit;
     input_handle_command(menu->_owner_window, (int)(MENU_LAYER_ID_BASE + hit), BN_CLICKED);
+
+    if (!opened_by_press) {
+        if (menu_entries(menu)) {
+            menu_repaint(menu);
+            gle_warnif(!app_SetFocus(window_app(menu->_owner_window), menu->_hwnd));
+        } else {
+            layer_menu_close(menu);
+        }
+        return true;
+    }
+
     layer_menu_close(menu);
     return true;
 }
@@ -279,7 +310,7 @@ bool layer_menu_pointer_move(LayerMenu* menu, int x, int y)
     app_assert(menu != NULL);
     if (!menu->_hwnd) return false;
 
-    menu_sync(menu);
+    layer_menu_sync(menu);
     if (!menu->_hwnd) return false;
 
     int hit = menu_hit(menu, x, y);
@@ -379,7 +410,8 @@ static LRESULT CALLBACK layer_menu_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
                 if (menu->_hot >= 0 && menu->_hot < menu->_count) {
                     input_handle_command(menu->_owner_window,
                                         (int)(MENU_LAYER_ID_BASE + menu->_hot), BN_CLICKED);
-                    layer_menu_close(menu);
+                    if (menu_entries(menu)) menu_repaint(menu);
+                    else layer_menu_close(menu);
                 }
                 return 0;
             }

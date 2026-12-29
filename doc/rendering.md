@@ -366,15 +366,18 @@ inside the client area when the client area is big enough for the list; otherwis
 list hangs out of the window.
 
 `WM_LBUTTONDOWN` on the layer button is answered by the bar's own proc, which does not
-call the stock one, so no `BN_CLICKED` arrives. The list is built, given the focus, and
-handed the press; the main window takes the capture, so the pointer's moves and the
-release reach the list through the window's `WM_MOUSEMOVE` / `WM_LBUTTONUP` routing.
-A release inside the list flips that entry — the same `MENU_LAYER_ID_BASE + index`
-dispatch the menu uses — and closes it. A release on the button leaves the list open. A
-press anywhere else closes the list and is passed on to the normal handler. While the
-list has the focus `Up`/`Down` walk the entries, `Enter`/`Space` flips the one the
-cursor stands on and `ESC` closes it. When the media on screen changes, the entries are
-rebuilt. `WM_MBUTTONDOWN` on the layer button closes the list and runs
+call the stock one, so no `BN_CLICKED` arrives. The press toggles the list: a closed one
+is built, given the focus and handed the press, and the main window takes the capture, so
+the pointer's moves and the release reach it through the window's `WM_MOUSEMOVE` /
+`WM_LBUTTONUP` routing; a standing one is closed. A release inside the list flips that
+entry — the same `MENU_LAYER_ID_BASE + index` dispatch the menu uses — and closes the list
+only when the press that opened it is the one still held; a release on the button leaves
+the list standing. A press anywhere else closes the list and is passed on to the normal
+handler. While the list has the focus `Up`/`Down` walk the entries, `Enter`/`Space` flip
+the one the cursor stands on and leave the list open, and `ESC` closes it. When the media
+on screen changes the entries are rebuilt; a media with no layers closes the list
+(`layer_menu_sync()`, run from `ui_invalidate()` and every stage harvest).
+`WM_MBUTTONDOWN` on the layer button closes the list and runs
 `CMD_RESET_LAYERS`, which puts every layer back to the visibility the file gives; the
 command has no binding by default (`bind-reset-layers`, `doc/config.md`).
 

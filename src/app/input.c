@@ -396,7 +396,7 @@ void input_execute_command(Window* win, Command cmd)
              * button, no pointer press to carry into it. */
             int bx = 0, by = 0, bw = 0, bh = 0;
             if (ui_bar_control_box(window_bar(win), SLOT_LAYERS, &bx, &by, &bw, &bh))
-                layer_menu_open(window_layer_menu(win), bx + bw / 2, by + bh / 2);
+                layer_menu_toggle(window_layer_menu(win), bx + bw / 2, by + bh / 2, false);
             break;
         }
         case CMD_RESET_LAYERS: {
