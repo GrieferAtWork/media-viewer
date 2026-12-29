@@ -372,7 +372,8 @@ static void t36_6_a_release_on_the_button_keeps_the_list_open(Window* win)
     entry_point(list, 2, &ex, &ey);
     bool before = media_layer_visible(render_media(r), 2);
     int icon_before = test_layer_menu_entry_icon(list, 2);
-    test_ui_mouse_click(win, ex, ey);
+    test_layer_menu_pointer(list, WM_LBUTTONDOWN, ex, ey);
+    test_layer_menu_pointer(list, WM_LBUTTONUP,   ex, ey);
     test_input_pump(win);
 
     expect(layer_menu_is_open(list), "the click on entry 2 closed the list");
@@ -388,17 +389,18 @@ static void t36_6_a_release_on_the_button_keeps_the_list_open(Window* win)
     test_input_pump(win);
     expect(!layer_menu_is_open(list), "the press on the standing list left it open");
 
-    /* The same press reaching the window rather than the control does the same. */
+    /* A release anywhere else leaves the list standing. */
     test_ui_bar_press(window_bar(win), SLOT_LAYERS, px, py);
     test_input_pump(win);
     expect(layer_menu_is_open(list), "the press did not open the layer list again");
-    test_ui_mouse_down(win, px, py);
-    expect(!layer_menu_is_open(list), "the press on the window left the standing list open");
+    test_ui_mouse_up(win, px, py);
+    test_input_pump(win);
+    expect(layer_menu_is_open(list), "the release outside the list closed it");
 
     test_frame_free(f);
 }
 
-/* ------------------------------------------ T36.7 a press outside it closes the list */
+/* ---------------------------------- T36.7 the list keeps the pointer it took */
 
 static void t36_8_a_press_elsewhere_is_not_eaten(Window* win)
 {
@@ -412,28 +414,37 @@ static void t36_8_a_press_elsewhere_is_not_eaten(Window* win)
     press_layer_button(win, &px, &py);
     expect(layer_menu_is_open(list), "the press did not open the layer list");
 
-    /* A press on another band button closes the list and still runs its command. */
     int fx = 0, fy = 0, fw = 0, fh = 0;
     expect(test_ui_bar_control_geometry(window_bar(win), SLOT_ZOOMIN, &fx, &fy, &fw, &fh),
            "the zoom-in button is not on the band");
+
+    /* While the press that opened the list is still held, the pointer belongs
+     * to the list: a press and release elsewhere reach it and do nothing. */
     int before = test_input_command_exec_count(win, CMD_ZOOM_IN);
     test_ui_bar_press(window_bar(win), SLOT_ZOOMIN, fx + fw / 2, fy + fh / 2);
-    gle_warnif(!app_PostMessageW(test_app(), ui_bar_control(window_bar(win), SLOT_ZOOMIN), WM_LBUTTONUP,
-                             0, MAKELONG(fw / 2, fh / 2)));
+    test_ui_mouse_up(win, fx + fw / 2, fy + fh / 2);
     test_input_pump(win);
 
-    expect(!layer_menu_is_open(list), "the press on another button left the list standing");
+    expect(layer_menu_is_open(list), "the release outside the list closed it");
+    expect(test_input_command_exec_count(win, CMD_ZOOM_IN) == before,
+           "the zoom-in button ran while the list held the pointer");
+
+    /* Released, the pointer is the window's again: presses elsewhere run their
+     * command and leave the list standing. */
+    test_ui_bar_press(window_bar(win), SLOT_ZOOMIN, fx + fw / 2, fy + fh / 2);
+    gle_warnif(!app_PostMessageW(test_app(), ui_bar_control(window_bar(win), SLOT_ZOOMIN), WM_LBUTTONUP,
+                                 0, MAKELONG(fw / 2, fh / 2)));
+    test_input_pump(win);
+
+    expect(layer_menu_is_open(list), "a press on another button closed the list");
     expect(test_input_command_exec_count(win, CMD_ZOOM_IN) == before + 1,
            "the zoom-in button did not run its command");
 
-    /* A press in the display area closes the list and still pans. */
-    press_layer_button(win, &px, &py);
-    expect(layer_menu_is_open(list), "the second press did not open the layer list");
-
+    /* A click in the display area is an ordinary click, and the list stays. */
     int clicks = test_input_click_count(win);
     test_ui_mouse_click(win, 200, 200);
     test_input_pump(win);
-    expect(!layer_menu_is_open(list), "the press in the display area left the list standing");
+    expect(layer_menu_is_open(list), "the click in the display area closed the list");
     expect(test_input_click_count(win) == clicks + 1, "the click in the display area was swallowed");
 
     test_frame_free(f);
@@ -576,10 +587,10 @@ static void t36_13_a_standing_list_survives_a_drag(Window* win)
     bool before0 = media_layer_visible(render_media(r), 0);
     bool before1 = media_layer_visible(render_media(r), 1);
 
-    test_ui_mouse_down(win, ax, ay);
+    test_layer_menu_pointer(list, WM_LBUTTONDOWN, ax, ay);
+    test_layer_menu_pointer(list, WM_MOUSEMOVE,   bx, by);
+    test_layer_menu_pointer(list, WM_LBUTTONUP,   bx, by);
     test_input_pump(win);
-    test_ui_mouse_move(win, bx, by);
-    test_ui_mouse_up(win, bx, by);
 
     expect(layer_menu_is_open(list), "the drag over a standing list closed it");
     expect(media_layer_visible(render_media(r), 1) != before1,

@@ -683,20 +683,11 @@ static LRESULT CALLBACK bar_button_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
 
         if (c && c->_command == CMD_LAYERS &&
             control_is_shown(c->_hwnd) && app_IsWindowEnabled(window_app(bar->_owner_window), c->_hwnd)) {
-            /* The press toggles the list. Opening it hands the press to the list:
-             * the pointer carries it onto an entry and releases there. The window
-             * takes the capture, so the pointer keeps reporting moves over the list. */
-            bool held = !layer_menu_is_open(list);
-            layer_menu_toggle(list, c->_x + LOWORD(lp), c->_y + HIWORD(lp), held);
-            if (held) {
-                HWND parent = window_handle(bar->_owner_window);
-                if (parent) gle_warnif(!app_SetCapture(window_app(bar->_owner_window), parent));
-            }
+            /* The press toggles the list. An opened one takes the pointer: it
+             * holds the capture until that press is released. */
+            layer_menu_toggle(list, c->_x + LOWORD(lp), c->_y + HIWORD(lp));
             return 0;
         }
-
-        /* A press on any other control is a click outside the list. */
-        if (layer_menu_is_open(list)) layer_menu_close(list);
 
         if (msg == WM_LBUTTONDBLCLK)
             return app_CallWindowProcW(window_app(bar->_owner_window), bar->_stock_button_proc, hwnd, WM_LBUTTONDOWN, MK_LBUTTON, lp);
@@ -763,8 +754,6 @@ static LRESULT CALLBACK bar_slider_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
 
     /* A double-click is a press as well: the thumb is grabbed again. */
     if (msg == WM_LBUTTONDOWN || msg == WM_LBUTTONDBLCLK) {
-        LayerMenu* list = window_layer_menu(bar->_owner_window);
-        if (layer_menu_is_open(list)) layer_menu_close(list);
         slider_start_drag(bar, hwnd, LOWORD(lp), HIWORD(lp));
         return 0;
     }

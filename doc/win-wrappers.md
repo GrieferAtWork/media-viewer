@@ -77,7 +77,13 @@ area as an in-memory BGRA buffer. There is no compositor: nothing is displayed.
   (n-1)th entry. `mock_window_of(app, hwnd)` returns the window behind a handle.
 - A top-level mock window's non-client thickness (`frame`, `caption`) comes from
   `AdjustWindowRectExForDpi` for its style at `GetDpiForSystem()`, the DPI every mock
-  window reports, so outer and client sizes relate the way the system's do.
+  window reports, so outer and client sizes relate the way the system's do. A window
+  that is not `WS_CHILD` keeps its own screen position, even when it is owned by
+  another window.
+- A mouse message (`WM_MOUSEMOVE`, the press/release/double-click of the left, right,
+  middle or X button) posted or sent to a window while another window holds the
+  capture is delivered to the capturing window instead, its coordinates converted to
+  that window's client frame.
 - The table is built on first use by the first mock call of that app
   (`InterlockedCompareExchangePointer`; a thread whose table loses is freed).
   `mock_release(app)` empties it, called by `app_fini`.

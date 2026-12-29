@@ -267,10 +267,12 @@ static void mock_tab_layout(MockWindow* m)
 }
 
 
-/* The top-left pixel of a window's client area, in screen coordinates. */
+/* The top-left pixel of a window's client area, in screen coordinates. A child
+ * sits at a spot inside its parent's client area; a pop-up is placed by absolute
+ * screen coordinates, however, even though it is owned by a window. */
 static void mock_client_origin(MockWindow* m, int* x, int* y)
 {
-    if (!m->parent) {
+    if (!(m->style & WS_CHILD)) {
         *x = m->x + m->frame;
         *y = m->y + m->frame + m->caption;
         return;
@@ -285,7 +287,7 @@ static void mock_client_origin(MockWindow* m, int* x, int* y)
 static void mock_outer_rect(MockWindow* m, RECT* out)
 {
     int ox = m->x, oy = m->y;
-    if (m->parent) {
+    if (m->parent && (m->style & WS_CHILD)) {
         int px, py;
         mock_client_origin(mock_at(m->app->mock, m->parent), &px, &py);
         ox += px; oy += py;
@@ -478,6 +480,31 @@ static void mock_queue(MockWindows* table, HWND hwnd, UINT msg, WPARAM wp, LPARA
     if (table->tail) table->tail->next = node;
     else             table->head = node;
     table->tail = node;
+}
+
+/* Mouse messages aimed at a window reach the window holding the capture
+ * instead, wherever the cursor is, in coordinates relative to that window. */
+static bool mock_msg_is_mouse(UINT msg)
+{
+    return msg == WM_MOUSEMOVE ||
+           msg == WM_LBUTTONDOWN || msg == WM_LBUTTONUP || msg == WM_LBUTTONDBLCLK ||
+           msg == WM_RBUTTONDOWN || msg == WM_RBUTTONUP || msg == WM_RBUTTONDBLCLK ||
+           msg == WM_MBUTTONDOWN || msg == WM_MBUTTONUP || msg == WM_MBUTTONDBLCLK ||
+           msg == WM_XBUTTONDOWN || msg == WM_XBUTTONUP || msg == WM_XBUTTONDBLCLK;
+}
+
+static MockWindow* mock_capture_owner(MockWindows* table, MockWindow* target, LPARAM lp, LPARAM* out_lp)
+{
+    MockWindow* capt = mock_at(table, table->capture);
+    if (!capt || capt == target) return target;
+    if (!target) return capt;
+
+    int tx = 0, ty = 0, cx = 0, cy = 0;
+    mock_client_origin(target, &tx, &ty);
+    mock_client_origin(capt, &cx, &cy);
+    *out_lp = MAKELONG((short)(tx + (int)(short)LOWORD(lp) - cx),
+                       (short)(ty + (int)(short)HIWORD(lp) - cy));
+    return capt;
 }
 
 /* A control's notification reaches its parent window the way the system sends it:
@@ -1775,7 +1802,11 @@ BOOL mock_PostMessageW(Application* app, HWND hwnd, UINT msg, WPARAM wp, LPARAM 
         return FALSE;
     }
     if (msg == WM_QUIT) table->quit = true;
-    mock_queue(table, hwnd, msg, wp, lp);
+
+    MockWindow* target = mock_at(table, hwnd);
+    LPARAM routed = lp;
+    if (target && mock_msg_is_mouse(msg)) target = mock_capture_owner(table, target, lp, &routed);
+    mock_queue(table, target ? target->self : hwnd, msg, wp, routed);
 
     LeaveCriticalSection(&table->lock);
     return TRUE;
@@ -1787,6 +1818,11 @@ LRESULT mock_SendMessageW(Application* app, HWND hwnd, UINT msg, WPARAM wp, LPAR
     if (!table) { SetLastError(ERROR_INVALID_HANDLE); return 0; }
     EnterCriticalSection(&table->lock);
     MockWindow* m = mock_at(table, hwnd);
+    if (m && mock_msg_is_mouse(msg)) {
+        LPARAM routed = lp;
+        m = mock_capture_owner(table, m, lp, &routed);
+        lp = routed;
+    }
     LeaveCriticalSection(&table->lock);
 
     if (!m) { SetLastError(ERROR_INVALID_HANDLE); return 0; }

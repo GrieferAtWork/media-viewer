@@ -19,11 +19,19 @@
 /* --------------------------------------------------------------------------
  * The layer list the Layers button of the control bar opens: a pop-up window
  * owned by the main window, painted with one entry per layer of the media on
- * screen. It faces the centre of the window; the press that opened it is handed
- * to it, so the pointer can be dragged onto an entry and released there.
+ * screen. It faces the centre of the window. Opening it takes the pointer's
+ * press: the popup captures the mouse, so the release of that press reaches the
+ * list wherever the cursor is, and hands the pointer back when it comes.
  * -------------------------------------------------------------------------- */
 
 static LRESULT CALLBACK layer_menu_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
+
+/* The point of the client area a message aimed at the popup stands for. */
+static void popup_point(const LayerMenu* m, LPARAM lp, int* x, int* y)
+{
+    *x = m->_x + (int)(short)LOWORD(lp);
+    *y = m->_y + (int)(short)HIWORD(lp);
+}
 
 /* The entry the client point (x, y) falls on, -1 when it falls outside the list. */
 static int menu_hit(const LayerMenu* m, int x, int y)
@@ -125,7 +133,9 @@ static bool menu_entries(LayerMenu* m)
     return true;
 }
 
-/* Rebuild the entries and the popup for the media on screen. */
+/* Rebuild the entries and the popup for the media on screen. The popup takes
+ * the pointer's press: the release of the press that opened it, and every one
+ * after it, comes to the list. */
 static void menu_show(LayerMenu* m, int press_x, int press_y)
 {
     app_assert(m != NULL);
@@ -133,6 +143,7 @@ static void menu_show(LayerMenu* m, int press_x, int press_y)
     if (!menu_entries(m)) return;
 
     m->_hot        = -1;
+    m->_press_open = true;
     m->_anchor_x   = press_x;
     m->_anchor_y   = press_y;
 
@@ -171,6 +182,7 @@ static void menu_show(LayerMenu* m, int press_x, int press_y)
     }
 
     gle_warnif(!app_SetFocus(window_app(m->_owner_window), m->_hwnd));
+    gle_warnif(!app_SetCapture(window_app(m->_owner_window), m->_hwnd));
     menu_repaint(m);
 }
 
@@ -229,13 +241,11 @@ bool layer_menu_is_open(const LayerMenu* menu)
     return menu->_hwnd != NULL;
 }
 
-void layer_menu_toggle(LayerMenu* menu, int press_x, int press_y, bool press_held)
+void layer_menu_toggle(LayerMenu* menu, int press_x, int press_y)
 {
     app_assert(menu != NULL);
     if (menu->_hwnd) { layer_menu_close(menu); return; }
-
     menu_show(menu, press_x, press_y);
-    menu->_press_open = (menu->_hwnd != NULL) && press_held;
 }
 
 void layer_menu_close(LayerMenu* menu)
@@ -244,81 +254,55 @@ void layer_menu_close(LayerMenu* menu)
     menu_close(menu, true);
 }
 
-bool layer_menu_pointer_down(LayerMenu* menu, int x, int y)
+/* The release of the press the list took when it opened: over an entry it
+ * flips that layer and takes the list down, anywhere else it is ignored. The
+ * release hands the pointer back to the window, so from then on the list only
+ * hears the pointer while it sits on the list itself. */
+void layer_menu_pointer_up(LayerMenu* menu, int x, int y)
 {
     app_assert(menu != NULL);
-    if (!menu->_hwnd) return false;
+    if (!menu->_hwnd) return;
+
+    if (app_GetCapture(window_app(menu->_owner_window)) == menu->_hwnd)
+        gle_warnif(!app_ReleaseCapture(window_app(menu->_owner_window)));
 
     layer_menu_sync(menu);
-    if (!menu->_hwnd) return false;
+    if (!menu->_hwnd) return;
 
     int hit = menu_hit(menu, x, y);
-    if (hit < 0) { layer_menu_close(menu); return false; }
 
-    menu->_hot = hit;
-    menu_repaint(menu);
-    return true;
-}
+    /* Whatever it lands on, the press that opened the list is over. */
+    bool opening_press = menu->_press_open;
+    menu->_press_open  = false;
 
-bool layer_menu_pointer_up(LayerMenu* menu, int x, int y)
-{
-    app_assert(menu != NULL);
-    if (!menu->_hwnd) return false;
-
-    layer_menu_sync(menu);
-    if (!menu->_hwnd) return false;
-
-    int hit = menu_hit(menu, x, y);
-    if (hit < 0) {
-        /* A release on the button that opened the list leaves it standing; one
-         * anywhere else is a click outside it. */
-        int bx = 0, by = 0, bw = 0, bh = 0;
-        if (ui_bar_control_box(window_bar(menu->_owner_window), SLOT_LAYERS, &bx, &by, &bw, &bh) &&
-            x >= bx && x < bx + bw && y >= by && y < by + bh) {
-            menu->_press_open = false;
-            return false;
-        }
-
-        layer_menu_close(menu);
-        return false;
-    }
-
-    /* The release of the press that opened the list ends it; a press started
-     * while the list already stood only flips the entry it landed on. */
-    bool opened_by_press = menu->_press_open;
-    menu->_press_open = false;
+    if (hit < 0) return;
 
     menu->_hot = hit;
     input_handle_command(menu->_owner_window, (int)(MENU_LAYER_ID_BASE + hit), BN_CLICKED);
 
-    if (!opened_by_press) {
-        if (menu_entries(menu)) {
-            menu_repaint(menu);
-            gle_warnif(!app_SetFocus(window_app(menu->_owner_window), menu->_hwnd));
-        } else {
-            layer_menu_close(menu);
-        }
-        return true;
-    }
+    if (opening_press) { layer_menu_close(menu); return; }
 
-    layer_menu_close(menu);
-    return true;
+    if (menu_entries(menu)) {
+        menu_repaint(menu);
+        gle_warnif(!app_SetFocus(window_app(menu->_owner_window), menu->_hwnd));
+    } else {
+        layer_menu_close(menu);
+    }
 }
 
-bool layer_menu_pointer_move(LayerMenu* menu, int x, int y)
+void layer_menu_pointer_move(LayerMenu* menu, int x, int y)
 {
     app_assert(menu != NULL);
-    if (!menu->_hwnd) return false;
+    if (!menu->_hwnd) return;
 
     layer_menu_sync(menu);
-    if (!menu->_hwnd) return false;
+    if (!menu->_hwnd) return;
 
     int hit = menu_hit(menu, x, y);
-    if (hit == menu->_hot) return hit >= 0;
+    if (hit == menu->_hot) return;
 
     menu->_hot = hit;
     menu_repaint(menu);
-    return hit >= 0;
 }
 
 /* WM_PAINT and the pointer events of the popup window: its coordinates are
@@ -328,9 +312,15 @@ static LRESULT CALLBACK layer_menu_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
     LayerMenu* menu = (LayerMenu*)app_GetWindowLongPtrW(mainthread_try_getapp(), hwnd, GWLP_USERDATA);
     if (!menu) return app_DefWindowProcW(mainthread_try_getapp(), hwnd, msg, wp, lp);
 
+    int px = 0, py = 0;
+
     switch (msg) {
         case WM_ERASEBKGND:
             return 1;
+
+        case WM_CLOSE:
+            layer_menu_close(menu);
+            return 0;
 
         case WM_PAINT: {
             PAINTSTRUCT ps;
@@ -384,15 +374,18 @@ static LRESULT CALLBACK layer_menu_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
 
         case WM_LBUTTONDOWN:
         case WM_LBUTTONDBLCLK:
-            layer_menu_pointer_down(menu, menu->_x + LOWORD(lp), menu->_y + HIWORD(lp));
+            popup_point(menu, lp, &px, &py);
+            layer_menu_pointer_move(menu, px, py);
             return 0;
 
         case WM_LBUTTONUP:
-            layer_menu_pointer_up(menu, menu->_x + LOWORD(lp), menu->_y + HIWORD(lp));
+            popup_point(menu, lp, &px, &py);
+            layer_menu_pointer_up(menu, px, py);
             return 0;
 
         case WM_MOUSEMOVE:
-            layer_menu_pointer_move(menu, menu->_x + LOWORD(lp), menu->_y + HIWORD(lp));
+            popup_point(menu, lp, &px, &py);
+            layer_menu_pointer_move(menu, px, py);
             return 0;
 
         case WM_KEYDOWN:
@@ -427,6 +420,16 @@ HWND test_layer_menu_handle(LayerMenu* menu)
 {
     app_assert(menu != NULL);
     return menu->_hwnd;
+}
+
+/* A pointer message aimed at the popup, given as the client point of the owner
+ * window it stands for. */
+void test_layer_menu_pointer(LayerMenu* menu, UINT msg, int client_x, int client_y)
+{
+    app_assert(menu != NULL);
+    if (!menu->_hwnd) return;
+    LPARAM lp = MAKELONG((short)(client_x - menu->_x), (short)(client_y - menu->_y));
+    gle_warnif(!app_PostMessageW(window_app(menu->_owner_window), menu->_hwnd, msg, 0, lp));
 }
 
 bool test_layer_menu_rect(LayerMenu* menu, int* x, int* y, int* w, int* h)

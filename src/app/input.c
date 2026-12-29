@@ -393,10 +393,10 @@ void input_execute_command(Window* win, Command cmd)
             break;
         case CMD_LAYERS: {
             /* The keyboard or a click on the button: the list stands at the
-             * button, no pointer press to carry into it. */
+             * button and takes the pointer as its own press. */
             int bx = 0, by = 0, bw = 0, bh = 0;
             if (ui_bar_control_box(window_bar(win), SLOT_LAYERS, &bx, &by, &bw, &bh))
-                layer_menu_toggle(window_layer_menu(win), bx + bw / 2, by + bh / 2, false);
+                layer_menu_toggle(window_layer_menu(win), bx + bw / 2, by + bh / 2);
             break;
         }
         case CMD_RESET_LAYERS: {

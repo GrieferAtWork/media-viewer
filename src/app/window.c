@@ -732,8 +732,7 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
              * there while the pointer sits on it. */
             track_pointer(w, pointer_surface(w));
             touchpad_motion_open(window_touchpad(w));
-            if (!layer_menu_pointer_move(window_layer_menu(w), coord_x(lp), coord_y(lp)))
-                input_handle_mouse_move(w, coord_x(lp), coord_y(lp));
+            input_handle_mouse_move(w, coord_x(lp), coord_y(lp));
             return 0;
 
         case WM_SETCURSOR:
@@ -778,8 +777,6 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             /* Capture keeps the whole press-move-release cycle in this window:
              * a pointer that wanders out of the client area still drags the
              * media, and a release outside the window still ends the drag. */
-            if (layer_menu_pointer_down(window_layer_menu(w), coord_x(lp), coord_y(lp)))
-                return 0;
             input_handle_mouse_down(w, coord_x(lp), coord_y(lp));
             app_SetCapture(w->_app, hwnd);
             /* WM_SETCURSOR is never sent while the mouse is captured, so the
@@ -790,10 +787,6 @@ static LRESULT on_message(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             return 0;
 
         case WM_LBUTTONUP:
-            if (layer_menu_pointer_up(window_layer_menu(w), coord_x(lp), coord_y(lp))) {
-                if (app_GetCapture(w->_app) == hwnd) gle_warnif(!app_ReleaseCapture(w->_app));
-                return 0;
-            }
             input_handle_mouse_up(w, coord_x(lp), coord_y(lp));
             /* A middle-button hold still needs the pointer's moves: the capture
              * goes only when nothing else is held. */
