@@ -857,6 +857,18 @@ void test_ui_post_pointer(Window* win, HWND hwnd, UINT msg, WPARAM wp, LPARAM lp
     gle_warnif(!app_PostMessageW(app, hwnd, msg, wp, lp));
 }
 
+/* A touch contact message: pointer messages come from the system, so they are
+ * sent to the window procedure directly and the queue pumped afterwards. */
+void test_ui_send_pointer(Window* win, HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
+{
+    app_assert(win != NULL);
+    app_assert(hwnd != NULL);
+    app_assert(app_IsWindow(window_app(win), hwnd) != FALSE);
+
+    app_SendMessageW(window_app(win), hwnd, msg, wp, lp);
+    test_input_pump(win);
+}
+
 void test_ui_send_key(Window* win, int vk)
 {
     HWND hwnd = window_handle(win);

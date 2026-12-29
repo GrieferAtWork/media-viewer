@@ -39,51 +39,39 @@ static Frame* touch_scene(Window* win, int w, int h)
 }
 
 /* One pointer message for contact `id` on `hwnd`: the flags say whether it is in
- * contact, the point is in that window's client coordinates. */
-static void touch_post_on(Window* win, HWND hwnd, UINT message, ULONG id, DWORD flags, int x, int y)
+ * contact, the point is in that window's client coordinates. Pointer messages are
+ * made by the system, so the suite sends them instead of posting them. */
+static void touch_send_on(Window* win, HWND hwnd, UINT message, ULONG id, DWORD flags, int x, int y)
 {
-    expect(hwnd != NULL, "there is no window to post a pointer message to");
+    expect(hwnd != NULL, "there is no window to send a pointer message to");
 
     POINT screen = { x, y };
     expect(app_ClientToScreen(test_app(), hwnd, &screen) != FALSE,
            "the client point (%d,%d) is not on screen", x, y);
 
-    WPARAM wp = MAKEWPARAM(id, flags);
-    expect(app_PostMessageW(test_app(), hwnd, message, wp, MAKELPARAM(screen.x, screen.y)) != FALSE,
-           "the pointer message for contact %lu never reached the window", id);
-    test_input_pump(win);
+    test_ui_send_pointer(win, hwnd, message, MAKEWPARAM(id, flags), MAKELPARAM(screen.x, screen.y));
 }
 
-/* The same contact delivered straight to a window: the pane's procedure takes it
- * and hands it to the window it sits in. */
-static void touch_send_on(Window* win, HWND hwnd, UINT message, ULONG id, DWORD flags, int x, int y)
+static void touch_send(Window* win, UINT message, ULONG id, DWORD flags, int x, int y)
 {
-    POINT screen = { x, y };
-    if (!app_ClientToScreen(test_app(), hwnd, &screen)) { expect(false, "the pane has no screen position"); return; }
-    app_SendMessageW(test_app(), hwnd, message, MAKEWPARAM(id, flags), MAKELPARAM(screen.x, screen.y));
-    test_input_pump(win);
-}
-
-static void touch_post(Window* win, UINT message, ULONG id, DWORD flags, int x, int y)
-{
-    touch_post_on(win, window_handle(win), message, id, flags, x, y);
+    touch_send_on(win, window_handle(win), message, id, flags, x, y);
 }
 
 static void touch_down(Window* win, ULONG id, int x, int y)
 {
-    touch_post(win, WM_POINTERDOWN, id,
+    touch_send(win, WM_POINTERDOWN, id,
                POINTER_MESSAGE_FLAG_INCONTACT | POINTER_MESSAGE_FLAG_FIRSTBUTTON, x, y);
 }
 
 static void touch_move(Window* win, ULONG id, int x, int y)
 {
-    touch_post(win, WM_POINTERUPDATE, id,
+    touch_send(win, WM_POINTERUPDATE, id,
                POINTER_MESSAGE_FLAG_INCONTACT | POINTER_MESSAGE_FLAG_FIRSTBUTTON, x, y);
 }
 
 static void touch_up(Window* win, ULONG id, int x, int y)
 {
-    touch_post(win, WM_POINTERUP, id, POINTER_MESSAGE_FLAG_INRANGE, x, y);
+    touch_send(win, WM_POINTERUP, id, POINTER_MESSAGE_FLAG_INRANGE, x, y);
 }
 
 /* -------------------------------------------------------------- T43.1 */
@@ -283,7 +271,7 @@ static void t43_8_hovering_and_lifted_pointers(Window* win)
 {
     Frame* f = touch_scene(win, 800, 600);
 
-    touch_post(win, WM_POINTERENTER, 1, POINTER_MESSAGE_FLAG_INRANGE, 200, 200);
+    touch_send(win, WM_POINTERENTER, 1, POINTER_MESSAGE_FLAG_INRANGE, 200, 200);
     MediaRect before = test_display_rect(win);
     expect(test_touch_contact_count(window_touchscreen(win)) == 0,
            "a pointer that is not in contact counts as a finger down");
@@ -311,7 +299,9 @@ static void t43_8_hovering_and_lifted_pointers(Window* win)
 /* -------------------------------------------------------------- T43.9 */
 
 /* A burst of contact updates moves the view many times but paints it once: the
- * repaint waits while another pointer message is still in the queue. */
+ * repaint waits while the burst still owes packets. A test run cannot leave a
+ * pointer message in a window's queue - the system makes those - so the packets
+ * still to come are named on the gesture. */
 static void t43_9_repaint_waits_for_the_last_contact(Window* win)
 {
     Frame* f = touch_scene(win, 800, 600);
@@ -320,15 +310,12 @@ static void t43_9_repaint_waits_for_the_last_contact(Window* win)
     int paints = test_render_composite_count(window_render(win));
     MediaRect before = test_display_rect(win);
 
-    HWND hwnd = window_handle(win);
+    Gesture* gesture = &window_touchscreen(win)->_gesture;
     for (int x = 240; x <= 440; x += 40) {
-        POINT screen = { x, 200 };
-        gle_warnif(!app_ClientToScreen(test_app(), hwnd, &screen));
-        gle_warnif(!app_PostMessageW(test_app(), hwnd, WM_POINTERUPDATE,
-                                     MAKEWPARAM(1, POINTER_MESSAGE_FLAG_INCONTACT),
-                                     MAKELPARAM(screen.x, screen.y)));
+        /* Six packets: the paint is held back for the ones still to follow. */
+        test_gesture_hold_packets(gesture, (440 - x) / 40);
+        touch_move(win, 1, x, 200);
     }
-    test_input_pump(win);
 
     expect(test_display_rect(win).x0 == before.x0 + 240,
            "the burst moved the media by %d pixels", test_display_rect(win).x0 - before.x0);

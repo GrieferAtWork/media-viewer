@@ -68,9 +68,16 @@ static void end_pan_delta(const Gesture* g, const GestureContact contacts[], int
     *dy = (int)llround((double)sum_y / (double)(known * MP_PER_PIXEL));
 }
 
-/* Is another packet of pointer input already sitting in the queue? */
-static bool more_pointer_packets(void)
+/* Is another packet of pointer input still owed to this gesture? */
+static bool more_pointer_packets(const Gesture* g)
 {
+#ifndef WITHOUT_TESTS
+    /* Pointer messages come from the system, so a test run can never leave one in
+     * a window's queue: the packets a burst still owes are named on the gesture. */
+    if (g->_queued_packets > 0) return true;
+#endif // !WITHOUT_TESTS
+    (void)g;
+
     MSG msg;
     Application* app = mainthread_try_getapp();
     if (app_PeekMessageW(app, &msg, NULL, WM_INPUT, WM_INPUT, PM_NOREMOVE)) return true;
@@ -113,6 +120,9 @@ void gesture_reset(Gesture* g)
     g->_history_count = 0;
     g->_pressed = 0;
     forget_pan(g);
+#ifndef WITHOUT_TESTS
+    g->_queued_packets = 0;
+#endif // !WITHOUT_TESTS
 }
 
 bool gesture_active(const Gesture* g)
@@ -228,7 +238,16 @@ bool gesture_apply(Gesture* g, const GestureContact contacts[], int count,
     /* The view is painted only after the whole burst of packets has been folded
      * in; a repaint per packet is far too costly. */
     if (applied) g->_repaint_pending = true;
-    if (!more_pointer_packets()) flush_repaint(g);
+    if (!more_pointer_packets(g)) flush_repaint(g);
 
     return applied;
 }
+
+#ifndef WITHOUT_TESTS
+/* Name `count` packets of the burst as still owed: the repaint waits for them. */
+void test_gesture_hold_packets(Gesture* g, int count)
+{
+    app_assert(g != NULL);
+    g->_queued_packets = count > 0 ? count : 0;
+}
+#endif // !WITHOUT_TESTS

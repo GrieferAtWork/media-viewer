@@ -485,10 +485,7 @@ static void t44_9_a_finger_lift_off_steps_to_the_neighbour(Window* win)
         expect(app_ClientToScreen(test_app(), hwnd, &pt) != FALSE, "the touch point is not on screen");
         UINT message = (step == 0) ? WM_POINTERDOWN : WM_POINTERUPDATE;
         DWORD flags = POINTER_MESSAGE_FLAG_INCONTACT | POINTER_MESSAGE_FLAG_FIRSTBUTTON;
-        expect(app_PostMessageW(test_app(), hwnd, message, MAKEWPARAM(1u, flags),
-                                MAKELPARAM(pt.x, pt.y)) != FALSE,
-               "the pointer message never reached the window");
-        test_input_pump(win);
+        test_ui_send_pointer(win, hwnd, message, MAKEWPARAM(1u, flags), MAKELPARAM(pt.x, pt.y));
     }
 
     PanNav* nav = window_pannav(win);
@@ -500,11 +497,8 @@ static void t44_9_a_finger_lift_off_steps_to_the_neighbour(Window* win)
 
     POINT up = { cx + 400, cy };
     expect(app_ClientToScreen(test_app(), hwnd, &up) != FALSE, "the release point is not on screen");
-    expect(app_PostMessageW(test_app(), hwnd, WM_POINTERUP,
-                            MAKEWPARAM(1u, POINTER_MESSAGE_FLAG_INRANGE),
-                            MAKELPARAM(up.x, up.y)) != FALSE,
-           "the release never reached the window");
-    test_input_pump(win);
+    test_ui_send_pointer(win, hwnd, WM_POINTERUP,
+                         MAKEWPARAM(1u, POINTER_MESSAGE_FLAG_INRANGE), MAKELPARAM(up.x, up.y));
     expect(test_render_wait_idle(window_render(win), 2000), "the step never settled");
 
     expect(!test_pannav_active(nav), "the pan is still held after the finger left the screen");
@@ -1191,10 +1185,7 @@ static void t44_23_a_lifted_finger_leaves_no_neighbour(Window* win)
         expect(app_ClientToScreen(test_app(), hwnd, &pt) != FALSE, "the touch point is not on screen");
         UINT message = (step == 0) ? WM_POINTERDOWN : WM_POINTERUPDATE;
         DWORD flags = POINTER_MESSAGE_FLAG_INCONTACT | POINTER_MESSAGE_FLAG_FIRSTBUTTON;
-        expect(app_PostMessageW(test_app(), hwnd, message, MAKEWPARAM(1u, flags),
-                                MAKELPARAM(pt.x, pt.y)) != FALSE,
-               "the pointer message never reached the window");
-        test_input_pump(win);
+        test_ui_send_pointer(win, hwnd, message, MAKEWPARAM(1u, flags), MAKELPARAM(pt.x, pt.y));
     }
 
     RECT shown;
@@ -1211,11 +1202,8 @@ static void t44_23_a_lifted_finger_leaves_no_neighbour(Window* win)
 
     POINT up = { cx - 250, cy };
     expect(app_ClientToScreen(test_app(), hwnd, &up) != FALSE, "the release point is not on screen");
-    expect(app_PostMessageW(test_app(), hwnd, WM_POINTERUP,
-                            MAKEWPARAM(1u, POINTER_MESSAGE_FLAG_INRANGE),
-                            MAKELPARAM(up.x, up.y)) != FALSE,
-           "the release never reached the window");
-    test_input_pump(win);
+    test_ui_send_pointer(win, hwnd, WM_POINTERUP,
+                         MAKEWPARAM(1u, POINTER_MESSAGE_FLAG_INRANGE), MAKELPARAM(up.x, up.y));
     expect(!test_pannav_active(window_pannav(win)), "the pan is still held with no finger down");
 
     f = test_frame_capture(win, window_render(win));
@@ -1945,19 +1933,14 @@ static void t44_39_a_finger_down_ends_the_coast(Window* win)
                  (areas.display.top  + areas.display.bottom) / 2 };
     HWND hwnd = window_handle(win);
     expect(app_ClientToScreen(test_app(), hwnd, &pt) != FALSE, "the touch point is not on screen");
-    expect(app_PostMessageW(test_app(), hwnd, WM_POINTERDOWN,
-                            MAKEWPARAM(1u, POINTER_MESSAGE_FLAG_INCONTACT | POINTER_MESSAGE_FLAG_FIRSTBUTTON),
-                            MAKELPARAM(pt.x, pt.y)) != FALSE,
-           "the pointer message never reached the window");
-    test_input_pump(win);
+    test_ui_send_pointer(win, hwnd, WM_POINTERDOWN,
+                         MAKEWPARAM(1u, POINTER_MESSAGE_FLAG_INCONTACT | POINTER_MESSAGE_FLAG_FIRSTBUTTON),
+                         MAKELPARAM(pt.x, pt.y));
 
     expect(!test_pannav_coasting(nav), "a finger on the screen left the media coasting");
 
-    expect(app_PostMessageW(test_app(), hwnd, WM_POINTERUP,
-                            MAKEWPARAM(1u, POINTER_MESSAGE_FLAG_INRANGE),
-                            MAKELPARAM(pt.x, pt.y)) != FALSE,
-           "the release never reached the window");
-    test_input_pump(win);
+    test_ui_send_pointer(win, hwnd, WM_POINTERUP,
+                         MAKEWPARAM(1u, POINTER_MESSAGE_FLAG_INRANGE), MAKELPARAM(pt.x, pt.y));
 
     free(a); free(b); free(c);
 }

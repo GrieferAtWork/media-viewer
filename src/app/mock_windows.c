@@ -493,6 +493,14 @@ static bool mock_msg_is_mouse(UINT msg)
            msg == WM_XBUTTONDOWN || msg == WM_XBUTTONUP || msg == WM_XBUTTONDBLCLK;
 }
 
+/* The pointer messages of a digitizer come from the system: an application that
+ * posts one is refused (ERROR_INVALID_MESSAGE), so they can only be sent. */
+static bool mock_msg_is_pointer(UINT msg)
+{
+    return msg == WM_POINTERDOWN || msg == WM_POINTERUP || msg == WM_POINTERUPDATE ||
+           msg == WM_POINTERENTER || msg == WM_POINTERLEAVE;
+}
+
 static MockWindow* mock_capture_owner(MockWindows* table, MockWindow* target, LPARAM lp, LPARAM* out_lp)
 {
     MockWindow* capt = mock_at(table, table->capture);
@@ -1802,6 +1810,11 @@ BOOL mock_PostMessageW(Application* app, HWND hwnd, UINT msg, WPARAM wp, LPARAM 
         return FALSE;
     }
     if (msg == WM_QUIT) table->quit = true;
+    if (mock_msg_is_pointer(msg)) {
+        LeaveCriticalSection(&table->lock);
+        SetLastError(ERROR_INVALID_MESSAGE);
+        return FALSE;
+    }
 
     MockWindow* target = mock_at(table, hwnd);
     LPARAM routed = lp;

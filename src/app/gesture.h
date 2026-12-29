@@ -38,6 +38,9 @@ typedef struct Gesture {
     long long      _pan_accum_x;     /* pan not yet applied, in thousandths of a pixel */
     long long      _pan_accum_y;
     bool           _repaint_pending; /* a view change waiting for the last packet */
+#ifndef WITHOUT_TESTS
+    int            _queued_packets;  /* packets still owed, not yet folded in (see test_gesture_hold_packets) */
+#endif // !WITHOUT_TESTS
 } Gesture;
 
 /* Prepare a gesture for the view of `owner_window`. `device` is the source of the
@@ -64,5 +67,11 @@ void gesture_note_contacts(Gesture* g, const GestureContact contacts[], int coun
 
 /* True while the newest frame has exactly two contacts. */
 bool gesture_active(const Gesture* g);
+
+#ifndef WITHOUT_TESTS
+/* Name `count` packets as still owed, so the repaint waits for them: a test run
+ * cannot put a pointer message in a window's queue, the system makes those. */
+void test_gesture_hold_packets(Gesture* g, int count);
+#endif // !WITHOUT_TESTS
 
 #endif
