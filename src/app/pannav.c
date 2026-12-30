@@ -322,14 +322,16 @@ static void forget_preview(PanNav* nav)
  * none is. */
 static void release_preview(PanNav* nav)
 {
-    if (nav->_preview && nav->_preview_owned) {
-        if (!nav->_preview_path ||
-            !split_cache_put(render_split(window_render(nav->_owner_window)),
-                             nav->_preview_path, nav->_preview))
-            media_destroy(nav->_preview);
+    if (nav->_preview) {
+        if (nav->_preview_owned) {
+            if (!nav->_preview_path ||
+                !split_cache_put(render_split(window_render(nav->_owner_window)),
+                                 nav->_preview_path, nav->_preview))
+                media_destroy(nav->_preview);
+        }
+        forget_preview(nav);
     }
 
-    forget_preview(nav);
 }
 
 /* The preview object and everything measured against it are gone. */
