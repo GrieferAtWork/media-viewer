@@ -175,16 +175,6 @@ the issue starts.
 
 *Flaky tests go here*
 
-### T35.9
-
-```
-  FAIL  T35.9    navigation kept the media object
-```
-
-Seen once in a release run of the whole suite (debug and the runs around it pass);
-the media object handed to the render after a navigation step is still the one the
-previous item owned.
-
 ### T9.5
 
 ```
