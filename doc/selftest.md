@@ -246,15 +246,6 @@ still writing the shared `blocks32.jpg` fixture while these tests open it.
 Seen once in a release run of the whole suite (the run right after it passes): the
 preload decode is still running when the test looks at the slot.
 
-### T16.45
-
-```
-  FAIL  T16.45   1 ended decodes still hold a worker
-```
-
-Seen once in a release run of the whole suite (`--phase 16` alone passes): a loader
-thread that finished its decode has not released its worker when the count is read.
-
 ### T16.39
 
 ```
