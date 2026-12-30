@@ -489,9 +489,6 @@ static void t35_9_navigation_resets_the_visibility(Window* win)
     test_render_load(r, other);
     test_split_wait_loaded(pipe);
     Media* second = render_media(r);
-    printf("DBG T35.9 after other: backdrop=%d cached-1=%p cached-2=%p\n",
-           test_split_has_no_backdrop(pipe), test_split_cached_side(pipe, -1),
-           test_split_cached_side(pipe, -2));
     expect(media_layer_count(second) == 2, "pdn_two.pdn reports %d layers",
            media_layer_count(second));
 

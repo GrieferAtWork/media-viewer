@@ -1325,7 +1325,7 @@ HWND mock_CreateWindowExW(Application* app, DWORD exstyle, LPCWSTR cls, LPCWSTR 
 #ifndef WITHOUT_TESTS
     if (cls && wcscmp(cls, L"Scintilla") == 0) {
         TestContext* c = test_try_getcontext();
-        printf("DBG scintilla pane in %s\n", c ? c->current_id : "(no test)");
+        printf("WARN scintilla pane does not work in mocks. Test %s\n", c ? c->current_id : "(no test)");
     }
 #endif
 

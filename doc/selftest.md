@@ -151,8 +151,7 @@ builds for it. Both are released with the process.
 Document any sporadic failure here immediately. Flakiness always comes from
 asynchronous work happening at the wrong time: identify the async paths, add debug
 prints/sleeps at strategic points until the failure reproduces consistently, then fix
-it. Never brute-force a flaky test by looping it; fix it in a separate commit once all
-other work is done.
+it. Never brute-force a flaky test by looping it.
 
 Report format:
 
