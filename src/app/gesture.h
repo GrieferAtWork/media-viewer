@@ -5,7 +5,6 @@
 
 #include <windows.h>
 #include <stdbool.h>
-#include "pannav.h"       /* PanDevice */
 
 #ifndef APP_WINDOW_FWD
 #define APP_WINDOW_FWD
@@ -19,11 +18,28 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
  * below a pixel is not rounded away. doc/touchpad.md, doc/touchscreen.md.
  * -------------------------------------------------------------------------- */
 
+/* The device a pan comes from. */
+typedef enum PanDevice {
+    PAN_DEVICE_TOUCHSCREEN = 0,
+    PAN_DEVICE_MOUSE       = 1,
+    PAN_DEVICE_TOUCHPAD    = 2
+} PanDevice;
+
 /* A contact of a folded frame, in thousandths of a client-area pixel. */
 typedef struct GestureContact {
     ULONG     id;
     long long x_mp, y_mp;
 } GestureContact;
+
+/* One step of a held pan: the x and y the view moved by in client pixels and the
+ * moment it moved, so a device's steps can be weighed against how far back in the
+ * speed window they happened. Steps of the same millisecond are one step: their x
+ * and y add up. */
+typedef struct PanStep {
+    long long          dx;    /* the x the pan stepped by */
+    long long          dy;    /* the y the pan stepped by */
+    unsigned long long tick;  /* app_GetTickCount64() of that step */
+} PanStep;
 
 /* Positions inside a gesture are thousandths of a pixel. */
 #define MP_PER_PIXEL 1000LL
@@ -37,7 +53,13 @@ typedef struct Gesture {
     int            _pressed;         /* contacts of the newest folded frame */
     long long      _pan_accum_x;     /* pan not yet applied, in thousandths of a pixel */
     long long      _pan_accum_y;
-    bool           _repaint_pending; /* a view change waiting for the last packet */
+    bool           _repaint_pending;   /* a view change waiting for the last packet */
+    PanStep*       _speed_ring;   /* [0..1] [owned] [valid_if(_speed_cap > 0)] this device's pan steps,
+                                   * newest at _speed_head, one per millisecond */
+    int            _speed_cap;    /* slots in _speed_ring: as many as the milliseconds of
+                                   * `pan-navigate-speed-window-ms` */
+    int            _speed_count;  /* [0.._speed_cap] filled slots */
+    int            _speed_head;   /* [valid_if(_speed_cap > 0)] slot of the newest step */
 #ifndef WITHOUT_TESTS
     int            _queued_packets;  /* packets still owed, not yet folded in (see test_gesture_hold_packets) */
 #endif // !WITHOUT_TESTS
@@ -72,6 +94,11 @@ bool gesture_active(const Gesture* g);
 /* Name `count` packets as still owed, so the repaint waits for them: a test run
  * cannot put a pointer message in a window's queue, the system makes those. */
 void test_gesture_hold_packets(Gesture* g, int count);
+
+/* The step history of this device's pan: how many slots it keeps and how many of
+ * them hold a step. */
+int test_gesture_step_slots(const Gesture* g);
+int test_gesture_step_count(const Gesture* g);
 #endif // !WITHOUT_TESTS
 
 #endif

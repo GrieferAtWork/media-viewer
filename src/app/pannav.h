@@ -7,6 +7,7 @@
 #include <stdbool.h>
 
 #include "config.h"     /* Config */
+#include "gesture.h"    /* PanDevice */
 #include "gpu.h"        /* GpuRenderer, GpuPreview */
 #include "media.h"      /* Media, PaneRect */
 #include "pixel.h"      /* pixel_bgra */
@@ -23,28 +24,22 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
  * leans far enough across the display area navigates to it. doc/pannav.md.
  * -------------------------------------------------------------------------- */
 
-/* The device a pan comes from. */
-typedef enum PanDevice {
-    PAN_DEVICE_TOUCHSCREEN = 0,
-    PAN_DEVICE_MOUSE       = 1,
-    PAN_DEVICE_TOUCHPAD    = 2
-} PanDevice;
+/* The motion the steps of a pan built up, handed over by the gesture that held it:
+ * the x and y the view moved, every step weighed by how far back in the speed
+ * window it happened, and the milliseconds those weighed steps span. `span_ms` is
+ * 0 when all the steps fall inside one millisecond. */
+typedef struct PanMotion {
+    double sum_x;
+    double sum_y;
+    double span_ms;
+} PanMotion;
 
-/* One step of a held pan: the x and y the view moved in client pixels and the
- * moment it moved, so the steps of a pan can be weighed against how long ago they
- * happened. Steps taken in the same millisecond are one step: their x and y add up. */
-typedef struct PanStep {
-    long long          dx;    /* the x the pan stepped by */
-    long long          dy;    /* the y the pan stepped by */
-    unsigned long long tick;  /* app_GetTickCount64() of that step */
-} PanStep;
-
-/* The pan-navigate state of one window. Its members belong to pannav.c. */
+/* The pan-navigate state of one window: one preview and one coast, shared by the
+ * pans of every device. Its members belong to pannav.c. */
 typedef struct PanNav {
     Window*   _owner_window;   /* [1..1] [const] the window whose view is panned */
-    bool      _active;         /* a device whose pan or coast gate is open is holding a pan */
-    bool      _navigate;       /* the pan that opened this state may show the neighbour */
-    PanDevice _device;         /* [valid_if(_active)] the device holding the pan */
+    unsigned  _held;           /* bit per PanDevice: that device holds a tracked pan */
+    unsigned  _navigating;     /* subset of _held: those pans may show the neighbour */
     int       _side;           /* -1: the entry behind the cursor shows, +1: the one ahead, 0: nothing */
     Media*    _preview;        /* [0..1] the neighbour painted beside the media; owned while _preview_owned */
     bool      _preview_owned;  /* [valid_if(_preview)] this object created the preview */
@@ -55,12 +50,6 @@ typedef struct PanNav {
     long long _shown_area;     /* [valid_if(_preview)] display-area pixels the preview takes */
     double    _crossing;       /* [valid_if(_preview)] pixels: how far _gap's centre is past the middle of
                                 * the display area on the neighbour's side, negative while it falls short */
-    PanStep*  _speed_ring;     /* [0..1] [owned] [valid_if(_speed_cap > 0)] the steps of the held pan,
-                                * newest at _speed_head, one per millisecond */
-    int       _speed_cap;      /* slots in _speed_ring: as many as the milliseconds of
-                                * `pan-navigate-speed-window-ms` */
-    int       _speed_count;    /* [0.._speed_cap] filled slots */
-    int       _speed_head;     /* [valid_if(_speed_cap > 0)] slot of the newest step */
     bool      _coasting;       /* the end of a pan left the media coasting on a timer */
     UINT_PTR  _coast_timer;    /* [0..1] the id of the armed coasting timer: the PanNav
                                 * pointer itself, 0 while no timer is running */
@@ -85,24 +74,21 @@ bool pannav_enabled(const Config* cfg, PanDevice device);
  * navigating. */
 bool pannav_coast_enabled(const Config* cfg, PanDevice device);
 
-/* A pan of `device` is about to move the view: while it is held the media may leave
- * its pane, and the neighbour beside it is painted. */
-void pannav_note_pan(PanNav* nav, PanDevice device);
+/* Is a pan of `device` worth recording at all: is either of its gates open? */
+bool pannav_pan_tracked(const Config* cfg, PanDevice device);
 
-/* Are the horizontal pan rails lifted: a navigating pan-navigate gesture is held? */
+/* The pan of `device` is held: while it lasts the media may leave its pane and the
+ * neighbour beside it is painted. */
+void pannav_pan_open(PanNav* nav, PanDevice device);
+
+/* Are the horizontal pan rails lifted: a navigating pan is held? */
 bool pannav_rails_lifted(const PanNav* nav);
 
-/* One step of the held pan: `dx`/`dy` are the pixels the view was panned by, zero
- * when the device held still. Every step of an active pan is kept, so the moment the
- * pan stopped moving is in the history too. A step of a device whose gate is closed
- * is not recorded. */
-void pannav_note_pan_delta(PanNav* nav, long long dx, long long dy);
-
-/* The pan of `device` ended: the pan is brought back inside the pane limits, and the
- * neighbour is navigated to when the pan carried the gap between the media and the
- * preview past the middle of the display area. A pan that steps nowhere leaves the
- * media coasting with the speed it ended with. */
-void pannav_end_pan(PanNav* nav, PanDevice device);
+/* The pan of `device` ended with the motion `motion`: the pan is brought back inside
+ * the pane limits, the neighbour is navigated to when the pan carried the gap between
+ * the media and the preview past the middle of the display area, and a pan that
+ * steps nowhere leaves the media coasting with the motion it ended with. */
+void pannav_pan_end(PanNav* nav, PanDevice device, const PanMotion* motion);
 
 /* End the coasting a pan left behind: its timer is killed and its velocity cleared. */
 void pannav_stop_coast(PanNav* nav);
@@ -142,8 +128,11 @@ bool pannav_place_preview(const PanNav* nav, const BarAreas* areas);
 bool pannav_gpu_preview(const PanNav* nav, GpuRenderer* gpu, GpuPreview* out);
 
 #ifndef WITHOUT_TESTS
-/* Is a pan-navigate gesture held? */
+/* Is any pan held at all? */
 bool test_pannav_active(const PanNav* nav);
+
+/* Is the pan of `device` held? */
+bool test_pannav_holds(const PanNav* nav, PanDevice device);
 
 /* Is the media coasting after a pan that stepped nowhere? */
 bool test_pannav_coasting(const PanNav* nav);

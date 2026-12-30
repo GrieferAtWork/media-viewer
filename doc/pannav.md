@@ -8,13 +8,13 @@ the pan ends with counts toward that as much as the position it ends at.
 ## The object
 
 `PanNav` lives inside `Window` (`_pan_navigation`), reached with `window_pannav(win)`.
-It is initialized with the window and finished with it.
+It is initialized with the window and finished with it. Every device holds its own pan;
+one window has one preview and one coast, shared by all of them.
 
 | Field | Meaning |
 |---|---|
-| `_active` | a pan of a device with either gate open is in progress |
-| `_navigate` | that pan's device has its navigation gate open, so it may show a neighbour |
-| `_device` | the device holding the pan |
+| `_held` | bit per `PanDevice`: that device holds a pan either of its gates opened |
+| `_navigating` | subset of `_held`: those pans may show a neighbour |
 | `_side` | `-1` = the neighbour before the current entry, `+1` = the one after, `0` = none |
 | `_preview` | the neighbour's `Media`, borrowed from a preload slot or created by the pan |
 | `_preview_owned` | the preview was created here and is released by this object |
@@ -24,11 +24,7 @@ It is initialized with the window and finished with it.
 | `_gap` | the display-background strip between the media's edge and `_rect`, clipped to the display area |
 | `_shown_area` | pixels of `_shown` the media (and a description pane) do not cover |
 | `_crossing` | pixels: `_gap`'s centre past the display area's centre on the neighbour's side, negative while it falls short |
-| `_speed_ring` | `[0..1] [owned] [valid_if(_speed_cap > 0)]` the steps of the held pan (`PanStep`: the x and y the view moved, the `app_GetTickCount64()` of it), newest at `_speed_head`, one entry per millisecond |
-| `_speed_cap` | slots in `_speed_ring`: as many as the milliseconds of `pan-navigate-speed-window-ms` |
-| `_speed_count` | `[0.._speed_cap]` slots filled |
-| `_speed_head` | `[valid_if(_speed_cap > 0)]` slot of the newest step |
-| `_coasting` | the media is carrying on with the speed a pan that stepped nowhere ended with |
+| `_coasting` | the media is carrying on with the motion the last pan to let go ended with |
 | `_coast_timer` | `[0..1]` the `SetTimer` id that drives the coast: the `PanNav` pointer itself, `0` while no coast runs |
 | `_coast_media` | `[0..1]` the media the coast belongs to |
 | `_coast_vx`, `_coast_vy` | pixels per tick of the motion left to carry |
@@ -48,33 +44,45 @@ whose navigation gate is closed still pans, records its steps and coasts when it
 coast gate is open. A device with both gates closed pans as it always did: nothing is
 recorded, nothing coasts.
 
-`PanNav._navigate` is true while the held pan belongs to a device whose navigation
-gate is open. `pannav_rails_lifted(nav)` — `_active && _navigate` — is the only source
-of the lifted horizontal pan rails: every caller of a pan or zoom mutation passes it
-as the `pan_free_x` argument of the view it is changing.
+`pannav_pan_tracked(cfg, device)` is true when either of a device's gates is open:
+only then are its pan steps recorded and its pan counted as held.
 
-## The speed a pan ends with
+`PanNav._navigating` holds the devices whose pan has its navigation gate open.
+`pannav_rails_lifted(nav)` — `_navigating != 0` — is the only source of the lifted
+horizontal pan rails: every caller of a pan or zoom mutation passes it as the
+`pan_free_x` argument of the view it is changing.
 
-Every step a held pan takes is recorded by `pannav_note_pan_delta(nav, dx, dy)` — what
-`transform_pan` moved the view by, in client pixels, on both axes — with the moment it
-happened. A step that moved the view nothing is recorded as well: it marks the moment the
-pan held still, and the release of the device is such a step whenever the pointer did not
-travel with it. Steps taken in the same millisecond are one step: their x and y add up.
+## Where the pan steps come from
 
-At the end of the pan the recorded steps give its speed: a step weighs
-`1 - age/window`, where `age` is the milliseconds between it and the newest step, and
-nothing once its age reaches `pan-navigate-speed-window-ms` (default 500) — the newest
-step weighs 1, one half a window old weighs 0. The ring holds one entry per
-millisecond of that window. The steps' milliseconds add up weighted the same way and
-give the span those sums cover. The x sum divided by that span is the pan's pixels per
-millisecond; multiplied by the reach of a coast (`coast interval * divisor / (divisor - 1)`
+The steps of a pan belong to the device that made them, and live in its `Gesture`
+(`src/app/gesture.c`, `PanStep`: the x and y the view moved, the `app_GetTickCount64()`
+of it): the touchscreen's (`TouchScreen._gesture`), the pad's
+(`TouchpadMotion._gesture`) and the mouse drag's (`Input._drag`, one contact). The
+ring holds one entry per millisecond of `pan-navigate-speed-window-ms`, newest at
+`_speed_head`, and starts fresh when that device's pan begins.
+
+Every step a held pan takes is recorded by `note_pan_delta` — what `transform_pan`
+moved the view by, in client pixels, on both axes — with the moment it happened. A
+step that moved the view nothing is recorded as well: it marks the moment the pan held
+still, and the release of the device is such a step. Steps taken in the same
+millisecond are one step: their x and y add up.
+
+When the device lets go, `gesture_apply` weighs those steps and hands the result to
+`pannav_pan_end` as a `PanMotion`: `sum_x`/`sum_y` are the x and y the pan moved, every
+step weighed by `1 - age/window` where `age` is the milliseconds between it and the
+newest step, and nothing once its age reaches `pan-navigate-speed-window-ms` (default
+500); `span_ms` is the milliseconds those weighed steps cover, 0 when they all fall
+inside one millisecond. `PanNav` keeps no step history of its own.
+
+That motion gives the pan's speed: `sum_x` divided by `span_ms` is the pan's pixels per
+millisecond, multiplied by the reach of a coast (`coast interval * divisor / (divisor - 1)`
 milliseconds of motion, the distance a coast starting at that speed travels before it
 falls under a pixel per tick), by the window's dpi (`* 96 / dpi`, so a high-dpi screen
 whose gestures cover more pixels for the same finger travel carries less weight) and by
 `pan-navigate-speed-weight` (default 8). Steps inside a single millisecond span no time:
-their sums stand for one coast interval's motion. Its sign is the direction the pan leaned: steps
-of a pan leaning left count as their opposite, so a pan that slides back before it ends
-loses the speed it built up.
+their sums stand for one coast interval's motion. Its sign is the direction the pan leaned:
+steps of a pan leaning left count as their opposite, so a pan that slides back before it
+ends loses the speed it built up.
 
 Only the x motion decides navigation; the y sum coasting motion carries along untouched
 by `pan-navigate-speed-weight`.
@@ -84,8 +92,9 @@ zero: the pan's own motion plus what its speed would carry it.
 
 ## Coasting: a pan that steps nowhere
 
-A pan that ends short of the neighbour, and whose device has its coast gate open,
-leaves the media moving on with the motion it ended with, on both axes. `start_coast`
+A pan that ends short of the neighbour, whose device has its coast gate open and whose
+pan is the last one still in hand, leaves the media moving on with the motion it ended
+with, on both axes: a pan let go while another one is held coasts nowhere. `start_coast`
 divides the x/y sums of the last steps by the milliseconds those steps span, weighted
 the same way, scales that pixels-per-ms figure to one tick, divides each axis by
 `pan-coast-inertia-divisor` and arms a `SetTimer` on the window whose period is one
@@ -112,24 +121,28 @@ Each tick:
   axis keeps coasting.
 
 `pannav_stop_coast(nav)` clears the timer and the state; it is called when a new pan
-begins (mouse down, a finger down, a key pan) and when the `PanNav` is finished. A
-`pan-coast-inertia-divisor` of 1 or less never coasts: nothing would slow it down.
+begins (mouse down, a finger down, a key pan), when a coast is armed over one already
+running, and when the `PanNav` is finished. A `pan-coast-inertia-divisor` of 1 or less
+never coasts: nothing would slow it down.
 
 ## Lifetime of a pan
 
-- `pannav_note_pan` is called when a pan of a device with either gate open starts — the
-  left mouse button held over the media, the first finger down on a touchscreen, the
-  second finger down on the pad. It is a no-op when already active. From then on,
-  `pannav_rails_lifted` answers whether the horizontal pan rails are open: only for a
-  device that navigates, and only while the gesture is held. The vertical ones stay
-  closed, a pan navigation only leans sideways.
-- `pannav_end_pan` runs when the gesture ends: the button released, the last touchscreen
-  pointer up, fewer than two fingers on the pad. It closes the rails
-  (`transform_pan_clamp`), which snaps the media back to the closest horizontal
-  position `pan-beyond-edges` allows unless that mode is `always`.
-- If `_crossing` plus the pan's ending speed is above zero and `_shown_area > 0`, the
+- `pannav_pan_open(nav, device)` is called when a device with either gate open starts
+  holding a pan: the left mouse button dragged over the media, the first finger down on
+  a touchscreen, the second finger down on the pad. Several devices can hold a pan at
+  the same time; each of them keeps its own steps. From then on `pannav_rails_lifted`
+  answers whether the horizontal pan rails are open: they are as long as any held pan
+  belongs to a device that navigates. The vertical ones stay closed, a pan navigation
+  only leans sideways.
+- `pannav_pan_end(nav, device, motion)` runs when that device's gesture ends: the button
+  released, the last touchscreen pointer up, fewer than two fingers on the pad. The
+  rails close (`transform_pan_clamp`) only when no navigating pan is left in hand, which
+  snaps the media back to the closest horizontal position `pan-beyond-edges` allows
+  unless that mode is `always`.
+- If `_crossing` plus the ending pan's speed is above zero and `_shown_area > 0`, the
   preview is handed to the pipeline and the window navigates in `_side`; otherwise the
-  preview is dropped. A pan that steps nowhere repaints whenever
+  preview is dropped, unless another navigating pan still stands it. A pan that steps
+  nowhere repaints whenever
   the snap back moved the media or a preview was on screen: nothing else repaints it, so
   without it the media keeps showing the position the pan left it and the neighbour
   stays painted.
@@ -137,7 +150,7 @@ begins (mouse down, a finger down, a key pan) and when the `PanNav` is finished.
 ## The preview
 
 `split_composite` calls `pannav_preview(nav, areas, &media_pane, &text_pane)` every
-pass while a pan is active; it returns true when there is something to paint, and
+pass while a navigating pan is held; it returns true when there is something to paint, and
 `pannav_paint` is called right after.
 
 - The side comes from the pan position alone: the media's origin past its centred
@@ -167,7 +180,7 @@ pass while a pan is active; it returns true when there is something to paint, an
   neither a side of the unit on screen nor a cache slot.
 - A borrowed preview is only used while the slot it came from still holds it: a pass
   that emptied that slot, or handed the entry to the unit on screen, drops the object
-  and takes or builds one again. `pannav_end_pan` checks the same before the step.
+  and takes or builds one again. `pannav_pan_end` checks the same before the step.
 - Its view is reset to the default zoom for its kind (`config_default_zoom`) and
   vertically centred. A decode with no size yet stands for the whole pane.
 - The rect's far edge sits against the gap: `left = media_x0 - gap - preview_w` for the
@@ -218,5 +231,8 @@ destroyed.
 
 ## Test hooks
 
-`test_pannav_active`, `test_pannav_side`, `test_pannav_preview_path`,
-`test_pannav_preview_media`, `test_pannav_rects`, `test_pannav_coasting`.
+`test_pannav_active`, `test_pannav_holds(nav, device)`, `test_pannav_side`,
+`test_pannav_preview_path`, `test_pannav_preview_media`, `test_pannav_rects`,
+`test_pannav_coasting`. The step history of a device's pan is read through
+`test_gesture_step_slots(gesture)` and `test_gesture_step_count(gesture)`
+(`gesture.h`).

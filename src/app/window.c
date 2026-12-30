@@ -986,6 +986,7 @@ Window* window_create(Application* app, const char* title)
     /* A pan of a finger, a pad or the left button may navigate: the state of that
      * gesture belongs to this window. */
     pannav_init(window_pannav(w), w);
+    input_init(window_input(w), w);
 
     /* Files dropped on the window open in it. The OLE registration can fail;
      * the shell's WM_DROPFILES path works either way. A stand-in window has no
@@ -1005,6 +1006,7 @@ void window_destroy(Window* w)
     touchpad_motion_fini(window_touchpad(w));      /* the pad goes with the window */
     touchscreen_fini(window_touchscreen(w));       /* the fingers on it go with it too */
     pannav_fini(window_pannav(w));                 /* a pan in progress goes with them */
+    input_fini(window_input(w));                   /* the drag gesture goes with the window */
     if (w->_hwnd) drop_target_fini(window_drop_target(w));  /* the target goes with the HWND */
     render_fini(window_render(w));                 /* the media items, their decode threads and their
                                                     * panes go with the window; releasing the items

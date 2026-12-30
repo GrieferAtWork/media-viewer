@@ -11,6 +11,7 @@
 #include "window.h"
 
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 /* --------------------------------------------------------------------------
@@ -45,6 +46,86 @@ static void forget_pan(Gesture* g)
 {
     g->_pan_accum_x = 0;
     g->_pan_accum_y = 0;
+}
+
+/* Room for one millisecond of the pan's motion per slot. false when the heap
+ * refused it. */
+static bool speed_ring_reserve(Gesture* g, int cap)
+{
+    if (cap <= 0) return false;
+    if (g->_speed_ring && g->_speed_cap == cap) return true;
+
+    PanStep* ring = malloc(sizeof(PanStep) * (size_t)cap);
+    if (!ring) return false;
+
+    free(g->_speed_ring);
+    g->_speed_ring  = ring;
+    g->_speed_cap   = cap;
+    g->_speed_count = 0;
+    g->_speed_head  = 0;
+    return true;
+}
+
+/* Is this device's pan one PanNav keeps track of: either of its gates open? */
+static bool pan_is_tracked(const Gesture* g)
+{
+    const Config* cfg = window_config(g->_owner_window);
+    return pannav_pan_tracked(cfg, g->_device);
+}
+
+/* One step of the held pan, recorded at the moment it happened. */
+static void note_pan_delta(Gesture* g, long long dx, long long dy)
+{
+    if (!pan_is_tracked(g)) return;
+    if (!speed_ring_reserve(g, window_config(g->_owner_window)->pan_speed_window_ms)) return;
+
+    unsigned long long now = app_GetTickCount64(window_app(g->_owner_window));
+
+    /* Steps of the same millisecond are one step: a step that moved nothing still
+     * marks the moment the pan last held still. */
+    if (g->_speed_count > 0 && g->_speed_ring[g->_speed_head].tick == now) {
+        g->_speed_ring[g->_speed_head].dx += dx;
+        g->_speed_ring[g->_speed_head].dy += dy;
+        return;
+    }
+
+    g->_speed_head = (g->_speed_head + 1) % g->_speed_cap;
+    g->_speed_ring[g->_speed_head].dx   = dx;
+    g->_speed_ring[g->_speed_head].dy   = dy;
+    g->_speed_ring[g->_speed_head].tick = now;
+    if (g->_speed_count < g->_speed_cap) ++g->_speed_count;
+}
+
+/* The motion of this device's pan on both axes: every step inside the speed window
+ * weighed by how far back in it it happened. */
+static void pan_motion(const Gesture* g, PanMotion* out)
+{
+    out->sum_x   = 0.0;
+    out->sum_y   = 0.0;
+    out->span_ms = 0.0;
+
+    const Config* cfg = window_config(g->_owner_window);
+    long long window_ms = cfg->pan_speed_window_ms;
+    if (g->_speed_count <= 0 || window_ms <= 0) return;
+
+    const unsigned long long newest = g->_speed_ring[g->_speed_head].tick;
+
+    int at = g->_speed_head;
+    unsigned long long prev_ms = newest;
+    for (int i = 0; i < g->_speed_count; ++i) {
+        long long this_ms = g->_speed_ring[at].tick;
+        long long delta_ms = prev_ms - this_ms;
+        long long age_ms = (long long)(newest - this_ms);
+        if (age_ms >= window_ms) break;
+        prev_ms = this_ms;
+        double weight = 1.0 - (double)age_ms / (double)window_ms;
+
+        out->span_ms += (double)delta_ms * weight;
+        out->sum_x   += (double)g->_speed_ring[at].dx * weight;
+        out->sum_y   += (double)g->_speed_ring[at].dy * weight;
+
+        if (--at < 0) at = g->_speed_cap - 1;
+    }
 }
 
 /* The motion the contacts of the frame that ends a pan still make: the average of
@@ -110,6 +191,7 @@ void gesture_init(Gesture* g, Window* owner_window, PanDevice device)
 void gesture_fini(Gesture* g)
 {
     app_assert(g != NULL);
+    free(g->_speed_ring);
     DBG_memset(g, sizeof(Gesture));
 }
 
@@ -119,6 +201,8 @@ void gesture_reset(Gesture* g)
     flush_repaint(g);
     g->_history_count = 0;
     g->_pressed = 0;
+    g->_speed_count = 0;
+    g->_speed_head  = 0;
     forget_pan(g);
 #ifndef WITHOUT_TESTS
     g->_queued_packets = 0;
@@ -131,11 +215,19 @@ bool gesture_active(const Gesture* g)
 }
 
 /* The finger count a device folds into the view: a pad acts on exactly two
- * fingers, a screen on one or two. */
+ * fingers, a screen and a mouse drag on one or two. */
 static bool folds_fingers(const Gesture* g, int count)
 {
     if (count <= 0) return false;
     return g->_device == PAN_DEVICE_TOUCHPAD ? count == 2 : count == 1 || count == 2;
+}
+
+/* Is the device holding its pan: a pad with exactly two fingers down, a screen or
+ * the mouse button with at least one contact. */
+static bool device_holds(const Gesture* g, int count)
+{
+    if (g->_device == PAN_DEVICE_TOUCHPAD) return count == 2;
+    return count > 0;
 }
 
 void gesture_note_contacts(Gesture* g, const GestureContact contacts[], int count)
@@ -153,18 +245,22 @@ bool gesture_apply(Gesture* g, const GestureContact contacts[], int count,
     app_assert(count >= 0);
 
     /* A pan that may navigate is open while the device holds it: any finger on the
-     * screen, exactly two on the pad. */
+     * screen, the mouse button, exactly two on the pad. */
     PanNav* nav = window_pannav(g->_owner_window);
-    bool holding = (g->_device == PAN_DEVICE_TOUCHPAD) ? (count == 2) : (count > 0);
+    bool holding = device_holds(g, count);
     if (holding) {
         /* A finger down on the device takes the pan back: a coasting media stops. */
         pannav_stop_coast(nav);
-        pannav_note_pan(nav, g->_device);
+        pannav_pan_open(nav, g->_device);
+        if (!device_holds(g, g->_pressed)) { g->_speed_count = 0; g->_speed_head = 0; }
     } else {
         int end_dx = 0, end_dy = 0;
         end_pan_delta(g, contacts, count, &end_dx, &end_dy);
-        pannav_note_pan_delta(nav, end_dx, end_dy);
-        pannav_end_pan(nav, g->_device);
+        note_pan_delta(g, end_dx, end_dy);
+
+        PanMotion motion;
+        pan_motion(g, &motion);
+        pannav_pan_end(nav, g->_device, &motion);
     }
 
     bool applied = false;
@@ -205,7 +301,7 @@ bool gesture_apply(Gesture* g, const GestureContact contacts[], int count,
             if (view && (pan_x || pan_y)) {
                 bool rails = pannav_rails_lifted(nav);
                 transform_pan(view, (int)pan_x, (int)pan_y, rails);
-                pannav_note_pan_delta(nav, pan_x, pan_y);
+                note_pan_delta(g, pan_x, pan_y);
                 applied = true;
             }
 
@@ -252,5 +348,17 @@ void test_gesture_hold_packets(Gesture* g, int count)
 {
     app_assert(g != NULL);
     g->_queued_packets = count > 0 ? count : 0;
+}
+
+int test_gesture_step_slots(const Gesture* g)
+{
+    app_assert(g != NULL);
+    return g->_speed_cap;
+}
+
+int test_gesture_step_count(const Gesture* g)
+{
+    app_assert(g != NULL);
+    return g->_speed_count;
 }
 #endif // !WITHOUT_TESTS

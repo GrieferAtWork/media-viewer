@@ -396,8 +396,8 @@ command has no binding by default (`bind-reset-layers`, `doc/config.md`).
 ## Input dispatch and the right-click menu
 
 `input.c` is the single place input becomes a `Command`. Its state - press/drag
-flags, separator and middle-zoom mode - is the `Input` object inlined in the
-window, reached by every handler through `window_input(win)`. The tracked
+flags, separator and middle-zoom mode, and the mouse-drag gesture - is the `Input`
+object inlined in the window, reached by every handler through `window_input(win)`. The tracked
 modifier bits, pointer position, wheel accumulation, click/drag counts and
 per-command counts are members of the same object, compiled only when the
 self-test suite is (`WITHOUT_TESTS` drops them). `WM_KEYDOWN` walks the config
@@ -440,7 +440,9 @@ back to the window, where the keyboard shortcuts live — as does every control 
 A `WM_*BUTTONDBLCLK` always falls through to its `WM_*BUTTONDOWN` handling: the double-click
 message is the second press of a press-release-press pair. `WM_LBUTTONDOWN`/`WM_LBUTTONUP`
 distinguish a click (no movement → play/pause) from a drag
-(movement → `transform_pan` by the distance travelled); the press anchors are client
+(movement → `transform_pan` by the distance travelled); the held drag is a
+one-contact `Gesture` tagged `PAN_DEVICE_MOUSE` (`src/app/gesture.c`), so its pan
+steps feed pan navigation (`doc/pannav.md`). The press anchors are client
 coordinates and follow the window when its client origin moves (`input_reanchor_press`),
 so the `WM_MOUSEMOVE` the system injects for a window that moved under a held pointer is
 no movement at all; a release with no press is ignored,

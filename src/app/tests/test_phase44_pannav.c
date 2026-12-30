@@ -1491,9 +1491,11 @@ static void t44_29_the_speed_window_reaches_back_only_so_far(Window* win)
     config_set(cfg, "pan-navigate-speed-window-ms", "10");
     drag_left_button(win, -250);
 
-    expect(nav->_speed_cap == 10, "a window of 10 ms keeps %d slots, not 10", nav->_speed_cap);
-    expect(nav->_speed_count == 10, "ten steps ten milliseconds apart filled %d slots",
-           nav->_speed_count);
+    const Gesture* drag = &window_input(win)->_drag;
+    expect(test_gesture_step_slots(drag) == 10, "a window of 10 ms keeps %d slots, not 10",
+           test_gesture_step_slots(drag));
+    expect(test_gesture_step_count(drag) == 10, "ten steps ten milliseconds apart filled %d slots",
+           test_gesture_step_count(drag));
 
     double short_by = -pan_crossing(win);
     expect(short_by > 0.0, "the pan ends %f pixels past the middle of the display area", short_by);
@@ -2069,8 +2071,9 @@ static void t44_41_a_pan_that_holds_still_before_it_ends_has_no_speed(Window* wi
     Media* before = render_media(window_render(win));
     release_left_button(win);
 
-    expect(nav->_speed_count == 11, "the release left the pan's %d steps of motion alone in the history",
-           nav->_speed_count);
+    expect(test_gesture_step_count(&window_input(win)->_drag) == 11,
+           "the release left the pan's %d steps of motion alone in the history",
+           test_gesture_step_count(&window_input(win)->_drag));
     expect(!test_pannav_coasting(nav),
            "a pan that stood still longer than its window kept the speed it built up");
     expect(render_media(window_render(win)) == before,
@@ -2434,6 +2437,187 @@ static void t44_48_a_held_pan_keeps_its_rails_when_the_pane_changes(Window* win)
     free(a); free(b); free(c);
 }
 
+/* --------------------------------------------------- pans of several devices */
+
+/* Slide a finger down onto the middle of the display area and carry it (dx,dy)
+ * device pixels in `steps` packets, one packet per DRAG_STEP_MS. */
+static void slide_finger(Window* win, unsigned id, int dx, int dy, int steps)
+{
+    BarAreas areas;
+    test_client_areas(win, &areas);
+    int cx = (areas.display.left + areas.display.right) / 2;
+    int cy = (areas.display.top + areas.display.bottom) / 2;
+    HWND hwnd = window_handle(win);
+
+    for (int step = 0; step <= steps; ++step) {
+        if (step) test_app_advance_tick(test_app(), DRAG_STEP_MS);
+
+        POINT pt = { cx + dx * step / steps, cy + dy * step / steps };
+        expect(app_ClientToScreen(test_app(), hwnd, &pt) != FALSE, "the touch point is not on screen");
+        UINT message = (step == 0) ? WM_POINTERDOWN : WM_POINTERUPDATE;
+        DWORD flags = POINTER_MESSAGE_FLAG_INCONTACT | POINTER_MESSAGE_FLAG_FIRSTBUTTON;
+        test_ui_send_pointer(win, hwnd, message, MAKEWPARAM(id, flags), MAKELPARAM(pt.x, pt.y));
+    }
+}
+
+/* Lift the finger with that id off the screen. */
+static void lift_finger(Window* win, unsigned id)
+{
+    BarAreas areas;
+    test_client_areas(win, &areas);
+    POINT pt = { areas.display.right, areas.display.bottom };
+    expect(app_ClientToScreen(test_app(), window_handle(win), &pt) != FALSE, "the release point is not on screen");
+    test_ui_send_pointer(win, window_handle(win), WM_POINTERUP,
+                         MAKEWPARAM(id, POINTER_MESSAGE_FLAG_INRANGE), MAKELPARAM(pt.x, pt.y));
+}
+
+/* -------------------------------------------------------------- T44.49 */
+
+/* A mouse drag and a finger on the screen are held at the same time: every device
+ * keeps the steps of its own pan, and the rails stay lifted as long as one of them
+ * is still in hand. */
+static void t44_49_two_devices_hold_their_pans_at_once(Window* win)
+{
+    Config* cfg = window_config(win);
+    char *a, *b, *c;
+    expect(three_stills(win, &a, &b, &c), "the first unit never came up");
+    test_config_set_bool(cfg, "pan-navigate-mouse", true);
+    config_set(cfg, "pan-beyond-edges", "never");
+    config_set(cfg, "pan-navigate-speed-weight", "0");
+    test_config_set_bool(cfg, "pan-coast-mouse", false);
+    test_config_set_bool(cfg, "pan-coast-touchscreen", false);
+    test_touchscreen_reset(window_touchscreen(win));
+
+    PanNav* nav = window_pannav(win);
+    const Gesture* drag  = &window_input(win)->_drag;
+    const Gesture* touch = &window_touchscreen(win)->_gesture;
+
+    drag_left_button(win, -250);
+    slide_finger(win, 2u, 100, 0, 10);
+
+    expect(test_pannav_holds(nav, PAN_DEVICE_MOUSE),       "the held button lost its pan");
+    expect(test_pannav_holds(nav, PAN_DEVICE_TOUCHSCREEN), "a finger on the screen holds no pan");
+    expect(test_gesture_step_count(drag)  == 10, "the mouse pan kept %d steps of its own",
+           test_gesture_step_count(drag));
+    expect(test_gesture_step_count(touch) == 10, "the finger's pan kept %d steps of its own",
+           test_gesture_step_count(touch));
+
+    release_left_button(win);
+
+    expect(!test_pannav_holds(nav, PAN_DEVICE_MOUSE), "the button came up and still holds a pan");
+    expect(test_pannav_holds(nav, PAN_DEVICE_TOUCHSCREEN), "the finger's pan went with the button");
+    expect(held_pan_x(win) != 0, "the button coming up closed the rails the finger still holds: pan %lld",
+           held_pan_x(win));
+
+    lift_finger(win, 2u);
+
+    expect(!test_pannav_active(nav), "a pan is still held with nothing in hand");
+    expect(held_pan_x(win) == 0, "the last pan let go with its rails still down: pan %lld",
+           held_pan_x(win));
+
+    free(a); free(b); free(c);
+}
+
+/* -------------------------------------------------------------- T44.50 */
+
+/* A pan that ends while another one is still in hand leaves nothing coasting: the
+ * view keeps moving only with the motion of the pan that let go last. */
+static void t44_50_only_the_pan_that_ends_last_coasts(Window* win)
+{
+    Config* cfg = window_config(win);
+    char *a, *b, *c;
+    expect(three_stills(win, &a, &b, &c), "the first unit never came up");
+    test_config_set_bool(cfg, "pan-navigate-mouse", true);
+    test_config_set_bool(cfg, "pan-coast-mouse", true);
+    test_config_set_bool(cfg, "pan-navigate-touchscreen", false);
+    test_config_set_bool(cfg, "pan-coast-touchscreen", true);
+    config_set(cfg, "pan-beyond-edges", "always");
+    config_set(cfg, "pan-navigate-speed-weight", "0");
+    config_set(cfg, "pan-coast-inertia-divisor", "2");
+    test_app_set_refresh_rate(test_app(), 60);
+    test_touchscreen_reset(window_touchscreen(win));
+    centre_media(win);
+
+    PanNav* nav = window_pannav(win);
+
+    drag_left_button(win, -250);          /* the mouse pulls the view left */
+    slide_finger(win, 3u, 250, 0, 10);    /* the finger drags it right again */
+
+    release_left_button(win);
+    expect(test_pannav_holds(nav, PAN_DEVICE_TOUCHSCREEN), "the finger's pan went with the button");
+    expect(!test_pannav_coasting(nav), "a pan ended while another one was still in hand and coasting started");
+
+    lift_finger(win, 3u);
+    expect(test_pannav_coasting(nav), "the pan that let go last left nothing coasting");
+    expect(nav->_coast_vx > 0.0, "the coast carries %g pixels per tick: the mouse's motion, not the finger's",
+           nav->_coast_vx);
+
+    test_app_set_refresh_rate(test_app(), 0);
+    free(a); free(b); free(c);
+}
+
+/* -------------------------------------------------------------- T44.51 */
+
+/* The button, a finger on the screen and two fingers on the pad all hold a pan at
+ * once: each keeps the steps of its own, and the view only snaps back when the last
+ * of them lets go. */
+static void t44_51_three_devices_pan_at_the_same_time(Window* win)
+{
+    Config* cfg = window_config(win);
+    char *a, *b, *c;
+    expect(three_stills(win, &a, &b, &c), "the first unit never came up");
+    test_config_set_bool(cfg, "pan-navigate-mouse", true);
+    test_config_set_bool(cfg, "pan-navigate-touchpad", true);
+    config_set(cfg, "pan-beyond-edges", "always");
+    config_set(cfg, "pan-navigate-speed-weight", "0");
+    config_set(cfg, "touchpad-scale-x", "900");
+    test_config_set_bool(cfg, "pan-coast-mouse", false);
+    test_config_set_bool(cfg, "pan-coast-touchscreen", false);
+    test_config_set_bool(cfg, "pan-coast-touchpad", false);
+    test_touchscreen_reset(window_touchscreen(win));
+    test_touchpad_motion_reset(window_touchpad(win));
+
+    PanNav* nav = window_pannav(win);
+    const Gesture* drag  = &window_input(win)->_drag;
+    const Gesture* touch = &window_touchscreen(win)->_gesture;
+    const Gesture* pad   = &window_touchpad(win)->_gesture;
+
+    drag_left_button(win, -250);
+    slide_finger(win, 5u, 100, 0, 10);
+
+    const ULONG pad_w = 1000, pad_h = 800;
+    TouchPointerValue frame[2] = { { 1, 100, 100, true }, { 2, 400, 300, true } };
+    touchpad_motion_apply(window_touchpad(win), 2, frame, pad_w, pad_h);   /* seeds the history */
+    for (int step = 0; step < 10; ++step) {
+        test_app_advance_tick(test_app(), DRAG_STEP_MS);
+        frame[0].x += 100; frame[1].x += 100;
+        touchpad_motion_apply(window_touchpad(win), 2, frame, pad_w, pad_h);
+    }
+
+    expect(test_pannav_holds(nav, PAN_DEVICE_MOUSE),       "the held button lost its pan");
+    expect(test_pannav_holds(nav, PAN_DEVICE_TOUCHSCREEN), "a finger on the screen holds no pan");
+    expect(test_pannav_holds(nav, PAN_DEVICE_TOUCHPAD),    "two fingers on the pad hold no pan");
+    expect(test_gesture_step_count(drag)  == 10, "the mouse pan kept %d steps", test_gesture_step_count(drag));
+    expect(test_gesture_step_count(touch) == 10, "the finger's pan kept %d steps", test_gesture_step_count(touch));
+    expect(test_gesture_step_count(pad)   == 10, "the pad's pan kept %d steps", test_gesture_step_count(pad));
+
+    /* One finger off the pad ends its pan; the other two are still in hand. */
+    TouchPointerValue one[1] = { { 1, 200, 100, true } };
+    touchpad_motion_apply(window_touchpad(win), 1, one, pad_w, pad_h);
+
+    expect(!test_pannav_holds(nav, PAN_DEVICE_TOUCHPAD), "the pad still holds a pan with one finger down");
+    expect(test_pannav_holds(nav, PAN_DEVICE_MOUSE) && test_pannav_holds(nav, PAN_DEVICE_TOUCHSCREEN),
+           "the pad letting go took the other pans with it");
+    expect(test_pannav_active(nav), "no pan is held although two devices still hold one");
+
+    release_left_button(win);
+    lift_finger(win, 5u);
+
+    expect(!test_pannav_active(nav), "a pan is still held with nothing in hand");
+
+    free(a); free(b); free(c);
+}
+
 const Test phase44_pannav_tests[] = {
     UNIT_TEST("T44.1",  "the three device gates decide who may pan-navigate",          t44_1_the_three_device_gates),
     INTEGRATION_TEST("T44.2", "a disabled device pans without a preview or a step",    t44_2_a_disabled_device_only_pans),
@@ -2483,5 +2667,8 @@ const Test phase44_pannav_tests[] = {
     INTEGRATION_TEST("T44.46", "a closed coast gate leaves the media where the pan left it",          t44_46_a_closed_coast_gate_leaves_nothing_coasting),
     INTEGRATION_TEST("T44.47", "a held pan pans a thumbnail and the media it becomes",  t44_47_a_held_pan_pans_a_thumbnail_and_its_media),
     INTEGRATION_TEST("T44.48", "a held pan keeps its rails when the pane changes hands",t44_48_a_held_pan_keeps_its_rails_when_the_pane_changes),
+    INTEGRATION_TEST("T44.49", "a mouse drag and a finger hold their pans side by side",t44_49_two_devices_hold_their_pans_at_once),
+    INTEGRATION_TEST("T44.50", "only the pan that ends last leaves the media coasting", t44_50_only_the_pan_that_ends_last_coasts),
+    INTEGRATION_TEST("T44.51", "the button, a finger and the pad pan at the same time",  t44_51_three_devices_pan_at_the_same_time),
     TEST_TABLE_END,
 };

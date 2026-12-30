@@ -5,6 +5,8 @@
 
 #include <windows.h>
 
+#include "gesture.h"    /* Gesture: the pan of a held pointer */
+
 #ifndef APP_WINDOW_FWD
 #define APP_WINDOW_FWD
 typedef struct Window Window;   /* opaque: the object window.c defines */
@@ -165,6 +167,8 @@ typedef struct Input {
 
     bool _separator_down;               /* a press is dragging the split separator */
 
+    Gesture _drag;                      /* the pan of the held left button, folded as a one-contact gesture */
+
     bool _middle_zoom;                  /* the middle button is held on the media */
     int _middle_anchor_x;               /* the point that hold started at */
     int _middle_anchor_y;               /* the zoom is held about it */
@@ -184,6 +188,10 @@ typedef struct Input {
 
 /* The input state of a window; defined by window.c, where the object is inlined. */
 Input* window_input(Window* win);
+
+/* Give the input state of a window the window its gestures belong to. */
+void input_init(Input* in, Window* owner_window);
+void input_fini(Input* in);
 
 /* --- handlers wired to the window procedure --- */
 /* Every handler works on the window whose message loop delivered the event. */

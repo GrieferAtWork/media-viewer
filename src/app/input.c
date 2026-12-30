@@ -205,6 +205,19 @@ static int held_modifiers(const Input* in)
     return m;
 }
 
+void input_init(Input* in, Window* owner_window)
+{
+    app_assert(in != NULL);
+    app_assert(owner_window != NULL);
+    gesture_init(&in->_drag, owner_window, PAN_DEVICE_MOUSE);
+}
+
+void input_fini(Input* in)
+{
+    app_assert(in != NULL);
+    gesture_fini(&in->_drag);
+}
+
 void input_handle_key(Window* win, int vk)
 {
     Input* in = window_input(win);
@@ -484,22 +497,11 @@ void input_handle_mouse_move(Window* win, int x, int y)
 
     if (x != in->_drag_x0 || y != in->_drag_y0) in->_drag_active = true;
     if (in->_drag_active) {
-        /* The drag is a pan: it may navigate when the button comes up. */
-        PanNav* nav = window_pannav(win);
-        pannav_note_pan(nav, PAN_DEVICE_MOUSE);
+        /* The drag is a pan held by one contact: it may navigate when the button
+         * comes up. */
+        GestureContact contact = { 0u, (long long)x * MP_PER_PIXEL, (long long)y * MP_PER_PIXEL };
+        gesture_apply(&in->_drag, &contact, 1, false, 0, 0);
 
-        /* The media follows the pointer: every move shifts it by the distance
-         * the pointer travelled. */
-        int dx = x - in->_drag_x1;
-        int dy = y - in->_drag_y1;
-        if (dx || dy) {
-            Media* item = render_media(window_render(win));
-            if (item) {
-                transform_pan(media_view(item), dx, dy, pannav_rails_lifted(nav));
-                pannav_note_pan_delta(nav, dx, dy);
-                ui_invalidate(window_render(win));
-            }
-        }
         in->_drag_x1 = x;
         in->_drag_y1 = y;
     }
@@ -561,6 +563,12 @@ void input_reanchor_press(Window* win, int dx, int dy)
     in->_drag_y1 = moved ? in->_drag_y1 + dy : in->_drag_y0;
     in->_drag_active = moved;
 
+    /* The gesture's contact follows the window too: a pan held across the move is
+     * measured from the reanchored point. */
+    GestureContact anchor = { 0u, (long long)in->_drag_x1 * MP_PER_PIXEL,
+                              (long long)in->_drag_y1 * MP_PER_PIXEL };
+    gesture_note_contacts(&in->_drag, &anchor, 1);
+
     if (in->_middle_zoom) {
         in->_middle_anchor_x += dx;
         in->_middle_anchor_y += dy;
@@ -614,6 +622,10 @@ void input_handle_mouse_down(Window* win, int x, int y)
     in->_drag_active  = false;
     in->_drag_x0 = in->_drag_x1 = x;
     in->_drag_y0 = in->_drag_y1 = y;
+
+    /* The contact the drag folds from is the point the button came down on. */
+    GestureContact down = { 0u, (long long)x * MP_PER_PIXEL, (long long)y * MP_PER_PIXEL };
+    gesture_note_contacts(&in->_drag, &down, 1);
 }
 
 void input_handle_mouse_up(Window* win, int x, int y)
@@ -633,12 +645,11 @@ void input_handle_mouse_up(Window* win, int x, int y)
 #ifndef WITHOUT_TESTS
         in->_drag_count++;
 #endif // !WITHOUT_TESTS
-        /* The release itself is the pan's last step: the pointer's jump from where
-         * the drag left it to where the button came up counts. */
-        pannav_note_pan_delta(window_pannav(win), x - in->_drag_x1, y - in->_drag_y1);
+        /* The button is up: the pan ends with the motion its last frame made. */
+        gesture_apply(&in->_drag, NULL, 0, false, 0, 0);
+
         in->_drag_x1 = x;
         in->_drag_y1 = y;
-        pannav_end_pan(window_pannav(win), PAN_DEVICE_MOUSE);
     } else {
 #ifndef WITHOUT_TESTS
         in->_click_count++;
@@ -666,7 +677,7 @@ void input_handle_capture_lost(Window* win)
 #ifndef WITHOUT_TESTS
     if (in->_drag_active) in->_drag_count++;
 #endif // !WITHOUT_TESTS
-    pannav_end_pan(window_pannav(win), PAN_DEVICE_MOUSE);
+    gesture_apply(&in->_drag, NULL, 0, false, 0, 0);
     in->_button_down = false;
     in->_drag_active = false;
 }

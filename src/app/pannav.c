@@ -24,26 +24,11 @@
  * A pan that takes the media out of its pane puts the view-order neighbour beside it:
  * the neighbour stands at the distance the pan rails leave between the media and the
  * edge of the display area, and the pan ends on it once the gap between the two is
- * carried past the middle of the display area. doc/pannav.md.
+ * carried past the middle of the display area. Every device holds its own pan; the
+ * preview and the coast it leaves behind are shared. doc/pannav.md.
  * -------------------------------------------------------------------------- */
 
-/* Room for one millisecond of the pan's motion per slot. false when the heap
- * refused it. */
-static bool speed_ring_reserve(PanNav* nav, int cap)
-{
-    if (cap <= 0) return false;
-    if (nav->_speed_ring && nav->_speed_cap == cap) return true;
-
-    PanStep* ring = malloc(sizeof(PanStep) * (size_t)cap);
-    if (!ring) return false;
-
-    free(nav->_speed_ring);
-    nav->_speed_ring  = ring;
-    nav->_speed_cap   = cap;
-    nav->_speed_count = 0;
-    nav->_speed_head  = 0;
-    return true;
-}
+static unsigned device_bit(PanDevice device) { return 1u << (unsigned)device; }
 
 static long long rect_area(const RECT* r)
 {
@@ -64,47 +49,12 @@ static void rect_intersect(RECT* out, const RECT* a, const RECT* b)
 
 static void clear_rect(RECT* r) { r->left = r->right = r->top = r->bottom = 0; }
 
-/* The motion of the pan on both axes, in client pixels: every step kept in the
- * speed window weighed by how far back in it it happened. */
-static void pan_motion(const PanNav* nav, double* vx, double* vy, double *vt)
+/* The weight the pan's sideways motion carries toward the step onto the neighbour:
+ * how far a coast starting at the pan's ending speed would carry the media, normalised
+ * to 96 dpi and multiplied by the configured weight. The vertical motion counts toward
+ * nothing there. */
+static double pan_speed(const PanNav* nav, const PanMotion* motion)
 {
-    *vx = 0.0;
-    *vy = 0.0;
-    *vt = 0.0;
-
-    const Config* cfg = window_config(nav->_owner_window);
-    long long window_ms = cfg->pan_speed_window_ms;
-    if (nav->_speed_count <= 0 || window_ms <= 0) return;
-
-    const unsigned long long newest = nav->_speed_ring[nav->_speed_head].tick;
-
-    int at = nav->_speed_head;
-    unsigned long long prev_ms = newest;
-    for (int i = 0; i < nav->_speed_count; ++i) {
-        long long this_ms = nav->_speed_ring[at].tick;
-        long long delta_ms = prev_ms - this_ms;
-        long long age_ms = (long long)(newest - this_ms);
-        if (age_ms >= window_ms) break;
-        prev_ms = this_ms;
-        double weight = 1.0 - (double)age_ms / (double)window_ms;
-
-        *vt += (double)delta_ms * weight;
-        *vx += (double)nav->_speed_ring[at].dx * weight;
-        *vy += (double)nav->_speed_ring[at].dy * weight;
-
-        if (--at < 0) at = nav->_speed_cap - 1;
-    }
-}
-
-/* The weight the pan's horizontal motion carries toward the step onto the
- * neighbour: how far a coast starting at the pan's ending speed would carry the
- * media, normalised to 96 dpi and multiplied by the configured weight. The
- * vertical motion counts toward nothing there. */
-static double pan_speed(const PanNav* nav)
-{
-    double vx, vy, vt;
-    pan_motion(nav, &vx, &vy, &vt);
-
     UINT dpi = window_dpi(nav->_owner_window);
     if (dpi == 0) dpi = 96;
 
@@ -116,19 +66,18 @@ static double pan_speed(const PanNav* nav)
      * coast until the decay runs out: v * interval * divisor / (divisor - 1). Steps
      * inside one millisecond span no time, so their sums stand for one interval's
      * motion. The screen refresh decides only how finely the coast is sampled. */
-    double ms    = vt > 0.0 ? vt : interval;
+    double ms    = motion->span_ms > 0.0 ? motion->span_ms : interval;
     double reach = divisor > 1.0 ? interval * divisor / (divisor - 1.0) : interval;
 
-    return vx / ms * reach * 96.0 / (double)dpi * cfg->pan_speed_weight;
+    return motion->sum_x / ms * reach * 96.0 / (double)dpi * cfg->pan_speed_weight;
 }
 
 /* The speed the pan ends with, in the direction it leans: steps of a pan that
  * leaned right (side -1) count as they are, steps of one that leaned left as their
  * opposite. */
-static double end_speed(const PanNav* nav)
+static double end_speed(const PanNav* nav, const PanMotion* motion)
 {
-    if (nav->_speed_count <= 0) return 0.0;
-    return pan_speed(nav) * (double)(-nav->_side);
+    return pan_speed(nav, motion) * (double)(-nav->_side);
 }
 
 /* ------------------------------------------------------------- the coasting pan */
@@ -180,25 +129,23 @@ static bool coast_spent(double vx, double vy)
     return fabs(vx) <= 1.0 && fabs(vy) <= 1.0;
 }
 
-/* Arm the timer that carries the media on with the speed the pan ended with. */
-static void start_coast(PanNav* nav, PanDevice device)
+/* Arm the timer that carries the media on with the motion the pan ended with. */
+static void start_coast(PanNav* nav, PanDevice device, const PanMotion* motion)
 {
     const Config* cfg = window_config(nav->_owner_window);
     if (!pannav_coast_enabled(cfg, device)) return;
     if (cfg->pan_coast_inertia_divisor <= 1.0) return;   /* nothing decays: it would never end */
-
-    double vx, vy, vt;
-    pan_motion(nav, &vx, &vy, &vt);
+    if (nav->_held) return;   /* a pan still in hand owns the view's motion */
 
     UINT period = refresh_period_ms(nav->_owner_window);
     if (period == 0) period = 16;
 
-    /* The x/y sums add up over the `vt` milliseconds those steps spanned: the speed
-     * is pixels per millisecond, carried one tick at a time. Steps taken in the same
+    /* The x/y sums add up over the milliseconds those steps spanned: the speed is
+     * pixels per millisecond, carried one tick at a time. Steps taken in the same
      * millisecond span no time at all, so their motion covers one inertia interval. */
-    double ms = vt > 0.0 ? vt : (double)cfg->pan_coast_inertia_ms;
-    vx *= (double)period / ms;
-    vy *= (double)period / ms;
+    double ms = motion->span_ms > 0.0 ? motion->span_ms : (double)cfg->pan_coast_inertia_ms;
+    double vx = motion->sum_x * (double)period / ms;
+    double vy = motion->sum_y * (double)period / ms;
 
     vx /= cfg->pan_coast_inertia_divisor;
     vy /= cfg->pan_coast_inertia_divisor;
@@ -207,6 +154,9 @@ static void start_coast(PanNav* nav, PanDevice device)
     Render* render = window_render(nav->_owner_window);
     Media* item = render_media(render);
     if (!item) return;
+
+    /* A coast another pan left behind gives way to this one. */
+    pannav_stop_coast(nav);
 
     nav->_coasting        = true;
     nav->_coast_media     = item;
@@ -370,6 +320,12 @@ bool pannav_coast_enabled(const Config* cfg, PanDevice device)
     return false;
 }
 
+bool pannav_pan_tracked(const Config* cfg, PanDevice device)
+{
+    app_assert(cfg != NULL);
+    return pannav_enabled(cfg, device) || pannav_coast_enabled(cfg, device);
+}
+
 void pannav_init(PanNav* nav, Window* owner_window)
 {
     app_assert(nav != NULL);
@@ -384,76 +340,44 @@ void pannav_fini(PanNav* nav)
     app_assert(nav != NULL);
     pannav_stop_coast(nav);
     drop_preview(nav);
-    free(nav->_speed_ring);
     DBG_memset(nav, sizeof(PanNav));
 }
 
 bool pannav_rails_lifted(const PanNav* nav)
 {
     app_assert(nav != NULL);
-    return nav->_active && nav->_navigate;
+    return nav->_navigating != 0;
 }
 
-void pannav_note_pan(PanNav* nav, PanDevice device)
+void pannav_pan_open(PanNav* nav, PanDevice device)
 {
     app_assert(nav != NULL);
 
     const Config* cfg = window_config(nav->_owner_window);
-    bool navigate = pannav_enabled(cfg, device);
-    if (!navigate && !pannav_coast_enabled(cfg, device)) return;
-    if (nav->_active) return;
+    if (!pannav_pan_tracked(cfg, device)) return;
 
-    Render* render = window_render(nav->_owner_window);
-    Media* item = render_media(render);
-    if (!item) return;
-
-    nav->_active   = true;
-    nav->_navigate = navigate;
-    nav->_device   = device;
-    nav->_side     = 0;
-    nav->_speed_count = 0;
-    nav->_speed_head  = 0;
-    speed_ring_reserve(nav, cfg->pan_speed_window_ms);
+    unsigned bit = device_bit(device);
+    nav->_held      |= bit;
+    if (pannav_enabled(cfg, device)) nav->_navigating |= bit;
+    nav->_side       = 0;
 }
 
-void pannav_note_pan_delta(PanNav* nav, long long dx, long long dy)
+void pannav_pan_end(PanNav* nav, PanDevice device, const PanMotion* motion)
 {
     app_assert(nav != NULL);
+    app_assert(motion != NULL);
 
-    if (!nav->_active) return;
-
-    /* One slot per millisecond of the window the config asks for. */
-    if (!speed_ring_reserve(nav, window_config(nav->_owner_window)->pan_speed_window_ms)) return;
-
-    unsigned long long now = app_GetTickCount64(window_app(nav->_owner_window));
-
-    /* Steps of the same millisecond are one step: a step that moved nothing still
-     * marks the moment the pan last held still. */
-    if (nav->_speed_count > 0 && nav->_speed_ring[nav->_speed_head].tick == now) {
-        nav->_speed_ring[nav->_speed_head].dx += dx;
-        nav->_speed_ring[nav->_speed_head].dy += dy;
-        return;
-    }
-
-    nav->_speed_head = (nav->_speed_head + 1) % nav->_speed_cap;
-    nav->_speed_ring[nav->_speed_head].dx   = dx;
-    nav->_speed_ring[nav->_speed_head].dy   = dy;
-    nav->_speed_ring[nav->_speed_head].tick = now;
-    if (nav->_speed_count < nav->_speed_cap) ++nav->_speed_count;
-}
-
-void pannav_end_pan(PanNav* nav, PanDevice device)
-{
-    app_assert(nav != NULL);
-
-    if (!nav->_active) return;
-
-    nav->_active = false;
+    unsigned bit = device_bit(device);
+    if (!(nav->_held & bit)) return;
+    nav->_held      &= ~bit;
+    nav->_navigating &= ~bit;
 
     Render* render = window_render(nav->_owner_window);
     MediaSplit* split = render_split(render);
     Media* item = render_media(render);
-    bool snapped = item ? transform_pan_clamp(media_view(item)) : false;
+
+    /* The rails close only when no navigating pan is left in hand. */
+    bool snapped = (nav->_navigating == 0 && item) ? transform_pan_clamp(media_view(item)) : false;
     bool preview_painted = nav->_shown_area > 0;
 
     if (!preview_alive(nav, split)) forget_preview(nav);
@@ -462,7 +386,7 @@ void pannav_end_pan(PanNav* nav, PanDevice device)
      * together with the speed it ended with in the direction it leaned, carries the
      * gap's centre past the middle of the display area. */
     if (nav->_preview && nav->_preview_path &&
-        nav->_crossing + end_speed(nav) > 0.0 && nav->_shown_area > 0) {
+        nav->_crossing + end_speed(nav, motion) > 0.0 && nav->_shown_area > 0) {
         int side = nav->_side;
 
         /* An object the pan created joins the pipeline before the cursor moves, so
@@ -473,16 +397,19 @@ void pannav_end_pan(PanNav* nav, PanDevice device)
 
         if (side < 0) render_go_prev(render);
         else          render_go_next(render);
-    } else {
         drop_preview(nav);
+    } else {
+        /* A pan still in hand keeps the neighbour standing; the one that let go
+         * leaves nothing of its own behind. */
+        if (nav->_navigating == 0) drop_preview(nav);
 
         /* Nothing else repaints a pan that stepped nowhere: the media's snap back
          * and the preview that goes with it need a fresh composite. */
         if (snapped || preview_painted) ui_invalidate(render);
 
-        /* The pan ended short of the neighbour: the speed it ended with carries the
+        /* The pan ended short of the neighbour: the motion it ended with carries the
          * media on for a while. */
-        start_coast(nav, device);
+        start_coast(nav, device, motion);
     }
 }
 
@@ -499,7 +426,7 @@ bool pannav_preview(PanNav* nav, const BarAreas* areas, const PaneRect* pane,
     nav->_shown_area = 0;
     nav->_crossing = 0.0;
 
-    if (!nav->_active || !nav->_navigate) return false;
+    if (nav->_navigating == 0) return false;
 
     Render* render = window_render(nav->_owner_window);
     MediaSplit* split = render_split(render);
@@ -788,7 +715,13 @@ void pannav_paint(const PanNav* nav, HDC dc, pixel_bgra* dst, int world_w,
 bool test_pannav_active(const PanNav* nav)
 {
     app_assert(nav != NULL);
-    return nav->_active;
+    return nav->_held != 0;
+}
+
+bool test_pannav_holds(const PanNav* nav, PanDevice device)
+{
+    app_assert(nav != NULL);
+    return (nav->_held & device_bit(device)) != 0;
 }
 
 bool test_pannav_coasting(const PanNav* nav)
