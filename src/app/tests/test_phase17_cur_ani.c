@@ -109,6 +109,7 @@ static LoadStatus handler_open_path(const char* path, const Loader* l, bool stre
     }
 
     st = l->open(&src, &opts, cancel, cookie, ctx, info);
+    source_close(&src);   /* adopted by the context, or left here */
 
     mediatype_probe_fini(&probe);
     return st;

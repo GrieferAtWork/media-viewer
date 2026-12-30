@@ -73,7 +73,9 @@ static LayerState* pdn_first_layers(const char* fixture, Image* out,
     }
     free(path);
 
-    if (l->open(&src, &opts, NULL, NULL, &ctx, &info) != LOAD_OK) {
+    LoadStatus st = l->open(&src, &opts, NULL, NULL, &ctx, &info);
+    source_close(&src);   /* adopted by the context, or left here */
+    if (st != LOAD_OK) {
         expect(false, "%s could not be opened: %s", fixture, util_last_error());
         mediatype_probe_fini(&probe);
         return NULL;
@@ -98,7 +100,7 @@ static LayerState* pdn_first_layers(const char* fixture, Image* out,
     fi.layers      = request;
     fi.layer_count = want_count;
 
-    LoadStatus st = l->first(ctx, out, true, &fi, NULL, NULL);
+    st = l->first(ctx, out, true, &fi, NULL, NULL);
     l->close(ctx);
     loader_layers_free(request, want_count);
 
@@ -272,7 +274,9 @@ static void t35_4_media_without_layers_reports_none(void)
     }
     mediatype_probe_fini(&probe);
 
-    if (l->open(&src, &opts, NULL, NULL, &ctx, &info) != LOAD_OK) {
+    LoadStatus st = l->open(&src, &opts, NULL, NULL, &ctx, &info);
+    source_close(&src);   /* adopted by the context, or left here */
+    if (st != LOAD_OK) {
         expect(false, "seed8.ppm could not be opened: %s", util_last_error());
         return;
     }

@@ -59,6 +59,7 @@ static LoadStatus raw_open(const char* fixture, bool streaming,
         return LOAD_ERROR;
     }
     LoadStatus st = l->open(&src, &opts, cancel, cookie, ctx, info);
+    source_close(&src);   /* adopted by the context, or left here */
 
     mediatype_probe_fini(&probe);
     free(path);

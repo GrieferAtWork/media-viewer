@@ -65,6 +65,7 @@ static LoaderCtx* psd_open_fixture(const char* fixture, const Loader* l)
     LoaderInfo info;
     memset(&info, 0, sizeof info);
     LoadStatus st = l->open(&src, &opts, NULL, NULL, &ctx, &info);
+    source_close(&src);   /* adopted by the context, or left here */
     mediatype_probe_fini(&probe);
 
     expect(st == LOAD_OK, "%s could not be opened: %s", fixture, util_last_error());
@@ -625,6 +626,7 @@ static void t38_13_a_cancelled_read_returns_cancelled(void)
     LoaderInfo info; memset(&info, 0, sizeof info);
 
     LoadStatus st = l->open(&src, &opts, cancel_after_blocks, &state, &ctx, &info);
+    source_close(&src);   /* adopted by the context, or left here */
     expect(st == LOAD_CANCELLED, "a cancelled parse of psd_big.psd ended with %d", (int)st);
     expect(ctx == NULL, "a cancelled open left a context behind");
 

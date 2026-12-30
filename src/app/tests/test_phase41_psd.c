@@ -68,6 +68,7 @@ static LoaderCtx* psd_open_fixture(const char* fixture, const Loader* l)
     LoaderInfo info;
     memset(&info, 0, sizeof info);
     LoadStatus st = l->open(&src, &opts, NULL, NULL, &ctx, &info);
+    source_close(&src);   /* adopted by the context, or left here */
     mediatype_probe_fini(&probe);
 
     expect(st == LOAD_OK, "%s could not be opened: %s", fixture, util_last_error());

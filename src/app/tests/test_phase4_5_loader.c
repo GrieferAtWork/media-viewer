@@ -66,6 +66,9 @@ static LoadStatus open_fixture(const char* fixture, bool streaming,
     }
 
     LoadStatus st = l->open(&src, &opts, cancel, cookie, ctx, info);
+    /* A successful open adopts the handle with source_move, leaving `src` empty;
+     * an open that fails or is cancelled leaves it here, so it has to be released. */
+    source_close(&src);
 
     if (loader) *loader = l;
     mediatype_probe_fini(&probe);

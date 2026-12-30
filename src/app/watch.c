@@ -250,7 +250,10 @@ static bool watch_start(ChangeWatch* watch, const char* dirname)
     watch->_change_event = done;
     watch->_thread       = CreateThread(NULL, 0, watch_loop, watch, 0, NULL);
     if (!watch->_thread) {
-        gle_warnif(!CloseHandle(dir)); gle_warnif(!CloseHandle(io)); gle_warnif(!CloseHandle(stop)); gle_warnif(!CloseHandle(done));
+        gle_warnif(!CloseHandle(dir));
+        gle_warnif(!CloseHandle(io));
+        gle_warnif(!CloseHandle(stop));
+        gle_warnif(!CloseHandle(done));
         free(watch->_dirname);
         memset(watch, 0, sizeof(*watch));
         util_set_error("the change watch thread could not be created");
