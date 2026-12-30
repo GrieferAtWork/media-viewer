@@ -102,8 +102,13 @@ bool fit_targets(GpuRenderer* gpu, int w, int h)
     }
 
     /* Every view of the render target goes before the target itself: a view left
-     * over keeps the texture it looks at alive. */
-    if (gpu->_processor_out) { gpu->_processor_out->lpVtbl->Release(gpu->_processor_out); gpu->_processor_out = NULL; }
+     * over keeps the texture it looks at alive. The processor and its enumerator
+     * belong to the target's size, so they go with it; a processor kept over a
+     * replaced target has no output view to blit into. */
+    if (gpu->_processor_out)  { gpu->_processor_out->lpVtbl->Release(gpu->_processor_out);  gpu->_processor_out = NULL; }
+    if (gpu->_processor)      { gpu->_processor->lpVtbl->Release(gpu->_processor);          gpu->_processor = NULL; }
+    if (gpu->_processor_enum) { gpu->_processor_enum->lpVtbl->Release(gpu->_processor_enum); gpu->_processor_enum = NULL; }
+    DBG_memset(&gpu->_processor_size, sizeof gpu->_processor_size);
     if (gpu->_target_view)   { gpu->_target_view->lpVtbl->Release(gpu->_target_view);     gpu->_target_view = NULL; }
     if (gpu->_target)        { gpu->_target->lpVtbl->Release(gpu->_target);               gpu->_target = NULL; }
 
@@ -204,13 +209,16 @@ void gpu_hide(GpuRenderer* gpu)
 static bool prepare_processor(GpuRenderer* gpu, int in_w, int in_h)
 {
     if (!gpu->_video_device || !gpu->_video_context || !gpu->_target) return false;
-    if (gpu->_processor && gpu->_processor_in_w == in_w && gpu->_processor_in_h == in_h &&
-        gpu->_processor_out_w == gpu->_width && gpu->_processor_out_h == gpu->_height)
+    if (gpu->_processor && gpu->_processor_size.in_w  == in_w &&
+        gpu->_processor_size.in_h  == in_h &&
+        gpu->_processor_size.out_w == gpu->_width &&
+        gpu->_processor_size.out_h == gpu->_height)
         return true;
 
     if (gpu->_processor_out) { gpu->_processor_out->lpVtbl->Release(gpu->_processor_out); gpu->_processor_out = NULL; }
     if (gpu->_processor)     { gpu->_processor->lpVtbl->Release(gpu->_processor);         gpu->_processor = NULL; }
     if (gpu->_processor_enum){ gpu->_processor_enum->lpVtbl->Release(gpu->_processor_enum); gpu->_processor_enum = NULL; }
+    DBG_memset(&gpu->_processor_size, sizeof gpu->_processor_size);
 
     D3D11_VIDEO_PROCESSOR_CONTENT_DESC content;
     memset(&content, 0, sizeof content);
@@ -248,10 +256,10 @@ static bool prepare_processor(GpuRenderer* gpu, int in_w, int in_h)
         return false;
     }
 
-    gpu->_processor_in_w  = in_w;
-    gpu->_processor_in_h  = in_h;
-    gpu->_processor_out_w = gpu->_width;
-    gpu->_processor_out_h = gpu->_height;
+    gpu->_processor_size.in_w  = in_w;
+    gpu->_processor_size.in_h  = in_h;
+    gpu->_processor_size.out_w = gpu->_width;
+    gpu->_processor_size.out_h = gpu->_height;
     return true;
 }
 

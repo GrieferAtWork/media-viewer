@@ -172,9 +172,79 @@ static void t42_51_a_rect_running_past_the_pane_edge(Window* win)
     }
 }
 
+/* ------------------------------------- T42.52 a resized-back pane still draws the video */
+
+/* The pane's video processor belongs to the render target it blits into. A video
+ * drawn at one pane size, a still at another, and the video at the first size
+ * again: the frame reaches the pane instead of leaving it at the display colour. */
+static void t42_52_a_video_is_drawn_after_the_pane_returns_to_its_size(Window* win)
+{
+    Config* cfg = window_config(win);
+    gpu_on(win);
+    config_set(cfg, "video-hardware-decode", "d3d11va");
+    config_set(cfg, "display-background", "#123456");
+    config_set(cfg, "split-layout", "left-right");
+    window_set_size(win, 600, 400);
+
+    require_fixture_video_tiles_h264_mkv();
+    require_fixture_video_tiles_txt();
+    require_fixture_media100x50_ppm();
+
+    char* pair  = fixture_path("video_tiles_h264.mkv");
+    char* note  = fixture_path("video_tiles_h264.txt");
+    char* alone = fixture_path("media100x50.ppm");
+
+    const char* order[3] = { alone, pair, note };
+    vo_seed(window_view_order(win), order, 3, pair);
+    render_show(window_render(win), pair);
+    expect(test_render_wait_idle(window_render(win), 2000), "the pair never came to rest");
+    test_video_settle(win);
+
+    GpuRenderer* gpu = pane_of(win);
+    expect(gpu != NULL, "the media pane has no device: %s", util_last_error());
+    if (!gpu) { free(pair); free(note); free(alone); return; }
+    int draws = test_gpu_video_draw_count(gpu);
+    expect(draws > 0, "the device drew no frame of the video at the split's pane size");
+
+    /* The still has no partner: the pane grows to the whole display area. */
+    render_show(window_render(win), alone);
+    expect(test_render_wait_idle(window_render(win), 2000), "the still never came to rest");
+
+    /* The pair again: the pane takes its first size back. */
+    render_show(window_render(win), pair);
+    expect(test_render_wait_idle(window_render(win), 2000), "the pair never came back");
+    test_video_settle(win);
+
+    expect(test_gpu_is_visible(gpu), "the pane stayed out of the way for the video");
+    expect(test_gpu_video_draw_count(gpu) > draws,
+           "the pane drew no frame of the video after coming back to its size");
+
+    int w = 0, h = 0;
+    pixel_bgra* dev = device_pixels(win, &w, &h);
+    expect(dev != NULL && w > 0 && h > 0, "the pane drew nothing");
+
+    int px0, py0, px1, py1;
+    pane_client_rect(win, &px0, &py0, &px1, &py1);
+    expect(w == px1 - px0 && h == py1 - py0, "the pane drew %dx%d of a %dx%d pane",
+           w, h, px1 - px0, py1 - py0);
+
+    int x0, y0, x1, y1;
+    media_rect(win, &x0, &y0, &x1, &y1);
+    pixel_bgra display = color_bgr_aspixel(cfg->display_bg, 255);
+    for (int y = y0; y < y1; ++y)
+        for (int x = x0; x < x1; ++x)
+            expect(dev[(size_t)(y - py0) * (size_t)w + (size_t)(x - px0)] != display,
+                   "the media rect at pane pixel (%d,%d) holds the display colour, not the video",
+                   x - px0, y - py0);
+
+    free(dev);
+    free(pair); free(note); free(alone);
+}
+
 const Test phase42_video_tests[] = {
     REAL_INTEGRATION_TEST("T42.38", "a playing video advances on the pane",            t42_38_a_playing_video_advances_on_the_pane),
     REAL_INTEGRATION_TEST("T42.39", "a video frame covers the media background",       t42_39_a_video_frame_covers_the_backdrop),
     REAL_INTEGRATION_TEST("T42.51", "a media rect running past the pane is clipped to it", t42_51_a_rect_running_past_the_pane_edge),
+    REAL_INTEGRATION_TEST("T42.52", "a pane back to a size it had before still draws the video", t42_52_a_video_is_drawn_after_the_pane_returns_to_its_size),
     { 0, NULL, NULL }
 };

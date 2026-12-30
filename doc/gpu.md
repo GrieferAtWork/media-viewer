@@ -61,7 +61,9 @@ the area is placed off and stays hidden until a presentation finds it fitting.
 `fit_targets` resizes the swap chain (B8G8R8A8, 2 buffers, flip-discarded) and
 the off-screen render target to the pane's size. Every view of the old render
 target is released before `ResizeBuffers`, which requires every reference to the
-old buffers to be gone; a stale view keeps the texture it looks at alive.
+old buffers to be gone; a stale view keeps the texture it looks at alive. The
+video processor, its enumerator and its output view belong to that target and
+its size, so they go with it and are rebuilt at the next frame that needs one.
 `gpu_hide` puts the pane aside and hides its window: while the pane is aside
 `gpu_present` presents nothing, a frame it queued earlier included, and the pane
 window stays out of sight until a `gpu_queue` hands it one. A media whose picture is not the
@@ -213,7 +215,9 @@ device at once. A frame that comes out as
 `AV_PIX_FMT_D3D11` is passed through untouched; the pane draws it through the
 D3D11 video processor (`CreateVideoProcessorInputView` on the surface's array
 slice, `SetStreamSourceRect`/`SetStreamDestRect`, `VideoProcessorBlt`), so NV12
-surfaces are converted by the device and never copied to memory.
+surfaces are converted by the device and never copied to memory. That processor,
+its enumerator and its output view are held for the frame size and the pane size
+they were built for and rebuilt when either changes.
 
 ## Device lifetime
 

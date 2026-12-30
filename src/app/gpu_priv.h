@@ -84,8 +84,9 @@ struct GpuRenderer {
     ID3D11VideoProcessor* _processor;      /* [0..1] [owned] built for one in/out size */
     ID3D11VideoProcessorOutputView* _processor_out;    /* [0..1] [owned] */
     ID3D11VideoProcessorEnumerator* _processor_enum;   /* [0..1] [owned] */
-    int _processor_in_w, _processor_in_h;  /* [valid_if(_processor)] the sizes it was made for */
-    int _processor_out_w, _processor_out_h;/* [valid_if(_processor)] likewise */
+    struct { int in_w, in_h, out_w, out_h; } _processor_size;
+        /* [valid_if(_processor)] the in/out sizes that processor and its output view
+         * were made for: the view looks at the pane's render target */
 
 #ifndef WITHOUT_TESTS
     /* Pictures this renderer handed out and the ones still on the device: every
