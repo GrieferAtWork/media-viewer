@@ -279,6 +279,8 @@ picture; a video or animation contributes only the pixels already resident. `doc
 places the pane on `pane` and sends it to the bottom of the window's z order, above the
 media pane's swap-chain window when that one is visible (`textview_send_to_back`,
 `doc/textview.md`); it returns false for a non-text item or one with no document.
+`media_preview_unplace(media)` hides that pane again: the preview it stood on is gone,
+the document stays in the item.
 
 `media_preview_picture(media, gpu)` returns the item's device picture for a pan preview,
 making one from its ordinary pixels when it has none on the device; an animation with no

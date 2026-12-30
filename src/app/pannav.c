@@ -284,9 +284,11 @@ static void release_preview(PanNav* nav)
 
 }
 
-/* The preview object and everything measured against it are gone. */
+/* The preview object and everything measured against it are gone. A text preview
+ * stands on a pane of its own: that pane goes with the preview. */
 static void drop_preview(PanNav* nav)
 {
+    if (nav->_preview && nav->_shown_area > 0) media_preview_unplace(nav->_preview);
     release_preview(nav);
     nav->_side = 0;
     clear_rect(&nav->_rect);

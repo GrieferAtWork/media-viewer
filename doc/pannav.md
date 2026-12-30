@@ -173,6 +173,9 @@ pass while a navigating pan is held; it returns true when there is something to 
   rect, so `split_composite` clears that item's background record
   (`media_background_reset`) in every pass that paints one: the pass after it repaints
   the area and the neighbour is gone.
+- Every preview that goes away without a step — dropped by a pass, or by the pan that
+  let go while no navigating pan is left — takes a text neighbour's pane off the screen
+  (`media_preview_unplace`); a preview handed to the pipeline keeps its pane.
 - The neighbour is the entry `split_cache_neighbour(split, side)` would land on. Its
   media object is taken from a preload slot if one holds it; otherwise the pan creates
   one with `media_create(..., displayed = false)`. Every pass that shows a preview

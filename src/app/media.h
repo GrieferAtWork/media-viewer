@@ -169,6 +169,10 @@ void media_place_pane(Media* media, const PaneRect* pane);
  * the item only held one. false when there is no document to show. */
 bool media_preview_place(Media* media, const PaneRect* place);
 
+/* Take a neighbour's preview pane off the screen: the preview it stood on is gone,
+ * its document stays in the item. */
+void media_preview_unplace(Media* media);
+
 /* true when this item's decode is in flight past the 10 ms mark and has nothing of
  * its own on screen yet: the pane it is about to fill carries the loading text. */
 bool media_overlay_wanted(Media* media);

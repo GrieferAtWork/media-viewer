@@ -21,6 +21,7 @@
 #include "../render.h"
 #include "../scale.h"
 #include "../split.h"
+#include "../split_cache.h"
 #include "../textview.h"
 #include "../touchpad_motion.h"
 #include "../touchscreen.h"
@@ -2618,6 +2619,53 @@ static void t44_51_three_devices_pan_at_the_same_time(Window* win)
     free(a); free(b); free(c);
 }
 
+/* -------------------------------------------------------------- T44.52 */
+
+/* A text neighbour shows as its own pane. A pan that lets go without stepping onto
+ * it takes that pane off the screen: the object stays in the cache, its pane does
+ * not stay on the display area. */
+static void t44_52_a_preview_pane_goes_off_when_the_pan_lets_go(Window* win)
+{
+    Config* cfg = window_config(win);
+    counts(1, 1, 2);
+    char* image   = still_size("p44_pane_pic.png", 200, 200, 441);
+    char* other   = still_size("p44_pane_other.png", 200, 200, 443);
+    expect(test_write_txt("p44_pane_note.txt", "the neighbour the pan never reaches"),
+           "the text neighbour could not be written");
+    char* neighbour = test_private_path("p44_pane_note.txt");
+
+    const char* order[3] = { image, neighbour, other };
+    expect(show_order(win, order, 3, image), "the first unit never came up");
+    test_config_set_bool(cfg, "pan-navigate-mouse", true);
+    config_set(cfg, "pan-beyond-edges", "never");
+    config_set(cfg, "pan-navigate-speed-weight", "0");   /* the pan's speed counts for nothing: it stops short */
+
+    PanNav* nav = window_pannav(win);
+    drag_left_button(win, -100);
+
+    Media* preview = test_pannav_preview_media(nav);
+    expect(preview != NULL, "the pan built no preview");
+    expect(media_kind(preview) == KIND_TEXT, "the text neighbour is not a text item");
+    expect(test_media_wait_loaded(preview, 2000), "the text neighbour never opened");
+    ui_invalidate(window_render(win));
+    test_input_pump(win);
+    expect(test_textview_is_showing(media_textview(preview)),
+           "the text preview stands on no pane");
+
+    Media* on_screen = render_media(window_render(win));
+    release_left_button(win);
+
+    expect(render_media(window_render(win)) == on_screen, "a pan that stopped short navigated");
+    expect(test_pannav_preview_media(nav) == NULL, "the pan that let go kept its preview");
+
+    Media* kept = split_cache_find(render_split(window_render(win)), neighbour);
+    expect(kept != NULL, "the neighbour the preview showed is not on the pipeline");
+    expect(!test_textview_is_showing(media_textview(kept)),
+           "the pane the preview stood on is still on screen");
+
+    free(image); free(other); free(neighbour);
+}
+
 const Test phase44_pannav_tests[] = {
     UNIT_TEST("T44.1",  "the three device gates decide who may pan-navigate",          t44_1_the_three_device_gates),
     INTEGRATION_TEST("T44.2", "a disabled device pans without a preview or a step",    t44_2_a_disabled_device_only_pans),
@@ -2670,5 +2718,6 @@ const Test phase44_pannav_tests[] = {
     INTEGRATION_TEST("T44.49", "a mouse drag and a finger hold their pans side by side",t44_49_two_devices_hold_their_pans_at_once),
     INTEGRATION_TEST("T44.50", "only the pan that ends last leaves the media coasting", t44_50_only_the_pan_that_ends_last_coasts),
     INTEGRATION_TEST("T44.51", "the button, a finger and the pad pan at the same time",  t44_51_three_devices_pan_at_the_same_time),
+    REAL_INTEGRATION_TEST("T44.52", "a preview's pane goes off screen when the pan lets go", t44_52_a_preview_pane_goes_off_when_the_pan_lets_go),
     TEST_TABLE_END,
 };

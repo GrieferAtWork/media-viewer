@@ -267,6 +267,15 @@ bool media_preview_place(Media* m, const PaneRect* place)
     return true;
 }
 
+/* Take a neighbour's preview pane off the screen: the preview it stood on is gone.
+ * The document stays in the item. */
+void media_preview_unplace(Media* m)
+{
+    app_assert(m != NULL);
+    if (m->_kind != KIND_TEXT) return;
+    textview_unplace(&m->_textview);
+}
+
 /* The "Loading..." text of a decode not yet on screen, centred in the pane it will
  * fill. Not drawn while the decode is under the 10 ms mark, nor while the item's own
  * media - as opposed to a preview of it - is on screen. */
