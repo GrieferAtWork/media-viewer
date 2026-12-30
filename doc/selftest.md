@@ -175,16 +175,6 @@ the issue starts.
 
 *Flaky tests go here*
 
-### T13.27
-
-```
-  FAIL  T13.27   the audio head fed no sample to the sink
-```
-
-Seen once in a release run of the whole suite (the debug run and a solo release run
-of the test pass); the audio pump's decoded sample reaches the sink after the test
-looks at it.
-
 ### T16.9
 
 ```

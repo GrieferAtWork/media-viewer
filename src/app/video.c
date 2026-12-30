@@ -698,6 +698,28 @@ bool test_video_wait_seek(Video* video, int target_ms, int timeout_ms)   // [loc
     return reached;
 }
 
+/* Blocks until the decoder has PCM the sink can take; false when the timeout
+ * passes first. A file with no audio reaches it at once. */
+bool test_video_wait_pcm(Video* video, int timeout_ms)   // [lock]
+{
+    Video* v = video;
+    app_assert(v != NULL);
+    app_assert(timeout_ms >= 0);
+
+    unsigned long long start = GetTickCount64();
+    while (true) {
+        AcquireSRWLockShared(&v->_lock);
+        bool have = !v->_has_audio || pcm_waiting_samples(v) > 0;
+        ReleaseSRWLockShared(&v->_lock);
+        if (have) return true;
+
+        if (GetTickCount64() - start > (unsigned long long)timeout_ms) return false;
+        gle_warnif(!ResetEvent(v->_frames_ready));
+        wake_decoder(v);
+        gle_warnif(WaitForSingleObject(v->_frames_ready, 200) == WAIT_FAILED);
+    }
+}
+
 int test_video_frames_ready(const Video* video)   // [lock]
 {
     Video* v = (Video*)video;

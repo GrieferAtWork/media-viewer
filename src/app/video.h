@@ -90,6 +90,7 @@ bool test_video_wait_terminal(Video* video, int timeout_ms);             // [loc
 bool test_video_wait_lookahead(Video* video, int timeout_ms);           // [lock] the lookahead is full
 bool test_video_wait_frames(Video* video, int count, int timeout_ms);    // [lock] frames queued ahead of the screen
 bool test_video_wait_seek(Video* video, int target_ms, int timeout_ms);  // [lock] the decoder reached target_ms
+bool test_video_wait_pcm(Video* video, int timeout_ms);                 // [lock] PCM is queued for the sink
 int  test_video_frames_ready(const Video* video);            // [lock] frames decoded ahead of the screen
 int  test_video_decoded_ms(const Video* video);              // [lock] how far into the file the decoder has read
 int  test_video_pcm_samples(const Video* video);             // [lock] audio samples waiting for the sink

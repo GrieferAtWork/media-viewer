@@ -880,8 +880,14 @@ static void t13_27_heads_read_independently(Window* win)
     expect(d->_ahead._to_ms >= 1000, "the audio head read no further than %lld ms",
            (long long)d->_ahead._to_ms);
 
-    /* The sound the picture head never read reaches the sink. */
+    /* The sound the picture head never read reaches the sink: the lookahead wait
+     * proves the audio head handed its PCM to the decoder buffer, so the harvest
+     * that follows has samples to submit. */
+    /* The sound the picture head never read reaches the sink: the wait proves the
+     * audio head handed PCM to the decode buffer, so the harvest that follows has
+     * samples to submit. */
     long before = test_audio_sample_count();
+    expect(test_video_wait_pcm(video, 900), "the audio head queued no PCM for the sink");
     test_video_settle(win);
     long fed = test_audio_sample_count() - before;
     expect(fed > 0, "the audio head fed no sample to the sink");
