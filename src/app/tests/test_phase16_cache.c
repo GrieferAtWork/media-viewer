@@ -295,8 +295,8 @@ static void t16_37_navigation_resets_zoom_and_pan(Window* win)
     int base_zoom = transform_zoom_percent(media_view(split_side_a(un(win))));
 
     Transform* left = media_view(split_side_a(un(win)));
-    transform_zoom_ratio(left, 3, 1);
-    transform_pan(left, 14, 9);
+    transform_zoom_ratio(left, 3, 1, false);
+    transform_pan(left, 14, 9, false);
 
     render_go_next(rd(win));
     Media* shown = split_side_a(un(win));
@@ -429,8 +429,8 @@ static void t16_40_cached_item_starts_clean(Window* win)
     int base = transform_zoom_percent(media_view(split_side_a(un(win))));
 
     Transform* view = media_view(split_side_a(un(win)));
-    transform_zoom_ratio(view, 3, 1);
-    transform_pan(view, 21, 13);
+    transform_zoom_ratio(view, 3, 1, false);
+    transform_pan(view, 21, 13, false);
     ui_invalidate(rd(win));
     int zx0 = 0, zy0 = 0, zx1 = 0, zy1 = 0;
     test_media_display_rect(render_media(rd(win)), &zx0, &zy0, &zx1, &zy1);

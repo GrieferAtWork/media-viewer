@@ -290,7 +290,7 @@ static void t6_24_pan_reuses_cells(Window* win)
 
     Frame* g0 = test_frame_capture(win, window_render(win));
 
-    transform_pan(media_view(render_media(window_render(win))), 100, 0);                          /* the media slides right */
+    transform_pan(media_view(render_media(window_render(win))), 100, 0, false);                          /* the media slides right */
     ui_invalidate(window_render(win));
 
     MediaRect after = test_display_rect(win);
@@ -368,7 +368,7 @@ static void t6_25_cache_follows_visible_rect(Window* win)
     expect(visible < view.dw * view.dh,
            "the 704x352 view is not clipped by the area, so this test proves nothing");
 
-    transform_pan(media_view(render_media(window_render(win))), 100, 0);                          /* part of the media leaves */
+    transform_pan(media_view(render_media(window_render(win))), 100, 0, false);                          /* part of the media leaves */
     ui_invalidate(window_render(win));
     test_media_display_rect(render_media(window_render(win)), &x0, &y0, &x1, &y1);
     MediaRect after = test_display_rect(win);
@@ -384,7 +384,7 @@ static void t6_25_cache_follows_visible_rect(Window* win)
     /* The cells that scrolled off screen are gone: coming back samples them again. */
     Frame* g = test_frame_capture(win, window_render(win));
     int before = test_render_refine_cells(window_render(win));
-    transform_pan(media_view(render_media(window_render(win))), -100, 0);
+    transform_pan(media_view(render_media(window_render(win))), -100, 0, false);
     ui_invalidate(window_render(win));
     int again = test_render_refine_cells(window_render(win)) - before;
     expect(again == forgotten * rows,

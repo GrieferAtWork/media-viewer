@@ -2322,6 +2322,122 @@ static void t44_46_a_closed_coast_gate_leaves_nothing_coasting(Window* win)
     free(a); free(b); free(c);
 }
 
+/* ---------------------------------------------------- a pan held across a change */
+
+/* The media under a held pan is the one that paints the pane at the moment the pan
+ * began; the pan's rails belong to the gesture, not to that object. */
+
+static long long held_pan_x(Window* win)
+{
+    long long px = 0, py = 0;
+    transform_pan_get(media_view(render_media(rd(win))), &px, &py);
+    return px;
+}
+
+static void t44_47_a_held_pan_pans_a_thumbnail_and_its_media(Window* win)
+{
+    Config* cfg = window_config(win);
+    counts(1, 1, 2);
+    test_config_set_bool(cfg, "pan-navigate-mouse", true);
+    config_set(cfg, "pan-beyond-edges", "never");
+    config_set(cfg, "default-zoom-image", "fit");
+
+    char* priv = test_private_name("p44_47.jpg");
+    fixture_write_jpg_preview(priv, 1200, 900, 447, 90, 40, 30, 448);
+    free(priv);
+    char* a = test_private_path("p44_47.jpg");
+    char* b = still_size("p44_47_b.png", 200, 200, 449);
+    const char* order[2] = { a, b };
+
+    window_set_size(win, 600, 400);
+    test_loader_hold_upcoming(true);
+    vo_seed(window_view_order(win), order, 2, a);
+    render_show(rd(win), a);
+
+    LoaderThread* loader = media_loader(render_media(rd(win)));
+    expect(loader != NULL, "the held decode has no loader to step");
+
+    int steps = 0;
+    while (!test_loader_preview(loader) && test_loader_step(loader)) ++steps;
+    render_apply_stages(rd(win));
+    expect(test_media_displayed_is_preview(render_media(rd(win))),
+           "the decode never published its preview stage");
+
+    drag_left_button(win, -120);
+    expect(held_pan_x(win) == -120, "the pan did not move the thumbnail");
+    expect(gap_width(win) > 0, "the thumbnail's pan shows no neighbour beside it");
+
+    test_loader_release(loader);
+    test_loader_wait_terminal(loader, 4000);
+    ui_invalidate(rd(win));
+    test_input_pump(win);
+    expect(!test_media_displayed_is_preview(render_media(rd(win))),
+           "the media is still a thumbnail after its decode finished");
+
+    test_app_advance_tick(test_app(), DRAG_STEP_MS);
+    test_ui_mouse_move(win, test_input_cursor_x(win) - 60, test_input_cursor_y(win));
+    test_input_pump(win);
+    expect(held_pan_x(win) == -180, "the pan lost its rails when the media arrived");
+
+    release_left_button(win);
+    expect(held_pan_x(win) == 0, "the released pan did not snap back inside the rails");
+
+    Media* neighbour = test_pannav_preview_media(window_pannav(win));
+    if (neighbour) test_loader_release(media_loader(neighbour));
+    test_loader_hold_upcoming(false);
+    free(a); free(b);
+}
+
+static void t44_48_a_held_pan_keeps_its_rails_when_the_pane_changes(Window* win)
+{
+    Config* cfg = window_config(win);
+    counts(1, 1, 3);
+    test_config_set_bool(cfg, "pan-navigate-mouse", true);
+    config_set(cfg, "pan-beyond-edges", "never");
+
+    char* a = still_size("p44_48_a.png", 400, 300, 451);
+    char* b = still_size("p44_48_b.png", 400, 300, 452);
+    char* c = still_size("p44_48_c.png", 400, 300, 453);
+    const char* order[3] = { a, b, c };
+
+    window_set_size(win, 600, 400);
+    test_loader_hold_upcoming(true);
+    vo_seed(window_view_order(win), order, 3, a);
+    render_show(rd(win), a);
+
+    LoaderThread* first = media_loader(render_media(rd(win)));
+    if (first) { test_loader_release(first); test_loader_wait_terminal(first, 4000); }
+    ui_invalidate(rd(win));
+    test_input_pump(win);
+
+    render_show(rd(win), b);
+    expect(render_media(rd(win)) != split_side_a(un(win)),
+           "the pane already paints the item still being decoded");
+
+    drag_left_button(win, -120);
+    expect(held_pan_x(win) == -120, "the pan held over the backdrop did not move it");
+
+    LoaderThread* second = media_loader(split_side_a(un(win)));
+    if (second) { test_loader_release(second); test_loader_wait_terminal(second, 4000); }
+    ui_invalidate(rd(win));
+    test_input_pump(win);
+    expect(render_media(rd(win)) == split_side_a(un(win)),
+           "the decoded item did not take the pane it belongs to");
+
+    test_app_advance_tick(test_app(), DRAG_STEP_MS);
+    test_ui_mouse_move(win, test_input_cursor_x(win) - 60, test_input_cursor_y(win));
+    test_input_pump(win);
+    expect(held_pan_x(win) == -60, "the pan lost its rails when the pane changed hands");
+
+    release_left_button(win);
+    expect(held_pan_x(win) == 0, "the released pan did not snap back inside the rails");
+
+    Media* neighbour = test_pannav_preview_media(window_pannav(win));
+    if (neighbour) test_loader_release(media_loader(neighbour));
+    test_loader_hold_upcoming(false);
+    free(a); free(b); free(c);
+}
+
 const Test phase44_pannav_tests[] = {
     UNIT_TEST("T44.1",  "the three device gates decide who may pan-navigate",          t44_1_the_three_device_gates),
     INTEGRATION_TEST("T44.2", "a disabled device pans without a preview or a step",    t44_2_a_disabled_device_only_pans),
@@ -2369,5 +2485,7 @@ const Test phase44_pannav_tests[] = {
     INTEGRATION_TEST("T44.44", "the coast's reach does not follow the refresh rate",                  t44_44_the_coast_reach_is_independent_of_the_refresh_rate),
     INTEGRATION_TEST("T44.45", "a pan that does not navigate still coasts",                           t44_45_a_pan_that_does_not_navigate_still_coasts),
     INTEGRATION_TEST("T44.46", "a closed coast gate leaves the media where the pan left it",          t44_46_a_closed_coast_gate_leaves_nothing_coasting),
+    INTEGRATION_TEST("T44.47", "a held pan pans a thumbnail and the media it becomes",  t44_47_a_held_pan_pans_a_thumbnail_and_its_media),
+    INTEGRATION_TEST("T44.48", "a held pan keeps its rails when the pane changes hands",t44_48_a_held_pan_keeps_its_rails_when_the_pane_changes),
     TEST_TABLE_END,
 };

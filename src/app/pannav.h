@@ -89,6 +89,9 @@ bool pannav_coast_enabled(const Config* cfg, PanDevice device);
  * its pane, and the neighbour beside it is painted. */
 void pannav_note_pan(PanNav* nav, PanDevice device);
 
+/* Are the horizontal pan rails lifted: a navigating pan-navigate gesture is held? */
+bool pannav_rails_lifted(const PanNav* nav);
+
 /* One step of the held pan: `dx`/`dy` are the pixels the view was panned by, zero
  * when the device held still. Every step of an active pan is kept, so the moment the
  * pan stopped moving is in the history too. A step of a device whose gate is closed

@@ -299,11 +299,11 @@ void input_execute_command(Window* win, Command cmd)
             break;
         }
         case CMD_ZOOM_IN:
-            if (view) transform_zoom_in(view);
+            if (view) transform_zoom_in(view, false);
             ui_invalidate(window_render(win));
             break;
         case CMD_ZOOM_OUT:
-            if (view) transform_zoom_out(view);
+            if (view) transform_zoom_out(view, false);
             ui_invalidate(window_render(win));
             break;
         case CMD_PAN_LEFT:
@@ -317,10 +317,10 @@ void input_execute_command(Window* win, Command cmd)
                 transform_pan_delta(view, &step_x, &step_y);
                 if (window_config(win)->pan_invert) { step_x = -step_x; step_y = -step_y; }
                 switch (cmd) {
-                    case CMD_PAN_LEFT:  transform_pan(view,  step_x, 0); break;
-                    case CMD_PAN_RIGHT: transform_pan(view, -step_x, 0); break;
-                    case CMD_PAN_UP:    transform_pan(view, 0,  step_y); break;
-                    default:            transform_pan(view, 0, -step_y); break;   /* CMD_PAN_DOWN */
+                    case CMD_PAN_LEFT:  transform_pan(view,  step_x, 0, false); break;
+                    case CMD_PAN_RIGHT: transform_pan(view, -step_x, 0, false); break;
+                    case CMD_PAN_UP:    transform_pan(view, 0,  step_y, false); break;
+                    default:            transform_pan(view, 0, -step_y, false); break;  /* CMD_PAN_DOWN */
                 }
             }
             ui_invalidate(window_render(win));
@@ -475,7 +475,7 @@ void input_handle_mouse_move(Window* win, int x, int y)
         int local_x, local_y;
         split_media_pointer(render_split(window_render(win)),
                             in->_middle_anchor_x, in->_middle_anchor_y, &local_x, &local_y);
-        transform_zoom_about_pointer_dy(media_view(item), local_x, local_y, dy);
+        transform_zoom_about_pointer_dy(media_view(item), local_x, local_y, dy, false);
         ui_invalidate(window_render(win));
         return;
     }
@@ -495,7 +495,7 @@ void input_handle_mouse_move(Window* win, int x, int y)
         if (dx || dy) {
             Media* item = render_media(window_render(win));
             if (item) {
-                transform_pan(media_view(item), dx, dy);
+                transform_pan(media_view(item), dx, dy, pannav_rails_lifted(nav));
                 pannav_note_pan_delta(nav, dx, dy);
                 ui_invalidate(window_render(win));
             }
@@ -537,7 +537,7 @@ void input_handle_mouse_wheel(Window* win, int x, int y, int delta)
     split_media_pointer(render_split(window_render(win)), x, y, &local_x, &local_y);
 
     for (int i = 0; i < notches; ++i)
-        transform_zoom_about(media_view(item), local_x, local_y, dir);
+        transform_zoom_about(media_view(item), local_x, local_y, dir, false);
 
     ui_invalidate(window_render(win));
 }

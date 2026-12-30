@@ -855,7 +855,7 @@ static void t5_19_preview_at_media_size(Window* win)
 
     /* At 25% zoom the view is the preview's own size: one screen pixel per media
      * pixel, and every macroblock of the picture lands in exactly one of them. */
-    transform_zoom_ratio(media_view(render_media(window_render(win))), 1, 4);
+    transform_zoom_ratio(media_view(render_media(window_render(win))), 1, 4, false);
     ui_invalidate(window_render(win));
     test_frame_free(f);
     f = test_frame_capture(win, window_render(win));

@@ -49,7 +49,9 @@ coast gate is open. A device with both gates closed pans as it always did: nothi
 recorded, nothing coasts.
 
 `PanNav._navigate` is true while the held pan belongs to a device whose navigation
-gate is open; only then are the horizontal pan rails lifted.
+gate is open. `pannav_rails_lifted(nav)` — `_active && _navigate` — is the only source
+of the lifted horizontal pan rails: every caller of a pan or zoom mutation passes it
+as the `pan_free_x` argument of the view it is changing.
 
 ## The speed a pan ends with
 
@@ -117,13 +119,13 @@ begins (mouse down, a finger down, a key pan) and when the `PanNav` is finished.
 
 - `pannav_note_pan` is called when a pan of a device with either gate open starts — the
   left mouse button held over the media, the first finger down on a touchscreen, the
-  second finger down on the pad. It is a no-op when already active. When the device
-  navigates it opens the horizontal pan rails (`transform_pan_free_begin`) — the
-  vertical ones stay closed, a pan navigation only leans sideways. A coasting-only pan
-  leaves them alone.
+  second finger down on the pad. It is a no-op when already active. From then on,
+  `pannav_rails_lifted` answers whether the horizontal pan rails are open: only for a
+  device that navigates, and only while the gesture is held. The vertical ones stay
+  closed, a pan navigation only leans sideways.
 - `pannav_end_pan` runs when the gesture ends: the button released, the last touchscreen
   pointer up, fewer than two fingers on the pad. It closes the rails
-  (`transform_pan_free_end`), which snaps the media back to the closest horizontal
+  (`transform_pan_clamp`), which snaps the media back to the closest horizontal
   position `pan-beyond-edges` allows unless that mode is `always`.
 - If `_crossing` plus the pan's ending speed is above zero and `_shown_area > 0`, the
   preview is handed to the pipeline and the window navigates in `_side`; otherwise the

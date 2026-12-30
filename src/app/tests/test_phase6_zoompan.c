@@ -867,20 +867,20 @@ static void t6_31_zoom_percent_bounded(void)
      * more than an int can hold, so the read-out saturates. */
     Transform view;
     transform_init(&view, cfg);
-    transform_note_media(&view, 1, 1, DISPLAY_LIMIT);
-    transform_note_area(&view, 640, 480);
+    transform_note_media(&view, 1, 1, DISPLAY_LIMIT, false);
+    transform_note_area(&view, 640, 480, false);
     transform_set_mode(&view, ZOOM_HUNDRED);
     expect(transform_zoom_percent(&view) == 100, "100%% zoom reads %d%%",
            transform_zoom_percent(&view));
 
     config_set(cfg, "zoom-step", "10");
-    for (int i = 0; i < 40; ++i) transform_zoom_in(&view);
+    for (int i = 0; i < 40; ++i) transform_zoom_in(&view, false);
     long long n, d;
     transform_zoom_rational(&view, &n, &d);
     expect(transform_zoom_percent(&view) == INT_MAX,
            "the zoom %lld/%lld reads %d percent", n, d, transform_zoom_percent(&view));
 
-    transform_zoom_out(&view);
+    transform_zoom_out(&view, false);
     transform_zoom_rational(&view, &n, &d);
     long long pct = (n * 100 + d / 2) / d;
     expect(pct <= INT_MAX && transform_zoom_percent(&view) == (int)pct,
@@ -895,8 +895,8 @@ static void t6_34_zoom_ratio(void)
     Config* cfg = app_config(test_app());
     Transform view;                                   /* an 8x8 media in a 640 x 480 area */
     transform_init(&view, cfg);
-    transform_note_media(&view, 8, 8, DISPLAY_LIMIT);
-    transform_note_area(&view, 640, 480);
+    transform_note_media(&view, 8, 8, DISPLAY_LIMIT, false);
+    transform_note_area(&view, 640, 480, false);
 
     long long n, d;
     MediaRect r;
@@ -904,21 +904,21 @@ static void t6_34_zoom_ratio(void)
     config_set(cfg, "zoom-step", "100");      /* a factor never consults the step */
     transform_set_mode(&view, ZOOM_HUNDRED);
 
-    transform_zoom_ratio(&view, 1, 1);
+    transform_zoom_ratio(&view, 1, 1, false);
     expect(transform_mode(&view) == ZOOM_HUNDRED, "a 1/1 factor left the zoom mode at %d",
            (int)transform_mode(&view));
 
-    transform_zoom_ratio(&view, 1001, 1000);    /* a tenth of a percent, not a step */
+    transform_zoom_ratio(&view, 1001, 1000, false);    /* a tenth of a percent, not a step */
     transform_zoom_rational(&view, &n, &d);
     expect(n == 1001 && d == 1000, "a 1001/1000 factor gives %lld/%lld", n, d);
 
-    transform_zoom_ratio(&view, 1001, 1000);
+    transform_zoom_ratio(&view, 1001, 1000, false);
     transform_zoom_rational(&view, &n, &d);
     expect(n == 1002001 && d == 1000000, "two of them give %lld/%lld", n, d);
 
     /* Pinched all the way shut: clamped at the zoom floor, where the shorter
      * side of the media rounds to a single displayed pixel. */
-    transform_zoom_ratio(&view, 1, 1000000);
+    transform_zoom_ratio(&view, 1, 1000000, false);
     transform_zoom_rational(&view, &n, &d);
     transform_rect(&view, &r);
     expect(n == 1 && d == 16, "the pinch is clamped to the minimum zoom %lld/%lld", n, d);
@@ -926,15 +926,15 @@ static void t6_34_zoom_ratio(void)
 
     /* Spread all the way open from 100%: clamped at the zoom rail. */
     transform_set_mode(&view, ZOOM_HUNDRED);
-    transform_zoom_ratio(&view, 100000000, 1);
+    transform_zoom_ratio(&view, 100000000, 1, false);
     transform_zoom_rational(&view, &n, &d);
     transform_rect(&view, &r);
     expect(n == 16777216 && d == 1 && r.dw == (1 << 27) && r.dh == (1 << 27),
            "the spread is clamped to %lld/%lld displaying %dx%d", n, d, r.dw, r.dh);
 
     /* Degenerate factors do nothing at all. */
-    transform_zoom_ratio(&view, 0, 1000);
-    transform_zoom_ratio(&view, 1000, 0);
+    transform_zoom_ratio(&view, 0, 1000, false);
+    transform_zoom_ratio(&view, 1000, 0, false);
     transform_zoom_rational(&view, &n, &d);
     expect(n == 16777216 && d == 1, "a factor of 0/1000 or 1000/0 changed the zoom to %lld/%lld",
            n, d);
@@ -1102,33 +1102,33 @@ static void t6_47_pan_edges_modes(void)
     Config* cfg = app_config(test_app());
     Transform view;                       /* an 800x200 media in a 600x300 pane */
     transform_init(&view, cfg);
-    transform_note_media(&view, 800, 200, DISPLAY_LIMIT);
-    transform_note_area(&view, 600, 300);
+    transform_note_media(&view, 800, 200, DISPLAY_LIMIT, false);
+    transform_note_area(&view, 600, 300, false);
 
     MediaRect r;
     long long n, d;
 
     config_set(cfg, "pan-beyond-edges", "always");
     transform_set_mode(&view, ZOOM_HUNDRED);
-    transform_pan(&view, 2000, 0);
+    transform_pan(&view, 2000, 0, false);
     transform_rect(&view, &r);
     expect(r.x0 >= 600, "`always`: the media is panned clean out of the pane, x0 = %d", r.x0);
 
     config_set(cfg, "pan-beyond-edges", "bounded");
     transform_set_mode(&view, ZOOM_HUNDRED);
-    transform_pan(&view, 2000, 2000);
+    transform_pan(&view, 2000, 2000, false);
     transform_rect(&view, &r);
     expect(r.x0 <= 0 && r.x1 >= 600, "`bounded`: the wide axis keeps covering the pane, (%d,%d)", r.x0, r.x1);
     expect(r.y0 == 100 && r.y1 == 300, "`bounded`: the short axis stops at the bottom edge, (%d,%d)", r.y0, r.y1);
 
     config_set(cfg, "pan-beyond-edges", "never");
     transform_set_mode(&view, ZOOM_HUNDRED);
-    transform_pan(&view, 2000, 2000);
+    transform_pan(&view, 2000, 2000, false);
     transform_rect(&view, &r);
     expect(r.x0 <= 0 && r.x1 >= 600, "`never`: the wide axis behaves like `bounded`, (%d,%d)", r.x0, r.x1);
     expect(r.y0 == 50 && r.y1 == 250, "`never`: the short axis is centred, (%d,%d)", r.y0, r.y1);
 
-    transform_pan(&view, -2000, -2000);
+    transform_pan(&view, -2000, -2000, false);
     transform_rect(&view, &r);
     expect(r.x0 <= 0 && r.x1 >= 600 && r.y0 == 50 && r.y1 == 250,
            "`never`: panning the other way still leaves the short axis centred, (%d,%d)", r.y0, r.y1);
@@ -1136,16 +1136,16 @@ static void t6_47_pan_edges_modes(void)
     /* The zoom floor of a media bigger than its pane is Fit. */
     config_set(cfg, "zoom-step", "1");
     config_set(cfg, "pan-beyond-edges", "never");
-    for (int i = 0; i < 20; ++i) transform_zoom_out(&view);
+    for (int i = 0; i < 20; ++i) transform_zoom_out(&view, false);
     transform_zoom_rational(&view, &n, &d);
     expect(n == 3 && d == 4, "zooming out with `never` stops at Fit: got %lld/%lld", n, d);
 
     /* A media smaller than its pane stops at 100%. */
     Transform tiny;
     transform_init(&tiny, cfg);
-    transform_note_media(&tiny, 200, 100, DISPLAY_LIMIT);
-    transform_note_area(&tiny, 600, 300);
-    for (int i = 0; i < 20; ++i) transform_zoom_out(&tiny);
+    transform_note_media(&tiny, 200, 100, DISPLAY_LIMIT, false);
+    transform_note_area(&tiny, 600, 300, false);
+    for (int i = 0; i < 20; ++i) transform_zoom_out(&tiny, false);
     transform_zoom_rational(&tiny, &n, &d);
     expect(n == 1 && d == 1, "zooming out a 200x100 media in a 600x300 pane stops at %lld/%lld", n, d);
     transform_rect(&tiny, &r);

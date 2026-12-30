@@ -81,7 +81,7 @@ static void t42_49_a_wide_cell_averages_every_texel(Window* win)
     test_frame_free(opened);
 
     Render* r = window_render(win);
-    transform_zoom_ratio(media_view(render_media(r)), 1, 10);   /* a tenfold downsample */
+    transform_zoom_ratio(media_view(render_media(r)), 1, 10, false);   /* a tenfold downsample */
     pane_redraw(win);
     if (!test_render_wait_idle(r, 2000)) return;
 

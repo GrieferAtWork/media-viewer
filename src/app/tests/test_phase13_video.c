@@ -506,7 +506,7 @@ static void t13_11_backdrop_tracks_view(Window* win)
 
     /* A pan moves the rect: the area it vacated comes back to the background. */
     transform_set_mode(media_view(item), ZOOM_HUNDRED);
-    transform_pan(media_view(item), 30, 20);
+    transform_pan(media_view(item), 30, 20, false);
     test_video_settle(win);
     test_media_display_rect(item, &x0, &y0, &x1, &y1);
     Frame* d = test_frame_capture(win, window_render(win));
@@ -516,7 +516,7 @@ static void t13_11_backdrop_tracks_view(Window* win)
     test_frame_free(d);
 
     /* Panning back reproduces the earlier picture exactly. */
-    transform_pan(media_view(item), -30, -20);
+    transform_pan(media_view(item), -30, -20, false);
     test_video_settle(win);
     Frame* e = test_frame_capture(win, window_render(win));
     expect_region_like(c, 0, 0, c->w - 1, c->h - 1, e, 0, 0, 0,
@@ -565,11 +565,11 @@ static void t13_12_pan_above_top_edge(Window* win)
 
     /* 100x: the frame is far taller than the display area, so panning up moves its
      * top edge out of the area while only the bottom band stays visible. */
-    transform_zoom_ratio(view, 100, 1);
+    transform_zoom_ratio(view, 100, 1, false);
 
     int views = 0;
     for (int pan = 0; pan >= -120; --pan) {
-        transform_pan(view, 0, pan);
+        transform_pan(view, 0, pan, false);
         test_video_settle(win);
 
         MediaRect rect;
@@ -633,7 +633,7 @@ static void t13_13_a_frame_leaves_the_backdrop(Window* win)
     test_frame_free(f);
 
     /* A pan moves the rect: the backdrop is painted again and the mark is gone. */
-    transform_pan(media_view(item), 40, 0);
+    transform_pan(media_view(item), 40, 0, false);
     test_video_settle(win);
     f = test_frame_capture(win, r);
     expect_region_is(f, 0, 0, kTintW - 1, kTintH - 1, pixel_bgra_of(0x33, 0x22, 0x11, 255),

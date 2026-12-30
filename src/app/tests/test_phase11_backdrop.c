@@ -217,7 +217,7 @@ static void t11_34_the_loading_text_survives_a_pan(Window* win)
     expect(loading_box(win, pane.w, pane.h, &tx, &ty, &tw, &th), "the loading text cannot be measured");
 
     /* Pan the picture the pane holds: the loading text stays. */
-    transform_pan(media_view(render_media(window_render(win))), pane.w / 3, pane.h / 3);
+    transform_pan(media_view(render_media(window_render(win))), pane.w / 3, pane.h / 3, false);
     ui_invalidate(window_render(win));
     Frame* f = test_frame_capture(win, window_render(win));
 

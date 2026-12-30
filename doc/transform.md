@@ -20,7 +20,7 @@ every transform call through `media_view(render_media())`; the `_` members are t
 inside `transform.c`. A caller can create as many views as it wants, each with
 its own zoom and pan.
 
-`transform_note_area(t, w, h)` sets the pane. For a split-screen unit it is the
+`transform_note_area(t, w, h, pan_free_x)` sets the pane. For a split-screen unit it is the
 **media pane**, not the whole display area (`doc/split.md`): Fit/Fill, the rails and
 `transform_rect()` all work in pane-local coordinates, and the composite
 translates the resulting rect by the pane's origin before drawing. A pane of
@@ -64,7 +64,7 @@ Two limits keep the arithmetic exact:
   255) would no longer sum inside 64 bits. `1<<27` is the largest side for which
   `255 * side * side` still fits.
 
-`transform_note_media(t, w, h, paint_limit)` sets the size the view is zoomed
+`transform_note_media(t, w, h, paint_limit, pan_free_x)` sets the size the view is zoomed
 against — for a preview that is the media's own resolution rather than the size of the
 pixels on screen — and the largest displayed side the handler showing the media can
 produce: `DISPLAY_LIMIT` for a handler sampling
@@ -108,12 +108,14 @@ may be dragged entirely out of view, and then nothing is drawn; the origin is pi
 the range an `int` can hold (`[INT_MIN, INT_MAX - dw]`), so the reported rect stays well
 formed.
 
-`transform_pan_free_begin(view)` lifts those rails on the horizontal axis only: the
-x pan is skipped while they are lifted, the y pan stays clamped, so a neighbour can be
-composed beside the media.
-`transform_pan_free_end(view)` puts them back, which leaves the media at the closest
-horizontal position the mode allows. `transform_pan_get(view, &x, &y)` reads the pan the
-rails left in place. doc/pannav.md.
+Every pan mutation — `transform_pan`, `transform_note_media`, `transform_note_area`,
+each zoom step — takes `pan_free_x` from its caller: false keeps both rails closed,
+true lifts the horizontal ones and leaves the vertical ones closed. The lifted rails
+belong to the gesture, never to the view: `pannav_rails_lifted(nav)` is true exactly
+while a pan-navigate gesture is held, and each caller passes it.
+`transform_pan_clamp(view)` closes the horizontal rails again, leaving the media at the
+closest position the mode allows, and returns whether it moved.
+`transform_pan_get(view, &x, &y)` reads the pan the rails left in place. doc/pannav.md.
 
 ## Steps
 

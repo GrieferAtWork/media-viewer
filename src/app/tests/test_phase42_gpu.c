@@ -1054,7 +1054,7 @@ static void t42_41_resumed_refinement_covers_its_rect(Window* win)
     /* 600x300 of a 1200x600 media: bigger than the display area, so a pan brings
      * in cells the cache has never held. */
     transform_set_mode(media_view(item), ZOOM_HUNDRED);
-    transform_zoom_ratio(media_view(item), 1, 2);
+    transform_zoom_ratio(media_view(item), 1, 2, false);
     ui_invalidate(r);
     test_input_pump(win);
 
@@ -1062,7 +1062,7 @@ static void t42_41_resumed_refinement_covers_its_rect(Window* win)
     expect(gpu != NULL, "the window has no media pane");
     if (!gpu) return;
 
-    transform_pan(media_view(item), 40, 0);
+    transform_pan(media_view(item), 40, 0, false);
     render_stage(r);
     render_commit(r);
 
@@ -1127,7 +1127,7 @@ static void t42_42_carried_cells_still_paint(Window* win)
 
     /* Sliding the media out of the area shortens the rect it covers; the cells
      * that stay are carried from the finished pass. */
-    transform_pan(media_view(render_media(r)), 300, 0);
+    transform_pan(media_view(render_media(r)), 300, 0, false);
     int rows0 = test_render_refine_rows(r);
     ui_invalidate(r);
     test_input_pump(win);
@@ -1197,7 +1197,7 @@ static void t42_43_a_pan_keeps_the_refined_cells(Window* win)
     expect(item != NULL, "no media was loaded");
 
     transform_set_mode(media_view(item), ZOOM_HUNDRED);
-    transform_zoom_ratio(media_view(item), 1, 2);      /* 600x300 of a 1200x600 media */
+    transform_zoom_ratio(media_view(item), 1, 2, false);      /* 600x300 of a 1200x600 media */
     ui_invalidate(r);
     test_input_pump(win);
 
@@ -1217,7 +1217,7 @@ static void t42_43_a_pan_keeps_the_refined_cells(Window* win)
     int ox0, oy0, ox1, oy1;
     media_rect(win, &ox0, &oy0, &ox1, &oy1);
 
-    transform_pan(media_view(item), 40, 0);
+    transform_pan(media_view(item), 40, 0, false);
     render_stage(r);
     render_commit(r);
 
@@ -1276,7 +1276,7 @@ static void t42_44_a_refined_pan_keeps_the_backdrop_tiled(Window* win)
     expect(item != NULL, "no media was loaded");
 
     MediaRect view = test_display_rect(win);
-    transform_zoom_ratio(media_view(item), 1, 2);
+    transform_zoom_ratio(media_view(item), 1, 2, false);
     ui_invalidate(r);
     test_input_pump(win);
     if (!test_render_wait_idle(r, 2000)) return;
@@ -1297,7 +1297,7 @@ static void t42_44_a_refined_pan_keeps_the_backdrop_tiled(Window* win)
                                    "the refined media rect");
     free(dev);
 
-    transform_pan(media_view(item), 5, 3);
+    transform_pan(media_view(item), 5, 3, false);
     render_stage(r);
     render_commit(r);
 

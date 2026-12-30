@@ -9,6 +9,7 @@
 #include "image.h"
 #include "scale.h"
 #include "transform.h"
+#include "pannav.h"
 #include "gpu.h"
 #include "media_refine.h"
 #include "mediatype.h"
@@ -238,8 +239,9 @@ static void draw_cells(GpuRenderer* gpu, const PaneRect* pane, const MediaBg* bg
 static void device_view(Media* m, const PaneRect* pane, int mw, int mh, MediaRect* view,
                         int* x0, int* y0, int* x1, int* y1)
 {
-    transform_note_media(&m->_view, mw, mh, DISPLAY_LIMIT);
-    transform_note_area(&m->_view, pane->w, pane->h);
+    bool rails = pannav_rails_lifted(window_pannav(m->_owner_window));
+    transform_note_media(&m->_view, mw, mh, DISPLAY_LIMIT, rails);
+    transform_note_area(&m->_view, pane->w, pane->h, rails);
     transform_rect(&m->_view, view);
 
     view->x0 += pane->x;

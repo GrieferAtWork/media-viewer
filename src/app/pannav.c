@@ -274,7 +274,7 @@ bool pannav_coast_tick(PanNav* nav, unsigned long long now)
     nav->_coast_pan_y += dy;
     nav->_coast_last_tick = now;
 
-    if (dx || dy) transform_pan(view, (int)dx, (int)dy);
+    if (dx || dy) transform_pan(view, (int)dx, (int)dy, false);
 
     /* A pan the rails refused, or one somebody else moved, takes that axis out of
      * the coast; the other axis carries on. */
@@ -386,6 +386,12 @@ void pannav_fini(PanNav* nav)
     DBG_memset(nav, sizeof(PanNav));
 }
 
+bool pannav_rails_lifted(const PanNav* nav)
+{
+    app_assert(nav != NULL);
+    return nav->_active && nav->_navigate;
+}
+
 void pannav_note_pan(PanNav* nav, PanDevice device)
 {
     app_assert(nav != NULL);
@@ -406,11 +412,6 @@ void pannav_note_pan(PanNav* nav, PanDevice device)
     nav->_speed_count = 0;
     nav->_speed_head  = 0;
     speed_ring_reserve(nav, cfg->pan_speed_window_ms);
-
-    /* A pan that only coasts never shows a neighbour. The one that navigates lifts
-     * the horizontal rails: the device keeps drawing the pane while the neighbour
-     * stands beside it. */
-    if (navigate) transform_pan_free_begin(media_view(item));
 }
 
 void pannav_note_pan_delta(PanNav* nav, long long dx, long long dy)
@@ -450,7 +451,7 @@ void pannav_end_pan(PanNav* nav, PanDevice device)
     Render* render = window_render(nav->_owner_window);
     MediaSplit* split = render_split(render);
     Media* item = render_media(render);
-    bool snapped = item ? transform_pan_free_end(media_view(item)) : false;
+    bool snapped = item ? transform_pan_clamp(media_view(item)) : false;
     bool preview_painted = nav->_shown_area > 0;
 
     if (!preview_alive(nav, split)) forget_preview(nav);
@@ -505,7 +506,7 @@ bool pannav_preview(PanNav* nav, const BarAreas* areas, const PaneRect* pane,
     if (!current || pane->w <= 0 || pane->h <= 0) { drop_preview(nav); return false; }
 
     Transform* view = media_view(current);
-    transform_note_area(view, pane->w, pane->h);
+    transform_note_area(view, pane->w, pane->h, pannav_rails_lifted(nav));
 
     MediaRect media;
     transform_rect(view, &media);
@@ -546,10 +547,11 @@ bool pannav_preview(PanNav* nav, const BarAreas* areas, const PaneRect* pane,
     int nw = 0, nh = 0;
     media_natural_size(preview, &nw, &nh);
     if (nw <= 0 || nh <= 0) { nw = pane->w; nh = pane->h; }
-    transform_note_media(pv, nw, nh, DISPLAY_LIMIT);
-    transform_note_area(pv, pane->w, pane->h);
+    transform_note_media(pv, nw, nh, DISPLAY_LIMIT, false);
+    transform_note_area(pv, pane->w, pane->h, false);
     transform_reset(pv, config_default_zoom(window_config(nav->_owner_window),
-                                           media_kind(preview), media_is_animated(preview)));
+                                            media_kind(preview),
+                                            media_is_animated(preview)));
 
     MediaRect pv_view;
     transform_rect(pv, &pv_view);
@@ -640,8 +642,8 @@ static void paint_name_plane(HDC dc, Render* render, const RECT* strip,
     HFONT old = SelectObject(dc, render_text_font(render));
     gle_warnif(old == HGDI_ERROR);
     gle_warnif(SetTextColor(dc, RGB(color_bgr_getr(cfg->text_fg),
-                                   color_bgr_getg(cfg->text_fg),
-                                   color_bgr_getb(cfg->text_fg))) == CLR_INVALID);
+                                    color_bgr_getg(cfg->text_fg),
+                                    color_bgr_getb(cfg->text_fg))) == CLR_INVALID);
     gle_warnif(!SetBkMode(dc, TRANSPARENT));
     gle_warnif(!SelectClipRgn(dc, NULL));
     gle_warnif(!IntersectClipRect(dc, strip->left, strip->top, strip->right, strip->bottom));

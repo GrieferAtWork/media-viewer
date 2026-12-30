@@ -381,7 +381,7 @@ static void t9_6_an_svg_keeps_no_full_resolution_pixels(Window* win)
     Frame* f = test_open_scene(win, 400, 300);
     if (!f) return;
 
-    transform_zoom_ratio(media_view(render_media(window_render(win))), 20, 1);          /* the drawing is 2000 x 2000 on screen */
+    transform_zoom_ratio(media_view(render_media(window_render(win))), 20, 1, false);          /* the drawing is 2000 x 2000 on screen */
     ui_invalidate(window_render(win));
     test_input_pump(win);
 
@@ -497,7 +497,7 @@ static void t9_9_the_zoom_stops_where_the_rasterizer_does(Window* win)
     Frame* f = test_scene(win, "viewbox64x32.svg", 400, 300);
     if (!f) return;
 
-    transform_zoom_ratio(media_view(render_media(window_render(win))), 1LL << 24, 1);          /* 16777216% of a 64 x 32 drawing */
+    transform_zoom_ratio(media_view(render_media(window_render(win))), 1LL << 24, 1, false);          /* 16777216% of a 64 x 32 drawing */
     long long n = 0, d = 0;
     transform_zoom_rational(media_view(render_media(window_render(win))), &n, &d);
     expect(n == 16384 && d == 1, "the zoom reached %lld/%lld of a 64 x 32 drawing", n, d);

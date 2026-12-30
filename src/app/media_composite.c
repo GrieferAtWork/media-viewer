@@ -13,6 +13,7 @@
 #include "mediatype.h"
 #include "decoder/dec_svg.h"
 #include "transform.h"
+#include "pannav.h"
 #include "scale.h"
 #include "media_paint.h"
 #include "media_overlay.h"
@@ -146,9 +147,10 @@ static bool composite_vector(Media* m, HDC dc, pixel_bgra* dst, int world_w, int
                              const PaneRect* pane, const GpuPreview* preview)
 {
     app_assert(m != NULL);
+    bool rails = pannav_rails_lifted(window_pannav(m->_owner_window));
     MediaRect view;
-    transform_note_media(&m->_view, m->_vec_w, m->_vec_h, SVG_RASTERIZER_RANGE);
-    transform_note_area(&m->_view, pane->w, pane->h);
+    transform_note_media(&m->_view, m->_vec_w, m->_vec_h, SVG_RASTERIZER_RANGE, rails);
+    transform_note_area(&m->_view, pane->w, pane->h, rails);
     transform_rect(&m->_view, &view);
 
     int vx = (world_w - client_w) / 2;
@@ -467,8 +469,9 @@ bool media_composite(Media* m, HDC dc, pixel_bgra* dst, int world_w, int world_h
     int mw = (m->_preview && m->_preview_w > 0) ? m->_preview_w : sw;
     int mh = (m->_preview && m->_preview_h > 0) ? m->_preview_h : sh;
 
-    transform_note_media(&m->_view, mw, mh, DISPLAY_LIMIT);
-    transform_note_area(&m->_view, pane->w, pane->h);
+    bool rails = pannav_rails_lifted(window_pannav(m->_owner_window));
+    transform_note_media(&m->_view, mw, mh, DISPLAY_LIMIT, rails);
+    transform_note_area(&m->_view, pane->w, pane->h, rails);
     transform_rect(&m->_view, &view);
 
     /* view is pane-local: from here on it is in client coordinates. */

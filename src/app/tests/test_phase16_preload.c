@@ -268,8 +268,8 @@ static void t16_8_view_does_not_survive_navigation(Window* win)
 
     Transform* view = media_view(render_media(rd(win)));
     transform_set_mode(view, ZOOM_HUNDRED);
-    transform_zoom_ratio(view, 2, 1);
-    transform_pan(view, 12, 7);
+    transform_zoom_ratio(view, 2, 1, false);
+    transform_pan(view, 12, 7, false);
 
     render_go_next(rd(win));
     expect(test_render_wait_idle(rd(win), 2000), "the second unit never came up");

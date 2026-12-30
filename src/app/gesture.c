@@ -203,7 +203,8 @@ bool gesture_apply(Gesture* g, const GestureContact contacts[], int count,
             if (pan_y < INT_MIN) pan_y = INT_MIN;
 
             if (view && (pan_x || pan_y)) {
-                transform_pan(view, (int)pan_x, (int)pan_y);
+                bool rails = pannav_rails_lifted(nav);
+                transform_pan(view, (int)pan_x, (int)pan_y, rails);
                 pannav_note_pan_delta(nav, pan_x, pan_y);
                 applied = true;
             }
@@ -216,14 +217,16 @@ bool gesture_apply(Gesture* g, const GestureContact contacts[], int count,
                                                     contacts[1].x_mp, contacts[1].y_mp);
                 if (old_distance > 0 && new_distance > 0) {
                     long long factor = (long long)llround((double)new_distance
-                                                         / (double)old_distance
-                                                         * (double)ZOOM_FACTOR_UNIT);
+                                                        / (double)old_distance
+                                                        * (double)ZOOM_FACTOR_UNIT);
                     if (factor > 0 && factor != ZOOM_FACTOR_UNIT) {
                         if (anchored)
                             transform_zoom_ratio_about(view, anchor_x, anchor_y,
-                                                      factor, ZOOM_FACTOR_UNIT);
+                                                       factor, ZOOM_FACTOR_UNIT,
+                                                       pannav_rails_lifted(nav));
                         else
-                            transform_zoom_ratio(view, factor, ZOOM_FACTOR_UNIT);
+                            transform_zoom_ratio(view, factor, ZOOM_FACTOR_UNIT,
+                                                 pannav_rails_lifted(nav));
                         applied = true;
                     }
                 }

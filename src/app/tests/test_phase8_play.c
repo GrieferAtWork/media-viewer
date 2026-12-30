@@ -1024,7 +1024,7 @@ static void t8_79_a_frame_leaves_the_backdrop(Window* win)
     test_frame_free(a);
 
     /* A pan moves the rect: the backdrop is painted again and the mark is gone. */
-    transform_pan(media_view(item), 40, 0);
+    transform_pan(media_view(item), 40, 0, false);
     play_settle(win);
     Frame* b = play_capture(win);
     expect_region_is(b, 0, 0, 7, 5, pixel_bgra_of(0x33, 0x22, 0x11, 255),

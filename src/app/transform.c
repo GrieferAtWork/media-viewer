@@ -245,10 +245,10 @@ static void origin_limit(int size, int pane, PanEdgesMode mode, long long* lo, l
     *hi = span > 0 ? span : 0;
 }
 
-/* Bring the pan back inside the range that keeps the media within the pane. A
- * pan-navigate gesture moves the media sideways only, so while it is held the
- * horizontal rails are lifted and the vertical ones stay closed. */
-static void clamp_pan(Transform* t)
+/* Bring the pan back inside the range that keeps the media within the pane. The
+ * horizontal rails are lifted (`pan_free_x`) for as long as a pan-navigate gesture
+ * holds the media out of its pane; the vertical ones stay closed. */
+static void clamp_pan(Transform* t, bool pan_free_x)
 {
     PanEdgesMode mode = t->_config->pan_edges_mode;
     if (mode == PAN_EDGES_ALWAYS) return;
@@ -258,7 +258,7 @@ static void clamp_pan(Transform* t)
     effective_zoom(t, &n, &d);
     displayed_size(t->_media_w, t->_media_h, n, d, &dw, &dh);
 
-    if (!t->_pan_free_x) {
+    if (!pan_free_x) {
         origin_limit(dw, t->_pane_w, mode, &lo, &hi);
         long long centre_x = (long long)t->_pane_w / 2 - dw / 2;
         if (t->_pan_x < lo - centre_x) t->_pan_x = lo - centre_x;
@@ -281,27 +281,26 @@ void transform_init(Transform* t, Config* cfg)
     t->_media_w = t->_media_h = 0;
     t->_pane_w  = t->_pane_h  = 0;
     t->_paint_limit = DISPLAY_LIMIT;
-    t->_pan_free_x = false;
     /* No media has been noted yet: the still-image default applies until the
      * item's first stage settles its class. */
     transform_reset(t, config_default_zoom(cfg, KIND_UNKNOWN, false));
 }
 
-void transform_note_media(Transform* t, int w, int h, int paint_limit)
+void transform_note_media(Transform* t, int w, int h, int paint_limit, bool pan_free_x)
 {
     t->_paint_limit = paint_limit > 0 ? paint_limit : DISPLAY_LIMIT;
     if (w == t->_media_w && h == t->_media_h) return;
     if (t->_media_w <= 0 || t->_media_h <= 0) { t->_pan_x = 0; t->_pan_y = 0; }
     t->_media_w = w;
     t->_media_h = h;
-    clamp_pan(t);
+    clamp_pan(t, pan_free_x);
 }
 
-void transform_note_area(Transform* t, int w, int h)
+void transform_note_area(Transform* t, int w, int h, bool pan_free_x)
 {
     t->_pane_w = w;
     t->_pane_h = h;
-    clamp_pan(t);
+    clamp_pan(t, pan_free_x);
 }
 
 void transform_reset(Transform* t, ZoomMode mode)
@@ -392,11 +391,11 @@ void transform_pan_delta(const Transform* t, int* dx, int* dy)
     if (dy) *dy = (int)step_y;
 }
 
-void transform_pan(Transform* t, int dx, int dy)
+void transform_pan(Transform* t, int dx, int dy, bool pan_free_x)
 {
     t->_pan_x += dx;
     t->_pan_y += dy;
-    clamp_pan(t);
+    clamp_pan(t, pan_free_x);
 }
 
 void transform_pan_get(const Transform* t, long long* pan_x, long long* pan_y)
@@ -405,22 +404,14 @@ void transform_pan_get(const Transform* t, long long* pan_x, long long* pan_y)
     if (pan_y) *pan_y = t->_pan_y;
 }
 
-/* A pan-navigate gesture takes the media out of its pane even when the config
- * forbids it: the rails are lifted for the length of the gesture and the pan is
- * brought back to the nearest allowed position when it ends. */
-void transform_pan_free_begin(Transform* t)
-{
-    app_assert(t != NULL);
-    t->_pan_free_x = true;
-}
-
-bool transform_pan_free_end(Transform* t)
+/* The end of a pan-navigate gesture: the pan comes back inside the rails the
+ * config allows. Returns true when that brought the media back. */
+bool transform_pan_clamp(Transform* t)
 {
     app_assert(t != NULL);
     long long pan_x = t->_pan_x, pan_y = t->_pan_y;
 
-    t->_pan_free_x = false;
-    clamp_pan(t);
+    clamp_pan(t, false);
 
     return t->_pan_x != pan_x || t->_pan_y != pan_y;
 }
@@ -428,7 +419,7 @@ bool transform_pan_free_end(Transform* t)
 /* Multiply the zoom by num/den. anchor is the screen point that must stay on
  * the same media point; anchored = 0 keeps the media centre fixed instead. */
 static void apply_zoom(Transform* t, long long num, long long den,
-                       int anchor_x, int anchor_y, int anchored)
+                       int anchor_x, int anchor_y, int anchored, bool pan_free_x)
 {
     if (num <= 0 || den <= 0) return;
 
@@ -462,45 +453,47 @@ static void apply_zoom(Transform* t, long long num, long long den,
 
     t->_zn = n1; t->_zd = d1;
     t->_mode = ZOOM_CUSTOM;
-    clamp_pan(t);
+    clamp_pan(t, pan_free_x);
 }
 
-static void apply_zoom_step(Transform* t, int direction, int anchor_x, int anchor_y, int anchored)
+static void apply_zoom_step(Transform* t, int direction, int anchor_x, int anchor_y, int anchored,
+                            bool pan_free_x)
 {
     long long sn, sd;
     zoom_step_rational(t, &sn, &sd);
 
-    if (direction > 0) apply_zoom(t, sn + sd, sd, anchor_x, anchor_y, anchored);
-    else               apply_zoom(t, sd, sn + sd, anchor_x, anchor_y, anchored);
+    if (direction > 0) apply_zoom(t, sn + sd, sd, anchor_x, anchor_y, anchored, pan_free_x);
+    else               apply_zoom(t, sd, sn + sd, anchor_x, anchor_y, anchored, pan_free_x);
 }
 
-void transform_zoom_about(Transform* t, int anchor_x, int anchor_y, int direction)
+void transform_zoom_about(Transform* t, int anchor_x, int anchor_y, int direction, bool pan_free_x)
 {
-    apply_zoom_step(t, direction, anchor_x, anchor_y, 1);
+    apply_zoom_step(t, direction, anchor_x, anchor_y, 1, pan_free_x);
 }
 
-void transform_zoom_in(Transform* t)  { apply_zoom_step(t, +1, 0, 0, 0); }
-void transform_zoom_out(Transform* t) { apply_zoom_step(t, -1, 0, 0, 0); }
+void transform_zoom_in(Transform* t, bool pan_free_x)  { apply_zoom_step(t, +1, 0, 0, 0, pan_free_x); }
+void transform_zoom_out(Transform* t, bool pan_free_x) { apply_zoom_step(t, -1, 0, 0, 0, pan_free_x); }
 
 /* Multiply the zoom by num/den (any size, not a step), keeping the media centre.
  * Both factors are railed first, so products stay inside 64 bits. */
-void transform_zoom_ratio(Transform* t, long long num, long long den)
+void transform_zoom_ratio(Transform* t, long long num, long long den, bool pan_free_x)
 {
-    apply_zoom(t, num, den, 0, 0, 0);
+    apply_zoom(t, num, den, 0, 0, 0, pan_free_x);
 }
 
 /* The same factor, held about a screen point instead of the media centre. */
 void transform_zoom_ratio_about(Transform* t, int anchor_x, int anchor_y,
-                                long long num, long long den)
+                                long long num, long long den, bool pan_free_x)
 {
-    apply_zoom(t, num, den, anchor_x, anchor_y, 1);
+    apply_zoom(t, num, den, anchor_x, anchor_y, 1, pan_free_x);
 }
 
 /* Pointer held and moved `dy` device pixels: the zoom is multiplied by
  * 1 - dy * middle-zoom-step, so a pointer that moved up (negative dy) zooms in
  * and one that moved down zooms out. Held about the caller's anchor, the point
  * the hold began at. */
-void transform_zoom_about_pointer_dy(Transform* t, int anchor_x, int anchor_y, int dy)
+void transform_zoom_about_pointer_dy(Transform* t, int anchor_x, int anchor_y, int dy,
+                                     bool pan_free_x)
 {
     app_assert(t != NULL);
 
@@ -510,7 +503,7 @@ void transform_zoom_about_pointer_dy(Transform* t, int anchor_x, int anchor_y, i
     long long num = d - (long long)dy * n;   /* dy < 0 makes the factor > 1 */
     if (num < 1) num = 1;                    /* a zoom is never zero */
 
-    apply_zoom(t, num, d, anchor_x, anchor_y, 1);
+    apply_zoom(t, num, d, anchor_x, anchor_y, 1, pan_free_x);
 }
 
 void transform_rect(const Transform* t, MediaRect* out)
@@ -525,21 +518,8 @@ void transform_rect(const Transform* t, MediaRect* out)
     long long origin_x = (long long)t->_pane_w / 2 + t->_pan_x - (long long)dw / 2;
     long long origin_y = (long long)t->_pane_h / 2 + t->_pan_y - (long long)dh / 2;
 
-    if (t->_config->pan_edges_mode != PAN_EDGES_ALWAYS) {
-        /* The media never leaves its pane: it is either inside it or
-         * covering it, and `never` centres every axis it does not fill. A held
-         * pan-navigate gesture frees the horizontal axis only. */
-        long long lo, hi;
-        if (!t->_pan_free_x) {
-            origin_limit(dw, t->_pane_w, t->_config->pan_edges_mode, &lo, &hi);
-            if (origin_x < lo) origin_x = lo;
-            if (origin_x > hi) origin_x = hi;
-        }
-
-        origin_limit(dh, t->_pane_h, t->_config->pan_edges_mode, &lo, &hi);
-        if (origin_y < lo) origin_y = lo;
-        if (origin_y > hi) origin_y = hi;
-    }
+    /* The pan is kept inside the rails by every change to it, so it needs no
+     * clamping here: a held pan-navigate gesture is what takes it out of the pane. */
 
     /* The rect is reported in int coordinates. Unclamped panning can push the
      * origin out of that range, so it is pinned to the widest interval keeping

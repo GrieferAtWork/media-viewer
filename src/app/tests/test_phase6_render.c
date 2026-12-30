@@ -160,7 +160,7 @@ static void t6_41_each_kind_uses_its_own_configs(Window* win)
     test_anim_wait_quiet(media_anim(render_media(window_render(win))), 2000);
     anim_set_playing(media_anim(render_media(window_render(win))), false);
     transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
-    transform_zoom_ratio(media_view(render_media(window_render(win))), 1, 2);
+    transform_zoom_ratio(media_view(render_media(window_render(win))), 1, 2, false);
     MediaRect r = test_display_rect(win);
     expect(r.dw < 100 && r.dw > 0, "the animation is displayed at %dx%d, "
                                    "which is not a downsample", r.dw, r.dh);
@@ -189,7 +189,7 @@ static void t6_41_each_kind_uses_its_own_configs(Window* win)
     /* A still image: the other way round. */
     f = test_scene(win, "media100x50.ppm", 200, 200);
     transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
-    transform_zoom_ratio(media_view(render_media(window_render(win))), 1, 2);
+    transform_zoom_ratio(media_view(render_media(window_render(win))), 1, 2, false);
     r = test_display_rect(win);
 
     config_set(cfg, "downscale-image",     "nearest");
@@ -403,7 +403,7 @@ static void t6_36_pan_reuses_the_composited_scene(Window* win)
     transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     ui_invalidate(window_render(win));
 
-    transform_pan(media_view(render_media(window_render(win))), 20, 12);                    /* inside the PAN_MARGIN world */
+    transform_pan(media_view(render_media(window_render(win))), 20, 12, false);                    /* inside the PAN_MARGIN world */
     ui_invalidate(window_render(win));
     Frame* slid = test_frame_capture(win, window_render(win));
 
@@ -433,7 +433,7 @@ static void t6_36_pan_reuses_the_composited_scene(Window* win)
 
     /* Sliding back the other way moves the control band over rows the world
      * buffer still holds as media. */
-    transform_pan(media_view(render_media(window_render(win))), -40, -30);
+    transform_pan(media_view(render_media(window_render(win))), -40, -30, false);
     ui_invalidate(window_render(win));
     Frame* back = test_frame_capture(win, window_render(win));
 
@@ -470,7 +470,7 @@ static void t6_46_a_side_band_survives_a_slide(Window* win)
     BarAreas areas;
     test_client_areas(win, &areas);
 
-    transform_pan(media_view(render_media(window_render(win))), 20, 0);
+    transform_pan(media_view(render_media(window_render(win))), 20, 0, false);
     ui_invalidate(window_render(win));
     Frame* slid = test_frame_capture(win, window_render(win));
 
@@ -494,7 +494,7 @@ static void t6_46_a_side_band_survives_a_slide(Window* win)
 
     /* Sliding back the other way moves the band over columns the world buffer
      * still holds as media. */
-    transform_pan(media_view(render_media(window_render(win))), -40, 0);
+    transform_pan(media_view(render_media(window_render(win))), -40, 0, false);
     ui_invalidate(window_render(win));
     Frame* back = test_frame_capture(win, window_render(win));
 
@@ -528,7 +528,7 @@ static void t6_37_pan_past_the_world_margin(Window* win)
     /* Four steps of 100 px: the last viewport no longer fits inside the world,
      * so that composite starts from scratch. */
     for (int i = 0; i < 4; ++i) {
-        transform_pan(media_view(render_media(window_render(win))), 100, 0);
+        transform_pan(media_view(render_media(window_render(win))), 100, 0, false);
         ui_invalidate(window_render(win));
     }
     Frame* stepped = test_frame_capture(win, window_render(win));
@@ -555,7 +555,7 @@ static void t6_38_alpha_pan_keeps_the_tiles_anchored(Window* win)
     transform_set_mode(media_view(render_media(window_render(win))), ZOOM_HUNDRED);
     ui_invalidate(window_render(win));
 
-    transform_pan(media_view(render_media(window_render(win))), 13, 9);
+    transform_pan(media_view(render_media(window_render(win))), 13, 9, false);
     ui_invalidate(window_render(win));
     Frame* slid = test_frame_capture(win, window_render(win));
 
@@ -714,10 +714,10 @@ static void t6_42_view_objects_are_independent(Window* win)
     transform_init(&a, cfg);
     transform_init(&b, cfg);
 
-    transform_note_media(&a, 100, 50, DISPLAY_LIMIT);
-    transform_note_media(&b, 100, 50, DISPLAY_LIMIT);
-    transform_note_area(&a, 200, 200);
-    transform_note_area(&b, 200, 200);
+    transform_note_media(&a, 100, 50, DISPLAY_LIMIT, false);
+    transform_note_media(&b, 100, 50, DISPLAY_LIMIT, false);
+    transform_note_area(&a, 200, 200, false);
+    transform_note_area(&b, 200, 200, false);
     transform_set_mode(&a, ZOOM_FIT);
     transform_set_mode(&b, ZOOM_HUNDRED);
 
@@ -727,8 +727,8 @@ static void t6_42_view_objects_are_independent(Window* win)
     expect(an == 2 && ad == 1, "the fitted view zooms to %lld/%lld", an, ad);
     expect(bn == 1 && bd == 1, "the second view is untouched at %lld/%lld", bn, bd);
 
-    transform_zoom_in(&b);
-    transform_pan(&a, 10, 0);
+    transform_zoom_in(&b, false);
+    transform_pan(&a, 10, 0, false);
 
     MediaRect ra, rb;
     transform_rect(&a, &ra);
