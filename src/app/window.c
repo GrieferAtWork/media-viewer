@@ -1178,6 +1178,12 @@ void window_loop(Window* w)
             now = qpc_now();
             if (now.QuadPart < next_frame.QuadPart) continue;
 
+            /* A dispatched message can retire the item this boundary belongs to: the
+             * item is taken from the pipeline again, and a boundary for the one that
+             * replaced it is armed by the pass that follows. */
+            item = render_paced_media(pipeline);
+            if (!item || item != paced) break;
+
             /* The frame on screen has run out of its hold: this is the moment a new
              * one is taken. The position moves by the time that really passed first,
              * so the boundary takes the frame that time asks for. */

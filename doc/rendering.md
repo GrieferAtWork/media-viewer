@@ -116,7 +116,10 @@ seek queued is taken by that nudge. A repaint for any other reason applies stage
 pipeline, which starts the nearest empty preload slot (`doc/split.md`). The item the boundary belongs to is
 `render_paced_media()`: the unit's own side while its playback runs, the backdrop
 painting its pane when it does not — a video decoding behind a backdrop is paced by
-its own clock, so its frames come off the decoder before the pane takes them. The
+its own clock, so its frames come off the decoder before the pane takes them. It is
+read from the pipeline again after the pending messages are dispatched and before the
+tick: a dispatched message can retire the item, and a boundary for the item that
+replaced it is armed by the next pass. The
 boundaries are counted from one anchor QPC reading plus the exact holds; the QPC ticks
 elapsed between two of them are fed to that item as elapsed time, and the part of them
 shorter than a millisecond is carried to the next boundary in ticks (`doc/anim.md`,
