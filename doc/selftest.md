@@ -175,6 +175,25 @@ the issue starts.
 
 *Flaky tests go here*
 
+### T42.11
+
+```
+  FAIL  T42.11   the item that left the screen kept 2 textures behind
+```
+
+Seen once in a release run of the whole suite (`--only T42.11` passes): the retired
+item's textures are still held by a present that ran while the burst of other tests
+kept the device busy.
+
+### T16.45
+
+```
+  FAIL  T16.45   1 ended decodes still hold a worker
+```
+
+Seen once in a debug run of the whole suite (`--only T16.45` passes): the burst's
+decodes are still releasing their workers when the test counts them.
+
 ### T42.18
 
 ```

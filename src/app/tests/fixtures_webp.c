@@ -184,12 +184,14 @@ bool fixture_write_webp_anim(const char* name, int canvas_w, int canvas_h,
         free(tmp_name);
         if (!ok) continue;
 
-        /* ANMF: the frame's rectangle (offsets in halves of a pixel, widths and
-         * heights minus one), its duration, then its disposal and blend bits. */
+        /* ANMF: the frame's rectangle - the offsets are stored in units of two
+         * pixels (the frame lands at 2 * the stored value), widths and heights
+         * are one-based minus one - then the duration and the disposal/blend bits. */
         char anmf[16];
         memset(anmf, 0, sizeof anmf);
-        put24(anmf + 0, (unsigned int)(2 * frames[i].x));
-        put24(anmf + 3, (unsigned int)(2 * frames[i].y));
+        app_assert(frames[i].x % 2 == 0 && frames[i].y % 2 == 0);
+        put24(anmf + 0, (unsigned int)(frames[i].x / 2));
+        put24(anmf + 3, (unsigned int)(frames[i].y / 2));
         put24(anmf + 6, (unsigned int)(frames[i].w - 1));
         put24(anmf + 9, (unsigned int)(frames[i].h - 1));
         put24(anmf + 12, (unsigned int)frames[i].duration_ms);
@@ -249,7 +251,7 @@ static const WebpFrame webp_canvas[] = {
     { 4,  4, 16, 16, 180, 0, 0, 203 },   /* blended onto the canvas */
 };
 static const WebpFrame webp_outside[] = {
-    { 15, 15, 10, 10, 100, 0, 0, 301 },
+    { 14, 14, 10, 10, 100, 0, 0, 301 },
 };
 
 DEFINE_REQUIRE_FIXTURE(require_fixture_webp_still_webp)

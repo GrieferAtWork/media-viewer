@@ -243,7 +243,6 @@ static void t19_5_frames_come_in_order_with_delays(void)
  * what is left. */
 static void t19_6_partial_frames_composite_on_the_canvas(void)
 {
-#if 0 // Never actually worked (fix later)
     require_fixture_webp_canvas_webp();
     const Loader* l = test_decoder_for(FMT_WEBP);
     LoaderCtx* ctx;
@@ -268,9 +267,11 @@ static void t19_6_partial_frames_composite_on_the_canvas(void)
     else {
         for (int y = 0; y < out.h; ++y) {
             for (int x = 0; x < out.w; ++x) {
-                unsigned int seed = in_rect(x, y, 12, 8, 24, 16) ? 202 : 201;
-                want[(size_t)y * (size_t)out.w + (size_t)x] =
-                    pixel_bgra_witha(fixture_expected_pixel(seed, x, y), 255);
+                /* Frame 1's pixels are seeded in frame-local coordinates. */
+                pixel_bgra px = in_rect(x, y, 12, 8, 24, 16)
+                                ? fixture_expected_pixel(202, x - 12, y - 8)
+                                : fixture_expected_pixel(201, x, y);
+                want[(size_t)y * (size_t)out.w + (size_t)x] = px;
             }
         }
         expect_image_like(&out, want, 0, "webp_canvas.webp frame 1");
@@ -285,7 +286,7 @@ static void t19_6_partial_frames_composite_on_the_canvas(void)
         for (int y = 0; y < out.h; ++y) {
             for (int x = 0; x < out.w; ++x) {
                 pixel_bgra px;
-                if (in_rect(x, y, 4, 4, 16, 16))       px = fixture_expected_pixel(203, x, y);
+                if (in_rect(x, y, 4, 4, 16, 16))       px = fixture_expected_pixel(203, x - 4, y - 4);
                 else if (in_rect(x, y, 12, 8, 24, 16)) px = pixel_bgra_of(0, 0, 0, 0);
                 else                                   px = fixture_expected_pixel(201, x, y);
                 want[(size_t)y * (size_t)out.w + (size_t)x] = px;
@@ -300,7 +301,6 @@ static void t19_6_partial_frames_composite_on_the_canvas(void)
 
     image_fini(&out);
     l->close(ctx);
-#endif
 }
 
 /* ------------------------------ T19.7 seeking by index ---------------------- */

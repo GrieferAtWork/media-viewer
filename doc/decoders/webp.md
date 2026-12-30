@@ -40,8 +40,10 @@ A still picture is encoded by FFmpeg as lossless WebP from a seeded RGBA raw fil
 its pixels are `fixture_expected_pixel(seed,x,y)` and its alpha is
 `fixture_webp_alpha_at(seed,x,y)` (128..255). An animation is assembled by hand: a
 `VP8X` canvas, one `ANIM` chunk (background colour, play count) and one `ANMF` per
-frame — the picture FFmpeg encoded for that frame, placed at its rectangle with its
-duration, dispose and blend flags. Fully transparent fixture pixels decode to
+frame — the picture FFmpeg encoded for that frame (its pixels are
+`fixture_expected_pixel(seed,x,y)` in frame-local coordinates), placed at its
+rectangle with its duration, dispose and blend flags; the ANMF offsets are stored in
+units of two pixels, so a frame's rectangle starts at an even coordinate. Fully transparent fixture pixels decode to
 `0,0,0,0`; only their alpha is asserted.
 
 | name | shape | used by |
@@ -51,7 +53,7 @@ duration, dispose and blend flags. Fully transparent fixture pixels decode to
 | `webp_clear.webp` | 20x16, seed 5, alpha 0 everywhere | T19.2, T19.4 |
 | `webp_spin.webp` | 32x24, four full-canvas frames, 100/200/50/300 ms, plays 0, seeds 101..104 | T19.5, T19.7, T19.10, T19.11, T19.12, T19.13 |
 | `webp_canvas.webp` | 48x32, plays 2: full frame (seed 201), 24x16 at (12,8) blend "no-blend" dispose 1 (seed 202, 150 ms), 16x16 at (4,4) blend "over" dispose 0 (seed 203, 180 ms) | T19.6 |
-| `webp_outside.webp` | 20x20 canvas, a 10x10 frame at (15,15) — off the canvas | T19.9 |
+| `webp_outside.webp` | 20x20 canvas, a 10x10 frame at (14,14) — off the canvas | T19.9 |
 | `webp_cut.webp` | the first 20 bytes of `webp_still.webp` | T19.8 |
 
 ## Tests
