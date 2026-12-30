@@ -1081,7 +1081,28 @@ static LARGE_INTEGER frame_boundary(Media* item, LARGE_INTEGER now, long long fr
     return result;
 }
 
-/* Dispatch everything already in the queue. false when WM_QUIT was among them. */
+/* Frame boundaries are milliseconds apart, and a wait wakes on the system clock's
+ * tick - at its default 15.6 ms a 16 ms wait can wake a whole tick late. The
+ * resolution is raised to 1 ms for the lifetime of the loop.
+ * `timer_end` gets the matching call, NULL when winmm.dll is unavailable. */
+typedef UINT (*timer_period_fn)(UINT);
+
+static void timer_resolution_raise(HMODULE* winmm, timer_period_fn* timer_end)
+{
+    *winmm = NULL;
+    *timer_end = NULL;
+
+    HMODULE module = LoadLibraryW(L"winmm.dll");
+    gle_warnif(module == NULL);
+    if (!module) return;
+
+    timer_period_fn begin = (timer_period_fn)GetProcAddress(module, "timeBeginPeriod");
+    *timer_end = (timer_period_fn)GetProcAddress(module, "timeEndPeriod");
+    gle_warnif(begin == NULL || *timer_end == NULL);
+
+    if (begin) gle_warnif(begin(1) != 0);
+    *winmm = module;
+}
 static bool dispatch_pending(Render* pipeline)
 {
     MSG msg;
@@ -1102,9 +1123,14 @@ void window_loop(Window* w)
     LARGE_INTEGER freq;
     gle_warnif(!QueryPerformanceFrequency(&freq));
 
+    HMODULE winmm;
+    timer_period_fn timer_end;
+    timer_resolution_raise(&winmm, &timer_end);
+
     Media*        paced      = NULL;   /* the item the frame timing belongs to */
     LARGE_INTEGER next_frame = {0};    /* QPC reading of the next frame boundary */
     LARGE_INTEGER last_frame = {0};    /* QPC reading of the previous one */
+    bool          quitting   = false;
 
     for (;;) {
         Media* item = render_paced_media(pipeline);
@@ -1114,7 +1140,7 @@ void window_loop(Window* w)
             paced = NULL;
             MSG msg;
             for (;;) {
-                if (!app_GetMessageW(w->_app, &msg, NULL, 0, 0)) return;   /* WM_QUIT */
+                if (!app_GetMessageW(w->_app, &msg, NULL, 0, 0)) { quitting = true; break; }   /* WM_QUIT */
                 TranslateMessage(&msg);
                 app_DispatchMessageW(w->_app, &msg);
                 render_refine(pipeline);
@@ -1122,6 +1148,7 @@ void window_loop(Window* w)
                 Media* now = render_paced_media(pipeline);
                 if (now && media_playing(now)) break;         /* playback started */
             }
+            if (quitting) break;
             continue;
         }
 
@@ -1146,7 +1173,7 @@ void window_loop(Window* w)
             if (wait_ms == 0 && remain > 0) wait_ms = 1;   /* never spin on a sub-ms remainder */
             MsgWaitForMultipleObjects(0, NULL, FALSE, (DWORD)wait_ms, QS_ALLINPUT);
 
-            if (!dispatch_pending(pipeline)) return;
+            if (!dispatch_pending(pipeline)) { quitting = true; break; }
 
             now = qpc_now();
             if (now.QuadPart < next_frame.QuadPart) continue;
@@ -1171,7 +1198,12 @@ void window_loop(Window* w)
              * drifts away from the frames. */
             next_frame = frame_boundary(current, now, freq.QuadPart);
         }
+
+        if (quitting) break;
     }
+
+    if (timer_end) gle_warnif(timer_end(1) != 0);
+    if (winmm) gle_warnif(!FreeLibrary(winmm));
 }
 
 #ifndef WITHOUT_TESTS

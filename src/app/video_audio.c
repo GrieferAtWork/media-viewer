@@ -14,8 +14,10 @@
  * FFmpeg DLLs; in self-test mode the sink only counts what it is given.
 
  * The sink keeps its own clock: every buffer whose playback ended is added to
- * `_played`, which is what the frames are synced against. A flush raises the
- * epoch, so the buffers it discarded never count towards it.
+ * `_played`, and the buffer the voice is processing now counts by how far the
+ * engine has gone through it, measured with the performance counter. That is what
+ * the frames are synced against. A flush raises the epoch, so the buffers it
+ * discarded never count towards it.
  * -------------------------------------------------------------------------- */
 
 /* The block the voice plays, carried as the buffer's context. */
@@ -43,7 +45,19 @@ static void STDMETHODCALLTYPE cb_stream_end(IXAudio2VoiceCallback* self)
 
 static void STDMETHODCALLTYPE cb_buffer_start(IXAudio2VoiceCallback* self, void* context)
 {
-    (void)self; (void)context;
+    (void)self;
+    PcmBlock* block = (PcmBlock*)context;
+    if (!block) return;
+    AudioSink* sink = block->sink;
+    if (block->epoch == sink->_epoch) {
+        LARGE_INTEGER start;
+        if (QueryPerformanceCounter(&start)) {
+            InterlockedExchange64((LONGLONG*)&sink->_running_at, start.QuadPart);
+            InterlockedExchange64((LONGLONG*)&sink->_running, (LONGLONG)block->samples);
+        }
+    } else {
+        InterlockedExchange64((LONGLONG*)&sink->_running, 0);
+    }
 }
 
 /* The block submitted with the buffer is the sink's own copy. The voice is
@@ -54,8 +68,10 @@ static void STDMETHODCALLTYPE cb_buffer_end(IXAudio2VoiceCallback* self, void* c
     (void)self;
     PcmBlock* block = (PcmBlock*)context;
     if (!block) return;
-    if (block->epoch == block->sink->_epoch)
+    if (block->epoch == block->sink->_epoch) {
         InterlockedAdd64((LONGLONG*)&block->sink->_played, (LONGLONG)block->samples);
+        InterlockedExchange64((LONGLONG*)&block->sink->_running, 0);
+    }
     free(block->data);
     free(block);
 }
@@ -233,8 +249,24 @@ long long audio_sink_samples_played(const AudioSink* sink)
     if (!sink->_open) return -1;
     if (sink->_null_sink)
         return sink->_stub_clock * 2 * (long long)sink->_sample_rate / 1000;  // ms -> s16 values
-    AudioSink* s = (AudioSink*)sink;   /* the atomic read writes the field back */
-    return (long long)InterlockedAdd64(&s->_played, 0);
+
+    AudioSink* s = (AudioSink*)sink;   /* the atomic reads write the fields back */
+    long long ended = (long long)InterlockedAdd64(&s->_played, 0);
+
+    /* The buffer the engine is working through counts by the time it has been
+     * playing: the clock never stands still for a whole buffer. */
+    long long running = (long long)InterlockedAdd64(&s->_running, 0);
+    if (running > 0) {
+        LARGE_INTEGER now, freq;
+        if (QueryPerformanceCounter(&now) && QueryPerformanceFrequency(&freq)) {
+            long long gone = (now.QuadPart - InterlockedAdd64(&s->_running_at, 0))
+                             * 2 * (long long)sink->_sample_rate / freq.QuadPart;
+            if (gone < 0) gone = 0;
+            if (gone > running) gone = running;
+            ended += gone;
+        }
+    }
+    return ended;
 }
 
 bool audio_sink_submit(AudioSink* sink, const short* pcm, int sample_count)
@@ -306,6 +338,7 @@ void audio_sink_flush(AudioSink* sink)
     /* The clock starts over: nothing queued before here is played. */
     sink->_epoch++;
     sink->_played = 0;
+    InterlockedExchange64((LONGLONG*)&sink->_running, 0);
 #ifndef WITHOUT_TESTS
     if (sink->_null_sink) sink->_stub_clock = 0;
 #endif // !WITHOUT_TESTS

@@ -130,9 +130,12 @@ that apartment and closing the sink leaves it to the one that opened it.
 
 The sink keeps a clock of its own: every submitted block carries its sample count and the
 epoch of the submission, and `OnBufferEnd` adds that count to `_played` for blocks of the
-current epoch only. `audio_sink_samples_played()` reads it - how much PCM the device has
-taken in since the sink opened or since the last `audio_sink_flush()` - and returns -1
-while there is no sink. `audio_sink_flush()` raises the epoch, so the buffers it removes
+current epoch only. `OnBufferStart` records `_running` - the block the engine is working
+through - and `_running_at`, the QPC tick it began at. `audio_sink_samples_played()` reads
+both: how much PCM the device has taken in since the sink opened or since the last
+`audio_sink_flush()`, counting the block in progress by the time it has been playing, so the
+clock moves continuously instead of in whole buffers. It returns -1 while there is no sink.
+`audio_sink_flush()` raises the epoch and clears the running block, so the buffers it removes
 are not counted. In self-test mode the clock is a number of milliseconds the sink is
 started with and stepped by each `video_tick`; `test_audio_sink_stub_clock_ms` sets it outright.
 

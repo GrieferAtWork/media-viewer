@@ -351,7 +351,9 @@ run out of its hold (`QueryPerformanceCounter` timing), dispatches whatever mess
 arrived meanwhile, and only then calls `render_poll` to take the next frame. The next
 boundary is the display time `media_next_frame_ms` reports for the frame the item has
 queued, measured from the item's position; with nothing queued it is the frame
-interval. The ticks elapsed since the previous boundary go to
+interval. A wait wakes on the system clock's tick, so the loop raises the timer
+resolution to 1 ms with `timeBeginPeriod` when it starts and calls `timeEndPeriod` when
+it ends. The ticks elapsed since the previous boundary go to
 `anim_tick`/`video_tick`. Tests
 advance playback by calling `anim_tick`/`video_tick` with an explicit number of
 milliseconds.

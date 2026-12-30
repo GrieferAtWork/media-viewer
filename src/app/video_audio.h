@@ -41,6 +41,9 @@ typedef struct AudioSink {
     long long                 _played;       // interleaved s16 values of buffers whose playback
                                              // ended since the last flush: the sink's own clock,
                                              // raised by the XAudio2 callback, reset by a flush
+    long long                 _running;      // interleaved s16 values of the buffer the voice is
+                                             // processing now; 0 when none is
+    long long                 _running_at;   // [valid_if(_running > 0)] QPC tick that buffer began at
     unsigned long long        _epoch;        // raised by a flush: blocks submitted before it are
                                              // not counted, the buffers it discarded included
     long long                 _stub_clock;   // [valid_if(_null_sink)] ms of PCM the self-test's

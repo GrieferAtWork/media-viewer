@@ -943,6 +943,34 @@ static void t13_28_boundary_lands_on_every_frame(Window* win)
     }
 }
 
+/* ---------------- T13.29 the sink clock counts the buffer being played */
+
+/* A buffer only reaches `_played` when the device finishes it, so without the
+ * block in progress the clock stands still for a whole `AUDIO_CHUNK_SAMPLES`. */
+static void t13_29_sink_clock_counts_the_running_buffer(void)
+{
+    AudioSink sink;
+    memset(&sink, 0, sizeof sink);
+    sink._open        = true;
+    sink._null_sink   = false;
+    sink._sample_rate = 44100;
+    sink._played      = 4410;                       /* one hundred ms finished */
+
+    LARGE_INTEGER now, freq;
+    expect(QueryPerformanceCounter(&now) && QueryPerformanceFrequency(&freq),
+           "no performance counter to read the sink clock against");
+
+    InterlockedExchange64((LONGLONG*)&sink._running_at, now.QuadPart - 10 * freq.QuadPart / 1000);
+    InterlockedExchange64((LONGLONG*)&sink._running, 2048);
+
+    long long clock = audio_sink_samples_played(&sink);
+    expect(clock >= 4410 + 870 && clock <= 4410 + 900,
+           "the clock counted %lld s16 values, not the 882 of a tenth of a second", clock);
+
+    InterlockedExchange64((LONGLONG*)&sink._running, 0);
+    expect(audio_sink_samples_played(&sink) == 4410, "a buffer that is not playing is counted");
+}
+
 const Test phase13_video_tests[] = {
     INTEGRATION_TEST("T13.2",  "decoded frames carry the fixture's colours",  t13_2_frame_pixels),
     INTEGRATION_TEST("T13.3",  "seeking selects the expected frame",          t13_3_seek_accuracy),
@@ -962,6 +990,7 @@ const Test phase13_video_tests[] = {
     INTEGRATION_TEST("T13.26", "the looped run is decoded before the wrap",       t13_26_soft_loop),
     INTEGRATION_TEST("T13.27", "the picture and audio heads read the file separately", t13_27_heads_read_independently),
     INTEGRATION_TEST("T13.28", "every frame of a fractional frame rate reaches the screen", t13_28_boundary_lands_on_every_frame),
+    UNIT_TEST("T13.29", "the sink clock counts the buffer the device is playing", t13_29_sink_clock_counts_the_running_buffer),
     UNIT_TEST("T13.25", "the audio engine accepts a thread already in an STA apartment", t13_25_sink_shares_an_existing_apartment),
     TEST_TABLE_END
 };

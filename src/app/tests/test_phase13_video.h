@@ -10,7 +10,7 @@
  * Phase 13: video decoded by FFmpeg on its own decoder thread.
  * -------------------------------------------------------------------------- */
 
-extern const Test phase13_video_tests[];      /* T13.1 - T13.13, T13.22 - T13.28 */
+extern const Test phase13_video_tests[];      /* T13.1 - T13.13, T13.22 - T13.29 */
 extern const Test phase13_controls_tests[];   /* T13.14 - T13.21 */
 extern const Test phase13_position_tests[];   /* T13.30 - T13.37 */
 
