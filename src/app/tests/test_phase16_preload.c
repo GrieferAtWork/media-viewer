@@ -602,23 +602,32 @@ static void t16_19_vector_cached_without_raster(Window* win)
     expect(cached != NULL, "the svg is not cached");
     expect(test_loader_status(media_loader(cached)) == LOADER_LOADED, "the svg decode is not finished");
     expect(media_is_vector(cached), "the cached svg is not a vector");
+    expect(!image_is_valid(test_media_vector_raster(cached)), "the cached vector holds a raster");
     expect(test_image_live_buffers() == baseline + 1,
            "%lld buffers beyond the shown item belong to a cached vector",
            (int)(test_image_live_buffers() - baseline));
 
     render_go_next(rd(win));
     expect(test_render_wait_idle(rd(win), 2000), "the svg never came up");
-    render_poll(rd(win));
-    expect(media_is_vector(split_side_a(un(win))), "the shown svg lost its geometry");
-    expect(!media_has_pixels(split_side_a(un(win))), "the shown svg holds a raster");
-    expect(test_image_live_buffers() == baseline + 1,
-           "%lld buffers beyond the shown item came from rasterizing a vector",
-           (int)(test_image_live_buffers() - baseline));
+    /* The order loops: the still the cursor left is the entry ahead of the cursor,
+     * so its slot starts a decode again. The wait proves that decode ended before
+     * any buffer is counted. */
+    expect(test_split_wait_cached(un(win), 2000), "the forward window never came to rest");
 
     int composites = test_render_composite_count(rd(win));
     render_stage(rd(win));
     render_commit(rd(win));
     expect(test_render_composite_count(rd(win)) > composites, "the shown svg never composed");
+
+    Media* shown = split_side_a(un(win));
+    expect(media_is_vector(shown), "the shown svg lost its geometry");
+    expect(!media_has_pixels(shown), "the shown svg holds a decoded bitmap");
+    expect(image_is_valid(test_media_vector_raster(shown)), "the shown vector holds no raster");
+    expect(test_split_has_no_backdrop(un(win)), "the backdrop outlived the side that replaced it");
+    expect(test_split_cached_side(un(win), 1) != NULL, "the wrapped forward slot holds no media");
+    expect(test_image_live_buffers() == baseline + 2,
+           "%lld buffers are live after the step; the vector's raster and the neighbour's picture",
+           (int)(test_image_live_buffers() - baseline));
 
     free(image); free(svg);
 }
