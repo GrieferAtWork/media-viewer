@@ -728,21 +728,12 @@ bool loader_thread_init(LoaderThread* loader, struct Media* media,
     }
 
     AcquireSRWLockExclusive(&loader->_lock);
-    loader->_bodies = 1;              /* the worker claimed below runs one body */
-    ReleaseSRWLockExclusive(&loader->_lock);
-
-    loader->_worker = worker_take(loader);
-    if (!loader->_worker) {
-        AcquireSRWLockExclusive(&loader->_lock);
-        loader->_bodies = 0;
-        ReleaseSRWLockExclusive(&loader->_lock);
-        return false;
-    }
-
-    AcquireSRWLockExclusive(&loader->_lock);
+    loader->_bodies       = 1;              /* the worker claimed below runs one body */
     loader->_thread_is_up = true;
     loader->_displayed    = displayed;
 #ifndef WITHOUT_TESTS
+    /* Everything a body reads is set before the worker is claimed: a decode can
+     * never reach a unit of work before the hold is in place. */
     if (loader->_app->decode_hold) {
         loader->_held         = true;
         loader->_hold_gate    = CreateEvent(NULL, FALSE, FALSE, NULL);
@@ -750,6 +741,15 @@ bool loader_thread_init(LoaderThread* loader, struct Media* media,
     }
 #endif // !WITHOUT_TESTS
     ReleaseSRWLockExclusive(&loader->_lock);
+
+    loader->_worker = worker_take(loader);
+    if (!loader->_worker) {
+        AcquireSRWLockExclusive(&loader->_lock);
+        loader->_bodies       = 0;
+        loader->_thread_is_up = false;
+        ReleaseSRWLockExclusive(&loader->_lock);
+        return false;
+    }
     return true;
 }
 

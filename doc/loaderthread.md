@@ -26,7 +26,7 @@ composite pass.
 
 | moment | what happens |
 |---|---|
-| `loader_thread_init` | pops a parked worker, or creates a new thread when the pool is empty, and attaches the loader to it. The worker belongs to that `LoaderThread` until its work has nothing left to do |
+| `loader_thread_init` | pops a parked worker, or creates a new thread when the pool is empty, and attaches the loader to it. The claim is the last step: a body never runs on a loader whose state is still being built. The worker belongs to that `LoaderThread` until its work has nothing left to do |
 | `loader_thread_fini` | waits for every body of the loader to end; a worker a body still runs on was already taken off the loader and parks itself when that body returns |
 | idle | a parked worker waits for the next claim for `loader-thread-worker-timeout-ms` (30000), then leaves the pool, closes its handles and ends |
 | `loader_pool_clear()` | joins every **parked** worker. Called only during shutdown (`shutdown_globals()` in `main.c`) |

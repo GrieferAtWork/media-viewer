@@ -175,18 +175,6 @@ the issue starts.
 
 *Flaky tests go here*
 
-### T42.18
-
-```
-  FAIL  T42.18   the decode never got going
-```
-
-The worker pool is claimed by the decodes of the other copies running at the same time,
-so this item's loader has no worker to run its body on and its status is still pending
-when the 2000 ms wait ends. The pane's aside now counts the device references held before
-the media is retired, so `the pane went aside without waiting for its decode (0 recorded)`
-no longer appears.
-
 ## Budget issues
 
 These tests are often seen with the `TIME ... budget exceeded on all 3 attempts` line. Report here and move on.
