@@ -766,6 +766,18 @@ int media_frame_delay_ms(Media* m)
     return anim ? anim_frame_delay_ms(anim) : 0;
 }
 
+/* The display time inside the file of the frame this item's playback has queued
+ * for the screen, -1 when nothing is queued. */
+int media_next_frame_ms(Media* m)
+{
+    app_assert(m != NULL);
+
+    Video* video = media_video(m);
+    if (video) return video_next_frame_ms(video);
+
+    return -1;   /* an animation steps by whole milliseconds: its own dwell decides */
+}
+
 /* Feed `delta_ms` of elapsed time to the playback: the position moves and the
  * decode of the frame that time asks for is started. */
 void media_tick(Media* m, int delta_ms)

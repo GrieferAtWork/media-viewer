@@ -280,6 +280,7 @@ void require_fixture_ani_cut_head_ani(void);
 void require_fixture_video10_mkv(void);
 void require_fixture_video_av_mkv(void);
 void require_fixture_video_noaudio_mkv(void);
+void require_fixture_video_24fps_mkv(void);
 void require_fixture_audio_last_mkv(void);
 void require_fixture_video_long_mkv(void);
 void require_fixture_video_100s_mkv(void);

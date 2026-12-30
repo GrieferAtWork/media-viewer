@@ -155,16 +155,16 @@ which is where a sound shorter than the picture ends.
 ## Playback position, seeking and the end of a run
 
 `_play_ms` is the position the frames are timed against. `window_loop`
-(`src/app/window.c`) counts the boundaries from one anchor QPC reading plus the exact frame
-interval (`qpc_ticks_of_ms`) - a boundary the message loop fell behind on is re-anchored to
-the present rather than queueing up the missed ones - and hands the ticks elapsed since the
-previous boundary to `video_tick(video, delta_ms)`, carrying the sub-millisecond remainder
-to the next one so rounding never accumulates. `_play_ms` is clamped to `_duration_ms` and
-the decoder is woken; harvesting happens only at that boundary. A paused or static video is
-never ticked, hence no CPU use. The boundary spacing is `video_frame_delay_ms()`, the frame interval
-rounded **down** (`av_guess_frame_rate`, else `r_frame_rate`, else 40 ms): a
-spacing rounded up falls after the next frame's stamp and that frame is overtaken, so
-60 fps boundaries land every 16 ms. The position stays 0 until the decoder publishes
+(`src/app/window.c`) arms the pacing with the frame interval and then sets every
+boundary to the display time `video_next_frame_ms()` reports for the oldest queued
+frame, measured from `_play_ms`: a wait whose wake was late is made up by the next
+one, so the boundaries stay on the frames' own stamps. At a boundary the ticks
+elapsed since the previous one go to `video_tick(video, delta_ms)`, and harvesting
+happens only there. A paused or static video is never ticked, hence no CPU use. With
+nothing queued the spacing is `video_frame_delay_ms()`, the frame interval rounded
+**down** (`av_guess_frame_rate`, else `r_frame_rate`, else 40 ms): a spacing rounded
+up falls after the next frame's stamp and that frame is overtaken, so 60 fps
+boundaries land every 16 ms. The position stays 0 until the decoder publishes
 geometry, so nothing is skipped while the container opens. The item the boundary is
 timed against is `render_paced_media()`: the pipeline's own media, even while a
 backdrop still paints its pane (`doc/split.md`).

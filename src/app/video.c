@@ -464,6 +464,17 @@ int video_duration_ms(const Video* video)   // [lock]
     return d;
 }
 
+int video_next_frame_ms(const Video* video)   // [lock]
+{
+    Video* v = (Video*)video;
+    app_assert(v != NULL);
+
+    AcquireSRWLockShared(&v->_lock);
+    int ms = v->_frame_count > 0 ? (int)v->_frames[0].pts_ms : -1;
+    ReleaseSRWLockShared(&v->_lock);
+    return ms;
+}
+
 int video_frame_delay_ms(const Video* video)   // [lock]
 {
     Video* v = (Video*)video;

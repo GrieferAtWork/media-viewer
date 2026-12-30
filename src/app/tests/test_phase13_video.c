@@ -37,6 +37,8 @@
  * video10.mkv: the same ten frames, used by the frame step keys.
  * video_100s.mkv: 1000 frames of 32x24 - a seek range wider than the 16-bit
  * thumb field of WM_HSCROLL.
+ * video_24fps.mkv: 24 frames at 24 fps - a frame interval that is not a whole
+ * number of milliseconds.
  * audio_last.mkv: 60 frames of 32x24 at 30 fps carrying one second of PCM that
  * starts at 1000 ms, so its packets sit past the first second of picture.
  * broken.mkv: a real MKV whose container is cut off after 256 bytes.
@@ -912,6 +914,35 @@ static void t13_25_sink_shares_an_existing_apartment(void)
     if (first == S_OK) CoUninitialize();
 }
 
+/* ---------------- T13.28 a boundary lands on every frame of a fractional rate */
+
+/* The UI thread's frame boundary waits for the display time the decode has
+ * queued for the next frame. At 24 fps that time is not a whole number of
+ * milliseconds, so the frames are taken one by one in order. */
+static void t13_28_boundary_lands_on_every_frame(Window* win)
+{
+    require_fixture_video_24fps_mkv();
+
+    Video* video = test_video_scene(win, "video_24fps.mkv");
+    if (!video) return;
+
+    expect(video_frame_delay_ms(video) == 41, "24 fps is paced by 41 ms, not %d",
+           video_frame_delay_ms(video));
+    test_expect_flat_frame(win, 0, "the first frame of the 24 fps fixture is not on screen");
+
+    for (int frame = 1; frame < 24; ++frame) {
+        long long ahead = (long long)video_next_frame_ms(video) - video_position_ms(video);
+        expect(ahead >= 0, "nothing is queued for the screen before frame %d", frame);
+        if (ahead > 0) video_tick(video, (int)ahead);
+
+        expect(test_video_wait_lookahead(video, 900), "the decode fell behind at frame %d", frame);
+        test_video_settle(win);
+        char what[64];
+        sprintf(what, "the boundary skipped frame %d of the 24 fps fixture", frame);
+        test_expect_flat_frame(win, frame, what);
+    }
+}
+
 const Test phase13_video_tests[] = {
     INTEGRATION_TEST("T13.2",  "decoded frames carry the fixture's colours",  t13_2_frame_pixels),
     INTEGRATION_TEST("T13.3",  "seeking selects the expected frame",          t13_3_seek_accuracy),
@@ -930,6 +961,7 @@ const Test phase13_video_tests[] = {
     REAL_INTEGRATION_TEST("T13.24", "a split video keeps its sound and loops",         t13_24_split_video_keeps_its_audio),
     INTEGRATION_TEST("T13.26", "the looped run is decoded before the wrap",       t13_26_soft_loop),
     INTEGRATION_TEST("T13.27", "the picture and audio heads read the file separately", t13_27_heads_read_independently),
+    INTEGRATION_TEST("T13.28", "every frame of a fractional frame rate reaches the screen", t13_28_boundary_lands_on_every_frame),
     UNIT_TEST("T13.25", "the audio engine accepts a thread already in an STA apartment", t13_25_sink_shares_an_existing_apartment),
     TEST_TABLE_END
 };

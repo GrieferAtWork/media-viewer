@@ -337,6 +337,14 @@ DEFINE_REQUIRE_FIXTURE(require_fixture_audio_last_mkv)
         printf("[fixtures] audio_last.mkv: %s\n", util_last_error());
 }
 
+/* 24 frames at 24 fps, no audio: the frame interval is not a whole number of
+ * milliseconds. */
+DEFINE_REQUIRE_FIXTURE(require_fixture_video_24fps_mkv)
+{
+    if (!fixture_write_video("video_24fps.mkv", 32, 24, 24, 24, 0))
+        printf("[fixtures] video_24fps.mkv: %s\n", util_last_error());
+}
+
 DEFINE_REQUIRE_FIXTURE(require_fixture_video_long_mkv)
 {
     /* 600 frames: far more than the lookahead can ever hold, so decoding it

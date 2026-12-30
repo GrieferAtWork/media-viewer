@@ -1035,7 +1035,9 @@ void window_destroy(Window* w)
 /* --------------------------------------------------------- the message loop
  * The UI thread's loop. A frame changes only because time passed: while a media
  * is playing the loop waits with MsgWaitForMultipleObjects until the frame on
- * screen has run out of its hold, and only then harvests the next one. The item
+ * screen has run out of its hold, and only then harvests the next one. The hold
+ * ends at the display time the playback queued for the frame after it, so the
+ * boundaries stay on the frames' own grid. The item
  * the timing belongs to is `render_paced_media`: an item still decoding behind a
  * backdrop is paced too, so a video plays before its first frame reaches the
  * pane. Nothing else advances playback - a decode finishing posts a stage nudge
@@ -1059,6 +1061,26 @@ static long long qpc_ms_of_ticks(long long ticks, long long freq)
     return ticks > 0 ? ticks * 1000 / freq : 0;
 }
 
+/* The QPC reading of the moment the item's next frame is due on screen: the frame
+ * the playback has queued sits that many milliseconds ahead of the position, and
+ * the position moves with the wall clock. With nothing queued the frame interval
+ * stands in for it; a position already past it means no wait at all. */
+static LARGE_INTEGER frame_boundary(Media* item, LARGE_INTEGER now, long long freq)
+{
+    app_assert(item != NULL);
+
+    int delay = media_frame_delay_ms(item);
+    if (delay < 1) delay = 1;
+
+    long long due   = media_next_frame_ms(item);
+    long long ahead = due >= 0 ? due - media_position_ms(item) : delay;
+    if (ahead < 0) ahead = 0;
+
+    LARGE_INTEGER result;
+    result.QuadPart = now.QuadPart + qpc_ticks_of_ms(ahead, freq);
+    return result;
+}
+
 /* Dispatch everything already in the queue. false when WM_QUIT was among them. */
 static bool dispatch_pending(Render* pipeline)
 {
@@ -1080,12 +1102,9 @@ void window_loop(Window* w)
     LARGE_INTEGER freq;
     gle_warnif(!QueryPerformanceFrequency(&freq));
 
-    Media*        paced       = NULL;   /* the item the frame timing belongs to */
-    LARGE_INTEGER next_frame  = {0};    /* QPC reading of the next frame boundary */
-    LARGE_INTEGER last_frame  = {0};    /* QPC reading of the previous one */
-    LARGE_INTEGER pace_anchor = {0};    /* QPC reading the boundary series is counted from */
-    long long     pace_ms     = 0;      /* exact ms of frame holds since pace_anchor */
-    long long     pace_carry  = 0;      /* sub-millisecond remainder of the elapsed time */
+    Media*        paced      = NULL;   /* the item the frame timing belongs to */
+    LARGE_INTEGER next_frame = {0};    /* QPC reading of the next frame boundary */
+    LARGE_INTEGER last_frame = {0};    /* QPC reading of the previous one */
 
     for (;;) {
         Media* item = render_paced_media(pipeline);
@@ -1106,23 +1125,20 @@ void window_loop(Window* w)
             continue;
         }
 
-        /* Arm the timing for this item: the frame on screen starts being held
-         * now, and the decode of the one after it is started right away so it is
-         * ready by the boundary. */
+        /* Arm the timing for this item: the frame on screen starts being held now,
+         * and the decode of the one after it is started right away so it is ready
+         * by the boundary. */
         if (paced != item) {
-            paced       = item;
-            last_frame  = qpc_now();
-            pace_anchor = last_frame;
+            paced      = item;
+            last_frame = qpc_now();
 
             int delay = media_frame_delay_ms(item);
             if (delay < 1) delay = 1;
-            pace_ms     = delay;
-            media_tick(item, delay);
-            next_frame.QuadPart = pace_anchor.QuadPart + qpc_ticks_of_ms(pace_ms, freq.QuadPart);
+            next_frame.QuadPart = last_frame.QuadPart + qpc_ticks_of_ms(delay, freq.QuadPart);
         }
 
-        /* Time-driven: wait for the next message or for the current frame's hold
-         * to run out, whichever comes first. */
+        /* Time-driven: wait for the next message or for the current frame's hold to
+         * run out, whichever comes first. */
         for (;;) {
             LARGE_INTEGER now = qpc_now();
             long long remain  = next_frame.QuadPart - now.QuadPart;
@@ -1135,8 +1151,13 @@ void window_loop(Window* w)
             now = qpc_now();
             if (now.QuadPart < next_frame.QuadPart) continue;
 
-            /* The frame on screen has run out of its hold: this is the moment a
-             * new one is taken. */
+            /* The frame on screen has run out of its hold: this is the moment a new
+             * one is taken. The position moves by the time that really passed first,
+             * so the boundary takes the frame that time asks for. */
+            long long elapsed = (now.QuadPart - last_frame.QuadPart) * 1000 / freq.QuadPart;
+            if (elapsed > 0) media_tick(item, (int)(elapsed > 0x7FFFFFFF ? 0x7FFFFFFF : elapsed));
+            last_frame = now;
+
             bool landed = render_poll(pipeline);
 
             Media* current  = render_paced_media(pipeline);
@@ -1145,24 +1166,10 @@ void window_loop(Window* w)
 
             if (!running || current != paced) break;
 
-            /* The position moves by the time that really passed. The fraction of a
-             * millisecond left over at every boundary is carried to the next one in
-             * ticks, so rounding never accumulates. */
-            long long delta   = now.QuadPart - last_frame.QuadPart + pace_carry;
-            long long elapsed = delta * 1000 / freq.QuadPart;
-            pace_carry        = delta - elapsed * freq.QuadPart / 1000;
-            if (elapsed > 0) media_tick(current, (int)(elapsed > 0x7FFFFFFF ? 0x7FFFFFFF : elapsed));
-            last_frame = now;
-
-            int delay = media_frame_delay_ms(current);
-            if (delay < 1) delay = 1;
-            pace_ms += delay;
-            next_frame.QuadPart = pace_anchor.QuadPart + qpc_ticks_of_ms(pace_ms, freq.QuadPart);
-            if (next_frame.QuadPart <= now.QuadPart) {
-                pace_anchor  = now;
-                pace_ms      = delay;
-                next_frame.QuadPart = pace_anchor.QuadPart + qpc_ticks_of_ms(pace_ms, freq.QuadPart);
-            }
+            /* The next boundary is the display time the decode has queued, so a
+             * wait that woke late is made up by a shorter one: the boundary never
+             * drifts away from the frames. */
+            next_frame = frame_boundary(current, now, freq.QuadPart);
         }
     }
 }

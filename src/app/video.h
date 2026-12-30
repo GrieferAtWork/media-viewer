@@ -65,6 +65,7 @@ int          video_width(const Video* video);      // [lock] source frame size
 int          video_height(const Video* video);     // [lock] source frame size
 int          video_duration_ms(const Video* video);  // [lock] length of the file, 0 when the container reports none
 int          video_frame_delay_ms(const Video* video); // [lock] frame interval, rounded down
+int          video_next_frame_ms(const Video* video);  // [lock] display time of the oldest queued frame, -1 when none
 bool         video_has_audio(const Video* video);  // [lock] an audio stream is being played
 bool         video_playing(const Video* video);    // [lock] frames advance with time
 int          video_position_ms(const Video* video); // [lock] playback time inside the file

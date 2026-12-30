@@ -120,6 +120,10 @@ bool media_playing(Media* media);
 /* How long the frame this item shows is held, in ms; 0 when it never moves. */
 int  media_frame_delay_ms(Media* media);
 
+/* The display time inside the file of the frame the item has queued for the
+ * screen, -1 when nothing is queued. */
+int  media_next_frame_ms(Media* media);
+
 /* Feed `delta_ms` of elapsed time to the item's playback. */
 void media_tick(Media* media, int delta_ms);
 
