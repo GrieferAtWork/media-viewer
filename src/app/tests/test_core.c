@@ -42,6 +42,7 @@
 #include "test_phase42_video.h"
 #include "test_phase43_touch.h"
 #include "test_phase44_pannav.h"
+#include "test_phase45_gpu_preview.h"
 #include "test_phase16_preload.h"
 #include "test_phase17_cursors.h"
 #include "test_phase18_fallback.h"
@@ -161,6 +162,7 @@ static const TestTable g_tables[] = {
     { 42, phase42_video_tests },
     { 43, phase43_touch_tests },
     { 44, phase44_pannav_tests },
+    { 45, phase45_gpu_preview_tests },
 };
 
 

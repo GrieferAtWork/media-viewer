@@ -274,13 +274,18 @@ void textview_layout(TextView* tv, int x, int y, int w, int h)
 }
 
 /* Put the pane's window at the bottom of the parent's children: everything the
- * window already shows stands above it. */
-void textview_send_to_back(TextView* tv)
+ * window already shows stands above it. `above` is a window that has to end up
+ * below the pane - the media pane's swap-chain window covers the area a preview
+ * stands on - so it is moved under it. */
+void textview_send_to_back(TextView* tv, HWND above)
 {
     app_assert(tv != NULL);
     if (!tv->_hwnd || !app_IsWindow(window_app(tv->_owner_window), tv->_hwnd)) return;
     gle_warnif(!app_SetWindowPos(window_app(tv->_owner_window), tv->_hwnd, HWND_BOTTOM,
                                  0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE));
+    if (above)
+        gle_warnif(!app_SetWindowPos(window_app(tv->_owner_window), above, tv->_hwnd,
+                                     0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE));
 }
 
 /* Take the pane off the screen without giving up its document. */

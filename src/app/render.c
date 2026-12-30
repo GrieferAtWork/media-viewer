@@ -170,22 +170,7 @@ GpuRenderer* render_gpu_hold(Render* render)   // [lock]
 GpuRenderer* render_gpu_visible(Render* render)
 {
     app_assert(render != NULL);
-    return (render->_gpu_active && !render->_gpu_aside) ? render->_gpu : NULL;
-}
-
-/* The pane is out of the way while the CPU paints beside the media: the composite
- * takes the memory path and the swap chain stays un-presented until it is resumed. */
-void render_gpu_suspend(Render* render)
-{
-    app_assert(render != NULL);
-    render->_gpu_aside = true;
-    if (render->_gpu) gpu_hide(render->_gpu);
-}
-
-void render_gpu_resume(Render* render)
-{
-    app_assert(render != NULL);
-    render->_gpu_aside = false;
+    return render->_gpu_active ? render->_gpu : NULL;
 }
 
 /* Put the view-order entry `path` on the pipeline: the media objects of its unit

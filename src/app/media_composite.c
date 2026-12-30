@@ -143,7 +143,7 @@ static void paint_media_backdrop(Media* m, pixel_bgra* vb, int stride,
 static bool composite_vector(Media* m, HDC dc, pixel_bgra* dst, int world_w, int world_h,
                              int* view_x, int* view_y, int client_w, int client_h,
                              const BarAreas* areas, const Config* c, bool loading,
-                             const PaneRect* pane)
+                             const PaneRect* pane, const GpuPreview* preview)
 {
     app_assert(m != NULL);
     MediaRect view;
@@ -198,7 +198,7 @@ static bool composite_vector(Media* m, HDC dc, pixel_bgra* dst, int world_w, int
         if (raster_picture) {
             media_take_picture(m, gpu, raster_picture);   /* the item owns it */
             if (media_composite_picture(m, gpu, pane, c, m->_picture, NULL, 0,
-                                        pane->w, pane->h, m->_vec_w, m->_vec_h))
+                                        pane->w, pane->h, m->_vec_w, m->_vec_h, preview))
                 return true;
         }
 
@@ -248,7 +248,8 @@ void media_place_pane(Media* m, const PaneRect* pane)
 
 /* Put a neighbour's text pane where its preview stands: an item held in a cache
  * keeps its document in place of a pane, and the preview needs one. The pane goes
- * under every pane already on screen. false when the item has no document. */
+ * under every pane already on screen, above the media pane's swap-chain window,
+ * which covers the whole display area. false when the item has no document. */
 bool media_preview_place(Media* m, const PaneRect* place)
 {
     app_assert(m != NULL);
@@ -259,7 +260,8 @@ bool media_preview_place(Media* m, const PaneRect* place)
     if (!textview_has_document(&m->_textview)) return false;
 
     media_place_pane(m, place);
-    textview_send_to_back(&m->_textview);
+    GpuRenderer* gpu = render_gpu_visible(window_render(m->_owner_window));
+    textview_send_to_back(&m->_textview, gpu ? gpu_window(gpu) : NULL);
     return true;
 }
 
@@ -351,7 +353,7 @@ static void composite_ffmpeg_frame(Media* m, const AVFrame* fr, pixel_bgra* vb, 
 
 bool media_composite(Media* m, HDC dc, pixel_bgra* dst, int world_w, int world_h,
                      int* view_x, int* view_y, int client_w, int client_h,
-                     const BarAreas* areas, const PaneRect* pane)
+                     const BarAreas* areas, const PaneRect* pane, const GpuPreview* preview)
 {
     app_assert(m != NULL);
 
@@ -369,7 +371,7 @@ bool media_composite(Media* m, HDC dc, pixel_bgra* dst, int world_w, int world_h
     if (m->_vec_ctx) {
         media_scene_reset(m);
         return composite_vector(m, dc, dst, world_w, world_h, view_x, view_y,
-                                client_w, client_h, areas, c, loading, pane);
+                                client_w, client_h, areas, c, loading, pane, preview);
     }
 
     /* A text media is the pane: the composite fills the area it sits on and the
@@ -403,7 +405,7 @@ bool media_composite(Media* m, HDC dc, pixel_bgra* dst, int world_w, int world_h
 
         paint_media_backdrop(m, vb, world_w, vx, vy, areas, 0, 0, 0, 0, c);
         media_scene_reset(m);
-        if (media_composite_device(m, gpu, pane, c)) {
+        if (media_composite_device(m, gpu, pane, c, preview)) {
             media_overlay_hide_error_buttons(&m->_overlay);
             return true;
         }

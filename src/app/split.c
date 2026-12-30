@@ -671,8 +671,23 @@ bool split_composite(MediaSplit* s, HDC dc, pixel_bgra* dst, int world_w, int wo
 
     if (b) media_place_pane(b, &text);
 
+    /* A pan that took the media out of its pane stands the view-order neighbour
+     * beside it, in the strips the media does not cover. The neighbour's picture is
+     * ready before the media is composed, so the device draws it in the same frame
+     * as the media; the CPU paints it when the media has no device of its own. */
+    PanNav* nav = window_pannav(s->_owner_window);
+    bool preview = pannav_preview(nav, areas, &media, b ? &text : NULL);
+    bool preview_pane = preview && pannav_place_preview(nav, areas);
+
+    GpuPreview pv;
+    memset(&pv, 0, sizeof pv);
+    GpuRenderer* gpu = (preview && !preview_pane) ?
+                       render_gpu_visible(window_render(s->_owner_window)) : NULL;
+    bool preview_device = gpu && pannav_gpu_preview(nav, gpu, &pv);
+
     bool painted = a && media_composite(a, dc, dst, world_w, world_h, view_x, view_y,
-                                        areas->client_w, areas->client_h, areas, &media);
+                                        areas->client_w, areas->client_h, areas, &media,
+                                        preview_device ? &pv : NULL);
 
     if (!painted) {
         /* Nothing fills the display area. While one of the unit's files is still
@@ -689,16 +704,16 @@ bool split_composite(MediaSplit* s, HDC dc, pixel_bgra* dst, int world_w, int wo
     if (s->_a && a != s->_a) media_draw_loading(s->_a, dc, &media, *view_x, *view_y);
     if (s->_b && b != s->_b) media_draw_loading(s->_b, dc, &text, *view_x, *view_y);
 
-    /* A pan that took the media out of its pane shows the view-order neighbour next
-     * to it, in the strips the media does not cover. */
-    PanNav* nav = window_pannav(s->_owner_window);
-    if (pannav_preview(nav, areas, &media, b ? &text : NULL)) {
+    if (preview && !preview_pane && !preview_device) {
         /* The neighbour is painted on the display background beside the media rect,
          * so that cached background no longer describes the area: the pass that
          * stops painting a preview has to repaint it. */
         if (a) media_background_reset(a);
         pannav_paint(nav, dc, dst, world_w, *view_x, *view_y, &media, areas);
     }
+
+    /* The name ink was made for this pass; the renderer holds its own copy. */
+    if (pv.name) gpu_picture_destroy(gpu, (GpuPicture*)pv.name);
 
     return true;
 }

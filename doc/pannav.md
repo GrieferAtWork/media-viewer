@@ -49,8 +49,7 @@ coast gate is open. A device with both gates closed pans as it always did: nothi
 recorded, nothing coasts.
 
 `PanNav._navigate` is true while the held pan belongs to a device whose navigation
-gate is open; only then are the horizontal pan rails lifted and the media pane's GPU
-device suspended.
+gate is open; only then are the horizontal pan rails lifted.
 
 ## The speed a pan ends with
 
@@ -120,16 +119,15 @@ begins (mouse down, a finger down, a key pan) and when the `PanNav` is finished.
   left mouse button held over the media, the first finger down on a touchscreen, the
   second finger down on the pad. It is a no-op when already active. When the device
   navigates it opens the horizontal pan rails (`transform_pan_free_begin`) — the
-  vertical ones stay closed, a pan navigation only leans sideways — and puts the media
-  pane's device aside (`render_gpu_suspend`), because previews are composited on the
-  CPU. A coasting-only pan leaves both alone.
+  vertical ones stay closed, a pan navigation only leans sideways. A coasting-only pan
+  leaves them alone.
 - `pannav_end_pan` runs when the gesture ends: the button released, the last touchscreen
   pointer up, fewer than two fingers on the pad. It closes the rails
   (`transform_pan_free_end`), which snaps the media back to the closest horizontal
   position `pan-beyond-edges` allows unless that mode is `always`.
 - If `_crossing` plus the pan's ending speed is above zero and `_shown_area > 0`, the
   preview is handed to the pipeline and the window navigates in `_side`; otherwise the
-  preview is dropped and the device resumes. A pan that steps nowhere repaints whenever
+  preview is dropped. A pan that steps nowhere repaints whenever
   the snap back moved the media or a preview was on screen: nothing else repaints it, so
   without it the media keeps showing the position the pan left it and the neighbour
   stays painted.
@@ -152,10 +150,10 @@ pass while a pan is active; it returns true when there is something to paint, an
 - `_crossing` compares twice the centre of `_gap` with twice the middle of the display
   area: for the neighbour ahead of the cursor the gap's centre is left of the middle,
   for the one behind it right of it.
-- Painting a neighbour writes over the display background beside the media rect, so
-  `split_composite` clears that item's background record (`media_background_reset`) in
-  every pass that paints one: the pass after it repaints the area and the neighbour is
-  gone.
+- A neighbour painted on the CPU writes over the display background beside the media
+  rect, so `split_composite` clears that item's background record
+  (`media_background_reset`) in every pass that paints one: the pass after it repaints
+  the area and the neighbour is gone.
 - The neighbour is the entry `split_cache_neighbour(split, side)` would land on. Its
   media object is taken from a preload slot if one holds it; otherwise the pan creates
   one with `media_create(..., displayed = false)`. Every pass that shows a preview
@@ -173,14 +171,35 @@ pass while a pan is active; it returns true when there is something to paint, an
 - Painting: a text neighbour places its pane over `_shown` at the **display area's
   size**: never fitted to the strip, since the wrap depends on the width. Its edge
   facing the media sits at the strip's edge, so the pane hangs past the display area on
-  the far side. It goes to the bottom of the z order
-  (`media_preview_place` → `textview_send_to_back`). Anything else is
-  composited with `media_paint_preview` into the strips of `_shown` the media does not
-  cover, against the media background, so checkerboard alpha keeps the phase the
-  display area's top-left gives it. The neighbour's picture is sampled nearest, so a
-  preview never runs a refinement pass. A neighbour with no picture of its own yet gets a
-  flat plane with its filename centred in it (`paint_name_plane`). Videos and
-  animations contribute only the frame already resident.
+  the far side. It goes to the bottom of the z order, above the media pane's swap-chain
+  window (`media_preview_place` → `textview_send_to_back`). `pannav_place_preview`
+  reports that the neighbour stands on a pane of its own, and then nothing is painted on
+  the display background.
+- Anything else is drawn by the media pane's device when it has one (`pannav_gpu_preview`,
+  see below), and by the CPU when it does not: composited with `media_paint_preview` into
+  the strips of `_shown` the media does not cover, against the media background, so
+  checkerboard alpha keeps the phase the display area's top-left gives it. The neighbour's
+  picture is sampled nearest, so a preview never runs a refinement pass. A neighbour with
+  no picture of its own yet gets a flat plane with its filename centred in it
+  (`paint_name_plane`). Videos and animations contribute only the frame already resident.
+
+## The preview on the device
+
+`pannav_gpu_preview(nav, gpu, &pv)` fills a `GpuPreview` for the frame the pane presents:
+
+| Field | Meaning |
+|---|---|
+| `present` | the pan has a neighbour to draw |
+| `x0..y1` | `[valid_if(present)]` the strip, `_shown`: the preview rect lies wholly on one side of the media rect, so it is one strip |
+| `grid_w`, `grid_h` | `[valid_if(picture)]` the preview's own view grid: `_rect`'s size |
+| `cell_x`, `cell_y` | `[valid_if(picture)]` the grid cell of the strip's first pixel: `_shown.left - _rect.left`, `_shown.top - _rect.top` |
+| `picture` | `[0..1] [valid_if(present)]` the neighbour's picture, `NULL` for an animation with no frame yet |
+| `name` | `[0..1] [valid_if(!picture)]` premultiplied ink of the neighbour's name, centred in the strip |
+
+The picture is borrowed from the media (or from the renderer's copy of it); the name ink
+is made for the pass and destroyed by the caller. `gpu_present` draws the strip after the
+media and before a refinement overlay, nearest-sampled and blended against the media
+background the same way the CPU does.
 
 ## Handing the preview to the pipeline
 

@@ -5,6 +5,7 @@
 
 #include "config.h"
 #include "media.h"
+#include "media_priv.h"
 #include "render.h"
 #include "split.h"
 #include "split_cache.h"
@@ -382,7 +383,6 @@ void pannav_fini(PanNav* nav)
     pannav_stop_coast(nav);
     drop_preview(nav);
     free(nav->_speed_ring);
-    render_gpu_resume(window_render(nav->_owner_window));
     DBG_memset(nav, sizeof(PanNav));
 }
 
@@ -407,12 +407,10 @@ void pannav_note_pan(PanNav* nav, PanDevice device)
     nav->_speed_head  = 0;
     speed_ring_reserve(nav, cfg->pan_speed_window_ms);
 
-    /* The neighbour is composed by the CPU: the pane's device is put aside until
-     * the pan is over. A pan that only coasts never shows one. */
-    if (navigate) {
-        transform_pan_free_begin(media_view(item));
-        render_gpu_suspend(render);
-    }
+    /* A pan that only coasts never shows a neighbour. The one that navigates lifts
+     * the horizontal rails: the device keeps drawing the pane while the neighbour
+     * stands beside it. */
+    if (navigate) transform_pan_free_begin(media_view(item));
 }
 
 void pannav_note_pan_delta(PanNav* nav, long long dx, long long dy)
@@ -470,11 +468,9 @@ void pannav_end_pan(PanNav* nav, PanDevice device)
         if (nav->_preview_owned) split_cache_stage(split, nav->_preview_path, nav->_preview);
         forget_preview(nav);
 
-        render_gpu_resume(render);
         if (side < 0) render_go_prev(render);
         else          render_go_next(render);
     } else {
-        render_gpu_resume(render);
         drop_preview(nav);
 
         /* Nothing else repaints a pan that stepped nowhere: the media's snap back
@@ -664,6 +660,71 @@ static void paint_name_plane(HDC dc, Render* render, const RECT* strip,
     free(wide);
 }
 
+bool pannav_place_preview(const PanNav* nav, const BarAreas* areas)
+{
+    app_assert(nav != NULL);
+    app_assert(areas != NULL);
+    if (!nav->_preview || nav->_shown_area <= 0) return false;
+
+    /* A text pane keeps the display area's size: its wrap comes from its width, so a
+     * pane fitted to the strip is re-laid out on every pass. It stands with the edge
+     * facing the media at the edge of the strip and hangs past the display area on
+     * the far side. */
+    PaneRect place;
+    place.w = areas->display.right - areas->display.left;
+    place.h = areas->display.bottom - areas->display.top;
+    place.y = areas->display.top;
+    place.x = (nav->_side < 0) ? nav->_shown.right - place.w : nav->_shown.left;
+
+    return media_preview_place(nav->_preview, &place);
+}
+
+/* The name of a neighbour whose picture is not there yet, as ink the device can
+ * letter over the strip it stands on. NULL when the device refuses it. */
+static GpuPicture* name_picture(Window* window, GpuRenderer* gpu, const char* path)
+{
+    const char* name = path_basename(path);
+    if (!name) return NULL;
+
+    wchar_t* wide = wide_from_utf8(name);
+    if (!wide) return NULL;
+
+    GpuPicture* picture = media_overlay_picture(window, gpu, wide, false);
+    free(wide);
+    return picture;
+}
+
+bool pannav_gpu_preview(const PanNav* nav, GpuRenderer* gpu, GpuPreview* out)
+{
+    app_assert(nav != NULL);
+    app_assert(gpu != NULL);
+    app_assert(out != NULL);
+
+    memset(out, 0, sizeof *out);
+    if (!nav->_preview || nav->_shown_area <= 0) return false;
+
+    out->x0     = nav->_shown.left;
+    out->y0     = nav->_shown.top;
+    out->x1     = nav->_shown.right;
+    out->y1     = nav->_shown.bottom;
+    out->cell_x = nav->_shown.left - nav->_rect.left;
+    out->cell_y = nav->_shown.top  - nav->_rect.top;
+
+    out->picture = media_preview_picture(nav->_preview, gpu);
+    if (!out->picture) {
+        out->name = name_picture(nav->_owner_window, gpu, nav->_preview_path);
+        if (!out->name) return false;
+    } else {
+        MediaRect pv_view;
+        transform_rect(media_view(nav->_preview), &pv_view);
+        out->grid_w = pv_view.dw;
+        out->grid_h = pv_view.dh;
+    }
+
+    out->present = true;
+    return true;
+}
+
 void pannav_paint(const PanNav* nav, HDC dc, pixel_bgra* dst, int world_w,
                   int view_x, int view_y, const PaneRect* pane, const BarAreas* areas)
 {
@@ -676,53 +737,12 @@ void pannav_paint(const PanNav* nav, HDC dc, pixel_bgra* dst, int world_w,
 
     Render* render = window_render(nav->_owner_window);
     const Config* cfg = window_config(nav->_owner_window);
-
-    /* A text pane keeps the display area's size: its wrap comes from its width, so a
-     * pane fitted to the strip is re-laid out on every pass. It stands with the edge
-     * facing the media at the edge of the strip and hangs past the display area on
-     * the far side. */
-    PaneRect place;
-    place.w = areas->display.right - areas->display.left;
-    place.h = areas->display.bottom - areas->display.top;
-    place.y = areas->display.top;
-    place.x = (nav->_side < 0) ? nav->_shown.right - place.w : nav->_shown.left;
-
-    if (media_preview_place(nav->_preview, &place)) return;
-
-    /* The media on screen covers the preview wherever the two meet. */
-    MediaRect mr;
-    transform_rect(media_view(render_media(render)), &mr);
-    int media_left  = pane->x + mr.x0;
-    int media_right = pane->x + mr.x1;
-
-    /* The strips of the preview the media does not cover, in client coordinates;
-     * the world buffer's viewport is where client (0,0) lives. */
     pixel_bgra* vb = dst + (size_t)view_y * (size_t)world_w + (size_t)view_x;
 
-    RECT parts[2];
-    int count = 0;
-
-    if (nav->_shown.left < media_left) {
-        parts[count].left   = nav->_shown.left;
-        parts[count].right  = nav->_shown.right < media_left ? nav->_shown.right : media_left;
-        parts[count].top    = nav->_shown.top;
-        parts[count].bottom = nav->_shown.bottom;
-        if (parts[count].right > parts[count].left) ++count;
-    }
-    if (nav->_shown.right > media_right) {
-        parts[count].left   = nav->_shown.left > media_right ? nav->_shown.left : media_right;
-        parts[count].right  = nav->_shown.right;
-        parts[count].top    = nav->_shown.top;
-        parts[count].bottom = nav->_shown.bottom;
-        if (parts[count].right > parts[count].left) ++count;
-    }
-
-    for (int i = 0; i < count; ++i) {
-        if (!media_paint_preview(nav->_preview, vb, world_w, &nav->_rect, &parts[i], cfg)) {
-            RECT world = { parts[i].left + view_x, parts[i].top + view_y,
-                           parts[i].right + view_x, parts[i].bottom + view_y };
-            paint_name_plane(dc, render, &world, nav->_preview_path, cfg);
-        }
+    if (!media_paint_preview(nav->_preview, vb, world_w, &nav->_rect, &nav->_shown, cfg)) {
+        RECT world = { nav->_shown.left + view_x, nav->_shown.top + view_y,
+                       nav->_shown.right + view_x, nav->_shown.bottom + view_y };
+        paint_name_plane(dc, render, &world, nav->_preview_path, cfg);
     }
 }
 

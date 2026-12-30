@@ -23,8 +23,8 @@ type of its own and stays with the CPU. `render_gpu_visible(render)` returns the
 renderer only while that media's key is `d3d11`, `NULL` when Direct3D cannot be
 loaded, the device cannot be created or the swap chain fails - media then go
 through the CPU composite and nothing else changes. A pan that previews a neighbour
-puts the pane aside the same way: `render_gpu_suspend(render)` hides it and makes
-`render_gpu_visible` return NULL until `render_gpu_resume(render)` hands the pane back.
+does not put the pane aside: the preview is queued with the media and drawn in the
+same frame (see *A pan preview*).
 
 The renderer is built before a unit goes on the pipeline (`render_show`,
 `render_reload`) whenever any media type asks for the device, so a decode starting
@@ -133,6 +133,16 @@ media draw sets the default opaque blend state again before each frame, so the
 overlay state never reaches it. The overlay quad keeps the texture's own alpha
 (`blend` off in the shader).
 
+## A pan preview
+
+While a pan stands a view-order neighbour beside the media, the frame the pane
+presents carries a `GpuPreview` (`src/app/pannav.h` fills it, `doc/pannav.md`):
+`gpu_queue` takes a copy of the neighbour's picture, or of the ink of its name when
+it has no picture yet. `gpu_present` draws the strip after the media and before the
+overlay: nearest sampling, the media background blended into transparent texels, the
+grid anchored at the media pane's origin so the cells match the CPU preview. A strip
+running past the pane is clipped to it.
+
 ## Pictures
 
 A picture is one device texture plus the shader view over it, held as a single
@@ -229,7 +239,9 @@ Nothing is presented while nothing changes: the pane is only drawn by
 
 Under `#ifndef WITHOUT_TESTS`: `test_gpu_texture_count`, `test_gpu_upload_count`,
 `test_gpu_video_draw_count`, `test_gpu_present_count` (a `long long`),
-`test_gpu_is_visible`, `test_gpu_device_holders` (holders of the device),
+`test_gpu_is_visible`, `test_gpu_has_preview` (a neighbour is queued with the frame),
+`test_gpu_preview_rect` (the strip that neighbour is drawn in),
+`test_gpu_device_holders` (holders of the device),
 `test_gpu_read_pixels` (the pixels the device last drew, BGRA row-major, sized to the
 display area) and `test_gpu_tile_anchor` (the client position the tiles are anchored
 at). Phase 42 is the only phase that sets a `*-gpu-rendering` key to `d3d11`: `gpu_on()` sets the

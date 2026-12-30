@@ -7,6 +7,7 @@
 #include <stdbool.h>
 
 #include "config.h"     /* Config */
+#include "gpu.h"        /* GpuRenderer, GpuPreview */
 #include "media.h"      /* Media, PaneRect */
 #include "pixel.h"      /* pixel_bgra */
 #include "ui_bar.h"     /* BarAreas */
@@ -124,6 +125,18 @@ bool pannav_shown_rect(const PanNav* nav, RECT* out);
  * client areas the preview is measured against. */
 void pannav_paint(const PanNav* nav, HDC dc, pixel_bgra* dst, int world_w,
                   int view_x, int view_y, const PaneRect* pane, const BarAreas* areas);
+
+/* Place the preview's own pane - a text document's Scintilla window - where its
+ * strip stands. true when it stands on such a pane, in which case nothing paints
+ * its picture. Called for every preview, whatever draws it. */
+bool pannav_place_preview(const PanNav* nav, const BarAreas* areas);
+
+/* Fill `out` with the preview as the media pane's device should draw it: the
+ * neighbour's picture sampled nearest into the strips the media rect does not
+ * cover, or its name lettered where it has no picture yet. false when there is no
+ * preview to draw; `out` is then empty. The pictures are borrowed: the renderer
+ * keeps its own copies. */
+bool pannav_gpu_preview(const PanNav* nav, GpuRenderer* gpu, GpuPreview* out);
 
 #ifndef WITHOUT_TESTS
 /* Is a pan-navigate gesture held? */

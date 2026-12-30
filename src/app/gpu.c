@@ -248,13 +248,21 @@ void gpu_queue(GpuRenderer* gpu, const GpuDraw* draw)
     app_assert(gpu != NULL);
     app_assert(draw != NULL);
 
-    /* The renderer owns its own copy of the picture the draw names. */
+    /* The renderer owns its own copy of the pictures the draw names. */
     if (gpu->_pending_picture)
         gpu_picture_destroy(gpu, gpu->_pending_picture);
     gpu->_pending_picture = draw->picture ? gpu_picture_copy(gpu, draw->picture) : NULL;
 
+    if (gpu->_preview_picture) gpu_picture_destroy(gpu, gpu->_preview_picture);
+    if (gpu->_preview_name)    gpu_picture_destroy(gpu, gpu->_preview_name);
+
+    gpu->_preview_picture = draw->preview.picture ? gpu_picture_copy(gpu, draw->preview.picture) : NULL;
+    gpu->_preview_name    = draw->preview.name    ? gpu_picture_copy(gpu, draw->preview.name)    : NULL;
+
     gpu->_pending = *draw;
-    gpu->_pending.picture = gpu->_pending_picture;
+    gpu->_pending.picture          = gpu->_pending_picture;
+    gpu->_pending.preview.picture  = gpu->_preview_picture;
+    gpu->_pending.preview.name     = gpu->_preview_name;
 
     /* A frame to draw puts the pane back over the display area. */
     gpu->_aside = false;
@@ -398,36 +406,33 @@ void gpu_paint_target(GpuRenderer* gpu, GpuPicture* target, const GpuDraw* draw,
     device_unlock(gpu);
 }
 
-/* The text overlay, centred in the pane and composited over the media: its
- * texels carry premultiplied ink, so the blend state leaves the untouched ones
- * exactly as the media drew them. A texture bigger than the pane loses the
- * parts that fall outside it; the grid mapping keeps the visible texels at
+/* Premultiplied ink lettered over the pane: its texels start at the client position
+ * (x0, y0), one per pixel, and the untouched ones leave what is under them exactly
+ * as it was. `clip` is the client rect the ink may cover: a picture bigger than it
+ * loses the parts that fall outside, the grid mapping keeping the visible texels at
  * their own pixels. */
-static void draw_overlay(GpuRenderer* gpu, const GpuPicture* overlay)
+static void draw_ink(GpuRenderer* gpu, const GpuPicture* ink, int x0, int y0,
+                     int clip_x0, int clip_y0, int clip_x1, int clip_y1)
 {
-    int rx0 = (gpu->_width  - overlay->w) / 2;
-    int ry0 = (gpu->_height - overlay->h) / 2;
-    int rx1 = rx0 + overlay->w;
-    int ry1 = ry0 + overlay->h;
-    int vx0 = rx0 < 0 ? 0 : rx0;
-    int vy0 = ry0 < 0 ? 0 : ry0;
-    int vx1 = rx1 > gpu->_width  ? gpu->_width  : rx1;
-    int vy1 = ry1 > gpu->_height ? gpu->_height : ry1;
+    int vx0 = x0 > clip_x0 ? x0 : clip_x0;
+    int vy0 = y0 > clip_y0 ? y0 : clip_y0;
+    int vx1 = x0 + ink->w < clip_x1 ? x0 + ink->w : clip_x1;
+    int vy1 = y0 + ink->h < clip_y1 ? y0 + ink->h : clip_y1;
     if (vx1 <= vx0 || vy1 <= vy0) return;
 
     GpuUniforms uniforms;
     memset(&uniforms, 0, sizeof uniforms);
-    uniforms.rect_x0 = rx0;
-    uniforms.rect_y0 = ry0;
-    uniforms.src_w   = overlay->w;
-    uniforms.src_h   = overlay->h;
-    uniforms.grid_w  = overlay->w;
-    uniforms.grid_h  = overlay->h;
+    uniforms.rect_x0 = x0 - gpu->_origin_x;
+    uniforms.rect_y0 = y0 - gpu->_origin_y;
+    uniforms.src_w   = ink->w;
+    uniforms.src_h   = ink->h;
+    uniforms.grid_w  = ink->w;
+    uniforms.grid_h  = ink->h;
     uniforms.nearest = 1;
 
     D3D11_VIEWPORT vp;
-    vp.TopLeftX = (FLOAT)vx0;
-    vp.TopLeftY = (FLOAT)vy0;
+    vp.TopLeftX = (FLOAT)(vx0 - gpu->_origin_x);
+    vp.TopLeftY = (FLOAT)(vy0 - gpu->_origin_y);
     vp.Width    = (FLOAT)(vx1 - vx0);
     vp.Height   = (FLOAT)(vy1 - vy0);
     vp.MinDepth = 0.0f;
@@ -442,7 +447,7 @@ static void draw_overlay(GpuRenderer* gpu, const GpuPicture* overlay)
     gpu->_context->lpVtbl->PSSetConstantBuffers(gpu->_context, 0, 1, &gpu->_uniforms);
     gpu->_context->lpVtbl->VSSetShader(gpu->_context, gpu->_vs, NULL, 0);
     gpu->_context->lpVtbl->PSSetShader(gpu->_context, gpu->_ps, NULL, 0);
-    gpu->_context->lpVtbl->PSSetShaderResources(gpu->_context, 0, 1, &overlay->view);
+    gpu->_context->lpVtbl->PSSetShaderResources(gpu->_context, 0, 1, &ink->view);
     gpu->_context->lpVtbl->PSSetSamplers(gpu->_context, 0, 1, &gpu->_nearest);
     gpu->_context->lpVtbl->IASetInputLayout(gpu->_context, gpu->_quad_layout);
 
@@ -451,6 +456,53 @@ static void draw_overlay(GpuRenderer* gpu, const GpuPicture* overlay)
     gpu->_context->lpVtbl->IASetVertexBuffers(gpu->_context, 0, 1, &gpu->_quad, &stride, &offset);
     gpu->_context->lpVtbl->Draw(gpu->_context, 3, 0);
 }
+
+/* The text overlay, centred in the pane and composited over the media. */
+static void draw_overlay(GpuRenderer* gpu, const GpuPicture* overlay)
+{
+    draw_ink(gpu, overlay,
+             gpu->_origin_x + (gpu->_width  - overlay->w) / 2,
+             gpu->_origin_y + (gpu->_height - overlay->h) / 2,
+             gpu->_origin_x, gpu->_origin_y,
+             gpu->_origin_x + gpu->_width, gpu->_origin_y + gpu->_height);
+}
+
+/* The neighbour a pan stands beside the media: its picture sampled nearest into the
+ * strip it holds, or its name lettered over the media background where the neighbour
+ * has no picture of its own yet. */
+static void draw_preview(GpuRenderer* gpu)
+{
+    const GpuPreview* pv = &gpu->_pending.preview;
+    if (!pv->present) return;
+
+    if (pv->picture) {
+        int rx0 = pv->x0 - gpu->_origin_x, ry0 = pv->y0 - gpu->_origin_y;
+        int rx1 = pv->x1 - gpu->_origin_x, ry1 = pv->y1 - gpu->_origin_y;
+        if (rx0 < 0) rx0 = 0;
+        if (ry0 < 0) ry0 = 0;
+        if (rx1 > gpu->_width)  rx1 = gpu->_width;
+        if (ry1 > gpu->_height) ry1 = gpu->_height;
+        if (rx1 <= rx0 || ry1 <= ry0) return;
+
+        GpuDraw d;
+        memset(&d, 0, sizeof d);
+        d.picture = pv->picture;
+        d.view_w  = pv->grid_w;
+        d.view_h  = pv->grid_h;
+        d.dst_x0  = pv->cell_x;
+        d.dst_y0  = pv->cell_y;
+        draw_picture(gpu, gpu->_target_view, &d, pv->picture,
+                     rx0, ry0, rx1, ry1, pv->picture->w, pv->picture->h,
+                     gpu->_origin_x, gpu->_origin_y, true);
+    } else if (pv->name) {
+        int x0 = pv->x0 + (pv->x1 - pv->x0 - pv->name->w) / 2;
+        int y0 = pv->y0 + (pv->y1 - pv->y0 - pv->name->h) / 2;
+        if (x0 < pv->x0) x0 = pv->x0;
+        if (y0 < pv->y0) y0 = pv->y0;
+        draw_ink(gpu, pv->name, x0, y0, pv->x0, pv->y0, pv->x1, pv->y1);
+    }
+}
+
 
 void gpu_set_overlay(GpuRenderer* gpu, const GpuPicture* overlay)
 {
@@ -548,6 +600,8 @@ void gpu_present(GpuRenderer* gpu)
                                            gpu->_origin_x, gpu->_origin_y, true);
         }
 
+        if (gpu->_pending.preview.present) draw_preview(gpu);
+
         if (gpu->_overlay) draw_overlay(gpu, gpu->_overlay);
 
         gpu->_context->lpVtbl->Flush(gpu->_context);
@@ -595,6 +649,23 @@ bool test_gpu_has_overlay(GpuRenderer* gpu)
 {
     app_assert(gpu != NULL);
     return gpu->_overlay != NULL;
+}
+
+bool test_gpu_has_preview(GpuRenderer* gpu)
+{
+    app_assert(gpu != NULL);
+    return gpu->_pending.preview.present;
+}
+
+void test_gpu_preview_rect(const GpuRenderer* gpu, int* x0, int* y0, int* x1, int* y1)
+{
+    app_assert(gpu != NULL);
+    app_assert(x0 != NULL);
+    app_assert(y0 != NULL);
+    app_assert(x1 != NULL);
+    app_assert(y1 != NULL);
+    const GpuPreview* pv = &gpu->_pending.preview;
+    *x0 = pv->x0; *y0 = pv->y0; *x1 = pv->x1; *y1 = pv->y1;
 }
 
 void test_gpu_tile_anchor(const GpuRenderer* gpu, int* x, int* y)
@@ -878,6 +949,10 @@ void gpu_destroy(GpuRenderer* gpu)
 
     if (gpu->_pending_picture)
         gpu_picture_destroy(gpu, gpu->_pending_picture);
+    if (gpu->_preview_picture)
+        gpu_picture_destroy(gpu, gpu->_preview_picture);
+    if (gpu->_preview_name)
+        gpu_picture_destroy(gpu, gpu->_preview_name);
     if (gpu->_overlay)
         gpu_picture_destroy(gpu, gpu->_overlay);
 

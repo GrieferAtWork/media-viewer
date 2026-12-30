@@ -18,7 +18,7 @@ pane calls `Scintilla_RegisterClasses(GetModuleHandleW(NULL))`, the last calls
 | `textview_init(tv, owner_window)` | asserts both arguments, zeroes `tv`, registers the class if this is the first pane, then makes the `WS_CHILD` pane window under the owning window's `HWND` and takes its `SCI_GETDIRECTFUNCTION` / `SCI_GETDIRECTPOINTER`. false when either step fails, leaving `tv` all zero. |
 | `textview_hide(tv)` | destroys the pane window and clears the document. The object stays: the next document reopens the window. |
 | `textview_fini(tv)` | hides the pane and ends the instance; releases Scintilla's resources when it was the last live pane. Storage whose pane never opened has no window to destroy. |
-| `textview_send_to_back(tv)` | `SetWindowPos(..., HWND_BOTTOM, ...)` with `SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE`: the pane stays where it is but sits under every other child of the window. Does nothing when the pane has no window. |
+| `textview_send_to_back(tv, above)` | `SetWindowPos(..., HWND_BOTTOM, ...)` with `SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE`: the pane stays where it is but sits under every other child of the window. `above` is then moved under the pane, so the pane ends up just above it. Does nothing when the pane has no window. |
 
 The pane window procedure is subclassed: `tv->_base_proc` keeps Scintilla's own
 procedure and every message except the extra mouse buttons goes to it. The

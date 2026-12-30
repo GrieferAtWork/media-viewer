@@ -106,6 +106,19 @@ bool media_hwframe_to_pixels(Media* m)
     return true;
 }
 
+/* The device picture a pan preview paints: the item's own if it has one, its
+ * memory pixels copied to the device otherwise. NULL when it has no picture. */
+const GpuPicture* media_preview_picture(Media* m, GpuRenderer* gpu)
+{
+    app_assert(m != NULL);
+    app_assert(gpu != NULL);
+    if (m->_picture) return m->_picture;
+    if (m->_anim) return NULL;
+    if (!image_is_valid(&m->_pixels)) return NULL;
+    media_take_picture(m, gpu, gpu_picture_from_image(gpu, &m->_pixels));
+    return m->_picture;
+}
+
 /* The decoder surface of a hardware-decoded frame, NULL for any other picture. */
 static ID3D11Texture2D* frame_surface(const AVFrame* fr, int* index)
 {
@@ -161,12 +174,13 @@ static GpuPicture* upload_video_frame(Media* m, GpuRenderer* gpu, const AVFrame*
 }
 
 /* Draw `view`'s clipped rect with the device: the pane window is the display
- * area, and the swap chain shows the part of the source the media rect covers. */
+ * area, and the swap chain shows the part of the source the media rect covers.
+ * `preview` is the neighbour a pan stands beside it, drawn in the same frame. */
 static void device_draw(GpuRenderer* gpu, const PaneRect* pane, const MediaBg* bg,
                         color_bgr display, const MediaRect* view,
                         int x0, int y0, int x1, int y1, bool linear,
                         const GpuPicture* picture, ID3D11Texture2D* decoder, int subresource,
-                        int sw, int sh)
+                        int sw, int sh, const GpuPreview* preview)
 {
     RECT area;
     area.left  = pane->x; area.top    = pane->y;
@@ -191,6 +205,7 @@ static void device_draw(GpuRenderer* gpu, const PaneRect* pane, const MediaBg* b
     draw.view_w      = view->dw;
     draw.view_h      = view->dh;
     draw.linear      = linear;
+    if (preview) draw.preview = *preview;
 
     gpu_queue(gpu, &draw);
     /* The frame is shown as soon as it is queued: the pane never moves, so a
@@ -202,7 +217,7 @@ static void device_draw(GpuRenderer* gpu, const PaneRect* pane, const MediaBg* b
  * cell: the rect the refinement pass painted. */
 static void draw_cells(GpuRenderer* gpu, const PaneRect* pane, const MediaBg* bg,
                        color_bgr display, int x0, int y0, int x1, int y1,
-                       const GpuPicture* picture)
+                       const GpuPicture* picture, const GpuPreview* preview)
 {
     int w = gpu_picture_width(picture), h = gpu_picture_height(picture);
 
@@ -214,7 +229,7 @@ static void draw_cells(GpuRenderer* gpu, const PaneRect* pane, const MediaBg* bg
     grid.clipped = false;
 
     device_draw(gpu, pane, bg, display, &grid, x0, y0, x1, y1, false,
-                picture, NULL, 0, w, h);
+                picture, NULL, 0, w, h, preview);
 }
 
 /* The view of the item as the pane shows it, clipped to the pane: the rect the
@@ -240,7 +255,7 @@ static void device_view(Media* m, const PaneRect* pane, int mw, int mh, MediaRec
 
 /* The pane shows nothing but the display background: no media rect, no refinement. */
 static bool pane_holds_background(Media* m, GpuRenderer* gpu, const PaneRect* pane,
-                                  const Config* c)
+                                  const Config* c, const GpuPreview* preview)
 {
     MediaBg bg;
     pane_background(c, m->_owner_window, &bg);
@@ -252,6 +267,7 @@ static bool pane_holds_background(Media* m, GpuRenderer* gpu, const PaneRect* pa
 
     GpuDraw none;
     memset(&none, 0, sizeof none);
+    if (preview) none.preview = *preview;
     gpu_queue(gpu, &none);
     gpu_present(gpu);
 
@@ -266,13 +282,13 @@ static bool pane_holds_background(Media* m, GpuRenderer* gpu, const PaneRect* pa
 bool media_composite_picture(Media* m, GpuRenderer* gpu, const PaneRect* pane,
                              const Config* c,
                              const GpuPicture* picture, ID3D11Texture2D* decoder, int subresource,
-                             int sw, int sh, int mw, int mh)
+                             int sw, int sh, int mw, int mh, const GpuPreview* preview)
 {
     app_assert(m != NULL);
     app_assert(gpu != NULL);
     app_assert(pane != NULL);
 
-    if (!decoder && !picture) return pane_holds_background(m, gpu, pane, c);
+    if (!decoder && !picture) return pane_holds_background(m, gpu, pane, c, preview);
     if (!decoder) { sw = gpu_picture_width(picture); sh = gpu_picture_height(picture); }
     if (sw <= 0 || sh <= 0) return false;
     if (mw <= 0 || mh <= 0) { mw = sw; mh = sh; }
@@ -303,7 +319,7 @@ bool media_composite_picture(Media* m, GpuRenderer* gpu, const PaneRect* pane,
     bool refine = kernel == KERNEL_LINEAR && !decoder && picture &&
                   (view.dw < sw || view.dh < sh);
 
-    if (x1 <= x0 || y1 <= y0) return pane_holds_background(m, gpu, pane, c);
+    if (x1 <= x0 || y1 <= y0) return pane_holds_background(m, gpu, pane, c, preview);
 
     if (refine) {
         /* The rect becomes a texture on the device: cells a pan carried over keep
@@ -312,7 +328,7 @@ bool media_composite_picture(Media* m, GpuRenderer* gpu, const PaneRect* pane,
         GpuPicture* cells = media_refine_pass_picture(&m->_refine, gpu, picture, &view, &bg,
                                                      x0, y0, x1, y1);
         if (cells) {
-            draw_cells(gpu, pane, &bg, c->display_bg, x0, y0, x1, y1, cells);
+            draw_cells(gpu, pane, &bg, c->display_bg, x0, y0, x1, y1, cells, preview);
             gpu_picture_destroy(gpu, cells);
             return true;
         }
@@ -320,14 +336,14 @@ bool media_composite_picture(Media* m, GpuRenderer* gpu, const PaneRect* pane,
 
     media_refine_clear(&m->_refine);
     device_draw(gpu, pane, &bg, c->display_bg, &view, x0, y0, x1, y1,
-                kernel == KERNEL_LINEAR, picture, decoder, subresource, sw, sh);
+                kernel == KERNEL_LINEAR, picture, decoder, subresource, sw, sh, preview);
     return true;
 }
 
 /* The media rect of a picture, video frame or animation frame: the device draws
  * it, taking over any pixels still in memory. */
 bool media_composite_device(Media* m, GpuRenderer* gpu, const PaneRect* pane,
-                            const Config* c)
+                            const Config* c, const GpuPreview* preview)
 {
     app_assert(m != NULL);
     app_assert(gpu != NULL);
@@ -360,5 +376,5 @@ bool media_composite_device(Media* m, GpuRenderer* gpu, const PaneRect* pane,
     if (decoder && fr) { sw = fr->width; sh = fr->height; }
 
     return media_composite_picture(m, gpu, pane, c, m->_picture, decoder, sub,
-                                   sw, sh, mw, mh);
+                                   sw, sh, mw, mh, preview);
 }

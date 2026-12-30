@@ -101,6 +101,9 @@ struct GpuRenderer {
     HANDLE          _rest_event;     /* [1..1] [owned] manual reset: _holders reached 0 */
 
     GpuPicture*     _pending_picture;  /* [0..1] [owned] the picture the pane holds for the next frame */
+    GpuPicture*     _preview_picture;  /* [0..1] [owned] the renderer's copy of the pan preview's picture */
+    GpuPicture*     _preview_name;     /* [0..1] [owned] the renderer's copy of the ink lettering a
+                                        * pictureless preview's name */
     GpuDraw         _pending;                  /* the frame gpu_present draws */
     GpuPicture*     _overlay;                  /* [0..1] [owned] text centred over the media */
     ID3D11BlendState* _overlay_blend;          /* [1..1] [owned] premultiplied ink over what is there */

@@ -23,6 +23,19 @@ typedef struct Window Window;   /* opaque: the object window.c defines */
 typedef struct GpuRenderer GpuRenderer;   /* opaque: the object gpu.c defines */
 typedef struct GpuPicture  GpuPicture;    /* opaque: a picture on the device */
 
+/* The neighbour a pan stands beside the media rect: `picture` sampled nearest into
+ * the strip `x0,y0..x1,y1` (client coordinates), or `name` lettered there where the
+ * neighbour has no picture of its own yet. Both pictures are borrowed: the renderer
+ * keeps its own copies. */
+typedef struct GpuPreview {
+    bool              present;     /* there is a neighbour to draw */
+    const GpuPicture* picture;     /* [0..1] */
+    const GpuPicture* name;        /* [0..1] [valid_if(!picture)] premultiplied ink */
+    int x0, y0, x1, y1;            /* [valid_if(present)] the strip the device paints */
+    int grid_w, grid_h;            /* [1..1] [valid_if(picture)] the preview's grid */
+    int cell_x, cell_y;            /* [valid_if(picture)] the strip's first pixel's grid cell */
+} GpuPreview;
+
 /* One frame request. The source is either a picture the caller holds
  * (`picture`, borrowed: the renderer keeps its own copy) or a decoder surface
  * the caller keeps alive (`decoder`, with its size and array index). No source
@@ -44,6 +57,8 @@ typedef struct GpuDraw {
     int               view_w, view_h;  /* [1..1] the display grid the rect is cut from */
     bool              linear;          /* bilinear sampler instead of point */
     bool              area;            /* each cell is the average of the texels it covers */
+    GpuPreview        preview;         /* the neighbour a pan stands beside the media
+                                        * rect; absent when there is none */
 } GpuDraw;
 
 /* The pane renderer of a window. NULL when Direct3D cannot be taken: every
@@ -136,6 +151,8 @@ int         test_gpu_video_draw_count(GpuRenderer* gpu);   /* frames drawn from 
 long long   test_gpu_present_count(GpuRenderer* gpu);      /* frames the swap chain showed */
 bool        test_gpu_is_visible(GpuRenderer* gpu);         /* the pane window is shown */
 bool        test_gpu_has_overlay(GpuRenderer* gpu);        /* the pane holds a text overlay */
+bool        test_gpu_has_preview(GpuRenderer* gpu);        /* the queued frame draws a pan preview */
+void        test_gpu_preview_rect(const GpuRenderer* gpu, int* x0, int* y0, int* x1, int* y1);
 /* The pixels the device last drew, BGRA, row-major; NULL when it drew none. */
 pixel_bgra* test_gpu_read_pixels(GpuRenderer* gpu, int* w, int* h);   // [lock]
 #endif // !WITHOUT_TESTS

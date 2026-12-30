@@ -57,6 +57,7 @@ tests the optimized build).
 | 42 | T42.1 – T42.51 | GPU media rendering |
 | 43 | T43.1 – T43.22 | Touchscreen contacts, pan, pinch and taps |
 | 44 | T44.1 – T44.46 | Pan navigation: neighbour previews, device gates, snap-back, the area comparison, the speed a pan ends with and the coast a pan that steps nowhere leaves |
+| 45 | T45.1 – T45.7 | Pan previews drawn by the media pane's device |
 
 ## Waiting for asynchronous work
 
@@ -274,6 +275,25 @@ still writing the shared `blocks32.jpg` fixture while these tests open it.
 
 Seen once in a release run of the whole suite (the run right after it passes): the
 preload decode is still running when the test looks at the slot.
+
+### T16.45
+
+```
+  FAIL  T16.45   1 ended decodes still hold a worker
+```
+
+Seen once in a release run of the whole suite (`--phase 16` alone passes): a loader
+thread that finished its decode has not released its worker when the count is read.
+
+### T16.39
+
+```
+  FAIL  T16.39   the media pane holds no picture
+```
+
+Seen once in a release run of the whole suite (`--only T16.39` passes in both modes):
+the description handed to the media side reaches the pane before the composite clears
+it, so the pixels the test reads are still the ones the pane kept.
 
 ## Budget issues
 

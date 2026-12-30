@@ -217,10 +217,12 @@ void          media_natural_size(Media* media, int* w, int* h);
  * origin in that buffer: a pure pan keeps the scene and only the newly exposed
  * strips are painted, otherwise the viewport is centred and the pane composited
  * whole. Returns true when the item painted something (pixels or the error view);
- * false means the render fallback (status text) applies. */
+ * false means the render fallback (status text) applies. `preview` is the view-order
+ * neighbour a pan stands beside the media, drawn by the device in the same frame;
+ * NULL when there is none. */
 bool media_composite(Media* media, HDC dc, pixel_bgra* dst, int world_w, int world_h,
                      int* view_x, int* view_y, int client_w, int client_h,
-                     const BarAreas* areas, const PaneRect* pane);
+                     const BarAreas* areas, const PaneRect* pane, const GpuPreview* preview);
 
 /* Paint this item's picture into the world buffer: it is displayed as `view` (its
  * own coordinates inside the buffer) and only the part inside `clip` is written.

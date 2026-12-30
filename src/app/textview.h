@@ -67,8 +67,9 @@ bool textview_has_document(const TextView* tv);
 void textview_layout(TextView* tv, int x, int y, int w, int h);
 
 /* Put the pane's window at the bottom of the parent's children, so every pane
- * already on screen stands above it. */
-void textview_send_to_back(TextView* tv);
+ * already on screen stands above it. `above` is moved under the pane: a window
+ * covering the area the pane stands on would otherwise hide it. */
+void textview_send_to_back(TextView* tv, HWND above);
 
 /* Hide the pane of an item that left the screen: the window stays, its document
  * stays, and the next time the item is painted the pane is placed again. */

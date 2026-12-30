@@ -63,7 +63,6 @@ typedef struct Render {
                                               * thread reads it through `render_gpu_hold`, which takes a
                                               * reference to it */
     bool           _gpu_active;              /* set by the UI thread: the pane is drawn by the device */
-    bool           _gpu_aside;               /* the pane is put out of the way while the CPU paints beside the media */
 } Render;
 
 /* Build this pipeline for the window it belongs to: its buffers come up at the
@@ -94,11 +93,6 @@ TextView*   render_textview(Render* render);        /* the description pane on s
  * key, and is out of the way when the key is `none`, Direct3D cannot be taken, or
  * the pane holds no media at all. Called on the UI thread only. */
 GpuRenderer* render_gpu_visible(Render* render);
-
-/* Put the pane's device out of the way until it is resumed: while it is aside the
- * CPU composes the media, so anything painted beside it reaches the screen. */
-void render_gpu_suspend(Render* render);
-void render_gpu_resume(Render* render);
 
 /* The pane's device, referenced: whoever keeps the pointer holds it alive until
  * `gpu_release_device`. NULL when the window has no device at all. */

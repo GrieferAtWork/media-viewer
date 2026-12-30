@@ -152,7 +152,7 @@ void pane_background(const Config* c, Window* window, MediaBg* bg);
 /* Paints the media rect through the pane's swap chain: the backdrop around it is
  * still the CPU's. False when the item has nothing the device can draw. */
 bool media_composite_device(Media* m, GpuRenderer* gpu, const PaneRect* pane,
-                            const Config* c);
+                            const Config* c, const GpuPreview* preview);
 
 /* Draws a device picture of the item: `picture` (or `decoder`, for a frame the
  * decoder keeps on the device) covers the media rect at `mw` x `mh` nominal
@@ -160,7 +160,7 @@ bool media_composite_device(Media* m, GpuRenderer* gpu, const PaneRect* pane,
 bool media_composite_picture(Media* m, GpuRenderer* gpu, const PaneRect* pane,
                              const Config* c,
                              const GpuPicture* picture, ID3D11Texture2D* decoder, int subresource,
-                             int sw, int sh, int mw, int mh);
+                             int sw, int sh, int mw, int mh, const GpuPreview* preview);
 
 /* The item takes over the picture `picture` points at, destroying the one it
  * held before; the caller must set its own pointer to NULL. Passing NULL leaves
@@ -171,5 +171,8 @@ void media_drop_picture(Media* m);
 bool media_pixels_from_device(Media* m);
 /* The item's hardware-decoded video frame copied into its pixel buffer. */
 bool media_hwframe_to_pixels(Media* m);
+/* The device picture a pan preview paints: the item's own, or its memory pixels
+ * copied to the device. NULL when the item has no picture of its own. */
+const GpuPicture* media_preview_picture(Media* m, GpuRenderer* gpu);
 
 #endif /* APP_MEDIA_PRIV_H */

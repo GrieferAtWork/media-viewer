@@ -275,9 +275,13 @@ never opens a refinement pass. Nothing is painted for an empty rect or an item w
 picture; a video or animation contributes only the pixels already resident. `doc/pannav.md`.
 
 `media_preview_place(media, &pane)` is the text case: it opens the deferred document,
-places the pane on `pane` and sends it to the bottom of the window's z order
-(`textview_send_to_back`, `doc/textview.md`); it returns false for a non-text item or one
-with no document.
+places the pane on `pane` and sends it to the bottom of the window's z order, above the
+media pane's swap-chain window when that one is visible (`textview_send_to_back`,
+`doc/textview.md`); it returns false for a non-text item or one with no document.
+
+`media_preview_picture(media, gpu)` returns the item's device picture for a pan preview,
+making one from its ordinary pixels when it has none on the device; an animation with no
+frame yet and an item with no pixels at all give NULL.
 
 ## Composite through the media pane
 
@@ -294,8 +298,10 @@ device `_pixels` is cleared, and `_preview_w`/`_preview_h` fall back to
 
 An item whose picture is on the device and which must show the loading text shows
 it as a pane overlay (`gpu_set_overlay`), drawn with the media in the same frame.
-Only an item with an error view composites on the CPU for that frame and calls
-`gpu_hide()` first; `media_pixels_from_device()` copies the device picture back
+A pan preview of a neighbour reaches the pane the same way: `media_composite_device`
+is handed a `GpuPreview` and the pane draws that strip in the frame it presents
+(`doc/gpu.md`). Only an item with an error view composites on the CPU for that frame and
+calls `gpu_hide()` first; `media_pixels_from_device()` copies the device picture back
 into `_pixels` before the CPU path paints it.
 
 Each `Media` owns its `Transform` (`media_view(m)`); `transform_note_media()` /
