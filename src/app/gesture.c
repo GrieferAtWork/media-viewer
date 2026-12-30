@@ -79,9 +79,9 @@ static bool more_pointer_packets(const Gesture* g)
     (void)g;
 
     MSG msg;
-    Application* app = mainthread_try_getapp();
-    if (app_PeekMessageW(app, &msg, NULL, WM_INPUT, WM_INPUT, PM_NOREMOVE)) return true;
-    return app_PeekMessageW(app, &msg, NULL, WM_POINTERUPDATE, WM_POINTERUP, PM_NOREMOVE) != FALSE;
+    if (app_PeekMessageW(window_app(g->_owner_window), &msg, NULL, WM_INPUT, WM_INPUT, PM_NOREMOVE))
+        return true;
+    return app_PeekMessageW(window_app(g->_owner_window), &msg, NULL, WM_POINTERUPDATE, WM_POINTERUP, PM_NOREMOVE) != FALSE;
 }
 
 static void flush_repaint(Gesture* g)
