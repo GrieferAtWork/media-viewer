@@ -196,37 +196,6 @@ when the 2000 ms wait ends. The pane's aside now counts the device references he
 the media is retired, so `the pane went aside without waiting for its decode (0 recorded)`
 no longer appears.
 
-### T28.2
-
-```
-  FAIL  T28.2    jxr_cmyk.jxr could not be probed: could not read "jxr_cmyk.jxr": 0x20 (32): The process cannot access the file because it is being used by another process.
-```
-
-Seen once in a release run of the whole suite (`--phase 28` alone passes): another
-worker's `require_fixture` is still writing that fixture while the probe opens it. The
-same flake can end in an access violation instead: the probe's `head` buffer is NULL
-when the file could not be read, and the following `p.head[0]` assertion is reached
-because `expect()` records a failure and keeps going.
-
-### T4.2, T4.16, T4.17, T4.28
-
-```
-  FAIL  T4.2     blocks32.jpg did not decode: could not read "blocks32.jpg": 0x20 (32): The process cannot access the file because it is being used by another process.
-```
-
-Seen once in a release run of the whole suite (`--phase 4` alone passes): a worker is
-still writing the shared `blocks32.jpg` fixture while these tests open it.
-
-### T16.39
-
-```
-  FAIL  T16.39   the media pane holds no picture
-```
-
-Seen once in a release run of the whole suite (`--only T16.39` passes in both modes):
-the description handed to the media side reaches the pane before the composite clears
-it, so the pixels the test reads are still the ones the pane kept.
-
 ## Budget issues
 
 These tests are often seen with the `TIME ... budget exceeded on all 3 attempts` line. Report here and move on.
