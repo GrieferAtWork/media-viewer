@@ -221,10 +221,10 @@ typedef struct Config {
     bool remember_video_position;     /* the frame a video or animation stopped at */
     bool remember_text_position;      /* the caret line and top line of a text file */
     bool remember_layer_visibility;   /* which layers of a layered file were shown */
-    bool window_placement_known;      /* false: window-x/window-y/window-maximized are placeholders */
-    int window_x;                     /* [valid_if(window_placement_known)] outer origin of the restored window */
-    int window_y;                     /* [valid_if(window_placement_known)] likewise */
-    bool window_maximized;            /* [valid_if(window_placement_known)] the show state the window was left in */
+    bool window_placement_known;      /* false: the three fields below hold placeholders */
+    int window_x;                     /* -1 while unknown; the outer origin of the restored window otherwise */
+    int window_y;                     /* likewise */
+    bool window_maximized;            /* the show state the window was left in: false while unknown */
     int  loading_overlay_ms;          /* decode time past which a decode still
                                        * in flight arms the "Loading..." overlay:
                                        * 0..60000 ms */

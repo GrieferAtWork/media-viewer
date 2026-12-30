@@ -492,6 +492,11 @@ void window_set_fullscreen(Window* w, bool on)
                                      SWP_NOZORDER | SWP_FRAMECHANGED));
         w->_sizing = false;
         w->_fullscreen = false;   /* the restored geometry is the window's again */
+        DBG_memset(&w->_restore_x,     sizeof w->_restore_x);
+        DBG_memset(&w->_restore_y,     sizeof w->_restore_y);
+        DBG_memset(&w->_restore_w,     sizeof w->_restore_w);
+        DBG_memset(&w->_restore_h,     sizeof w->_restore_h);
+        DBG_memset(&w->_restore_style, sizeof w->_restore_style);
     }
 
     /* The window moved under a pointer that is still held down: the system

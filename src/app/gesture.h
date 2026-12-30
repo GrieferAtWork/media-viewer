@@ -58,7 +58,7 @@ typedef struct Gesture {
                                    * newest at _speed_head, one per millisecond */
     int            _speed_cap;    /* slots in _speed_ring: as many as the milliseconds of
                                    * `pan-navigate-speed-window-ms` */
-    int            _speed_count;  /* [0.._speed_cap] filled slots */
+    int            _speed_count;  /* filled slots, at most _speed_cap */
     int            _speed_head;   /* [valid_if(_speed_cap > 0)] slot of the newest step */
 #ifndef WITHOUT_TESTS
     int            _queued_packets;  /* packets still owed, not yet folded in (see test_gesture_hold_packets) */

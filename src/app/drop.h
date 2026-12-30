@@ -29,11 +29,11 @@ typedef struct DropFeed {
 } DropFeed;
 
 typedef struct DropTarget {
-    IDropTarget  _iface;         /* [1..1] [const] the interface the shell calls: the first field, so the object itself is an IDropTarget */
+    IDropTarget  _iface;         /* [const] the interface the shell calls: the first field, so the object itself is an IDropTarget */
     Window*      _owner_window;  /* [1..1] [const] the window drops land in */
     int          _ref_count;     /* references the drag-and-drop registration holds */
     bool         _registered;    /* RegisterDragDrop took this window */
-    DWORD        _effect;        /* [0..1] the effect the current drag is allowed to have */
+    DWORD        _effect;        /* the effect the current drag is allowed to have */
     DropFeed*    _feed;          /* [0..1] [owned] the drop being streamed into the window; NULL while nothing feeds */
     HANDLE       _feeder;        /* [0..1] [owned] the thread writing _feed into the pipe */
 } DropTarget;

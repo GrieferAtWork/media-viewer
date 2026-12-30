@@ -32,7 +32,7 @@ typedef struct GpuPreview {
     const GpuPicture* picture;     /* [0..1] */
     const GpuPicture* name;        /* [0..1] [valid_if(!picture)] premultiplied ink */
     int x0, y0, x1, y1;            /* [valid_if(present)] the strip the device paints */
-    int grid_w, grid_h;            /* [1..1] [valid_if(picture)] the preview's grid */
+    int grid_w, grid_h;            /* [valid_if(picture)] the preview's grid */
     int cell_x, cell_y;            /* [valid_if(picture)] the strip's first pixel's grid cell */
 } GpuPreview;
 
@@ -54,7 +54,7 @@ typedef struct GpuDraw {
     int               rect_x1, rect_y1;
     int               dst_x0, dst_y0;  /* the rect's first cell in the grid */
     int               dst_x1, dst_y1;  /* exclusive end of that rect */
-    int               view_w, view_h;  /* [1..1] the display grid the rect is cut from */
+    int               view_w, view_h;  /* the display grid the rect is cut from (never empty) */
     bool              linear;          /* bilinear sampler instead of point */
     bool              area;            /* each cell is the average of the texels it covers */
     GpuPreview        preview;         /* the neighbour a pan stands beside the media

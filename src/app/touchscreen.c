@@ -224,5 +224,8 @@ void test_touchscreen_reset(TouchScreen* t)
     gesture_reset(&t->_gesture);
     t->_contact_count = 0;
     t->_tap_pending = false;
+    DBG_memset(&t->_tap_x,    sizeof t->_tap_x);
+    DBG_memset(&t->_tap_y,    sizeof t->_tap_y);
+    DBG_memset(&t->_tap_tick, sizeof t->_tap_tick);
 }
 #endif // !WITHOUT_TESTS

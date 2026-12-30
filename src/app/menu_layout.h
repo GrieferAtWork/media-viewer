@@ -28,7 +28,7 @@ typedef struct MenuEntry {
     int          child_count; /* count in children */
 
     /* Written by ui_menu.c while the popup is built. */
-    UINT_PTR     item_id;     /* [valid_if(item_id != 0)] the id this entry carries */
+    UINT_PTR     item_id;     /* the id the popup gives this entry: 0 for none */
     HMENU        submenu;     /* [0..1] the popup this entry opens, NULL if none */
     HMENU        parent;      /* [1..1] the menu this entry was appended to */
     int          position;    /* the entry's index inside `parent` */

@@ -805,8 +805,9 @@ bool ui_bar_seek_scroll(UIBar* bar, int request)
 
         case TB_ENDTRACK:
             if (bar->_seek_dragging) {
-                bar->_seek_dragging = false;
                 ui_bar_set_playing(bar, bar->_seek_drag_playing);
+                bar->_seek_dragging = false;
+                DBG_memset(&bar->_seek_drag_playing, sizeof bar->_seek_drag_playing);
             }
             gle_warnif(!app_SetFocus(window_app(bar->_owner_window), window_handle(bar->_owner_window)));   /* the keyboard shortcuts live there */
             return true;
@@ -910,6 +911,10 @@ void ui_bar_composite_band(UIBar* bar, int client_w, int client_h, BarAreas* are
         if (!c->_hwnd || c->_vertical == vertical) continue;
         gle_warnif(!app_DestroyWindow(window_app(bar->_owner_window), c->_hwnd));
         c->_hwnd = NULL;
+        DBG_memset(&c->_x, sizeof c->_x);
+        DBG_memset(&c->_y, sizeof c->_y);
+        DBG_memset(&c->_w, sizeof c->_w);
+        DBG_memset(&c->_h, sizeof c->_h);
         c->_configured = false;
         create_band_slider(bar, c, window_handle(bar->_owner_window), bw, bh, vertical);
     }

@@ -219,14 +219,18 @@ static void menu_close(LayerMenu* menu, bool give_back_focus)
         HWND hwnd = menu->_hwnd;
         menu->_hwnd = NULL;                 /* the proc must not see events of a closing list */
         gle_warnif(!app_DestroyWindow(window_app(menu->_owner_window), hwnd));
+        DBG_memset(&menu->_x,           sizeof menu->_x);
+        DBG_memset(&menu->_y,           sizeof menu->_y);
+        DBG_memset(&menu->_w,           sizeof menu->_w);
+        DBG_memset(&menu->_h,           sizeof menu->_h);
+        DBG_memset(&menu->_press_open,  sizeof menu->_press_open);
+        DBG_memset(&menu->_leave_tracked, sizeof menu->_leave_tracked);
     }
     menu_layout_free(menu->_entries, menu->_count);
     menu->_entries    = NULL;
     menu->_count      = 0;
-    menu->_item_h     = 0;
+    DBG_memset(&menu->_item_h, sizeof menu->_item_h);
     menu->_hot           = -1;
-    menu->_press_open    = false;
-    menu->_leave_tracked = false;
     menu->_media         = NULL;
 
     if (!give_back_focus) return;

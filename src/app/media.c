@@ -150,6 +150,12 @@ static void media_clear(Media* m)
         LibFFmpeg* ff = ffmpeg_require();
         if (ff) ff->sws_freeContext(m->_sws);
         m->_sws = NULL;
+        DBG_memset(&m->_sws_src_w, sizeof m->_sws_src_w);
+        DBG_memset(&m->_sws_src_h, sizeof m->_sws_src_h);
+        DBG_memset(&m->_sws_dst_w, sizeof m->_sws_dst_w);
+        DBG_memset(&m->_sws_dst_h, sizeof m->_sws_dst_h);
+        DBG_memset(&m->_sws_fmt,   sizeof m->_sws_fmt);
+        DBG_memset(&m->_sws_flags, sizeof m->_sws_flags);
     }
     image_clear(&m->_pixels);
     media_drop_picture(m);
@@ -157,8 +163,9 @@ static void media_clear(Media* m)
     if (m->_vec_ctx) {
         if (m->_handler) m->_handler->close(m->_vec_ctx);
         m->_vec_ctx = NULL;
+        DBG_memset(&m->_vec_w, sizeof m->_vec_w);
+        DBG_memset(&m->_vec_h, sizeof m->_vec_h);
     }
-    m->_vec_w = m->_vec_h = 0;
     error_clear(&m->_error);
     error_clear(&m->_path);
     media_refine_release(&m->_refine);
@@ -535,9 +542,44 @@ Anim* media_anim_ref(Media* m)   // [lock]
  * thread owns it. */
 Video* media_video(Media* m)   { app_assert(m != NULL); return loader_video(&m->_loader); }
 
-void media_scene_reset(Media* m) { app_assert(m != NULL); m->_scene_valid = false; }
+void media_scene_reset(Media* m)
+{
+    app_assert(m != NULL);
+    m->_scene_valid = false;
+    DBG_memset(&m->_scene_px,        sizeof m->_scene_px);
+    DBG_memset(&m->_scene_gen,       sizeof m->_scene_gen);
+    DBG_memset(&m->_scene_dw,        sizeof m->_scene_dw);
+    DBG_memset(&m->_scene_dh,        sizeof m->_scene_dh);
+    DBG_memset(&m->_scene_kernel,    sizeof m->_scene_kernel);
+    DBG_memset(&m->_scene_w,         sizeof m->_scene_w);
+    DBG_memset(&m->_scene_h,         sizeof m->_scene_h);
+    DBG_memset(&m->_scene_band,      sizeof m->_scene_band);
+    DBG_memset(&m->_scene_mx,        sizeof m->_scene_mx);
+    DBG_memset(&m->_scene_my,        sizeof m->_scene_my);
+    DBG_memset(&m->_scene_mw,        sizeof m->_scene_mw);
+    DBG_memset(&m->_scene_mh,        sizeof m->_scene_mh);
+    DBG_memset(&m->_scene_bg_mode,   sizeof m->_scene_bg_mode);
+    DBG_memset(&m->_scene_tile,      sizeof m->_scene_tile);
+    DBG_memset(&m->_scene_bg,        sizeof m->_scene_bg);
+    DBG_memset(&m->_scene_anchor_x,  sizeof m->_scene_anchor_x);
+    DBG_memset(&m->_scene_anchor_y,  sizeof m->_scene_anchor_y);
+}
 
-void media_background_reset(Media* m) { app_assert(m != NULL); m->_bg_valid = false; }
+void media_background_reset(Media* m)
+{
+    app_assert(m != NULL);
+    m->_bg_valid = false;
+    DBG_memset(&m->_bg_w,     sizeof m->_bg_w);
+    DBG_memset(&m->_bg_h,     sizeof m->_bg_h);
+    DBG_memset(&m->_bg_band,  sizeof m->_bg_band);
+    DBG_memset(&m->_bg_vx,    sizeof m->_bg_vx);
+    DBG_memset(&m->_bg_vy,    sizeof m->_bg_vy);
+    DBG_memset(&m->_bg_x0,    sizeof m->_bg_x0);
+    DBG_memset(&m->_bg_y0,    sizeof m->_bg_y0);
+    DBG_memset(&m->_bg_x1,    sizeof m->_bg_x1);
+    DBG_memset(&m->_bg_y1,    sizeof m->_bg_y1);
+    DBG_memset(&m->_bg_rgb,   sizeof m->_bg_rgb);
+}
 
 /* The frame on screen is new: everything keyed on those pixels is stale. The
  * composite that follows uses the fresh pixels. */

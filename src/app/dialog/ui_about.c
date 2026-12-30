@@ -43,14 +43,14 @@ struct AboutWindow {
     HFONT          _stamp_font;   /* [1..1] [owned] */
     HFONT          _notice_font;  /* [1..1] [owned] */
     HBRUSH         _bg_brush;     /* [1..1] [owned] the display background */
-    COLORREF       _bg;           /* [1..1] the colour _bg_brush paints */
+    COLORREF       _bg;           /* the colour _bg_brush paints */
     HDC            _band_dc;      /* [1..1] [owned] the DC that selects _band_dib */
     HBITMAP        _band_dib;     /* [0..1] [owned] the composited header band */
     unsigned char* _band_bits;    /* [valid_if(_band_dib)] _band_w * _band_h * 4 bytes, DIB-owned */
     int            _band_w;       /* [valid_if(_band_dib)] the band's size */
     int            _band_h;
-    int            _icon_size;    /* [1..1] device px the icon occupies */
-    int            _pad;          /* [1..1] device px between window edge and content */
+    int            _icon_size;    /* device px the icon occupies */
+    int            _pad;          /* device px between window edge and content */
 };
 
 static int smaller(int a, int b) { return a < b ? a : b; }
@@ -175,31 +175,35 @@ static void about_layout(AboutWindow* a)
 
     /* The band is as tall as the taller of icon and text plus the padding, but
      * never so tall that the notice area leaves the client area. */
-    a->_band_w = w;
-    a->_band_h = smaller(a->_pad + larger(a->_icon_size, name_h + line_gap + stamp_h) + a->_pad,
+    int band_w = w;
+    int band_h = smaller(a->_pad + larger(a->_icon_size, name_h + line_gap + stamp_h) + a->_pad,
                          larger(1, h - a->_pad));
 
     if (a->_band_dib) {
         gle_warnif(!DeleteObject(a->_band_dib));
-        a->_band_dib  = NULL;
-        a->_band_bits = NULL;
+        a->_band_dib = NULL;
     }
+    DBG_memset(&a->_band_bits, sizeof a->_band_bits);
+    DBG_memset(&a->_band_w,    sizeof a->_band_w);
+    DBG_memset(&a->_band_h,    sizeof a->_band_h);
 
     BITMAPINFO bmi;
     memset(&bmi, 0, sizeof(bmi));
     bmi.bmiHeader.biSize        = sizeof(BITMAPINFOHEADER);
-    bmi.bmiHeader.biWidth       = a->_band_w;
-    bmi.bmiHeader.biHeight      = -a->_band_h;   /* top-down */
+    bmi.bmiHeader.biWidth       = band_w;
+    bmi.bmiHeader.biHeight      = -band_h;   /* top-down */
     bmi.bmiHeader.biPlanes      = 1;
     bmi.bmiHeader.biBitCount    = 32;
     bmi.bmiHeader.biCompression = BI_RGB;
 
-    a->_band_dib = CreateDIBSection(NULL, &bmi, DIB_RGB_COLORS, (void**)&a->_band_bits, NULL, 0);
+    unsigned char* bits = NULL;
+    a->_band_dib = CreateDIBSection(NULL, &bmi, DIB_RGB_COLORS, (void**)&bits, NULL, 0);
     if (!a->_band_dib) {
-        a->_band_bits = NULL;
-        a->_band_w = a->_band_h = 0;
         util_set_error("could not create the About window's header band (%dx%d)", w, h);
     } else {
+        a->_band_bits = bits;
+        a->_band_w    = band_w;
+        a->_band_h    = band_h;
         gle_warnif(SelectObject(a->_band_dc, a->_band_dib) == HGDI_ERROR);
 
         RECT band = { 0, 0, a->_band_w, a->_band_h };

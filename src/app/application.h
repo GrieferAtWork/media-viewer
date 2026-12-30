@@ -83,7 +83,7 @@ typedef struct Application {
                                * session: this app's own file instead of the process temp one */
     unsigned long long tick_count;  /* the clock app_GetTickCount64() answers with: the
                                      * tick a self-test run set, 0 before the first one */
-    unsigned int refresh_rate_hz;  /* [0..1] the monitor refresh rate, in Hz, the app is
+    unsigned int refresh_rate_hz;  /* the monitor refresh rate, in Hz, the app is
                                     * told to run at: 0 leaves it to DWM. Set by the
                                     * self-test only. */
 

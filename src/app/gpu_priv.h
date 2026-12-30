@@ -59,7 +59,7 @@ struct GpuPicture {
     ID3D11ShaderResourceView* view;   /* [1..1] [owned] [const] the view over tex */
     ID3D11RenderTargetView*   rtv;    /* [0..1] [owned] [const] set only for a picture
                                        * made to be drawn into; copies carry none */
-    int                       w, h;   /* [1..1] [const] texels of the picture */
+    int                       w, h;   /* [const] texels of the picture */
 };
 
 struct GpuRenderer {
@@ -112,7 +112,7 @@ struct GpuRenderer {
     int             _origin_x, _origin_y;      /* client coords of the pane: the tile anchor */
     MediaBg         _background;               /* what the media's transparent pixels fall into */
     color_bgr       _display;                  /* the display area around the media rect */
-    int             _width, _height;           /* [1..1] client size of the pane window */
+    int             _width, _height;           /* client size of the pane window */
     bool            _visible;                  /* the pane window is shown */
     bool            _aside;                    /* the CPU paints the media rect: the pane presents nothing */
     bool            _placed;                   /* the pane fits the display area it was placed in */

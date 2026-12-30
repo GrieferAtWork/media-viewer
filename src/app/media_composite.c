@@ -346,11 +346,20 @@ static void composite_ffmpeg_frame(Media* m, const AVFrame* fr, pixel_bgra* vb, 
         if (m->_sws) ff->sws_freeContext(m->_sws);
         m->_sws = ff->sws_getContext(cw, ch, (enum AVPixelFormat)fr->format,
                                      dw, dh, AV_PIX_FMT_RGB32, flags, NULL, NULL, NULL);
+        if (!m->_sws) {
+            DBG_memset(&m->_sws_src_w, sizeof m->_sws_src_w);
+            DBG_memset(&m->_sws_src_h, sizeof m->_sws_src_h);
+            DBG_memset(&m->_sws_dst_w, sizeof m->_sws_dst_w);
+            DBG_memset(&m->_sws_dst_h, sizeof m->_sws_dst_h);
+            DBG_memset(&m->_sws_fmt,   sizeof m->_sws_fmt);
+            DBG_memset(&m->_sws_flags, sizeof m->_sws_flags);
+            util_set_error("could not set up the frame converter");
+            return;
+        }
         m->_sws_src_w = cw;  m->_sws_src_h = ch;
         m->_sws_dst_w = dw;  m->_sws_dst_h = dh;
         m->_sws_fmt   = (enum AVPixelFormat)fr->format;
         m->_sws_flags = flags;
-        if (!m->_sws) { util_set_error("could not set up the frame converter"); return; }
     }
 
     uint8_t* src[4]; int src_stride[4];

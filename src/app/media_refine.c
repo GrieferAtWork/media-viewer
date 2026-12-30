@@ -32,14 +32,16 @@ static void cells_release(MediaRefine* r)
 {
     free(r->_cell_cache.cells);
     free(r->_cell_cache.exact);
-    r->_cell_cache.cells  = NULL;
-    r->_cell_cache.exact  = NULL;
-    r->_cell_cache.x0     = 0;  r->_cell_cache.y0 = 0;
-    r->_cell_cache.grid_w = 0;  r->_cell_cache.grid_h = 0;
-    r->_cache_pixels      = NULL;
-    r->_cache_content_gen = 0;
-    r->_cache_zoom_num    = 0;
-    r->_cache_zoom_den    = 0;
+    r->_cell_cache.cells = NULL;
+    r->_cell_cache.exact = NULL;
+    DBG_memset(&r->_cell_cache.x0,     sizeof r->_cell_cache.x0);
+    DBG_memset(&r->_cell_cache.y0,     sizeof r->_cell_cache.y0);
+    DBG_memset(&r->_cell_cache.grid_w, sizeof r->_cell_cache.grid_w);
+    DBG_memset(&r->_cell_cache.grid_h, sizeof r->_cell_cache.grid_h);
+    DBG_memset(&r->_cache_pixels,      sizeof r->_cache_pixels);
+    DBG_memset(&r->_cache_content_gen, sizeof r->_cache_content_gen);
+    DBG_memset(&r->_cache_zoom_num,    sizeof r->_cache_zoom_num);
+    DBG_memset(&r->_cache_zoom_den,    sizeof r->_cache_zoom_den);
 }
 
 /* Copy every cell the two grids share, values and exact flags together. */
@@ -168,22 +170,33 @@ void media_refine_clear(MediaRefine* r)
 {
     app_assert(r != NULL);
 
-    r->_cpu_pending    = false;
-    r->_cpu_x0 = r->_cpu_y0 = r->_cpu_x1 = r->_cpu_y1 = 0;
-    r->_cpu_next_row   = 0;
-    r->_pass_pixels    = NULL;
+    r->_cpu_pending = false;
+    DBG_memset(&r->_cpu_view,       sizeof r->_cpu_view);
+    DBG_memset(&r->_cpu_background, sizeof r->_cpu_background);
+    DBG_memset(&r->_cpu_x0,         sizeof r->_cpu_x0);
+    DBG_memset(&r->_cpu_y0,         sizeof r->_cpu_y0);
+    DBG_memset(&r->_cpu_x1,         sizeof r->_cpu_x1);
+    DBG_memset(&r->_cpu_y1,         sizeof r->_cpu_y1);
+    DBG_memset(&r->_cpu_next_row,   sizeof r->_cpu_next_row);
+    r->_pass_pixels = NULL;
 
-    r->_pass_pending   = false;
-    r->_pass_x0 = r->_pass_y0 = r->_pass_x1 = r->_pass_y1 = 0;
-    r->_pass_next_row  = 0;
-    r->_pass_source    = NULL;
-    r->_pass_source_w  = r->_pass_source_h = 0;
+    r->_pass_pending  = false;
     if (r->_pass_picture) {
         gpu_picture_destroy(r->_pass_gpu, r->_pass_picture);
+        if (r->_pass_gpu) gpu_release_device(r->_pass_gpu);
         r->_pass_picture = NULL;
     }
-    if (r->_pass_gpu) gpu_release_device(r->_pass_gpu);
-    r->_pass_gpu = NULL;
+    DBG_memset(&r->_pass_gpu,         sizeof r->_pass_gpu);
+    DBG_memset(&r->_pass_view,        sizeof r->_pass_view);
+    DBG_memset(&r->_pass_background,  sizeof r->_pass_background);
+    DBG_memset(&r->_pass_x0,          sizeof r->_pass_x0);
+    DBG_memset(&r->_pass_y0,          sizeof r->_pass_y0);
+    DBG_memset(&r->_pass_x1,          sizeof r->_pass_x1);
+    DBG_memset(&r->_pass_y1,          sizeof r->_pass_y1);
+    DBG_memset(&r->_pass_next_row,    sizeof r->_pass_next_row);
+    DBG_memset(&r->_pass_source_w,    sizeof r->_pass_source_w);
+    DBG_memset(&r->_pass_source_h,    sizeof r->_pass_source_h);
+    r->_pass_source = NULL;
 }
 
 void media_refine_release(MediaRefine* r)
@@ -365,8 +378,9 @@ GpuPicture* media_refine_pass_picture(MediaRefine* r, GpuRenderer* gpu,
     }
 
     GpuPicture* previous = r->_pass_picture;
-    if (r->_pass_gpu != gpu) {
-        if (r->_pass_gpu) gpu_release_device(r->_pass_gpu);
+    GpuRenderer* held    = previous ? r->_pass_gpu : NULL;
+    if (held != gpu) {
+        if (held) gpu_release_device(held);
         gpu_hold_device(gpu);
     }
     r->_pass_gpu         = gpu;

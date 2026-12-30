@@ -264,7 +264,8 @@ static void destroy_buffer(Render* r)
     r->_scene_bits     = NULL;
     r->_viewport_width = r->_viewport_height = 0;
     r->_world_width    = r->_world_height    = 0;
-    r->_viewport_x     = r->_viewport_y      = 0;
+    DBG_memset(&r->_viewport_x, sizeof r->_viewport_x);
+    DBG_memset(&r->_viewport_y, sizeof r->_viewport_y);
     r->_scene_pending  = false;
 }
 
@@ -325,7 +326,8 @@ static HFONT ensure_font(Render* r)
     if (!r->_text_font)
         r->_text_font = CreateFontW(-size, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, L"Courier New");
 
-    r->_text_font_size = size;
+    if (r->_text_font) r->_text_font_size = size;
+    else DBG_memset(&r->_text_font_size, sizeof r->_text_font_size);
     free(r->_text_font_name);
     r->_text_font_name = heap_strdup(name);
     return r->_text_font;

@@ -189,6 +189,11 @@ static bool pane_open(TextView* tv)
         util_set_error("the text pane did not answer its direct function");
         gle_warnif(!app_DestroyWindow(window_app(tv->_owner_window), tv->_hwnd));
         tv->_hwnd = NULL;
+        DBG_memset(&tv->_base_proc, sizeof tv->_base_proc);
+        DBG_memset(&tv->_fn,        sizeof tv->_fn);
+        DBG_memset(&tv->_ptr,       sizeof tv->_ptr);
+        DBG_memset(&tv->_has_text,  sizeof tv->_has_text);
+        DBG_memset(&tv->_visible,   sizeof tv->_visible);
         return false;
     }
 
@@ -318,12 +323,12 @@ void textview_hide(TextView* tv)
      * editor object, its document and its render surface; a later document
      * opens the window again. */
     gle_warnif(!app_DestroyWindow(window_app(tv->_owner_window), tv->_hwnd));
-    tv->_hwnd      = NULL;
-    tv->_base_proc = NULL;
-    tv->_fn        = NULL;
-    tv->_ptr       = 0;
-    tv->_has_text  = false;
-    tv->_visible   = false;
+    tv->_hwnd = NULL;
+    DBG_memset(&tv->_base_proc, sizeof tv->_base_proc);
+    DBG_memset(&tv->_fn,        sizeof tv->_fn);
+    DBG_memset(&tv->_ptr,       sizeof tv->_ptr);
+    DBG_memset(&tv->_has_text,  sizeof tv->_has_text);
+    DBG_memset(&tv->_visible,   sizeof tv->_visible);
 }
 
 /* The parent window owns the keyboard again: the pane keeps no focus. */

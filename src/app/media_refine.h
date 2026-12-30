@@ -20,7 +20,7 @@
 typedef struct MediaRefine {
     /* The destination cells of the rect currently on screen, for a pass the CPU
      * runs. */
-    CellGrid             _cell_cache;          /* [valid_if(_cell_cache.cells)] [owned] the cached cells */
+    CellGrid             _cell_cache;          /* [owned] the cached cells: empty when `cells` is NULL */
     const pixel_bgra*    _cache_pixels;        /* [valid_if(_cell_cache.cells)] the pixel buffer the
                                                 * grid was averaged from, not owned here */
     long long            _cache_content_gen;   /* [valid_if(_cell_cache.cells)] generation of those pixels */

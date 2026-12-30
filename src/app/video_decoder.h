@@ -30,7 +30,7 @@ typedef struct VideoFrame {
 typedef struct ReadHead {
     AVFormatContext*  _fmt;      /* [1..1] [owned] the container this head reads */
     AVCodecContext*   _codec;    /* [0..1] [owned] the decoder this head feeds */
-    int               _stream;   /* [1..1] [const] stream this head reads */
+    int               _stream;   /* [const] stream this head reads */
     AVPacket**        _pkts;     /* [owned] [0.._count] [owned] queued packets, oldest first */
     size_t            _count;    /* packets in _pkts */
     size_t            _space;    /* slots allocated in _pkts */
@@ -47,8 +47,8 @@ typedef struct Decoder {
     AVFormatContext*  _fmt;            /* [0..1] [owned] the container the metadata comes from */
     ReadHead          _vhead;          /* [owned] the video stream's read head */
     ReadHead          _ahead;          /* [0..1] [owned] [valid_if(_astream >= 0)] the audio stream's head */
-    int               _vstream;        /* [1..1] [const] index of the video stream */
-    int               _astream;        /* [1..1] [const] index of the audio stream, -1 without one */
+    int               _vstream;        /* [const] index of the video stream */
+    int               _astream;        /* [const] index of the audio stream: -1 when the file has none */
     enum AVPixelFormat _hw_format;     /* format the GPU hands over, NONE when the decoder works in software */
     GpuRenderer*      _gpu;            /* [0..1] the pane renderer whose device the
                                         * decoder shares; NULL when the picture is composed on the CPU.
@@ -70,7 +70,7 @@ struct Video {
     LoaderThread* _loader;         /* [1..1] [const] the thread that runs the decoder */
     char*         _path;           /* [1..1] [const] [owned] the video file */
     LibFFmpeg*    _ffmpeg;         /* [1..1] [const] the bound FFmpeg singleton */
-    int           _ahead_ms;       /* [1..1] [const] how much of the file is decoded ahead */
+    int           _ahead_ms;       /* [const] how much of the file is decoded ahead */
 
     SRWLOCK       _lock;           /* guards every field below it */
 

@@ -675,6 +675,7 @@ void test_budget_resume(void)
         if (frozen > 0) ctx->paused_ms += frozen;
     }
     ctx->pause_depth--;
+    if (ctx->pause_depth == 0) DBG_memset(&ctx->pause_start, sizeof ctx->pause_start);
 }
 
 long long test_elapsed_ms(void)     { return live_elapsed_ms(); }

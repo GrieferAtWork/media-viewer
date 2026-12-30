@@ -687,6 +687,7 @@ void test_gpu_preview_rect(const GpuRenderer* gpu, int* x0, int* y0, int* x1, in
     app_assert(x1 != NULL);
     app_assert(y1 != NULL);
     const GpuPreview* pv = &gpu->_pending.preview;
+    if (!pv->present) { *x0 = *y0 = *x1 = *y1 = 0; return; }
     *x0 = pv->x0; *y0 = pv->y0; *x1 = pv->x1; *y1 = pv->y1;
 }
 

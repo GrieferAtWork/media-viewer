@@ -208,7 +208,8 @@ HFONT ui_menu_entry_font(UIMenu* m)
                                  wide ? wide : L"Segoe UI");
     free(wide);
 
-    m->_entry_font_size = size;
+    if (m->_entry_font) m->_entry_font_size = size;
+    else DBG_memset(&m->_entry_font_size, sizeof m->_entry_font_size);
     return m->_entry_font;
 }
 

@@ -35,7 +35,7 @@ typedef struct LayerMenu {
     int        _hot;            /* entry the pointer or the keyboard cursor is on; -1 for none */
     bool       _leave_tracked;  /* [valid_if(_hwnd != NULL)] an outstanding WM_MOUSELEAVE request is armed on the popup */
     bool       _press_open;     /* [valid_if(_hwnd != NULL)] the press that opened the list has not been released yet */
-    int        _anchor_x;       /* [valid_if(_hwnd != NULL)] the press point the list opened at */
+    int        _anchor_x;       /* the press point the list last opened at, client px */
     int        _anchor_y;       /* likewise */
     struct Media* _media;       /* [0..1] the item the entries were built from */
 } LayerMenu;

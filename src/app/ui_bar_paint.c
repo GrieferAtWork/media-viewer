@@ -101,7 +101,12 @@ static HDC button_face_dc(HDC target, UIBarControl* c, int w, int h)
 
     HBITMAP bmp = CreateDIBSection(target, &bmi, DIB_RGB_COLORS, NULL, NULL, 0);
     if (!bmp) return NULL;
-    if (c->_face_bmp) gle_warnif(!DeleteObject(c->_face_bmp));
+    if (c->_face_bmp) {
+        gle_warnif(!DeleteObject(c->_face_bmp));
+        c->_face_bmp = NULL;
+        DBG_memset(&c->_face_w, sizeof c->_face_w);
+        DBG_memset(&c->_face_h, sizeof c->_face_h);
+    }
     c->_face_bmp = bmp;
     gle_warnif(SelectObject(c->_face_dc, bmp) == HGDI_ERROR);
     c->_face_w = w;
@@ -211,10 +216,11 @@ HFONT ui_bar_label_font(UIBar* bar)
     bar->_text_font = CreateFontW(-size, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                   wide ? wide : L"Segoe UI");
     free(wide);
+    if (bar->_text_font) bar->_text_font_size = size;
+    else DBG_memset(&bar->_text_font_size, sizeof bar->_text_font_size);
 
     free(bar->_text_font_name);
     bar->_text_font_name = heap_strdup(name);
-    bar->_text_font_size = size;
     return bar->_text_font;
 }
 
@@ -254,9 +260,11 @@ HFONT ui_bar_zoom_font(UIBar* bar)
     bar->_zoom_font = CreateFontW(-size, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                   wide ? wide : L"Segoe UI");
     free(wide);
+    if (bar->_zoom_font) bar->_zoom_font_size = size;
+    else DBG_memset(&bar->_zoom_font_size, sizeof bar->_zoom_font_size);
+
     free(bar->_zoom_font_name);
     bar->_zoom_font_name = heap_strdup(name);
-    bar->_zoom_font_size = size;
     return bar->_zoom_font;
 }
 

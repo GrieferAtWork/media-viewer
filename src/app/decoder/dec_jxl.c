@@ -72,7 +72,7 @@ typedef struct JxlCtx {
     unsigned char* out;           /* [0..1] [owned] the RGBA buffer the decoder is filling; NULL between frames */
     size_t       out_size;        /* [valid_if(out)] bytes of `out` */
     Image        frame0;          /* [owned] the first frame, kept for looping */
-    pixel_bgra*  canvas;          /* [0..1] [owned] [valid_if(canvas)] w*h composite of the frames walked so far */
+    pixel_bgra*  canvas;          /* [0..1] [owned] w*h composite of the frames walked so far */
     JxlFrameHeader header;        /* [valid_if(header_seen)] the frame whose pixels come next */
     bool         header_seen;     /* the frame header of the frame being decoded is in `header` */
     JxlLayer*    layers;          /* [0..1] [owned] [0..layer_count] the frames walked, in file order */
@@ -381,7 +381,8 @@ static int jxl_restart(JxlCtx* c)
     c->input_closed = false;
     c->finished     = false;
     c->header_read  = false;
-    c->header_seen  = false;
+    c->header_seen = false;
+    DBG_memset(&c->header, sizeof c->header);
     c->cursor       = -1;
     c->delay_ms     = 0;
     for (int i = 0; i < c->layer_count; ++i) free(c->layers[i].name);
@@ -540,8 +541,8 @@ static JxlStep jxl_step(JxlCtx* c, Image* into)
             }
             pixels_to_bgra((pixel_bgra*)c->out, c->out_size / 4);
             pixel_bgra* bgra = (pixel_bgra*)c->out;
-            c->out      = NULL;
-            c->out_size = 0;
+            c->out = NULL;
+            DBG_memset(&c->out_size, sizeof c->out_size);
 
             if (!image_set(into, c->preview_w, c->preview_h, bgra, ALPHA_UNKNOWN))
                 return JXL_STEP_ERROR;
@@ -593,8 +594,8 @@ static JxlStep jxl_step(JxlCtx* c, Image* into)
 
             if (!jxl_canvas_prepare(c)) {
                 free(c->out);
-                c->out      = NULL;
-                c->out_size = 0;
+                c->out = NULL;
+                DBG_memset(&c->out_size, sizeof c->out_size);
                 return JXL_STEP_ERROR;
             }
 
@@ -603,8 +604,8 @@ static JxlStep jxl_step(JxlCtx* c, Image* into)
             if (c->layers[layer].painted) jxl_paint_layer(c, px);
 
             free(c->out);
-            c->out      = NULL;
-            c->out_size = 0;
+            c->out = NULL;
+            DBG_memset(&c->out_size, sizeof c->out_size);
 
             if (!jxl_canvas_into(c, into)) return JXL_STEP_ERROR;
 

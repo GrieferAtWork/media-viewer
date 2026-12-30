@@ -110,7 +110,7 @@ static void jxr_format_text(const PKPixelInfo* pi, char* out, size_t out_len)
  * it, so no copy of the file is kept. `stream` is the first member, so a
  * WMPStream* always points at this object. */
 typedef struct JxrStream {
-    struct WMPStream  stream;      /* [1..1] the interface libjxr calls */
+    struct WMPStream  stream;      /* the interface libjxr calls */
     ByteSource*       src;         /* [1..1] [const] the source it reads from */
     CancelCheckFn     cancel;      /* [0..1] checked before every read */
     void*             cookie;

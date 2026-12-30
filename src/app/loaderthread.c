@@ -81,7 +81,7 @@ void loader_clear_stage(MediaStage* s)
         gpu_picture_destroy(s->gpu, s->gpu_picture);
         s->gpu_picture = NULL;
     }
-    s->gpu = NULL;
+    DBG_memset(&s->gpu, sizeof s->gpu);
 
     if (s->ctx) {
         if (s->loader) s->loader->close(s->ctx);

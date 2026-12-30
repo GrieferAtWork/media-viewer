@@ -43,11 +43,12 @@ void media_drop_picture(Media* m)
     app_assert(m != NULL);
     /* A refinement pass samples that picture, so it goes with it. */
     media_refine_clear(&m->_refine);
-    if (m->_picture)
+    if (m->_picture) {
         gpu_picture_destroy(m->_gpu, m->_picture);
-    if (m->_gpu) gpu_release_device(m->_gpu);
-    m->_picture = NULL;
-    m->_gpu     = NULL;
+        if (m->_gpu) gpu_release_device(m->_gpu);
+        m->_picture = NULL;
+    }
+    DBG_memset(&m->_gpu, sizeof m->_gpu);
 }
 
 /* The item's picture is on the device and the CPU has to paint it: copy it back.
@@ -145,11 +146,20 @@ static GpuPicture* upload_video_frame(Media* m, GpuRenderer* gpu, const AVFrame*
         m->_sws = ff->sws_getContext(sw, sh, (enum AVPixelFormat)fr->format,
                                      sw, sh, AV_PIX_FMT_RGB32, SWS_POINT,
                                      NULL, NULL, NULL);
+        if (!m->_sws) {
+            DBG_memset(&m->_sws_src_w, sizeof m->_sws_src_w);
+            DBG_memset(&m->_sws_src_h, sizeof m->_sws_src_h);
+            DBG_memset(&m->_sws_dst_w, sizeof m->_sws_dst_w);
+            DBG_memset(&m->_sws_dst_h, sizeof m->_sws_dst_h);
+            DBG_memset(&m->_sws_fmt,   sizeof m->_sws_fmt);
+            DBG_memset(&m->_sws_flags, sizeof m->_sws_flags);
+            util_set_error("could not set up the frame converter");
+            return NULL;
+        }
         m->_sws_src_w = sw;  m->_sws_src_h = sh;
         m->_sws_dst_w = sw;  m->_sws_dst_h = sh;
         m->_sws_fmt   = (enum AVPixelFormat)fr->format;
         m->_sws_flags = SWS_POINT;
-        if (!m->_sws) { util_set_error("could not set up the frame converter"); return NULL; }
     }
 
     pixel_bgra* bits = (pixel_bgra*)malloc((size_t)sw * (size_t)sh * sizeof(pixel_bgra));

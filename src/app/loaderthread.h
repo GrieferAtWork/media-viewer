@@ -103,9 +103,9 @@ typedef struct LoaderThread {
     struct LoaderWorker* _worker;                      /* [0..1] [valid_if(_thread_is_up)] the
                                                         * worker running this loader: handed back to
                                                         * the pool at fini, not owned here */
-    HANDLE           _queue_event;                     /* [0..1] [owned] [valid_if(_thread_is_up)] a
+    HANDLE           _queue_event;                     /* [0..1] [owned] a
                                                         * wake-up for the pump or the stop */
-    HANDLE           _state_event;                     /* [0..1] [owned] [valid_if(_thread_is_up)] set
+    HANDLE           _state_event;                     /* [0..1] [owned] set
                                                         * at every state change */
     HANDLE           _finished_event;                  /* [0..1] [owned] manual reset: a worker body of this
                                                         * ended; the worker may still be parked */
@@ -168,7 +168,7 @@ typedef struct LoaderThread {
                                                         * stage: 0..LOADER_STAGE_QUEUE-1 */
     int              _stage_count;                     /* [lock(_lock)] stages waiting in the
                                                         * ring: at most LOADER_STAGE_QUEUE */
-    LARGE_INTEGER    _qpc_frequency;                   /* [1..1] [const] the tick size of this clock */
+    LARGE_INTEGER    _qpc_frequency;                   /* [const] the tick size of this clock */
 } LoaderThread;
 
 /* Prepare the loader the caller owns and start its worker on `path` for `media`.

@@ -39,12 +39,12 @@ typedef struct J2kCtx {
     CancelCheckFn cancel;         /* [0..1] the predicate of the call in flight */
     void*         cancel_cookie;
 
-    long long     codestream;     /* [1..1] [const] file offset the codestream starts at */
-    unsigned char peek[8];        /* [1..1] the bytes read while locating it */
-    size_t        peek_len;       /* [0..8] how many of them the stream still owes */
-    size_t        peek_pos;       /* [0..peek_len] how many of them have been handed out */
+    long long     codestream;     /* [const] file offset the codestream starts at */
+    unsigned char peek[8];        /* the bytes read while locating it */
+    size_t        peek_len;       /* how many of them the stream still owes, at most 8 */
+    size_t        peek_pos;       /* how many of them have been handed out, at most peek_len */
     bool          cancelled;      /* the read callback cut the stream short */
-    char          message[256];   /* [1..1] the last message the error handler saw */
+    char          message[256];   /* the last message the error handler saw */
 } J2kCtx;
 
 static void j2k_release(J2kCtx* c)

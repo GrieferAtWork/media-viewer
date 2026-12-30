@@ -56,6 +56,14 @@ lock, or to one that is not thread-safe for another reason - a decode round
 belongs to the item's loader thread, a pump pass to the thread running it. A field
 keeps `[lock(LOCK)]` or `[lock(PRIVATE("THREAD"))]` to name what guards it.
 
+## Conditional fields
+
+`[valid_if(EXPR)]` marks a field that carries a meaning only while `EXPR` holds.
+Every read of it is guarded by that same condition, and every place `EXPR` turns
+false fills the field with `DBG_memset(&field, sizeof(field))` - not `= 0`,
+`= NULL` or `memset`. A field's own value is never its condition:
+`[valid_if(field != 0)]` says nothing, so such a field is written in prose instead.
+
 ## Debug enforcement
 
 - `app_assert` on the instance argument: a call on an unowned object trips

@@ -57,6 +57,7 @@ static void STDMETHODCALLTYPE cb_buffer_start(IXAudio2VoiceCallback* self, void*
         }
     } else {
         InterlockedExchange64((LONGLONG*)&sink->_running, 0);
+        DBG_memset(&sink->_running_at, sizeof sink->_running_at);
     }
 }
 
@@ -71,6 +72,7 @@ static void STDMETHODCALLTYPE cb_buffer_end(IXAudio2VoiceCallback* self, void* c
     if (block->epoch == block->sink->_epoch) {
         InterlockedAdd64((LONGLONG*)&block->sink->_played, (LONGLONG)block->samples);
         InterlockedExchange64((LONGLONG*)&block->sink->_running, 0);
+        DBG_memset(&block->sink->_running_at, sizeof block->sink->_running_at);
     }
     free(block->data);
     free(block);

@@ -47,7 +47,6 @@ static void rect_intersect(RECT* out, const RECT* a, const RECT* b)
     if (out->bottom < out->top)   out->bottom = out->top;
 }
 
-static void clear_rect(RECT* r) { r->left = r->right = r->top = r->bottom = 0; }
 
 /* The weight the pan's sideways motion carries toward the step onto the neighbour:
  * how far a coast starting at the pan's ending speed would carry the media, normalised
@@ -262,7 +261,12 @@ static bool preview_alive(const PanNav* nav, const MediaSplit* split)
 static void forget_preview(PanNav* nav)
 {
     nav->_preview = NULL;
-    nav->_preview_owned = false;
+    DBG_memset(&nav->_preview_owned, sizeof nav->_preview_owned);
+    DBG_memset(&nav->_rect,         sizeof nav->_rect);
+    DBG_memset(&nav->_shown,        sizeof nav->_shown);
+    DBG_memset(&nav->_gap,          sizeof nav->_gap);
+    DBG_memset(&nav->_shown_area,   sizeof nav->_shown_area);
+    DBG_memset(&nav->_crossing,     sizeof nav->_crossing);
     free(nav->_preview_path);
     nav->_preview_path = NULL;
 }
@@ -289,13 +293,8 @@ static void release_preview(PanNav* nav)
 static void drop_preview(PanNav* nav)
 {
     if (nav->_preview && nav->_shown_area > 0) media_preview_unplace(nav->_preview);
-    release_preview(nav);
     nav->_side = 0;
-    clear_rect(&nav->_rect);
-    clear_rect(&nav->_shown);
-    clear_rect(&nav->_gap);
-    nav->_shown_area = 0;
-    nav->_crossing = 0.0;
+    release_preview(nav);
 }
 
 bool pannav_enabled(const Config* cfg, PanDevice device)
@@ -380,9 +379,9 @@ void pannav_pan_end(PanNav* nav, PanDevice device, const PanMotion* motion)
 
     /* The rails close only when no navigating pan is left in hand. */
     bool snapped = (nav->_navigating == 0 && item) ? transform_pan_clamp(media_view(item)) : false;
-    bool preview_painted = nav->_shown_area > 0;
+    bool preview_painted = nav->_preview && nav->_shown_area > 0;
 
-    if (!preview_alive(nav, split)) forget_preview(nav);
+    if (nav->_preview && !preview_alive(nav, split)) forget_preview(nav);
 
     /* The pan steps onto the neighbour when the position it ended at, counted
      * together with the speed it ended with in the direction it leaned, carries the
@@ -421,12 +420,6 @@ bool pannav_preview(PanNav* nav, const BarAreas* areas, const PaneRect* pane,
     app_assert(nav != NULL);
     app_assert(areas != NULL);
     app_assert(pane != NULL);
-
-    clear_rect(&nav->_rect);
-    clear_rect(&nav->_shown);
-    clear_rect(&nav->_gap);
-    nav->_shown_area = 0;
-    nav->_crossing = 0.0;
 
     if (nav->_navigating == 0) return false;
 

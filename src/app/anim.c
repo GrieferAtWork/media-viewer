@@ -24,7 +24,7 @@ struct Anim {
     struct Media* _media;              /* [1..1] [const] the item this playback belongs to */
     Window*       _owner_window;       /* [1..1] [const] the window the item is shown in */
     SRWLOCK       _lock;               /* guards every field below except the two const ones */
-    int           _refs;               /* [1..1] [lock(_lock)] holders: media.c, a pump pass */
+    int           _refs;               /* [lock(_lock)] holders: media.c, a pump pass */
     bool          _retired;            /* [lock(_lock)] the item left the screen */
 
     const Loader* _loader;             /* [1..1] [const] handler of the item's file */
@@ -97,7 +97,7 @@ static void frame_to_device(Anim* anim, Image* frame, GpuPicture** out_picture)
 
     /* The frame's pixels now live on the device. A view of them on the screen is
      * dropped with them: only the cache frees a frame. */
-    if (anim->_display && anim->_display->bgra == pixels)
+    if (!anim->_retired && anim->_display && anim->_display->bgra == pixels)
         image_init(anim->_display, window_app(anim->_owner_window));
 }
 
@@ -456,7 +456,7 @@ static void display_view(Anim* anim, const Image* frame)
  * held. */
 static bool harvest_locked(Anim* anim)
 {
-    if (!anim->_display) return false;
+    if (anim->_retired || !anim->_display) return false;
 
     int  index, delay, count;
 
@@ -642,7 +642,7 @@ void anim_retire(Anim* anim)   // [lock]
              * screen buffer itself. */
             if (!frames_are_cached(anim)) anim->_screen_buffer = *anim->_display;
             image_init(anim->_display, window_app(anim->_owner_window));
-            anim->_display = NULL;
+            DBG_memset(&anim->_display, sizeof anim->_display);
         }
         anim->_retired         = true;
         anim->_playing         = false;

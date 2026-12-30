@@ -33,7 +33,7 @@ struct MockWindow {
     Application* app;         /* [1..1] [const] the app whose table holds it */
     HWND        self;         /* [const] its own handle */
     HWND        parent;       /* [0..1] the window it sits on: NULL for a top-level one */
-    HWND        first_child;  /* [0..1] [0..1] its children, topmost first */
+    HWND        first_child;  /* [0..1] its children, topmost first */
     HWND        prev, next;   /* [0..1] siblings, in z-order */
 
     DWORD       style, exstyle;   /* WS_* and WS_EX_* bits */
@@ -50,7 +50,7 @@ struct MockWindow {
     int x, y, w, h;               /* outer rect: screen coordinates for a top-level window,
                                    * a spot inside the parent's client area for a child */
     int frame, caption;           /* non-client border thickness and caption height */
-    int pw, ph;                   /* [valid_if(pixels)] size of the client buffer */
+    int pw, ph;                   /* the client size `pixels` is sized for: mirrors the client rect */
 
     pixel_bgra* pixels;           /* [0..1] [owned] the client area, top-down BGRA */
     HDC         dc;               /* [0..1] memory DC bound to `dib`: open only while painting */
@@ -430,7 +430,7 @@ static void mock_close_dc(MockWindow* m)
     gle_warnif(!DeleteDC(m->dc));
     m->dc = NULL;
     m->dib = NULL;
-    m->dib_bits = NULL;
+    DBG_memset(&m->dib_bits, sizeof m->dib_bits);
 }
 
 /* Children stand topmost first; `after` is the sibling to slide in front of
