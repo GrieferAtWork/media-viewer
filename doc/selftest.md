@@ -200,12 +200,11 @@ decodes are still releasing their workers when the test counts them.
   FAIL  T42.18   the decode never got going
 ```
 
-Seen in a release run of `--only T42.18 --times 2000`: the worker pool is claimed by
-the decodes of the other copies running at the same time, so this item's loader has
-no worker to run its body on and its status is still pending when the 2000 ms wait
-ends. The pane's aside now counts the device references held before the media is
-retired, so `the pane went aside without waiting for its decode (0 recorded)` no
-longer appears.
+The worker pool is claimed by the decodes of the other copies running at the same time,
+so this item's loader has no worker to run its body on and its status is still pending
+when the 2000 ms wait ends. The pane's aside now counts the device references held before
+the media is retired, so `the pane went aside without waiting for its decode (0 recorded)`
+no longer appears.
 
 ### T28.2
 
