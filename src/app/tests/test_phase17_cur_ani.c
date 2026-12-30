@@ -945,14 +945,34 @@ static void t17_15_cursor_on_screen(Window* win)
 
 /* ------------------------------------- T17.21 streamed vs. cached frames */
 
+/* A stage keeps its pixels until the UI thread takes it, and a playback object
+ * goes with the pump pass that last held it: the count is read once the pump is
+ * quiet, every queued stage has been taken and the decode is terminal. */
+static long long buffers_at_rest(Window* win, Anim* anim)
+{
+    Render* r = window_render(win);
+    if (anim) expect(test_anim_wait_quiet(anim, 2000), "the playback pump did not settle");
+
+    Media* item = render_media(r);
+    if (item) {
+        LoaderThread* loader = media_loader(item);
+        for (int i = 0; i < LOADER_STAGE_QUEUE; ++i) {
+            if (!test_loader_pending_stages(loader)) break;
+            render_poll(r);
+        }
+        expect(!test_loader_pending_stages(loader), "%d stages are still waiting for the pane",
+               test_loader_pending_stages(loader));
+        expect(test_loader_idle(loader), "the decode is still running");
+    }
+
+    return test_image_live_buffers();
+}
+
 static void t17_21_streaming_residency(Window* win)
 {
     require_fixture_ani_spin_ani();
     Config* cfg = window_config(win);
-    long long baseline;
-
-    test_media_clear(render_media(window_render(win)));
-    baseline = test_image_live_buffers();
+    long long buffers;
 
     test_config_set_bool(cfg, "stream-animations", true);
     Frame* f = test_scene(win, "ani_spin.ani", 400, 300);
@@ -960,34 +980,32 @@ static void t17_21_streaming_residency(Window* win)
     expect(test_anim_streaming(anim), "a seekable .ani is not streamed");
 
     for (int i = 0; i < 40; ++i) anim_tick(anim, 10);
-    test_anim_wait_quiet(anim, 2000);
-
+    buffers = buffers_at_rest(win, anim);
     expect(test_anim_playback_buffers(anim) == 2, "a streamed animation accounts for %d frames",
            test_anim_playback_buffers(anim));
-
-    long long held = test_image_live_buffers() - baseline;
-    expect(held == 2, "a streamed .ani holds %d pixel buffers", (int)held);
+    expect(buffers == 2, "a streamed .ani holds %d pixel buffers", (int)buffers);
     test_frame_free(f);
 
     test_config_set_bool(cfg, "stream-animations", false);
     test_media_clear(render_media(window_render(win)));
-    baseline = test_image_live_buffers();
     f = test_scene(win, "ani_spin.ani", 400, 300);
     anim = media_anim(render_media(window_render(win)));
     expect(!test_anim_streaming(anim), "stream-animations=false streamed the file anyway");
 
     for (int i = 0; i < 40; ++i) anim_tick(anim, 10);
-    test_anim_wait_quiet(anim, 2000);
+    buffers = buffers_at_rest(win, anim);
 
-    held = test_image_live_buffers() - baseline;
-    expect(held == 3, "a full load of three steps holds %d pixel buffers", (int)held);
+    /* The cache is full: the pump ran a pass of this item, so the pass that still
+     * held the retired playback object ended before it and those buffers are gone. */
+    expect(test_anim_playback_buffers(anim) == 3, "a full load accounts for %d resident frames",
+           test_anim_playback_buffers(anim));
+    expect(buffers == 3, "a full load of three steps holds %d pixel buffers", (int)buffers);
     expect(test_loader_wait_terminal(media_loader(render_media(window_render(win))), 2000),
            "the .ani decode never came to rest");
 
     for (int i = 0; i < 40; ++i) anim_tick(anim, 10);
-    test_anim_wait_quiet(anim, 2000);
-    expect(test_image_live_buffers() - baseline == 3,
-           "a second pass holds %d pixel buffers", (int)(test_image_live_buffers() - baseline));
+    buffers = buffers_at_rest(win, anim);
+    expect(buffers == 3, "a second pass holds %d pixel buffers", (int)buffers);
     test_frame_free(f);
 }
 

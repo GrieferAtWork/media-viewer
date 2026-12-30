@@ -208,17 +208,6 @@ same flake can end in an access violation instead: the probe's `head` buffer is 
 when the file could not be read, and the following `p.head[0]` assertion is reached
 because `expect()` records a failure and keeps going.
 
-### T17.21
-
-```
-  FAIL  T17.21   a full load of three steps holds 2 pixel buffers
-  FAIL  T17.21   a second pass holds 2 pixel buffers
-```
-
-Seen once in a release run of the whole suite (`--only T17.21` and the run right after
-it pass): the frame the loader hands the unit keeps a buffer alive while the count is
-read.
-
 ### T4.2, T4.16, T4.17, T4.28
 
 ```
