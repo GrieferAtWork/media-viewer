@@ -155,18 +155,21 @@ All files are formatted UTF-8/no-BOM/LF (auto-fixed by a pre-commit hook).
 	- No time-of-check-to-time-of-use bugs (don't `if (exists(file)) open(file)`; just `open(file)` and handle an error)
 	- Use OS APIs whenever possible. Only write your own functions as a last resort, or when doing so is objectively the best option.
 	- Do not increase complexity for the sake of tests; include functionality **iff** the app needs (or will need) it. (Only exception: a feature is required for tests not being flaky).
-	- Do not add excessive complexity to work around bugs when the issue is the original design. If redesigning could maintain or even lower complexity, then do so.
+	- Do not add complexity to work around bugs when the issue is the original design. If redesigning could maintain or even lower complexity, then do so.
 - If you encounter a flaky test, document in `/doc/selftest.md` and move on
 - Above ALL ELSE: source code and underlying data design MUST be readable, maintainable, and easy to understand.
 - Describe components as objects. Only use globals for things that are singletons if the app opened 2 windows instead of 1.
 - Do NOT access private members (those starting with `_`) of components other than your own. (Only exception: tests may do so)
 - Use data-design comments in object-style structs (annotations are invariant and must hold for the entirety of the object's lifetime: violations before/during init, or during/after fini do NOT count):
-	- `// [0..1]`: Resource may be invalid (for pointers: same as `[valid_if(<FIELD> != NULL)]`)
+	- `// [0..1]`: Resource may be invalid (for pointers: similar to `[valid_if(<FIELD> != NULL)]`).
+		- Do NOT annotate on something that isn't a resource (`int`, `bool`, etc.).
 	- `// [1..1]`: Resource's type has invalid value, but resource held by field is always valid (for pointers: field is never `NULL`)
 	- `// [0..LENGTH_EXPR]`: Pointer-field is an array whose length is decided by `LENGTH_EXPR`
 		- If array *elements* are resources, annotate them first: `char** strings; // [1..1] [owned] [0..count] [owned]` means array elements are non-NULL and owned, and array itself is also owned.
 		- Integer limits are not annotated; if useful to know, mention is prose.
-	- `// [valid_if(EXPR)]`: Field is only valid if `EXPR` holds. To improve robustness, whenever `EXPR` becomes false you should `DBG_memset(&field, sizeof(field))`.
+	- `// [valid_if(EXPR)]`: Field is only valid if `EXPR` holds.
+		- To improve robustness, whenever `EXPR` becomes false you must `DBG_memset(&field, sizeof(field))`.
+		- Allowed on any kind of field, including non-resource fields.
 	- `// [const]`: Field is set by constructor, but never changed afterwards
 	- `// [owned]`: Resource described by field (if valid) is owned by object and released during fini
 	- `// [lock(LOCK_OBJECT)]`: Field can only be accessed while `LOCK_OBJECT` is held
