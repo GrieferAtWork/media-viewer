@@ -161,9 +161,10 @@ All files are formatted UTF-8/no-BOM/LF (auto-fixed by a pre-commit hook).
 - Describe components as objects. Only use globals for things that are singletons if the app opened 2 windows instead of 1.
 - Do NOT access private members (those starting with `_`) of components other than your own. (Only exception: tests may do so)
 - Use data-design comments in object-style structs (annotations are invariant and must hold for the entirety of the object's lifetime: violations before/during init, or during/after fini do NOT count):
-	- `// [0..1]`: Resource may be invalid (for pointers: means *nullable*).
-		- Not allowed on something that isn't a resource (`int`, `bool`, etc.).
-	- `// [1..1]`: Resource's type has invalid value, but resource held by field is always valid (for pointers: means never `NULL`)
+	- `// [0..1]`: Resource may be invalid (for (function-)pointers: *nullable*, for `int fd`: maybe `-1`, for `HANDLE`, `HWND`, ...: maybe `NULL`, ...)
+		- Not allowed on something that isn't a resource(-handle) (`float`, `bool`, `int` (usually), etc.).
+		- Not allowed on resources that have no *invalid*-value (e.g.: inlined sub-objects: `SubObject field; // no [0..1] allowed here`)
+	- `// [1..1]`: Resource's type has *invalid*-value, but resource held by field is always valid (for (function-)pointers: never `NULL`, ...)
 	- `// [0..LENGTH_EXPR]`: Pointer-field is an array whose length is decided by `LENGTH_EXPR`
 		- If array *elements* are resources, annotate them first: `char** strings; // [1..1] [owned] [0..count] [owned]` means array elements are non-NULL and owned, and array itself is also owned.
 		- Integer limits are not annotated; if useful to know, mention is prose.
