@@ -283,7 +283,9 @@ void transform_init(Transform* t, Config* cfg)
     t->_paint_limit = DISPLAY_LIMIT;
     /* No media has been noted yet: the still-image default applies until the
      * item's first stage settles its class. */
-    transform_reset(t, config_default_zoom(cfg, KIND_UNKNOWN, false));
+    t->_mode = cfg->default_zoom_image;
+    t->_zn = 1; t->_zd = 1;
+    t->_pan_x = 0; t->_pan_y = 0;
 }
 
 void transform_note_media(Transform* t, int w, int h, int paint_limit, bool pan_free_x)

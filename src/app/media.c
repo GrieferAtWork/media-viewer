@@ -607,7 +607,7 @@ static void media_apply_stage(Media* m, MediaStage* s)
         } else {
             TextView* tv = &m->_textview;
             if (!textview_init(tv, m->_owner_window) ||
-            !textview_set_text(tv, &s->text)) {
+                !textview_set_text(tv, &s->text)) {
                 m->_error = heap_format("could not display \"%s\": %s",
                                         path_basename(m->_path), util_last_error());
             }
@@ -646,8 +646,11 @@ static void media_apply_stage(Media* m, MediaStage* s)
          * has never been on screen starts at the configured default zoom for the
          * class the stage identified. */
         if (m->_inherited) m->_inherited = false;
-        else               transform_reset(&m->_view,
-                                          config_default_zoom(window_config(m->_owner_window), m->_kind, media_frames_advance(m)));
+        else {
+            ZoomMode mode = config_default_zoom(window_config(m->_owner_window),
+                                                m->_kind, media_frames_advance(m));
+            transform_reset(&m->_view, mode);
+        }
         ui_bar_restart_play_state(window_bar(m->_owner_window));
     }
 
