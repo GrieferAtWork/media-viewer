@@ -265,27 +265,36 @@ bool textview_has_document(const TextView* tv)
 void textview_layout(TextView* tv, int x, int y, int w, int h)
 {
     app_assert(tv != NULL);
-    if (!tv->_hwnd || !app_IsWindow(window_app(tv->_owner_window), tv->_hwnd) || !tv->_has_text) { textview_hide(tv); return; }
+    Application* app = window_app(tv->_owner_window);
     if (w < 1) w = 1;
     if (h < 1) h = 1;
 
-    if (!tv->_visible) { app_ShowWindow(window_app(tv->_owner_window), tv->_hwnd, SW_SHOW); tv->_visible = true; }
-    gle_warnif(!app_MoveWindow(window_app(tv->_owner_window), tv->_hwnd, x, y, w, h, TRUE));
+    /* Size and visibility in one operation: the place in the z order is the
+     * caller's business. */
+    gle_warnif(!app_SetWindowPos(app, tv->_hwnd, NULL, x, y, w, h,
+                                 SWP_NOZORDER | SWP_NOACTIVATE |
+                                 (tv->_visible ? 0 : SWP_SHOWWINDOW)));
+    tv->_visible = true;
 }
 
 /* Put the pane's window at the bottom of the parent's children: everything the
  * window already shows stands above it. `above` is a window that has to end up
  * below the pane - the media pane's swap-chain window covers the area a preview
- * stands on - so it is moved under it. */
+ * stands on - so it is moved under it. A pane already standing directly above
+ * `above` is left alone: ordering it again passes it behind the media pane's
+ * window and back, which shows as flicker. */
 void textview_send_to_back(TextView* tv, HWND above)
 {
     app_assert(tv != NULL);
-    if (!tv->_hwnd || !app_IsWindow(window_app(tv->_owner_window), tv->_hwnd)) return;
-    gle_warnif(!app_SetWindowPos(window_app(tv->_owner_window), tv->_hwnd, HWND_BOTTOM,
-                                 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE));
+    Application* app = window_app(tv->_owner_window);
+    if (!tv->_hwnd || !app_IsWindow(app, tv->_hwnd)) return;
+    if (app_GetWindow(app, tv->_hwnd, GW_HWNDNEXT) == above) return;
+
+    gle_warnif(!app_SetWindowPos(app, tv->_hwnd, HWND_BOTTOM, 0, 0, 0, 0,
+                                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE));
     if (above)
-        gle_warnif(!app_SetWindowPos(window_app(tv->_owner_window), above, tv->_hwnd,
-                                     0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE));
+        gle_warnif(!app_SetWindowPos(app, above, tv->_hwnd, 0, 0, 0, 0,
+                                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE));
 }
 
 /* Take the pane off the screen without giving up its document. */

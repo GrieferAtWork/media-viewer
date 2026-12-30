@@ -59,10 +59,21 @@ void pane_hide(GpuRenderer* gpu)
 
 /* The pane window shows whatever the swap chain last presented, so it is only
  * made visible by a presentation, never by a placement. */
+/* Showing or moving a child window lifts it over its siblings; the media pane
+ * covers the whole display area, so every pane standing on it has to come back
+ * above it. */
+static void pane_to_bottom(GpuRenderer* gpu)
+{
+    if (!gpu->_pane) return;
+    gle_warnif(!app_SetWindowPos(window_app(gpu->_owner_window), gpu->_pane, HWND_BOTTOM,
+                                 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE));
+}
+
 static void pane_show(GpuRenderer* gpu)
 {
     if (gpu->_visible) return;
     app_ShowWindow(window_app(gpu->_owner_window), gpu->_pane, SW_SHOW);
+    pane_to_bottom(gpu);
     gpu->_visible = true;
 }
 
@@ -163,7 +174,10 @@ void gpu_place(GpuRenderer* gpu, const RECT* area, const MediaBg* bg, color_bgr 
 
     /* The pane is the display area: it moves only when the area does, never
      * while the media pans or zooms. */
-    if (moved) gle_warnif(!app_MoveWindow(window_app(gpu->_owner_window), gpu->_pane, area->left, area->top, w, h, TRUE));
+    if (moved) {
+        gle_warnif(!app_MoveWindow(window_app(gpu->_owner_window), gpu->_pane, area->left, area->top, w, h, TRUE));
+        pane_to_bottom(gpu);
+    }
 
     if (gpu->_origin_x   != area->left || gpu->_origin_y   != area->top ||
         gpu->_background.tile != bg->tile ||
@@ -805,9 +819,11 @@ GpuRenderer* gpu_create(Window* owner_window)   // [lock]
     gpu->_rest_event   = CreateEventW(NULL, TRUE, TRUE, NULL);
     gpu->_owner_window = owner_window;
 
-    gpu->_pane = app_CreateWindowExW(window_app(owner_window), 0, g_pane_class, L"", WS_CHILD,
-                                 0, 0, w, h, window_handle(owner_window),
-                                 NULL, NULL, NULL);
+    gpu->_pane = app_CreateWindowExW(window_app(owner_window), 0, g_pane_class, L"",
+                                     /* WS_CLIPSIBLINGS needed when a text pane is shown */
+                                     WS_CHILD | WS_CLIPSIBLINGS,
+                                     0, 0, w, h, window_handle(owner_window),
+                                     NULL, NULL, NULL);
     if (!gpu->_pane) { free(gpu); return NULL; }
     /* gpu->_pane is revealed by gpu_present, never by placement */
 
