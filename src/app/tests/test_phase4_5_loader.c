@@ -3,6 +3,7 @@
 
 #include "test_phase4_decoders.h"
 #include "test_core.h"
+#include "test_decoder_utils.h"
 #include "fixtures.h"
 
 #include <limits.h>
@@ -24,55 +25,16 @@
 
 /* ---------------------------------------------------------------- helpers */
 
-/* Open a fixture through the handler its probe routes to. */
+/* Open a fixture through the handler its probe routes to and assert the open
+ * worked; the reason of a failure comes from util_last_error(). A test that expects
+ * the open to fail or be cancelled calls `test_open_probe_fixture()` directly. */
 static LoadStatus open_fixture(const char* fixture, bool streaming,
                                CancelCheckFn cancel, void* cookie,
                                LoaderCtx** ctx, LoaderInfo* info,
                                const Loader** loader)
 {
-    char* path = fixture_path(fixture);
-    MediaProbe probe;
-
-    app_assert(ctx != NULL);
-    app_assert(info != NULL);
-
-    if (!test_mediatype_probe_file(path, &probe)) {
-        expect(false, "the probe of %s failed: %s", fixture, mediatype_error_text(&probe));
-        free(path);
-        return LOAD_ERROR;
-    }
-
-    const Loader* l = loader_find_format(probe.format);
-    if (!l || !loader_decoder_ready(l)) {
-        expect(false, "%s routes to a handler with no decoder", fixture);
-        mediatype_probe_fini(&probe);
-        free(path);
-        return LOAD_ERROR;
-    }
-
-    LoaderOptions opts;
-    opts.stream_frames = streaming;
-    opts.app = test_app();
-    memset(info, 0, sizeof(*info));
-    *ctx = NULL;
-
-    ByteSource src;
-    if (!source_open(&probe, &src)) {
-        expect(false, "the stream of %s could not be opened: %s",
-               fixture, util_last_error());
-        mediatype_probe_fini(&probe);
-        free(path);
-        return LOAD_ERROR;
-    }
-
-    LoadStatus st = l->open(&src, &opts, cancel, cookie, ctx, info);
-    /* A successful open adopts the handle with source_move, leaving `src` empty;
-     * an open that fails or is cancelled leaves it here, so it has to be released. */
-    source_close(&src);
-
-    if (loader) *loader = l;
-    mediatype_probe_fini(&probe);
-    free(path);
+    LoadStatus st = test_open_probe_fixture(fixture, streaming, cancel, cookie, ctx, info, loader);
+    expect(st == LOAD_OK, "%s could not be opened: %s", fixture, util_last_error());
     return st;
 }
 
@@ -413,7 +375,7 @@ static void expect_cancelled_decode(const char* fixture, int limit)
 
     util_set_error("");   /* a cancelled load must leave nothing behind */
 
-    LoadStatus st = open_fixture(fixture, true, cancel_after_n_calls, &cc, &ctx, &info, &l);
+    LoadStatus st = test_open_probe_fixture(fixture, true, cancel_after_n_calls, &cc, &ctx, &info, &l);
     if (st == LOAD_OK) {
         if (l->load) st = l->load(ctx, NULL, NULL, cancel_after_n_calls, &cc);
         if (st == LOAD_OK) {
@@ -451,7 +413,7 @@ static void t4_20_cancellation_stops_at_each_unit_of_work(void)
         cc.calls = 0;
         cc.limit = INT_MAX;
 
-        LoadStatus st = open_fixture(fixtures[i], true, cancel_after_n_calls, &cc, &ctx, &info, &l);
+        LoadStatus st = test_open_probe_fixture(fixtures[i], true, cancel_after_n_calls, &cc, &ctx, &info, &l);
         if (st == LOAD_OK) {
             if (l->load) st = l->load(ctx, NULL, NULL, cancel_after_n_calls, &cc);
             if (st == LOAD_OK) {
@@ -933,8 +895,8 @@ static void t4_28_a_cancelled_header_read_cancels_the_open(void)
     LoaderInfo info;
     const Loader* l = NULL;
 
-    LoadStatus st = open_fixture("blocks32.jpg", true, cancel_after_n_calls, &cc,
-                                 &ctx, &info, &l);
+    LoadStatus st = test_open_probe_fixture("blocks32.jpg", true, cancel_after_n_calls, &cc,
+                                           &ctx, &info, &l);
 
     expect(st == LOAD_CANCELLED, "a header read stopped by the predicate returned %d",
            (int)st);

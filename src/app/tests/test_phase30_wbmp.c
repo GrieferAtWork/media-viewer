@@ -2,6 +2,7 @@
 
 #include "test_phase30_wbmp.h"
 #include "test_core.h"
+#include "test_decoder_utils.h"
 #include "fixtures.h"
 #include "fixtures_wbmp.h"
 
@@ -43,54 +44,22 @@
 
 /* ------------------------------------------------------------- fixture list */
 
-static const Loader* wbmp_handler(void)
-{
-    const Loader* l = loader_find_format(FMT_WBMP);
-    expect(l && loader_decoder_ready(l), "the wbmp handler is not wired up");
-    return l;
-}
-
-/* Open a fixture through the wbmp reader. */
+/* Open a fixture through the wbmp reader and assert the open worked; the reason of
+ * a failure comes from util_last_error(). A test that expects the open to fail calls
+ * `test_open_fixture()` directly. */
 static LoadStatus wbmp_open(const char* fixture, bool streaming,
                             CancelCheckFn cancel, void* cookie,
                             LoaderCtx** ctx, LoaderInfo* info)
 {
-    char* path = fixture_path(fixture);
-    MediaProbe probe;
-    const Loader* l = wbmp_handler();
-
-    memset(info, 0, sizeof(*info));
-    *ctx = NULL;
-
-    if (!l || !test_mediatype_probe_file(path, &probe)) {
-        expect(false, "the probe of %s failed: %s", fixture, mediatype_error_text(&probe));
-        free(path);
-        return LOAD_ERROR;
-    }
-
-    LoaderOptions opts;
-    opts.stream_frames = streaming;
-    opts.app = test_app();
-
-    ByteSource src;
-    if (!source_open(&probe, &src)) {
-        expect(false, "the stream of %s could not be opened: %s", fixture, util_last_error());
-        free(path);
-        return LOAD_ERROR;
-    }
-
-    LoadStatus st = l->open(&src, &opts, cancel, cookie, ctx, info);
-    source_close(&src);   /* adopted by the context, or left here */
-
-    mediatype_probe_fini(&probe);
-    free(path);
+    LoadStatus st = test_open_fixture(fixture, FMT_WBMP, streaming, cancel, cookie, ctx, info);
+    expect(st == LOAD_OK, "%s could not be opened: %s", fixture, util_last_error());
     return st;
 }
 
 /* Decode frame 0 of a fixture into `out`; returns false when the decode failed. */
 static bool wbmp_decode_fixture(const char* fixture, Image* out)
 {
-    const Loader* l = wbmp_handler();
+    const Loader* l = test_decoder_for(FMT_WBMP);
     LoaderCtx* ctx;
     LoaderInfo info;
     FrameInfo fi;
@@ -135,7 +104,7 @@ static bool counter_cancel(void* cookie)
 
 static void t30_1_wbmp_is_routed_to_the_reader(void)
 {
-    const Loader* l = wbmp_handler();
+    const Loader* l = test_decoder_for(FMT_WBMP);
     expect(strcmp(l->name, "wbmp reader") == 0, "the wbmp handler is called %s", l->name);
     expect(l->kind == KIND_IMAGE, "the wbmp handler's kind is %s",
            mediatype_kind_name(l->kind));
@@ -221,7 +190,7 @@ static void t30_3_open_reports_geometry(void)
         expect(info.frames == 1, "%s reports %d frames", cases[i].name, info.frames);
         expect(info.loops == 1, "%s loops %d times", cases[i].name, info.loops);
         expect(info.can_seek, "%s cannot be seeked", cases[i].name);
-        wbmp_handler()->close(ctx);
+        test_decoder_for(FMT_WBMP)->close(ctx);
     }
 }
 
@@ -285,7 +254,7 @@ static void t30_7_a_bitmap_that_never_starts_reports(void)
     require_fixture_wbmp_header_only_wbmp();
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
-    expect(wbmp_open("wbmp_header_only.wbmp", true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
+    expect(test_open_fixture("wbmp_header_only.wbmp", FMT_WBMP, true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
            "wbmp_header_only.wbmp opened as a picture");
     expect(strstr(util_last_error(), "wbmp") != NULL,
            "the error for wbmp_header_only.wbmp is \"%s\"", util_last_error());
@@ -299,7 +268,7 @@ static void t30_8_a_cut_bitmap_reports(void)
     require_fixture_wbmp_cut_wbmp();
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
-    expect(wbmp_open("wbmp_cut.wbmp", true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
+    expect(test_open_fixture("wbmp_cut.wbmp", FMT_WBMP, true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
            "wbmp_cut.wbmp opened as a picture");
     expect(strstr(util_last_error(), "7 of its 10 rows") != NULL,
            "the error for wbmp_cut.wbmp is \"%s\"", util_last_error());
@@ -318,14 +287,14 @@ static void t30_9_a_bad_header_reports(void)
     LoaderInfo info;
 
     /* A width of 0: the .wbmp name identifies the file, the reader refuses it. */
-    expect(wbmp_open("wbmp_zero_width.wbmp", true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
+    expect(test_open_fixture("wbmp_zero_width.wbmp", FMT_WBMP, true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
            "wbmp_zero_width.wbmp opened as a picture");
     expect(strstr(util_last_error(), "width has a leading zero septet") != NULL,
            "the error for wbmp_zero_width.wbmp is \"%s\"", util_last_error());
     expect(ctx == NULL, "a zero-size header left a context behind");
 
     /* A type byte other than 0. */
-    expect(wbmp_open("wbmp_bad_type.wbmp", true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
+    expect(test_open_fixture("wbmp_bad_type.wbmp", FMT_WBMP, true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
            "wbmp_bad_type.wbmp opened as a picture");
     expect(strstr(util_last_error(), "type byte is 1") != NULL,
            "the error for wbmp_bad_type.wbmp is \"%s\"", util_last_error());
@@ -366,7 +335,7 @@ static void t30_10_not_a_wbmp_says_so(void)
 
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
-    expect(wbmp_open("not_wbmp.wbmp", true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
+    expect(test_open_fixture("not_wbmp.wbmp", FMT_WBMP, true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
            "not_wbmp.wbmp opened as a picture");
     expect(strstr(util_last_error(), "wbmp") != NULL,
            "the error for not_wbmp.wbmp is \"%s\"", util_last_error());
@@ -391,7 +360,7 @@ static void t30_11_the_wbmp_name_beats_another_header(void)
 
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
-    expect(wbmp_open("icon_as_wbmp.wbmp", true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
+    expect(test_open_fixture("icon_as_wbmp.wbmp", FMT_WBMP, true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
            "icon_as_wbmp.wbmp opened as a picture");
     expect(strstr(util_last_error(), "wbmp") != NULL,
            "the error for icon_as_wbmp.wbmp is \"%s\"", util_last_error());
@@ -444,7 +413,7 @@ static void t30_13_cancellation_stops_the_decode(void)
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
     CancelCounter done; done.calls = 0; done.stop_at = 1;
-    LoadStatus st = wbmp_open("wbmp_plain.wbmp", true, counter_cancel, &done, &ctx, &info);
+    LoadStatus st = test_open_fixture("wbmp_plain.wbmp", FMT_WBMP, true, counter_cancel, &done, &ctx, &info);
     expect(st == LOAD_CANCELLED, "a decode cancelled at the start returned %d", (int)st);
     expect(done.calls == 1, "a decode cancelled at the start checked %d times", done.calls);
     expect(ctx == NULL, "a decode cancelled at the start left a context behind");
@@ -452,7 +421,7 @@ static void t30_13_cancellation_stops_the_decode(void)
     /* Cancelled while the bitmap is being read: the header costs one check, the
      * first row the second. */
     done.calls = 0; done.stop_at = 2;
-    st = wbmp_open("wbmp_plain.wbmp", true, counter_cancel, &done, &ctx, &info);
+    st = test_open_fixture("wbmp_plain.wbmp", FMT_WBMP, true, counter_cancel, &done, &ctx, &info);
     expect(st == LOAD_CANCELLED, "a decode cut mid-bitmap returned %d", (int)st);
     expect(done.calls == 2, "the bitmap read was cut on its %d-th check", done.calls);
     expect(ctx == NULL, "a cancelled read left a context behind");
@@ -462,11 +431,11 @@ static void t30_13_cancellation_stops_the_decode(void)
     done.calls = 0; done.stop_at = 1;
     Image out; image_init(&out, test_app());
     FrameInfo fi;
-    expect(wbmp_handler()->first(ctx, &out, true, &fi, counter_cancel, &done) == LOAD_CANCELLED,
+    expect(test_decoder_for(FMT_WBMP)->first(ctx, &out, true, &fi, counter_cancel, &done) == LOAD_CANCELLED,
            "the frame handover ignored the cancellation");
     expect(done.calls == 1, "the frame handover stopped after %d checks", done.calls);
     image_fini(&out);
-    wbmp_handler()->close(ctx);
+    test_decoder_for(FMT_WBMP)->close(ctx);
 
     expect(test_image_live_buffers() == baseline, "the cancelled decodes left %d buffers",
            (int)(test_image_live_buffers() - baseline));
@@ -477,7 +446,7 @@ static void t30_13_cancellation_stops_the_decode(void)
 static void t30_14_a_still_is_held_and_has_no_next(void)
 {
     require_fixture_wbmp_plain_wbmp();
-    const Loader* l = wbmp_handler();
+    const Loader* l = test_decoder_for(FMT_WBMP);
     long long baseline = test_image_live_buffers();
 
     LoaderCtx* ctx = NULL;

@@ -5,6 +5,7 @@
 #include "test_core.h"
 #include "fixtures.h"
 #include "fixtures_svg.h"
+#include "test_decoder_utils.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -30,45 +31,19 @@
 
 static const Loader* svg_handler(void)
 {
-    const Loader* l = loader_find_format(FMT_SVG);
-    expect(l != NULL, "no handler is registered for svg");
-    expect(l && loader_decoder_ready(l), "the svg handler has no decoder");
-    expect(l && l->first == NULL, "the svg handler declares a frame path");
-    expect(l && l->raster != NULL, "the svg handler has no raster entry");
+    const Loader* l = test_decoder_for(FMT_SVG);
+    expect(l != NULL, "the svg handler is unavailable: %s", util_last_error());
+    expect(l->first == NULL, "the svg handler declares a frame path");
+    expect(l->raster != NULL, "the svg handler has no raster entry");
     return l;
 }
 
+/* Open an svg fixture through the nanosvg handler and assert the open worked;
+ * the reason of a failure comes from util_last_error(). */
 static LoadStatus svg_open(const char* fixture, LoaderCtx** ctx, LoaderInfo* info)
 {
-    const Loader* l = svg_handler();
-    if (!l) return LOAD_ERROR;
-
-    char* path = fixture_path(fixture);
-    MediaProbe probe;
-    memset(info, 0, sizeof(*info));
-    *ctx = NULL;
-
-    if (!test_mediatype_probe_file(path, &probe)) {
-        expect(false, "the probe of %s failed: %s", fixture, mediatype_error_text(&probe));
-        free(path);
-        return LOAD_ERROR;
-    }
-
-    ByteSource src;
-    if (!source_open(&probe, &src)) {
-        expect(false, "the stream of %s could not be opened: %s", fixture, util_last_error());
-        free(path);
-        return LOAD_ERROR;
-    }
-
-    LoaderOptions opts;
-    opts.stream_frames = false;
-    opts.app = test_app();
-    LoadStatus st = l->open(&src, &opts, NULL, NULL, ctx, info);
-    source_close(&src);   /* adopted by the context, or left here */
-
-    mediatype_probe_fini(&probe);
-    free(path);
+    LoadStatus st = test_open_fixture(fixture, FMT_SVG, false, NULL, NULL, ctx, info);
+    expect(st == LOAD_OK, "%s could not be opened: %s", fixture, util_last_error());
     return st;
 }
 

@@ -4,6 +4,7 @@
 
 #include "test_phase22_tiff.h"
 #include "test_core.h"
+#include "test_decoder_utils.h"
 #include "fixtures.h"
 #include "fixtures_tiff.h"
 
@@ -49,47 +50,15 @@
 
 /* ---------------------------------------------------------------- helpers */
 
-static const Loader* tiff_handler(void)
-{
-    const Loader* l = loader_find_format(FMT_TIFF);
-    expect(l && loader_decoder_ready(l), "the TIFF handler is not wired up");
-    return l;
-}
-
-/* Open a fixture through the libtiff handler. */
+/* Open a fixture through the libtiff handler and assert the open worked; the
+ * reason of a failure comes from util_last_error(). A test that expects the open
+ * to fail calls `test_open_fixture()` directly. */
 static LoadStatus tiff_open(const char* fixture, bool streaming,
                             CancelCheckFn cancel, void* cookie,
                             LoaderCtx** ctx, LoaderInfo* info)
 {
-    char* path = fixture_path(fixture);
-    MediaProbe probe;
-    const Loader* l = tiff_handler();
-
-    memset(info, 0, sizeof(*info));
-    *ctx = NULL;
-
-    if (!l || !test_mediatype_probe_file(path, &probe)) {
-        expect(false, "the probe of %s failed: %s", fixture, mediatype_error_text(&probe));
-        free(path);
-        return LOAD_ERROR;
-    }
-
-    LoaderOptions opts;
-    opts.stream_frames = streaming;
-    opts.app = test_app();
-
-    ByteSource src;
-    if (!source_open(&probe, &src)) {
-        expect(false, "the stream of %s could not be opened: %s", fixture, util_last_error());
-        free(path);
-        return LOAD_ERROR;
-    }
-
-    LoadStatus st = l->open(&src, &opts, cancel, cookie, ctx, info);
-    source_close(&src);   /* adopted by the context, or left here */
-
-    mediatype_probe_fini(&probe);
-    free(path);
+    LoadStatus st = test_open_fixture(fixture, FMT_TIFF, streaming, cancel, cookie, ctx, info);
+    expect(st == LOAD_OK, "%s could not be opened: %s", fixture, util_last_error());
     return st;
 }
 
@@ -104,7 +73,7 @@ static bool cancel_after(void* cookie)
 /* How many times libtiff pulls bytes out of the stream while decoding a page. */
 static int tiff_read_calls(const char* fixture)
 {
-    const Loader* l = tiff_handler();
+    const Loader* l = test_decoder_for(FMT_TIFF);
     LoaderCtx* ctx;
     LoaderInfo info;
     if (tiff_open(fixture, true, NULL, NULL, &ctx, &info) != LOAD_OK) return 0;
@@ -147,7 +116,7 @@ static void expect_page_pixels(const Image* im, unsigned int seed, int samples, 
 static void t22_1_tiff_is_routed_to_libtiff(void)
 {
     require_fixture_tiff_rgb_tif();
-    const Loader* l = tiff_handler();
+    const Loader* l = test_decoder_for(FMT_TIFF);
     expect(strcmp(l->name, "libtiff") == 0, "the TIFF handler is called %s", l->name);
     expect(l->kind == KIND_IMAGE, "the TIFF handler's kind is %s", mediatype_kind_name(l->kind));
     expect(l->open != NULL && l->close != NULL, "the TIFF handler has no open/close");
@@ -194,7 +163,7 @@ static void t22_2_open_reports_geometry(void)
     require_fixture_tiff_rgba_tif();
     require_fixture_tiff_tiles_tif();
     require_fixture_tiff_two_tif();
-    const Loader* l = tiff_handler();
+    const Loader* l = test_decoder_for(FMT_TIFF);
     static const struct { const char* name; int w, h, frames; } cases[] = {
         { "tiff_rgb.tif",      24, 18, 1 },
         { "tiff_gray.tif",     16, 12, 1 },
@@ -230,7 +199,7 @@ static void t22_2_open_reports_geometry(void)
 static void t22_3_rgb_page_decodes(void)
 {
     require_fixture_tiff_rgb_tif();
-    const Loader* l = tiff_handler();
+    const Loader* l = test_decoder_for(FMT_TIFF);
     LoaderCtx* ctx;
     LoaderInfo info;
     if (tiff_open("tiff_rgb.tif", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
@@ -255,7 +224,7 @@ static void t22_4_gray_and_bilevel_pages(void)
 {
     require_fixture_tiff_gray_tif();
     require_fixture_tiff_mono_tif();
-    const Loader* l = tiff_handler();
+    const Loader* l = test_decoder_for(FMT_TIFF);
     static const struct { const char* name; int samples; int bits; unsigned int seed; } cases[] = {
         { "tiff_gray.tif", 1, 8, 22 },
         { "tiff_mono.tif", 1, 1, 23 },
@@ -286,7 +255,7 @@ static void t22_4_gray_and_bilevel_pages(void)
 static void t22_5_palette_page_indexes_its_colormap(void)
 {
     require_fixture_tiff_cmap_tif();
-    const Loader* l = tiff_handler();
+    const Loader* l = test_decoder_for(FMT_TIFF);
     LoaderCtx* ctx;
     LoaderInfo info;
     if (tiff_open("tiff_cmap.tif", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
@@ -309,7 +278,7 @@ static void t22_5_palette_page_indexes_its_colormap(void)
 static void t22_6_alpha_page(void)
 {
     require_fixture_tiff_rgba_tif();
-    const Loader* l = tiff_handler();
+    const Loader* l = test_decoder_for(FMT_TIFF);
     LoaderCtx* ctx;
     LoaderInfo info;
     if (tiff_open("tiff_rgba.tif", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
@@ -337,7 +306,7 @@ static void t22_7_compressed_pages_decode(void)
     require_fixture_tiff_lzw_tif();
     require_fixture_tiff_packbits_tif();
     require_fixture_tiff_zstd_tif();
-    const Loader* l = tiff_handler();
+    const Loader* l = test_decoder_for(FMT_TIFF);
     static const struct { const char* name; unsigned int seed; int samples; int bits; } cases[] = {
         { "tiff_packbits.tif", 26, 3, 8 },
         { "tiff_lzw.tif",      27, 3, 8 },
@@ -372,7 +341,7 @@ static void t22_7_compressed_pages_decode(void)
 static void t22_8_tiled_page_decodes(void)
 {
     require_fixture_tiff_tiles_tif();
-    const Loader* l = tiff_handler();
+    const Loader* l = test_decoder_for(FMT_TIFF);
     LoaderCtx* ctx;
     LoaderInfo info;
     if (tiff_open("tiff_tiles.tif", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
@@ -395,7 +364,7 @@ static void t22_8_tiled_page_decodes(void)
 static void t22_9_pages_in_order_held_forever(void)
 {
     require_fixture_tiff_two_tif();
-    const Loader* l = tiff_handler();
+    const Loader* l = test_decoder_for(FMT_TIFF);
     LoaderCtx* ctx;
     LoaderInfo info;
     if (tiff_open("tiff_two.tif", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
@@ -439,7 +408,7 @@ static void t22_9_pages_in_order_held_forever(void)
 static void t22_10_pages_keep_their_own_size(void)
 {
     require_fixture_tiff_two_tif();
-    const Loader* l = tiff_handler();
+    const Loader* l = test_decoder_for(FMT_TIFF);
     LoaderCtx* ctx;
     LoaderInfo info;
     if (tiff_open("tiff_two.tif", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
@@ -467,7 +436,7 @@ static void t22_11_bigtiff_and_big_endian(void)
 {
     require_fixture_tiff_be_tif();
     require_fixture_tiff_big_tiff();
-    const Loader* l = tiff_handler();
+    const Loader* l = test_decoder_for(FMT_TIFF);
     static const struct { const char* name; const char* rule; } cases[] = {
         { "tiff_big.tiff", "43" },
         { "tiff_be.tif",   "42" },
@@ -514,7 +483,7 @@ static void t22_12_a_cut_file_reports_it(void)
 
     /* libtiff writes pixel data before the directory, so cutting the tail of
      * tiff_rgb.tif removes the last directory: the open fails. */
-    expect(tiff_open("tiff_cut.tif", true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
+    expect(test_open_fixture("tiff_cut.tif", FMT_TIFF, true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
            "tiff_cut.tif opened as a TIFF");
     expect(ctx == NULL, "a cut TIFF left a context behind");
     expect(util_last_error() != NULL && strstr(util_last_error(), "libtiff") != NULL,
@@ -528,7 +497,7 @@ static void t22_13_a_bad_directory_reports_why(void)
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
 
-    expect(tiff_open("tiff_no_dir.tif", true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
+    expect(test_open_fixture("tiff_no_dir.tif", FMT_TIFF, true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
            "tiff_no_dir.tif opened as a TIFF");
     expect(ctx == NULL, "a rejected TIFF left a context behind");
     expect(util_last_error() != NULL && strstr(util_last_error(), "libtiff") != NULL,
@@ -541,7 +510,7 @@ static void t22_14_cancellation_stops_the_decode(void)
 {
     require_fixture_tiff_rgb_tif();
     require_fixture_tiff_strips_tif();
-    const Loader* l = tiff_handler();
+    const Loader* l = test_decoder_for(FMT_TIFF);
 
     /* Before anything is read. */
     CancelProbe probe;
@@ -549,7 +518,7 @@ static void t22_14_cancellation_stops_the_decode(void)
     probe.stop_after = 1;
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
-    expect(tiff_open("tiff_rgb.tif", true, cancel_after, &probe, &ctx, &info) == LOAD_CANCELLED,
+    expect(test_open_fixture("tiff_rgb.tif", FMT_TIFF, true, cancel_after, &probe, &ctx, &info) == LOAD_CANCELLED,
            "open() ignored the cancel predicate");
     expect(ctx == NULL, "a cancelled open left a context behind");
 
@@ -583,7 +552,7 @@ static void t22_14_cancellation_stops_the_decode(void)
 static void t22_15_non_streaming_hands_frame_zero_over(void)
 {
     require_fixture_tiff_rgb_tif();
-    const Loader* l = tiff_handler();
+    const Loader* l = test_decoder_for(FMT_TIFF);
     long long baseline = test_image_live_buffers();
 
     LoaderCtx* ctx;
@@ -640,7 +609,7 @@ static void t22_16_header_beats_extension(void)
 
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
-    expect(tiff_open("not_tiff.tif", true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
+    expect(test_open_fixture("not_tiff.tif", FMT_TIFF, true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
            "not_tiff.tif opened as a TIFF");
     expect(ctx == NULL, "a rejected TIFF left a context behind");
 }
@@ -650,7 +619,7 @@ static void t22_16_header_beats_extension(void)
 static void t22_19_libraw_covers_what_libtiff_refuses(void)
 {
     require_fixture_tiff_12bit_tif();
-    const Loader* l = tiff_handler();
+    const Loader* l = test_decoder_for(FMT_TIFF);
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
 
@@ -694,7 +663,7 @@ static void t22_20_a_rejected_tiff_keeps_its_error(void)
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
 
-    expect(tiff_open("not_tiff.tif", true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
+    expect(test_open_fixture("not_tiff.tif", FMT_TIFF, true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
            "not_tiff.tif opened as a TIFF");
     expect(ctx == NULL, "a rejected TIFF left a context behind");
     expect(util_last_error() != NULL && strstr(util_last_error(), "libtiff") != NULL,
@@ -708,7 +677,7 @@ static void t22_20_a_rejected_tiff_keeps_its_error(void)
 static void t22_21_libraw_takes_over_a_page_libtiff_cannot_read(void)
 {
     require_fixture_tiff_dng_tif();
-    const Loader* l = tiff_handler();
+    const Loader* l = test_decoder_for(FMT_TIFF);
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
 

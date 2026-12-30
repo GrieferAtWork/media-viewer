@@ -2,6 +2,7 @@
 
 #include "test_phase37_jxl_layers.h"
 #include "test_core.h"
+#include "test_decoder_utils.h"
 #include "fixtures.h"
 #include "fixtures_jxl.h"
 
@@ -37,42 +38,12 @@
  *                              "Second" (4,4 6x6) and "Third" (8,0 4x8).
  *         ---------------------------------------------------------------- */
 
-static const Loader* jxl_handler(void)
-{
-    const Loader* l = loader_find_format(FMT_JXL);
-    expect(l && loader_decoder_ready(l), "the JPEG XL handler is not wired up");
-    return l;
-}
-
 /* Open `fixture` on a re-windable handle. NULL when the open failed. */
-static LoaderCtx* jxl_open_fixture(const char* fixture, const Loader* l)
+static LoaderCtx* jxl_open_fixture(const char* fixture)
 {
-    char* path = fixture_path(fixture);
-    MediaProbe probe;
-    if (!test_mediatype_probe_file(path, &probe)) {
-        expect(false, "the probe of %s failed: %s", fixture, mediatype_error_text(&probe));
-        free(path);
-        return NULL;
-    }
-    free(path);
-
-    LoaderOptions opts;
-    opts.stream_frames = false;
-    opts.app = test_app();
-
-    ByteSource src;
-    if (!source_open(&probe, &src)) {
-        expect(false, "the stream of %s could not be opened: %s", fixture, util_last_error());
-        mediatype_probe_fini(&probe);
-        return NULL;
-    }
-
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
-    memset(&info, 0, sizeof info);
-    LoadStatus st = l->open(&src, &opts, NULL, NULL, &ctx, &info);
-    source_close(&src);   /* adopted by the context, or left here */
-    mediatype_probe_fini(&probe);
+    LoadStatus st = test_open_fixture(fixture, FMT_JXL, false, NULL, NULL, &ctx, &info);
     expect(st == LOAD_OK, "%s could not be opened: %s", fixture, util_last_error());
     return ctx;
 }
@@ -83,8 +54,8 @@ static LoaderCtx* jxl_open_fixture(const char* fixture, const Loader* l)
 static void jxl_composite(const char* fixture, int frame, const bool* want, int want_count,
                           Image* out, LayerState** out_layers, int* out_count)
 {
-    const Loader* l = jxl_handler();
-    LoaderCtx* ctx = jxl_open_fixture(fixture, l);
+    const Loader* l = test_decoder_for(FMT_JXL);
+    LoaderCtx* ctx = jxl_open_fixture(fixture);
     if (!ctx) return;
 
     LayerState* request = NULL;

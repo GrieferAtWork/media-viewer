@@ -4,6 +4,7 @@
 
 #include "test_phase17_cursors.h"
 #include "test_core.h"
+#include "test_decoder_utils.h"
 #include "fixtures.h"
 #include "fixtures_ico.h"
 #include "fixtures_ani.h"
@@ -42,18 +43,16 @@ static const unsigned int kCurSeed32 = 1;
 
 /* ---------------------------------------------------------------- helpers */
 
-static const Loader* icon_handler(void)
+/* Open a fixture through the handler for `fmt` and assert the open worked; the
+ * reason of a failure comes from util_last_error(). A test that expects the open to
+ * fail calls `test_open_fixture()` directly. */
+static LoadStatus handler_open(const char* fixture, MediaFormat fmt, bool streaming,
+                               CancelCheckFn cancel, void* cookie,
+                               LoaderCtx** ctx, LoaderInfo* info)
 {
-    const Loader* l = loader_find_format(FMT_ICO);
-    expect(l && loader_decoder_ready(l), "the icon handler is not wired up");
-    return l;
-}
-
-static const Loader* ani_handler(void)
-{
-    const Loader* l = loader_find_format(FMT_ANI);
-    expect(l && loader_decoder_ready(l), "the animated cursor handler is not wired up");
-    return l;
+    LoadStatus st = test_open_fixture(fixture, fmt, streaming, cancel, cookie, ctx, info);
+    expect(st == LOAD_OK, "%s could not be opened: %s", fixture, util_last_error());
+    return st;
 }
 
 /* A file from the repository's media folder. */
@@ -76,54 +75,6 @@ static bool reference_absent(void)
     if (!err) return false;
     return strstr(err, "could not open") != NULL ||
            strstr(err, "could not read") != NULL;
-}
-
-/* Open `path` through the handler that owns it. */
-static LoadStatus handler_open_path(const char* path, const Loader* l, bool streaming,
-                                    CancelCheckFn cancel, void* cookie,
-                                    LoaderCtx** ctx, LoaderInfo* info)
-{
-    MediaProbe probe;
-    LoadStatus st = LOAD_ERROR;
-
-    memset(info, 0, sizeof(*info));
-    *ctx = NULL;
-
-    if (!l || !test_mediatype_probe_file(path, &probe)) {
-        const char* why = mediatype_error_text(&probe);
-        if (!reference_absent())
-            expect(false, "the probe of %s failed: %s", path, why);
-        mediatype_probe_fini(&probe);
-        return LOAD_ERROR;
-    }
-
-    LoaderOptions opts;
-    opts.stream_frames = streaming;
-    opts.app = test_app();
-
-    ByteSource src;
-    if (!source_open(&probe, &src)) {
-        expect(false, "the stream of %s could not be opened: %s", path, util_last_error());
-        mediatype_probe_fini(&probe);
-        return LOAD_ERROR;
-    }
-
-    st = l->open(&src, &opts, cancel, cookie, ctx, info);
-    source_close(&src);   /* adopted by the context, or left here */
-
-    mediatype_probe_fini(&probe);
-    return st;
-}
-
-/* Open a fixture by name. */
-static LoadStatus handler_open(const char* fixture, const Loader* l, bool streaming,
-                               CancelCheckFn cancel, void* cookie,
-                               LoaderCtx** ctx, LoaderInfo* info)
-{
-    char* path = fixture_path(fixture);
-    LoadStatus st = handler_open_path(path, l, streaming, cancel, cookie, ctx, info);
-    free(path);
-    return st;
 }
 
 static bool text_contains(const char* haystack, const char* needle)
@@ -248,11 +199,11 @@ static void t17_3_extensions_and_pattern(void)
 static void t17_4_cursor_directory_geometry(void)
 {
     require_fixture_cursor_arrow_cur();
-    const Loader* l = icon_handler();
+    const Loader* l = test_decoder_for(FMT_ICO);
     LoaderCtx* ctx;
     LoaderInfo info;
 
-    if (handler_open("cursor_arrow.cur", l, true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
+    if (handler_open("cursor_arrow.cur", FMT_ICO, true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
 
     expect(info.width  == 24, "the directory's largest entry is %d; it is 24", info.width);
     expect(info.height == 24, "the directory's tallest entry is %d; it is 24", info.height);
@@ -288,10 +239,10 @@ static void t17_4_cursor_directory_geometry(void)
 static void t17_5_hotspot_is_not_read_as_depth(void)
 {
     require_fixture_cursor_arrow_cur();
-    const Loader* l = icon_handler();
+    const Loader* l = test_decoder_for(FMT_ICO);
     LoaderCtx* ctx;
     LoaderInfo info;
-    if (handler_open("cursor_arrow.cur", l, true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
+    if (handler_open("cursor_arrow.cur", FMT_ICO, true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
 
     /* The first record's planes and bit-count bytes hold the hotspot. */
     char* path = fixture_path("cursor_arrow.cur");
@@ -340,10 +291,10 @@ static void t17_5_hotspot_is_not_read_as_depth(void)
 static void t17_6_png_entries_in_a_cursor(void)
 {
     require_fixture_cursor_png_cur();
-    const Loader* l = icon_handler();
+    const Loader* l = test_decoder_for(FMT_ICO);
     LoaderCtx* ctx;
     LoaderInfo info;
-    if (handler_open("cursor_png.cur", l, true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
+    if (handler_open("cursor_png.cur", FMT_ICO, true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
 
     expect(info.frames == 2, "cursor_png.cur reports %d frames", info.frames);
     expect(info.width == 20 && info.height == 20, "the PNG entries report %dx%d", info.width, info.height);
@@ -377,11 +328,10 @@ static void t17_6_png_entries_in_a_cursor(void)
 static void t17_7_empty_directory_fails(void)
 {
     require_fixture_cursor_empty_cur();
-    const Loader* l = icon_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
 
-    LoadStatus st = handler_open("cursor_empty.cur", l, true, NULL, NULL, &ctx, &info);
+    LoadStatus st = test_open_fixture("cursor_empty.cur", FMT_ICO, true, NULL, NULL, &ctx, &info);
     expect(st == LOAD_ERROR, "an empty directory opened with status %d", (int)st);
     expect(ctx == NULL, "a failed open left a context behind");
     expect(text_contains(util_last_error(), "directory"),
@@ -394,11 +344,11 @@ static void t17_8_ani_header_geometry(void)
 {
     require_fixture_ani_sizes_ani();
     require_fixture_ani_spin_ani();
-    const Loader* l = ani_handler();
+    const Loader* l = test_decoder_for(FMT_ANI);
     LoaderCtx* ctx;
     LoaderInfo info;
 
-    if (handler_open("ani_spin.ani", l, true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
+    if (handler_open("ani_spin.ani", FMT_ANI, true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
 
     expect(info.frames == 3, "ani_spin.ani reports %d frames; the header declares 3 steps",
            info.frames);
@@ -408,7 +358,7 @@ static void t17_8_ani_header_geometry(void)
            info.width, info.height);
     l->close(ctx);
 
-    if (handler_open("ani_sizes.ani", l, true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
+    if (handler_open("ani_sizes.ani", FMT_ANI, true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
     expect(info.width == 40 && info.height == 40,
            "the largest entry across the frames is %dx%d; it is 40x40", info.width, info.height);
     l->close(ctx);
@@ -419,10 +369,10 @@ static void t17_8_ani_header_geometry(void)
 static void t17_9_jif_rate_holds_each_step(void)
 {
     require_fixture_ani_spin_ani();
-    const Loader* l = ani_handler();
+    const Loader* l = test_decoder_for(FMT_ANI);
     LoaderCtx* ctx;
     LoaderInfo info;
-    if (handler_open("ani_spin.ani", l, true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
+    if (handler_open("ani_spin.ani", FMT_ANI, true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
 
     Image out;
     image_init(&out, test_app());
@@ -447,10 +397,10 @@ static void t17_9_jif_rate_holds_each_step(void)
 static void t17_10_sequence_maps_steps(void)
 {
     require_fixture_ani_seq_ani();
-    const Loader* l = ani_handler();
+    const Loader* l = test_decoder_for(FMT_ANI);
     LoaderCtx* ctx;
     LoaderInfo info;
-    if (handler_open("ani_seq.ani", l, true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
+    if (handler_open("ani_seq.ani", FMT_ANI, true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
 
     expect(info.frames == 4, "ani_seq.ani reports %d frames; the header declares 4 steps",
            info.frames);
@@ -502,10 +452,10 @@ static void t17_10_sequence_maps_steps(void)
 static void t17_11_rate_table_per_step(void)
 {
     require_fixture_ani_rate_ani();
-    const Loader* l = ani_handler();
+    const Loader* l = test_decoder_for(FMT_ANI);
     LoaderCtx* ctx;
     LoaderInfo info;
-    if (handler_open("ani_rate.ani", l, true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
+    if (handler_open("ani_rate.ani", FMT_ANI, true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
 
     static const int want[4] = { 100, 200, 100, 300 };
     Image out;
@@ -529,10 +479,10 @@ static void t17_11_rate_table_per_step(void)
 static void t17_12_seek_a_step(void)
 {
     require_fixture_ani_spin_ani();
-    const Loader* l = ani_handler();
+    const Loader* l = test_decoder_for(FMT_ANI);
     LoaderCtx* ctx;
     LoaderInfo info;
-    if (handler_open("ani_spin.ani", l, true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
+    if (handler_open("ani_spin.ani", FMT_ANI, true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
 
     static const int pick[3] = { 2, 0, 1 };
     Image a, b;
@@ -586,11 +536,10 @@ static void t17_16_bad_header_fields(void)
         { "ani_no_flag.ani",     "icons" }
     };
 
-    const Loader* l = ani_handler();
     for (size_t i = 0; i < countof(cases); ++i) {
         LoaderCtx* ctx;
         LoaderInfo info;
-        LoadStatus st = handler_open(cases[i].fixture, l, true, NULL, NULL, &ctx, &info);
+        LoadStatus st = test_open_fixture(cases[i].fixture, FMT_ANI, true, NULL, NULL, &ctx, &info);
         expect(st == LOAD_ERROR, "%s opened with status %d", cases[i].fixture, (int)st);
         expect(ctx == NULL, "%s left a context behind", cases[i].fixture);
         expect(text_contains(util_last_error(), cases[i].needle),
@@ -604,17 +553,16 @@ static void t17_17_frame_list_failures(void)
 {
     require_fixture_ani_no_frames_ani();
     require_fixture_ani_no_icon_ani();
-    const Loader* l = ani_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
 
-    LoadStatus st = handler_open("ani_no_frames.ani", l, true, NULL, NULL, &ctx, &info);
+    LoadStatus st = test_open_fixture("ani_no_frames.ani", FMT_ANI, true, NULL, NULL, &ctx, &info);
     expect(st == LOAD_ERROR, "an ANI without a frame list opened with status %d", (int)st);
     expect(ctx == NULL, "the missing frame list left a context behind");
     expect(text_contains(util_last_error(), "no frame list"),
            "the missing list is described as: %s", util_last_error());
 
-    st = handler_open("ani_no_icon.ani", l, true, NULL, NULL, &ctx, &info);
+    st = test_open_fixture("ani_no_icon.ani", FMT_ANI, true, NULL, NULL, &ctx, &info);
     expect(st == LOAD_ERROR, "a frame chunk that is not 'icon' opened with status %d", (int)st);
     expect(ctx == NULL, "the bad frame chunk left a context behind");
     expect(text_contains(util_last_error(), "frame chunk"),
@@ -627,17 +575,16 @@ static void t17_18_bad_tables(void)
 {
     require_fixture_ani_bad_rate_ani();
     require_fixture_ani_bad_seq_ani();
-    const Loader* l = ani_handler();
     LoaderCtx* ctx;
     LoaderInfo info;
 
-    LoadStatus st = handler_open("ani_bad_seq.ani", l, true, NULL, NULL, &ctx, &info);
+    LoadStatus st = test_open_fixture("ani_bad_seq.ani", FMT_ANI, true, NULL, NULL, &ctx, &info);
     expect(st == LOAD_ERROR, "a sequence index of 2 with 2 frames opened with status %d", (int)st);
     expect(ctx == NULL, "the bad sequence table left a context behind");
     expect(text_contains(util_last_error(), "names frame 2"),
            "the sequence error does not name the index: %s", util_last_error());
 
-    st = handler_open("ani_bad_rate.ani", l, true, NULL, NULL, &ctx, &info);
+    st = test_open_fixture("ani_bad_rate.ani", FMT_ANI, true, NULL, NULL, &ctx, &info);
     expect(st == LOAD_ERROR, "a rate table of 2 entries for 3 steps opened with status %d", (int)st);
     expect(ctx == NULL, "the bad rate table left a context behind");
     expect(text_contains(util_last_error(), "rate table"),
@@ -650,19 +597,19 @@ static void t17_19_broken_frame_blobs(void)
 {
     require_fixture_ani_bad_cur_ani();
     require_fixture_ani_cut_frame_ani();
-    const Loader* l = ani_handler();
+    const Loader* l = test_decoder_for(FMT_ANI);
     LoaderCtx* ctx;
     LoaderInfo info;
 
     /* A frame whose CUR header is not a directory this viewer reads. */
-    LoadStatus st = handler_open("ani_bad_cur.ani", l, true, NULL, NULL, &ctx, &info);
+    LoadStatus st = test_open_fixture("ani_bad_cur.ani", FMT_ANI, true, NULL, NULL, &ctx, &info);
     expect(st == LOAD_ERROR, "a frame with header type 5 opened with status %d", (int)st);
     expect(ctx == NULL, "the bad frame directory left a context behind");
     expect(text_contains(util_last_error(), "type is 5"),
            "the bad frame header is described as: %s", util_last_error());
 
     /* A frame cut inside its pixels: the directory is intact, the body is not. */
-    if (handler_open("ani_cut_frame.ani", l, true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
+    if (handler_open("ani_cut_frame.ani", FMT_ANI, true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
 
     Image out;
     image_init(&out, test_app());
@@ -684,7 +631,7 @@ static void t17_20_cancellation_stops_the_walk(void)
 {
     require_fixture_ani_seq_ani();
     require_fixture_ani_spin_ani();
-    const Loader* l = ani_handler();
+    const Loader* l = test_decoder_for(FMT_ANI);
     LoaderCtx* ctx;
     LoaderInfo info;
 
@@ -693,13 +640,13 @@ static void t17_20_cancellation_stops_the_walk(void)
     probe.stop_after = 1;
 
     util_set_error("");   /* a cancelled open must leave nothing behind */
-    LoadStatus st = handler_open("ani_spin.ani", l, true, cancel_after, &probe, &ctx, &info);
+    LoadStatus st = test_open_fixture("ani_spin.ani", FMT_ANI, true, cancel_after, &probe, &ctx, &info);
     expect(st == LOAD_CANCELLED, "a cancelled open returned %d", (int)st);
     expect(ctx == NULL, "a cancelled open handed over a context");
     const char* err = util_last_error();
     expect(err == NULL || err[0] == 0, "a cancelled open set an error: %s", err ? err : "");
 
-    if (handler_open("ani_seq.ani", l, true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
+    if (handler_open("ani_seq.ani", FMT_ANI, true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
 
     Image out;
     image_init(&out, test_app());
@@ -729,11 +676,11 @@ static void t17_23_step_tables_are_heap_allocated(void)
 {
     require_fixture_ani_big_ani();
     require_fixture_ani_cut_head_ani();
-    const Loader* l = ani_handler();
+    const Loader* l = test_decoder_for(FMT_ANI);
     LoaderCtx* ctx;
     LoaderInfo info;
 
-    if (handler_open("ani_big.ani", l, true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
+    if (handler_open("ani_big.ani", FMT_ANI, true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
     expect(info.frames == 65536, "the 65536-step animation reports %d frames", info.frames);
     expect(test_ani_step_count(ctx) == 65536, "the step table holds %d entries",
            test_ani_step_count(ctx));
@@ -756,12 +703,12 @@ static void t17_23_step_tables_are_heap_allocated(void)
 
 static void t17_24_the_reference_hourglass(void)
 {
-    const Loader* l = ani_handler();
+    const Loader* l = test_decoder_for(FMT_ANI);
     char* path   = reference_media_path("hourglass.ani");
     LoaderCtx* ctx;
     LoaderInfo info;
 
-    LoadStatus st = handler_open_path(path, l, true, NULL, NULL, &ctx, &info);
+    LoadStatus st = test_open_path(path, FMT_ANI, true, NULL, NULL, &ctx, &info);
     free(path);
 
     if (st != LOAD_OK && reference_absent()) return;   /* the file is not in this build */
@@ -793,11 +740,11 @@ static void t17_24_the_reference_hourglass(void)
 static void t17_25_monochrome_cursor_entry(void)
 {
     require_fixture_cursor_mono_cur();
-    const Loader* l = icon_handler();
+    const Loader* l = test_decoder_for(FMT_ICO);
     LoaderCtx* ctx;
     LoaderInfo info;
 
-    if (handler_open("cursor_mono.cur", l, true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
+    if (handler_open("cursor_mono.cur", FMT_ICO, true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
 
     expect(info.frames == 1, "the monochrome cursor reports %d frames", info.frames);
     expect(info.width == 32 && info.height == 32, "its entry measures %dx%d",
@@ -828,7 +775,7 @@ static void t17_25_monochrome_cursor_entry(void)
 
     /* A shipped monochrome cursor: every entry decodes. */
     char* path = reference_media_path("beam.cur");
-    st = handler_open_path(path, l, true, NULL, NULL, &ctx, &info);
+    st = test_open_path(path, FMT_ICO, true, NULL, NULL, &ctx, &info);
     free(path);
 
     if (st != LOAD_OK && reference_absent()) return;   /* the file is not in this build */

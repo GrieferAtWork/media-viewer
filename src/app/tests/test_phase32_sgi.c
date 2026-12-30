@@ -2,6 +2,7 @@
 
 #include "test_phase32_sgi.h"
 #include "test_core.h"
+#include "test_decoder_utils.h"
 #include "fixtures.h"
 #include "fixtures_sgi.h"
 
@@ -49,53 +50,22 @@
 
 /* ------------------------------------------------------------- fixture helpers */
 
-static const Loader* sgi_handler(void)
-{
-    const Loader* l = loader_find_format(FMT_SGI);
-    expect(l && loader_decoder_ready(l), "the sgi handler is not wired up");
-    return l;
-}
-
+/* Open a fixture through the sgi handler and assert the open worked; the reason of
+ * a failure comes from util_last_error(). A test that expects the open to fail calls
+ * `test_open_fixture()` directly. */
 static LoadStatus sgi_open(const char* fixture, bool streaming,
                            CancelCheckFn cancel, void* cookie,
                            LoaderCtx** ctx, LoaderInfo* info)
 {
-    char* path = fixture_path(fixture);
-    MediaProbe probe;
-    const Loader* l = sgi_handler();
-
-    memset(info, 0, sizeof(*info));
-    *ctx = NULL;
-
-    if (!l || !test_mediatype_probe_file(path, &probe)) {
-        expect(false, "the probe of %s failed: %s", fixture, mediatype_error_text(&probe));
-        free(path);
-        return LOAD_ERROR;
-    }
-
-    LoaderOptions opts;
-    opts.stream_frames = streaming;
-    opts.app = test_app();
-
-    ByteSource src;
-    if (!source_open(&probe, &src)) {
-        expect(false, "the stream of %s could not be opened: %s", fixture, util_last_error());
-        free(path);
-        return LOAD_ERROR;
-    }
-
-    LoadStatus st = l->open(&src, &opts, cancel, cookie, ctx, info);
-    source_close(&src);   /* adopted by the context, or left here */
-
-    mediatype_probe_fini(&probe);
-    free(path);
+    LoadStatus st = test_open_fixture(fixture, FMT_SGI, streaming, cancel, cookie, ctx, info);
+    expect(st == LOAD_OK, "%s could not be opened: %s", fixture, util_last_error());
     return st;
 }
 
 /* Decode the picture of a fixture into `out`; false when it failed. */
 static bool sgi_decode(const char* fixture, Image* out)
 {
-    const Loader* l = sgi_handler();
+    const Loader* l = test_decoder_for(FMT_SGI);
     LoaderCtx* ctx;
     LoaderInfo info;
     FrameInfo fi;
@@ -139,7 +109,7 @@ static bool counter_cancel(void* cookie)
 
 static void t32_1_sgi_names_route_to_the_reader(void)
 {
-    const Loader* l = sgi_handler();
+    const Loader* l = test_decoder_for(FMT_SGI);
     expect(strcmp(l->name, "sgi reader") == 0, "the sgi handler is called %s", l->name);
     expect(l->kind == KIND_IMAGE, "the sgi handler's kind is %s",
            mediatype_kind_name(l->kind));
@@ -249,7 +219,7 @@ static void t32_3_open_reports_the_geometry(void)
         expect(info.loops == 1, "%s loops %d times", cases[i].name, info.loops);
         expect(info.can_seek, "%s cannot be seeked", cases[i].name);
 
-        sgi_handler()->close(ctx);
+        test_decoder_for(FMT_SGI)->close(ctx);
     }
 }
 
@@ -273,7 +243,7 @@ static void t32_4_a_little_endian_magic_is_none(void)
 
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
-    expect(sgi_open("sgi_le.sgi", true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
+    expect(test_open_fixture("sgi_le.sgi", FMT_SGI, true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
            "a little-endian head opened as an sgi picture");
     expect(strstr(util_last_error(), "01 DA") != NULL,
            "the error for sgi_le.sgi is \"%s\"", util_last_error());
@@ -413,7 +383,7 @@ static void t32_9_dimensions_one_and_two_hold_one_plane(void)
     LoaderInfo info;
     if (sgi_open("sgi_dim1.sgi", true, NULL, NULL, &ctx, &info) == LOAD_OK) {
         expect(info.height == 1, "dimension 1 reports a height of %d", info.height);
-        sgi_handler()->close(ctx);
+        test_decoder_for(FMT_SGI)->close(ctx);
     }
 }
 
@@ -545,7 +515,7 @@ static void t32_13_a_bad_header_reports(void)
     for (int i = 0; i < (int)countof(cases); ++i) {
         LoaderCtx* ctx = NULL;
         LoaderInfo info;
-        expect(sgi_open(cases[i].name, true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
+        expect(test_open_fixture(cases[i].name, FMT_SGI, true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
                "%s opened as a picture", cases[i].name);
         expect(ctx == NULL, "%s left a context behind", cases[i].name);
         expect(strstr(util_last_error(), cases[i].why) != NULL,
@@ -570,7 +540,7 @@ static void t32_14_a_short_header_reports(void)
 
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
-    expect(sgi_open("sgi_truncated.sgi", true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
+    expect(test_open_fixture("sgi_truncated.sgi", FMT_SGI, true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
            "a 300-byte head opened as a picture");
     expect(ctx == NULL, "the short header left a context behind");
     expect(strstr(util_last_error(), "shorter than 512 bytes") != NULL,
@@ -603,13 +573,13 @@ static void t32_15_the_data_size_needs_64_bits(void)
     Image out;
     image_init(&out, test_app());
     FrameInfo fi;
-    expect(sgi_handler()->first(ctx, &out, true, &fi, NULL, NULL) == LOAD_ERROR,
+    expect(test_decoder_for(FMT_SGI)->first(ctx, &out, true, &fi, NULL, NULL) == LOAD_ERROR,
            "sgi_huge.sgi decoded a picture: %s", util_last_error());
     expect(strstr(util_last_error(), "ends after 0 of its 262140 scanlines") != NULL,
            "the error for sgi_huge.sgi is \"%s\"", util_last_error());
     expect(!image_is_valid(&out), "the failed decode left pixels behind");
 
-    sgi_handler()->close(ctx);
+    test_decoder_for(FMT_SGI)->close(ctx);
     image_fini(&out);
 
     expect(test_image_live_buffers() == baseline, "sgi_huge.sgi left %d buffers behind",
@@ -630,13 +600,13 @@ static void t32_16_cut_pixel_data_reports(void)
     Image out;
     image_init(&out, test_app());
     FrameInfo fi;
-    expect(sgi_handler()->first(ctx, &out, true, &fi, NULL, NULL) == LOAD_ERROR,
+    expect(test_decoder_for(FMT_SGI)->first(ctx, &out, true, &fi, NULL, NULL) == LOAD_ERROR,
            "the cut picture produced a frame");
     expect(strstr(util_last_error(), "ends after 3 of its 8 scanlines") != NULL,
            "the error for sgi_cut.sgi is \"%s\"", util_last_error());
     image_fini(&out);
 
-    sgi_handler()->close(ctx);
+    test_decoder_for(FMT_SGI)->close(ctx);
 }
 
 /* ----------------- T32.17 a bad run-length table is reported */
@@ -664,13 +634,13 @@ static void t32_17_a_bad_run_length_table_reports(void)
         Image out;
         image_init(&out, test_app());
         FrameInfo fi;
-        expect(sgi_handler()->first(ctx, &out, true, &fi, NULL, NULL) == LOAD_ERROR,
+        expect(test_decoder_for(FMT_SGI)->first(ctx, &out, true, &fi, NULL, NULL) == LOAD_ERROR,
                "%s produced a picture", cases[i].name);
         expect(strstr(util_last_error(), cases[i].why) != NULL,
                "the error for %s is \"%s\"", cases[i].name, util_last_error());
         image_fini(&out);
 
-        sgi_handler()->close(ctx);
+        test_decoder_for(FMT_SGI)->close(ctx);
     }
 }
 
@@ -697,13 +667,13 @@ static void t32_18_a_short_scanline_reports(void)
         Image out;
         image_init(&out, test_app());
         FrameInfo fi;
-        expect(sgi_handler()->first(ctx, &out, true, &fi, NULL, NULL) == LOAD_ERROR,
+        expect(test_decoder_for(FMT_SGI)->first(ctx, &out, true, &fi, NULL, NULL) == LOAD_ERROR,
                "%s produced a picture", cases[i].name);
         expect(strstr(util_last_error(), cases[i].why) != NULL,
                "the error for %s is \"%s\"", cases[i].name, util_last_error());
         image_fini(&out);
 
-        sgi_handler()->close(ctx);
+        test_decoder_for(FMT_SGI)->close(ctx);
     }
 }
 
@@ -718,7 +688,7 @@ static void t32_19_cancellation_stops_the_decode(void)
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
     CancelCounter done; done.calls = 0; done.stop_at = 1;
-    LoadStatus st = sgi_open("sgi_gray.sgi", true, counter_cancel, &done, &ctx, &info);
+    LoadStatus st = test_open_fixture("sgi_gray.sgi", FMT_SGI, true, counter_cancel, &done, &ctx, &info);
     expect(st == LOAD_CANCELLED, "a decode cancelled at the start returned %d", (int)st);
     expect(done.calls == 1, "a decode cancelled at the start checked %d times", done.calls);
     expect(ctx == NULL, "a decode cancelled at the start left a context behind");
@@ -730,20 +700,20 @@ static void t32_19_cancellation_stops_the_decode(void)
     Image out;
     image_init(&out, test_app());
     FrameInfo fi;
-    expect(sgi_handler()->first(ctx, &out, true, &fi, counter_cancel, &done) == LOAD_CANCELLED,
+    expect(test_decoder_for(FMT_SGI)->first(ctx, &out, true, &fi, counter_cancel, &done) == LOAD_CANCELLED,
            "the first frame ignored the cancellation");
     expect(done.calls == 1, "the first frame stopped after %d checks", done.calls);
 
     /* The row walk checks the predicate before every scanline: with 16 rows
      * the fifth check trips. */
     done.calls = 0; done.stop_at = 5;
-    expect(sgi_handler()->first(ctx, &out, true, &fi, counter_cancel, &done) == LOAD_CANCELLED,
+    expect(test_decoder_for(FMT_SGI)->first(ctx, &out, true, &fi, counter_cancel, &done) == LOAD_CANCELLED,
            "the scanline walk ignored the cancellation");
     expect(done.calls == 5, "the scanline walk stopped after %d checks", done.calls);
     expect(!image_is_valid(&out), "the cancelled decode left pixels behind");
 
     image_fini(&out);
-    sgi_handler()->close(ctx);
+    test_decoder_for(FMT_SGI)->close(ctx);
 
     expect(test_image_live_buffers() == baseline, "the cancelled decodes left %d buffers",
            (int)(test_image_live_buffers() - baseline));
@@ -754,7 +724,7 @@ static void t32_19_cancellation_stops_the_decode(void)
 static void t32_20_frame_zero_is_handed_over(void)
 {
     require_fixture_sgi_gray_sgi();
-    const Loader* l = sgi_handler();
+    const Loader* l = test_decoder_for(FMT_SGI);
     long long baseline = test_image_live_buffers();
 
     LoaderCtx* ctx = NULL;

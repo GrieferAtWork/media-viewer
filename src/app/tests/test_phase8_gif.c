@@ -5,6 +5,7 @@
 #include "test_core.h"
 #include "fixtures.h"
 #include "fixtures_gif.h"
+#include "test_decoder_utils.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -20,46 +21,15 @@
 
 /* ---------------------------------------------------------------- helpers */
 
-static const Loader* gif_handler(void)
-{
-    const Loader* l = loader_find_format(FMT_GIF);
-    expect(l && loader_decoder_ready(l), "the gif handler is not wired up");
-    return l;
-}
-
-/* Open a fixture through the gif handler. */
+/* Open a fixture through the gif handler and assert the open worked; the reason
+ * of a failure comes from util_last_error(). A test that expects the open to
+ * fail calls `test_open_fixture()` directly. */
 static LoadStatus gif_open(const char* fixture, bool streaming,
                            CancelCheckFn cancel, void* cookie,
                            LoaderCtx** ctx, LoaderInfo* info)
 {
-    char* path = fixture_path(fixture);
-    MediaProbe probe;
-    const Loader* l = gif_handler();
-
-    memset(info, 0, sizeof(*info));
-    *ctx = NULL;
-
-    if (!l || !test_mediatype_probe_file(path, &probe)) {
-        expect(false, "the probe of %s failed: %s", fixture, mediatype_error_text(&probe));
-        free(path);
-        return LOAD_ERROR;
-    }
-
-    LoaderOptions opts;
-    opts.stream_frames = streaming;
-    opts.app = test_app();
-
-    ByteSource src;
-    if (!source_open(&probe, &src)) {
-        expect(false, "the stream of %s could not be opened: %s", fixture, util_last_error());
-        free(path);
-        return LOAD_ERROR;
-    }
-    LoadStatus st = l->open(&src, &opts, cancel, cookie, ctx, info);
-    source_close(&src);   /* adopted by the context, or left here */
-
-    mediatype_probe_fini(&probe);
-    free(path);
+    LoadStatus st = test_open_fixture(fixture, FMT_GIF, streaming, cancel, cookie, ctx, info);
+    expect(st == LOAD_OK, "%s could not be opened: %s", fixture, util_last_error());
     return st;
 }
 
@@ -122,7 +92,7 @@ static void t8_20_geometry_frames_and_loops(void)
         { "gif87a.gif",      8,  8, 1, 1 }
     };
 
-    const Loader* l = gif_handler();
+    const Loader* l = test_decoder_for(FMT_GIF);
     for (size_t i = 0; i < countof(cases); ++i) {
         LoaderCtx* ctx;
         LoaderInfo info;
@@ -148,7 +118,7 @@ static void t8_20_geometry_frames_and_loops(void)
 static void t8_21_frame_order_and_delays(void)
 {
     require_fixture_anim4_gif();
-    const Loader* l = gif_handler();
+    const Loader* l = test_decoder_for(FMT_GIF);
     LoaderCtx* ctx;
     LoaderInfo info;
     if (gif_open("anim4.gif", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
@@ -193,7 +163,7 @@ static void t8_21_frame_order_and_delays(void)
 static void t8_22_first_rewinds_the_animation(void)
 {
     require_fixture_anim4_gif();
-    const Loader* l = gif_handler();
+    const Loader* l = test_decoder_for(FMT_GIF);
     LoaderCtx* ctx;
     LoaderInfo info;
     if (gif_open("anim4.gif", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
@@ -234,7 +204,7 @@ static void t8_22_first_rewinds_the_animation(void)
 static void t8_23_seek_lands_on_any_frame(void)
 {
     require_fixture_anim4_gif();
-    const Loader* l = gif_handler();
+    const Loader* l = test_decoder_for(FMT_GIF);
     LoaderCtx* ctx;
     LoaderInfo info;
     if (gif_open("anim4.gif", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
@@ -270,7 +240,7 @@ static void t8_23_seek_lands_on_any_frame(void)
 static void t8_24_seek_out_of_range(void)
 {
     require_fixture_anim4_gif();
-    const Loader* l = gif_handler();
+    const Loader* l = test_decoder_for(FMT_GIF);
     LoaderCtx* ctx;
     LoaderInfo info;
     if (gif_open("anim4.gif", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
@@ -301,7 +271,7 @@ static void t8_24_seek_out_of_range(void)
 static void t8_25_partial_frames_composite(void)
 {
     require_fixture_delta_gif();
-    const Loader* l = gif_handler();
+    const Loader* l = test_decoder_for(FMT_GIF);
     LoaderCtx* ctx;
     LoaderInfo info;
     if (gif_open("delta.gif", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
@@ -332,7 +302,7 @@ static void t8_25_partial_frames_composite(void)
 static void t8_26_dispose_2_clears_the_frame(void)
 {
     require_fixture_dispose2_gif();
-    const Loader* l = gif_handler();
+    const Loader* l = test_decoder_for(FMT_GIF);
     LoaderCtx* ctx;
     LoaderInfo info;
     if (gif_open("dispose2.gif", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
@@ -374,7 +344,7 @@ static void t8_26_dispose_2_clears_the_frame(void)
 static void t8_27_dispose_3_restores_the_canvas(void)
 {
     require_fixture_dispose3_gif();
-    const Loader* l = gif_handler();
+    const Loader* l = test_decoder_for(FMT_GIF);
     LoaderCtx* ctx;
     LoaderInfo info;
     if (gif_open("dispose3.gif", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
@@ -405,7 +375,7 @@ static void t8_27_dispose_3_restores_the_canvas(void)
 static void t8_28_transparency_leaves_the_canvas(void)
 {
     require_fixture_transparent_gif();
-    const Loader* l = gif_handler();
+    const Loader* l = test_decoder_for(FMT_GIF);
     LoaderCtx* ctx;
     LoaderInfo info;
     if (gif_open("transparent.gif", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
@@ -433,7 +403,7 @@ static void t8_28_transparency_leaves_the_canvas(void)
 static void t8_29_interlaced_pass_order(void)
 {
     require_fixture_interlaced_gif();
-    const Loader* l = gif_handler();
+    const Loader* l = test_decoder_for(FMT_GIF);
     LoaderCtx* ctx;
     LoaderInfo info;
     if (gif_open("interlaced.gif", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
@@ -458,7 +428,7 @@ static void t8_29_interlaced_pass_order(void)
 static void t8_30_a_frame_palette_overrides_the_global_one(void)
 {
     require_fixture_local_palette_gif();
-    const Loader* l = gif_handler();
+    const Loader* l = test_decoder_for(FMT_GIF);
     LoaderCtx* ctx;
     LoaderInfo info;
     if (gif_open("local_palette.gif", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
@@ -486,7 +456,7 @@ static void t8_30_a_frame_palette_overrides_the_global_one(void)
 static void t8_31_gif87a_has_no_delays(void)
 {
     require_fixture_gif87a_gif();
-    const Loader* l = gif_handler();
+    const Loader* l = test_decoder_for(FMT_GIF);
     LoaderCtx* ctx;
     LoaderInfo info;
     if (gif_open("gif87a.gif", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
@@ -519,14 +489,14 @@ static void t8_32_truncated_files_fail_to_open(void)
     LoaderInfo info;
 
     /* Header only: six magic bytes, no screen descriptor. */
-    LoadStatus st = gif_open("truncated_gif.gif", true, NULL, NULL, &ctx, &info);
+    LoadStatus st = test_open_fixture("truncated_gif.gif", FMT_GIF, true, NULL, NULL, &ctx, &info);
     expect(st == LOAD_ERROR, "a 6-byte gif opened with status %d", (int)st);
     expect(util_last_error() && strstr(util_last_error(), "screen descriptor") != NULL,
            "the short gif reports \"%s\"", util_last_error());
     expect(ctx == NULL, "a failed open left a context behind");
 
     /* The frame data runs off the end of the file. */
-    st = gif_open("cut_frame.gif", true, NULL, NULL, &ctx, &info);
+    st = test_open_fixture("cut_frame.gif", FMT_GIF, true, NULL, NULL, &ctx, &info);
     expect(st == LOAD_ERROR, "a gif whose frame data is cut off opened with status %d", (int)st);
     expect(util_last_error() && strstr(util_last_error(), "truncated") != NULL,
            "the cut gif reports \"%s\"", util_last_error());
@@ -536,7 +506,7 @@ static void t8_32_truncated_files_fail_to_open(void)
 static void t8_33_frame_data_short_of_its_pixels(void)
 {
     require_fixture_short_frame_gif();
-    const Loader* l = gif_handler();
+    const Loader* l = test_decoder_for(FMT_GIF);
     LoaderCtx* ctx;
     LoaderInfo info;
     if (gif_open("short_frame.gif", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
@@ -564,7 +534,7 @@ static void t8_34_a_zero_sized_frame_is_an_error(void)
     LoaderCtx* ctx;
     LoaderInfo info;
 
-    LoadStatus st = gif_open("zero_frame.gif", true, NULL, NULL, &ctx, &info);
+    LoadStatus st = test_open_fixture("zero_frame.gif", FMT_GIF, true, NULL, NULL, &ctx, &info);
     expect(st == LOAD_ERROR, "a 0x5 frame opened with status %d", (int)st);
     expect(util_last_error() && strstr(util_last_error(), "0x5 frame") != NULL,
            "the 0x5 frame reports \"%s\"", util_last_error());
@@ -577,7 +547,7 @@ static void t8_38_a_frame_without_a_color_table_is_an_error(void)
     LoaderCtx* ctx;
     LoaderInfo info;
 
-    LoadStatus st = gif_open("no_palette.gif", true, NULL, NULL, &ctx, &info);
+    LoadStatus st = test_open_fixture("no_palette.gif", FMT_GIF, true, NULL, NULL, &ctx, &info);
     expect(st == LOAD_ERROR, "a gif with no color table opened with status %d", (int)st);
     expect(util_last_error() && strstr(util_last_error(), "no color table") != NULL,
            "the palette-less gif reports \"%s\"", util_last_error());
@@ -589,7 +559,7 @@ static void t8_38_a_frame_without_a_color_table_is_an_error(void)
 static void t8_35_cancellation_stops_the_decode(void)
 {
     require_fixture_noisy_gif();
-    const Loader* l = gif_handler();
+    const Loader* l = test_decoder_for(FMT_GIF);
 
     /* Cancelling before the header is walked: open reports it as cancelled. */
     {
@@ -599,7 +569,7 @@ static void t8_35_cancellation_stops_the_decode(void)
 
         LoaderCtx* ctx;
         LoaderInfo info;
-        LoadStatus st = gif_open("noisy.gif", true, cancel_after, &probe, &ctx, &info);
+        LoadStatus st = test_open_fixture("noisy.gif", FMT_GIF, true, cancel_after, &probe, &ctx, &info);
         expect(st == LOAD_CANCELLED, "open of noisy.gif returned %d, not LOAD_CANCELLED", (int)st);
         expect(ctx == NULL, "a cancelled open left a context behind");
     }
@@ -643,7 +613,7 @@ static void t8_35_cancellation_stops_the_decode(void)
 static void t8_36_streaming_reuses_one_buffer(void)
 {
     require_fixture_anim4_gif();
-    const Loader* l = gif_handler();
+    const Loader* l = test_decoder_for(FMT_GIF);
     long long baseline = test_image_live_buffers();
 
     LoaderCtx* ctx;
@@ -683,7 +653,7 @@ static void t8_36_streaming_reuses_one_buffer(void)
 static void t8_37_non_streaming_hands_over_frame_zero(void)
 {
     require_fixture_anim4_gif();
-    const Loader* l = gif_handler();
+    const Loader* l = test_decoder_for(FMT_GIF);
     long long baseline = test_image_live_buffers();
 
     LoaderCtx* ctx;
@@ -719,7 +689,7 @@ static void t8_37_non_streaming_hands_over_frame_zero(void)
 static void t8_39_a_useless_delay_is_the_default_hold(void)
 {
     require_fixture_zero_delay_gif();
-    const Loader* l = gif_handler();
+    const Loader* l = test_decoder_for(FMT_GIF);
     LoaderCtx* ctx;
     LoaderInfo info;
     if (gif_open("zero_delay.gif", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;

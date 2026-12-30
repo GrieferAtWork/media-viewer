@@ -3,6 +3,7 @@
 
 #include "test_phase31_rast.h"
 #include "test_core.h"
+#include "test_decoder_utils.h"
 #include "fixtures.h"
 #include "fixtures_rast.h"
 
@@ -59,53 +60,22 @@
 
 /* ------------------------------------------------------------- fixture helpers */
 
-static const Loader* rast_handler(void)
-{
-    const Loader* l = loader_find_format(FMT_RAST);
-    expect(l && loader_decoder_ready(l), "the sun raster handler is not wired up");
-    return l;
-}
-
+/* Open a fixture through the sun raster handler and assert the open worked; the
+ * reason of a failure comes from util_last_error(). A test that expects the open to
+ * fail calls `test_open_fixture()` directly. */
 static LoadStatus rast_open(const char* fixture, bool streaming,
                             CancelCheckFn cancel, void* cookie,
                             LoaderCtx** ctx, LoaderInfo* info)
 {
-    char* path = fixture_path(fixture);
-    MediaProbe probe;
-    const Loader* l = rast_handler();
-
-    memset(info, 0, sizeof(*info));
-    *ctx = NULL;
-
-    if (!l || !test_mediatype_probe_file(path, &probe)) {
-        expect(false, "the probe of %s failed: %s", fixture, mediatype_error_text(&probe));
-        free(path);
-        return LOAD_ERROR;
-    }
-
-    LoaderOptions opts;
-    opts.stream_frames = streaming;
-    opts.app = test_app();
-
-    ByteSource src;
-    if (!source_open(&probe, &src)) {
-        expect(false, "the stream of %s could not be opened: %s", fixture, util_last_error());
-        free(path);
-        return LOAD_ERROR;
-    }
-
-    LoadStatus st = l->open(&src, &opts, cancel, cookie, ctx, info);
-    source_close(&src);   /* adopted by the context, or left here */
-
-    mediatype_probe_fini(&probe);
-    free(path);
+    LoadStatus st = test_open_fixture(fixture, FMT_RAST, streaming, cancel, cookie, ctx, info);
+    expect(st == LOAD_OK, "%s could not be opened: %s", fixture, util_last_error());
     return st;
 }
 
 /* Decode picture `index` of a fixture into `out`; false when it failed. */
 static bool rast_decode(const char* fixture, int index, Image* out)
 {
-    const Loader* l = rast_handler();
+    const Loader* l = test_decoder_for(FMT_RAST);
     LoaderCtx* ctx;
     LoaderInfo info;
     FrameInfo fi;
@@ -155,7 +125,7 @@ static bool counter_cancel(void* cookie)
 
 static void t31_1_raster_is_routed_to_the_reader(void)
 {
-    const Loader* l = rast_handler();
+    const Loader* l = test_decoder_for(FMT_RAST);
     expect(strcmp(l->name, "sun raster reader") == 0, "the raster handler is called %s", l->name);
     expect(l->kind == KIND_IMAGE, "the raster handler's kind is %s",
            mediatype_kind_name(l->kind));
@@ -251,7 +221,7 @@ static void t31_3_open_reports_geometry(void)
         expect(info.loops == 1, "%s loops %d times", cases[i].name, info.loops);
         expect(info.can_seek, "%s cannot be seeked", cases[i].name);
 
-        rast_handler()->close(ctx);
+        test_decoder_for(FMT_RAST)->close(ctx);
     }
 }
 
@@ -275,7 +245,7 @@ static void t31_4_a_little_endian_head_is_none(void)
 
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
-    expect(rast_open("rast_le.ras", true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
+    expect(test_open_fixture("rast_le.ras", FMT_RAST, true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
            "the little-endian head opened as a raster");
     expect(strstr(util_last_error(), "no magic 59 A6 6A 95") != NULL,
            "the error for rast_le.ras is \"%s\"", util_last_error());
@@ -598,7 +568,7 @@ static void t31_12_every_depth_and_encoding_decodes(void)
             expect_rast_pixels(&im, cases[i].spec, cases[i].name);
         image_fini(&im);
 
-        rast_handler()->close(ctx);
+        test_decoder_for(FMT_RAST)->close(ctx);
     }
 }
 
@@ -627,7 +597,7 @@ static void t31_13_the_length_field_is_a_hint(void)
 static void t31_14_several_pictures_are_several_frames(void)
 {
     require_fixture_rast_two_ras();
-    const Loader* l = rast_handler();
+    const Loader* l = test_decoder_for(FMT_RAST);
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
     if (rast_open("rast_two.ras", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
@@ -699,7 +669,7 @@ static void t31_15_a_bad_header_reports(void)
     for (int i = 0; i < (int)countof(cases); ++i) {
         LoaderCtx* ctx = NULL;
         LoaderInfo info;
-        expect(rast_open(cases[i].name, true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
+        expect(test_open_fixture(cases[i].name, FMT_RAST, true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
                "%s opened as a picture", cases[i].name);
         expect(strstr(util_last_error(), cases[i].about) != NULL,
                "the error for %s is \"%s\"", cases[i].name, util_last_error());
@@ -723,7 +693,7 @@ static void t31_16_a_short_header_reports(void)
 
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
-    expect(rast_open("rast_truncated.ras", true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
+    expect(test_open_fixture("rast_truncated.ras", FMT_RAST, true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
            "rast_truncated.ras opened as a picture");
     expect(strstr(util_last_error(), "header is shorter than 32 bytes") != NULL,
            "the error for rast_truncated.ras is \"%s\"", util_last_error());
@@ -738,7 +708,7 @@ static void t31_16_a_short_header_reports(void)
     expect(!p.from_header, "not_rast.ras's bytes identified it as a raster");
     mediatype_probe_fini(&p);
 
-    expect(rast_open("not_rast.ras", true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
+    expect(test_open_fixture("not_rast.ras", FMT_RAST, true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
            "not_rast.ras opened as a picture");
     expect(strstr(util_last_error(), "raster") != NULL,
            "the error for not_rast.ras is \"%s\"", util_last_error());
@@ -771,12 +741,12 @@ static void t31_17_cut_pixel_data_reports(void)
         Image out;
         image_init(&out, test_app());
         FrameInfo fi;
-        expect(rast_handler()->first(ctx, &out, true, &fi, NULL, NULL) == LOAD_ERROR,
+        expect(test_decoder_for(FMT_RAST)->first(ctx, &out, true, &fi, NULL, NULL) == LOAD_ERROR,
                "a picture with no rows decoded anyway");
         expect(strstr(util_last_error(), "ends after 3 of its 16 rows") != NULL,
                "the error for rast_cut.ras is \"%s\"", util_last_error());
         image_fini(&out);
-        rast_handler()->close(ctx);
+        test_decoder_for(FMT_RAST)->close(ctx);
     }
 
     /* A run-length stream cut inside a run. */
@@ -787,12 +757,12 @@ static void t31_17_cut_pixel_data_reports(void)
         Image out;
         image_init(&out, test_app());
         FrameInfo fi;
-        expect(rast_handler()->first(ctx, &out, true, &fi, NULL, NULL) == LOAD_ERROR,
+        expect(test_decoder_for(FMT_RAST)->first(ctx, &out, true, &fi, NULL, NULL) == LOAD_ERROR,
                "a run-length stream that never finishes decoded anyway");
         expect(strstr(util_last_error(), "run-length stream ends after") != NULL,
                "the error for rast_rle_cut.ras is \"%s\"", util_last_error());
         image_fini(&out);
-        rast_handler()->close(ctx);
+        test_decoder_for(FMT_RAST)->close(ctx);
     }
 }
 
@@ -821,14 +791,14 @@ static void t31_18_unsupported_types_say_so(void)
         Image out;
         image_init(&out, test_app());
         FrameInfo fi;
-        expect(rast_handler()->first(ctx, &out, true, &fi, NULL, NULL) == LOAD_ERROR,
+        expect(test_decoder_for(FMT_RAST)->first(ctx, &out, true, &fi, NULL, NULL) == LOAD_ERROR,
                "%s decoded pixels", cases[i].name);
         expect(strstr(util_last_error(), "type") != NULL &&
                strstr(util_last_error(), cases[i].about) != NULL &&
                strstr(util_last_error(), "not decoded") != NULL,
                "the error for %s is \"%s\"", cases[i].name, util_last_error());
         image_fini(&out);
-        rast_handler()->close(ctx);
+        test_decoder_for(FMT_RAST)->close(ctx);
     }
 }
 
@@ -845,7 +815,7 @@ static void t31_19_cancellation_stops_the_decode(void)
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
     CancelCounter done; done.calls = 0; done.stop_at = 1;
-    LoadStatus st = rast_open("rast_mono.ras", true, counter_cancel, &done, &ctx, &info);
+    LoadStatus st = test_open_fixture("rast_mono.ras", FMT_RAST, true, counter_cancel, &done, &ctx, &info);
     expect(st == LOAD_CANCELLED, "a decode cancelled at the start returned %d", (int)st);
     expect(done.calls == 1, "a decode cancelled at the start checked %d times", done.calls);
     expect(ctx == NULL, "a decode cancelled at the start left a context behind");
@@ -853,7 +823,7 @@ static void t31_19_cancellation_stops_the_decode(void)
     /* Cancelled while the file is being read: the first block is read, the
      * check before the second one trips. */
     done.calls = 0; done.stop_at = 3;
-    st = rast_open("rast_biglen.ras", true, counter_cancel, &done, &ctx, &info);
+    st = test_open_fixture("rast_biglen.ras", FMT_RAST, true, counter_cancel, &done, &ctx, &info);
     expect(st == LOAD_CANCELLED, "a decode cut mid-read returned %d", (int)st);
     expect(done.calls == 3, "the read was cut on its %d-th check", done.calls);
     expect(ctx == NULL, "a cancelled read left a context behind");
@@ -864,18 +834,18 @@ static void t31_19_cancellation_stops_the_decode(void)
     Image out;
     image_init(&out, test_app());
     FrameInfo fi;
-    expect(rast_handler()->first(ctx, &out, true, &fi, counter_cancel, &done) == LOAD_CANCELLED,
+    expect(test_decoder_for(FMT_RAST)->first(ctx, &out, true, &fi, counter_cancel, &done) == LOAD_CANCELLED,
            "the first picture ignored the cancellation");
     expect(done.calls == 1, "the first picture stopped after %d checks", done.calls);
 
     /* Cancelled halfway through the pixel expansion. */
     done.calls = 0; done.stop_at = 5;
-    expect(rast_handler()->first(ctx, &out, true, &fi, counter_cancel, &done) == LOAD_CANCELLED,
+    expect(test_decoder_for(FMT_RAST)->first(ctx, &out, true, &fi, counter_cancel, &done) == LOAD_CANCELLED,
            "the row walk ignored the cancellation");
     expect(done.calls == 5, "the row walk stopped after %d checks", done.calls);
 
     image_fini(&out);
-    rast_handler()->close(ctx);
+    test_decoder_for(FMT_RAST)->close(ctx);
 
     expect(test_image_live_buffers() == baseline, "the cancelled decodes left %d buffers",
            (int)(test_image_live_buffers() - baseline));
@@ -886,7 +856,7 @@ static void t31_19_cancellation_stops_the_decode(void)
 static void t31_20_frame_zero_is_handed_over(void)
 {
     require_fixture_rast_mono_ras();
-    const Loader* l = rast_handler();
+    const Loader* l = test_decoder_for(FMT_RAST);
     long long baseline = test_image_live_buffers();
 
     LoaderCtx* ctx = NULL;

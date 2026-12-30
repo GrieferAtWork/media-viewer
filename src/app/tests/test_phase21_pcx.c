@@ -4,6 +4,7 @@
 
 #include "test_phase21_pcx.h"
 #include "test_core.h"
+#include "test_decoder_utils.h"
 #include "fixtures.h"
 #include "fixtures_pcx.h"
 
@@ -42,47 +43,15 @@
 
 /* ---------------------------------------------------------------- helpers */
 
-static const Loader* pcx_handler(void)
-{
-    const Loader* l = loader_find_format(FMT_PCX);
-    expect(l && loader_decoder_ready(l), "the PCX handler is not wired up");
-    return l;
-}
-
-/* Open a fixture through the PCX handler. */
+/* Open a fixture through the PCX handler and assert the open worked; the reason
+ * of a failure comes from util_last_error(). A test that expects the open to fail
+ * calls `test_open_fixture()` directly. */
 static LoadStatus pcx_open(const char* fixture, bool streaming,
                            CancelCheckFn cancel, void* cookie,
                            LoaderCtx** ctx, LoaderInfo* info)
 {
-    char* path = fixture_path(fixture);
-    MediaProbe probe;
-    const Loader* l = pcx_handler();
-
-    memset(info, 0, sizeof(*info));
-    *ctx = NULL;
-
-    if (!l || !test_mediatype_probe_file(path, &probe)) {
-        expect(false, "the probe of %s failed: %s", fixture, mediatype_error_text(&probe));
-        free(path);
-        return LOAD_ERROR;
-    }
-
-    LoaderOptions opts;
-    opts.stream_frames = streaming;
-    opts.app = test_app();
-
-    ByteSource src;
-    if (!source_open(&probe, &src)) {
-        expect(false, "the stream of %s could not be opened: %s", fixture, util_last_error());
-        free(path);
-        return LOAD_ERROR;
-    }
-
-    LoadStatus st = l->open(&src, &opts, cancel, cookie, ctx, info);
-    source_close(&src);   /* adopted by the context, or left here */
-
-    mediatype_probe_fini(&probe);
-    free(path);
+    LoadStatus st = test_open_fixture(fixture, FMT_PCX, streaming, cancel, cookie, ctx, info);
+    expect(st == LOAD_OK, "%s could not be opened: %s", fixture, util_last_error());
     return st;
 }
 
@@ -172,7 +141,7 @@ static void t21_2_open_reports_geometry(void)
         { "pcx_pages.dcx", 20, 16, 3 },
     };
 
-    const Loader* l = pcx_handler();
+    const Loader* l = test_decoder_for(FMT_PCX);
     for (size_t i = 0; i < countof(cases); ++i) {
         LoaderCtx* ctx;
         LoaderInfo info;
@@ -199,7 +168,7 @@ static void t21_2_open_reports_geometry(void)
 static void t21_3_an_indexed_page_reads_its_palette(void)
 {
     require_fixture_pcx_256_pcx();
-    const Loader* l = pcx_handler();
+    const Loader* l = test_decoder_for(FMT_PCX);
     LoaderCtx* ctx;
     LoaderInfo info;
     if (pcx_open("pcx_256.pcx", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
@@ -230,7 +199,7 @@ static void t21_4_short_pages_use_the_header_palette(void)
         { "pcx_mono.pcx", 22,  6, 14 },
     };
 
-    const Loader* l = pcx_handler();
+    const Loader* l = test_decoder_for(FMT_PCX);
     for (size_t i = 0; i < countof(cases); ++i) {
         LoaderCtx* ctx;
         LoaderInfo info;
@@ -263,7 +232,7 @@ static void t21_5_true_colour_pages_decode(void)
         { "pcx_rgba.pcx", 4, 16, true  },
     };
 
-    const Loader* l = pcx_handler();
+    const Loader* l = test_decoder_for(FMT_PCX);
     for (size_t i = 0; i < countof(cases); ++i) {
         LoaderCtx* ctx;
         LoaderInfo info;
@@ -289,7 +258,7 @@ static void t21_5_true_colour_pages_decode(void)
 static void t21_6_rgb_planes_of_one_bit_each(void)
 {
     require_fixture_pcx_rgi_pcx();
-    const Loader* l = pcx_handler();
+    const Loader* l = test_decoder_for(FMT_PCX);
     LoaderCtx* ctx;
     LoaderInfo info;
     if (pcx_open("pcx_rgi.pcx", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
@@ -312,7 +281,7 @@ static void t21_6_rgb_planes_of_one_bit_each(void)
 static void t21_7_pages_in_order_held_forever(void)
 {
     require_fixture_pcx_pages_dcx();
-    const Loader* l = pcx_handler();
+    const Loader* l = test_decoder_for(FMT_PCX);
     LoaderCtx* ctx;
     LoaderInfo info;
     if (pcx_open("pcx_pages.dcx", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
@@ -357,7 +326,7 @@ static void t21_7_pages_in_order_held_forever(void)
 static void t21_8_pages_keep_their_own_size(void)
 {
     require_fixture_pcx_pages_dcx();
-    const Loader* l = pcx_handler();
+    const Loader* l = test_decoder_for(FMT_PCX);
     LoaderCtx* ctx;
     LoaderInfo info;
     if (pcx_open("pcx_pages.dcx", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
@@ -391,7 +360,7 @@ static void t21_9_pages_are_counted_whatever_the_extension(void)
 {
     require_fixture_pcx_index_dcx();
     require_fixture_pcx_two_pcx();
-    const Loader* l = pcx_handler();
+    const Loader* l = test_decoder_for(FMT_PCX);
 
     /* A file named .pcx that carries two pages. */
     LoaderCtx* ctx;
@@ -420,7 +389,7 @@ static void t21_9_pages_are_counted_whatever_the_extension(void)
      * named. */
     LoaderCtx* bad = NULL;
     LoaderInfo bad_info;
-    LoadStatus st = pcx_open("pcx_index.dcx", true, NULL, NULL, &bad, &bad_info);
+    LoadStatus st = test_open_fixture("pcx_index.dcx", FMT_PCX, true, NULL, NULL, &bad, &bad_info);
     expect(st == LOAD_ERROR, "the DCX with a broken index opened anyway");
     expect(bad == NULL, "a failed open left a context behind");
     expect(strstr(util_last_error(), "index") != NULL,
@@ -432,7 +401,7 @@ static void t21_9_pages_are_counted_whatever_the_extension(void)
 static void t21_10_long_runs_are_split(void)
 {
     require_fixture_pcx_runs_pcx();
-    const Loader* l = pcx_handler();
+    const Loader* l = test_decoder_for(FMT_PCX);
     LoaderCtx* ctx;
     LoaderInfo info;
     if (pcx_open("pcx_runs.pcx", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
@@ -469,7 +438,7 @@ static void t21_11_a_bad_header_reports_why(void)
     for (size_t i = 0; i < countof(cases); ++i) {
         LoaderCtx* ctx = NULL;
         LoaderInfo info;
-        LoadStatus st = pcx_open(cases[i].name, true, NULL, NULL, &ctx, &info);
+        LoadStatus st = test_open_fixture(cases[i].name, FMT_PCX, true, NULL, NULL, &ctx, &info);
 
         expect(st == LOAD_ERROR, "%s opened despite its header", cases[i].name);
         expect(ctx == NULL, "a failed open of %s left a context behind", cases[i].name);
@@ -486,7 +455,7 @@ static void t21_11_a_bad_header_reports_why(void)
 static void t21_12_truncated_data_reports_it(void)
 {
     require_fixture_pcx_cut_pcx();
-    const Loader* l = pcx_handler();
+    const Loader* l = test_decoder_for(FMT_PCX);
     LoaderCtx* ctx;
     LoaderInfo info;
     if (pcx_open("pcx_cut.pcx", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
@@ -514,14 +483,14 @@ static void t21_13_cancellation_stops_the_decode(void)
 {
     require_fixture_pcx_pages_dcx();
     require_fixture_pcx_rgb_pcx();
-    const Loader* l = pcx_handler();
+    const Loader* l = test_decoder_for(FMT_PCX);
 
     /* Cancelled before the file is touched. */
     {
         CancelProbe probe = { 0, 1 };
         LoaderCtx* ctx = NULL;
         LoaderInfo info;
-        expect(pcx_open("pcx_rgb.pcx", true, cancel_after, &probe, &ctx, &info) == LOAD_CANCELLED,
+        expect(test_open_fixture("pcx_rgb.pcx", FMT_PCX, true, cancel_after, &probe, &ctx, &info) == LOAD_CANCELLED,
                "open was not cancelled before reading");
         expect(ctx == NULL, "a cancelled open left a context behind");
     }
@@ -531,7 +500,7 @@ static void t21_13_cancellation_stops_the_decode(void)
         CancelProbe probe = { 0, 2 };
         LoaderCtx* ctx = NULL;
         LoaderInfo info;
-        expect(pcx_open("pcx_rgb.pcx", true, cancel_after, &probe, &ctx, &info) == LOAD_CANCELLED,
+        expect(test_open_fixture("pcx_rgb.pcx", FMT_PCX, true, cancel_after, &probe, &ctx, &info) == LOAD_CANCELLED,
                "open was not cancelled while reading");
         expect(ctx == NULL, "a cancelled open left a context behind");
     }
@@ -572,7 +541,7 @@ static void t21_13_cancellation_stops_the_decode(void)
 static void t21_14_non_streaming_hands_frame_zero_over(void)
 {
     require_fixture_pcx_256_pcx();
-    const Loader* l = pcx_handler();
+    const Loader* l = test_decoder_for(FMT_PCX);
     long long baseline = test_image_live_buffers();
 
     LoaderCtx* ctx;
@@ -629,7 +598,7 @@ static void t21_15_header_beats_extension(void)
 
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
-    expect(pcx_open("not_pcx.pcx", true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
+    expect(test_open_fixture("not_pcx.pcx", FMT_PCX, true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
            "not_pcx.pcx opened as a PCX");
     expect(ctx == NULL, "a rejected PCX left a context behind");
 }

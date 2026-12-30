@@ -3,6 +3,7 @@
 
 #include "test_phase23_jbig.h"
 #include "test_core.h"
+#include "test_decoder_utils.h"
 #include "fixtures.h"
 #include "fixtures_jbig.h"
 
@@ -36,47 +37,15 @@
 
 /* ---------------------------------------------------------------- helpers */
 
-static const Loader* jbig_handler(void)
-{
-    const Loader* l = loader_find_format(FMT_JBIG);
-    expect(l && loader_decoder_ready(l), "the JBIG handler is not wired up");
-    return l;
-}
-
-/* Open a fixture through the libjbig handler. */
+/* Open a fixture through the libjbig handler and assert the open worked; the
+ * reason of a failure comes from util_last_error(). A test that expects the open
+ * to fail calls `test_open_fixture()` directly. */
 static LoadStatus jbig_open(const char* fixture, bool streaming,
                             CancelCheckFn cancel, void* cookie,
                             LoaderCtx** ctx, LoaderInfo* info)
 {
-    char* path = fixture_path(fixture);
-    MediaProbe probe;
-    const Loader* l = jbig_handler();
-
-    memset(info, 0, sizeof(*info));
-    *ctx = NULL;
-
-    if (!l || !test_mediatype_probe_file(path, &probe)) {
-        expect(false, "the probe of %s failed: %s", fixture, mediatype_error_text(&probe));
-        free(path);
-        return LOAD_ERROR;
-    }
-
-    LoaderOptions opts;
-    opts.stream_frames = streaming;
-    opts.app = test_app();
-
-    ByteSource src;
-    if (!source_open(&probe, &src)) {
-        expect(false, "the stream of %s could not be opened: %s", fixture, util_last_error());
-        free(path);
-        return LOAD_ERROR;
-    }
-
-    LoadStatus st = l->open(&src, &opts, cancel, cookie, ctx, info);
-    source_close(&src);   /* adopted by the context, or left here */
-
-    mediatype_probe_fini(&probe);
-    free(path);
+    LoadStatus st = test_open_fixture(fixture, FMT_JBIG, streaming, cancel, cookie, ctx, info);
+    expect(st == LOAD_OK, "%s could not be opened: %s", fixture, util_last_error());
     return st;
 }
 
@@ -105,7 +74,7 @@ static void expect_jbig_pixels(const Image* im, unsigned int seed, int planes,
 static void t23_1_jbig_is_routed_to_libjbig(void)
 {
     require_fixture_jbg_mono_jbg();
-    const Loader* l = jbig_handler();
+    const Loader* l = test_decoder_for(FMT_JBIG);
     expect(strcmp(l->name, "libjbig") == 0, "the JBIG handler is called %s", l->name);
     expect(l->kind == KIND_IMAGE, "the JBIG handler's kind is %s", mediatype_kind_name(l->kind));
     expect(l->open != NULL && l->close != NULL, "the JBIG handler has no open/close");
@@ -150,7 +119,7 @@ static void t23_2_open_reports_geometry(void)
     require_fixture_jbg_plain_jbg();
     require_fixture_jbg_stripes_jbg();
     require_fixture_jbg_wide_jbg();
-    const Loader* l = jbig_handler();
+    const Loader* l = test_decoder_for(FMT_JBIG);
     static const struct { const char* name; int w, h; } cases[] = {
         { "jbg_mono.jbg",    24, 18 },
         { "jbg_wide.jbg",    13,  9 },
@@ -183,7 +152,7 @@ static void t23_2_open_reports_geometry(void)
 static void t23_3_bi_level_picture_decodes(void)
 {
     require_fixture_jbg_mono_jbg();
-    const Loader* l = jbig_handler();
+    const Loader* l = test_decoder_for(FMT_JBIG);
     LoaderCtx* ctx;
     LoaderInfo info;
 
@@ -209,7 +178,7 @@ static void t23_3_bi_level_picture_decodes(void)
 static void t23_4_padded_planes_decode(void)
 {
     require_fixture_jbg_wide_jbg();
-    const Loader* l = jbig_handler();
+    const Loader* l = test_decoder_for(FMT_JBIG);
     LoaderCtx* ctx;
     LoaderInfo info;
 
@@ -234,7 +203,7 @@ static void t23_5_multi_plane_picture_decodes(void)
 {
     require_fixture_jbg_gray8_jbg();
     require_fixture_jbg_gray_jbg();
-    const Loader* l = jbig_handler();
+    const Loader* l = test_decoder_for(FMT_JBIG);
     static const struct { const char* name; int w, h, planes; unsigned int seed; } cases[] = {
         { "jbg_gray.jbg",  16, 12, 4, 32 },
         { "jbg_gray8.jbg",  8,  8, 8, 33 },
@@ -265,7 +234,7 @@ static void t23_5_multi_plane_picture_decodes(void)
 static void t23_6_progressive_layers_decode(void)
 {
     require_fixture_jbg_layers_jbg();
-    const Loader* l = jbig_handler();
+    const Loader* l = test_decoder_for(FMT_JBIG);
     LoaderCtx* ctx;
     LoaderInfo info;
 
@@ -290,7 +259,7 @@ static void t23_7_stripes_and_plain_order_decode(void)
 {
     require_fixture_jbg_plain_jbg();
     require_fixture_jbg_stripes_jbg();
-    const Loader* l = jbig_handler();
+    const Loader* l = test_decoder_for(FMT_JBIG);
     static const struct { const char* name; int w, h; unsigned int seed; } cases[] = {
         { "jbg_stripes.jbg", 20, 16, 35 },
         { "jbg_plain.jbg",   12, 10, 36 },
@@ -324,7 +293,7 @@ static void t23_8_a_cut_picture_reports_it(void)
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
 
-    expect(jbig_open("jbg_cut.jbg", true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
+    expect(test_open_fixture("jbg_cut.jbg", FMT_JBIG, true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
            "jbg_cut.jbg opened as a complete JBIG picture");
     expect(ctx == NULL, "a rejected JBIG left a context behind");
     expect(strstr(util_last_error(), "libjbig") != NULL,
@@ -349,7 +318,7 @@ static void t23_9_not_a_jbig_picture_says_so(void)
 
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
-    expect(jbig_open("not_jbig.jbg", true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
+    expect(test_open_fixture("not_jbig.jbg", FMT_JBIG, true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
            "not_jbig.jbg opened as a JBIG picture");
     expect(ctx == NULL, "a rejected JBIG left a context behind");
 }
@@ -373,7 +342,7 @@ static void t23_10_header_beats_extension(void)
            "jbg_as_txt.txt did not decode: %s", util_last_error());
     expect(info.width == 24 && info.height == 18, "jbg_as_txt.txt reports %dx%d",
            info.width, info.height);
-    jbig_handler()->close(ctx);
+    test_decoder_for(FMT_JBIG)->close(ctx);
     mediatype_probe_fini(&p);
 }
 
@@ -390,7 +359,7 @@ static bool cancel_after(void* cookie)
 static void t23_11_cancellation_stops_the_decode(void)
 {
     require_fixture_jbg_mono_jbg();
-    const Loader* l = jbig_handler();
+    const Loader* l = test_decoder_for(FMT_JBIG);
 
     /* Already cancelled before the first byte is read. */
     LoaderCtx* ctx = NULL;
@@ -398,7 +367,7 @@ static void t23_11_cancellation_stops_the_decode(void)
     CancelProbe always;
     always.calls     = 0;
     always.stop_after = 1;
-    expect(jbig_open("jbg_mono.jbg", true, cancel_after, &always, &ctx, &info) == LOAD_CANCELLED,
+    expect(test_open_fixture("jbg_mono.jbg", FMT_JBIG, true, cancel_after, &always, &ctx, &info) == LOAD_CANCELLED,
            "a JBIG open with an already-cancelled predicate returned another status");
     expect(ctx == NULL, "a cancelled open left a context behind");
 
@@ -407,7 +376,7 @@ static void t23_11_cancellation_stops_the_decode(void)
     CancelProbe probe;
     probe.calls     = 0;
     probe.stop_after = 2;
-    expect(jbig_open("jbg_mono.jbg", true, cancel_after, &probe, &ctx, &info) == LOAD_CANCELLED,
+    expect(test_open_fixture("jbg_mono.jbg", FMT_JBIG, true, cancel_after, &probe, &ctx, &info) == LOAD_CANCELLED,
            "a JBIG open cancelled mid-stream was not reported as cancelled");
     expect(ctx == NULL, "a cancelled open left a context behind");
     expect(probe.calls >= 2, "the predicate was consulted %d times", probe.calls);
@@ -437,7 +406,7 @@ static void t23_11_cancellation_stops_the_decode(void)
 static void t23_12_non_streaming_hands_the_picture_over(void)
 {
     require_fixture_jbg_mono_jbg();
-    const Loader* l = jbig_handler();
+    const Loader* l = test_decoder_for(FMT_JBIG);
     long long baseline = test_image_live_buffers();
 
     LoaderCtx* ctx;

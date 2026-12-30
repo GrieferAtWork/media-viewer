@@ -2,6 +2,7 @@
 
 #include "test_phase28_jxr.h"
 #include "test_core.h"
+#include "test_decoder_utils.h"
 #include "fixtures.h"
 #include "fixtures_jxr.h"
 
@@ -44,54 +45,22 @@
 
 /* ------------------------------------------------------------- fixture list */
 
-static const Loader* jxr_handler(void)
-{
-    const Loader* l = loader_find_format(FMT_JXR);
-    expect(l && loader_decoder_ready(l), "the libjxr handler is not wired up");
-    return l;
-}
-
-/* Open a fixture through the libjxr reader. */
+/* Open a fixture through the libjxr reader and assert the open worked; the reason
+ * of a failure comes from util_last_error(). A test that expects the open to fail
+ * calls `test_open_fixture()` directly. */
 static LoadStatus jxr_open(const char* fixture, bool streaming,
                            CancelCheckFn cancel, void* cookie,
                            LoaderCtx** ctx, LoaderInfo* info)
 {
-    char* path = fixture_path(fixture);
-    MediaProbe probe;
-    const Loader* l = jxr_handler();
-
-    memset(info, 0, sizeof(*info));
-    *ctx = NULL;
-
-    if (!l || !test_mediatype_probe_file(path, &probe)) {
-        expect(false, "the probe of %s failed: %s", fixture, mediatype_error_text(&probe));
-        free(path);
-        return LOAD_ERROR;
-    }
-
-    LoaderOptions opts;
-    opts.stream_frames = streaming;
-    opts.app = test_app();
-
-    ByteSource src;
-    if (!source_open(&probe, &src)) {
-        expect(false, "the stream of %s could not be opened: %s", fixture, util_last_error());
-        free(path);
-        return LOAD_ERROR;
-    }
-
-    LoadStatus st = l->open(&src, &opts, cancel, cookie, ctx, info);
-    source_close(&src);   /* adopted by the context, or left here */
-
-    mediatype_probe_fini(&probe);
-    free(path);
+    LoadStatus st = test_open_fixture(fixture, FMT_JXR, streaming, cancel, cookie, ctx, info);
+    expect(st == LOAD_OK, "%s could not be opened: %s", fixture, util_last_error());
     return st;
 }
 
 /* Decode a fixture into `out`; returns false when the decode failed. */
 static bool jxr_decode_fixture(const char* fixture, Image* out)
 {
-    const Loader* l = jxr_handler();
+    const Loader* l = test_decoder_for(FMT_JXR);
     LoaderCtx* ctx;
     LoaderInfo info;
     FrameInfo fi;
@@ -139,7 +108,7 @@ static bool counter_cancel(void* cookie)
 
 static void t28_1_jxr_is_routed_to_libjxr(void)
 {
-    const Loader* l = jxr_handler();
+    const Loader* l = test_decoder_for(FMT_JXR);
     expect(strcmp(l->name, "libjxr") == 0, "the JPEG XR handler is called %s", l->name);
     expect(l->kind == KIND_IMAGE, "the JPEG XR handler's kind is %s",
            mediatype_kind_name(l->kind));
@@ -252,7 +221,7 @@ static void t28_3_open_reports_geometry(void)
         expect(info.loops >= 1, "%s reports %d loops", cases[i].name, info.loops);
         expect(info.can_seek, "%s is not seekable", cases[i].name);
 
-        jxr_handler()->close(ctx);
+        test_decoder_for(FMT_JXR)->close(ctx);
     }
 }
 
@@ -323,7 +292,7 @@ static void t28_8_a_container_without_pixels_reports(void)
     require_fixture_jxr_head_only_jxr();
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
-    expect(jxr_open("jxr_head_only.jxr", true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
+    expect(test_open_fixture("jxr_head_only.jxr", FMT_JXR, true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
            "jxr_head_only.jxr opened as a JPEG XR picture");
     expect(strstr(util_last_error(), "JPEG XR") != NULL,
            "the error for jxr_head_only.jxr is \"%s\"", util_last_error());
@@ -337,7 +306,7 @@ static void t28_9_cut_tile_data_reports(void)
     require_fixture_jxr_cut_jxr();
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
-    expect(jxr_open("jxr_cut.jxr", true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
+    expect(test_open_fixture("jxr_cut.jxr", FMT_JXR, true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
            "jxr_cut.jxr opened as a JPEG XR picture");
     expect(strstr(util_last_error(), "JPEG XR") != NULL,
            "the error for jxr_cut.jxr is \"%s\"", util_last_error());
@@ -361,7 +330,7 @@ static void t28_10_not_a_container_says_so(void)
 
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
-    expect(jxr_open("not_jxr.jxr", true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
+    expect(test_open_fixture("not_jxr.jxr", FMT_JXR, true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
            "not_jxr.jxr opened as a JPEG XR picture");
     expect(strstr(util_last_error(), "JPEG XR") != NULL,
            "the error for not_jxr.jxr is \"%s\"", util_last_error());
@@ -415,11 +384,11 @@ static void t28_12_the_wdp_and_hdp_names_are_read(void)
         Image im;
         image_init(&im, test_app());
         FrameInfo fi;
-        expect(jxr_handler()->first(ctx, &im, true, &fi, NULL, NULL) == LOAD_OK,
+        expect(test_decoder_for(FMT_JXR)->first(ctx, &im, true, &fi, NULL, NULL) == LOAD_OK,
                "%s produced no frame: %s", names[i], util_last_error());
         expect_jxr_pixels(&im, &JXR_RGB, names[i]);
         image_fini(&im);
-        jxr_handler()->close(ctx);
+        test_decoder_for(FMT_JXR)->close(ctx);
     }
 }
 
@@ -434,14 +403,14 @@ static void t28_13_cancellation_stops_the_decode(void)
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
     CancelCounter done; done.calls = 0; done.stop_at = 1;
-    LoadStatus st = jxr_open("jxr_rgb.jxr", true, counter_cancel, &done, &ctx, &info);
+    LoadStatus st = test_open_fixture("jxr_rgb.jxr", FMT_JXR, true, counter_cancel, &done, &ctx, &info);
     expect(st == LOAD_CANCELLED, "a cancelled open returned %d", (int)st);
     expect(ctx == NULL, "a cancelled open left a context behind");
 
     /* Cancelled partway through the container read. */
     CancelCounter mid; mid.calls = 0; mid.stop_at = 3;
     ctx = NULL;
-    st = jxr_open("jxr_rgb.jxr", true, counter_cancel, &mid, &ctx, &info);
+    st = test_open_fixture("jxr_rgb.jxr", FMT_JXR, true, counter_cancel, &mid, &ctx, &info);
     expect(st == LOAD_CANCELLED, "a decode cut mid-file returned %d", (int)st);
     expect(mid.calls == 3, "the decode was cut on its %d-th check", mid.calls);
     expect(ctx == NULL, "a cancelled decode left a context behind");
@@ -454,7 +423,7 @@ static void t28_13_cancellation_stops_the_decode(void)
 static void t28_14_a_still_is_held_and_has_no_next(void)
 {
     require_fixture_jxr_rgb_jxr();
-    const Loader* l = jxr_handler();
+    const Loader* l = test_decoder_for(FMT_JXR);
     long long baseline = test_image_live_buffers();
 
     LoaderCtx* ctx = NULL;

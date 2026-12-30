@@ -3,6 +3,7 @@
 
 #include "test_phase26_jxl.h"
 #include "test_core.h"
+#include "test_decoder_utils.h"
 #include "fixtures.h"
 
 #include <stdio.h>
@@ -40,47 +41,15 @@
 
 /* ------------------------------------------------------------- fixture list */
 
-static const Loader* jxl_handler(void)
-{
-    const Loader* l = loader_find_format(FMT_JXL);
-    expect(l && loader_decoder_ready(l), "the JPEG XL handler is not wired up");
-    return l;
-}
-
-/* Open a fixture through the libjxl handler. */
+/* Open a fixture through the libjxl handler and assert the open worked; the
+ * reason of a failure comes from util_last_error(). A test that expects the open
+ * to fail calls `test_open_fixture()` directly. */
 static LoadStatus jxl_open(const char* fixture, bool streaming,
                            CancelCheckFn cancel, void* cookie,
                            LoaderCtx** ctx, LoaderInfo* info)
 {
-    char* path = fixture_path(fixture);
-    MediaProbe probe;
-    const Loader* l = jxl_handler();
-
-    memset(info, 0, sizeof(*info));
-    *ctx = NULL;
-
-    if (!l || !test_mediatype_probe_file(path, &probe)) {
-        expect(false, "the probe of %s failed: %s", fixture, mediatype_error_text(&probe));
-        free(path);
-        return LOAD_ERROR;
-    }
-
-    LoaderOptions opts;
-    opts.stream_frames = streaming;
-    opts.app = test_app();
-
-    ByteSource src;
-    if (!source_open(&probe, &src)) {
-        expect(false, "the stream of %s could not be opened: %s", fixture, util_last_error());
-        free(path);
-        return LOAD_ERROR;
-    }
-
-    LoadStatus st = l->open(&src, &opts, cancel, cookie, ctx, info);
-    source_close(&src);   /* adopted by the context, or left here */
-
-    mediatype_probe_fini(&probe);
-    free(path);
+    LoadStatus st = test_open_fixture(fixture, FMT_JXL, streaming, cancel, cookie, ctx, info);
+    expect(st == LOAD_OK, "%s could not be opened: %s", fixture, util_last_error());
     return st;
 }
 
@@ -96,7 +65,7 @@ static void jxl_release_layers(FrameInfo* fi)
 /* Decode a fixture into `out`; returns false when the decode failed. */
 static bool jxl_decode_fixture(const char* fixture, Image* out)
 {
-    const Loader* l = jxl_handler();
+    const Loader* l = test_decoder_for(FMT_JXL);
     LoaderCtx* ctx;
     LoaderInfo info;
     FrameInfo fi; memset(&fi, 0, sizeof fi);
@@ -154,7 +123,7 @@ static void expect_jxl_gray(const Image* im, unsigned int seed, const char* what
 
 static void t26_1_jxl_is_routed_to_libjxl(void)
 {
-    const Loader* l = jxl_handler();
+    const Loader* l = test_decoder_for(FMT_JXL);
     expect(strcmp(l->name, "libjxl") == 0, "the JPEG XL handler is called %s", l->name);
     expect(l->kind == KIND_IMAGE, "the JPEG XL handler's kind is %s",
            mediatype_kind_name(l->kind));
@@ -217,7 +186,7 @@ static void t26_3_open_reports_geometry(void)
     require_fixture_jxl_gray_jxl();
     require_fixture_jxl_rgb_jxl();
     require_fixture_jxl_rgba_jxl();
-    const Loader* l = jxl_handler();
+    const Loader* l = test_decoder_for(FMT_JXL);
     static const struct { const char* name; int w, h; } cases[] = {
         { "jxl_rgb.jxl",       40, 30 },
         { "jxl_gray.jxl",      24, 18 },
@@ -307,12 +276,12 @@ static void t26_8_cut_codestream_reports_it(void)
 {
     require_fixture_jxl_cut_jxl();
     require_fixture_jxl_head_only_jxl();
-    const Loader* l = jxl_handler();
+    const Loader* l = test_decoder_for(FMT_JXL);
 
     /* No codestream at all: open itself fails. */
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
-    expect(jxl_open("jxl_head_only.jxl", true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
+    expect(test_open_fixture("jxl_head_only.jxl", FMT_JXL, true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
            "jxl_head_only.jxl opened as a JPEG XL image");
     expect(strstr(util_last_error(), "JPEG XL") != NULL,
            "the error for jxl_head_only.jxl is \"%s\"", util_last_error());
@@ -359,7 +328,7 @@ static void t26_9_not_a_codestream_says_so(void)
 
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
-    expect(jxl_open("not_jxl.jxl", true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
+    expect(test_open_fixture("not_jxl.jxl", FMT_JXL, true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
            "not_jxl.jxl opened as a JPEG XL image");
     expect(strstr(util_last_error(), "JPEG XL") != NULL,
            "the error for not_jxl.jxl is \"%s\"", util_last_error());
@@ -390,7 +359,7 @@ static void t26_10_header_beats_extension(void)
            "jxl_as_txt.txt did not decode: %s", util_last_error());
     expect(info.width == 24 && info.height == 18, "jxl_as_txt.txt reports %dx%d",
            info.width, info.height);
-    jxl_handler()->close(ctx);
+    test_decoder_for(FMT_JXL)->close(ctx);
     mediatype_probe_fini(&p);
 }
 
@@ -407,7 +376,7 @@ static bool cancel_after(void* cookie)
 static void t26_11_cancellation_stops_the_decode(void)
 {
     require_fixture_jxl_rgb_jxl();
-    const Loader* l = jxl_handler();
+    const Loader* l = test_decoder_for(FMT_JXL);
 
     /* Already cancelled before the first byte is read. */
     LoaderCtx* ctx = NULL;
@@ -415,7 +384,7 @@ static void t26_11_cancellation_stops_the_decode(void)
     CancelProbe always;
     always.calls     = 0;
     always.stop_after = 1;
-    expect(jxl_open("jxl_rgb.jxl", true, cancel_after, &always, &ctx, &info) == LOAD_CANCELLED,
+    expect(test_open_fixture("jxl_rgb.jxl", FMT_JXL, true, cancel_after, &always, &ctx, &info) == LOAD_CANCELLED,
            "a JPEG XL open with an already-cancelled predicate returned another status");
     expect(ctx == NULL, "a cancelled open left a context behind");
 
@@ -423,7 +392,7 @@ static void t26_11_cancellation_stops_the_decode(void)
     CancelProbe probe;
     probe.calls     = 0;
     probe.stop_after = 3;
-    expect(jxl_open("jxl_rgb.jxl", true, cancel_after, &probe, &ctx, &info) == LOAD_CANCELLED,
+    expect(test_open_fixture("jxl_rgb.jxl", FMT_JXL, true, cancel_after, &probe, &ctx, &info) == LOAD_CANCELLED,
            "a JPEG XL open cancelled mid-stream was not reported as cancelled");
     expect(ctx == NULL, "a cancelled open left a context behind");
     expect(probe.calls >= 3, "the predicate was consulted %d times", probe.calls);
@@ -453,7 +422,7 @@ static void t26_11_cancellation_stops_the_decode(void)
 static void t26_12_a_still_is_held_and_has_no_next(void)
 {
     require_fixture_jxl_rgb_jxl();
-    const Loader* l = jxl_handler();
+    const Loader* l = test_decoder_for(FMT_JXL);
     long long baseline = test_image_live_buffers();
 
     LoaderCtx* ctx = NULL;
@@ -500,7 +469,7 @@ static void thumb_count(void* cookie, Image* thumb)
 static void t26_13_no_preview_offers_no_thumbnail(void)
 {
     require_fixture_jxl_rgb_jxl();
-    const Loader* l = jxl_handler();
+    const Loader* l = test_decoder_for(FMT_JXL);
     long long baseline = test_image_live_buffers();
 
     LoaderCtx* ctx = NULL;
@@ -550,7 +519,7 @@ static void thumb_check_seed(void* cookie, Image* thumb)
 static void t26_15_a_preview_is_a_thumbnail(void)
 {
     require_fixture_jxl_thumb_jxl();
-    const Loader* l = jxl_handler();
+    const Loader* l = test_decoder_for(FMT_JXL);
     long long baseline = test_image_live_buffers();
 
     LoaderCtx* ctx = NULL;
@@ -587,7 +556,7 @@ static void t26_15_a_preview_is_a_thumbnail(void)
 static void t26_16_an_animation_walks_its_frames(void)
 {
     require_fixture_jxl_anim_jxl();
-    const Loader* l = jxl_handler();
+    const Loader* l = test_decoder_for(FMT_JXL);
     long long baseline = test_image_live_buffers();
 
     LoaderCtx* ctx = NULL;
@@ -642,7 +611,7 @@ static void t26_16_an_animation_walks_its_frames(void)
 static void t26_17_seek_lands_on_the_right_frame(void)
 {
     require_fixture_jxl_anim_thumb_jxl();
-    const Loader* l = jxl_handler();
+    const Loader* l = test_decoder_for(FMT_JXL);
     long long baseline = test_image_live_buffers();
 
     LoaderCtx* ctx = NULL;

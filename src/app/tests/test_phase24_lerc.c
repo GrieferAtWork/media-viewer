@@ -3,6 +3,7 @@
 
 #include "test_phase24_lerc.h"
 #include "test_core.h"
+#include "test_decoder_utils.h"
 #include "fixtures.h"
 #include "fixtures_lerc.h"
 
@@ -38,54 +39,22 @@
 
 /* ---------------------------------------------------------------- helpers */
 
-static const Loader* lerc_handler(void)
-{
-    const Loader* l = loader_find_format(FMT_LERC);
-    expect(l && loader_decoder_ready(l), "the Lerc handler is not wired up");
-    return l;
-}
-
-/* Open a fixture through the liblerc handler. */
+/* Open a fixture through the liblerc handler and assert the open worked; the
+ * reason of a failure comes from util_last_error(). A test that expects the open
+ * to fail calls `test_open_fixture()` directly. */
 static LoadStatus lerc_open(const char* fixture, bool streaming,
                             CancelCheckFn cancel, void* cookie,
                             LoaderCtx** ctx, LoaderInfo* info)
 {
-    char* path = fixture_path(fixture);
-    MediaProbe probe;
-    const Loader* l = lerc_handler();
-
-    memset(info, 0, sizeof(*info));
-    *ctx = NULL;
-
-    if (!l || !test_mediatype_probe_file(path, &probe)) {
-        expect(false, "the probe of %s failed: %s", fixture, mediatype_error_text(&probe));
-        free(path);
-        return LOAD_ERROR;
-    }
-
-    LoaderOptions opts;
-    opts.stream_frames = streaming;
-    opts.app = test_app();
-
-    ByteSource src;
-    if (!source_open(&probe, &src)) {
-        expect(false, "the stream of %s could not be opened: %s", fixture, util_last_error());
-        free(path);
-        return LOAD_ERROR;
-    }
-
-    LoadStatus st = l->open(&src, &opts, cancel, cookie, ctx, info);
-    source_close(&src);   /* adopted by the context, or left here */
-
-    mediatype_probe_fini(&probe);
-    free(path);
+    LoadStatus st = test_open_fixture(fixture, FMT_LERC, streaming, cancel, cookie, ctx, info);
+    expect(st == LOAD_OK, "%s could not be opened: %s", fixture, util_last_error());
     return st;
 }
 
 /* Decode a fixture into `out`; returns false when the decode failed. */
 static bool lerc_decode_fixture(const char* fixture, Image* out)
 {
-    const Loader* l = lerc_handler();
+    const Loader* l = test_decoder_for(FMT_LERC);
     LoaderCtx* ctx;
     LoaderInfo info;
     FrameInfo fi;
@@ -160,7 +129,7 @@ static void expect_lerc_ramp(const Image* im, int axis, int steps, const char* w
 static void t24_1_lerc_is_routed_to_liblerc(void)
 {
     require_fixture_lerc_rgb_lerc2();
-    const Loader* l = lerc_handler();
+    const Loader* l = test_decoder_for(FMT_LERC);
     expect(strcmp(l->name, "liblerc") == 0, "the Lerc handler is called %s", l->name);
     expect(l->kind == KIND_IMAGE, "the Lerc handler's kind is %s",
            mediatype_kind_name(l->kind));
@@ -208,7 +177,7 @@ static void t24_2_open_reports_geometry(void)
     require_fixture_lerc_planar_lerc2();
     require_fixture_lerc_rgb_lerc2();
     require_fixture_lerc_rgba_lerc2();
-    const Loader* l = lerc_handler();
+    const Loader* l = test_decoder_for(FMT_LERC);
     static const struct { const char* name; int w, h; } cases[] = {
         { "lerc_rgb.lerc2",    24, 18 },
         { "lerc_gray.lerc2",   16, 12 },
@@ -410,7 +379,7 @@ static void t24_11_a_cut_blob_reports_it(void)
     for (int i = 0; i < (int)countof(names); ++i) {
         LoaderCtx* ctx = NULL;
         LoaderInfo info;
-        expect(lerc_open(names[i], true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
+        expect(test_open_fixture(names[i], FMT_LERC, true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
                "%s opened as a complete Lerc image", names[i]);
         expect(ctx == NULL, "a rejected Lerc blob left a context behind");
         expect(strstr(util_last_error(), "liblerc") != NULL,
@@ -437,7 +406,7 @@ static void t24_12_not_a_lerc_blob_says_so(void)
 
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
-    expect(lerc_open("not_lerc.lerc2", true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
+    expect(test_open_fixture("not_lerc.lerc2", FMT_LERC, true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
            "not_lerc.lerc2 opened as a Lerc image");
     expect(ctx == NULL, "a rejected Lerc blob left a context behind");
 }
@@ -462,7 +431,7 @@ static void t24_13_header_beats_extension(void)
            "lerc_as_txt.txt did not decode: %s", util_last_error());
     expect(info.width == 16 && info.height == 12, "lerc_as_txt.txt reports %dx%d",
            info.width, info.height);
-    lerc_handler()->close(ctx);
+    test_decoder_for(FMT_LERC)->close(ctx);
     mediatype_probe_fini(&p);
 }
 
@@ -479,7 +448,7 @@ static bool cancel_after(void* cookie)
 static void t24_14_cancellation_stops_the_decode(void)
 {
     require_fixture_lerc_rgb_lerc2();
-    const Loader* l = lerc_handler();
+    const Loader* l = test_decoder_for(FMT_LERC);
 
     /* Already cancelled before the first byte is read. */
     LoaderCtx* ctx = NULL;
@@ -487,7 +456,7 @@ static void t24_14_cancellation_stops_the_decode(void)
     CancelProbe always;
     always.calls     = 0;
     always.stop_after = 1;
-    expect(lerc_open("lerc_rgb.lerc2", true, cancel_after, &always, &ctx, &info) == LOAD_CANCELLED,
+    expect(test_open_fixture("lerc_rgb.lerc2", FMT_LERC, true, cancel_after, &always, &ctx, &info) == LOAD_CANCELLED,
            "a Lerc open with an already-cancelled predicate returned another status");
     expect(ctx == NULL, "a cancelled open left a context behind");
 
@@ -496,7 +465,7 @@ static void t24_14_cancellation_stops_the_decode(void)
     CancelProbe probe;
     probe.calls     = 0;
     probe.stop_after = 2;
-    expect(lerc_open("lerc_rgb.lerc2", true, cancel_after, &probe, &ctx, &info) == LOAD_CANCELLED,
+    expect(test_open_fixture("lerc_rgb.lerc2", FMT_LERC, true, cancel_after, &probe, &ctx, &info) == LOAD_CANCELLED,
            "a Lerc open cancelled mid-stream was not reported as cancelled");
     expect(ctx == NULL, "a cancelled open left a context behind");
     expect(probe.calls >= 2, "the predicate was consulted %d times", probe.calls);
@@ -526,7 +495,7 @@ static void t24_14_cancellation_stops_the_decode(void)
 static void t24_15_non_streaming_hands_the_picture_over(void)
 {
     require_fixture_lerc_rgb_lerc2();
-    const Loader* l = lerc_handler();
+    const Loader* l = test_decoder_for(FMT_LERC);
     long long baseline = test_image_live_buffers();
 
     LoaderCtx* ctx = NULL;

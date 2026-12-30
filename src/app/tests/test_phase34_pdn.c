@@ -2,6 +2,7 @@
 
 #include "test_phase34_pdn.h"
 #include "test_core.h"
+#include "test_decoder_utils.h"
 #include "fixtures.h"
 #include "fixtures_pdn.h"
 
@@ -45,53 +46,22 @@
 
 /* ------------------------------------------------------------- fixture helpers */
 
-static const Loader* pdn_handler(void)
-{
-    const Loader* l = loader_find_format(FMT_PDN);
-    expect(l && loader_decoder_ready(l), "the pdn handler is not wired up");
-    return l;
-}
-
+/* Open a fixture through the pdn handler and assert the open worked; the reason of
+ * a failure comes from util_last_error(). A test that expects the open to fail calls
+ * `test_open_fixture()` directly. */
 static LoadStatus pdn_open(const char* fixture, bool streaming,
                            CancelCheckFn cancel, void* cookie,
                            LoaderCtx** ctx, LoaderInfo* info)
 {
-    char* path = fixture_path(fixture);
-    MediaProbe probe;
-    const Loader* l = pdn_handler();
-
-    memset(info, 0, sizeof(*info));
-    *ctx = NULL;
-
-    if (!l || !test_mediatype_probe_file(path, &probe)) {
-        expect(false, "the probe of %s failed: %s", fixture, mediatype_error_text(&probe));
-        free(path);
-        return LOAD_ERROR;
-    }
-
-    LoaderOptions opts;
-    opts.stream_frames = streaming;
-    opts.app = test_app();
-
-    ByteSource src;
-    if (!source_open(&probe, &src)) {
-        expect(false, "the stream of %s could not be opened: %s", fixture, util_last_error());
-        free(path);
-        return LOAD_ERROR;
-    }
-
-    LoadStatus st = l->open(&src, &opts, cancel, cookie, ctx, info);
-    source_close(&src);   /* adopted by the context, or left here */
-
-    mediatype_probe_fini(&probe);
-    free(path);
+    LoadStatus st = test_open_fixture(fixture, FMT_PDN, streaming, cancel, cookie, ctx, info);
+    expect(st == LOAD_OK, "%s could not be opened: %s", fixture, util_last_error());
     return st;
 }
 
 /* The composited picture of a fixture; false when the reader refused it. */
 static bool pdn_picture(const char* fixture, Image* out)
 {
-    const Loader* l = pdn_handler();
+    const Loader* l = test_decoder_for(FMT_PDN);
     LoaderCtx* ctx;
     LoaderInfo info;
     FrameInfo fi;
@@ -165,7 +135,7 @@ static void thumb_check_seed(void* cookie, Image* thumb)
 
 static void t34_1_pdn_names_route_to_the_reader(void)
 {
-    const Loader* l = pdn_handler();
+    const Loader* l = test_decoder_for(FMT_PDN);
     expect(strcmp(l->name, "pdn reader") == 0, "the pdn handler is called %s", l->name);
     expect(l->kind == KIND_IMAGE, "the pdn handler's kind is %s",
            mediatype_kind_name(l->kind));
@@ -261,7 +231,7 @@ static void t34_3_open_reports_the_geometry(void)
         expect(info.frames == 1, "%s reports %d frames", cases[i].name, info.frames);
         expect(info.loops == 1, "%s loops %d times", cases[i].name, info.loops);
 
-        pdn_handler()->close(ctx);
+        test_decoder_for(FMT_PDN)->close(ctx);
     }
 }
 
@@ -270,7 +240,7 @@ static void t34_3_open_reports_the_geometry(void)
 static void t34_4_the_header_preview_is_a_thumbnail(void)
 {
     require_fixture_pdn_one();
-    const Loader* l = pdn_handler();
+    const Loader* l = test_decoder_for(FMT_PDN);
     long long baseline = test_image_live_buffers();
 
     LoaderCtx* ctx = NULL;
@@ -297,7 +267,7 @@ static void t34_5_a_missing_preview_offers_no_thumbnail(void)
 {
     require_fixture_pdn_no_thumb();
     require_fixture_pdn_bad_thumb();
-    const Loader* l = pdn_handler();
+    const Loader* l = test_decoder_for(FMT_PDN);
     long long baseline = test_image_live_buffers();
 
     static const char* names[] = { "pdn_no_thumb.pdn", "pdn_bad_thumb.pdn" };
@@ -475,11 +445,11 @@ static void t34_16_an_alpha_layer_premultiplies(void)
 
 static void expect_pdn_refuses(const char* name)
 {
-    const Loader* l = pdn_handler();
+    const Loader* l = test_decoder_for(FMT_PDN);
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
 
-    LoadStatus st = pdn_open(name, true, NULL, NULL, &ctx, &info);
+    LoadStatus st = test_open_fixture(name, FMT_PDN, true, NULL, NULL, &ctx, &info);
     if (st == LOAD_OK) st = l->load(ctx, NULL, NULL, NULL, NULL);
     if (ctx) l->close(ctx);
 
@@ -537,15 +507,15 @@ static void t34_19_cancellation_stops_the_read(void)
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
     CancelCounter c; c.calls = 0; c.stop_at = 1;
-    expect(pdn_open("pdn_one.pdn", true, counter_cancel, &c, &ctx, &info) == LOAD_CANCELLED,
+    expect(test_open_fixture("pdn_one.pdn", FMT_PDN, true, counter_cancel, &c, &ctx, &info) == LOAD_CANCELLED,
            "the pdn read ignored the cancellation");
     expect(ctx == NULL, "a cancelled read left a context behind");
 
     c.calls = 0; c.stop_at = 2;
     if (pdn_open("pdn_one.pdn", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
-    expect(pdn_handler()->load(ctx, NULL, NULL, counter_cancel, &c) == LOAD_CANCELLED,
+    expect(test_decoder_for(FMT_PDN)->load(ctx, NULL, NULL, counter_cancel, &c) == LOAD_CANCELLED,
            "the surface read ignored the cancellation");
-    pdn_handler()->close(ctx);
+    test_decoder_for(FMT_PDN)->close(ctx);
 
     expect(test_image_live_buffers() == baseline, "the cancelled reads left %d buffers",
            (int)(test_image_live_buffers() - baseline));

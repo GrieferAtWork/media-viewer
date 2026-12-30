@@ -2,6 +2,7 @@
 //
 #include "test_phase20_raw.h"
 #include "test_core.h"
+#include "test_decoder_utils.h"
 #include "fixtures.h"
 #include "fixtures_raw.h"
 
@@ -23,46 +24,15 @@
 
 /* ---------------------------------------------------------------- helpers */
 
-static const Loader* raw_handler(void)
-{
-    const Loader* l = loader_find_format(FMT_RAW);
-    expect(l && loader_decoder_ready(l), "the libraw handler is not wired up");
-    return l;
-}
-
-/* Open a fixture through the libraw handler. */
+/* Open a fixture through the handler for FMT_RAW and assert the open worked; the
+ * reason of a failure comes from util_last_error(). A test that expects the open
+ * to fail calls `test_open_fixture()` directly. */
 static LoadStatus raw_open(const char* fixture, bool streaming,
                            CancelCheckFn cancel, void* cookie,
                            LoaderCtx** ctx, LoaderInfo* info)
 {
-    char* path = fixture_path(fixture);
-    MediaProbe probe;
-    const Loader* l = raw_handler();
-
-    memset(info, 0, sizeof(*info));
-    *ctx = NULL;
-
-    if (!l || !test_mediatype_probe_file(path, &probe)) {
-        expect(false, "the probe of %s failed: %s", fixture, mediatype_error_text(&probe));
-        free(path);
-        return LOAD_ERROR;
-    }
-
-    LoaderOptions opts;
-    opts.stream_frames = streaming;
-    opts.app = test_app();
-
-    ByteSource src;
-    if (!source_open(&probe, &src)) {
-        expect(false, "the stream of %s could not be opened: %s", fixture, util_last_error());
-        free(path);
-        return LOAD_ERROR;
-    }
-    LoadStatus st = l->open(&src, &opts, cancel, cookie, ctx, info);
-    source_close(&src);   /* adopted by the context, or left here */
-
-    mediatype_probe_fini(&probe);
-    free(path);
+    LoadStatus st = test_open_fixture(fixture, FMT_RAW, streaming, cancel, cookie, ctx, info);
+    expect(st == LOAD_OK, "%s could not be opened: %s", fixture, util_last_error());
     return st;
 }
 
@@ -157,7 +127,7 @@ static void t20_2_a_raw_file_open_with_its_geometry(void)
         expect(info.loops  == 1, "%s reports %d plays", cases[i].name, info.loops);
         expect(!info.can_seek, "%s is addressable by frame index", cases[i].name);
 
-        const Loader* l = raw_handler();
+        const Loader* l = test_decoder_for(FMT_RAW);
         Image out;
         image_init(&out, test_app());
         FrameInfo fi;
@@ -183,7 +153,7 @@ static void t20_3_each_band_of_the_raw_plane_is_one_colour(void)
 {
     require_fixture_raw_bands_dng();
     const int w = 64, h = 48, bands = 4;
-    const Loader* l = raw_handler();
+    const Loader* l = test_decoder_for(FMT_RAW);
 
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -251,7 +221,7 @@ static void t20_3_each_band_of_the_raw_plane_is_one_colour(void)
 static void t20_4_a_bitmap_preview_is_shown_as_a_thumbnail(void)
 {
     require_fixture_raw_bands_dng();
-    const Loader* l = raw_handler();
+    const Loader* l = test_decoder_for(FMT_RAW);
 
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -297,7 +267,7 @@ static void t20_4_a_bitmap_preview_is_shown_as_a_thumbnail(void)
 static void t20_5_a_raw_file_without_a_preview_has_no_thumbnail(void)
 {
     require_fixture_raw_plain_dng();
-    const Loader* l = raw_handler();
+    const Loader* l = test_decoder_for(FMT_RAW);
 
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -321,19 +291,19 @@ static void t20_5_a_raw_file_without_a_preview_has_no_thumbnail(void)
 static void t20_6_cancellation_stops_the_decode(void)
 {
     require_fixture_raw_bands_dng();
-    const Loader* l = raw_handler();
+    const Loader* l = test_decoder_for(FMT_RAW);
     LoaderCtx* ctx;
     LoaderInfo info;
     LoadStatus st;
 
     /* Cancelled before anything is read. */
     CancelProbe before = { 0, 1 };
-    st = raw_open("raw_bands.dng", true, cancel_after, &before, &ctx, &info);
+    st = test_open_fixture("raw_bands.dng", FMT_RAW, true, cancel_after, &before, &ctx, &info);
     expect(st == LOAD_CANCELLED, "open with the cancel flag set returned %d", (int)st);
 
     /* Cancelled while the file is being read into memory. */
     CancelProbe during = { 0, 2 };
-    st = raw_open("raw_bands.dng", true, cancel_after, &during, &ctx, &info);
+    st = test_open_fixture("raw_bands.dng", FMT_RAW, true, cancel_after, &during, &ctx, &info);
     expect(st == LOAD_CANCELLED, "reading with the cancel flag set returned %d", (int)st);
 
     /* Cancelled inside the library: the predicate answers LibRaw's progress
@@ -375,7 +345,7 @@ static void t20_6_cancellation_stops_the_decode(void)
 static void t20_7_a_truncated_raw_file_reports_why(void)
 {
     require_fixture_raw_short_dng();
-    const Loader* l = raw_handler();
+    const Loader* l = test_decoder_for(FMT_RAW);
 
     LoaderCtx* ctx;
     LoaderInfo info;
@@ -403,7 +373,7 @@ static void t20_7_a_truncated_raw_file_reports_why(void)
 static void t20_8_non_streaming_hands_frame_zero_to_the_caller(void)
 {
     require_fixture_raw_bands_dng();
-    const Loader* l = raw_handler();
+    const Loader* l = test_decoder_for(FMT_RAW);
     long long baseline = test_image_live_buffers();
 
     LoaderCtx* ctx;

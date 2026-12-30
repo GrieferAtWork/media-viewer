@@ -5,6 +5,7 @@
 #include "test_core.h"
 #include "fixtures.h"
 #include "fixtures_apng.h"
+#include "test_decoder_utils.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -20,46 +21,15 @@
 
 /* ---------------------------------------------------------------- helpers */
 
-static const Loader* png_handler(void)
-{
-    const Loader* l = loader_find_format(FMT_PNG);
-    expect(l && loader_decoder_ready(l), "the libpng handler is not wired up");
-    return l;
-}
-
-/* Open a fixture through the libpng handler. */
+/* Open a fixture through the libpng handler and assert the open worked; the
+ * reason of a failure comes from util_last_error(). A test that expects the open
+ * to fail calls `test_open_fixture()` directly. */
 static LoadStatus png_open(const char* fixture, bool streaming,
                            CancelCheckFn cancel, void* cookie,
                            LoaderCtx** ctx, LoaderInfo* info)
 {
-    char* path = fixture_path(fixture);
-    MediaProbe probe;
-    const Loader* l = png_handler();
-
-    memset(info, 0, sizeof(*info));
-    *ctx = NULL;
-
-    if (!l || !test_mediatype_probe_file(path, &probe)) {
-        expect(false, "the probe of %s failed: %s", fixture, mediatype_error_text(&probe));
-        free(path);
-        return LOAD_ERROR;
-    }
-
-    LoaderOptions opts;
-    opts.stream_frames = streaming;
-    opts.app = test_app();
-
-    ByteSource src;
-    if (!source_open(&probe, &src)) {
-        expect(false, "the stream of %s could not be opened: %s", fixture, util_last_error());
-        free(path);
-        return LOAD_ERROR;
-    }
-    LoadStatus st = l->open(&src, &opts, cancel, cookie, ctx, info);
-    source_close(&src);   /* adopted by the context, or left here */
-
-    mediatype_probe_fini(&probe);
-    free(path);
+    LoadStatus st = test_open_fixture(fixture, FMT_PNG, streaming, cancel, cookie, ctx, info);
+    expect(st == LOAD_OK, "%s could not be opened: %s", fixture, util_last_error());
     return st;
 }
 
@@ -163,7 +133,7 @@ static void t8_40_geometry_frames_and_plays(void)
         { "png_interlaced.png", 8, 8, 1, 1 },   /* no acTL at all */
     };
 
-    const Loader* l = png_handler();
+    const Loader* l = test_decoder_for(FMT_PNG);
     for (size_t i = 0; i < countof(cases); ++i) {
         LoaderCtx* ctx;
         LoaderInfo info;
@@ -189,7 +159,7 @@ static void t8_40_geometry_frames_and_plays(void)
 static void t8_41_frame_order_and_delays(void)
 {
     require_fixture_apng4_png();
-    const Loader* l = png_handler();
+    const Loader* l = test_decoder_for(FMT_PNG);
     LoaderCtx* ctx;
     LoaderInfo info;
     if (png_open("apng4.png", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
@@ -239,7 +209,7 @@ static void t8_42_still_pngs_stay_single_frame(void)
     require_fixture_png_interlaced_png();
     require_fixture_sample16_png();
     require_fixture_seed64_png();
-    const Loader* l = png_handler();
+    const Loader* l = test_decoder_for(FMT_PNG);
 
     static const struct { const char* name; int w, h; } cases[] = {
         { "seed64.png",      64, 64 },
@@ -292,7 +262,7 @@ static void t8_42_still_pngs_stay_single_frame(void)
 static void t8_43_an_interlaced_still_is_complete(void)
 {
     require_fixture_png_interlaced_png();
-    const Loader* l = png_handler();
+    const Loader* l = test_decoder_for(FMT_PNG);
     LoaderCtx* ctx;
     LoaderInfo info;
     if (png_open("png_interlaced.png", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
@@ -317,7 +287,7 @@ static void t8_43_an_interlaced_still_is_complete(void)
 static void t8_44_partial_frames_composite(void)
 {
     require_fixture_apng_partial_png();
-    const Loader* l = png_handler();
+    const Loader* l = test_decoder_for(FMT_PNG);
     LoaderCtx* ctx;
     LoaderInfo info;
     if (png_open("apng_partial.png", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
@@ -359,7 +329,7 @@ static void t8_44_partial_frames_composite(void)
 static void t8_45_dispose_1_clears_the_frame(void)
 {
     require_fixture_apng_dispose1_png();
-    const Loader* l = png_handler();
+    const Loader* l = test_decoder_for(FMT_PNG);
     LoaderCtx* ctx;
     LoaderInfo info;
     if (png_open("apng_dispose1.png", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
@@ -391,7 +361,7 @@ static void t8_45_dispose_1_clears_the_frame(void)
 static void t8_46_dispose_2_restores_the_canvas(void)
 {
     require_fixture_apng_dispose2_png();
-    const Loader* l = png_handler();
+    const Loader* l = test_decoder_for(FMT_PNG);
     LoaderCtx* ctx;
     LoaderInfo info;
     if (png_open("apng_dispose2.png", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
@@ -424,7 +394,7 @@ static void t8_46_dispose_2_restores_the_canvas(void)
 static void t8_47_blend_over_composites_alpha(void)
 {
     require_fixture_apng_blend_png();
-    const Loader* l = png_handler();
+    const Loader* l = test_decoder_for(FMT_PNG);
     LoaderCtx* ctx;
     LoaderInfo info;
     if (png_open("apng_blend.png", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
@@ -456,7 +426,7 @@ static void t8_47_blend_over_composites_alpha(void)
 static void t8_48_blend_source_paints_transparency(void)
 {
     require_fixture_apng_hole_png();
-    const Loader* l = png_handler();
+    const Loader* l = test_decoder_for(FMT_PNG);
     LoaderCtx* ctx;
     LoaderInfo info;
     if (png_open("apng_hole.png", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
@@ -484,7 +454,7 @@ static void t8_48_blend_source_paints_transparency(void)
 static void t8_49_interlaced_frames_are_complete(void)
 {
     require_fixture_apng_interlaced_png();
-    const Loader* l = png_handler();
+    const Loader* l = test_decoder_for(FMT_PNG);
     LoaderCtx* ctx;
     LoaderInfo info;
     if (png_open("apng_interlaced.png", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
@@ -512,7 +482,7 @@ static void t8_49_interlaced_frames_are_complete(void)
 static void t8_50_a_hidden_first_frame_is_not_delivered(void)
 {
     require_fixture_apng_hidden_png();
-    const Loader* l = png_handler();
+    const Loader* l = test_decoder_for(FMT_PNG);
     LoaderCtx* ctx;
     LoaderInfo info;
     if (png_open("apng_hidden.png", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
@@ -559,7 +529,7 @@ static void t8_50_a_hidden_first_frame_is_not_delivered(void)
 static void t8_51_first_rewinds_the_animation(void)
 {
     require_fixture_apng_partial_png();
-    const Loader* l = png_handler();
+    const Loader* l = test_decoder_for(FMT_PNG);
     LoaderCtx* ctx;
     LoaderInfo info;
     if (png_open("apng_partial.png", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
@@ -600,7 +570,7 @@ static void t8_51_first_rewinds_the_animation(void)
 static void t8_52_seek_out_of_range(void)
 {
     require_fixture_apng4_png();
-    const Loader* l = png_handler();
+    const Loader* l = test_decoder_for(FMT_PNG);
     LoaderCtx* ctx;
     LoaderInfo info;
     if (png_open("apng4.png", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
@@ -639,7 +609,7 @@ static void t8_53_a_broken_fctl_is_an_error(void)
         { "apng_bad_dispose.png", "Invalid dispose_op"   }
     };
 
-    const Loader* l = png_handler();
+    const Loader* l = test_decoder_for(FMT_PNG);
     for (size_t i = 0; i < countof(cases); ++i) {
         LoaderCtx* ctx;
         LoaderInfo info;
@@ -670,7 +640,7 @@ static void t8_53_a_broken_fctl_is_an_error(void)
 static void t8_54_truncated_frame_data_is_an_error(void)
 {
     require_fixture_apng_cut_png();
-    const Loader* l = png_handler();
+    const Loader* l = test_decoder_for(FMT_PNG);
     LoaderCtx* ctx;
     LoaderInfo info;
 
@@ -704,7 +674,7 @@ static void t8_54_truncated_frame_data_is_an_error(void)
 static void t8_55_cancellation_stops_the_decode(void)
 {
     require_fixture_apng_big_png();
-    const Loader* l = png_handler();
+    const Loader* l = test_decoder_for(FMT_PNG);
 
     /* Cancelling before the header is read: open reports it as cancelled. */
     {
@@ -714,7 +684,7 @@ static void t8_55_cancellation_stops_the_decode(void)
 
         LoaderCtx* ctx;
         LoaderInfo info;
-        LoadStatus st = png_open("apng_big.png", true, cancel_after, &probe, &ctx, &info);
+        LoadStatus st = test_open_fixture("apng_big.png", FMT_PNG, true, cancel_after, &probe, &ctx, &info);
         expect(st == LOAD_CANCELLED, "open of apng_big.png returned %d, not LOAD_CANCELLED", (int)st);
         expect(ctx == NULL, "a cancelled open left a context behind");
     }
@@ -765,7 +735,7 @@ static void t8_55_cancellation_stops_the_decode(void)
 static void t8_56_streaming_reuses_one_buffer(void)
 {
     require_fixture_apng_partial_png();
-    const Loader* l = png_handler();
+    const Loader* l = test_decoder_for(FMT_PNG);
     long long baseline = test_image_live_buffers();
 
     LoaderCtx* ctx;
@@ -811,7 +781,7 @@ static void t8_56_streaming_reuses_one_buffer(void)
 static void t8_57_non_streaming_hands_over_frame_zero(void)
 {
     require_fixture_apng4_png();
-    const Loader* l = png_handler();
+    const Loader* l = test_decoder_for(FMT_PNG);
     long long baseline = test_image_live_buffers();
 
     LoaderCtx* ctx;
@@ -847,7 +817,7 @@ static void t8_57_non_streaming_hands_over_frame_zero(void)
 static void t8_58_a_single_frame_apng_needs_no_canvas(void)
 {
     require_fixture_apng_still_dispose_png();
-    const Loader* l = png_handler();
+    const Loader* l = test_decoder_for(FMT_PNG);
     LoaderCtx* ctx;
     LoaderInfo info;
     if (png_open("apng_still_dispose.png", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;

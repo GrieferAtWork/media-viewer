@@ -2,6 +2,7 @@
 
 #include "test_phase29_avif.h"
 #include "test_core.h"
+#include "test_decoder_utils.h"
 #include "fixtures.h"
 #include "fixtures_avif.h"
 
@@ -42,54 +43,22 @@
 
 /* ------------------------------------------------------------- fixture list */
 
-static const Loader* avif_handler(void)
-{
-    const Loader* l = loader_find_format(FMT_AVIF);
-    expect(l && loader_decoder_ready(l), "the libavif handler is not wired up");
-    return l;
-}
-
-/* Open a fixture through the libavif reader. */
+/* Open a fixture through the libavif reader and assert the open worked; the reason
+ * of a failure comes from util_last_error(). A test that expects the open to fail
+ * calls `test_open_fixture()` directly. */
 static LoadStatus avif_open(const char* fixture, bool streaming,
                             CancelCheckFn cancel, void* cookie,
                             LoaderCtx** ctx, LoaderInfo* info)
 {
-    char* path = fixture_path(fixture);
-    MediaProbe probe;
-    const Loader* l = avif_handler();
-
-    memset(info, 0, sizeof(*info));
-    *ctx = NULL;
-
-    if (!l || !test_mediatype_probe_file(path, &probe)) {
-        expect(false, "the probe of %s failed: %s", fixture, mediatype_error_text(&probe));
-        free(path);
-        return LOAD_ERROR;
-    }
-
-    LoaderOptions opts;
-    opts.stream_frames = streaming;
-    opts.app = test_app();
-
-    ByteSource src;
-    if (!source_open(&probe, &src)) {
-        expect(false, "the stream of %s could not be opened: %s", fixture, util_last_error());
-        free(path);
-        return LOAD_ERROR;
-    }
-
-    LoadStatus st = l->open(&src, &opts, cancel, cookie, ctx, info);
-    source_close(&src);   /* adopted by the context, or left here */
-
-    mediatype_probe_fini(&probe);
-    free(path);
+    LoadStatus st = test_open_fixture(fixture, FMT_AVIF, streaming, cancel, cookie, ctx, info);
+    expect(st == LOAD_OK, "%s could not be opened: %s", fixture, util_last_error());
     return st;
 }
 
 /* Decode frame 0 of a fixture into `out`; returns false when the decode failed. */
 static bool avif_decode_fixture(const char* fixture, Image* out)
 {
-    const Loader* l = avif_handler();
+    const Loader* l = test_decoder_for(FMT_AVIF);
     LoaderCtx* ctx;
     LoaderInfo info;
     FrameInfo fi;
@@ -136,7 +105,7 @@ static bool counter_cancel(void* cookie)
 
 static void t29_1_avif_is_routed_to_libavif(void)
 {
-    const Loader* l = avif_handler();
+    const Loader* l = test_decoder_for(FMT_AVIF);
     expect(strcmp(l->name, "libavif") == 0, "the AVIF handler is called %s", l->name);
     expect(l->kind == KIND_IMAGE, "the AVIF handler's kind is %s",
            mediatype_kind_name(l->kind));
@@ -227,7 +196,7 @@ static void t29_3_open_reports_geometry(void)
         expect(info.loops == cases[i].loops, "%s loops %d times", cases[i].name,
                info.loops);
         expect(info.can_seek, "%s cannot be seeked", cases[i].name);
-        avif_handler()->close(ctx);
+        test_decoder_for(FMT_AVIF)->close(ctx);
     }
 }
 
@@ -298,7 +267,7 @@ static void t29_8_a_10_bit_picture_decodes(void)
 static void t29_9_an_animation_walks_its_frames(void)
 {
     require_fixture_avif_anim_avif();
-    const Loader* l = avif_handler();
+    const Loader* l = test_decoder_for(FMT_AVIF);
     long long baseline = test_image_live_buffers();
 
     LoaderCtx* ctx = NULL;
@@ -348,7 +317,7 @@ static void t29_9_an_animation_walks_its_frames(void)
 static void t29_10_a_frame_is_addressed_by_index(void)
 {
     require_fixture_avif_anim_avif();
-    const Loader* l = avif_handler();
+    const Loader* l = test_decoder_for(FMT_AVIF);
 
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
@@ -391,13 +360,13 @@ static void t29_11_a_container_without_a_picture_reports(void)
     require_fixture_avif_head_only_avif();
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
-    expect(avif_open("avif_head_only.avif", true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
+    expect(test_open_fixture("avif_head_only.avif", FMT_AVIF, true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
            "avif_head_only.avif opened as an AVIF picture");
     expect(strstr(util_last_error(), "AVIF") != NULL,
            "the error for avif_head_only.avif is \"%s\"", util_last_error());
     expect(ctx == NULL, "a header-only container left a context behind");
 
-    expect(avif_open("avif_avis_head.avif", true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
+    expect(test_open_fixture("avif_avis_head.avif", FMT_AVIF, true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
            "avif_avis_head.avif opened as an AVIF picture");
     expect(strstr(util_last_error(), "AVIF") != NULL,
            "the error for avif_avis_head.avif is \"%s\"", util_last_error());
@@ -411,7 +380,7 @@ static void t29_12_a_cut_payload_reports(void)
     require_fixture_avif_cut_avif();
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
-    expect(avif_open("avif_cut.avif", true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
+    expect(test_open_fixture("avif_cut.avif", FMT_AVIF, true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
            "avif_cut.avif opened as an AVIF picture");
     expect(strstr(util_last_error(), "AVIF") != NULL,
            "the error for avif_cut.avif is \"%s\"", util_last_error());
@@ -435,7 +404,7 @@ static void t29_13_not_a_container_says_so(void)
 
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
-    expect(avif_open("not_avif.avif", true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
+    expect(test_open_fixture("not_avif.avif", FMT_AVIF, true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
            "not_avif.avif opened as an AVIF picture");
     expect(strstr(util_last_error(), "AVIF") != NULL,
            "the error for not_avif.avif is \"%s\"", util_last_error());
@@ -485,11 +454,11 @@ static void t29_15_the_avifs_name_is_read(void)
     Image im;
     image_init(&im, test_app());
     FrameInfo fi;
-    expect(avif_handler()->first(ctx, &im, true, &fi, NULL, NULL) == LOAD_OK,
+    expect(test_decoder_for(FMT_AVIF)->first(ctx, &im, true, &fi, NULL, NULL) == LOAD_OK,
            "avif_as_avifs.avifs produced no frame: %s", util_last_error());
     expect_avif_pixels(&im, &AVIF_RGB, 0, "avif_as_avifs.avifs");
     image_fini(&im);
-    avif_handler()->close(ctx);
+    test_decoder_for(FMT_AVIF)->close(ctx);
 }
 
 /* ---------------- T29.16 cancellation stops the decode */
@@ -504,14 +473,14 @@ static void t29_16_cancellation_stops_the_decode(void)
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
     CancelCounter done; done.calls = 0; done.stop_at = 1;
-    LoadStatus st = avif_open("avif_rgb.avif", true, counter_cancel, &done, &ctx, &info);
+    LoadStatus st = test_open_fixture("avif_rgb.avif", FMT_AVIF, true, counter_cancel, &done, &ctx, &info);
     expect(st == LOAD_CANCELLED, "a decode cancelled at the start returned %d", (int)st);
     expect(done.calls == 1, "a decode cancelled at the start checked %d times", done.calls);
     expect(ctx == NULL, "a decode cancelled at the start left a context behind");
 
     /* Cancelled while the container is being read. */
     done.calls = 0; done.stop_at = 2;
-    st = avif_open("avif_rgb.avif", true, counter_cancel, &done, &ctx, &info);
+    st = test_open_fixture("avif_rgb.avif", FMT_AVIF, true, counter_cancel, &done, &ctx, &info);
     expect(st == LOAD_CANCELLED, "a decode cut mid-file returned %d", (int)st);
     expect(done.calls == 2, "the read was cut on its %d-th check", done.calls);
     expect(ctx == NULL, "a cancelled read left a context behind");
@@ -521,11 +490,11 @@ static void t29_16_cancellation_stops_the_decode(void)
     done.calls = 0; done.stop_at = 2;
     Image out; image_init(&out, test_app());
     FrameInfo fi;
-    expect(avif_handler()->first(ctx, &out, true, &fi, counter_cancel, &done) == LOAD_CANCELLED,
+    expect(test_decoder_for(FMT_AVIF)->first(ctx, &out, true, &fi, counter_cancel, &done) == LOAD_CANCELLED,
            "the frame decode ignored the cancellation");
     expect(done.calls == 2, "the frame decode stopped after %d checks", done.calls);
     image_fini(&out);
-    avif_handler()->close(ctx);
+    test_decoder_for(FMT_AVIF)->close(ctx);
 
     expect(test_image_live_buffers() == baseline, "the cancelled decodes left %d buffers",
            (int)(test_image_live_buffers() - baseline));
@@ -536,7 +505,7 @@ static void t29_16_cancellation_stops_the_decode(void)
 static void t29_17_a_still_is_held_and_has_no_next(void)
 {
     require_fixture_avif_rgb_avif();
-    const Loader* l = avif_handler();
+    const Loader* l = test_decoder_for(FMT_AVIF);
     long long baseline = test_image_live_buffers();
 
     LoaderCtx* ctx = NULL;

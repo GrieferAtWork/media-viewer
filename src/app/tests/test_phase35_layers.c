@@ -2,6 +2,7 @@
 
 #include "test_phase35_layers.h"
 #include "test_core.h"
+#include "test_decoder_utils.h"
 #include "fixtures.h"
 #include "fixtures_pdn.h"
 
@@ -32,55 +33,22 @@
  *         seed64.png         media with no layers at all.
  *         ---------------------------------------------------------------- */
 
-static const Loader* pdn_handler(void)
-{
-    const Loader* l = loader_find_format(FMT_PDN);
-    expect(l && loader_decoder_ready(l), "the pdn handler is not wired up");
-    return l;
-}
-
 /* The first frame of `fixture`, composed with the visibility `want` asks for
  * (NULL: the file's own). *out_count receives the layers the reader reports and
  * the returned array - the reader's own - belongs to the caller. */
 static LayerState* pdn_first_layers(const char* fixture, Image* out,
                                     const bool* want, int want_count, int* out_count)
 {
-    const Loader* l = pdn_handler();
+    const Loader* l = test_decoder_for(FMT_PDN);
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
 
     *out_count = 0;
 
-    char* path = fixture_path(fixture);
-    MediaProbe probe;
-    if (!test_mediatype_probe_file(path, &probe)) {
-        expect(false, "the probe of %s failed: %s", fixture, mediatype_error_text(&probe));
-        free(path);
-        return NULL;
-    }
-    memset(&info, 0, sizeof info);
-
-    LoaderOptions opts;
-    opts.stream_frames = false;
-    opts.app = test_app();
-
-    ByteSource src;
-    if (!source_open(&probe, &src)) {
-        expect(false, "the stream of %s could not be opened: %s", fixture, util_last_error());
-        mediatype_probe_fini(&probe);
-        free(path);
-        return NULL;
-    }
-    free(path);
-
-    LoadStatus st = l->open(&src, &opts, NULL, NULL, &ctx, &info);
-    source_close(&src);   /* adopted by the context, or left here */
-    if (st != LOAD_OK) {
+    if (test_open_fixture(fixture, FMT_PDN, false, NULL, NULL, &ctx, &info) != LOAD_OK) {
         expect(false, "%s could not be opened: %s", fixture, util_last_error());
-        mediatype_probe_fini(&probe);
         return NULL;
     }
-    mediatype_probe_fini(&probe);
 
     if (l->load(ctx, NULL, NULL, NULL, NULL) != LOAD_OK) {
         expect(false, "%s has no layers to read: %s", fixture, util_last_error());
@@ -100,7 +68,7 @@ static LayerState* pdn_first_layers(const char* fixture, Image* out,
     fi.layers      = request;
     fi.layer_count = want_count;
 
-    st = l->first(ctx, out, true, &fi, NULL, NULL);
+    LoadStatus st = l->first(ctx, out, true, &fi, NULL, NULL);
     l->close(ctx);
     loader_layers_free(request, want_count);
 
@@ -246,37 +214,12 @@ static void t35_4_media_without_layers_reports_none(void)
 {
     require_fixture_seed8_ppm();
 
-    const Loader* l = loader_find_format(FMT_PPM);
-    expect(l && loader_decoder_ready(l), "the ppm handler is not wired up");
+    const Loader* l = test_decoder_for(FMT_PPM);
 
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
-    memset(&info, 0, sizeof info);
 
-    char* path = fixture_path("seed8.ppm");
-    MediaProbe probe;
-    if (!test_mediatype_probe_file(path, &probe)) {
-        expect(false, "the probe of seed8.ppm failed: %s", mediatype_error_text(&probe));
-        free(path);
-        return;
-    }
-    free(path);
-
-    LoaderOptions opts;
-    opts.stream_frames = false;
-    opts.app = test_app();
-
-    ByteSource src;
-    if (!source_open(&probe, &src)) {
-        expect(false, "the stream of seed8.ppm could not be opened: %s", util_last_error());
-        mediatype_probe_fini(&probe);
-        return;
-    }
-    mediatype_probe_fini(&probe);
-
-    LoadStatus st = l->open(&src, &opts, NULL, NULL, &ctx, &info);
-    source_close(&src);   /* adopted by the context, or left here */
-    if (st != LOAD_OK) {
+    if (test_open_fixture("seed8.ppm", FMT_PPM, false, NULL, NULL, &ctx, &info) != LOAD_OK) {
         expect(false, "seed8.ppm could not be opened: %s", util_last_error());
         return;
     }

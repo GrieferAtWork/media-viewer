@@ -2,6 +2,7 @@
 
 #include "test_phase41_psd.h"
 #include "test_core.h"
+#include "test_decoder_utils.h"
 #include "fixtures.h"
 #include "fixtures_psd.h"
 
@@ -34,43 +35,12 @@
  *         psd_psb_mask.psb  PSB with a raster mask.
  *         ---------------------------------------------------------------- */
 
-static const Loader* psd_handler(void)
-{
-    const Loader* l = loader_find_format(FMT_PSD);
-    expect(l && loader_decoder_ready(l), "the PSD handler is not wired up");
-    return l;
-}
-
 /* Open `fixture` on a re-windable handle. NULL when the open failed. */
-static LoaderCtx* psd_open_fixture(const char* fixture, const Loader* l)
+static LoaderCtx* psd_open_fixture(const char* fixture)
 {
-    char* path = fixture_path(fixture);
-    MediaProbe probe;
-    if (!test_mediatype_probe_file(path, &probe)) {
-        expect(false, "the probe of %s failed: %s", fixture, mediatype_error_text(&probe));
-        free(path);
-        return NULL;
-    }
-    free(path);
-
-    LoaderOptions opts;
-    opts.stream_frames = false;
-    opts.app = test_app();
-
-    ByteSource src;
-    if (!source_open(&probe, &src)) {
-        expect(false, "the stream of %s could not be opened: %s", fixture, util_last_error());
-        mediatype_probe_fini(&probe);
-        return NULL;
-    }
-
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
-    memset(&info, 0, sizeof info);
-    LoadStatus st = l->open(&src, &opts, NULL, NULL, &ctx, &info);
-    source_close(&src);   /* adopted by the context, or left here */
-    mediatype_probe_fini(&probe);
-
+    LoadStatus st = test_open_fixture(fixture, FMT_PSD, false, NULL, NULL, &ctx, &info);
     expect(st == LOAD_OK, "%s could not be opened: %s", fixture, util_last_error());
     if (st != LOAD_OK) return NULL;
     return ctx;
@@ -82,8 +52,8 @@ static LoaderCtx* psd_open_fixture(const char* fixture, const Loader* l)
 static void psd_picture(const char* fixture, const bool* want, int want_count,
                         Image* out, LayerState** out_layers, int* out_count)
 {
-    const Loader* l = psd_handler();
-    LoaderCtx* ctx = psd_open_fixture(fixture, l);
+    const Loader* l = test_decoder_for(FMT_PSD);
+    LoaderCtx* ctx = psd_open_fixture(fixture);
     if (!ctx) return;
 
     LayerState* request = NULL;
@@ -478,8 +448,8 @@ static void t41_15_the_embedded_thumbnail_is_the_preview(void)
 {
     require_fixture_psd_thumb_psd();
 
-    const Loader* l = psd_handler();
-    LoaderCtx* ctx = psd_open_fixture("psd_thumb.psd", l);
+    const Loader* l = test_decoder_for(FMT_PSD);
+    LoaderCtx* ctx = psd_open_fixture("psd_thumb.psd");
     if (!ctx) return;
 
     ThumbCapture cap;
@@ -536,8 +506,8 @@ static void t41_16_the_flattened_composite_wins_the_thumbnail(void)
     expect(fixture_write_psd_spec("psd_both.psd", &spec),
            "the composite-plus-thumbnail fixture could not be written");
 
-    const Loader* l = psd_handler();
-    LoaderCtx* ctx = psd_open_fixture("psd_both.psd", l);
+    const Loader* l = test_decoder_for(FMT_PSD);
+    LoaderCtx* ctx = psd_open_fixture("psd_both.psd");
     if (!ctx) return;
 
     ThumbCapture cap;

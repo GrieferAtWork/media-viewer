@@ -3,6 +3,7 @@
  
 #include "test_phase27_ff.h"
 #include "test_core.h"
+#include "test_decoder_utils.h"
 #include "fixtures.h"
 #include "fixtures_ff.h"
 
@@ -38,54 +39,22 @@
 
 /* ------------------------------------------------------------- fixture list */
 
-static const Loader* ff_handler(void)
-{
-    const Loader* l = loader_find_format(FMT_FF);
-    expect(l && loader_decoder_ready(l), "the farbfeld handler is not wired up");
-    return l;
-}
-
-/* Open a fixture through the farbfeld reader. */
+/* Open a fixture through the farbfeld reader and assert the open worked; the
+ * reason of a failure comes from util_last_error(). A test that expects the open
+ * to fail calls `test_open_fixture()` directly. */
 static LoadStatus ff_open(const char* fixture, bool streaming,
                           CancelCheckFn cancel, void* cookie,
                           LoaderCtx** ctx, LoaderInfo* info)
 {
-    char* path = fixture_path(fixture);
-    MediaProbe probe;
-    const Loader* l = ff_handler();
-
-    memset(info, 0, sizeof(*info));
-    *ctx = NULL;
-
-    if (!l || !test_mediatype_probe_file(path, &probe)) {
-        expect(false, "the probe of %s failed: %s", fixture, mediatype_error_text(&probe));
-        free(path);
-        return LOAD_ERROR;
-    }
-
-    LoaderOptions opts;
-    opts.stream_frames = streaming;
-    opts.app = test_app();
-
-    ByteSource src;
-    if (!source_open(&probe, &src)) {
-        expect(false, "the stream of %s could not be opened: %s", fixture, util_last_error());
-        free(path);
-        return LOAD_ERROR;
-    }
-
-    LoadStatus st = l->open(&src, &opts, cancel, cookie, ctx, info);
-    source_close(&src);   /* adopted by the context, or left here */
-
-    mediatype_probe_fini(&probe);
-    free(path);
+    LoadStatus st = test_open_fixture(fixture, FMT_FF, streaming, cancel, cookie, ctx, info);
+    expect(st == LOAD_OK, "%s could not be opened: %s", fixture, util_last_error());
     return st;
 }
 
 /* Decode a fixture into `out`; returns false when the decode failed. */
 static bool ff_decode_fixture(const char* fixture, Image* out)
 {
-    const Loader* l = ff_handler();
+    const Loader* l = test_decoder_for(FMT_FF);
     LoaderCtx* ctx;
     LoaderInfo info;
     FrameInfo fi;
@@ -128,7 +97,7 @@ static bool counter_cancel(void* cookie)
 
 static void t27_1_ff_is_routed_to_the_farbfeld_reader(void)
 {
-    const Loader* l = ff_handler();
+    const Loader* l = test_decoder_for(FMT_FF);
     expect(strcmp(l->name, "farbfeld reader") == 0, "the farbfeld handler is called %s",
            l->name);
     expect(l->kind == KIND_IMAGE, "the farbfeld handler's kind is %s",
@@ -197,7 +166,7 @@ static void t27_3_open_reports_geometry(void)
     require_fixture_ff_16bit_ff();
     require_fixture_ff_alpha_ff();
     require_fixture_ff_rgb_ff();
-    const Loader* l = ff_handler();
+    const Loader* l = test_decoder_for(FMT_FF);
     static const struct { const char* name; int w, h; } cases[] = {
         { "ff_rgb.ff",   40, 30 },
         { "ff_alpha.ff", 20, 16 },
@@ -287,7 +256,7 @@ static void t27_7_a_header_without_pixels_reports(void)
     require_fixture_ff_header_only_ff();
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
-    expect(ff_open("ff_header_only.ff", true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
+    expect(test_open_fixture("ff_header_only.ff", FMT_FF, true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
            "ff_header_only.ff opened as a farbfeld picture");
     expect(strstr(util_last_error(), "farbfeld") != NULL,
            "the error for ff_header_only.ff is \"%s\"", util_last_error());
@@ -303,7 +272,7 @@ static void t27_8_cut_pixel_data_reports_it(void)
     require_fixture_ff_cut_ff();
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
-    expect(ff_open("ff_cut.ff", true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
+    expect(test_open_fixture("ff_cut.ff", FMT_FF, true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
            "ff_cut.ff opened as a farbfeld picture");
     expect(strstr(util_last_error(), "farbfeld") != NULL,
            "the error for ff_cut.ff is \"%s\"", util_last_error());
@@ -319,7 +288,7 @@ static void t27_9_a_header_of_zero_size_is_rejected(void)
     require_fixture_ff_zero_size_ff();
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
-    expect(ff_open("ff_zero_size.ff", true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
+    expect(test_open_fixture("ff_zero_size.ff", FMT_FF, true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
            "ff_zero_size.ff opened as a farbfeld picture");
     expect(strstr(util_last_error(), "farbfeld") != NULL,
            "the error for ff_zero_size.ff is \"%s\"", util_last_error());
@@ -345,7 +314,7 @@ static void t27_10_not_a_farbfeld_header_says_so(void)
 
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
-    expect(ff_open("not_ff.ff", true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
+    expect(test_open_fixture("not_ff.ff", FMT_FF, true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
            "not_ff.ff opened as a farbfeld picture");
     expect(strstr(util_last_error(), "farbfeld magic") != NULL,
            "the error for not_ff.ff is \"%s\"", util_last_error());
@@ -389,14 +358,14 @@ static void t27_12_cancellation_stops_the_decode(void)
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
     CancelCounter done; done.calls = 0; done.stop_at = 1;
-    LoadStatus st = ff_open("ff_rgb.ff", true, counter_cancel, &done, &ctx, &info);
+    LoadStatus st = test_open_fixture("ff_rgb.ff", FMT_FF, true, counter_cancel, &done, &ctx, &info);
     expect(st == LOAD_CANCELLED, "a cancelled open returned %d", (int)st);
     expect(ctx == NULL, "a cancelled open left a context behind");
 
     /* Cancelled partway through the rows. */
     CancelCounter mid; mid.calls = 0; mid.stop_at = 10;
     ctx = NULL;
-    st = ff_open("ff_rgb.ff", true, counter_cancel, &mid, &ctx, &info);
+    st = test_open_fixture("ff_rgb.ff", FMT_FF, true, counter_cancel, &mid, &ctx, &info);
     expect(st == LOAD_CANCELLED, "a decode cut mid-picture returned %d", (int)st);
     expect(mid.calls == 10, "the decode was cut on its %d-th check", mid.calls);
     expect(ctx == NULL, "a cancelled decode left a context behind");
@@ -409,7 +378,7 @@ static void t27_12_cancellation_stops_the_decode(void)
 static void t27_13_a_still_is_held_and_has_no_next(void)
 {
     require_fixture_ff_rgb_ff();
-    const Loader* l = ff_handler();
+    const Loader* l = test_decoder_for(FMT_FF);
     long long baseline = test_image_live_buffers();
 
     LoaderCtx* ctx = NULL;

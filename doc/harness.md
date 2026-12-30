@@ -142,6 +142,7 @@ Settings are read through the window the test drives: `window_config(win)`.
 | `test_context.c` | the `TestContext` singleton: the suite's `Application`, its pending output `Buf`, the harness counters |
 | `test_core.c` | phase tables, the test pool, the report |
 | `test_utils.c` | `expect()`, the pixel assertions, failure dumps, the budget clock, private files, shared scene helpers (`test_open_scene`, `test_scene`, `test_press`, `test_display_rect`, `test_control_shown`, `test_window_title`, …) |
+| `test_decoder_utils.c` | the shared probe + open of a file through a handler: `test_decoder_for()`, `test_open_path()`, `test_open_fixture()`, `test_open_probe()` / `test_open_probe_fixture()` |
 | `test_debug.c` | exception/crash reporting, the `app_assert()` message, `gle_warnif()` warnings, the thread stack dump |
 | `test_frame.c` | captured frame: `test_frame_capture()`, `test_frame_px()`, `test_frame_free()` |
 | `test_phase<N>_<part>.c` | every phase source file carries the phase number and the part of the phase it covers (`test_phase20_raw.c`, `test_phase15_settings.c`) |
@@ -225,10 +226,37 @@ A test that changes the config does not restore it: the next attempt starts from
 defaults again. `test_frame_free()` frees the captured frame.
 
 Every test function is `static`; helpers shared between files are the exceptions:
-general ones in `test_utils.c` (`test_`), fixtures in `fixtures*.c` (`fixture_`,
+general ones in `test_utils.c` (`test_`), decoder opens in `test_decoder_utils.c`
+(`test_`), fixtures in `fixtures*.c` (`fixture_`,
 `require_fixture_`),
 phase-specific ones with the phase prefix after `test_` (`test_p7_bar_always`,
 `test_p7_menu_index_of`).
+
+## Opening media in a test
+
+`test_decoder_utils.c` does the probe, the byte source and the handler call in one
+step. None of these functions assert: they return a `LoadStatus` and put the reason of
+a failure in `util_last_error()`, so the caller decides what to `expect()`.
+
+```c
+const Loader* test_decoder_for(MediaFormat fmt);      /* NULL when no decoder answers */
+
+LoadStatus test_open_path(const char* path, MediaFormat fmt, bool streaming,
+                          CancelCheckFn cancel, void* cookie,
+                          LoaderCtx** ctx, LoaderInfo* info);
+LoadStatus test_open_fixture(const char* fixture, MediaFormat fmt, bool streaming,
+                             CancelCheckFn cancel, void* cookie,
+                             LoaderCtx** ctx, LoaderInfo* info);
+LoadStatus test_open_probe(const char* path, bool streaming, CancelCheckFn cancel,
+                           void* cookie, LoaderCtx** ctx, LoaderInfo* info,
+                           const Loader** loader);
+LoadStatus test_open_probe_fixture(const char* fixture, /* same arguments */);
+```
+
+`test_open_path` / `test_open_fixture` name the handler by format; `test_open_probe*`
+takes the handler from the probe and can hand it back through `loader`. Every phase
+keeps a thin wrapper that calls one of them and asserts `LOAD_OK`; a test that expects
+the open to fail or to be cancelled calls `test_open_fixture()` directly.
 
 ## Assertions
 

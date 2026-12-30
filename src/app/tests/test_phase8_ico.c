@@ -6,6 +6,7 @@
 #include "test_core.h"
 #include "fixtures.h"
 #include "fixtures_ico.h"
+#include "test_decoder_utils.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -41,46 +42,15 @@ static const unsigned int kSeed256 = 7;
 
 /* ---------------------------------------------------------------- helpers */
 
-static const Loader* ico_handler(void)
-{
-    const Loader* l = loader_find_format(FMT_ICO);
-    expect(l && loader_decoder_ready(l), "the icon handler is not wired up");
-    return l;
-}
-
+/* Open a fixture through the icon handler and assert the open worked; the reason
+ * of a failure comes from util_last_error(). A test that expects the open to fail
+ * calls `test_open_fixture()` directly. */
 static LoadStatus ico_open(const char* fixture, bool streaming,
                            CancelCheckFn cancel, void* cookie,
                            LoaderCtx** ctx, LoaderInfo* info)
 {
-    char* path = fixture_path(fixture);
-    MediaProbe probe;
-    const Loader* l = ico_handler();
-
-    memset(info, 0, sizeof(*info));
-    *ctx = NULL;
-
-    if (!l || !test_mediatype_probe_file(path, &probe)) {
-        expect(false, "the probe of %s failed: %s", fixture, mediatype_error_text(&probe));
-        free(path);
-        return LOAD_ERROR;
-    }
-
-    LoaderOptions opts;
-    opts.stream_frames = streaming;
-    opts.app = test_app();
-
-    ByteSource src;
-    if (!source_open(&probe, &src)) {
-        expect(false, "the stream of %s could not be opened: %s", fixture, util_last_error());
-        free(path);
-        return LOAD_ERROR;
-    }
-
-    LoadStatus st = l->open(&src, &opts, cancel, cookie, ctx, info);
-    source_close(&src);   /* adopted by the context, or left here */
-
-    mediatype_probe_fini(&probe);
-    free(path);
+    LoadStatus st = test_open_fixture(fixture, FMT_ICO, streaming, cancel, cookie, ctx, info);
+    expect(st == LOAD_OK, "%s could not be opened: %s", fixture, util_last_error());
     return st;
 }
 
@@ -136,7 +106,7 @@ static void t8_60_directory_geometry(void)
         { "icon256.ico", 256, 256, 1 }
     };
 
-    const Loader* l = ico_handler();
+    const Loader* l = test_decoder_for(FMT_ICO);
     for (size_t i = 0; i < countof(cases); ++i) {
         LoaderCtx* ctx;
         LoaderInfo info;
@@ -162,7 +132,7 @@ static void t8_60_directory_geometry(void)
 static void t8_61_frames_in_order_held_forever(void)
 {
     require_fixture_icon3_ico();
-    const Loader* l = ico_handler();
+    const Loader* l = test_decoder_for(FMT_ICO);
     LoaderCtx* ctx;
     LoaderInfo info;
     if (ico_open("icon3.ico", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
@@ -199,7 +169,7 @@ static void t8_61_frames_in_order_held_forever(void)
 static void t8_62_entries_keep_their_own_size(void)
 {
     require_fixture_icon3_ico();
-    const Loader* l = ico_handler();
+    const Loader* l = test_decoder_for(FMT_ICO);
     LoaderCtx* ctx;
     LoaderInfo info;
     if (ico_open("icon3.ico", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
@@ -234,7 +204,7 @@ static void t8_62_entries_keep_their_own_size(void)
 static void t8_63_32_bit_alpha_from_the_channel(void)
 {
     require_fixture_icon3_ico();
-    const Loader* l = ico_handler();
+    const Loader* l = test_decoder_for(FMT_ICO);
     LoaderCtx* ctx;
     LoaderInfo info;
     if (ico_open("icon3.ico", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
@@ -257,7 +227,7 @@ static void t8_63_32_bit_alpha_from_the_channel(void)
 static void t8_64_masks_and_maskless_entries(void)
 {
     require_fixture_icon3_ico();
-    const Loader* l = ico_handler();
+    const Loader* l = test_decoder_for(FMT_ICO);
     LoaderCtx* ctx;
     LoaderInfo info;
     if (ico_open("icon3.ico", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
@@ -287,7 +257,7 @@ static void t8_64_masks_and_maskless_entries(void)
 static void t8_65_png_entries_decode_as_frames(void)
 {
     require_fixture_iconpng_ico();
-    const Loader* l = ico_handler();
+    const Loader* l = test_decoder_for(FMT_ICO);
     LoaderCtx* ctx;
     LoaderInfo info;
     if (ico_open("iconpng.ico", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
@@ -317,7 +287,7 @@ static void t8_65_png_entries_decode_as_frames(void)
 static void t8_66_a_directory_size_of_zero_is_256(void)
 {
     require_fixture_icon256_ico();
-    const Loader* l = ico_handler();
+    const Loader* l = test_decoder_for(FMT_ICO);
     LoaderCtx* ctx;
     LoaderInfo info;
     if (ico_open("icon256.ico", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
@@ -343,7 +313,7 @@ static void t8_66_a_directory_size_of_zero_is_256(void)
 static void t8_67_seek_lands_on_any_entry(void)
 {
     require_fixture_icon3_ico();
-    const Loader* l = ico_handler();
+    const Loader* l = test_decoder_for(FMT_ICO);
     LoaderCtx* ctx;
     LoaderInfo info;
     if (ico_open("icon3.ico", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
@@ -394,7 +364,7 @@ static void t8_67_seek_lands_on_any_entry(void)
 static void t8_68_first_rewinds_to_entry_zero(void)
 {
     require_fixture_icon3_ico();
-    const Loader* l = ico_handler();
+    const Loader* l = test_decoder_for(FMT_ICO);
     LoaderCtx* ctx;
     LoaderInfo info;
     if (ico_open("icon3.ico", true, NULL, NULL, &ctx, &info) != LOAD_OK) return;
@@ -429,19 +399,19 @@ static void t8_70_a_directory_that_does_not_add_up(void)
     LoaderCtx* ctx;
     LoaderInfo info;
 
-    LoadStatus st = ico_open("icon_type0.ico", true, NULL, NULL, &ctx, &info);
+    LoadStatus st = test_open_fixture("icon_type0.ico", FMT_ICO, true, NULL, NULL, &ctx, &info);
     expect(st == LOAD_ERROR, "a type-0 icon opened with status %d", (int)st);
     expect(util_last_error() && strstr(util_last_error(), "type is 0") != NULL,
            "the type-0 icon reports \"%s\"", util_last_error());
     expect(ctx == NULL, "a failed open left a context behind");
 
-    st = ico_open("icon_empty.ico", true, NULL, NULL, &ctx, &info);
+    st = test_open_fixture("icon_empty.ico", FMT_ICO, true, NULL, NULL, &ctx, &info);
     expect(st == LOAD_ERROR, "an icon with no entries opened with status %d", (int)st);
     expect(util_last_error() && strstr(util_last_error(), "no images") != NULL,
            "the empty icon reports \"%s\"", util_last_error());
     expect(ctx == NULL, "a failed open left a context behind");
 
-    st = ico_open("icon_dir_cut.ico", true, NULL, NULL, &ctx, &info);
+    st = test_open_fixture("icon_dir_cut.ico", FMT_ICO, true, NULL, NULL, &ctx, &info);
     expect(st == LOAD_ERROR, "a cut directory opened with status %d", (int)st);
     expect(util_last_error() && strstr(util_last_error(), "incomplete") != NULL,
            "the cut directory reports \"%s\"", util_last_error());
@@ -455,7 +425,7 @@ static void t8_71_broken_entries_are_errors(void)
     require_fixture_icon_far_ico();
     require_fixture_icon_rle_ico();
     require_fixture_icon_rows_ico();
-    const Loader* l = ico_handler();
+    const Loader* l = test_decoder_for(FMT_ICO);
     LoaderCtx* ctx;
     LoaderInfo info;
     Image out;
@@ -463,7 +433,7 @@ static void t8_71_broken_entries_are_errors(void)
     FrameInfo fi;
 
     /* A compressed entry: the header is read, the pixels are not. */
-    if (ico_open("icon_rle.ico", true, NULL, NULL, &ctx, &info) == LOAD_OK) {
+    if (test_open_fixture("icon_rle.ico", FMT_ICO, true, NULL, NULL, &ctx, &info) == LOAD_OK) {
         LoadStatus st = l->first(ctx, &out, true, &fi, NULL, NULL);
         expect(st == LOAD_ERROR, "a run-length encoded entry decoded with status %d", (int)st);
         expect(util_last_error() && strstr(util_last_error(), "compressed") != NULL,
@@ -472,7 +442,7 @@ static void t8_71_broken_entries_are_errors(void)
     }
 
     /* An entry whose offset lies past the end of the file. */
-    if (ico_open("icon_far.ico", true, NULL, NULL, &ctx, &info) == LOAD_OK) {
+    if (test_open_fixture("icon_far.ico", FMT_ICO, true, NULL, NULL, &ctx, &info) == LOAD_OK) {
         LoadStatus st = l->first(ctx, &out, true, &fi, NULL, NULL);
         expect(st == LOAD_ERROR, "an entry past the end of the file decoded with status %d", (int)st);
         expect(util_last_error() && strstr(util_last_error(), "truncated") != NULL,
@@ -481,7 +451,7 @@ static void t8_71_broken_entries_are_errors(void)
     }
 
     /* A header whose height is neither the entry's rows nor rows plus mask. */
-    if (ico_open("icon_rows.ico", true, NULL, NULL, &ctx, &info) == LOAD_OK) {
+    if (test_open_fixture("icon_rows.ico", FMT_ICO, true, NULL, NULL, &ctx, &info) == LOAD_OK) {
         LoadStatus st = l->first(ctx, &out, true, &fi, NULL, NULL);
         expect(st == LOAD_ERROR, "a 18-row entry for a 6-row image decoded with status %d", (int)st);
         expect(util_last_error() && strstr(util_last_error(), "18 rows") != NULL,
@@ -497,7 +467,7 @@ static void t8_71_broken_entries_are_errors(void)
 static void t8_72_cancellation_stops_the_decode(void)
 {
     require_fixture_icon3_ico();
-    const Loader* l = ico_handler();
+    const Loader* l = test_decoder_for(FMT_ICO);
 
     {
         CancelProbe probe;
@@ -506,7 +476,7 @@ static void t8_72_cancellation_stops_the_decode(void)
 
         LoaderCtx* ctx;
         LoaderInfo info;
-        LoadStatus st = ico_open("icon3.ico", true, cancel_after, &probe, &ctx, &info);
+        LoadStatus st = test_open_fixture("icon3.ico", FMT_ICO, true, cancel_after, &probe, &ctx, &info);
         expect(st == LOAD_CANCELLED, "open of icon3.ico returned %d, not LOAD_CANCELLED", (int)st);
         expect(ctx == NULL, "a cancelled open left a context behind");
     }
@@ -550,7 +520,7 @@ static void t8_72_cancellation_stops_the_decode(void)
 static void t8_73_streaming_keeps_two_pixel_buffers(void)
 {
     require_fixture_icon3_ico();
-    const Loader* l = ico_handler();
+    const Loader* l = test_decoder_for(FMT_ICO);
     long long baseline = test_image_live_buffers();
 
     LoaderCtx* ctx;
@@ -585,7 +555,7 @@ static void t8_73_streaming_keeps_two_pixel_buffers(void)
 static void t8_74_non_streaming_hands_entry_zero_over(void)
 {
     require_fixture_icon3_ico();
-    const Loader* l = ico_handler();
+    const Loader* l = test_decoder_for(FMT_ICO);
     long long baseline = test_image_live_buffers();
 
     LoaderCtx* ctx;

@@ -2,6 +2,7 @@
 
 #include "test_phase33_dds.h"
 #include "test_core.h"
+#include "test_decoder_utils.h"
 #include "fixtures.h"
 #include "fixtures_dds.h"
 
@@ -50,53 +51,22 @@
 
 /* ------------------------------------------------------------- fixture helpers */
 
-static const Loader* dds_handler(void)
-{
-    const Loader* l = loader_find_format(FMT_DDS);
-    expect(l && loader_decoder_ready(l), "the dds handler is not wired up");
-    return l;
-}
-
+/* Open a fixture through the dds handler and assert the open worked; the reason of
+ * a failure comes from util_last_error(). A test that expects the open to fail calls
+ * `test_open_fixture()` directly. */
 static LoadStatus dds_open(const char* fixture, bool streaming,
                            CancelCheckFn cancel, void* cookie,
                            LoaderCtx** ctx, LoaderInfo* info)
 {
-    char* path = fixture_path(fixture);
-    MediaProbe probe;
-    const Loader* l = dds_handler();
-
-    memset(info, 0, sizeof(*info));
-    *ctx = NULL;
-
-    if (!l || !test_mediatype_probe_file(path, &probe)) {
-        expect(false, "the probe of %s failed: %s", fixture, mediatype_error_text(&probe));
-        free(path);
-        return LOAD_ERROR;
-    }
-
-    LoaderOptions opts;
-    opts.stream_frames = streaming;
-    opts.app = test_app();
-
-    ByteSource src;
-    if (!source_open(&probe, &src)) {
-        expect(false, "the stream of %s could not be opened: %s", fixture, util_last_error());
-        free(path);
-        return LOAD_ERROR;
-    }
-
-    LoadStatus st = l->open(&src, &opts, cancel, cookie, ctx, info);
-    source_close(&src);   /* adopted by the context, or left here */
-
-    mediatype_probe_fini(&probe);
-    free(path);
+    LoadStatus st = test_open_fixture(fixture, FMT_DDS, streaming, cancel, cookie, ctx, info);
+    expect(st == LOAD_OK, "%s could not be opened: %s", fixture, util_last_error());
     return st;
 }
 
 /* The picture of a fixture; false when the reader refused it. */
 static bool dds_picture(const char* fixture, Image* out)
 {
-    const Loader* l = dds_handler();
+    const Loader* l = test_decoder_for(FMT_DDS);
     LoaderCtx* ctx;
     LoaderInfo info;
     FrameInfo fi;
@@ -140,7 +110,7 @@ static bool counter_cancel(void* cookie)
 
 static void t33_1_dds_names_route_to_the_reader(void)
 {
-    const Loader* l = dds_handler();
+    const Loader* l = test_decoder_for(FMT_DDS);
     expect(strcmp(l->name, "dds reader") == 0, "the dds handler is called %s", l->name);
     expect(l->kind == KIND_IMAGE, "the dds handler's kind is %s",
            mediatype_kind_name(l->kind));
@@ -256,7 +226,7 @@ static void t33_3_open_reports_the_geometry(void)
         expect(info.loops == 1, "%s loops %d times", cases[i].name, info.loops);
         expect(info.can_seek, "%s cannot be seeked", cases[i].name);
 
-        dds_handler()->close(ctx);
+        test_decoder_for(FMT_DDS)->close(ctx);
     }
 }
 
@@ -469,14 +439,14 @@ static void t33_9_the_dx10_header_names_the_format(void)
 
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
-    expect(dds_open("dds_bad_dxgi.dds", true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
+    expect(test_open_fixture("dds_bad_dxgi.dds", FMT_DDS, true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
            "a surface with dxgi format 98 opened");
     expect(ctx == NULL, "the unknown dxgi format left a context behind");
     expect(strstr(util_last_error(), "dxgi format 98 is not decoded") != NULL,
            "the error for dds_bad_dxgi.dds is \"%s\"", util_last_error());
 
     ctx = NULL;
-    expect(dds_open("dds_bad_bc4.dds", true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
+    expect(test_open_fixture("dds_bad_bc4.dds", FMT_DDS, true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
            "a surface with dxgi format 80 (BC4) opened");
     expect(ctx == NULL, "the unknown BC4 format left a context behind");
     expect(strstr(util_last_error(), "BC1..BC3") != NULL,
@@ -539,7 +509,7 @@ static void t33_12_a_bad_header_reports(void)
     for (int i = 0; i < (int)countof(cases); ++i) {
         LoaderCtx* ctx = NULL;
         LoaderInfo info;
-        expect(dds_open(cases[i].name, true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
+        expect(test_open_fixture(cases[i].name, FMT_DDS, true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
                "%s opened as a surface", cases[i].name);
         expect(ctx == NULL, "%s left a context behind", cases[i].name);
         expect(strstr(util_last_error(), cases[i].why) != NULL,
@@ -550,7 +520,7 @@ static void t33_12_a_bad_header_reports(void)
     require_fixture_dds_bad_bits();
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
-    expect(dds_open("dds_bad_bits.dds", true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
+    expect(test_open_fixture("dds_bad_bits.dds", FMT_DDS, true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
            "a surface with 12 bits per pixel opened");
     expect(strstr(util_last_error(), "12 bits per pixel") != NULL,
            "the error for dds_bad_bits.dds is \"%s\"", util_last_error());
@@ -564,7 +534,7 @@ static void t33_13_a_short_header_reports(void)
 
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
-    expect(dds_open("dds_short.dds", true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
+    expect(test_open_fixture("dds_short.dds", FMT_DDS, true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
            "a 60-byte head opened as a surface");
     expect(ctx == NULL, "the short header left a context behind");
     expect(strstr(util_last_error(), "shorter than 128 bytes") != NULL,
@@ -579,7 +549,7 @@ static void t33_14_cut_pixel_data_reports(void)
 
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
-    expect(dds_open("dds_cut.dds", true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
+    expect(test_open_fixture("dds_cut.dds", FMT_DDS, true, NULL, NULL, &ctx, &info) == LOAD_ERROR,
            "a surface with three of its eight rows opened");
     expect(ctx == NULL, "the cut surface left a context behind");
     expect(strstr(util_last_error(), "ends after 3 of its 8 rows") != NULL,
@@ -596,7 +566,7 @@ static void t33_15_cancellation_stops_the_row_walk(void)
     CancelCounter done; done.calls = 0; done.stop_at = 1;
     LoaderCtx* ctx = NULL;
     LoaderInfo info;
-    expect(dds_open("dds_rgba.dds", true, counter_cancel, &done, &ctx, &info) == LOAD_CANCELLED,
+    expect(test_open_fixture("dds_rgba.dds", FMT_DDS, true, counter_cancel, &done, &ctx, &info) == LOAD_CANCELLED,
            "the decode ignored the cancellation");
     expect(done.calls == 1, "the open stopped after %d checks", done.calls);
     expect(ctx == NULL, "a cancelled decode left a context behind");
@@ -604,7 +574,7 @@ static void t33_15_cancellation_stops_the_row_walk(void)
     /* The row walk checks the predicate before every row: with 12 rows the fifth
      * check trips. */
     done.calls = 0; done.stop_at = 5;
-    expect(dds_open("dds_rgba.dds", true, counter_cancel, &done, &ctx, &info) == LOAD_CANCELLED,
+    expect(test_open_fixture("dds_rgba.dds", FMT_DDS, true, counter_cancel, &done, &ctx, &info) == LOAD_CANCELLED,
            "the row walk ignored the cancellation");
     expect(done.calls == 5, "the row walk stopped after %d checks", done.calls);
     expect(test_image_live_buffers() == baseline, "the cancelled decodes left %d buffers",
@@ -616,7 +586,7 @@ static void t33_15_cancellation_stops_the_row_walk(void)
 static void t33_16_frame_zero_is_handed_over(void)
 {
     require_fixture_dds_bc3();
-    const Loader* l = dds_handler();
+    const Loader* l = test_decoder_for(FMT_DDS);
     long long baseline = test_image_live_buffers();
 
     LoaderCtx* ctx = NULL;
