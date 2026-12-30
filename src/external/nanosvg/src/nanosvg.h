@@ -249,7 +249,7 @@ static NSVG_INLINE float nsvg__maxf(float a, float b) { return a > b ? a : b; }
 #define NSVG_XML_TAG 1
 #define NSVG_XML_CONTENT 2
 
-static char nsvg__error[256] = "";
+static __declspec(thread) char nsvg__error[256] = "";
 
 const char* nsvgParseError(void)
 {

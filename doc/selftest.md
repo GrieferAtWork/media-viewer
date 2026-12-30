@@ -175,16 +175,6 @@ the issue starts.
 
 *Flaky tests go here*
 
-### T9.5
-
-```
-  FAIL  T9.5     the error text is "failed to read "broken.svg": the decoder produced no pixels"
-```
-
-Seen once in a `--phase 9` debug run (the test alone and the run right after it pass):
-the parse of the unterminated tag reaches the "no pixels" path before the error string
-from the parser is written to the stage.
-
 ### T18.13
 
 ```
