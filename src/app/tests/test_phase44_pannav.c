@@ -391,11 +391,8 @@ static void t44_7_always_keeps_the_media_where_the_pan_left_it(Window* win)
 
     drag_left_button(win, -100);
 
-    long long shown_area;
-    bool crossed;
-    expect(preview_rect(win, NULL, &shown_area, NULL, &crossed), "the pan showed no preview");
-    expect(shown_area == 0 && !crossed,
-           "with pan-beyond-edges always the neighbour stays off screen until the media leaves the pane");
+    expect(!preview_rect(win, NULL, NULL, NULL, NULL),
+           "with pan-beyond-edges always the neighbour is built while it has no room to show");
 
     int px0, py0, px1, py1;
     media_on_screen(win, &px0, &py0, &px1, &py1);
@@ -967,9 +964,8 @@ static void t44_18_bounded_waits_for_the_media_to_leave_the_pane(Window* win)
 
     long long shown_area;
     RECT gap;
-    expect(preview_rect(win, NULL, &shown_area, &gap, NULL), "the pan built no preview");
-    expect(shown_area == 0, "the neighbour shows at %d..%d while the media is still in the pane",
-           gap.left, gap.right);
+    expect(!preview_rect(win, NULL, &shown_area, &gap, NULL),
+           "the neighbour is previewed while the media still fills the pane");
 
     drag_left_button(win, -110);
 

@@ -143,6 +143,10 @@ pass while a pan is active; it returns true when there is something to paint, an
 - The side comes from the pan position alone: the media's origin past its centred
   position means the neighbour before it, short of it the neighbour after. A media
   exactly centred shows nothing.
+- The gap, the strip beside the media and `_crossing` are measured from the media's
+  view only. Where that strip reaches no display edge — the media still covers all the
+  room the neighbour could stand in, or the description pane does — the neighbour is
+  not fetched or created at all, and no preview exists.
 - The distance between the media's edge and the neighbour is the display background the
   zoomed media leaves in its pane: `pane.w - media.dw` with `pan-beyond-edges`
   `always`/`bounded`, half of it with `never`, and `0` when the media is at least as

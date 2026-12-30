@@ -513,6 +513,19 @@ bool pannav_preview(PanNav* nav, const BarAreas* areas, const PaneRect* pane,
     MediaRect media;
     transform_rect(view, &media);
 
+    int media_x0 = pane->x + media.x0, media_x1 = pane->x + media.x1;
+    int media_y0 = pane->y + media.y0, media_y1 = pane->y + media.y1;
+
+    /* A unit of nothing but text fills its pane: that is the area "1" takes. */
+    if (media_kind(current) == KIND_TEXT && !media_has_pixels(current)) {
+        media_x0 = pane->x; media_y0 = pane->y;
+        media_x1 = pane->x + pane->w; media_y1 = pane->y + pane->h;
+    }
+
+    RECT display = { areas->display.left, areas->display.top,
+                     areas->display.right, areas->display.bottom };
+    RECT media_rect = { media_x0, media_y0, media_x1, media_y1 };
+
     /* The pan leans to the side the media moved away from its centre toward. */
     long long centred_x0 = (long long)pane->w / 2 - (long long)media.dw / 2;
     int side = 0;
@@ -520,6 +533,40 @@ bool pannav_preview(PanNav* nav, const BarAreas* areas, const PaneRect* pane,
     else if ((long long)media.x0 < centred_x0) side = +1;
 
     if (side == 0) { drop_preview(nav); return false; }
+
+    /* A media narrower than its pane leaves display background beside it: the
+     * neighbour stands where the media's edge would touch the pane's edge were the
+     * rails still holding it centred (`never`) or at the far edge (`bounded`). */
+    int gap = 0;
+    if (media.dw < pane->w) {
+        gap = pane->w - media.dw;
+        if (window_config(nav->_owner_window)->pan_edges_mode == PAN_EDGES_NEVER) gap /= 2;
+    }
+
+    /* The strip of background between the media and the place the neighbour would
+     * stand, and the space past it up to the display edge: neither needs the
+     * neighbour itself. Where nothing of it is left, the neighbour has nowhere to
+     * show and is not loaded at all. */
+    long long lo = (side < 0) ? (long long)media_x0 - gap : media_x1;
+    long long hi = (side < 0) ? media_x0 : (long long)media_x1 + gap;
+    if (lo < display.left)  lo = display.left;
+    if (lo > display.right) lo = display.right;
+    if (hi < lo)            hi = lo;
+    if (hi > display.right) hi = display.right;
+
+    /* The neighbour fills the space on its side of the gap: the rows of its pane, up
+     * to the display edge. */
+    RECT room = { (side < 0) ? display.left : media_x1 + gap, pane->y,
+                  (side < 0) ? media_x0 - gap : display.right, pane->y + pane->h };
+    rect_intersect(&room, &room, &display);
+    long long room_area = rect_area(&room);
+    if (text && text->w > 0 && text->h > 0) {
+        RECT text_rect = { text->x, text->y, text->x + text->w, text->y + text->h };
+        RECT covered;
+        rect_intersect(&covered, &room, &text_rect);
+        room_area -= rect_area(&covered);
+    }
+    if (room_area <= 0) { drop_preview(nav); return false; }
 
     const char* path = split_cache_neighbour(split, side);
     if (!path) { drop_preview(nav); return false; }
@@ -534,6 +581,17 @@ bool pannav_preview(PanNav* nav, const BarAreas* areas, const PaneRect* pane,
         nav->_preview_owned = (pm == NULL);
         nav->_preview_path = heap_strdup(path);
     }
+
+    RECT gap_rect = { (int)lo, display.top, (int)hi, display.bottom };
+    nav->_gap = gap_rect;
+
+    /* Twice the centres, to keep them whole numbers: half of the difference is how
+     * far the gap's centre is past the middle of the display area, on the neighbour's
+     * side of it. */
+    long long gap_centre  = (long long)nav->_gap.left + nav->_gap.right;
+    long long display_mid = (long long)display.left + display.right;
+    nav->_crossing = (side < 0) ? (double)(gap_centre - display_mid) / 2.0
+                                : (double)(display_mid - gap_centre) / 2.0;
 
     Media* preview = nav->_preview;
     nav->_side = side;
@@ -558,51 +616,12 @@ bool pannav_preview(PanNav* nav, const BarAreas* areas, const PaneRect* pane,
     MediaRect pv_view;
     transform_rect(pv, &pv_view);
 
-    int media_x0 = pane->x + media.x0, media_x1 = pane->x + media.x1;
-    int media_y0 = pane->y + media.y0, media_y1 = pane->y + media.y1;
-
-    /* A unit of nothing but text fills its pane: that is the area "1" takes. */
-    if (media_kind(current) == KIND_TEXT && !media_has_pixels(current)) {
-        media_x0 = pane->x; media_y0 = pane->y;
-        media_x1 = pane->x + pane->w; media_y1 = pane->y + pane->h;
-    }
-
-    RECT display = { areas->display.left, areas->display.top,
-                     areas->display.right, areas->display.bottom };
-    RECT media_rect = { media_x0, media_y0, media_x1, media_y1 };
-
-    /* A media narrower than its pane leaves display background beside it: the
-     * neighbour stands where the media's edge would touch the pane's edge were the
-     * rails still holding it centred (`never`) or at the far edge (`bounded`). */
-    int gap = 0;
-    if (media.dw < pane->w) {
-        gap = pane->w - media.dw;
-        if (window_config(nav->_owner_window)->pan_edges_mode == PAN_EDGES_NEVER) gap /= 2;
-    }
-
     /* The neighbour stands on the media's side of the unit: the description pane of
      * a pair is never panned or replaced. */
     nav->_rect.left   = (side < 0) ? media_x0 - gap - pv_view.dw : media_x1 + gap;
     nav->_rect.right  = nav->_rect.left + pv_view.dw;
     nav->_rect.top    = pane->y + pv_view.y0;
     nav->_rect.bottom = nav->_rect.top + pv_view.dh;
-
-    long long lo = (side < 0) ? nav->_rect.right : media_x1;
-    long long hi = (side < 0) ? media_x0 : nav->_rect.left;
-    if (lo < display.left)  lo = display.left;
-    if (lo > display.right) lo = display.right;
-    if (hi < lo)            hi = lo;
-    if (hi > display.right) hi = display.right;
-    RECT gap_rect = { (int)lo, display.top, (int)hi, display.bottom };
-    nav->_gap = gap_rect;
-
-    /* Twice the centres, to keep them whole numbers: half of the difference is how
-     * far the gap's centre is past the middle of the display area, on the neighbour's
-     * side of it. */
-    long long gap_centre  = (long long)nav->_gap.left + nav->_gap.right;
-    long long display_mid = (long long)display.left + display.right;
-    nav->_crossing = (side < 0) ? (double)(gap_centre - display_mid) / 2.0
-                                : (double)(display_mid - gap_centre) / 2.0;
 
     rect_intersect(&nav->_shown, &nav->_rect, &display);
 
