@@ -222,8 +222,9 @@ invalidates it.
   media rect is recorded as empty and the error-view controls stay hidden. In a split unit
   the pane is placed on the text pane instead (`doc/split.md`, `doc/textview.md`).
 - **Pixels:** the view model (`doc/transform.md`) is given the media's resolution
-  (`_preview_w`/`_preview_h` while a preview is on screen, the pixels' own size
-  otherwise) and gives the media area in pane-local coordinates; it is clipped to the display area, and the viewport
+  (`_preview_w`/`_preview_h` while a preview is on screen, the device picture's size when
+  the pixels live on the pane, or the ordinary pixels' own size otherwise) and gives the
+  media area in pane-local coordinates; it is clipped to the display area, and the viewport
   is painted in
   one pass: display background outside the
   media area, media sampled over the media background inside it (`doc/scale.md`), one write per

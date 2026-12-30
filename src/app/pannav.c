@@ -694,6 +694,21 @@ static GpuPicture* name_picture(Window* window, GpuRenderer* gpu, const char* pa
     return picture;
 }
 
+/* The full preview rect and the part of it that shows. Both render paths use this
+ * pair: the CPU paints the clipped view, the device samples the same grid cells. */
+static bool preview_rects(const PanNav* nav, RECT* view, RECT* clip)
+{
+    app_assert(nav != NULL);
+    app_assert(view != NULL);
+    app_assert(clip != NULL);
+
+    if (!nav->_preview || nav->_shown_area <= 0) return false;
+
+    *view = nav->_rect;
+    *clip = nav->_shown;
+    return true;
+}
+
 bool pannav_gpu_preview(const PanNav* nav, GpuRenderer* gpu, GpuPreview* out)
 {
     app_assert(nav != NULL);
@@ -701,24 +716,23 @@ bool pannav_gpu_preview(const PanNav* nav, GpuRenderer* gpu, GpuPreview* out)
     app_assert(out != NULL);
 
     memset(out, 0, sizeof *out);
-    if (!nav->_preview || nav->_shown_area <= 0) return false;
 
-    out->x0     = nav->_shown.left;
-    out->y0     = nav->_shown.top;
-    out->x1     = nav->_shown.right;
-    out->y1     = nav->_shown.bottom;
-    out->cell_x = nav->_shown.left - nav->_rect.left;
-    out->cell_y = nav->_shown.top  - nav->_rect.top;
+    RECT view, clip;
+    if (!preview_rects(nav, &view, &clip)) return false;
+
+    out->x0     = clip.left;
+    out->y0     = clip.top;
+    out->x1     = clip.right;
+    out->y1     = clip.bottom;
+    out->cell_x = clip.left - view.left;
+    out->cell_y = clip.top  - view.top;
+    out->grid_w = view.right - view.left;
+    out->grid_h = view.bottom - view.top;
 
     out->picture = media_preview_picture(nav->_preview, gpu);
     if (!out->picture) {
         out->name = name_picture(nav->_owner_window, gpu, nav->_preview_path);
         if (!out->name) return false;
-    } else {
-        MediaRect pv_view;
-        transform_rect(media_view(nav->_preview), &pv_view);
-        out->grid_w = pv_view.dw;
-        out->grid_h = pv_view.dh;
     }
 
     out->present = true;
@@ -733,15 +747,16 @@ void pannav_paint(const PanNav* nav, HDC dc, pixel_bgra* dst, int world_w,
     app_assert(pane != NULL);
     app_assert(areas != NULL);
 
-    if (!nav->_preview || nav->_shown_area <= 0) return;
+    RECT view, clip;
+    if (!preview_rects(nav, &view, &clip)) return;
 
     Render* render = window_render(nav->_owner_window);
     const Config* cfg = window_config(nav->_owner_window);
     pixel_bgra* vb = dst + (size_t)view_y * (size_t)world_w + (size_t)view_x;
 
-    if (!media_paint_preview(nav->_preview, vb, world_w, &nav->_rect, &nav->_shown, cfg)) {
-        RECT world = { nav->_shown.left + view_x, nav->_shown.top + view_y,
-                       nav->_shown.right + view_x, nav->_shown.bottom + view_y };
+    if (!media_paint_preview(nav->_preview, vb, world_w, &view, &clip, cfg)) {
+        RECT world = { clip.left + view_x, clip.top + view_y,
+                       clip.right + view_x, clip.bottom + view_y };
         paint_name_plane(dc, render, &world, nav->_preview_path, cfg);
     }
 }

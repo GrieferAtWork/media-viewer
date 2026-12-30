@@ -346,6 +346,7 @@ void media_natural_size(Media* m, int* w, int* h)
     else if (m->_vec_ctx) { vw = m->_vec_w;               vh = m->_vec_h; }
     else if (m->_preview && m->_preview_w > 0 && m->_preview_h > 0)
                           { vw = m->_preview_w;           vh = m->_preview_h; }
+    else if (m->_picture) { vw = gpu_picture_width(m->_picture); vh = gpu_picture_height(m->_picture); }
     else                  { vw = m->_pixels.w;           vh = m->_pixels.h; }
 
     if (w) *w = vw;

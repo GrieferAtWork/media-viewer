@@ -82,8 +82,9 @@ static void release_left_button(Window* win)
 
 /* A window whose pane is drawn by the device, panning with the mouse over three
  * stills with the middle one on screen. The caller frees the paths. */
-static bool device_three_stills(Window* win, char** a, char** b, char** c,
-                                int seed_a, int seed_b, int seed_c, int wa, int wb, int wc)
+static bool device_three_stills_dims(Window* win, char** a, char** b, char** c,
+                                     int seed_a, int seed_b, int seed_c,
+                                     int aw, int ah, int bw, int bh, int cw, int ch)
 {
     gpu_on(win);
     Config* cfg = window_config(win);
@@ -91,11 +92,18 @@ static bool device_three_stills(Window* win, char** a, char** b, char** c,
     config_set(cfg, "pan-beyond-edges", "always");
 
     counts(1, 1, 2);
-    *a = still_size("p45_a.png", wa, wa, (unsigned)seed_a);
-    *b = still_size("p45_b.png", wb, wb, (unsigned)seed_b);
-    *c = still_size("p45_c.png", wc, wc, (unsigned)seed_c);
+    *a = still_size("p45_a.png", aw, ah, (unsigned)seed_a);
+    *b = still_size("p45_b.png", bw, bh, (unsigned)seed_b);
+    *c = still_size("p45_c.png", cw, ch, (unsigned)seed_c);
     const char* order[3] = { *a, *b, *c };
     return show_order(win, order, 3, *b);
+}
+
+static bool device_three_stills(Window* win, char** a, char** b, char** c,
+                                int seed_a, int seed_b, int seed_c, int wa, int wb, int wc)
+{
+    return device_three_stills_dims(win, a, b, c, seed_a, seed_b, seed_c,
+                                    wa, wa, wb, wb, wc, wc);
 }
 
 /* The strip the preview stands on, in client coordinates; false without one. */
@@ -415,6 +423,63 @@ static void t45_7_a_text_neighbour_stands_on_its_own_pane(Window* win)
     free(a); free(b); free(neighbour);
 }
 
+/* -------------------------------------------------------------- T45.8 */
+
+/* A neighbour whose own pixels are not square is sampled with the grid its
+ * default-zoom view gives it, not stretched to the strip or the display area. */
+static void t45_8_a_preview_keeps_its_default_zoom_aspect(Window* win)
+{
+    char *a, *b, *c;
+    expect(device_three_stills_dims(win, &a, &b, &c, 484, 485, 486,
+                                   200, 200, 200, 200, 100, 50),
+           "the first unit never came up");
+
+    drag_left_button(win, -250);
+
+    Media* preview = test_pannav_preview_media(window_pannav(win));
+    expect(preview != NULL, "the pan built no preview");
+    expect(test_media_wait_loaded(preview, 2000), "the neighbour never decoded");
+    repaint(win);
+
+    RECT rect, shown;
+    expect(preview_strip(win, &rect, &shown), "the pan showed no preview");
+
+    int gw = rect.right - rect.left;
+    int gh = rect.bottom - rect.top;
+    expect(gw == 100 && gh == 50, "the preview grid is %dx%d instead of 100x50",
+           gw, gh);
+
+    int ax0, ay0, ax1, ay1;
+    display_area(win, &ax0, &ay0, &ax1, &ay1);
+
+    int w = 0, h = 0;
+    pixel_bgra* dev = device_pixels(win, &w, &h);
+    expect(dev != NULL && w == ax1 - ax0 && h == ay1 - ay0, "the pane drew nothing");
+    if (!dev) { free(a); free(b); free(c); return; }
+
+    int rw = shown.right - shown.left, rh = shown.bottom - shown.top;
+    pixel_bgra* want = (pixel_bgra*)calloc((size_t)rw * (size_t)rh, sizeof(pixel_bgra));
+    expect(want != NULL, "out of memory for the expected texels");
+    for (int y = 0; y < rh; ++y) {
+        int sy = nearest_index(y + shown.top - rect.top, 50, gh);
+        for (int x = 0; x < rw; ++x)
+            want[(size_t)y * (size_t)rw + (size_t)x] =
+                fixture_expected_pixel(486,
+                                       nearest_index(x + shown.left - rect.left, 100, gw),
+                                       sy);
+    }
+
+    Frame d = frame_view(dev, w, h);
+    Frame e = { rw, rh, want };
+    expect_region_like_rgb(&d, shown.left - ax0, shown.top - ay0,
+                           shown.right - ax0 - 1, shown.bottom - ay0 - 1,
+                           &e, 0, 0, 1, "the strip stretched a non-square preview");
+
+    free(want);
+    free(dev);
+    free(a); free(b); free(c);
+}
+
 const Test phase45_gpu_preview_tests[] = {
     REAL_INTEGRATION_TEST("T45.1", "the pane stays up for a previewing pan",            t45_1_the_pane_stays_up_for_a_previewing_pan),
     REAL_INTEGRATION_TEST("T45.2", "the device draws the same preview as the CPU",      t45_2_the_device_preview_matches_the_cpus),
@@ -423,5 +488,6 @@ const Test phase45_gpu_preview_tests[] = {
     REAL_INTEGRATION_TEST("T45.5", "the device letters a pictureless neighbour",        t45_5_the_device_letters_a_pictureless_neighbour),
     REAL_INTEGRATION_TEST("T45.6", "the preview's picture is uploaded once",            t45_6_the_preview_picture_is_uploaded_once),
     REAL_INTEGRATION_TEST("T45.7", "a text neighbour stands on its own pane",           t45_7_a_text_neighbour_stands_on_its_own_pane),
+    REAL_INTEGRATION_TEST("T45.8", "a preview keeps its default zoom aspect",           t45_8_a_preview_keeps_its_default_zoom_aspect),
     TEST_TABLE_END,
 };

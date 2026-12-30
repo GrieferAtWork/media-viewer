@@ -176,7 +176,8 @@ pass while a pan is active; it returns true when there is something to paint, an
   reports that the neighbour stands on a pane of its own, and then nothing is painted on
   the display background.
 - Anything else is drawn by the media pane's device when it has one (`pannav_gpu_preview`,
-  see below), and by the CPU when it does not: composited with `media_paint_preview` into
+  see below), and by the CPU when it does not. Both paths take the same `_rect` / `_shown`
+  pair from the preview: the CPU composites `media_paint_preview` into
   the strips of `_shown` the media does not cover, against the media background, so
   checkerboard alpha keeps the phase the display area's top-left gives it. The neighbour's
   picture is sampled nearest, so a preview never runs a refinement pass. A neighbour with
