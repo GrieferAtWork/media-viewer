@@ -138,11 +138,19 @@ static void p18_set_times(const char* name, long long created_ms, long long modi
     wchar_t* wide = wide_from_utf8(path);
     HANDLE handle = CreateFileW(wide, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ,
                                 NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
-    expect(handle != INVALID_HANDLE_VALUE, "the times of '%s' could not be opened", name);
-    if (handle != INVALID_HANDLE_VALUE) {
-        expect(SetFileTime(handle, &created, NULL, &modified) != FALSE,
-               "the times of '%s' could not be set", name);
-        CloseHandle(handle);
+    if (handle == INVALID_HANDLE_VALUE) {
+        char* why = win_error_text(GetLastError());
+        expect(handle != INVALID_HANDLE_VALUE, "the times of '%s' could not be opened (error %s)",
+               name, why);
+        free(why);
+    } else {
+        bool set = SetFileTime(handle, &created, NULL, &modified) != FALSE;
+        if (!set) {
+            char* why = win_error_text(GetLastError());
+            expect(set, "the times of '%s' could not be set (error %s)", name, why);
+            free(why);
+        }
+        gle_warnif(!CloseHandle(handle));
     }
     free(wide);
     free(path);
