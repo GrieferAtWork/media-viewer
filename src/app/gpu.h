@@ -109,6 +109,11 @@ void gpu_place(GpuRenderer* gpu, const RECT* area, const MediaBg* bg, color_bgr 
 /* Take the pane out of the window: the CPU composite paints the media rect. */
 void gpu_hide(GpuRenderer* gpu);
 
+/* Mark the pane aside for the window's teardown, before its media is retired:
+ * the decodes still holding the device are counted here, and the renderer waits
+ * for them before it is gone. */
+void gpu_aside(GpuRenderer* gpu);
+
 /* The picture the next gpu_present draws, and the presentation itself. */
 void gpu_queue(GpuRenderer* gpu, const GpuDraw* draw);
 void gpu_present(GpuRenderer* gpu);

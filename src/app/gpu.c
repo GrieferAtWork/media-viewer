@@ -204,6 +204,18 @@ void gpu_hide(GpuRenderer* gpu)
     pane_hide(gpu);
 }
 
+/* Put the pane aside for the window's teardown before its media is retired: the
+ * device outlives every decode that still holds a reference to it, and the
+ * references held at this moment are the ones the wait below has to let go. */
+void gpu_aside(GpuRenderer* gpu)
+{
+    app_assert(gpu != NULL);
+    gpu->_aside = true;
+#ifndef WITHOUT_TESTS
+    if (gpu->_holders > 0) window_app(gpu->_owner_window)->pane_waits++;
+#endif // !WITHOUT_TESTS
+}
+
 /* The video processor turns a decoder surface into the render target in one
  * pass, scaling as it goes. */
 static bool prepare_processor(GpuRenderer* gpu, int in_w, int in_h)
@@ -960,17 +972,12 @@ void gpu_destroy(GpuRenderer* gpu)
 
     /* A decode that outlived the window still works with this pane's device: the
      * renderer is put aside only after every reference to it is let go. */
-    bool waited = false;
     for (;;) {
         int pending = (int)gpu->_holders;
         if (pending == 0) break;
-        waited = true;
         app_assert(gpu->_rest_event != NULL);
         gle_warnif(WaitForSingleObject(gpu->_rest_event, GPU_REST_TIMEOUT_MS) == WAIT_FAILED);
     }
-#ifndef WITHOUT_TESTS
-    if (waited) window_app(gpu->_owner_window)->pane_waits++;
-#endif // !WITHOUT_TESTS
 
     if (gpu->_pending_picture)
         gpu_picture_destroy(gpu, gpu->_pending_picture);

@@ -376,12 +376,16 @@ void render_fini(Render* r)
     app_assert(r != NULL);
     /* The items and the threads that decode them go first: a decode can still
      * hand a picture to the pane, so the renderer outlives them. */
-    split_fini(&r->_pipeline);
+    /* The pane is put aside before the items it drew are retired: a decode only
+     * lets go of the device through that retirement, so the references it still
+     * owns are seen at the aside, and the renderer outlives them. */
     EnterCriticalSection(&r->_gpu_lock);
     GpuRenderer* gpu = r->_gpu;
     r->_gpu        = NULL;
     r->_gpu_active = false;
     LeaveCriticalSection(&r->_gpu_lock);
+    if (gpu) gpu_aside(gpu);
+    split_fini(&r->_pipeline);
     /* The wait for the held references runs outside the lock: a decode still in
      * flight takes its reference through that lock. */
     if (gpu) gpu_destroy(gpu);
