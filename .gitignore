@@ -37,6 +37,8 @@ __pycache__/
 # VS stuff
 /tools/ffmpeg-poc/.vs/
 /.vs/.vs/
+/.vs/VSWorkspaceState.json
+/.vs/slnx.sqlite
 *.vcxproj.user
 *.sln.DotSettings.user
 
