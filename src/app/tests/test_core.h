@@ -65,9 +65,9 @@ const TestTable* test_registry_tables(int* count);
  * test ids; both filters are OR-ed. `verbose` prints a `PASS ...` line for each
  * test that runs; without it only failures are printed. The header line and the
  * closing summary are printed either way.
- * `times` runs the whole filtered set that many times (>= 1); the first run with
- * a failure stops the loop, so the counters in the summary cover the runs that
- * actually took place. `threads` (>= 1) is the number of worker threads the tests are
+ * `times` (>= 1) puts every matched test into the pool that many times, so all
+ * copies are handed out to the workers side by side; the summary counts each copy
+ * as its own run. `threads` (>= 1) is the number of worker threads the tests are
  * handed out to. */
 int test_run_all(const int* phases, int phase_count,
                  const char** only_ids, int only_count, int times, int threads,

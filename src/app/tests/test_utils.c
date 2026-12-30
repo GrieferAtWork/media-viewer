@@ -110,8 +110,25 @@ static const color_bgr marker_colour  = color_bgr_of(0, 255, 255); /* yellow */
 
 /* Write a PNG of the picture with the compared region outlined in red and the
  * offending pixel filled yellow, so a failing pixel assertion is debuggable
- * without eyeballing the GUI. The first failure of a test writes
- * `fail-<id>.png`; later ones of the same test get a `-<n>` suffix. */
+ * without eyeballing the GUI. The first failure of a test instance writes
+ * `fail-<id>-<thread id>.png`; later ones of the same instance get a `-<n>`
+ * suffix. The thread id is in the name because the same test can run on several
+ * worker threads at once (`--times`). */
+static char* failure_image_name(const char* id, int n)
+{
+    unsigned long thread = (unsigned long)GetCurrentThreadId();
+    if (n) return heap_format("fail-%s-%lu-%d.png", id, thread, n);
+    return heap_format("fail-%s-%lu.png", id, thread);
+}
+
+char* test_review_image_path(const char* id)
+{
+    char* name = failure_image_name(id, 0);
+    char* path = name ? heap_join_path(selftest_dir(), name) : NULL;
+    free(name);
+    return path;
+}
+
 void test_failure_image(const Frame* f, int x0, int y0, int x1, int y1,
                         int bad_x, int bad_y)
 {
@@ -141,7 +158,7 @@ void test_failure_image(const Frame* f, int x0, int y0, int x1, int y1,
     if (!id || !*id) id = "unknown";
 
     int n = ctx->failure_images++;
-    char* name = n ? heap_format("fail-%s-%d.png", id, n) : heap_format("fail-%s.png", id);
+    char* name = failure_image_name(id, n);
     char* path = name ? heap_join_path(selftest_dir(), name) : NULL;
     if (path) test_write_png_rgba(path, f->w, f->h, (const unsigned char*)copy);
     free(name);

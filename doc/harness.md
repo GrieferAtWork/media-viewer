@@ -82,10 +82,11 @@ also counts those tests. A `TIME` line marks a test that ran past the budget on 
 attempt: it is not an assertion failure, it is counted on its own line after the
 re-run line. A filter matching nothing prints `no test matched the filter`.
 
-`--times <N>` (`--times=N`) repeats the filtered set N times, 1 by default: the header
-prints once and every run is preceded by a `run <n> of <N>` line, the closing summary
-totals the runs that took place, and the first run with a failure - an assertion
-failure or a `TIME` test - ends the loop.
+`--times <N>` (`--times=N`) puts every test the filter matched into the pool N times, 1 by
+default: all copies are handed out to the worker threads side by side, so
+`--only T0.1 --times 16 --threads 16` runs `T0.1` sixteen times at once. The header
+prints once, the closing summary totals every copy, and a solo test still waits for the
+pool to be empty before each of its copies starts.
 
 `--threads <N>` (`--threads=N`) hands the filtered tests to a pool of N worker
 threads: half the logical processor count when the flag is absent, 2 with
@@ -142,9 +143,9 @@ Settings are read through the window the test drives: `window_config(win)`.
 | `mediatype.c`, `vieworder.c`, `vieworder_explorer.c`, `stream.c`, `anim.c`, `loader.c/.h`, `image.c`, `dec_*.c`, `media.c`, `media_overlay.c`, `media_paint.c`, `media_refine.c`, `split.c`, `split_cache.c`, `textview.c`, `transform.c`, `scale.c`, `config.c`, `util.c`, `window.c`, `render.c`, `ui_bar.c`, `ui_menu.c`, `ui_about.c`, `icons.c`, `input.c`, `reference.c`, `trash.c`, `watch.c`, `stubs.c`, `session.c` | application subsystems — each documented in `doc/` (see the index) |
 
 Artifacts: `build\selftest\` (fixtures in `build\selftest\media\`, failure dumps as
-`fail-<ID>.png`). The pool scans `build\selftest\fail-*` once before the first test is
-handed out and deletes the dumps of a test (`fail-<ID>.png`, `fail-<ID>-2.png`, ...)
-before that test runs.
+`fail-<ID>-<thread id>.png`). The pool scans `build\selftest\fail-*` once before the
+first test is handed out and deletes the dumps of a test (every dump whose name starts
+with that id) before that test runs.
 
 `build.bat` runs `src\tools\icon-generator\icon-generator.exe`, which regenerates
 the `.ico` files in `tools\icon-generator\icons` when stale — each of them
@@ -236,9 +237,11 @@ id is implicit. On failure the harness prints `FAIL <ID> <detail>` and records t
 failure.
 
 Every pixel check goes through the region/image helpers, so any failure - tolerance
-based ones included - writes `build\selftest\fail-<ID>.png`: the captured frame with
-the compared region outlined in red and the offending pixel marked yellow. A second
-failure in the same test writes `fail-<ID>-2.png`, and so on. Before a test runs, the
+based ones included - writes `build\selftest\fail-<ID>-<thread id>.png`: the captured
+frame with the compared region outlined in red and the offending pixel marked yellow. A
+second failure in the same test instance writes `fail-<ID>-<thread id>-2.png`, and so
+on; the thread id keeps the instances of one test id (`--times`) from overwriting each
+other's dumps. Before a test runs, the
 pool removes every dump in `build\selftest` whose name belongs to it. Like `expect`, the last
 argument of every helper is a printf-style format: its arguments are formatted only
 when the assertion fails.

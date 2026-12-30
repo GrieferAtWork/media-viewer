@@ -112,7 +112,7 @@ static void t0_1_negative_probe(Window* win)
     int region_caught = test_probe_end();
     expect(region_caught >= 1, "the region probe did not detect the wrong colour");
 
-    char* dump = heap_join_path(selftest_dir(), "fail-T0.1.png");
+    char* dump = test_review_image_path("T0.1");
     int w = 0, h = 0;
     unsigned char* dumped = fixture_decode_rgba(dump, &w, &h);
     expect(dumped != NULL, "failure PNG dump '%s' was not written", dump);
@@ -630,8 +630,8 @@ static void t0_9_buffers_and_file_reads(void)
 /* -------------------------------------------------------------- T0.35 */
 
 /* A pixel check with a tolerance fails when a channel moves past it, passes
- * when it stays inside, and every failure writes build\selftest\fail-<id>.png
- * with the compared region outlined and the offending pixel marked. */
+ * when it stays inside, and every failure writes a review image named after the
+ * test id and the thread it ran on. */
 static void t0_35_tolerance_failure_writes_a_review_image(Window* win)
 {
     test_bar_on(win);
@@ -652,7 +652,7 @@ static void t0_35_tolerance_failure_writes_a_review_image(Window* win)
     expect_region_close(f, 4, 4, 6, 6, beyond, 2, "a channel past the tolerance");
     expect(test_probe_end() >= 1, "a change past the tolerance was accepted");
 
-    char* dump = heap_join_path(selftest_dir(), "fail-T0.35.png");
+    char* dump = test_review_image_path("T0.35");
     int w = 0, h = 0;
     unsigned char* dumped = fixture_decode_rgba(dump, &w, &h);
     expect(dumped != NULL, "the tolerance failure wrote no review image '%s'", dump);

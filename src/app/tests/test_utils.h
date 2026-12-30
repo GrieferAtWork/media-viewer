@@ -72,9 +72,10 @@ void test_record_failure(const char* message);
 
 /* Pixel assertions. Every test that inspects pixels - including tolerance-based
  * ones - goes through these, so a failure always writes
- * build\selftest\fail-<id>.png: the picture with the compared region outlined in
- * red and the offending pixel filled yellow. A test that fails more than once
- * gets fail-<id>-2.png, fail-<id>-3.png, ...
+ * build\selftest\fail-<id>-<thread id>.png: the picture with the compared region
+ * outlined in red and the offending pixel filled yellow. A test instance that
+ * fails more than once gets fail-<id>-<thread id>-2.png, ... The thread id keeps
+ * every instance of a test (see `--times`) writing its own review image.
  * `expect_region_close` and `expect_region_like` allow each channel to differ by
  * up to `tolerance`; `expect_region_is` is the exact case. The message is a
  * format: its arguments are evaluated only when the assertion fails. */
@@ -104,6 +105,10 @@ void expect_region_is_one_of(const Frame* a, int x0, int y0, int x1, int y1,
                              const char* format, ...);
 void expect_region_transparent(const Frame* a, int x0, int y0, int x1, int y1,
                                const char* format, ...);
+
+/* Path of the review image the first failure of the running test instance writes
+ * (the one `test_failure_image()` produces for its first failure). */
+char* test_review_image_path(const char* id);
 
 /* The same assertions on a decoded picture instead of a captured frame. */
 void expect_image_is(const Image* im, int x0, int y0, int x1, int y1,

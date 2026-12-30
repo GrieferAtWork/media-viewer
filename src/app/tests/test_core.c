@@ -380,8 +380,8 @@ typedef struct TestPool {
     int old_fail_count;          /* tests in `old_fail_files` */
 } TestPool;
 
-/* `fail-<id>.png` and `fail-<id>-<n>.png` belong to the test with that id;
- * `fail-<id>...` of a longer id does not. */
+/* `fail-<id>.png`, `fail-<id>-<thread id>.png` and `fail-<id>-<thread id>-<n>.png`
+ * belong to the test with that id; `fail-<id>...` of a longer id does not. */
 static bool old_fail_names_test(const char* name, const char* id)
 {
     static const char prefix[] = "fail-";
@@ -396,8 +396,12 @@ static bool old_fail_names_test(const char* name, const char* id)
     if (*rest != '-') return false;
     ++rest;
     int digits = 0;
-    while (*rest >= '0' && *rest <= '9') { ++rest; ++digits; }
-    return digits > 0 && *rest == '.';     /* fail-<id>-<n>.<ext> */
+    for (;;) {
+        while (*rest >= '0' && *rest <= '9') { ++rest; ++digits; }
+        if (*rest != '-') break;
+        ++rest;
+    }
+    return digits > 0 && *rest == '.';     /* fail-<id>-<thread id>[-<n>].<ext> */
 }
 
 /* Every `fail-*` review image still lying in build\selftest, read once before the
@@ -562,6 +566,7 @@ static void test_pool_join(TestPool* pool, HANDLE* workers)
                 if (pool->running[i])
                     printf("  still running: %-8s %-42s\n",
                            pool->tests[i]->id, pool->tests[i]->name);
+            _test_subsystem_output_lock();
 #ifdef _DEBUG
             printf("Thread dump:\n");
             fflush(stdout);
@@ -587,26 +592,36 @@ static void test_pool_join(TestPool* pool, HANDLE* workers)
 }
 
 void test_run_all_impl(const int* phases, int phase_count,
-                       const char** only_ids, int only_count, int threads,
+                       const char** only_ids, int only_count, int times, int threads,
                        bool real_windows)
 {
+    app_assert(times >= 1);
     app_assert(threads >= 1);
 
-    /* Collect everything the filter matched: the pool is what the workers pull from. */
-    int total = 0;
+    /* Collect everything the filter matched: the pool is what the workers pull from.
+     * Each matched test is listed `times` times, so every copy is handed out like
+     * any other entry of the pool. */
+    int matched = 0;
     for (int t = 0; t < (int)countof(g_tables); ++t)
         for (const Test* test = g_tables[t].tests; test->id; ++test)
             if ((phase_count == 0 || int_in_list(phases, phase_count, g_tables[t].phase)) &&
                 (only_count == 0 || string_in_list(only_ids, only_count, test->id)))
-                ++total;
+                ++matched;
 
+    printf("self-test suite: %d/%d test(s). Running %d time(s) on %d thread(s)\n",
+           matched, test_total(), times, threads);
+    fflush(stdout);
+
+    int total = matched * times;
     const Test** list = malloc((size_t)total * sizeof(const Test*));
     int n = 0;
-    for (int t = 0; t < (int)countof(g_tables); ++t) {
-        if (phase_count > 0 && !int_in_list(phases, phase_count, g_tables[t].phase)) continue;
-        for (const Test* test = g_tables[t].tests; test->id; ++test) {
-            if (only_count > 0 && !string_in_list(only_ids, only_count, test->id)) continue;
-            list[n++] = test;
+    for (int rep = 0; rep < times; ++rep) {
+        for (int t = 0; t < (int)countof(g_tables); ++t) {
+            if (phase_count > 0 && !int_in_list(phases, phase_count, g_tables[t].phase)) continue;
+            for (const Test* test = g_tables[t].tests; test->id; ++test) {
+                if (only_count > 0 && !string_in_list(only_ids, only_count, test->id)) continue;
+                list[n++] = test;
+            }
         }
     }
     app_assert(n == total);
@@ -624,10 +639,12 @@ void test_run_all_impl(const int* phases, int phase_count,
         HANDLE h = CreateThread(NULL, 0, test_pool_worker, &pool, 0, NULL);
         if (!h) {
             char* why = win_error_text(GetLastError());
+            _test_subsystem_output_lock();
             printf("test worker %d could not be started (error %s): it runs on the main thread\n",
                    i + 1, why);
-            free(why);
             fflush(stdout);
+            _test_subsystem_output_unlock();
+            free(why);
             test_pool_worker(&pool);   /* the remaining tests still get run */
         }
         handles[i] = h;
@@ -650,20 +667,7 @@ int test_run_all(const int* phases, int phase_count,
     app_assert(threads >= 1);
 
     unsigned long long start = GetTickCount64();
-    printf("self-test suite: %d test(s). Running %d times on %d thread(s)\n",
-           test_total(), times, threads);
-    fflush(stdout);
-
-    for (int run = 1; run <= times; ++run) {
-        if (times > 1) { printf("run %d of %d\n", run, times); fflush(stdout); }
-
-        test_run_all_impl(phases, phase_count, only_ids, only_count, threads, real_windows);
-        fflush(stdout);
-
-        /* A failing run, or one where the filter matched nothing, ends the loop. */
-        if (test_track_get_failures() > 0 || test_track_get_timefailures() > 0
-            || test_track_get_run() == 0) break;
-    }
+    test_run_all_impl(phases, phase_count, only_ids, only_count, times, threads, real_windows);
 
     printf("\n");
     if (test_track_get_run() == 0) {

@@ -69,8 +69,8 @@ void cli_print_usage(void)
     printf("  --phase <N>                run only tests of the named phases (`--phase 1 2`, `--phase=1,2`);\n");
     printf("                             implies --selftest and --verbose\n");
     printf("  --verbose                  print a PASS line for every test that runs; without it only failures are printed\n");
-    printf("  --times <N>               run the filtered suite N times, stopping at the first failing run (`--times 3`, `--times=3`)\n");
-    printf("  --threads <N>             run tests on N worker threads (`--threads 4`, `--threads=4`);\n");
+    printf("  --times <N>                queue every filtered test N times in the pool (`--times 3`, `--times=3`)\n");
+    printf("  --threads <N>              run tests on N worker threads (`--threads 4`, `--threads=4`);\n");
     printf("                             half the logical processor count by default, 2 with --real-windows\n");
     printf("  --perf-log                 write perf_trace() lines to media-viewer-perf.log next to the exe\n");
     printf("  --real-windows             run the suite against system windows instead of the mock window\n");
@@ -183,7 +183,7 @@ bool cli_init(int argc, char** argv, CliOptions* out, bool quiet)
             out->selftest = true;
             out->verbose  = true;
         } else if (strcmp(a, "--times") == 0 || strncmp(a, "--times=", 8) == 0) {
-            /* One positive number: the suite runs that many times. */
+            /* One positive number: how many copies of each matched test enter the pool. */
             bool in_one = (a[7] == '=');
             if (in_one && a[8] == '\0') {
                 if (!quiet) printf("--times needs a number\n");
