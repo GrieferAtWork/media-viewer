@@ -641,6 +641,11 @@ static void t42_10_switch_off_is_exact(Window* win)
 static void t42_11_destroyed_item_releases_texture(Window* win)
 {
     gpu_on(win);
+    /* The loading text of a held decode is a texture of its own on the pane,
+     * armed `loading-overlay-ms` after the decode starts. Nothing here counts
+     * that texture, so the overlay never comes up. */
+    expect(test_config_set_int(window_config(win), "loading-overlay-ms", 60000),
+           "the overlay delay cannot be raised");
     require_fixture_seed8_png();
     require_fixture_seed16_png();
 
@@ -662,6 +667,7 @@ static void t42_11_destroyed_item_releases_texture(Window* win)
     ui_invalidate(window_render(win));
     test_input_pump(win);
 
+    expect(!test_gpu_has_overlay(gpu), "the loading text took a texture on the pane");
     expect(test_gpu_texture_count(gpu) <= 1, "the item that left the screen kept %d textures behind",
            test_gpu_texture_count(gpu));
     test_loader_hold_upcoming(false);

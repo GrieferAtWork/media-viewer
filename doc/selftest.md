@@ -175,16 +175,6 @@ the issue starts.
 
 *Flaky tests go here*
 
-### T42.11
-
-```
-  FAIL  T42.11   the item that left the screen kept 2 textures behind
-```
-
-Seen once in a release run of the whole suite (`--only T42.11` passes): the retired
-item's textures are still held by a present that ran while the burst of other tests
-kept the device busy.
-
 ### T16.45
 
 ```
@@ -238,6 +228,16 @@ read.
 Seen once in a release run of the whole suite (`--phase 4` alone passes): a worker is
 still writing the shared `blocks32.jpg` fixture while these tests open it.
 
+### T2.21, T2.24
+
+```
+  FAIL  T2.21   the view order never settled after the streamed drop
+  FAIL  T2.24   the view order never settled after the shell drop
+```
+
+Seen once in a release run of the whole suite (`--only T2.21,T2.24` passes): the
+order thread has not handed its entries to the pipeline when the wait on it ends.
+
 ### T16.39
 
 ```
@@ -259,9 +259,8 @@ budget: the host is down-clocked, not the code.
 Whole phase 42 (GPU media rendering) and T15.55 take this form in a release run
 of the full suite at 16 threads; `--phase 42` alone passes every one of them.
 
-T15.51 (`eight resizes of the All settings page took N ms`) and T42.11 (`the item
-that left the screen kept 2 textures behind`) fail only in the same full-suite run:
-both pass with `--only T15.51,T42.11`.
+T15.51 (`eight resizes of the All settings page took N ms`) fails only in the same
+full-suite run and passes with `--only T15.51`.
 
 - T5.8
 - T5.9
