@@ -10,7 +10,7 @@ build.bat                 debug   -> out\media-viewer-d.exe  (/MTd, _DEBUG) - th
 build.bat --release       release -> out\media-viewer-r.exe
 test.bat                  build + run whole suite (debug binary)
 test.bat --release        same, against the release binary
-media-viewer.exe --selftest [--list | --only <ID|wildcard>[,<ID|wildcard>...] | --phase <N>[,<N>...]] [--verbose] [--times <N>] [--threads <N>]
+media-viewer.exe --selftest [--list | --only <ID|wildcard>[,<ID|wildcard>...] | --phase <N>[,<N>...]] [--verbose] [--fast-fail] [--times <N>] [--threads <N>]
 media-viewer.exe --settings-shot=<tab>   save build\selftest\settings-<tab>.png and exit (`all` captures every tab)
 media-viewer.exe --test-decode <file>    decode <file> headlessly, print every step, exit (`doc/decodetest.md`)
 media-viewer.exe [file] [--perf-log] [--vo-seed=<file>]
@@ -87,6 +87,12 @@ default: all copies are handed out to the worker threads side by side, so
 `--only T0.1 --times 16 --threads 16` runs `T0.1` sixteen times at once. The header
 prints once, the closing summary totals every copy, and a solo test still waits for the
 pool to be empty before each of its copies starts.
+
+`--fast-fail` ends the process at the first failing assertion: the pending output of
+the failing test is flushed, `HALT (--fast-fail enabled): subsequent tests are
+skipped.` is printed and the run exits with `1` while the output lock is held, so no
+other worker can print after it. Tests still in the pool are never run, so the closing
+summary is not printed.
 
 `--threads <N>` (`--threads=N`) hands the filtered tests to a pool of N worker
 threads: half the logical processor count when the flag is absent, 2 with

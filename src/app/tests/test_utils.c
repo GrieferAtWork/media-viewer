@@ -71,7 +71,13 @@ void test_record_failure(const char* message)
 
     ctx->failure_count++;
     test_context_printf("  FAIL  %-8s %s\n", ctx->current_id, message);
-    fflush(stdout);
+    if (test_fast_fail_enabled()) {
+        _test_subsystem_output_lock(); /* Keep locked so no-one can print */
+        test_context_flush(ctx);
+        printf("HALT (--fast-fail enabled): subsequent tests are skipped.\n");
+        fflush(stdout);
+        ExitProcess(1);
+    }
 }
 
 

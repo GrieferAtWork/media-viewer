@@ -43,9 +43,11 @@ typedef struct TestContext {
 } TestContext;
 
 extern bool _g_test_verbose_logging;
-#define test_verbose_logging() (!!_g_test_verbose_logging)
+extern bool _g_test_fast_fail;
+#define test_verbose_logging()   (!!_g_test_verbose_logging)
+#define test_fast_fail_enabled() (!!_g_test_fast_fail)
 
-void test_subsystem_init(bool verbose);
+void test_subsystem_init(bool verbose, bool fast_fail);
 void test_subsystem_fini(void);
 
 

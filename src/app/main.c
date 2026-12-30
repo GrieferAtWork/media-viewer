@@ -198,7 +198,7 @@ static int run_selftest(CliOptions* opt)
 {
     int rc = 3;
     TRACE_THREAD_CRASHES_BEGIN();
-    test_subsystem_init(opt->verbose);
+    test_subsystem_init(opt->verbose, opt->fast_fail);
     test_debug_runtime_setup();
     setvbuf(stdout, NULL, _IONBF, 0);
     setvbuf(stderr, NULL, _IONBF, 0);

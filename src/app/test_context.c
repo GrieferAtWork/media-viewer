@@ -74,16 +74,18 @@ int test_track_get_timefailures(void)
 
 bool _g_selftest = false; /* [const] */
 bool _g_test_verbose_logging = false; /* [const] */
+bool _g_test_fast_fail = false; /* [const] */
 static char* g_selftest_dir = NULL; /* [1..1] [owned] build\selftest */
 static char* g_media_dir = NULL;    /* [1..1] [owned] build\selftest\media */
 static CRITICAL_SECTION g_test_output_lock;
 
 /* Global init/fini functions (called one before tests are started) */
-void test_subsystem_init(bool verbose)
+void test_subsystem_init(bool verbose, bool fast_fail)
 {
     InitializeCriticalSection(&g_test_output_lock);
     _g_selftest = true;
     _g_test_verbose_logging = verbose;
+    _g_test_fast_fail = fast_fail;
     _g_test_ran = 0;
     _g_test_re_ran = 0;
     _g_test_passed = 0;
@@ -217,7 +219,9 @@ void test_context_vprintf(const char* format, va_list args)
         }
     }
     vprintf(format, args);
+    fflush(stdout);
 }
+
 void test_context_printf(const char* format, ...)
 {
     va_list args;

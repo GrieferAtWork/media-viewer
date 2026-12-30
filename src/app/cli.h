@@ -23,6 +23,7 @@ typedef struct CliOptions {
     char** only_ids;        /* [1..1] [owned] [0..only_count] [owned] --only values */
     int   only_count;       /* 0 = every id */
     bool  verbose;          /* print PASS lines; implied by --only/--phase */
+    bool  fast_fail;        /* --fast-fail: the first failing assertion ends the run */
     int   times;            /* --times=<N>: run the suite N times, 1 by default */
     int   threads;          /* --threads=<N>: tests handed out to N worker threads;
                              * half the logical processor count (2 with --real-windows) when absent */

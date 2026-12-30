@@ -501,6 +501,15 @@ static void t10_13_cli_arguments(void)
     expect(o.verbose, "--verbose was not recognised");
     cli_fini(&o);
 
+    char* argv7b[] = { "media-viewer.exe", "--selftest", "--fast-fail" };
+    expect(cli_init(3, argv7b, &o, true), "--fast-fail was rejected");
+    expect(o.fast_fail, "--fast-fail was not recognised");
+    cli_fini(&o);
+
+    char* argv7c[] = { "media-viewer.exe", "--fast-fail=1" };
+    expect(!cli_init(2, argv7c, &o, true), "--fast-fail= was accepted");
+    cli_fini(&o);
+
     char* argv8[] = { "media-viewer.exe", "--selftest", "--only", "T0.1" };
     expect(cli_init(4, argv8, &o, true), "--only with an id was rejected");
     expect(o.verbose, "--only does not imply --verbose");

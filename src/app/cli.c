@@ -56,7 +56,7 @@ static bool add_strings(char*** out, int* count, const char* text)
 
 void cli_print_usage(void)
 {
-    printf("usage: media-viewer.exe [file] [--selftest] [--list] [--only <ID>] [--phase <N>] [--verbose] [--perf-log]\n");
+    printf("usage: media-viewer.exe [file] [--selftest] [--list] [--only <ID>] [--phase <N>] [--verbose] [--fast-fail] [--perf-log]\n");
 #ifndef WITHOUT_TESTS
     printf("  --selftest                 run the built-in test harness instead of the GUI\n");
     printf("  --list                     print the registered tests and exit\n");
@@ -69,6 +69,7 @@ void cli_print_usage(void)
     printf("  --phase <N>                run only tests of the named phases (`--phase 1 2`, `--phase=1,2`);\n");
     printf("                             implies --selftest and --verbose\n");
     printf("  --verbose                  print a PASS line for every test that runs; without it only failures are printed\n");
+    printf("  --fast-fail                stop the run at the first failing test instead of running the rest\n");
     printf("  --times <N>                queue every filtered test N times in the pool (`--times 3`, `--times=3`)\n");
     printf("  --threads <N>              run tests on N worker threads (`--threads 4`, `--threads=4`);\n");
     printf("                             half the logical processor count by default, 2 with --real-windows\n");
@@ -121,6 +122,8 @@ bool cli_init(int argc, char** argv, CliOptions* out, bool quiet)
             out->list = true;
         } else if (strcmp(a, "--verbose") == 0) {
             out->verbose = true;
+        } else if (strcmp(a, "--fast-fail") == 0) {
+            out->fast_fail = true;
         } else if (strcmp(a, "--only") == 0 || strncmp(a, "--only=", 7) == 0) {
             /* `--only T0.3 T1.1` reads one id per argument until the next
              * option; `--only=...` keeps every id in the same argument. */
