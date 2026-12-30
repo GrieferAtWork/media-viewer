@@ -175,15 +175,6 @@ the issue starts.
 
 *Flaky tests go here*
 
-### T16.45
-
-```
-  FAIL  T16.45   1 ended decodes still hold a worker
-```
-
-Seen once in a debug run of the whole suite (`--only T16.45` passes): the burst's
-decodes are still releasing their workers when the test counts them.
-
 ### T42.18
 
 ```

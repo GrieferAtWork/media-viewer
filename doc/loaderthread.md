@@ -27,22 +27,23 @@ composite pass.
 | moment | what happens |
 |---|---|
 | `loader_thread_init` | pops a parked worker, or creates a new thread when the pool is empty, and attaches the loader to it. The worker belongs to that `LoaderThread` until its work has nothing left to do |
-| `loader_thread_fini` | waits for every body of the loader to end, then hands the worker back to the pool |
+| `loader_thread_fini` | waits for every body of the loader to end; a worker a body still runs on was already taken off the loader and parks itself when that body returns |
 | idle | a parked worker waits for the next claim for `loader-thread-worker-timeout-ms` (30000), then leaves the pool, closes its handles and ends |
 | `loader_pool_clear()` | joins every **parked** worker. Called only during shutdown (`shutdown_globals()` in `main.c`) |
 
 A worker is a `LoaderWorker` (`_thread`, `_claim` — auto-reset event —, `_retired`
 — auto-reset, set when a body of this worker ended and it went back to the pool, the
-`LoaderThread` it is claimed for (NULL while it sits in the pool), `_next` in the
+`LoaderThread` it is claimed for (NULL once a body of it released the worker), `_next` in the
 live list of the app that claimed it, the idle timeout it waits with, an exit flag,
 and the `_sta` flag marking the COM (STA) context it opened for the shell thumbnail
 cache — `doc/thumbcache.md`).
 
 The parked pool (`g_pool`, `g_pool_count`) is guarded by `g_pool_lock`; the live list
 of a running app (`app->_workers`) is guarded by `app->_worker_lock`. A worker is on
-its app's list exactly while it holds a loader: `worker_take` attaches, links and clears
-`_retired`, `worker_park` unlinks, sets `_retired` and then puts the worker in the pool.
-`_quit` says
+its app's list while a body of it is in flight: `worker_take` attaches, links and clears
+`_retired`; a body hands the worker back to its loader's pool (`_loader` becomes NULL)
+before it returns, and the thread's own `worker_park` unlinks it, sets `_retired` and
+puts it in the pool. `_quit` says
 who frees it: the pool that flagged a parked worker joins and frees it, a parked
 worker that leaves on its own closes its handles and frees itself.
 
@@ -52,9 +53,10 @@ still decoding or pumping when the app's storage goes away. A loader therefore
 never touches the window once its item was retired, but is free to use the app and
 its settings for as long as the app lives.
 
-A worker hands itself back to the pool when its body has nothing left to run: a decode
-that ended with no pump to pump parks its worker in the same pass that turns the status
-terminal. A full pool makes room for it by dropping an idle parked
+A worker with nothing left to run is taken off its loader in the same pass that turns
+the status terminal; its thread parks itself once that body has returned. A worker is
+never in the pool while a body runs on it, so a claim is always attached to a loader
+before the worker consumes it. A full pool makes room for it by dropping an idle parked
 worker, which is woken, joined and freed. `loader_thread_fini` waits for
 `_finished_event` — set by the body at its end — whenever a worker was ever claimed
 for it, so a loader seen at rest has already released its worker. A parked worker
@@ -70,6 +72,7 @@ back.
 | `loader_wake(loader)` | wake the worker so it runs its pump |
 | `loader_set_displayed(loader, displayed)` / `loader_displayed(loader)` | put the loader's item on or off the screen; going on wakes the pump and, when the worker is down, claims one again |
 | `loader_holds_worker(loader)` | the worker is claimed by this loader: a cached decode that ended and has nothing to pump parked it |
+| `loader_pump_needed(loader)` | a video, an unpaid recompose request, or playback of the item on screen keeps the claimed worker up |
 | `loader_video(loader)` | the `Video` this loader plays, NULL for every other kind |
 | `test_loader_status(loader)` | `LOADER_PENDING` / `LOADER_RUNNING` / `LOADER_LOADED` / `LOADER_FAILED` |
 | `test_loader_running(loader)` / `test_loader_idle(loader)` | decode in flight / terminal |

@@ -270,7 +270,7 @@ points; the path the step landed on, or NULL, is what `render_step` returns.
 | `test_split_cached_path(render_split(), delta)` | the entry that slot wants, NULL when it wants nothing |
 | `test_split_cached_count(render_split(), &prev, &next)` | how many slots of each cache hold an object; the return value is their total |
 | `test_split_cached_running(render_split())` | how many cached decodes still hold a loader worker |
-| `test_split_wait_cached(render_split(), ms)` | every cached decode has come to rest |
+| `test_split_wait_cached(render_split(), ms)` | every cached decode has come to rest: its decode ended and either its worker is back in the pool or its loader still has a pump to run |
 
 ## Fixtures
 

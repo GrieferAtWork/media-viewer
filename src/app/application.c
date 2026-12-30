@@ -42,7 +42,9 @@ static void app_retire_workers(Application* app)
         ReleaseSRWLockExclusive(&app->_worker_lock);
         if (!w) return;
 
-        loader_wake(w->_loader);   /* the pump sees the stop */
+        /* A worker taken off its loader by the body that ended has no pump to
+         * wake: its thread parks it, which is what this wait is for. */
+        if (w->_loader) loader_wake(w->_loader);
         gle_warnif(WaitForSingleObject(w->_retired, INFINITE) == WAIT_FAILED);
     }
 }

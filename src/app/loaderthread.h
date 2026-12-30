@@ -209,6 +209,11 @@ bool loader_displayed(LoaderThread* loader);                     // [lock]
  * ended and has nothing to pump hands the worker back to the pool. */
 bool loader_holds_worker(LoaderThread* loader);                  // [lock]
 
+/* true while this loader has a pump to run: a video decoder, a recompose of a
+ * layered picture waiting, or playback of the item on screen. A claimed worker
+ * stays claimed as long as this holds. */
+bool loader_pump_needed(LoaderThread* loader);                   // [lock]
+
 /* Recompose the layered picture this loader decoded with the visibility `want`
  * names (NULL: the visibility the file itself gives). The context the decode left
  * open is driven again, so the file is not read. A worker is claimed when none is

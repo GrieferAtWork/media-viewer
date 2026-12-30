@@ -188,7 +188,8 @@ int test_split_cached_count(const MediaSplit* split, int* prev, int* next);
 /* How many cached decodes still hold a loader worker. */
 int test_split_cached_running(const MediaSplit* split);
 
-/* true when every cached decode has come to rest. */
+/* true when every cached decode has come to rest: its decode ended and its
+ * worker is back in the pool, unless its loader still has a pump to run. */
 bool test_split_wait_cached(const MediaSplit* split, int timeout_ms);
 #endif // !WITHOUT_TESTS
 #endif

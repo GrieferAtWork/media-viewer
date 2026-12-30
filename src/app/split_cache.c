@@ -506,14 +506,19 @@ bool test_split_wait_cached(const MediaSplit* split, int timeout_ms)
     long long start = (long long)GetTickCount64();
 
     /* The sync is part of the wait: a slot starts as soon as the decode before it
-     * comes to rest, which is what the UI thread's nudge does. */
+     * comes to rest, which is what the UI thread's nudge does. A decode is at rest
+     * only once its worker is back in the pool too; a worker stays claimed while
+     * the loader still has a pump to run (a cached video's decoder lives there). */
     for (;;) {
         bool at_rest = true;
         for (int dir = -1; dir <= 1 && at_rest; dir += 2) {
             const PreloadCache* cache = cache_of(split, dir);
             for (int i = 0; i < cache->_count; ++i) {
                 Media* m = cache->_slots[i]._media;
-                if (m && !test_loader_wait_idle(media_loader(m), 100)) { at_rest = false; break; }
+                if (!m) continue;
+                LoaderThread* loader = media_loader(m);
+                if (!test_loader_wait_idle(loader, 100)) { at_rest = false; break; }
+                if (loader_holds_worker(loader) && !loader_pump_needed(loader)) { at_rest = false; break; }
             }
         }
 

@@ -255,7 +255,9 @@ static void worker_detach(LoaderWorker* w, LoaderThread* loader)
 
 /* Hand a worker back to the pool: its body is over, so it leaves its app's live
  * list and the app may close from here on. A full pool makes room for it by joining
- * an idle parked worker. Caller holds no pool lock. */
+ * an idle parked worker. Only the worker's own thread and a loader with no body in
+ * flight park a worker: a worker never sits in the pool while a body runs on it.
+ * Caller holds no pool lock. */
 static void worker_park(LoaderWorker* w)
 {
     LoaderThread* loader  = w->_loader;
@@ -297,8 +299,8 @@ static bool worker_retire(LoaderWorker* w)
     return at >= 0;
 }
 
-/* A worker thread: wait to be claimed, run that loader, then park or exit. A
- * parked worker that gets no claim within the idle timeout ends on its own. */
+/* A worker thread: wait to be claimed, run that loader to its end, then park or
+ * exit. A parked worker that gets no claim within the idle timeout ends on its own. */
 static DWORD WINAPI worker_loop(LPVOID arg)
 {
     TRACE_THREAD_CRASHES_BEGIN();
@@ -308,6 +310,7 @@ static DWORD WINAPI worker_loop(LPVOID arg)
         if (WaitForSingleObject(w->_claim, w->_idle_ms) == WAIT_OBJECT_0) {
             if (w->_quit) break;              /* the pool owner joins and frees it */
             loader_thread_body(w->_loader, w);
+            worker_park(w);                   /* the claim is over: it is idle again */
         } else if (worker_retire(w)) {
             break;                            /* it left the pool: nobody joins it */
         }
@@ -415,7 +418,7 @@ void loader_pool_clear(void)   // [lock]
  * on screen. An item kept only in the preload cache has neither, and neither has
  * a layered still: its recompose is a request, not a loop. A request waiting for
  * a recompose needs a thread of its own. Caller does not hold loader->_lock. */
-static bool pump_needed(LoaderThread* loader)
+bool loader_pump_needed(LoaderThread* loader)                                   // [lock]
 {
     AcquireSRWLockExclusive(&loader->_lock);
     bool needed = loader->_video != NULL ||
@@ -511,7 +514,7 @@ static void recompose_picture(LoaderThread* loader, LayerState* want, int want_c
 
 static void loader_pump_loop(LoaderThread* loader)
 {
-    while (!loader->_stop_requested && pump_needed(loader)) {
+    while (!loader->_stop_requested && loader_pump_needed(loader)) {
         LayerState* want  = NULL;
         int count = 0;
         if (take_wanted_layers(loader, &want, &count)) {
@@ -521,7 +524,7 @@ static void loader_pump_loop(LoaderThread* loader)
 
         gle_warnif(WaitForSingleObject(loader->_queue_event, INFINITE) == WAIT_FAILED);
         if (loader->_stop_requested) break;
-        if (!pump_needed(loader)) break;
+        if (!loader_pump_needed(loader)) break;
 
         Media* media;
         AcquireSRWLockExclusive(&loader->_lock);
@@ -538,9 +541,11 @@ static void loader_pump_loop(LoaderThread* loader)
 
 /* A loader with nothing left to run gives its worker back before it is seen at
  * rest: the decode ended and the item is off screen, or its picture is a layered
- * still whose recompose claims a worker only when a layer is flipped. The body of
- * the worker keeps touching the loader after that; `loader_thread_fini` waits for
- * `_finished_event` before letting the loader go. */
+ * still whose recompose claims a worker only when a layer is flipped. The worker
+ * is only taken off the loader here: its thread parks itself once this body has
+ * returned, so no loader can claim a worker while a body still runs on it. The
+ * body of the worker keeps touching the loader after that; `loader_thread_fini`
+ * waits for `_finished_event` before letting the loader go. */
 static void release_worker_if_no_pump(LoaderThread* loader)
 {
     AcquireSRWLockExclusive(&loader->_lock);
@@ -553,7 +558,7 @@ static void release_worker_if_no_pump(LoaderThread* loader)
     }
     ReleaseSRWLockExclusive(&loader->_lock);
 
-    if (w) worker_park(w);
+    if (w) worker_detach(w, loader);
 }
 
 static void loader_body_impl(LoaderThread* loader, LoaderWorker* worker);
@@ -569,31 +574,35 @@ static int loader_body_count(LoaderThread* loader)                              
 }
 
 /* Every claim of a worker runs a body on it; the count of bodies in flight is
- * what `loader_thread_fini` waits for. The last body of a loader whose item the UI
- * thread retired closes the loader and releases that item with it. */
+ * what `loader_thread_fini` waits for. The body of a loader ends by taking its
+ * worker off the loader: the worker's own thread puts it back in the pool once
+ * this body has returned. The last body of a loader whose item the UI thread
+ * retired closes the loader and releases that item with it. */
 static void loader_thread_body(LoaderThread* loader, LoaderWorker* worker)
 {
     loader_body_impl(loader, worker);
 
     AcquireSRWLockExclusive(&loader->_lock);
     if (loader->_bodies > 0) loader->_bodies--;
-    /* Only the last body of the loader releases the item: one ending while
-     * another is still running leaves the ownership where it is. */
-    Media* retired = (loader->_bodies == 0) ? loader->_media_owned : NULL;
-    if (retired) loader->_media_owned = NULL;
-    /* The worker this body runs on still belongs to the loader being closed: it
-     * is taken off it here, so the close never joins the thread it is called on. */
-    LoaderWorker* self = (retired && loader->_worker == worker) ? worker : NULL;
+    /* Nothing of the worker is usable by this loader any more: it stays on the
+     * app's live list until its thread parks itself. */
+    LoaderWorker* self = (loader->_worker == worker) ? worker : NULL;
     if (self) {
         loader->_worker       = NULL;
         loader->_thread_is_up = false;
     }
+    /* Only the last body of the loader releases the item: one ending while
+     * another is still running leaves the ownership where it is. */
+    Media* retired = (loader->_bodies == 0) ? loader->_media_owned : NULL;
+    if (retired) loader->_media_owned = NULL;
     /* Announced before the count can be seen at rest: a closer that met this body
      * at rest never touches an event this thread is still using. */
     gle_warnif(!SetEvent(loader->_finished_event));
     ReleaseSRWLockExclusive(&loader->_lock);
 
-    if (self) worker_park(self);
+    /* Detached while the loader is still readable: the thread parks itself when
+     * this body returns, and the close below never touches it. */
+    if (self) worker_detach(self, loader);
 
     if (retired) {
         loader_thread_fini(loader);
@@ -644,7 +653,7 @@ static void loader_body_impl(LoaderThread* loader, LoaderWorker* worker)
          * sees the loader at rest sees the worker free too. With no pump to run
          * there is nothing left for the worker to do, so it goes back before the
          * status turns terminal. */
-        if (!pump_needed(loader)) release_worker_if_no_pump(loader);
+        if (!loader_pump_needed(loader)) release_worker_if_no_pump(loader);
         loader_take_device(loader);
 
         AcquireSRWLockExclusive(&loader->_lock);
@@ -802,11 +811,12 @@ void loader_thread_fini(LoaderThread* loader)
         gle_warnif(WaitForSingleObject(loader->_finished_event, 100) == WAIT_FAILED);
     }
 
+    /* Every body has ended; the worker it ran on is taken off the loader by that
+     * body and parked by its own thread. */
     AcquireSRWLockExclusive(&loader->_lock);
-    LoaderWorker* w = loader->_worker;          /* a body may have parked it meanwhile */
-    loader->_worker = NULL;
+    loader->_worker       = NULL;
+    loader->_thread_is_up = false;
     ReleaseSRWLockExclusive(&loader->_lock);
-    if (w) worker_park(w);
 
     AcquireSRWLockExclusive(&loader->_lock);
     for (int i = 0; i < LOADER_STAGE_QUEUE; ++i)
