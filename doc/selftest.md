@@ -175,16 +175,6 @@ the issue starts.
 
 *Flaky tests go here*
 
-### T18.13
-
-```
-  FAIL  T18.13   the times of 'walk-a.png' could not be opened
-```
-
-Seen once in a release run of the whole suite (a run of the test alone passes): the
-private file `test_write_png` just wrote is not openable by `CreateFileW` yet when the
-times are set on it.
-
 ### T42.18
 
 ```
