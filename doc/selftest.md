@@ -228,16 +228,6 @@ read.
 Seen once in a release run of the whole suite (`--phase 4` alone passes): a worker is
 still writing the shared `blocks32.jpg` fixture while these tests open it.
 
-### T2.21, T2.24
-
-```
-  FAIL  T2.21   the view order never settled after the streamed drop
-  FAIL  T2.24   the view order never settled after the shell drop
-```
-
-Seen once in a release run of the whole suite (`--only T2.21,T2.24` passes): the
-order thread has not handed its entries to the pipeline when the wait on it ends.
-
 ### T16.39
 
 ```

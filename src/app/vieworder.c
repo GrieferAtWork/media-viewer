@@ -673,6 +673,9 @@ bool vo_start(ViewOrder* order, const char* initial_path, HWND foreground_window
         return false;
     }
     order->_walk_thread = thread;
+    /* A walk is now filling the order, whatever it held before: only the
+     * enumeration's freeze closes it. */
+    order->_closed = false;
     ReleaseSRWLockExclusive(&order->_lock);
     return true;
 }

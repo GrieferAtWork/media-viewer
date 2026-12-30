@@ -19,6 +19,7 @@ order.
 | `vieworder_init(order, window)` / `vieworder_fini(order)` | prepare the order the caller supplies / stop the walk, close the change event and end the instance |
 | `vo_seed(order, paths, count, initial)` | replaces the list with heap copies of `paths` and marks it complete; the cursor lands on `initial` (or index 0 when it is not in the list); returns that index, -1 on failure |
 | `vo_rebuild_start(order)` | empties the list for a fresh enumeration |
+| `vo_start(...)` (see below) | besides starting the enumeration, marks the order open: `_closed` is true only for a seeded list or one the enumeration has frozen |
 | `vo_append(order, path)` | adds one entry at the end, marked resolved; -1 when the order is closed or the allocation failed |
 | `vo_freeze(order)` | closes the order: no entry is added afterwards |
 | `vo_count(order)` / `vo_index(order)` / `vo_current_path(order)` / `vo_path_at(order, i)` / `vo_find(order, path)` / `vo_set_index(order, i)` | list and cursor; `vo_path_at` is the path at position `i`, NULL when out of range |
