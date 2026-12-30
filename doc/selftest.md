@@ -237,15 +237,6 @@ read.
 Seen once in a release run of the whole suite (`--phase 4` alone passes): a worker is
 still writing the shared `blocks32.jpg` fixture while these tests open it.
 
-### T16.47
-
-```
-  FAIL  T16.47   the preloaded media file is still decoding
-```
-
-Seen once in a release run of the whole suite (the run right after it passes): the
-preload decode is still running when the test looks at the slot.
-
 ### T16.39
 
 ```

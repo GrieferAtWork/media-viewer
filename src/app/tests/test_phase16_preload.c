@@ -1197,8 +1197,8 @@ static void t16_47_a_split_unit_leaves_the_slots_full(Window* win)
            "slot +1 is not the third pair's media file");
     expect(test_split_cached_path(un(win), 2) && strcmp(test_split_cached_path(un(win), 2), files[5]) == 0,
            "slot +2 is not the third pair's text file");
-    expect(test_loader_status(media_loader(third_a)) == LOADER_LOADED, "the preloaded media file is still decoding");
-    expect(test_loader_status(media_loader(third_b)) == LOADER_LOADED, "the preloaded text file is still decoding");
+    expect(test_media_wait_loaded(third_a, 4000), "the preloaded media file is still decoding");
+    expect(test_media_wait_loaded(third_b, 4000), "the preloaded text file is still decoding");
 
     render_go_next(rd(win));
     expect(test_render_wait_idle(rd(win), 2000), "the third unit never came up");
