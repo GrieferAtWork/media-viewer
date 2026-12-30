@@ -212,9 +212,9 @@ bool gesture_apply(Gesture* g, const GestureContact contacts[], int count,
             /* Pinch: fingers apart zooms in, together zooms out - as a factor. */
             if (count == 2 && view) {
                 long long old_distance = distance_mp(old[0]->x_mp, old[0]->y_mp,
-                                                    old[1]->x_mp, old[1]->y_mp);
+                                                     old[1]->x_mp, old[1]->y_mp);
                 long long new_distance = distance_mp(contacts[0].x_mp, contacts[0].y_mp,
-                                                    contacts[1].x_mp, contacts[1].y_mp);
+                                                     contacts[1].x_mp, contacts[1].y_mp);
                 if (old_distance > 0 && new_distance > 0) {
                     long long factor = (long long)llround((double)new_distance
                                                         / (double)old_distance
