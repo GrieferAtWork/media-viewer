@@ -52,8 +52,9 @@ still decoding or pumping when the app's storage goes away. A loader therefore
 never touches the window once its item was retired, but is free to use the app and
 its settings for as long as the app lives.
 
-A worker hands itself back to the pool when its body ends: the decode is done and the
-pump has nothing left to run. A full pool makes room for it by dropping an idle parked
+A worker hands itself back to the pool when its body has nothing left to run: a decode
+that ended with no pump to pump parks its worker in the same pass that turns the status
+terminal. A full pool makes room for it by dropping an idle parked
 worker, which is woken, joined and freed. `loader_thread_fini` waits for
 `_finished_event` — set by the body at its end — whenever a worker was ever claimed
 for it, so a loader seen at rest has already released its worker. A parked worker

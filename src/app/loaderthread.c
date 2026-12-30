@@ -641,8 +641,12 @@ static void loader_body_impl(LoaderThread* loader, LoaderWorker* worker)
                               &probe, &stage, decode_cancel, &cookie, true);
 
         /* The worker is handed back when this body ends, after the pump: whoever
-         * sees the loader at rest sees the worker free too. */
+         * sees the loader at rest sees the worker free too. With no pump to run
+         * there is nothing left for the worker to do, so it goes back before the
+         * status turns terminal. */
+        if (!pump_needed(loader)) release_worker_if_no_pump(loader);
         loader_take_device(loader);
+
         AcquireSRWLockExclusive(&loader->_lock);
         if (st < 0) {
             loader_clear_stage(&stage);
