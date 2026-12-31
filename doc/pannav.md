@@ -176,7 +176,10 @@ pass while a navigating pan is held; it returns true when there is something to 
 - Every preview that goes away without a step — dropped by a pass, or by the pan that
   let go while no navigating pan is left — takes a text neighbour's pane off the screen
   (`media_preview_unplace`); a preview handed to the pipeline keeps its pane.
-- The neighbour is the entry `split_cache_neighbour(split, side)` would land on. Its
+- The neighbour is the entry `split_cache_neighbour(split, side)` would land on: the
+  nearest entry `side` steps from the cursor that is not one of the unit's own sides.
+  Preload counts decide only which objects exist, not which sides have a neighbour: a
+  looped order wraps, so the same entry can stand on both sides of an item. Its
   media object is taken from a preload slot if one holds it; otherwise the pan creates
   one with `media_create(..., displayed = false)`. Every pass that shows a preview
   applies the stages that decode has published: nothing else does, the preview is

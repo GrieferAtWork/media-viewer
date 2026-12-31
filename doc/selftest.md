@@ -56,7 +56,7 @@ tests the optimized build).
 | 41 | T41.1 – T41.18 | PSD/PSB layer kinds |
 | 42 | T42.1 – T42.51 | GPU media rendering |
 | 43 | T43.1 – T43.22 | Touchscreen contacts, pan, pinch and taps |
-| 44 | T44.1 – T44.52 | Pan navigation: neighbour previews, device gates, snap-back, the area comparison, the speed a pan ends with, the coast a pan that steps nowhere leaves, a pan held while the media under it changes |
+| 44 | T44.1 – T44.54 | Pan navigation: neighbour previews, device gates, snap-back, the area comparison, the speed a pan ends with, the coast a pan that steps nowhere leaves, a pan held while the media under it changes |
 | 45 | T45.1 – T45.7 | Pan previews drawn by the media pane's device |
 
 ## Waiting for asynchronous work

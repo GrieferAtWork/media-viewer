@@ -24,7 +24,7 @@ void   split_cache_poll(MediaSplit* split);
 void   split_cache_clear(MediaSplit* split);
 
 /* The view-order entry the next navigation in `dir` lands on: the nearest entry
- * `dir` steps from the cursor that the pipeline does not already own. NULL when
+ * `dir` steps from the cursor that is not one of the unit's own sides. NULL when
  * there is none. */
 const char* split_cache_neighbour(const MediaSplit* split, int dir);
 

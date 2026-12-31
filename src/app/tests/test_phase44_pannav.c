@@ -2666,6 +2666,116 @@ static void t44_52_a_preview_pane_goes_off_when_the_pan_lets_go(Window* win)
     free(image); free(other); free(neighbour);
 }
 
+/* -------------------------------------------------------------- T44.53 */
+
+/* A two-item order with the default preload counts (nothing behind the cursor, one
+ * ahead) and a looped view order: every side of a pan has a neighbour, and with two
+ * items it is the same file on both sides of each item. */
+static void t44_53_a_loop_of_two_previews_both_sides(Window* win)
+{
+    Config* cfg = window_config(win);
+    counts(0, 1, 2);
+    char* a = still_size("p44_loop_a.png", 200, 200, 444);
+    char* b = still_size("p44_loop_b.png", 200, 200, 445);
+    const char* order[2] = { a, b };
+    expect(show_order(win, order, 2, a), "the first unit never came up");
+
+    test_config_set_bool(cfg, "pan-navigate-mouse", true);
+    config_set(cfg, "pan-navigate-speed-weight", "0");   /* the pan stops short of the neighbour */
+
+    PanNav* nav = window_pannav(win);
+    const char* path;
+
+    drag_left_button(win, -250);   /* the media moved left: the neighbour ahead of it */
+    path = test_pannav_preview_path(nav);
+    expect(path && strcmp(path, b) == 0, "a pan leaning right previews \"%s\", not \"%s\"",
+           path ? path : "(nothing)", b);
+    release_left_button(win);
+    centre_media(win);
+
+    drag_left_button(win, 250);    /* the media moved right: the neighbour behind it, reached by the loop */
+    path = test_pannav_preview_path(nav);
+    expect(path && strcmp(path, b) == 0, "a pan leaning left at the first item of a looped order previews \"%s\", not \"%s\"",
+           path ? path : "(nothing)", b);
+    long long shown_area;
+    expect(preview_rect(win, NULL, &shown_area, NULL, NULL) && shown_area > 0,
+           "the neighbour a looped order wraps to has no room on screen");
+    release_left_button(win);
+    centre_media(win);
+
+    render_go_next(window_render(win));
+    expect(test_render_wait_idle(window_render(win), 2000), "the second unit never came up");
+    const char* on_screen = media_current_path(render_media(window_render(win)));
+    expect(on_screen && strcmp(on_screen, b) == 0, "the step landed on \"%s\", not \"%s\"",
+           on_screen ? on_screen : "(nothing)", b);
+
+    drag_left_button(win, -250);
+    path = test_pannav_preview_path(nav);
+    expect(path && strcmp(path, a) == 0, "a pan leaning right at the last item of a looped order previews \"%s\", not \"%s\"",
+           path ? path : "(nothing)", a);
+    release_left_button(win);
+    centre_media(win);
+
+    drag_left_button(win, 250);
+    path = test_pannav_preview_path(nav);
+    expect(path && strcmp(path, a) == 0, "a pan leaning left previews \"%s\", not the entry behind it \"%s\"",
+           path ? path : "(nothing)", a);
+    release_left_button(win);
+
+    free(a); free(b);
+}
+
+/* -------------------------------------------------------------- T44.54 */
+
+/* The same two-item order without the loop: an item has a preview only on the side
+ * where an entry really is, whatever the preload caches hold. */
+static void t44_54_without_the_loop_only_real_entries_preview(Window* win)
+{
+    Config* cfg = window_config(win);
+    counts(0, 1, 2);
+    char* a = still_size("p44_end_a.png", 200, 200, 446);
+    char* b = still_size("p44_end_b.png", 200, 200, 447);
+    const char* order[2] = { a, b };
+    expect(show_order(win, order, 2, a), "the first unit never came up");
+
+    test_config_set_bool(cfg, "pan-navigate-mouse", true);
+    config_set(cfg, "pan-navigate-speed-weight", "0");
+    test_config_set_bool(cfg, "loop-vieworder", false);
+
+    PanNav* nav = window_pannav(win);
+
+    drag_left_button(win, 250);   /* nothing behind the first item */
+    expect(test_pannav_preview_media(nav) == NULL,
+           "a pan leaning left at the first item of an unlooped order showed a preview");
+    release_left_button(win);
+    centre_media(win);
+
+    drag_left_button(win, -250);  /* the item ahead of it */
+    const char* path = test_pannav_preview_path(nav);
+    expect(path && strcmp(path, b) == 0, "a pan leaning right previews \"%s\", not \"%s\"",
+           path ? path : "(nothing)", b);
+    release_left_button(win);
+    centre_media(win);
+
+    render_go_next(window_render(win));
+    expect(test_render_wait_idle(window_render(win), 2000), "the second unit never came up");
+
+    drag_left_button(win, 250);   /* the item it came from is still behind it */
+    path = test_pannav_preview_path(nav);
+    expect(path && strcmp(path, a) == 0, "a pan leaning left at the last item previews \"%s\", not \"%s\"",
+           path ? path : "(nothing)", a);
+    release_left_button(win);
+    centre_media(win);
+
+    drag_left_button(win, -250);  /* nothing ahead of the last item */
+    expect(test_pannav_preview_media(nav) == NULL,
+           "a pan leaning right at the last item of an unlooped order showed a preview");
+    release_left_button(win);
+
+    test_config_set_bool(cfg, "loop-vieworder", true);
+    free(a); free(b);
+}
+
 const Test phase44_pannav_tests[] = {
     UNIT_TEST("T44.1",  "the three device gates decide who may pan-navigate",          t44_1_the_three_device_gates),
     INTEGRATION_TEST("T44.2", "a disabled device pans without a preview or a step",    t44_2_a_disabled_device_only_pans),
@@ -2719,5 +2829,7 @@ const Test phase44_pannav_tests[] = {
     INTEGRATION_TEST("T44.50", "only the pan that ends last leaves the media coasting", t44_50_only_the_pan_that_ends_last_coasts),
     INTEGRATION_TEST("T44.51", "the button, a finger and the pad pan at the same time",  t44_51_three_devices_pan_at_the_same_time),
     REAL_INTEGRATION_TEST("T44.52", "a preview's pane goes off screen when the pan lets go", t44_52_a_preview_pane_goes_off_when_the_pan_lets_go),
+    INTEGRATION_TEST("T44.53", "a looped two-item order previews a neighbour on both sides",   t44_53_a_loop_of_two_previews_both_sides),
+    INTEGRATION_TEST("T44.54", "without the loop only entries that exist are previewed",       t44_54_without_the_loop_only_real_entries_preview),
     TEST_TABLE_END,
 };

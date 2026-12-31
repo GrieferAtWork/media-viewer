@@ -258,11 +258,19 @@ Media* split_cache_take(MediaSplit* s, const char* path)
     return NULL;
 }
 
-/* The view-order entry the next navigation in `dir` lands on. */
+/* The view-order entry the next navigation in `dir` lands on: the nearest entry
+ * `dir` steps from the cursor that is not one of the unit's own sides. Entries the
+ * caches hold or the backdrops keep are still neighbours: a step reaches them. */
 const char* split_cache_neighbour(const MediaSplit* s, int dir)
 {
     app_assert(s != NULL);
-    return slot_entry(s, dir, 0);
+
+    for (int at = 0; at <= 2; ++at) {
+        const char* want = vo_entry_at(s->_order, dir, at);
+        if (!want) return NULL;
+        if (!split_item_in_unit(s, want)) return want;
+    }
+    return NULL;
 }
 
 /* The media object either cache decodes for `path`, left where it sits. */
