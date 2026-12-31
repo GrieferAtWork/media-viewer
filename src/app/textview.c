@@ -171,9 +171,10 @@ static bool pane_open(TextView* tv)
 {
     if (tv->_hwnd && app_IsWindow(window_app(tv->_owner_window), tv->_hwnd)) return true;
 
-    tv->_hwnd = app_CreateWindowExW(window_app(tv->_owner_window), 0, L"Scintilla", L"", WS_CHILD, 0, 0, 1, 1,
-                               window_handle(tv->_owner_window),
-                               NULL, NULL, NULL);
+    tv->_hwnd = app_CreateWindowExW(window_app(tv->_owner_window), 0, L"Scintilla", L"",
+                                    WS_CHILD | WS_CLIPSIBLINGS, 0, 0, 1, 1,
+                                    window_handle(tv->_owner_window),
+                                    NULL, NULL, NULL);
     if (!tv->_hwnd) {
         util_set_error("could not create the text pane");
         return false;
