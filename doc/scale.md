@@ -51,11 +51,14 @@ mapping `nearest` to `SWS_POINT` and `linear` to `SWS_BILINEAR` when the media g
 and `SWS_AREA` when it shrinks (`doc/media.md`).
 
 - Nearest sampling walks **runs**: consecutive screen pixels that map to the same
-  source pixel. A running half-cell accumulator (`(2d+1)*S` over `2D`) gives the
-  source pixel of a column as `acc / (2D)` and the length of its run as
-  `ceil((2D - acc % 2D) / 2S)`. Four consecutive columns that take four different
-  source pixels are copied as one SSE2 vector; any other run is written with
-  `write_pixels_bgra`.
+  source pixel. Half-cells are counted as `(2d+1)*S` over `2D`; the row starts at
+  the column's cell (`acc / 2D`) and every later column is carried across the
+  `2D` boundary by adding `2S`, so only the first column of a row is divided. A
+  run ends where that carry wraps. When `2S >= 2D` every column has its own source
+  pixel and the carry is `2S % 2D` on top of `2S / 2D` whole cells. Four
+  consecutive columns take four neighbouring source pixels exactly when each of
+  them carries once (`rem >= 3*(2D - 2S)` and `rem + 3*2S < 4*2D`), and are copied
+  as one SSE2 vector; any other run goes through `write_pixels_bgra`.
 - A linear or area row is sampled **separately on each axis**. The contributing
   source rows are folded once into a scratch row of 64-bit column sums
   (`cell[c][k]`), so each destination pixel weights its source columns only once.
@@ -96,7 +99,7 @@ a render target the shader fills with the cell averages, alpha included, and
 
 | helper | what it does |
 |---|---|
-| `scale_grid_nearest(src, dw, dh, grid, dy, x0, x1)` | nearest source samples for destination row `dy`, columns `[x0,x1)` - columns that share a source pixel are walked as one run - skipping cells already exact |
+| `scale_grid_nearest(src, dw, dh, grid, dy, x0, x1)` | nearest source samples for destination row `dy`, columns `[x0,x1)` - the source column is carried forward one cell at a time, skipping cells already exact |
 | `scale_grid_exact(src, dw, dh, grid, dy, x0, x1)` | exact area averages for the same cells; returns how many were sampled |
 | `scale_blend_cells(cells, count, dst, dst_w, screen_x, screen_y, bg)` | blends a run of cells into the composite buffer |
 

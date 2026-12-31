@@ -526,43 +526,68 @@ void scale_composite_row(const Image* src, int dw, int dh, ScaleKernel kernel,
         }
 
         /* Columns mapping to the same source pixel form a run. The accumulator
-         * counts half cells (2*column*S over 2*D), so the source pixel of column
-         * `i` is `acc / den` and the run it belongs to is the number of steps
-         * needed to reach the next cell boundary: `ceil((den - rem) / step)`.
-         * Consecutive columns advance by `step`, so their source indices differ
-         * by at most one; four columns that reach four consecutive source pixels
-         * are copied as one vector. Rows carrying alpha are blended against the
+         * counts half cells (2*column*S over 2*D); `cur` is the cell column `i`
+         * sits in and `rem` how far into it it is. A column moves by `step`, so
+         * `cur` is found by carrying `rem` across the `den` boundary - only the
+         * first column of the row is divided. Four consecutive columns take four
+         * neighbouring source pixels exactly when each of the four carries once
+         * (`rem + k*step >= (k+1)*den` for k=1,2,3): that is `rem >= 3*(den-step)`
+         * and `rem + 3*step < 4*den`. Rows carrying alpha are blended against the
          * background afterwards. */
         const long long step = 2LL * sw;
         const long long den  = 2LL * dw;
         long long acc = (2LL * (x0 - origin_x) + 1) * sw;   /* half-cell of column x0 */
+        int cur = (int)(acc / den);
+        long long rem = acc - (long long)cur * den;
         int i = 0;
         bool opaque = !image_has_alpha(src);
         const __m128i all_ff = _mm_set1_epi8((char)0xFF);
 
-        while (i < count) {
-            long long cur = acc / den;
-            long long rem = acc - cur * den;
+        if (step < den) {
+            /* The media is narrower than its destination span: columns share
+             * source pixels in runs. */
+            while (i < count) {
+                if (i + 4 <= count &&
+                    rem >= 3 * (den - step) && rem + 3 * step < 4 * den) {
+                    __m128i p = _mm_loadu_si128((const __m128i*)(srow + (size_t)cur));
+                    _mm_storeu_si128((__m128i*)(out + i), p);
+                    if (!opaque &&
+                        (_mm_movemask_epi8(_mm_cmpeq_epi8(p, all_ff)) & 0x8888) != 0x8888)
+                        opaque = false;
+                    i += 4;
+                    cur += 3;
+                    rem += 3 * (step - den) + step;   /* state of column i + 4 */
+                    if (rem >= den) { rem -= den; ++cur; }
+                    continue;
+                }
 
-            if (i + 4 <= count && (acc + 3 * step) / den == cur + 3) {
-                __m128i p = _mm_loadu_si128((const __m128i*)(srow + (size_t)cur));
-                _mm_storeu_si128((__m128i*)(out + i), p);
-                if (!opaque &&
-                    (_mm_movemask_epi8(_mm_cmpeq_epi8(p, all_ff)) & 0x8888) != 0x8888)
-                    opaque = false;
-                acc += 4 * step;
-                i += 4;
-                continue;
+                pixel_bgra p = srow[(size_t)cur];
+                int run = 1;
+                while (i + run < count) {
+                    rem += step;
+                    if (rem >= den) { rem -= den; ++cur; break; }
+                    ++run;
+                }
+
+                write_pixels_bgra(out + i, run, p);
+                if (pixel_bgra_geta(p) < 255) opaque = false;
+                i += run;
             }
+        } else {
+            /* Every column lands on a different source pixel: each one crosses at
+             * least one cell boundary, so `cur` grows by `jump` plus the carry. */
+            const long long jump  = step / den;
+            const long long carry = step - jump * den;
 
-            long long run = (den - rem + step - 1) / step;   /* columns still on `cur` */
-            if (run > count - i) run = count - i;
+            for (; i < count; ++i) {
+                pixel_bgra p = srow[(size_t)cur];
+                out[i] = p;
+                if (pixel_bgra_geta(p) < 255) opaque = false;
 
-            pixel_bgra p = srow[(int)cur];
-            write_pixels_bgra(out + i, (int)run, p);
-            if (pixel_bgra_geta(p) < 255) opaque = false;
-            acc += run * step;
-            i += (int)run;
+                rem += carry;
+                if (rem >= den) { rem -= den; ++cur; }
+                cur += (int)jump;
+            }
         }
 
         if (!opaque) blend_span(out, out, count, x0, y, bg);
@@ -624,20 +649,25 @@ void scale_grid_nearest_bits(const pixel_bgra* src, int sw, int sh, int stride,
     pixel_bgra* out = grid_cell(g, dy, x0);
     unsigned char* done = grid_flag(g, dy, x0);
 
-    /* The source index runs forward with an accumulator, so no column needs a
-     * division; the half-cell numerator rounds to the pixel at the cell centre. */
-    const long long step = 2LL * sw;
-    const long long den  = 2LL * dw;
+    /* The source index runs forward with an accumulator: every column crosses
+     * `jump` whole cells plus a carry, so the carry check replaces the division
+     * and the wrap. The half-cell numerator rounds to the pixel at the cell
+     * centre. */
+    const long long step  = 2LL * sw;
+    const long long den   = 2LL * dw;
+    const long long jump  = step / den;
+    const long long carry = step - jump * den;
     long long first = (2LL * x0 + 1) * sw;
     int sx = (int)(first / den);
-    long long rem = first % den;
+    long long rem = first - (long long)sx * den;
 
     for (int x = x0; x < x1; ++x, ++out, ++done) {
         if (!*done)
             *out = srow[sx];
 
-        rem += step;
-        while (rem >= den) { rem -= den; ++sx; }
+        rem += carry;
+        if (rem >= den) { rem -= den; ++sx; }
+        sx += (int)jump;
     }
 }
 
